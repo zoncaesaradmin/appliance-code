@@ -55,6 +55,13 @@ releases, enabling only the set it is currently applying.
 {{- if and .Values.rollout .Values.rollout.aceApps .Values.rollout.aceApps.enabled -}}true{{- end -}}
 {{- end -}}
 
+{{/* Geo's Namespace and workload are owned by the dedicated ace-apps release.
+     Keep the release-name check here as a final guard against stale/default
+     values making another rollout slice claim ace-app-geo. */}}
+{{- define "appliance-control-plane.geoWorkloadEnabled" -}}
+{{- if and (eq .Release.Name "appliance-ace-apps") (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.geo.enabled -}}true{{- end -}}
+{{- end -}}
+
 {{- define "appliance-control-plane.aceAppCoreEnabled" -}}
 {{- if and .Values.rollout .Values.rollout.aceAppCore .Values.rollout.aceAppCore.enabled -}}true{{- end -}}
 {{- end -}}

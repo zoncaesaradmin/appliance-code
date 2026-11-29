@@ -1,4 +1,4 @@
-{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.geo.enabled }}
+{{- if eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true" }}
 {{- $ns := .Values.geo.namespace -}}
 {{- $legacyNamespace := lookup "v1" "Namespace" "" "geo" -}}
 {{- if and $legacyNamespace (ne $ns "geo") }}

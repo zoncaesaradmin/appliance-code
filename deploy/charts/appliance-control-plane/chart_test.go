@@ -40,10 +40,14 @@ func chartDir(t *testing.T) string {
 }
 
 func renderChart(t *testing.T, extraArgs ...string) []map[string]any {
+	return renderChartAs(t, "appliance", extraArgs...)
+}
+
+func renderChartAs(t *testing.T, releaseName string, extraArgs ...string) []map[string]any {
 	t.Helper()
 	requireHelm(t)
 
-	args := append([]string{"template", "appliance", chartDir(t), "--namespace", "appliance"}, extraArgs...)
+	args := append([]string{"template", releaseName, chartDir(t), "--namespace", "appliance"}, extraArgs...)
 	cmd := exec.Command("helm", args...)
 	var out, errOut bytes.Buffer
 	cmd.Stdout = &out
@@ -985,7 +989,7 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 		t.Fatal("ace-system control-plane must receive the Geo token file path")
 	}
 
-	appsDocs := renderChart(t, append(defaultRenderArgs(),
+	appsDocs := renderChartAs(t, "appliance-ace-apps", append(defaultRenderArgs(),
 		"--set", "geo.enabled=true",
 		"--set", "geo.postgres.image.digest=sha256:"+strings.Repeat("a", 64),
 		"--set", "rollout.aceInfra.enabled=false",
