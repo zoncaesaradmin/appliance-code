@@ -1,7 +1,14 @@
+import * as maplibregl from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { clearAuth, loadAuth } from "../auth.ts";
 import { client } from "../lib/api.ts";
+import { createOfflineBasemapStyle, updateOfflineGrid } from "./basemap.js";
+import { featureCollectionBounds, formatCenterCoordinates, registryMapDefaultCenter, zoneFeatureCollection } from "./records-map.js";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import "./records.css";
+
+maplibregl.setWorkerUrl(workerUrl);
 
 const root = document.querySelector("#geo-app");
 root.innerHTML = `
@@ -19,26 +26,36 @@ root.innerHTML = `
           </div>
           <button id="records-refresh" class="records-refresh" type="button">Refresh <span aria-hidden="true">↻</span></button>
         </div>
-        <form id="records-search-form" class="records-toolbar" role="search">
+        <div class="records-tabs" role="tablist" aria-label="Registry view">
+          <button id="records-list-tab" type="button" role="tab" aria-selected="true" aria-controls="records-list-panel">List</button>
+          <button id="records-map-tab" type="button" role="tab" aria-selected="false" aria-controls="records-map-panel" tabindex="-1">Map</button>
+        </div>
+        <div id="records-list-panel" role="tabpanel" aria-labelledby="records-list-tab">
+          <form id="records-search-form" class="records-toolbar" role="search">
           <label class="records-search" for="records-search">Search by name or zone ID</label>
           <div class="records-search__controls">
             <input id="records-search" type="search" placeholder="Search microzones" autocomplete="off">
             <button class="primary" type="submit">Search</button>
           </div>
-        </form>
-        <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
-        <div class="records-table-wrap">
+          </form>
+          <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
+          <div class="records-table-wrap">
           <table class="records-table">
             <thead><tr><th scope="col" class="record-select-heading"><span class="sr-only">Select</span></th><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th><th scope="col" class="record-actions-heading"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="records-list"><tr><td class="records-empty" colspan="6">Loading records…</td></tr></tbody>
           </table>
-        </div>
-        <div class="records-pagination">
+          </div>
+          <div class="records-pagination">
           <span id="records-page" class="records-page-count"></span>
           <div class="records-page-controls" aria-label="Pagination">
             <button id="records-previous" type="button" aria-label="Previous page">←</button>
             <button id="records-next" type="button" aria-label="Next page">→</button>
           </div>
+          </div>
+        </div>
+        <div id="records-map-panel" class="records-map-panel" role="tabpanel" aria-labelledby="records-map-tab" hidden>
+          <div class="records-map-meta"><span id="records-map-count">Open the map to load all microzones.</span><span id="records-map-status" role="status" aria-live="polite"></span></div>
+          <div id="records-map" aria-label="Map of all saved microzones"></div>
         </div>
       </div>
     </main>
@@ -70,6 +87,12 @@ let activeTerm = "";
 let previouslyFocused = null;
 let selectedZoneID = null;
 let openActions = null;
+let activeView = "list";
+let allZones = null;
+let registryMap = null;
+let registryMapReady = null;
+let selectedMapZoneID = null;
+let mapPopup = null;
 
 function formatArea(value) {
   return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString()} m²` : "—";
@@ -133,6 +156,7 @@ async function deleteZone(zone) {
   $("#records-status").textContent = `Deleting ${zone.name || "microzone"}…`;
   try {
     await request(`zones/${encodeURIComponent(zone.id)}`, { method: "DELETE" });
+    allZones = null;
     if (zones.length === 1 && page > 0) page -= 1;
     selectedZoneID = null;
     await loadPage(page);
@@ -140,6 +164,128 @@ async function deleteZone(zone) {
   } catch (error) {
     $("#records-status").textContent = error instanceof Error ? error.message : "Could not delete the microzone.";
   }
+}
+
+function registryMapStyle() {
+  const configured = import.meta.env.VITE_MAP_STYLE?.trim();
+  return configured === "offline"
+    ? createOfflineBasemapStyle(registryMapDefaultCenter)
+    : (configured || "https://tiles.openfreemap.org/styles/bright");
+}
+
+function ensureRegistryMap() {
+  if (registryMapReady) return registryMapReady;
+  const offline = import.meta.env.VITE_MAP_STYLE?.trim() === "offline";
+  registryMap = new maplibregl.Map({
+    container: "records-map",
+    style: registryMapStyle(),
+    center: registryMapDefaultCenter,
+    zoom: 11,
+  });
+  registryMap.addControl(new maplibregl.NavigationControl(), "bottom-right");
+  registryMap.addControl(new maplibregl.AttributionControl({ customAttribution: offline ? "Offline coordinate map" : undefined }), "bottom-left");
+  if (offline) registryMap.on("moveend", () => updateOfflineGrid(registryMap));
+  registryMap.on("error", () => {
+    $("#records-map-status").textContent = "The basemap could not load. Check the configured map style or tile source.";
+  });
+  registryMapReady = new Promise((resolve) => registryMap.once("load", resolve));
+  return registryMapReady;
+}
+
+function showZonePopup(feature, clickCoordinates) {
+  const properties = feature.properties || {};
+  const longitude = properties.centerLongitude === null || properties.centerLongitude === "" ? NaN : Number(properties.centerLongitude);
+  const latitude = properties.centerLatitude === null || properties.centerLatitude === "" ? NaN : Number(properties.centerLatitude);
+  const popupCoordinates = Number.isFinite(longitude) && Number.isFinite(latitude) ? [longitude, latitude] : clickCoordinates;
+  const content = document.createElement("div");
+  content.className = "records-map-popup";
+  const name = document.createElement("strong");
+  name.textContent = properties.name || "Unnamed microzone";
+  const coordinates = document.createElement("span");
+  coordinates.textContent = formatCenterCoordinates(properties);
+  content.append(name, coordinates);
+  mapPopup?.remove();
+  mapPopup = new maplibregl.Popup({ offset: 10 }).setLngLat(popupCoordinates).setDOMContent(content).addTo(registryMap);
+  mapPopup.on("close", () => {
+    if (selectedMapZoneID != null) registryMap.setFeatureState({ source: "registry-zones", id: selectedMapZoneID }, { selected: false });
+    selectedMapZoneID = null;
+  });
+}
+
+async function renderRegistryMap(zoneData) {
+  await ensureRegistryMap();
+  mapPopup?.remove();
+  mapPopup = null;
+  selectedMapZoneID = null;
+  const collection = zoneFeatureCollection(zoneData);
+  const source = registryMap.getSource("registry-zones");
+  if (source) {
+    source.setData(collection);
+  } else {
+    registryMap.addSource("registry-zones", { type: "geojson", data: collection });
+    registryMap.addLayer({
+      id: "registry-zone-fill",
+      type: "fill",
+      source: "registry-zones",
+      paint: {
+        "fill-color": "#0b6f6b",
+        "fill-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 0.42, 0.22],
+      },
+    });
+    registryMap.addLayer({
+      id: "registry-zone-outline",
+      type: "line",
+      source: "registry-zones",
+      paint: {
+        "line-color": ["case", ["boolean", ["feature-state", "selected"], false], "#c35222", "#0b6f6b"],
+        "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 1.5],
+      },
+    });
+    registryMap.on("mouseenter", "registry-zone-fill", () => { registryMap.getCanvas().style.cursor = "pointer"; });
+    registryMap.on("mouseleave", "registry-zone-fill", () => { registryMap.getCanvas().style.cursor = ""; });
+    registryMap.on("click", "registry-zone-fill", (event) => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      if (selectedMapZoneID != null) registryMap.setFeatureState({ source: "registry-zones", id: selectedMapZoneID }, { selected: false });
+      selectedMapZoneID = feature.id;
+      registryMap.setFeatureState({ source: "registry-zones", id: selectedMapZoneID }, { selected: true });
+      showZonePopup(feature, [event.lngLat.lng, event.lngLat.lat]);
+    });
+  }
+  const bounds = featureCollectionBounds(collection);
+  requestAnimationFrame(() => {
+    registryMap.resize();
+    if (bounds) registryMap.fitBounds(bounds, { padding: 56, maxZoom: 16, duration: 0 });
+  });
+}
+
+async function loadMapZones(force = false) {
+  $("#records-map-status").textContent = "Loading…";
+  try {
+    if (force || !allZones) {
+      const result = await request("zones");
+      allZones = Array.isArray(result) ? result : [];
+    }
+    $("#records-map-count").textContent = allZones.length === 1 ? "1 saved microzone" : `${allZones.length.toLocaleString()} saved microzones`;
+    await renderRegistryMap(allZones);
+    $("#records-map-status").textContent = allZones.length ? "Select a boundary for its center coordinates." : "No saved microzones to display.";
+  } catch (error) {
+    $("#records-map-status").textContent = error instanceof Error ? error.message : "Could not load the map view.";
+  }
+}
+
+function switchRegistryView(view, focus = false) {
+  activeView = view;
+  const listSelected = view === "list";
+  $("#records-list-tab").setAttribute("aria-selected", String(listSelected));
+  $("#records-list-tab").tabIndex = listSelected ? 0 : -1;
+  $("#records-map-tab").setAttribute("aria-selected", String(!listSelected));
+  $("#records-map-tab").tabIndex = listSelected ? -1 : 0;
+  $("#records-list-panel").hidden = !listSelected;
+  $("#records-map-panel").hidden = listSelected;
+  const selectedTab = listSelected ? $("#records-list-tab") : $("#records-map-tab");
+  if (focus) selectedTab.focus();
+  if (!listSelected) void loadMapZones();
 }
 
 function render() {
@@ -271,10 +417,23 @@ $("#records-search-form").addEventListener("submit", (event) => {
   void loadPage(0);
 });
 $("#records-refresh").addEventListener("click", () => {
+  if (activeView === "map") {
+    void loadMapZones(true);
+    return;
+  }
   activeTerm = "";
   $("#records-search").value = "";
   void loadPage(0);
 });
+$("#records-list-tab").addEventListener("click", () => switchRegistryView("list"));
+$("#records-map-tab").addEventListener("click", () => switchRegistryView("map"));
+for (const tab of [$("#records-list-tab"), $("#records-map-tab")]) {
+  tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    switchRegistryView(activeView === "list" ? "map" : "list", true);
+  });
+}
 $("#records-previous").addEventListener("click", () => { void loadPage(page - 1); });
 $("#records-next").addEventListener("click", () => { void loadPage(page + 1); });
 $("#zone-details-close").addEventListener("click", closeDetails);

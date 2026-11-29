@@ -10,8 +10,9 @@ import (
 	"appliance-code/sdk/golang/geosnapshot"
 )
 
-// PostgresStore uses the Zone Studio API view and save function. The compatible
-// schema is applied by the signed appliance chart before this service is ready.
+// PostgresStore uses the Zone Studio API view and save function. ApplySchema
+// brings an existing database up to this binary's schema. The chart init
+// container applies the same script on a full install.
 type PostgresStore struct{ DB *sql.DB }
 
 var _ PagedStore = PostgresStore{}

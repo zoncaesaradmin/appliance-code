@@ -2553,17 +2553,17 @@ body:has(.video-player) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: clamp(0.75rem, 2vw, 2rem);
   background: rgba(59, 44, 44, 0.48);
 }
 
 .application-modal {
-  width: min(34rem, 100%);
-  max-height: min(90dvh, 46rem);
+  width: min(70rem, 100%);
+  max-height: min(94dvh, 60rem);
   overflow: auto;
-  padding: clamp(1.25rem, 4vw, 2rem);
+  padding: clamp(1.25rem, 3vw, 2.25rem);
   border: 1px solid rgba(127, 29, 61, 0.16);
-  border-radius: 1.2rem;
+  border-radius: 1.35rem;
   background: var(--brand-background);
   box-shadow: 0 1.5rem 4rem rgba(59, 44, 44, 0.22);
 }
@@ -2671,7 +2671,7 @@ body:has(.video-player) {
 
 .application-location-map {
   position: relative;
-  min-height: 14.5rem;
+  min-height: clamp(24rem, 58vh, 38rem);
   overflow: hidden;
   border: 1px solid rgba(127, 29, 61, 0.18);
   border-radius: 0.9rem;
@@ -2688,7 +2688,7 @@ body:has(.video-player) {
 .application-location-map--geographic .maplibregl-canvas {
   width: 100%;
   height: 100%;
-  min-height: 14.5rem;
+  min-height: clamp(24rem, 58vh, 38rem);
 }
 
 .application-location-map--geographic .maplibregl-map {
@@ -2722,47 +2722,55 @@ body:has(.video-player) {
   font-size: 0.62rem;
 }
 
-.application-location-map__radius {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  width: min(70%, 15rem);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border: 1px dashed rgba(127, 29, 61, 0.42);
-  border-radius: 50%;
-  background: rgba(127, 29, 61, 0.06);
-  pointer-events: none;
-}
-
 .application-location-map__geographic-user,
 .application-location-map__geographic-zone {
   display: block;
-  border-radius: 50%;
   pointer-events: none;
 }
 
 .application-location-map__geographic-user {
-  width: 1rem;
-  height: 1rem;
-  border: 3px solid var(--brand-background);
+  width: 1.35rem;
+  height: 1.65rem;
+  border: 2px solid var(--brand-background);
+  border-radius: 50% 50% 50% 0;
   background: var(--brand-primary);
-  box-shadow: 0 0 0 0.35rem rgba(127, 29, 61, 0.22);
+  box-shadow: 0 0.2rem 0.45rem rgba(59, 44, 44, 0.28);
+  transform: rotate(-45deg);
+}
+
+.application-location-map__geographic-user::after {
+  display: block;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin: 0.43rem auto 0;
+  border-radius: 50%;
+  background: var(--brand-background);
+  content: "";
+  transform: rotate(45deg);
 }
 
 .application-location-map__geographic-zone {
   width: 0.85rem;
   height: 0.85rem;
+  border-radius: 50%;
   border: 2px solid var(--brand-background);
   background: var(--action-deep-sage);
   box-shadow: 0 0 0 0.22rem rgba(73, 109, 80, 0.24);
 }
 
 .application-location-map--interactive {
-  cursor: crosshair;
+  cursor: grab;
   outline: 2px solid rgba(127, 29, 61, 0.18);
   outline-offset: 2px;
+}
+
+.application-location-map--interactive:active,
+.application-location-map--interactive .maplibregl-canvas:active {
+  cursor: grabbing;
+}
+
+.application-location-map--interactive .maplibregl-canvas {
+  cursor: grab;
 }
 
 .application-location-map__zoom {
@@ -2811,19 +2819,6 @@ body:has(.video-player) {
   background-size: 100% 100%, 100% 100%, 3rem 3rem, 3rem 3rem;
 }
 
-.application-location-map__search-radius {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  width: min(70%, 15rem);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border: 1px dashed rgba(127, 29, 61, 0.42);
-  border-radius: 50%;
-  background: rgba(127, 29, 61, 0.06);
-}
-
 .application-location-map__veil {
   position: absolute;
   inset: 0;
@@ -2842,13 +2837,26 @@ body:has(.video-player) {
 }
 
 .application-location-map__user {
-  width: 1rem;
-  height: 1rem;
-  border: 3px solid var(--brand-background);
+  width: 1.35rem;
+  height: 1.65rem;
+  border: 2px solid var(--brand-background);
+  border-radius: 50% 50% 50% 0;
   background: var(--brand-primary);
-  box-shadow: 0 0 0 0.35rem rgba(127, 29, 61, 0.22);
+  box-shadow: 0 0.2rem 0.45rem rgba(59, 44, 44, 0.28);
   left: 50%;
   top: 50%;
+  transform: translate(-50%, -100%) rotate(-45deg);
+}
+
+.application-location-map__user::after {
+  display: block;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin: 0.43rem auto 0;
+  border-radius: 50%;
+  background: var(--brand-background);
+  content: "";
+  transform: rotate(45deg);
 }
 
 .application-location-map__zone {

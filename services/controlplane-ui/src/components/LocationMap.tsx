@@ -116,6 +116,11 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
           if (!interactiveRef.current || !onSelectRef.current) return;
           onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
         });
+        map.on("moveend", () => {
+          if (!interactiveRef.current || !onSelectRef.current) return;
+          const center = map.getCenter();
+          onSelectRef.current({ latitude: center.lat, longitude: center.lng });
+        });
         if (typeof ResizeObserver !== "undefined") {
           const resizeObserver = new ResizeObserver(() => {
             if (!disposed && mapRef.current === map) map.resize();
@@ -184,8 +189,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     role={props.interactive ? "application" : undefined}
     aria-label={props.label ?? "Location map"}
   >
-    <span className="application-location-map__radius" aria-hidden="true" />
-    {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
+    {props.interactive ? <span className="application-location-map__hint">Click or drag the map to place a pin</span> : null}
     {mapState === "loading" ? <span className="application-location-map__status">Loading map…</span> : null}
     {mapState === "error" ? <span className="application-location-map__status application-location-map__status--error">Map tiles could not be loaded. Check the basemap configuration.</span> : null}
     <span className="application-location-map__label">{locationLabel}</span>
@@ -224,7 +228,6 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
     onClick={selectLocation}
   >
     <div className="application-location-map__surface" aria-hidden="true" style={{ backgroundSize: `100% 100%, 100% 100%, ${gridSize} ${gridSize}, ${gridSize} ${gridSize}` }} />
-    <span className="application-location-map__search-radius" aria-hidden="true" title="Nearby search area" />
     <div className="application-location-map__veil" aria-hidden="true" />
     {props.zones?.filter((zone) => Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)).map((zone) => {
       const point = project(zone, zoom);
@@ -241,7 +244,7 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>+</button>
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={(event) => changeZoom(-1, event)}>−</button>
     </div>
-    {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
+    {props.interactive ? <span className="application-location-map__hint">Click or drag the map to place a pin</span> : null}
     <span className="application-location-map__label">{locationLabel} · z{zoom}</span>
   </div>;
 }

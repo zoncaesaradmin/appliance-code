@@ -3,6 +3,27 @@ import tailwindcss from "@tailwindcss/vite";
 import { loadEnv } from "vite";
 import { resolve } from "node:path";
 
+const mockGeoZones = [
+  {
+    id: "cef6bf7f-05f7-4397-80f3-a759ef163f69", name: "Janaadhar Shubha Phase 1", revision: 3,
+    area_sq_m: 18420, perimeter_m: 690, updated_at: "2026-11-29T12:42:00Z",
+    center_latitude: 12.9716, center_longitude: 77.5946,
+    geometry: { type: "Polygon", coordinates: [[[77.584, 12.963], [77.602, 12.963], [77.604, 12.978], [77.587, 12.981], [77.584, 12.963]]] }
+  },
+  {
+    id: "68f35964-4fd0-4e89-8a9e-1d8af901be2a", name: "Riverside Community", revision: 1,
+    area_sq_m: 12680, perimeter_m: 510, updated_at: "2026-11-28T08:15:00Z",
+    center_latitude: 12.9864, center_longitude: 77.6121,
+    geometry: { type: "Polygon", coordinates: [[[77.605, 12.980], [77.621, 12.981], [77.620, 12.993], [77.608, 12.994], [77.605, 12.980]]] }
+  },
+  {
+    id: "3a504b9b-9779-4bb4-b404-2aa7af041187", name: "Market Road Enclave", revision: 2,
+    area_sq_m: 9350, perimeter_m: 430, updated_at: "2026-11-27T16:10:00Z",
+    center_latitude: 12.9552, center_longitude: 77.5753,
+    geometry: { type: "Polygon", coordinates: [[[77.568, 12.949], [77.582, 12.949], [77.581, 12.961], [77.570, 12.962], [77.568, 12.949]]] }
+  }
+];
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -68,13 +89,12 @@ function mockApiPlugin(enabled) {
         }
         if (req.method === "GET" && path === "/api/v1/geo/zones/search") {
           return json(res, 200, {
-            total: 3,
-            zones: [
-              { id: "cef6bf7f-05f7-4397-80f3-a759ef163f69", name: "Janaadhar Shubha Phase 1", revision: 3, area_sq_m: 18420, perimeter_m: 690, updated_at: "2026-11-29T12:42:00Z" },
-              { id: "68f35964-4fd0-4e89-8a9e-1d8af901be2a", name: "Riverside Community", revision: 1, area_sq_m: 12680, perimeter_m: 510, updated_at: "2026-11-28T08:15:00Z" },
-              { id: "3a504b9b-9779-4bb4-b404-2aa7af041187", name: "Market Road Enclave", revision: 2, area_sq_m: 9350, perimeter_m: 430, updated_at: "2026-11-27T16:10:00Z" }
-            ]
+            total: mockGeoZones.length,
+            zones: mockGeoZones
           });
+        }
+        if (req.method === "GET" && path === "/api/v1/geo/zones") {
+          return json(res, 200, mockGeoZones);
         }
         if (req.method === "GET" && path === "/api/app/v1/auth/session") {
           return json(res, 200, { authenticated: false });

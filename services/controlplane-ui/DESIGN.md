@@ -62,6 +62,9 @@
   Each row has a single-select control and a compact overflow action at the
   far right. Destructive deletion is addressed by stable zone ID, requires
   explicit confirmation, and refreshes the current page after success.
+  A sibling **Map** tab lazy-loads the complete live collection, fits all
+  Polygon/MultiPolygon boundaries into one MapLibre view, and reveals only the
+  zone name plus `latitude, longitude` center coordinates on boundary click.
 - The Geo editor must make persistence intent explicit. A new draft uses
   **Save microzone** and inserts a new stable ID; a loaded record uses
   **Update microzone**. If a user clears a loaded boundary and draws a
@@ -145,6 +148,8 @@
   Bengaluru and aligned the coordinate input example with that default.
 - 2026-11-29: Added stable-ID microzone deletion to the registry through a
   single-select row and compact overflow action with destructive confirmation.
+- 2026-11-29: Added a lazy-loaded registry Map tab showing every saved boundary
+  with click-to-highlight name and center-coordinate popups.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

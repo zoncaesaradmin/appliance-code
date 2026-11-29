@@ -159,6 +159,12 @@ func run() error {
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(2 * time.Minute)
+	schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancelSchema()
+	if err := geodata.ApplySchema(schemaCtx, db); err != nil {
+		return err
+	}
+	log.Printf("geo schema is current")
 	handler, err := geodata.NewHandlerWithSnapshotStore(geodata.PostgresStore{DB: db}, token, snapshotStore, snapshotPrefix)
 	if err != nil {
 		return err

@@ -64,6 +64,15 @@ requires `geo.write`, and returns `404` when the record no longer exists. The
 registry exposes deletion only from the selected row's overflow action and
 requires explicit confirmation before issuing the request.
 
+The registry provides List and Map tabs on the same page. List keeps paginated
+search and record operations; Map lazy-loads the complete `GET /zones`
+collection, renders every Polygon/MultiPolygon, fits their combined bounds,
+and shows only the selected zone name plus `center_latitude,
+center_longitude` in its popup. The current POC contract intentionally uses a
+single all-zones read for the expected scale of roughly 2,000 boundaries;
+viewport-based loading can replace that transport later without changing the
+tab interaction.
+
 Zone persistence includes a synchronous enrichment stage inside PostGIS. A
 `BEFORE INSERT OR UPDATE OF boundary` trigger derives and stores the centroid
 as a WGS 84 Point plus `center_latitude` and `center_longitude` on the same

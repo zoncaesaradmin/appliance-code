@@ -68,6 +68,40 @@ main.records-main {
   background: oklch(96% 0.015 185);
 }
 
+.records-tabs {
+  display: flex;
+  gap: 24px;
+  min-height: 46px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--records-line);
+  background: var(--records-surface);
+}
+
+.records-tabs button {
+  position: relative;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--records-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.records-tabs button[aria-selected="true"] {
+  color: var(--records-ink);
+}
+
+.records-tabs button[aria-selected="true"]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: oklch(56% 0.12 60);
+  content: "";
+}
+
 .records-toolbar {
   display: grid;
   grid-template-columns: minmax(160px, 220px) minmax(260px, 520px);
@@ -300,6 +334,52 @@ main.records-main {
   background: oklch(98.5% 0.006 185);
 }
 
+.records-map-panel {
+  background: white;
+}
+
+.records-map-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--records-line);
+  color: var(--records-muted);
+  font-size: 12px;
+}
+
+#records-map {
+  width: 100%;
+  height: clamp(460px, 68vh, 720px);
+  background: oklch(92% 0.012 190);
+}
+
+.records-map-popup {
+  display: grid;
+  gap: 3px;
+  min-width: 170px;
+  color: var(--records-ink);
+}
+
+.records-map-popup strong {
+  font-size: 13px;
+}
+
+.records-map-popup span {
+  color: var(--records-muted);
+  font: 11px ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+#records-map .maplibregl-popup-content {
+  padding: 12px 14px;
+  border: 1px solid var(--records-line);
+  border-radius: 5px;
+  box-shadow: 0 8px 20px oklch(25% 0.03 200 / 14%);
+}
+
 .records-page-count {
   min-width: 92px;
   text-align: right;
@@ -364,6 +444,22 @@ main.records-main {
   .records-toolbar {
     display: block;
     padding: 16px 18px;
+  }
+
+  .records-tabs {
+    padding-inline: 18px;
+  }
+
+  .records-map-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 18px;
+  }
+
+  #records-map {
+    height: 62vh;
+    min-height: 400px;
   }
 
   .records-search {
