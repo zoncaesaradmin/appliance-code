@@ -59,6 +59,11 @@
   open the detail dialog; descriptions and revision metadata stay out of the
   scan path. The registry stylesheet is isolated from the map editor so global
   `main` and `section` layout rules cannot turn the page into horizontal cards.
+- The Geo editor must make persistence intent explicit. A new draft uses
+  **Save microzone** and inserts a new stable ID; a loaded record uses
+  **Update microzone**. If a user clears a loaded boundary and draws a
+  different feature, saving must warn that the existing record will be
+  replaced and direct the user to **New zone** for a separate record.
 
 ## PWA and security
 
@@ -127,6 +132,9 @@
 - 2026-11-29: Rebuilt the microzone registry as one isolated full-width ledger
   card with a compact search row, four useful columns, 20 records per page,
   and small footer pagination controls.
+- 2026-11-29: Made Geo create-versus-update intent explicit and guarded the
+  clear/redraw path so a newly drawn boundary cannot silently replace the
+  previously selected microzone.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on
