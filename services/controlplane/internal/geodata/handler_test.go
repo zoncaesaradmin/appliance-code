@@ -29,6 +29,43 @@ func (s *fakeStore) Save(_ context.Context, r SaveRequest) (string, error) {
 }
 func (s *fakeStore) Ready(context.Context) error { return nil }
 
+type searchableFakeStore struct{}
+
+func (searchableFakeStore) List(context.Context) (json.RawMessage, error) {
+	return json.RawMessage(`[{"id":"a","name":"Alpha"},{"id":"b","name":"Beta"},{"id":"c","name":"Gamma"}]`), nil
+}
+func (searchableFakeStore) Export(context.Context) (json.RawMessage, error) {
+	return json.RawMessage(`{"type":"FeatureCollection","features":[]}`), nil
+}
+func (searchableFakeStore) Save(context.Context, SaveRequest) (string, error) { return "", nil }
+func (searchableFakeStore) Ready(context.Context) error                       { return nil }
+
+func TestZoneSearchEndpointReturnsFilteredPage(t *testing.T) {
+	h, err := NewHandler(searchableFakeStore{}, "test-internal-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones/search?q=a&limit=1&offset=1", nil)
+	req.Header.Set(InternalAuthHeader, "test-internal-token")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, want %d", rec.Code, http.StatusOK)
+	}
+	var result struct {
+		Zones  []map[string]any `json:"zones"`
+		Total  int              `json:"total"`
+		Limit  int              `json:"limit"`
+		Offset int              `json:"offset"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 3 || result.Limit != 1 || result.Offset != 1 || len(result.Zones) != 1 || result.Zones[0]["id"] != "b" {
+		t.Fatalf("unexpected search result: %+v", result)
+	}
+}
+
 type fakeSnapshotStore struct {
 	objects     map[string][]byte
 	contentType map[string]string

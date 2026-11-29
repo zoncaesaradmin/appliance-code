@@ -14,6 +14,8 @@ import (
 // schema is applied by the signed appliance chart before this service is ready.
 type PostgresStore struct{ DB *sql.DB }
 
+var _ PagedStore = PostgresStore{}
+
 func (s PostgresStore) Ready(ctx context.Context) error {
 	if s.DB == nil {
 		return errors.New("geo database is required")
@@ -35,6 +37,33 @@ func (s PostgresStore) List(ctx context.Context) (json.RawMessage, error) {
 		return nil, fmt.Errorf("list zones: %w", err)
 	}
 	return json.RawMessage(result), nil
+}
+
+func (s PostgresStore) Search(ctx context.Context, term string, limit, offset int) (json.RawMessage, int, error) {
+	if s.DB == nil {
+		return nil, 0, errors.New("geo database is required")
+	}
+	pattern := "%" + term + "%"
+	var total int
+	if err := s.DB.QueryRowContext(ctx, `
+		SELECT count(*)
+		FROM api.zones z
+		WHERE $1 = '' OR z.name ILIKE $2 OR z.id::text ILIKE $2 OR z.description ILIKE $2`, term, pattern).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count zones: %w", err)
+	}
+	var result []byte
+	if err := s.DB.QueryRowContext(ctx, `
+		SELECT COALESCE(json_agg(row_to_json(page) ORDER BY page.name, page.id), '[]'::json)
+		FROM (
+			SELECT z.*
+			FROM api.zones z
+			WHERE $1 = '' OR z.name ILIKE $2 OR z.id::text ILIKE $2 OR z.description ILIKE $2
+			ORDER BY z.name, z.id
+			LIMIT $3 OFFSET $4
+		) page`, term, pattern, limit, offset).Scan(&result); err != nil {
+		return nil, 0, fmt.Errorf("list zone page: %w", err)
+	}
+	return json.RawMessage(result), total, nil
 }
 
 func (s PostgresStore) Export(ctx context.Context) (json.RawMessage, error) {

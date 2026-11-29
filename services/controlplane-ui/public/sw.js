@@ -1,9 +1,10 @@
-const CACHE_NAME = "zonity-shell-v23";
+const CACHE_NAME = "zonity-shell-v24";
 const SHELL_URLS = [
   "/",
   "/app",
   "/app/login",
   "/geo",
+  "/geo/zones",
   "/geo/login",
   "/manifest.webmanifest",
   "/favicon-32.png",

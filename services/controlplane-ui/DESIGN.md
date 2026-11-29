@@ -111,6 +111,9 @@
 - 2026-11-29: Made the discovery map resilient inside dialogs by resizing after
   layout, surfacing basemap failures, and clarifying that users choose a search
   point before explicitly searching nearby.
+- 2026-11-29: Added a dedicated microzone registry with database-backed search,
+  stable IDs, and paginated records so the editor sidebar remains a quick
+  recent-zone picker instead of the only way to inspect saved data.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

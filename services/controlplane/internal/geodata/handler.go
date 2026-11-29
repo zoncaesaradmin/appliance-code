@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,6 +35,13 @@ type Store interface {
 	Export(context.Context) (json.RawMessage, error)
 	Save(context.Context, SaveRequest) (string, error)
 	Ready(context.Context) error
+}
+
+// PagedStore is implemented by stores that can apply the search and page
+// window in the database. The optional interface keeps the original List
+// contract available to small test stores and older integrations.
+type PagedStore interface {
+	Search(context.Context, string, int, int) (json.RawMessage, int, error)
 }
 
 // SnapshotObjectStore is the small object-storage contract needed for Geo
@@ -92,6 +100,36 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(zones)
 	}))
+	mux.HandleFunc("GET /api/v1/geo/zones/search", protect(func(w http.ResponseWriter, r *http.Request) {
+		term := strings.TrimSpace(r.URL.Query().Get("q"))
+		if len(term) > 120 {
+			http.Error(w, "search text is too long", http.StatusBadRequest)
+			return
+		}
+		limit, offset, err := pageParams(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		var zones json.RawMessage
+		var total int
+		if paged, ok := store.(PagedStore); ok {
+			zones, total, err = paged.Search(r.Context(), term, limit, offset)
+		} else {
+			zones, total, err = filterZonePage(store, r.Context(), term, limit, offset)
+		}
+		if err != nil {
+			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(struct {
+			Zones  json.RawMessage `json:"zones"`
+			Total  int             `json:"total"`
+			Limit  int             `json:"limit"`
+			Offset int             `json:"offset"`
+		}{Zones: zones, Total: total, Limit: limit, Offset: offset})
+	}))
 	mux.HandleFunc("GET /api/v1/geo/snapshots", protect(func(w http.ResponseWriter, r *http.Request) {
 		if snapshots == nil {
 			http.Error(w, "snapshot export is not configured", http.StatusServiceUnavailable)
@@ -144,6 +182,64 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 		_ = json.NewEncoder(w).Encode(id)
 	}))
 	return mux, nil
+}
+
+const (
+	defaultZonePageSize = 25
+	maxZonePageSize     = 100
+)
+
+func pageParams(r *http.Request) (int, int, error) {
+	limit := defaultZonePageSize
+	offset := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > maxZonePageSize {
+			return 0, 0, fmt.Errorf("limit must be between 1 and %d", maxZonePageSize)
+		}
+		limit = parsed
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 0 {
+			return 0, 0, errors.New("offset must be zero or greater")
+		}
+		offset = parsed
+	}
+	return limit, offset, nil
+}
+
+func filterZonePage(store Store, ctx context.Context, term string, limit, offset int) (json.RawMessage, int, error) {
+	payload, err := store.List(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	var all []map[string]any
+	if err := json.Unmarshal(payload, &all); err != nil {
+		return nil, 0, fmt.Errorf("decode zones: %w", err)
+	}
+	term = strings.ToLower(term)
+	matches := make([]map[string]any, 0, len(all))
+	for _, zone := range all {
+		name, _ := zone["name"].(string)
+		id, _ := zone["id"].(string)
+		description, _ := zone["description"].(string)
+		if term == "" || strings.Contains(strings.ToLower(name), term) || strings.Contains(strings.ToLower(id), term) || strings.Contains(strings.ToLower(description), term) {
+			matches = append(matches, zone)
+		}
+	}
+	if offset >= len(matches) {
+		return json.RawMessage("[]"), len(matches), nil
+	}
+	end := offset + limit
+	if end > len(matches) {
+		end = len(matches)
+	}
+	page, err := json.Marshal(matches[offset:end])
+	if err != nil {
+		return nil, 0, fmt.Errorf("encode zones: %w", err)
+	}
+	return page, len(matches), nil
 }
 
 func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectStore, prefix string, now func() time.Time) (SnapshotExport, error) {
