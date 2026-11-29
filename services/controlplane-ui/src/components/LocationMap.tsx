@@ -154,7 +154,9 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     const maplibre = maplibreRef.current;
     if (!map || !maplibre || mapState !== "ready") return;
     for (const marker of zoneMarkersRef.current) marker.remove();
-    zoneMarkersRef.current = (props.zones ?? []).map((zone) => {
+    zoneMarkersRef.current = (props.zones ?? []).filter((zone) =>
+      Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)
+    ).map((zone) => {
       const marker = document.createElement("span");
       marker.className = "application-location-map__geographic-zone";
       marker.setAttribute("aria-label", zone.name);
@@ -216,7 +218,7 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
     <div className="application-location-map__surface" aria-hidden="true" style={{ backgroundSize: `100% 100%, 100% 100%, ${gridSize} ${gridSize}, ${gridSize} ${gridSize}` }} />
     <span className="application-location-map__search-radius" aria-hidden="true" title="Nearby search area" />
     <div className="application-location-map__veil" aria-hidden="true" />
-    {props.zones?.map((zone) => {
+    {props.zones?.filter((zone) => Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)).map((zone) => {
       const point = project(zone, zoom);
       return <span
         key={zone.id}

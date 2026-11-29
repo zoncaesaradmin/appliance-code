@@ -15,6 +15,22 @@ export interface ActiveMembership {
 	name: string;
 }
 
+function normalizeNearbyZones(value: unknown): NearbyZone[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object") return [];
+    const raw = candidate as Record<string, unknown>;
+    const id = typeof raw.id === "string" ? raw.id.trim() : "";
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+    const latitude = typeof raw.latitude === "number" ? raw.latitude : Number(raw.latitude);
+    const longitude = typeof raw.longitude === "number" ? raw.longitude : Number(raw.longitude);
+    const distanceKM = typeof raw.distance_km === "number" ? raw.distance_km : Number(raw.distance_km);
+    if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(distanceKM)) return [];
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || distanceKM < 0) return [];
+    return [{ id, name, latitude, longitude, distance_km: distanceKM }];
+  });
+}
+
 // Sentences the identity service writes for the person using the app.
 // Transport failures, HTTP reason phrases, and operator diagnostics stay off the page.
 const memberMessages = new Set([
@@ -119,12 +135,13 @@ export const applicationAuth = {
       body: "{}"
     }).then(() => undefined);
   },
-  nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
-    return request<{ zones: NearbyZone[] }>("/api/app/v1/onboarding/nearby", "Could not find nearby Zonities.", {
+  async nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
+    const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby Zonities.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ latitude, longitude, radius_km: 10, ...(discoveryToken ? { discovery_token: discoveryToken } : {}) })
     });
+    return { zones: normalizeNearbyZones(result?.zones) };
   },
   join(zoneID: string, latitude: number, longitude: number): Promise<{ zone_id: string; status: string; approval_mode: string }> {
     return request<{ zone_id: string; status: string; approval_mode: string }>("/api/app/v1/onboarding/join", "Could not submit the join request.", {

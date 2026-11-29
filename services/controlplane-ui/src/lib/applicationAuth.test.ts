@@ -70,4 +70,20 @@ describe("application auth errors", () => {
     expect(requiresSignIn(new ApplicationAuthError(404, "Could not submit the join request."))).toBe(false);
     expect(requiresSignIn(new Error("Sign in first."))).toBe(false);
   });
+
+  it("keeps an empty or malformed nearby response renderable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { zones: null })));
+
+    await expect(applicationAuth.nearby(12.72, 77.71)).resolves.toEqual({ zones: [] });
+  });
+
+  it("normalizes numeric nearby fields before the map and list render", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, {
+      zones: [{ id: "zone-1", name: "Local", latitude: "12.72", longitude: 77.71, distance_km: "1.2" }]
+    })));
+
+    await expect(applicationAuth.nearby(12.72, 77.71)).resolves.toEqual({
+      zones: [{ id: "zone-1", name: "Local", latitude: 12.72, longitude: 77.71, distance_km: 1.2 }]
+    });
+  });
 });
