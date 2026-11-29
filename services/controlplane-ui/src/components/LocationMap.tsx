@@ -148,7 +148,11 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
       const marker = document.createElement("span");
       marker.className = "application-location-map__geographic-user";
       marker.setAttribute("aria-label", "Selected location");
-      userMarkerRef.current = new maplibre.Marker({ element: marker, anchor: "center" }).addTo(map);
+      // MapLibre updates a marker as soon as it is added. Set its position
+      // before addTo so the first update always has a valid LngLat.
+      userMarkerRef.current = new maplibre.Marker({ element: marker, anchor: "center" })
+        .setLngLat([props.location.longitude, props.location.latitude])
+        .addTo(map);
     }
     userMarkerRef.current.setLngLat([props.location.longitude, props.location.latitude]);
   }, [props.location.latitude, props.location.longitude, mapState]);

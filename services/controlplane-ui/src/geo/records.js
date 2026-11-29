@@ -195,7 +195,11 @@ $("#records-search-form").addEventListener("submit", (event) => {
   $("#records-search").value = "";
   void loadPage(0);
 });
-$("#records-refresh").addEventListener("click", () => { void loadPage(page); });
+$("#records-refresh").addEventListener("click", () => {
+  activeTerm = "";
+  $("#records-search").value = "";
+  void loadPage(0);
+});
 $("#records-previous").addEventListener("click", () => { void loadPage(page - 1); });
 $("#records-next").addEventListener("click", () => { void loadPage(page + 1); });
 $("#zone-details-close").addEventListener("click", closeDetails);
