@@ -86,4 +86,14 @@ describe("application auth errors", () => {
       zones: [{ id: "zone-1", name: "Local", latitude: 12.72, longitude: 77.71, distance_km: 1.2 }]
     });
   });
+
+  it("keeps an empty or malformed membership response renderable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, {
+      memberships: [null, { zone_id: "", name: "" }, { zone_id: "zone-1", name: " Local " }]
+    })));
+
+    await expect(applicationAuth.memberships()).resolves.toEqual({
+      memberships: [{ zone_id: "zone-1", name: "Local" }]
+    });
+  });
 });

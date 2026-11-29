@@ -105,7 +105,9 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
         map.on("load", () => {
           if (disposed) return;
           setMapState("ready");
-          requestAnimationFrame(() => map.resize());
+          requestAnimationFrame(() => {
+            if (!disposed && mapRef.current === map) map.resize();
+          });
         });
         map.on("error", () => {
           if (!disposed) setMapState("error");
@@ -115,7 +117,9 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
           onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
         });
         if (typeof ResizeObserver !== "undefined") {
-          const resizeObserver = new ResizeObserver(() => map.resize());
+          const resizeObserver = new ResizeObserver(() => {
+            if (!disposed && mapRef.current === map) map.resize();
+          });
           resizeObserver.observe(containerRef.current);
           map.once("remove", () => resizeObserver.disconnect());
         }

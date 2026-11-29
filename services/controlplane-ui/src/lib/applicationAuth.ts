@@ -15,6 +15,17 @@ export interface ActiveMembership {
 	name: string;
 }
 
+function normalizeMemberships(value: unknown): ActiveMembership[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object") return [];
+    const raw = candidate as Record<string, unknown>;
+    const zoneID = typeof raw.zone_id === "string" ? raw.zone_id.trim() : "";
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+    return zoneID && name ? [{ zone_id: zoneID, name }] : [];
+  });
+}
+
 function normalizeNearbyZones(value: unknown): NearbyZone[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((candidate) => {
@@ -111,8 +122,9 @@ export const applicationAuth = {
   session(): Promise<ApplicationSessionStatus> {
     return request<ApplicationSessionStatus>("/api/app/v1/auth/session", "Sign-in is unavailable.");
   },
-  memberships(): Promise<{ memberships: ActiveMembership[] }> {
-    return request<{ memberships: ActiveMembership[] }>("/api/app/v1/onboarding/memberships", "Could not load your Zonity memberships.");
+  async memberships(): Promise<{ memberships: ActiveMembership[] }> {
+    const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your Zonity memberships.");
+    return { memberships: normalizeMemberships(result?.memberships) };
   },
   challenge(phone: string): Promise<{ challenge_id: string }> {
     return request<{ challenge_id: string }>("/api/app/v1/auth/otp/challenges", "Could not send a code. Try again.", {
