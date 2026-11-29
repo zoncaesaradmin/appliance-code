@@ -1,5 +1,5 @@
 import React from "react";
-import { BrandMark } from "../components";
+import { BrandMark } from "../components/BrandMark";
 
 type RuntimeErrorBoundaryState = { failed: boolean };
 
