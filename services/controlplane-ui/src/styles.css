@@ -2722,10 +2722,15 @@ body:has(.video-player) {
   font-size: 0.62rem;
 }
 
-.application-location-map__geographic-user,
+.application-location-map__geographic-marker,
 .application-location-map__geographic-zone {
   display: block;
   pointer-events: none;
+}
+
+.application-location-map__geographic-marker {
+  width: 1.35rem;
+  height: 1.65rem;
 }
 
 .application-location-map__geographic-user {
@@ -3174,6 +3179,49 @@ body:has(.video-player) {
 }
 
 @media (max-width: 680px) {
+  .application-modal-scrim {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .application-modal {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(0.8rem + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+  }
+
+  .application-modal__description {
+    margin: 0.75rem 0 0.9rem;
+  }
+
+  .application-location-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0.35rem 0 0.8rem;
+    grid-template-rows: minmax(18rem, 1fr) auto auto;
+  }
+
+  .application-location-map {
+    height: 100%;
+    min-height: 0;
+    border-radius: 0.8rem;
+  }
+
+  .application-location-map--geographic .maplibregl-map,
+  .application-location-map--geographic .maplibregl-canvas-container,
+  .application-location-map--geographic .maplibregl-canvas {
+    min-height: 0;
+  }
+
+  .application-modal__footer {
+    margin-top: auto;
+  }
+
   .header {
     align-items: flex-start;
     flex-direction: column;

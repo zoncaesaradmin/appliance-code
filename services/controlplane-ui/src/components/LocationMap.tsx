@@ -151,8 +151,11 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     map.setCenter([props.location.longitude, props.location.latitude]);
     if (!userMarkerRef.current) {
       const marker = document.createElement("span");
-      marker.className = "application-location-map__geographic-user";
+      marker.className = "application-location-map__geographic-marker";
       marker.setAttribute("aria-label", "Selected location");
+      const pin = document.createElement("span");
+      pin.className = "application-location-map__geographic-user";
+      marker.append(pin);
       // MapLibre updates a marker as soon as it is added. Set its position
       // before addTo so the first update always has a valid LngLat.
       userMarkerRef.current = new maplibre.Marker({ element: marker, anchor: "center" })

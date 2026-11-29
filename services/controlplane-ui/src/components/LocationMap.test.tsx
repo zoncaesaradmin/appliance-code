@@ -23,6 +23,7 @@ it("exposes zoom controls and changes the zoom label", () => {
     root.render(<LocationMap location={{ latitude: 12.72, longitude: 77.71 }} defaultZoom={13} />);
   });
   expect(element.querySelector('[aria-label="Map zoom"]')).toBeTruthy();
+  expect(element.querySelector('.application-location-map__search-radius')).toBeNull();
   expect(element.textContent).toContain("Current location · z13");
   const zoomIn = element.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement;
   act(() => {
@@ -38,6 +39,7 @@ it("reports a new point when the interactive map is clicked", () => {
   });
   const map = element.querySelector(".application-location-map") as HTMLDivElement;
   expect(map).toBeTruthy();
+  expect(element.textContent).toContain("Click or drag the map to place a pin");
   Object.defineProperty(map, "getBoundingClientRect", {
     value: () => ({ left: 0, top: 0, width: 320, height: 240, right: 320, bottom: 240, x: 0, y: 0, toJSON: () => ({}) })
   });
