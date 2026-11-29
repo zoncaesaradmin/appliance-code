@@ -15,7 +15,10 @@ import (
 	"testing"
 )
 
-type fakeStore struct{ saved SaveRequest }
+type fakeStore struct {
+	saved   SaveRequest
+	deleted string
+}
 
 func (s *fakeStore) List(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`[{"name":"test"}]`), nil
@@ -26,6 +29,10 @@ func (s *fakeStore) Export(context.Context) (json.RawMessage, error) {
 func (s *fakeStore) Save(_ context.Context, r SaveRequest) (string, error) {
 	s.saved = r
 	return "zone-id", nil
+}
+func (s *fakeStore) Delete(_ context.Context, id string) (bool, error) {
+	s.deleted = id
+	return id == "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52", nil
 }
 func (s *fakeStore) Ready(context.Context) error { return nil }
 
@@ -38,7 +45,37 @@ func (searchableFakeStore) Export(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`{"type":"FeatureCollection","features":[]}`), nil
 }
 func (searchableFakeStore) Save(context.Context, SaveRequest) (string, error) { return "", nil }
+func (searchableFakeStore) Delete(context.Context, string) (bool, error)      { return false, nil }
 func (searchableFakeStore) Ready(context.Context) error                       { return nil }
+
+func TestDeleteZoneEndpointUsesStableID(t *testing.T) {
+	store := &fakeStore{}
+	h, err := NewHandler(store, "test-internal-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, id string
+		want     int
+	}{
+		{"deleted", "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52", http.StatusNoContent},
+		{"not found", "1ffcf700-13e8-4ef4-89d6-6037024d33c1", http.StatusNotFound},
+		{"invalid ID", "not-a-zone-id", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodDelete, "/api/v1/geo/zones/"+tc.id, nil)
+			req.Header.Set(InternalAuthHeader, "test-internal-token")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+	if store.deleted != "1ffcf700-13e8-4ef4-89d6-6037024d33c1" {
+		t.Fatalf("last deleted ID %q was not passed to the store", store.deleted)
+	}
+}
 
 func TestZoneSearchEndpointReturnsFilteredPage(t *testing.T) {
 	h, err := NewHandler(searchableFakeStore{}, "test-internal-token")

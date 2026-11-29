@@ -29,8 +29,8 @@ root.innerHTML = `
         <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
         <div class="records-table-wrap">
           <table class="records-table">
-            <thead><tr><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th></tr></thead>
-            <tbody id="records-list"><tr><td class="records-empty" colspan="4">Loading records…</td></tr></tbody>
+            <thead><tr><th scope="col" class="record-select-heading"><span class="sr-only">Select</span></th><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th><th scope="col" class="record-actions-heading"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody id="records-list"><tr><td class="records-empty" colspan="6">Loading records…</td></tr></tbody>
           </table>
         </div>
         <div class="records-pagination">
@@ -68,6 +68,8 @@ let total = 0;
 let zones = [];
 let activeTerm = "";
 let previouslyFocused = null;
+let selectedZoneID = null;
+let openActions = null;
 
 function formatArea(value) {
   return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString()} m²` : "—";
@@ -101,8 +103,43 @@ function request(path, options = {}, retryAuth = true) {
       throw new Error("Authentication required.");
     }
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    if (response.status === 204) return null;
     return response.json();
   });
+}
+
+function closeActions(restoreFocus = false) {
+  if (!openActions) return;
+  const trigger = openActions.button;
+  openActions.menu.hidden = true;
+  trigger.setAttribute("aria-expanded", "false");
+  openActions = null;
+  if (restoreFocus) trigger.focus();
+}
+
+function selectZone(id) {
+  selectedZoneID = id;
+  for (const row of document.querySelectorAll("#records-list tr[data-zone-id]")) {
+    const selected = row.dataset.zoneId === id;
+    row.classList.toggle("is-selected", selected);
+    const input = row.querySelector('input[type="radio"]');
+    if (input) input.checked = selected;
+  }
+}
+
+async function deleteZone(zone) {
+  closeActions();
+  if (!window.confirm(`Delete “${zone.name || "Unnamed microzone"}”? This permanently removes only zone ${zone.id} and cannot be undone.`)) return;
+  $("#records-status").textContent = `Deleting ${zone.name || "microzone"}…`;
+  try {
+    await request(`zones/${encodeURIComponent(zone.id)}`, { method: "DELETE" });
+    if (zones.length === 1 && page > 0) page -= 1;
+    selectedZoneID = null;
+    await loadPage(page);
+    $("#records-status").textContent = `${zone.name || "Microzone"} deleted.`;
+  } catch (error) {
+    $("#records-status").textContent = error instanceof Error ? error.message : "Could not delete the microzone.";
+  }
 }
 
 function render() {
@@ -116,7 +153,7 @@ function render() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 4;
+    cell.colSpan = 6;
     cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
     list.append(row);
@@ -124,19 +161,23 @@ function render() {
   }
   for (const zone of zones) {
     const row = document.createElement("tr");
-    row.tabIndex = 0;
-    row.setAttribute("role", "button");
-    row.setAttribute("aria-label", `Open details for ${zone.name || "unnamed microzone"}`);
-    row.addEventListener("click", () => openDetails(zone));
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        openDetails(zone);
-      }
-    });
+    row.dataset.zoneId = zone.id;
+    row.classList.toggle("is-selected", selectedZoneID === zone.id);
+    const selection = document.createElement("td");
+    selection.className = "record-select";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "zone-selection";
+    radio.checked = selectedZoneID === zone.id;
+    radio.setAttribute("aria-label", `Select ${zone.name || "unnamed microzone"}`);
+    radio.addEventListener("change", () => selectZone(zone.id));
+    selection.append(radio);
     const name = document.createElement("td");
-    const title = document.createElement("strong");
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "record-open-details";
     title.textContent = zone.name || "Unnamed microzone";
+    title.addEventListener("click", () => openDetails(zone));
     name.append(title);
     const id = document.createElement("td");
     id.className = "record-id";
@@ -146,7 +187,39 @@ function render() {
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    row.append(name, id, area, updated);
+    const actions = document.createElement("td");
+    actions.className = "record-actions";
+    const actionsButton = document.createElement("button");
+    actionsButton.type = "button";
+    actionsButton.className = "record-actions__trigger";
+    actionsButton.setAttribute("aria-label", `Actions for ${zone.name || "unnamed microzone"}`);
+    actionsButton.setAttribute("aria-haspopup", "menu");
+    actionsButton.setAttribute("aria-expanded", "false");
+    actionsButton.textContent = "⋯";
+    const menu = document.createElement("div");
+    menu.className = "record-actions__menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "record-actions__delete";
+    deleteButton.setAttribute("role", "menuitem");
+    deleteButton.textContent = "Delete microzone";
+    deleteButton.addEventListener("click", () => { void deleteZone(zone); });
+    menu.append(deleteButton);
+    actionsButton.addEventListener("click", () => {
+      const opening = menu.hidden;
+      closeActions();
+      selectZone(zone.id);
+      if (opening) {
+        menu.hidden = false;
+        actionsButton.setAttribute("aria-expanded", "true");
+        openActions = { button: actionsButton, menu };
+        deleteButton.focus();
+      }
+    });
+    actions.append(actionsButton, menu);
+    row.append(selection, name, id, area, updated, actions);
     list.append(row);
   }
 }
@@ -172,6 +245,8 @@ function closeDetails() {
 
 async function loadPage(nextPage = page) {
   page = Math.max(0, nextPage);
+  closeActions();
+  selectedZoneID = null;
   $("#records-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
@@ -207,6 +282,10 @@ $("#zone-details-dismiss").addEventListener("click", closeDetails);
 $("[data-close-details]").addEventListener("click", closeDetails);
 document.addEventListener("keydown", (event) => {
   const dialog = $("#zone-details");
+  if (dialog.hidden && event.key === "Escape") {
+    closeActions(true);
+    return;
+  }
   if (dialog.hidden) return;
   if (event.key === "Escape") {
     closeDetails();
@@ -224,6 +303,10 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     first.focus();
   }
+});
+document.addEventListener("click", (event) => {
+  if (!openActions || openActions.button.contains(event.target) || openActions.menu.contains(event.target)) return;
+  closeActions();
 });
 
 try {

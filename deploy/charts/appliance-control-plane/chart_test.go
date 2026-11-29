@@ -1014,8 +1014,17 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 		t.Fatal("Geo PostgreSQL must reconcile the persisted role password on startup")
 	}
 	migrations := findByKindAndName(appsDocs, "ConfigMap", "geo-migrations")
-	if migrations == nil || !strings.Contains(fmt.Sprint(at(migrations, "data", "migrations.sql")), "api.import_zones") {
+	if migrations == nil {
+		t.Fatal("Geo migrations ConfigMap is required")
+	}
+	migrationSQL := fmt.Sprint(at(migrations, "data", "migrations.sql"))
+	if !strings.Contains(migrationSQL, "api.import_zones") {
 		t.Fatal("Geo migrations must provide the shared snapshot import function")
+	}
+	for _, required := range []string{"zones_enrich_derived_fields", "center_latitude", "center_longitude", "005_zone_enrichment.sql"} {
+		if !strings.Contains(migrationSQL, required) {
+			t.Fatalf("Geo migrations must provide persisted zone enrichment field %q", required)
+		}
 	}
 }
 

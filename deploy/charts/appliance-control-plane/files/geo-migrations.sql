@@ -9,17 +9,44 @@ CREATE TABLE IF NOT EXISTS public.zones (
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
   description text NOT NULL DEFAULT '',
   boundary geometry(MultiPolygon, 4326) NOT NULL CHECK (NOT ST_IsEmpty(boundary) AND ST_IsValid(boundary)),
+  center geometry(Point, 4326),
+  center_latitude double precision,
+  center_longitude double precision,
   revision integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center geometry(Point, 4326);
+ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center_latitude double precision;
+ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center_longitude double precision;
 CREATE INDEX IF NOT EXISTS zones_boundary_gix ON public.zones USING gist(boundary);
 CREATE INDEX IF NOT EXISTS zones_geography_gix ON public.zones USING gist((boundary::geography));
 CREATE SCHEMA IF NOT EXISTS api;
+CREATE OR REPLACE FUNCTION api.enrich_zone_derived_fields()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  NEW.center := ST_Centroid(NEW.boundary);
+  NEW.center_latitude := ST_Y(NEW.center);
+  NEW.center_longitude := ST_X(NEW.center);
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS zones_enrich_derived_fields ON public.zones;
+CREATE TRIGGER zones_enrich_derived_fields
+BEFORE INSERT OR UPDATE OF boundary ON public.zones
+FOR EACH ROW EXECUTE FUNCTION api.enrich_zone_derived_fields();
+UPDATE public.zones
+SET boundary = boundary
+WHERE center IS NULL OR center_latitude IS NULL OR center_longitude IS NULL;
+ALTER TABLE public.zones ALTER COLUMN center SET NOT NULL;
+ALTER TABLE public.zones ALTER COLUMN center_latitude SET NOT NULL;
+ALTER TABLE public.zones ALTER COLUMN center_longitude SET NOT NULL;
 CREATE OR REPLACE VIEW api.zones AS
 SELECT id, name, description, revision, created_at, updated_at,
   ST_AsGeoJSON(boundary)::json AS geometry,
-  ST_AsGeoJSON(ST_Centroid(boundary))::json AS centroid,
+  ST_AsGeoJSON(center)::json AS center,
+  ST_AsGeoJSON(center)::json AS centroid,
+  center_latitude,
+  center_longitude,
   ST_AsGeoJSON(ST_PointOnSurface(boundary))::json AS representative_point,
   ST_Area(boundary::geography) AS area_sq_m,
   ST_Perimeter(boundary::geography) AS perimeter_m
@@ -41,7 +68,7 @@ BEGIN
   RETURN result;
 END $$;
 CREATE OR REPLACE FUNCTION api.export_zones() RETURNS jsonb LANGUAGE sql STABLE AS $$
-  SELECT jsonb_build_object('type','FeatureCollection','features',COALESCE(jsonb_agg(jsonb_build_object('type','Feature','id',z.id,'geometry',ST_AsGeoJSON(z.boundary)::jsonb,'properties',jsonb_build_object('name',z.name,'description',z.description,'revision',z.revision,'area_sq_m',ST_Area(z.boundary::geography),'perimeter_m',ST_Perimeter(z.boundary::geography)) ) ORDER BY z.name,z.id),'[]'::jsonb)) FROM public.zones z;
+  SELECT jsonb_build_object('type','FeatureCollection','features',COALESCE(jsonb_agg(jsonb_build_object('type','Feature','id',z.id,'geometry',ST_AsGeoJSON(z.boundary)::jsonb,'properties',jsonb_build_object('name',z.name,'description',z.description,'revision',z.revision,'center',ST_AsGeoJSON(z.center)::jsonb,'center_latitude',z.center_latitude,'center_longitude',z.center_longitude,'area_sq_m',ST_Area(z.boundary::geography),'perimeter_m',ST_Perimeter(z.boundary::geography)) ) ORDER BY z.name,z.id),'[]'::jsonb)) FROM public.zones z;
 $$;
 CREATE OR REPLACE FUNCTION api.import_zones(p_zones jsonb)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -76,5 +103,6 @@ BEGIN
 END $$;
 GRANT USAGE ON SCHEMA api TO geo;
 GRANT SELECT ON api.zones, public.zones TO geo;
+GRANT DELETE ON public.zones TO geo;
 GRANT EXECUTE ON FUNCTION api.save_zone(text,text,jsonb,uuid,integer), api.export_zones(), api.import_zones(jsonb) TO geo;
-INSERT INTO public.zone_schema_migrations(version) VALUES ('001_init.sql'), ('002_export.sql'), ('003_access.sql'), ('004_migration_history.sql') ON CONFLICT DO NOTHING;
+INSERT INTO public.zone_schema_migrations(version) VALUES ('001_init.sql'), ('002_export.sql'), ('003_access.sql'), ('004_migration_history.sql'), ('005_zone_enrichment.sql') ON CONFLICT DO NOTHING;

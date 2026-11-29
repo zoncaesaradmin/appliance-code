@@ -59,11 +59,17 @@
   open the detail dialog; descriptions and revision metadata stay out of the
   scan path. The registry stylesheet is isolated from the map editor so global
   `main` and `section` layout rules cannot turn the page into horizontal cards.
+  Each row has a single-select control and a compact overflow action at the
+  far right. Destructive deletion is addressed by stable zone ID, requires
+  explicit confirmation, and refreshes the current page after success.
 - The Geo editor must make persistence intent explicit. A new draft uses
   **Save microzone** and inserts a new stable ID; a loaded record uses
   **Update microzone**. If a user clears a loaded boundary and draws a
   different feature, saving must warn that the existing record will be
   replaced and direct the user to **New zone** for a separate record.
+- The Geo editor opens centered on Bengaluru (`12.9716, 77.5946`) when no
+  current location, saved zone, or operator-entered coordinate has taken
+  precedence.
 
 ## PWA and security
 
@@ -135,6 +141,10 @@
 - 2026-11-29: Made Geo create-versus-update intent explicit and guarded the
   clear/redraw path so a newly drawn boundary cannot silently replace the
   previously selected microzone.
+- 2026-11-29: Changed the Geo editor's neutral initial map view from Pune to
+  Bengaluru and aligned the coordinate input example with that default.
+- 2026-11-29: Added stable-ID microzone deletion to the registry through a
+  single-select row and compact overflow action with destructive confirmation.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

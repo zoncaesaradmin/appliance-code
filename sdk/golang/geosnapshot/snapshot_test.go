@@ -59,7 +59,7 @@ func (l *fakeLoader) ReplaceZones(_ context.Context, zones []Zone) (int, error) 
 }
 
 func TestReadAndLoadVerifiesSnapshotContract(t *testing.T) {
-	content := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-1","geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]},"properties":{"name":"One","description":"first","revision":3}}]}`)
+	content := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-1","geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]},"properties":{"name":"One","description":"first","revision":3,"center":{"type":"Point","coordinates":[77.6666666667,12.3333333333]},"center_latitude":12.3333333333,"center_longitude":77.6666666667}}]}`)
 	digest := sha256.Sum256(content)
 	manifest := Manifest{
 		SchemaVersion:   SchemaVersion,
@@ -95,7 +95,7 @@ func TestReadAndLoadVerifiesSnapshotContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Manifest != manifest || len(snapshot.Zones) != 1 || snapshot.Zones[0].ID != "zone-1" {
+	if snapshot.Manifest != manifest || len(snapshot.Zones) != 1 || snapshot.Zones[0].ID != "zone-1" || snapshot.Zones[0].CenterLatitude == nil || *snapshot.Zones[0].CenterLatitude != 12.3333333333 || snapshot.Zones[0].CenterLongitude == nil || *snapshot.Zones[0].CenterLongitude != 77.6666666667 {
 		t.Fatalf("unexpected snapshot: %+v", snapshot)
 	}
 	loader := &fakeLoader{}
@@ -142,6 +142,14 @@ func TestReadRejectsDigestMismatch(t *testing.T) {
 	store := &memoryStore{objects: map[string][]byte{manifest.CurrentKey: manifestBytes, manifest.ManifestKey: manifestBytes, manifest.ContentKey: compressed.Bytes()}}
 	if _, err := Read(context.Background(), store, "geo/zones"); err == nil {
 		t.Fatal("Read accepted content with a mismatched digest")
+	}
+}
+
+func TestWriteRejectsPartialCenterEnrichment(t *testing.T) {
+	content := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-1","geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]},"properties":{"name":"One","center_latitude":12.3}}]}`)
+	store := &memoryStore{objects: map[string][]byte{}}
+	if _, err := Write(context.Background(), store, "geo/zones", content, time.Now()); err == nil || !strings.Contains(err.Error(), "fields must be supplied together") {
+		t.Fatalf("Write accepted partial center enrichment: %v", err)
 	}
 }
 

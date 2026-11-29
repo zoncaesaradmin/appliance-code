@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 )
@@ -47,11 +48,14 @@ type Manifest struct {
 // Zone is the canonical snapshot representation consumed by Postgres loaders.
 // Geometry is a GeoJSON Polygon or MultiPolygon object with SRID 4326.
 type Zone struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Revision    int             `json:"revision"`
-	Geometry    json.RawMessage `json:"geometry"`
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	Description     string          `json:"description"`
+	Revision        int             `json:"revision"`
+	Geometry        json.RawMessage `json:"geometry"`
+	Center          json.RawMessage `json:"center,omitempty"`
+	CenterLatitude  *float64        `json:"center_latitude,omitempty"`
+	CenterLongitude *float64        `json:"center_longitude,omitempty"`
 }
 
 type Snapshot struct {
@@ -356,9 +360,46 @@ func parseZones(content []byte) ([]Zone, error) {
 		if err := json.Unmarshal(feature.Geometry, &geometry); err != nil || (geometry.Type != "Polygon" && geometry.Type != "MultiPolygon") || len(geometry.Coordinates) == 0 || string(geometry.Coordinates) == "null" {
 			return nil, fmt.Errorf("feature %d has invalid geometry", index)
 		}
-		zones = append(zones, Zone{ID: feature.ID, Name: name, Description: description, Revision: revision, Geometry: append(json.RawMessage(nil), feature.Geometry...)})
+		center, centerLatitude, centerLongitude, err := centerProperties(feature.Properties)
+		if err != nil {
+			return nil, fmt.Errorf("feature %d center: %w", index, err)
+		}
+		zones = append(zones, Zone{
+			ID: feature.ID, Name: name, Description: description, Revision: revision,
+			Geometry: append(json.RawMessage(nil), feature.Geometry...), Center: center,
+			CenterLatitude: centerLatitude, CenterLongitude: centerLongitude,
+		})
 	}
 	return zones, nil
+}
+
+func centerProperties(properties map[string]json.RawMessage) (json.RawMessage, *float64, *float64, error) {
+	centerRaw, hasCenter := properties["center"]
+	latitude, hasLatitude, err := propertyFloat(properties, "center_latitude")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	longitude, hasLongitude, err := propertyFloat(properties, "center_longitude")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !hasCenter && !hasLatitude && !hasLongitude {
+		return nil, nil, nil, nil
+	}
+	if !hasCenter || !hasLatitude || !hasLongitude {
+		return nil, nil, nil, errors.New("fields must be supplied together")
+	}
+	var center struct {
+		Type        string     `json:"type"`
+		Coordinates [2]float64 `json:"coordinates"`
+	}
+	if err := json.Unmarshal(centerRaw, &center); err != nil || center.Type != "Point" {
+		return nil, nil, nil, errors.New("must contain a GeoJSON Point")
+	}
+	if latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || math.Abs(center.Coordinates[0]-longitude) > 1e-8 || math.Abs(center.Coordinates[1]-latitude) > 1e-8 {
+		return nil, nil, nil, errors.New("coordinates are inconsistent or out of range")
+	}
+	return append(json.RawMessage(nil), centerRaw...), &latitude, &longitude, nil
 }
 
 func propertyString(properties map[string]json.RawMessage, key string, required bool) (string, error) {
@@ -389,4 +430,16 @@ func propertyInt(properties map[string]json.RawMessage, key string, defaultValue
 		return 0, errors.New("must be an integer")
 	}
 	return value, nil
+}
+
+func propertyFloat(properties map[string]json.RawMessage, key string) (float64, bool, error) {
+	raw, ok := properties[key]
+	if !ok {
+		return 0, false, nil
+	}
+	var value float64
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return 0, false, errors.New("must be a number")
+	}
+	return value, true, nil
 }

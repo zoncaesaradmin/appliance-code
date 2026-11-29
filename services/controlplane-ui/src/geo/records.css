@@ -151,10 +151,12 @@ main.records-main {
   text-transform: uppercase;
 }
 
-.records-table th:nth-child(1) { width: 34%; }
-.records-table th:nth-child(2) { width: 31%; }
-.records-table th:nth-child(3) { width: 15%; }
-.records-table th:nth-child(4) { width: 20%; }
+.records-table th:nth-child(1) { width: 5%; }
+.records-table th:nth-child(2) { width: 29%; }
+.records-table th:nth-child(3) { width: 28%; }
+.records-table th:nth-child(4) { width: 14%; }
+.records-table th:nth-child(5) { width: 18%; }
+.records-table th:nth-child(6) { width: 6%; }
 
 .records-table td {
   padding: 15px 18px;
@@ -162,24 +164,47 @@ main.records-main {
   vertical-align: middle;
 }
 
-.records-table tbody tr[role="button"] {
-  cursor: pointer;
+.records-table tbody tr {
   transition: background 150ms ease-out;
 }
 
-.records-table tbody tr[role="button"]:hover,
-.records-table tbody tr[role="button"]:focus-visible {
-  outline: none;
+.records-table tbody tr:hover,
+.records-table tbody tr.is-selected {
   background: oklch(96% 0.025 185);
 }
 
-.records-table tbody tr[role="button"]:focus-visible {
+.records-table tbody tr.is-selected {
   box-shadow: inset 3px 0 0 oklch(56% 0.12 60);
 }
 
-.records-table strong {
-  display: block;
+.record-select-heading,
+.record-select {
+  text-align: center;
+}
+
+.record-select input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--records-accent);
+}
+
+.record-open-details {
+  display: inline;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--records-ink);
+  font: inherit;
   font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.record-open-details:hover {
+  color: var(--records-accent);
+  text-decoration: underline;
 }
 
 .records-table .record-id {
@@ -192,6 +217,68 @@ main.records-main {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.record-actions-heading,
+.record-actions {
+  text-align: right;
+}
+
+.record-actions {
+  position: relative;
+}
+
+.record-actions:has(.record-actions__menu:not([hidden])) {
+  padding-bottom: 56px;
+}
+
+.record-actions__trigger {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--records-ink);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.record-actions__trigger:hover,
+.record-actions__trigger[aria-expanded="true"] {
+  border-color: var(--records-line);
+  background: white;
+}
+
+.record-actions__menu {
+  position: absolute;
+  z-index: 2;
+  top: 48px;
+  right: 18px;
+  width: max-content;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--records-line);
+  border-radius: 5px;
+  background: white;
+}
+
+.record-actions__delete {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: oklch(48% 0.17 30);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.record-actions__delete:hover,
+.record-actions__delete:focus-visible {
+  background: oklch(96% 0.025 30);
 }
 
 .records-empty {
@@ -298,7 +385,7 @@ main.records-main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .records-table tbody tr[role="button"] {
+  .records-table tbody tr {
     transition: none;
   }
 }

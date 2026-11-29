@@ -21,7 +21,7 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 		return errors.New("geo database is required")
 	}
 	var version string
-	if err := s.DB.QueryRowContext(ctx, `SELECT version FROM public.zone_schema_migrations WHERE version = '004_migration_history.sql'`).Scan(&version); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT version FROM public.zone_schema_migrations WHERE version = '005_zone_enrichment.sql'`).Scan(&version); err != nil {
 		return fmt.Errorf("geo schema readiness: %w", err)
 	}
 	return nil
@@ -91,4 +91,19 @@ func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (string, e
 		return "", fmt.Errorf("save zone: %w", err)
 	}
 	return id, nil
+}
+
+func (s PostgresStore) Delete(ctx context.Context, id string) (bool, error) {
+	if s.DB == nil {
+		return false, errors.New("geo database is required")
+	}
+	result, err := s.DB.ExecContext(ctx, `DELETE FROM public.zones WHERE id = $1::uuid`, id)
+	if err != nil {
+		return false, fmt.Errorf("delete zone %s: %w", id, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("delete zone %s result: %w", id, err)
+	}
+	return rows == 1, nil
 }

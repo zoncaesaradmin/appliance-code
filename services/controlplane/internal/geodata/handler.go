@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"appliance-code/sdk/golang/geosnapshot"
+	"github.com/google/uuid"
 )
 
 const InternalAuthHeader = "X-Appliance-Internal-Auth"
@@ -34,6 +35,7 @@ type Store interface {
 	List(context.Context) (json.RawMessage, error)
 	Export(context.Context) (json.RawMessage, error)
 	Save(context.Context, SaveRequest) (string, error)
+	Delete(context.Context, string) (bool, error)
 	Ready(context.Context) error
 }
 
@@ -129,6 +131,23 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 			Limit  int             `json:"limit"`
 			Offset int             `json:"offset"`
 		}{Zones: zones, Total: total, Limit: limit, Offset: offset})
+	}))
+	mux.HandleFunc("DELETE /api/v1/geo/zones/{id}", protect(func(w http.ResponseWriter, r *http.Request) {
+		id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+		if err != nil {
+			http.Error(w, "invalid zone ID", http.StatusBadRequest)
+			return
+		}
+		deleted, err := store.Delete(r.Context(), id.String())
+		if err != nil {
+			http.Error(w, "could not delete zone", http.StatusServiceUnavailable)
+			return
+		}
+		if !deleted {
+			http.Error(w, "zone not found", http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("GET /api/v1/geo/snapshots", protect(func(w http.ResponseWriter, r *http.Request) {
 		if snapshots == nil {

@@ -176,7 +176,7 @@ var AllPermissions = []storage.Permission{
 	{Name: PermOrdersRead, Description: "Read ordering offerings and submitted orders"},
 	{Name: PermOrdersWrite, Description: "Submit orders"},
 	{Name: PermGeoRead, Description: "Read Geo-Zone boundaries and spatial query results"},
-	{Name: PermGeoWrite, Description: "Create, update, and export Geo-Zone boundaries"},
+	{Name: PermGeoWrite, Description: "Create, update, delete, and export Geo-Zone boundaries"},
 }
 
 func allPermissionNames() []string {

@@ -19,5 +19,12 @@ _ = result
 
 `Read` follows `current.json`, verifies the manifest and SHA-256 digest, limits
 the decompressed payload, and parses stable zone IDs plus GeoJSON geometry.
+Each exported feature carries its persisted `center` GeoJSON Point together
+with `center_latitude` and `center_longitude`. Older schema-v1 snapshots that
+predate enrichment remain readable; when any center field is present, all
+three must be present and consistent. The center is derived data, so imports
+recompute it from the authoritative boundary rather than trusting snapshot
+coordinates.
+
 `PostgresLoader` calls the canonical `api.import_zones(jsonb)` function, which
 replaces the target set atomically.
