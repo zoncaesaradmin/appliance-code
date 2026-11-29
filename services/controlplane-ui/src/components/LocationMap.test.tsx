@@ -23,12 +23,12 @@ it("exposes zoom controls and changes the zoom label", () => {
     root.render(<LocationMap location={{ latitude: 12.72, longitude: 77.71 }} defaultZoom={13} />);
   });
   expect(element.querySelector('[aria-label="Map zoom"]')).toBeTruthy();
-  expect(element.textContent).toContain("Location preview · z13");
+  expect(element.textContent).toContain("Current location · z13");
   const zoomIn = element.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement;
   act(() => {
     zoomIn.click();
   });
-  expect(element.textContent).toContain("Location preview · z14");
+  expect(element.textContent).toContain("Current location · z14");
 });
 
 it("reports a new point when the interactive map is clicked", () => {

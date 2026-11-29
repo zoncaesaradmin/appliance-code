@@ -1,4 +1,4 @@
-const CACHE_NAME = "zonity-shell-v22";
+const CACHE_NAME = "zonity-shell-v23";
 const SHELL_URLS = [
   "/",
   "/app",

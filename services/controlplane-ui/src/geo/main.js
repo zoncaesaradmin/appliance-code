@@ -41,7 +41,20 @@ const map = new maplibregl.Map({container:'map',style:mapStyle,center:initialCen
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 map.addControl(new maplibregl.AttributionControl({customAttribution: offlineMap ? 'Offline coordinate map' : undefined}), 'bottom-left');
 if (offlineMap) $('#hint').textContent = 'Offline coordinate map · navigate to a location, then draw its boundary.';
+if (!offlineMap) $('#hint').textContent = 'Loading map…';
 map.on('moveend', () => { if (offlineMap) updateOfflineGrid(map); });
+map.on('load', () => {
+  // The Geo entry can be opened while the shell is still laying out the
+  // workspace. Resize after the first paint so the canvas and interactions
+  // cover the full map pane instead of a zero-sized initial measurement.
+  requestAnimationFrame(() => map.resize());
+  if (!offlineMap) $('#hint').textContent = 'Navigate to a location, then draw its boundary.';
+});
+if (typeof ResizeObserver !== 'undefined') {
+  const resizeObserver = new ResizeObserver(() => map.resize());
+  resizeObserver.observe($('#map'));
+  map.once('remove', () => resizeObserver.disconnect());
+}
 let locationMarker, locationRequest = 0;
 function locationStatus(message, error = false) {
   $('#coordinate-status').textContent = message;
@@ -62,7 +75,11 @@ map.on('load', () => {
   draw.on('finish', () => { draw.setMode('select'); $('#hint').textContent = 'Select the boundary to move its vertices.'; });
   draw.on('change', () => { if (!loadingZone) setDirty(true); updateGeometryReadout(); });
 });
-map.on('error', (e) => { if (!map.loaded()) $('#status').textContent = 'The basemap could not load. Check the map provider and network.'; });
+map.on('error', () => {
+  $('#status').textContent = 'The basemap could not load. Check the map style, tile source, and network.';
+  $('#status').classList.add('error');
+  $('#hint').textContent = 'Basemap unavailable · check the map style and tile source.';
+});
 function polygon() { return draw?.getSnapshot().find(f => f.geometry.type === 'Polygon' && f.properties.mode === 'polygon'); }
 function updateGeometryReadout() {
   const points = polygon()?.geometry.coordinates[0];

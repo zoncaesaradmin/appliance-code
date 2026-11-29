@@ -80,6 +80,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
   const interactiveRef = useRef(props.interactive);
   const onSelectRef = useRef(props.onSelect);
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
+  const locationLabel = props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location";
 
   interactiveRef.current = props.interactive;
   onSelectRef.current = props.onSelect;
@@ -177,13 +178,14 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
     {mapState === "loading" ? <span className="application-location-map__status">Loading map…</span> : null}
     {mapState === "error" ? <span className="application-location-map__status application-location-map__status--error">Map tiles could not be loaded. Check the basemap configuration.</span> : null}
-    <span className="application-location-map__label">Current location</span>
+    <span className="application-location-map__label">{locationLabel}</span>
   </div>;
 }
 
 function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
   const defaultZoom = props.defaultZoom ?? DEFAULT_ZOOM;
   const [zoom, setZoom] = useState(defaultZoom);
+  const locationLabel = props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location";
   const center = project(props.location, zoom);
   const gridSize = `${Math.max(1.5, 3.6 - (zoom - MIN_ZOOM) * 0.28)}rem`;
 
@@ -230,6 +232,6 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={(event) => changeZoom(-1, event)}>−</button>
     </div>
     {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
-    <span className="application-location-map__label">Location preview · z{zoom}</span>
+    <span className="application-location-map__label">{locationLabel} · z{zoom}</span>
   </div>;
 }
