@@ -39,6 +39,42 @@ func TestEmbeddedSchemaMatchesChart(t *testing.T) {
 	}
 }
 
+func TestZoneViewAppendsNewColumnsAfterExistingColumns(t *testing.T) {
+	statements, err := splitSQL(schemaSQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view string
+	for _, statement := range statements {
+		if strings.HasPrefix(statement, "CREATE OR REPLACE VIEW api.zones AS") {
+			view = statement
+			break
+		}
+	}
+	if view == "" {
+		t.Fatal("api.zones view is missing")
+	}
+
+	columns := []string{
+		"ST_AsGeoJSON(boundary)::json AS geometry",
+		"ST_AsGeoJSON(center)::json AS centroid",
+		"ST_AsGeoJSON(ST_PointOnSurface(boundary))::json AS representative_point",
+		"ST_Area(boundary::geography) AS area_sq_m",
+		"ST_Perimeter(boundary::geography) AS perimeter_m",
+		"ST_AsGeoJSON(center)::json AS center",
+		"center_latitude",
+		"center_longitude",
+	}
+	position := 0
+	for _, column := range columns {
+		next := strings.Index(view[position:], column)
+		if next < 0 {
+			t.Fatalf("api.zones column %q is missing or out of order", column)
+		}
+		position += next + len(column)
+	}
+}
+
 func TestSplitSQLRejectsUnterminatedQuote(t *testing.T) {
 	if _, err := splitSQL("SELECT 'unterminated"); err == nil {
 		t.Fatal("expected unterminated SQL to be rejected")

@@ -43,13 +43,13 @@ ALTER TABLE public.zones ALTER COLUMN center_longitude SET NOT NULL;
 CREATE OR REPLACE VIEW api.zones AS
 SELECT id, name, description, revision, created_at, updated_at,
   ST_AsGeoJSON(boundary)::json AS geometry,
-  ST_AsGeoJSON(center)::json AS center,
   ST_AsGeoJSON(center)::json AS centroid,
-  center_latitude,
-  center_longitude,
   ST_AsGeoJSON(ST_PointOnSurface(boundary))::json AS representative_point,
   ST_Area(boundary::geography) AS area_sq_m,
-  ST_Perimeter(boundary::geography) AS perimeter_m
+  ST_Perimeter(boundary::geography) AS perimeter_m,
+  ST_AsGeoJSON(center)::json AS center,
+  center_latitude,
+  center_longitude
 FROM public.zones;
 CREATE OR REPLACE FUNCTION api.save_zone(p_name text, p_description text, p_geometry jsonb, p_id uuid DEFAULT NULL, p_revision integer DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
