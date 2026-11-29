@@ -1,6 +1,7 @@
 import { clearAuth, loadAuth } from "../auth.ts";
 import { client } from "../lib/api.ts";
 import "./style.css";
+import "./records.css";
 
 const root = document.querySelector("#geo-app");
 root.innerHTML = `
@@ -10,21 +11,36 @@ root.innerHTML = `
       <a class="records-back" href="/geo">← Back to editor</a>
     </header>
     <main class="records-main">
-      <p class="records-kicker">MICROZONE REGISTRY</p>
-      <div class="records-heading">
-        <div>
-          <h1>Saved microzones</h1>
-          <p class="records-lede">Browse the zones currently stored in the registry.</p>
+      <div class="records-card">
+        <div class="records-card__header">
+          <div>
+            <p class="records-kicker">MICROZONE REGISTRY</p>
+            <h1>Saved microzones</h1>
+          </div>
+          <button id="records-refresh" class="records-refresh" type="button">Refresh <span aria-hidden="true">↻</span></button>
         </div>
-        <button id="records-refresh" class="secondary" type="button">Refresh ↻</button>
+        <form id="records-search-form" class="records-toolbar" role="search">
+          <label class="records-search" for="records-search">Search by name or zone ID</label>
+          <div class="records-search__controls">
+            <input id="records-search" type="search" placeholder="Search microzones" autocomplete="off">
+            <button class="primary" type="submit">Search</button>
+          </div>
+        </form>
+        <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
+        <div class="records-table-wrap">
+          <table class="records-table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th></tr></thead>
+            <tbody id="records-list"><tr><td class="records-empty" colspan="4">Loading records…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="records-pagination">
+          <span id="records-page" class="records-page-count"></span>
+          <div class="records-page-controls" aria-label="Pagination">
+            <button id="records-previous" type="button" aria-label="Previous page">←</button>
+            <button id="records-next" type="button" aria-label="Next page">→</button>
+          </div>
+        </div>
       </div>
-      <form id="records-search-form" class="records-toolbar">
-        <label class="records-search">Search the registry<input id="records-search" type="search" placeholder="Name or zone ID" autocomplete="off"></label>
-        <button class="primary" type="submit">Search</button>
-      </form>
-      <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
-      <div class="records-table-wrap"><table class="records-table"><thead><tr><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col">Revision</th><th scope="col">Area</th><th scope="col">Updated</th></tr></thead><tbody id="records-list"><tr><td class="records-empty" colspan="5">Loading records…</td></tr></tbody></table></div>
-      <div class="records-pagination"><button id="records-previous" class="secondary" type="button">← Previous</button><span id="records-page" class="records-count"></span><button id="records-next" class="secondary" type="button">Next →</button></div>
     </main>
     <div id="zone-details" class="records-dialog" hidden>
       <div class="records-dialog__backdrop" data-close-details></div>
@@ -46,7 +62,7 @@ root.innerHTML = `
   </div>`;
 
 const $ = (selector) => document.querySelector(selector);
-const pageSize = 25;
+const pageSize = 20;
 let page = 0;
 let total = 0;
 let zones = [];
@@ -100,7 +116,7 @@ function render() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 5;
+    cell.colSpan = 4;
     cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
     list.append(row);
@@ -125,15 +141,12 @@ function render() {
     const id = document.createElement("td");
     id.className = "record-id";
     id.textContent = zone.id || "—";
-    const revision = document.createElement("td");
-    revision.className = "record-number";
-    revision.textContent = zone.revision == null ? "—" : String(zone.revision);
     const area = document.createElement("td");
     area.className = "record-number";
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    row.append(name, id, revision, area, updated);
+    row.append(name, id, area, updated);
     list.append(row);
   }
 }
@@ -189,7 +202,24 @@ $("#zone-details-close").addEventListener("click", closeDetails);
 $("#zone-details-dismiss").addEventListener("click", closeDetails);
 $("[data-close-details]").addEventListener("click", closeDetails);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("#zone-details").hidden) closeDetails();
+  const dialog = $("#zone-details");
+  if (dialog.hidden) return;
+  if (event.key === "Escape") {
+    closeDetails();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [...dialog.querySelectorAll("button:not([disabled]), a[href]")];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 try {

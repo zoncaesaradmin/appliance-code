@@ -9,6 +9,21 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function geoEntryPlugin() {
+  return {
+    name: "appliance-ui-geo-entry",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const [path, query = ""] = (req.url || "").split("?", 2);
+        if (req.method === "GET" && ["/geo", "/geo/login", "/geo/zones"].includes(path)) {
+          req.url = `/geo.html${query ? `?${query}` : ""}`;
+        }
+        next();
+      });
+    }
+  };
+}
+
 function mockApiPlugin(enabled) {
   return {
     name: "appliance-ui-mock-api",
@@ -35,6 +50,32 @@ function mockApiPlugin(enabled) {
         if (req.method === "GET" && path === "/api/v1/health") {
           return json(res, 200, { status: "ok" });
         }
+        if (req.method === "POST" && path === "/api/v1/auth/login") {
+          return json(res, 200, {
+            accessToken: "mock-access-token",
+            refreshToken: "mock-refresh-token",
+            accessExpiresAt: "2099-01-01T00:00:00Z"
+          });
+        }
+        if (req.method === "GET" && path === "/api/v1/auth/session") {
+          return json(res, 200, {
+            userId: "mock-user",
+            username: "admin",
+            domain: "local",
+            authMethod: "password",
+            permissions: ["geo.read", "geo.write"]
+          });
+        }
+        if (req.method === "GET" && path === "/api/v1/geo/zones/search") {
+          return json(res, 200, {
+            total: 3,
+            zones: [
+              { id: "cef6bf7f-05f7-4397-80f3-a759ef163f69", name: "Janaadhar Shubha Phase 1", revision: 3, area_sq_m: 18420, perimeter_m: 690, updated_at: "2026-11-29T12:42:00Z" },
+              { id: "68f35964-4fd0-4e89-8a9e-1d8af901be2a", name: "Riverside Community", revision: 1, area_sq_m: 12680, perimeter_m: 510, updated_at: "2026-11-28T08:15:00Z" },
+              { id: "3a504b9b-9779-4bb4-b404-2aa7af041187", name: "Market Road Enclave", revision: 2, area_sq_m: 9350, perimeter_m: 430, updated_at: "2026-11-27T16:10:00Z" }
+            ]
+          });
+        }
         if (req.method === "GET" && path === "/api/app/v1/auth/session") {
           return json(res, 200, { authenticated: false });
         }
@@ -60,7 +101,7 @@ export function createViteConfig(mode) {
   const mockEnabled = mode === "mock" || env.VITE_CONTROL_PLANE_MODE === "mock";
 
   return {
-    plugins: [tailwindcss(), react(), mockApiPlugin(mockEnabled)],
+    plugins: [geoEntryPlugin(), tailwindcss(), react(), mockApiPlugin(mockEnabled)],
     build: {
       outDir,
       sourcemap: true,
