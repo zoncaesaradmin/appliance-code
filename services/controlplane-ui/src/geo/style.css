@@ -5,4 +5,38 @@
 
 .records-page{min-height:100vh;background:oklch(97% .008 190);color:oklch(27% .035 205)}.records-header{height:64px;background:oklch(25% .034 205);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 5vw}.records-header .brand{color:white}.records-main{max-width:1180px;margin:0 auto;padding:clamp(30px,6vw,76px) 5vw 80px}.records-kicker{font:700 10px ui-monospace,monospace;letter-spacing:.14em;color:oklch(53% .045 195)}.records-main h1{font-size:clamp(30px,5vw,52px);margin:10px 0 8px;letter-spacing:-.05em}.records-lede{max-width:620px;margin:0;color:oklch(49% .025 200);font-size:15px;line-height:1.6}.records-toolbar{display:flex;align-items:end;gap:12px;margin-top:34px;padding:18px;background:white;border:1px solid oklch(88% .015 190);border-radius:6px}.records-search{flex:1;min-width:220px;margin:0}.records-search label{margin:0}.records-search input{margin-top:6px}.records-toolbar button{white-space:nowrap}.records-meta{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:24px 0 10px;color:oklch(49% .025 200);font-size:12px}.records-status{min-height:18px;color:oklch(48% .17 30);font-size:12px}.records-table-wrap{overflow-x:auto;background:white;border:1px solid oklch(88% .015 190);border-radius:6px}.records-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.records-table th{font:700 10px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:oklch(53% .045 195);padding:14px 16px;border-bottom:1px solid oklch(88% .015 190);background:oklch(98% .005 185)}.records-table td{padding:16px;border-bottom:1px solid oklch(92% .01 190);vertical-align:top}.records-table tr:last-child td{border-bottom:0}.records-table strong,.records-table small{display:block}.records-table small{margin-top:5px;color:oklch(55% .02 200);line-height:1.45}.records-table .record-id{font:11px ui-monospace,monospace;color:oklch(42% .04 200);word-break:break-all}.records-table .record-number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.records-open{display:inline-block;margin-top:8px;color:oklch(40% .08 195);font-size:11px;font-weight:700;text-decoration:none}.records-open:hover{text-decoration:underline}.records-empty{padding:48px 24px;text-align:center;color:oklch(52% .025 200)}.records-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}.records-pagination button{min-width:100px}.records-back{color:oklch(83% .018 190);font-size:12px;text-decoration:none}.records-back:hover{text-decoration:underline}@media(max-width:700px){.records-toolbar{align-items:stretch;flex-direction:column}.records-toolbar button{width:100%}.records-meta{align-items:flex-start;flex-direction:column}.records-table th,.records-table td{padding:12px}.records-table th:nth-child(3),.records-table td:nth-child(3){display:none}}
 
+/* The registry is intentionally a calm, full-width working surface. The
+   rows stay compact; the secondary information lives in the details dialog. */
+.records-main{max-width:none;width:100%;margin:0;padding:clamp(28px,4vw,56px) clamp(24px,5vw,80px) 64px}
+.records-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.records-heading h1{margin-bottom:6px}
+.records-heading .secondary{flex:none}
+.records-lede{max-width:none}
+.records-toolbar{width:100%;margin-top:28px;padding:16px}
+.records-search{display:flex;flex:1;align-items:center;gap:14px;min-width:0}
+.records-search input{flex:1;margin-top:0}
+.records-table-wrap{width:100%}
+.records-table{min-width:720px}
+.records-table tbody tr[role="button"]{cursor:pointer;transition:background .15s ease}
+.records-table tbody tr[role="button"]:hover,.records-table tbody tr[role="button"]:focus-visible{background:oklch(96% .025 185);outline:none}
+.records-table tbody tr[role="button"]:focus-visible{box-shadow:inset 3px 0 0 oklch(56% .12 60)}
+.records-table td{padding:15px 16px}
+.records-table td:first-child{width:34%}
+.records-table .record-id{max-width:280px}
+.records-dialog[hidden]{display:none}
+.records-dialog{position:fixed;z-index:20;inset:0;display:grid;place-items:center;padding:24px}
+.records-dialog__backdrop{position:absolute;inset:0;background:oklch(20% .03 205 / .52);backdrop-filter:blur(2px)}
+.records-dialog__panel{position:relative;z-index:1;width:min(560px,100%);padding:32px;background:oklch(99% .006 75);border:1px solid oklch(84% .02 35);border-radius:10px;box-shadow:0 24px 80px oklch(20% .03 205 / .28)}
+.records-dialog__panel h2{margin:10px 44px 24px 0;font-size:clamp(24px,4vw,36px);letter-spacing:-.04em}
+.records-dialog__close{position:absolute;top:20px;right:20px;width:36px;height:36px;padding:0;border:1px solid oklch(82% .03 35);border-radius:50%;background:transparent;color:oklch(35% .08 25);font-size:24px;line-height:1;cursor:pointer}
+.records-dialog__close:hover{background:oklch(95% .02 35)}
+.records-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
+.records-details div{padding-top:10px;border-top:1px solid oklch(88% .015 35)}
+.records-details dt{font:700 10px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:oklch(53% .045 195)}
+.records-details dd{margin:6px 0 0;font-size:14px;color:oklch(29% .045 25);word-break:break-word}
+.records-details__description{margin:24px 0 0;padding:14px;background:oklch(95% .02 185);color:oklch(39% .035 205);font-size:14px;line-height:1.55}
+.records-dialog__actions{display:flex;justify-content:flex-end;gap:10px;margin-top:28px}
+.records-dialog__actions a{text-decoration:none}
+@media(max-width:700px){.records-heading{align-items:flex-start;flex-direction:column}.records-heading .secondary{width:100%}.records-search{align-items:stretch;flex-direction:column;gap:8px}.records-dialog__panel{padding:26px 20px}.records-details{grid-template-columns:1fr}.records-dialog__actions{flex-direction:column}.records-dialog__actions>*{width:100%;text-align:center}}
+
 /* End of Geo UI styles. */

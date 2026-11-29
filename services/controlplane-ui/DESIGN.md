@@ -114,6 +114,9 @@
 - 2026-11-29: Added a dedicated microzone registry with database-backed search,
   stable IDs, and paginated records so the editor sidebar remains a quick
   recent-zone picker instead of the only way to inspect saved data.
+- 2026-11-29: Simplified the microzone registry into a full-width compact table;
+  row selection now opens a detail dialog, while descriptions stay out of the
+  list and search input resets after each search.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

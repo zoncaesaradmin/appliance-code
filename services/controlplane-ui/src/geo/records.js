@@ -11,18 +11,38 @@ root.innerHTML = `
     </header>
     <main class="records-main">
       <p class="records-kicker">MICROZONE REGISTRY</p>
-      <h1>All saved microzones.</h1>
-      <p class="records-lede">Browse every boundary currently stored in PostgreSQL. Search by name, description, or stable ID when the registry grows.</p>
-      <form id="records-search-form" class="records-toolbar">
-        <label class="records-search">Search the registry<input id="records-search" type="search" placeholder="Name, description, or ID" autocomplete="off"></label>
-        <button class="primary" type="submit">Search</button>
-        <button id="records-clear" class="secondary" type="button">Clear</button>
+      <div class="records-heading">
+        <div>
+          <h1>Saved microzones</h1>
+          <p class="records-lede">Browse the zones currently stored in the registry.</p>
+        </div>
         <button id="records-refresh" class="secondary" type="button">Refresh ↻</button>
+      </div>
+      <form id="records-search-form" class="records-toolbar">
+        <label class="records-search">Search the registry<input id="records-search" type="search" placeholder="Name or zone ID" autocomplete="off"></label>
+        <button class="primary" type="submit">Search</button>
       </form>
       <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
-      <div class="records-table-wrap"><table class="records-table"><thead><tr><th scope="col">Microzone</th><th scope="col">ID</th><th scope="col">Description</th><th scope="col">Area</th><th scope="col">Updated</th></tr></thead><tbody id="records-list"><tr><td class="records-empty" colspan="5">Loading records…</td></tr></tbody></table></div>
+      <div class="records-table-wrap"><table class="records-table"><thead><tr><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col">Revision</th><th scope="col">Area</th><th scope="col">Updated</th></tr></thead><tbody id="records-list"><tr><td class="records-empty" colspan="5">Loading records…</td></tr></tbody></table></div>
       <div class="records-pagination"><button id="records-previous" class="secondary" type="button">← Previous</button><span id="records-page" class="records-count"></span><button id="records-next" class="secondary" type="button">Next →</button></div>
     </main>
+    <div id="zone-details" class="records-dialog" hidden>
+      <div class="records-dialog__backdrop" data-close-details></div>
+      <section class="records-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="zone-details-title">
+        <button id="zone-details-close" class="records-dialog__close" type="button" aria-label="Close details">×</button>
+        <p class="records-kicker">MICROZONE DETAILS</p>
+        <h2 id="zone-details-title">Microzone</h2>
+        <dl class="records-details">
+          <div><dt>Zone ID</dt><dd id="zone-details-id"></dd></div>
+          <div><dt>Revision</dt><dd id="zone-details-revision"></dd></div>
+          <div><dt>Area</dt><dd id="zone-details-area"></dd></div>
+          <div><dt>Perimeter</dt><dd id="zone-details-perimeter"></dd></div>
+          <div><dt>Updated</dt><dd id="zone-details-updated"></dd></div>
+        </dl>
+        <p id="zone-details-description" class="records-details__description"></p>
+        <div class="records-dialog__actions"><a id="zone-details-editor" class="primary" href="/geo">Open in editor ↗</a><button id="zone-details-dismiss" class="secondary" type="button">Close</button></div>
+      </section>
+    </div>
   </div>`;
 
 const $ = (selector) => document.querySelector(selector);
@@ -30,6 +50,8 @@ const pageSize = 25;
 let page = 0;
 let total = 0;
 let zones = [];
+let activeTerm = "";
+let previouslyFocused = null;
 
 function formatArea(value) {
   return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString()} m²` : "—";
@@ -38,6 +60,10 @@ function formatArea(value) {
 function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function formatLength(value) {
+  return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString()} m` : "—";
 }
 
 function request(path, options = {}, retryAuth = true) {
@@ -75,43 +101,68 @@ function render() {
     const cell = document.createElement("td");
     cell.className = "records-empty";
     cell.colSpan = 5;
-    cell.textContent = $("#records-search").value.trim() ? "No microzones match this search." : "No saved microzones yet.";
+    cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
     list.append(row);
     return;
   }
   for (const zone of zones) {
     const row = document.createElement("tr");
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", `Open details for ${zone.name || "unnamed microzone"}`);
+    row.addEventListener("click", () => openDetails(zone));
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openDetails(zone);
+      }
+    });
     const name = document.createElement("td");
     const title = document.createElement("strong");
     title.textContent = zone.name || "Unnamed microzone";
-    const open = document.createElement("a");
-    open.className = "records-open";
-    open.href = `/geo?zone=${encodeURIComponent(zone.id)}`;
-    open.textContent = "Open in editor ↗";
-    name.append(title, open);
+    name.append(title);
     const id = document.createElement("td");
     id.className = "record-id";
     id.textContent = zone.id || "—";
-    const description = document.createElement("td");
-    description.textContent = zone.description || "—";
+    const revision = document.createElement("td");
+    revision.className = "record-number";
+    revision.textContent = zone.revision == null ? "—" : String(zone.revision);
     const area = document.createElement("td");
     area.className = "record-number";
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    row.append(name, id, description, area, updated);
+    row.append(name, id, revision, area, updated);
     list.append(row);
   }
 }
 
+function openDetails(zone) {
+  previouslyFocused = document.activeElement;
+  $("#zone-details-title").textContent = zone.name || "Unnamed microzone";
+  $("#zone-details-id").textContent = zone.id || "—";
+  $("#zone-details-revision").textContent = zone.revision == null ? "—" : String(zone.revision);
+  $("#zone-details-area").textContent = formatArea(zone.area_sq_m);
+  $("#zone-details-perimeter").textContent = formatLength(zone.perimeter_m);
+  $("#zone-details-updated").textContent = formatDate(zone.updated_at);
+  $("#zone-details-description").textContent = zone.description || "No description provided.";
+  $("#zone-details-editor").href = `/geo?zone=${encodeURIComponent(zone.id)}`;
+  $("#zone-details").hidden = false;
+  $("#zone-details-close").focus();
+}
+
+function closeDetails() {
+  $("#zone-details").hidden = true;
+  if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+}
+
 async function loadPage(nextPage = page) {
   page = Math.max(0, nextPage);
-  const term = $("#records-search").value.trim();
   $("#records-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
-    if (term) params.set("q", term);
+    if (activeTerm) params.set("q", activeTerm);
     const result = await request(`zones/search?${params.toString()}`);
     zones = Array.isArray(result.zones) ? result.zones : [];
     total = Number.isFinite(Number(result.total)) ? Number(result.total) : zones.length;
@@ -125,11 +176,21 @@ async function loadPage(nextPage = page) {
   }
 }
 
-$("#records-search-form").addEventListener("submit", (event) => { event.preventDefault(); void loadPage(0); });
-$("#records-clear").addEventListener("click", () => { $("#records-search").value = ""; void loadPage(0); });
+$("#records-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  activeTerm = $("#records-search").value.trim();
+  $("#records-search").value = "";
+  void loadPage(0);
+});
 $("#records-refresh").addEventListener("click", () => { void loadPage(page); });
 $("#records-previous").addEventListener("click", () => { void loadPage(page - 1); });
 $("#records-next").addEventListener("click", () => { void loadPage(page + 1); });
+$("#zone-details-close").addEventListener("click", closeDetails);
+$("#zone-details-dismiss").addEventListener("click", closeDetails);
+$("[data-close-details]").addEventListener("click", closeDetails);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("#zone-details").hidden) closeDetails();
+});
 
 try {
   await client.getSession();
