@@ -35,6 +35,7 @@ fallback for development and tests.
 
 The application discovery map uses that same `VITE_MAP_STYLE` contract. Once
 the browser has a current location, the map is centered there immediately and
-shows the current-location marker. Users can move the pin and explicitly
-search from the pinned location; the UI does not ask them to search from the
-current location again while it is already showing that location.
+shows the current-location marker. Users can choose another point and
+explicitly search nearby from that location; the UI does not ask them to
+search from the current location again while it is already showing that
+location.

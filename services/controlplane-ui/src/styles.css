@@ -2860,7 +2860,8 @@ body:has(.video-player) {
 }
 
 .application-location-map__hint,
-.application-location-map__label {
+.application-location-map__label,
+.application-location-map__status {
   position: absolute;
   z-index: 3;
   padding: 0.25rem 0.45rem;
@@ -2869,6 +2870,20 @@ body:has(.video-player) {
   color: var(--text-primary);
   font-size: 0.68rem;
   line-height: 1.2;
+}
+
+.application-location-map__status {
+  top: 50%;
+  left: 50%;
+  max-width: min(85%, 22rem);
+  transform: translate(-50%, -50%);
+  background: rgba(255, 249, 241, 0.94);
+  text-align: center;
+  box-shadow: 0 0.35rem 0.9rem rgba(59, 44, 44, 0.12);
+}
+
+.application-location-map__status--error {
+  color: var(--semantic-error, #b42318);
 }
 
 .application-location-map__hint {

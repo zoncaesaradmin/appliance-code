@@ -48,8 +48,8 @@
   map uses the signed appliance basemap supplied through `VITE_MAP_STYLE`, or
   the Zone Studio OpenFreeMap Bright style when no override is configured.
   Compact footer actions keep the
-  two clear workflows in one place — choose another location by moving the
-  pin, then **Search from pinned location**, or return to the current location
+  two clear workflows in one place — choose another point, then **Search from
+  pinned location**, or return to the current location
   after a pin move. Do not add a second competing search entry on the landing
   page; keep “Find a Zonity” as the single opener.
 
@@ -108,6 +108,9 @@
   the current location immediately, the footer offers another location instead
   of a redundant current-location prompt, and configured appliance basemap
   styles render as geographic MapLibre maps with the same pin/search flow.
+- 2026-11-29: Made the discovery map resilient inside dialogs by resizing after
+  layout, surfacing basemap failures, and clarifying that users choose a search
+  point before explicitly searching nearby.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

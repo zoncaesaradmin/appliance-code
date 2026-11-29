@@ -79,7 +79,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
   const zoneMarkersRef = useRef<maplibregl.Marker[]>([]);
   const interactiveRef = useRef(props.interactive);
   const onSelectRef = useRef(props.onSelect);
-  const [mapReady, setMapReady] = useState(false);
+  const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
 
   interactiveRef.current = props.interactive;
   onSelectRef.current = props.onSelect;
@@ -87,24 +87,42 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
   useEffect(() => {
     let disposed = false;
     if (!containerRef.current) return;
-    setMapReady(false);
+    setMapState("loading");
     void loadMapLibre().then((maplibre) => {
       if (disposed || !containerRef.current) return;
       maplibreRef.current = maplibre;
-      const map = new maplibre.Map({
-        container: containerRef.current,
-        style: props.style,
-        center: [props.location.longitude, props.location.latitude],
-        zoom: DEFAULT_ZOOM,
-        attributionControl: { compact: true }
-      });
-      mapRef.current = map;
-      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
-      map.on("load", () => setMapReady(true));
-      map.on("click", (event) => {
-        if (!interactiveRef.current || !onSelectRef.current) return;
-        onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
-      });
+      try {
+        const map = new maplibre.Map({
+          container: containerRef.current,
+          style: props.style,
+          center: [props.location.longitude, props.location.latitude],
+          zoom: DEFAULT_ZOOM,
+          attributionControl: { compact: true }
+        });
+        mapRef.current = map;
+        map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+        map.on("load", () => {
+          if (disposed) return;
+          setMapState("ready");
+          requestAnimationFrame(() => map.resize());
+        });
+        map.on("error", () => {
+          if (!disposed) setMapState("error");
+        });
+        map.on("click", (event) => {
+          if (!interactiveRef.current || !onSelectRef.current) return;
+          onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+        });
+        if (typeof ResizeObserver !== "undefined") {
+          const resizeObserver = new ResizeObserver(() => map.resize());
+          resizeObserver.observe(containerRef.current);
+          map.once("remove", () => resizeObserver.disconnect());
+        }
+      } catch {
+        if (!disposed) setMapState("error");
+      }
+    }).catch(() => {
+      if (!disposed) setMapState("error");
     });
     return () => {
       disposed = true;
@@ -128,12 +146,12 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
       userMarkerRef.current = new maplibre.Marker({ element: marker, anchor: "center" }).addTo(map);
     }
     userMarkerRef.current.setLngLat([props.location.longitude, props.location.latitude]);
-  }, [props.location.latitude, props.location.longitude, mapReady]);
+  }, [props.location.latitude, props.location.longitude, mapState]);
 
   useEffect(() => {
     const map = mapRef.current;
     const maplibre = maplibreRef.current;
-    if (!map || !maplibre || !mapReady) return;
+    if (!map || !maplibre || mapState !== "ready") return;
     for (const marker of zoneMarkersRef.current) marker.remove();
     zoneMarkersRef.current = (props.zones ?? []).map((zone) => {
       const marker = document.createElement("span");
@@ -147,7 +165,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     return () => {
       for (const marker of zoneMarkersRef.current) marker.remove();
     };
-  }, [props.zones, mapReady]);
+  }, [props.zones, mapState]);
 
   return <div
     ref={containerRef}
@@ -156,7 +174,9 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     aria-label={props.label ?? "Location map"}
   >
     <span className="application-location-map__radius" aria-hidden="true" />
-    {props.interactive ? <span className="application-location-map__hint">Tap the map to move the pin</span> : null}
+    {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
+    {mapState === "loading" ? <span className="application-location-map__status">Loading map…</span> : null}
+    {mapState === "error" ? <span className="application-location-map__status application-location-map__status--error">Map tiles could not be loaded. Check the basemap configuration.</span> : null}
     <span className="application-location-map__label">Current location</span>
   </div>;
 }
@@ -209,7 +229,7 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>+</button>
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={(event) => changeZoom(-1, event)}>−</button>
     </div>
-    {props.interactive ? <span className="application-location-map__hint">Tap the map to move the pin</span> : null}
+    {props.interactive ? <span className="application-location-map__hint">Tap the map to choose a search location</span> : null}
     <span className="application-location-map__label">Location preview · z{zoom}</span>
   </div>;
 }

@@ -181,12 +181,12 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
         <div><p className="application-landing__eyebrow">ZONITY ACCESS</p><h2 id="application-nearby-title">Explore nearby</h2></div>
         <button className="application-modal__close" type="button" onClick={props.onClose} aria-label="Close">×</button>
       </header>
-      <p className="application-modal__description">Your current location is shown on the map. Move the pin to search somewhere else.</p>
+      <p className="application-modal__description">Your current location is shown on the map. Choose another point to search nearby.</p>
       {status === "locating" || status === "loading" ? <p className="application-modal__status">{status === "locating" ? "Getting your location…" : "Finding Zonities near you…"}</p> : null}
       {location ? <div className="application-location-panel">
         <LocationMap location={location} zones={locationNeedsSearch ? [] : zones} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />
         <p className="application-location-panel__details">{locationSource === "current" ? "This is your current location" : "Pinned location"} · {formatLocation(location)}.</p>
-        {locationNeedsSearch ? <p className="application-location-panel__hint">Pin moved. Search from this pinned location when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to place the pin, then search from that location.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
+        {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search nearby when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to choose a point, then search nearby.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
       </div> : null}
       {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search from pinned location</button> : null}
       {status === "ready" && zones.length > 0 && !locationNeedsSearch ? <>
@@ -194,12 +194,12 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
         <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div>
         <button className="button button--primary application-modal__primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button>
       </> : null}
-      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <p className="application-modal__empty">There are no Zonities within 10 km of this location yet. Move the pin to search somewhere else.</p> : null}
+      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <p className="application-modal__empty">There are no Zonities within 10 km of this location yet. Choose another point to search nearby.</p> : null}
       {status === "joined" ? <p className="application-modal__empty">{joinMode === "auto_no_admin" ? "You joined this Zonity." : "Your request was sent to the Zonity admin."}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <footer className="application-modal__footer">
         {showLocationActions && location && locationSource === "pinned" ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Use current location</button> : null}
-        {showLocationActions && location ? <button className="button button--ghost application-modal__action" type="button" onClick={startMapPick}>{choosingAnother ? "Move pin on map" : "Choose another location"}</button> : null}
+        {showLocationActions && location ? <button className="button button--ghost application-modal__action" type="button" onClick={startMapPick}>{choosingAnother ? "Choose a search location" : "Search near another location"}</button> : null}
         {showLocationActions && !location ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Try current location</button> : null}
         <button className="button button--ghost application-modal__action" type="button" onClick={props.onClose}>{status === "joined" ? "Done" : "Not now"}</button>
       </footer>
@@ -319,7 +319,7 @@ function NearbyDiscoveryPage(): React.JSX.Element {
 
   const mapInteractive = Boolean(location) && status !== "joined" && status !== "locating" && status !== "loading";
 
-  return <PageFrame title="Find nearby Zonities" eyebrow="Discovery" description="Your current location appears on the map first. Move the pin to search another place, then choose whether to request access." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
+  return <PageFrame title="Find nearby Zonities" eyebrow="Discovery" description="Your current location appears on the map first. Choose another point to search nearby, then choose whether to request access." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
     <div className="application-home">
       <Card title="Your location" subtitle="Your current location is shown on the map and used to calculate nearby results.">
         <div className="button-row">
@@ -331,7 +331,7 @@ function NearbyDiscoveryPage(): React.JSX.Element {
         {location ? <div className="application-location-panel">
           <LocationMap location={location} zones={locationNeedsSearch ? [] : zones} interactive={mapInteractive} onSelect={selectAnother} label="Current location map" />
           <p className="application-location-panel__details">{locationSource === "current" ? "This is your current location" : "Pinned location"} · {formatLocation(location)}.</p>
-          {locationNeedsSearch ? <p className="application-location-panel__hint">Pin moved. Search from this pinned location when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to place the pin, then search from that location.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
+          {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search nearby when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to choose a point, then search nearby.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
         </div> : null}
         {locationNeedsSearch ? <button className="button button--primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search from pinned location</button> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
