@@ -84,12 +84,16 @@ appropriate for the current POC scale of roughly 2,000 polygons.
 
 The UI and APIs are always part of the Geo service. The S3 target is an
 explicit operator configuration, so S3 does not become a hidden install
-dependency. Provide an operator-managed Secret in the Geo namespace with
-`accessKey` and `secretKey` keys, then set `geo.snapshot.endpoint`, `bucket`,
-`credentialsSecretName`, and (optionally) `prefix` in the signed install
-values. Until that is configured, the UI shows a clear “storage is not
-configured” state rather than pretending that a snapshot was created. The
-receiving application should use a read-only credential scoped to that prefix.
+dependency. For an appliance install, put the target-specific settings in
+`install.geo_snapshot` in the release install config and point
+`credentials_file` at a mode-0600 JSON file containing `accessKey` and
+`secretKey`. The release runner copies that file only for the install, creates
+the operator-managed Secret in `ace-app-geo`, and removes the temporary copy.
+It overlays the non-secret values onto the prepared Helm values; they are not
+embedded in the portable signed bundle. Until that is configured, the UI
+shows a clear “storage is not configured” state rather than pretending that a
+snapshot was created. The receiving application should use a read-only
+credential scoped to that prefix.
 
 The non-secret Helm values are intentionally ordinary configuration:
 
@@ -104,9 +108,12 @@ geo:
     credentialsSecretName: geo-snapshot-credentials
 ```
 
-`geo-snapshot-credentials` is created separately in `ace-app-geo` with
+The installer creates `geo-snapshot-credentials` in `ace-app-geo` with
 `accessKey` and `secretKey`; it is mounted as protected files in the Geo API
-pod and never returned by the API or rendered into the UI.
+pod and never returned by the API or rendered into the UI. Manual Secret
+creation remains a supported recovery path when the install config omits the
+credentials file, but enabling snapshots still fails closed if the Secret is
+missing.
 
 The reusable reader/import code lives in
 `sdk/golang/geosnapshot`. An application-core consumer adapts its S3 client to
