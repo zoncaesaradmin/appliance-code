@@ -107,8 +107,8 @@ func Run(ctx context.Context, client *messaging.Client, key []byte, templateName
 		}
 		response, err := sender.SendOTPTemplate(ctx, event.GetPhone(), templateName, templateLanguage, code)
 		if err != nil {
-			kind, status := safeDeliveryError(err)
-			logger.Errorw("WhatsApp OTP delivery failed", "event", "otp_delivery_failed", "error_kind", kind, "http_status", status)
+			kind, status, providerCode, providerType, providerMessage := safeDeliveryError(err)
+			logger.Errorw("WhatsApp OTP delivery failed", "event", "otp_delivery_failed", "error_kind", kind, "http_status", status, "provider_code", providerCode, "provider_type", providerType, "provider_message", providerMessage)
 			// Do not poison the durable consumer with a permanent provider
 			// rejection (bad template, credentials, or recipient). Transient
 			// transport/provider failures are retried by JetStream.
@@ -136,15 +136,15 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-func safeDeliveryError(err error) (string, int) {
+func safeDeliveryError(err error) (string, int, int, string, string) {
 	var deliveryErr *meta.DeliveryError
 	if errors.As(err, &deliveryErr) {
 		if deliveryErr == nil {
-			return "delivery_failed", 0
+			return "delivery_failed", 0, 0, "", ""
 		}
-		return deliveryErr.Kind, deliveryErr.StatusCode
+		return deliveryErr.Kind, deliveryErr.StatusCode, deliveryErr.ProviderCode, deliveryErr.ProviderType, deliveryErr.ProviderMessage
 	}
-	return "delivery_failed", 0
+	return "delivery_failed", 0, 0, "", ""
 }
 
 func retryableDeliveryError(err error) bool {

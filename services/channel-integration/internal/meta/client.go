@@ -14,8 +14,11 @@ import (
 const maxResponseBytes = 1 << 20
 
 type DeliveryError struct {
-	Kind       string
-	StatusCode int
+	Kind            string
+	StatusCode      int
+	ProviderCode    int
+	ProviderType    string
+	ProviderMessage string
 }
 
 func (e *DeliveryError) Error() string {
@@ -58,6 +61,7 @@ func (c *Client) SendOTPTemplate(ctx context.Context, to, templateName, language
 	}
 	payload, err := json.Marshal(SendTemplateRequest{
 		MessagingProduct: "whatsapp",
+		RecipientType:    "individual",
 		To:               recipient,
 		Type:             "template",
 		Template: OTPTemplate{
@@ -65,6 +69,11 @@ func (c *Client) SendOTPTemplate(ctx context.Context, to, templateName, language
 			Language: TemplateLanguage{Code: language},
 			Components: []TemplateComponent{{
 				Type:       "body",
+				Parameters: []TemplateParameter{{Type: "text", Text: code}},
+			}, {
+				Type:       "button",
+				SubType:    "url",
+				Index:      "0",
 				Parameters: []TemplateParameter{{Type: "text", Text: code}},
 			}},
 		},
@@ -121,7 +130,7 @@ func (c *Client) send(ctx context.Context, payload []byte) (*SendMessageResponse
 		return nil, &DeliveryError{Kind: "response_read_failed"}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, &DeliveryError{Kind: "provider_rejected", StatusCode: response.StatusCode}
+		return nil, providerRejection(response.StatusCode, bodyBytes)
 	}
 	var sent SendMessageResponse
 	if err := json.Unmarshal(bodyBytes, &sent); err != nil {
@@ -131,4 +140,34 @@ func (c *Client) send(ctx context.Context, payload []byte) (*SendMessageResponse
 		return nil, &DeliveryError{Kind: "response_missing_message", StatusCode: response.StatusCode}
 	}
 	return &sent, nil
+}
+
+type providerErrorResponse struct {
+	Error struct {
+		Code    int    `json:"code"`
+		Type    string `json:"type"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+func providerRejection(statusCode int, body []byte) *DeliveryError {
+	var response providerErrorResponse
+	if err := json.Unmarshal(body, &response); err != nil {
+		return &DeliveryError{Kind: "provider_rejected", StatusCode: statusCode}
+	}
+	return &DeliveryError{
+		Kind:            "provider_rejected",
+		StatusCode:      statusCode,
+		ProviderCode:    response.Error.Code,
+		ProviderType:    sanitizeProviderField(response.Error.Type),
+		ProviderMessage: sanitizeProviderField(response.Error.Message),
+	}
+}
+
+func sanitizeProviderField(value string) string {
+	value = strings.Join(strings.Fields(value), " ")
+	if len(value) > 512 {
+		return value[:512]
+	}
+	return value
 }

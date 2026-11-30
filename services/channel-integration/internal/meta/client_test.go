@@ -21,11 +21,19 @@ func TestSendOTPTemplateUsesAuthenticationTemplatePayload(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			t.Fatal(err)
 		}
-		if payload.Type != "template" || payload.Template.Name != "login_code" || payload.Template.Language.Code != "en_US" {
+		if payload.Type != "template" || payload.RecipientType != "individual" || payload.Template.Name != "login_code" || payload.Template.Language.Code != "en_US" {
 			t.Fatalf("unexpected template: %#v", payload)
 		}
-		if len(payload.Template.Components) != 1 || len(payload.Template.Components[0].Parameters) != 1 || payload.Template.Components[0].Parameters[0].Text != "123456" {
+		if len(payload.Template.Components) != 2 {
 			t.Fatalf("unexpected code parameter: %#v", payload.Template.Components)
+		}
+		body := payload.Template.Components[0]
+		if body.Type != "body" || len(body.Parameters) != 1 || body.Parameters[0].Text != "123456" {
+			t.Fatalf("unexpected body parameter: %#v", body)
+		}
+		button := payload.Template.Components[1]
+		if button.Type != "button" || button.SubType != "url" || button.Index != "0" || len(button.Parameters) != 1 || button.Parameters[0].Text != "123456" {
+			t.Fatalf("unexpected copy-code button: %#v", button)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.test"}]}`))
@@ -40,6 +48,29 @@ func TestSendOTPTemplateUsesAuthenticationTemplatePayload(t *testing.T) {
 	}
 	if response == nil || len(response.Messages) != 1 || response.Messages[0].ID != "wamid.test" {
 		t.Fatalf("unexpected response: %#v", response)
+	}
+}
+
+func TestSendOTPTemplatePreservesProviderRejectionDetails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":{"code":132018,"type":"OAuthException","message":"Invalid parameter: template button parameter is missing"}}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("secret", "123", "v21.0")
+	client.baseURL = server.URL
+	_, err := client.SendOTPTemplate(context.Background(), "+919876543210", "login_code", "en_US", "123456")
+	var deliveryErr *DeliveryError
+	if !errors.As(err, &deliveryErr) {
+		t.Fatalf("error = %v, want DeliveryError", err)
+	}
+	if deliveryErr.Kind != "provider_rejected" || deliveryErr.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unexpected delivery error: %#v", deliveryErr)
+	}
+	if deliveryErr.ProviderCode != 132018 || deliveryErr.ProviderType != "OAuthException" || deliveryErr.ProviderMessage != "Invalid parameter: template button parameter is missing" {
+		t.Fatalf("provider details = %#v", deliveryErr)
 	}
 }
 

@@ -49,6 +49,7 @@ type SendText struct {
 }
 type SendTemplateRequest struct {
 	MessagingProduct string      `json:"messaging_product"`
+	RecipientType    string      `json:"recipient_type"`
 	To               string      `json:"to"`
 	Type             string      `json:"type"`
 	Template         OTPTemplate `json:"template"`
@@ -63,6 +64,8 @@ type TemplateLanguage struct {
 }
 type TemplateComponent struct {
 	Type       string              `json:"type"`
+	SubType    string              `json:"sub_type,omitempty"`
+	Index      string              `json:"index,omitempty"`
 	Parameters []TemplateParameter `json:"parameters,omitempty"`
 }
 type TemplateParameter struct {
