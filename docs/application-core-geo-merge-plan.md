@@ -77,7 +77,10 @@ Also fixed by this plan, not separate decisions:
 
 - Namespaces `ace-system`, `ace-app-core`, `ace-apps`, and `ace-app-geo`.
 - Two logins. Application users stay mobile OTP. Geo employees stay local username/password with `geo.read` and `geo.write`.
-- `identity_zones` in `controlplane` and `public.zones` in `geodata` stay different tables.
+- `identity_zones` in `controlplane` and `public.zones` in `geodata` stay
+  different tables. Geo is the source of truth for boundaries and centers;
+  Geo publishes an idempotent projection into `identity_zones` for nearby
+  discovery and join validation.
 - Geo snapshot object storage, basemap, and the `/api/v1/geo/*` proxy.
 - Host path string `/data/zon/controlplane-database`.
 

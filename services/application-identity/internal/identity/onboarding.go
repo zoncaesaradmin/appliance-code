@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	maxNearbyRadiusKM = 10.0
-	maxNearbyResults  = 5
+	maxNearbyRadiusKM  = 10.0
+	maxNearbyResults   = 5
+	defaultJoinRadiusM = 1000
 )
 
 var (
@@ -31,6 +32,16 @@ type Zone struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
 	Distance  float64 `json:"distance_km"`
+}
+
+// ZoneProjection is the public Geo zone representation consumed by the
+// application onboarding projection. Geo remains the source of truth for the
+// boundary; identity stores only the fields needed for discovery and joining.
+type ZoneProjection struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 type ActiveMembership struct {
@@ -58,6 +69,11 @@ type OnboardingStore interface {
 	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
 	CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, time.Time) (JoinRequest, error)
 	CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error)
+}
+
+type ZoneProjectionStore interface {
+	UpsertGeoZone(context.Context, ZoneProjection) error
+	DeactivateGeoZone(context.Context, string) error
 }
 
 func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([]ActiveMembership, Principal, error) {
@@ -111,6 +127,29 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	}
 	zones, err := store.NearbyZones(ctx, principal.TenantID, latitude, longitude, radiusKM, maxNearbyResults)
 	return zones, principal, err
+}
+
+func (s *Service) UpsertGeoZone(ctx context.Context, zone ZoneProjection) error {
+	store, ok := s.store.(ZoneProjectionStore)
+	if !ok {
+		return errors.New("geo zone projection is unavailable")
+	}
+	if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !validCoordinates(zone.Latitude, zone.Longitude) {
+		return ErrInvalidZone
+	}
+	return store.UpsertGeoZone(ctx, zone)
+}
+
+func (s *Service) DeactivateGeoZone(ctx context.Context, zoneID string) error {
+	store, ok := s.store.(ZoneProjectionStore)
+	if !ok {
+		return errors.New("geo zone projection is unavailable")
+	}
+	zoneID = strings.TrimSpace(zoneID)
+	if zoneID == "" || len(zoneID) > 128 {
+		return ErrInvalidZone
+	}
+	return store.DeactivateGeoZone(ctx, zoneID)
 }
 
 func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, latitude, longitude float64) (JoinRequest, Principal, error) {

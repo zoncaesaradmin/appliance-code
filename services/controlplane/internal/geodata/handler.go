@@ -31,12 +31,24 @@ type SaveRequest struct {
 	Revision    *int            `json:"p_revision"`
 }
 
+type SavedZone struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
 type Store interface {
 	List(context.Context) (json.RawMessage, error)
 	Export(context.Context) (json.RawMessage, error)
-	Save(context.Context, SaveRequest) (string, error)
+	Save(context.Context, SaveRequest) (SavedZone, error)
 	Delete(context.Context, string) (bool, error)
 	Ready(context.Context) error
+}
+
+type ZoneProjector interface {
+	Upsert(context.Context, SavedZone) error
+	Deactivate(context.Context, string) error
 }
 
 // PagedStore is implemented by stores that can apply the search and page
@@ -60,10 +72,14 @@ type SnapshotList struct {
 }
 
 func NewHandler(store Store, internalToken string) (http.Handler, error) {
-	return NewHandlerWithSnapshotStore(store, internalToken, nil, "")
+	return NewHandlerWithSnapshotStoreAndProjector(store, internalToken, nil, "", nil)
 }
 
 func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix string) (http.Handler, error) {
+	return NewHandlerWithSnapshotStoreAndProjector(store, internalToken, snapshots, snapshotPrefix, nil)
+}
+
+func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix string, projector ZoneProjector) (http.Handler, error) {
 	if store == nil || strings.TrimSpace(internalToken) == "" {
 		return nil, errors.New("geo data store and internal token are required")
 	}
@@ -147,6 +163,12 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 			http.Error(w, "zone not found", http.StatusNotFound)
 			return
 		}
+		if projector != nil {
+			if err := projector.Deactivate(r.Context(), id.String()); err != nil {
+				http.Error(w, "could not remove zone from application discovery", http.StatusServiceUnavailable)
+				return
+			}
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("GET /api/v1/geo/snapshots", protect(func(w http.ResponseWriter, r *http.Request) {
@@ -192,13 +214,19 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 			http.Error(w, "invalid zone request", http.StatusBadRequest)
 			return
 		}
-		id, err := store.Save(r.Context(), request)
+		saved, err := store.Save(r.Context(), request)
 		if err != nil {
 			http.Error(w, "could not save zone", http.StatusBadRequest)
 			return
 		}
+		if projector != nil {
+			if err := projector.Upsert(r.Context(), saved); err != nil {
+				http.Error(w, "could not publish zone to application discovery", http.StatusServiceUnavailable)
+				return
+			}
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(id)
+		_ = json.NewEncoder(w).Encode(saved.ID)
 	}))
 	return mux, nil
 }

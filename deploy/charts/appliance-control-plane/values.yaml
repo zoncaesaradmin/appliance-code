@@ -227,6 +227,7 @@ geo:
   namespace: ace-app-geo
   internalAuthSecretName: geo-internal-auth
   internalTokenMountPath: /var/run/appliance/geo/token
+  applicationIdentitySyncSecretName: application-identity-sync
   database:
     credentialsSecretName: geo-database-connection
   api:

@@ -82,16 +82,21 @@ func (s PostgresStore) ReplaceZones(ctx context.Context, zones []geosnapshot.Zon
 	return geosnapshot.PostgresLoader{DB: s.DB}.ReplaceZones(ctx, zones)
 }
 
-func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (string, error) {
+func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (SavedZone, error) {
 	if s.DB == nil {
-		return "", errors.New("geo database is required")
+		return SavedZone{}, errors.New("geo database is required")
 	}
-	var id string
-	err := s.DB.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision).Scan(&id)
+	var saved SavedZone
+	err := s.DB.QueryRowContext(ctx, `
+		WITH saved AS (
+			SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer) AS id
+		)
+		SELECT z.id::text, z.name, z.center_latitude, z.center_longitude
+		FROM public.zones z JOIN saved ON saved.id = z.id`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision).Scan(&saved.ID, &saved.Name, &saved.Latitude, &saved.Longitude)
 	if err != nil {
-		return "", fmt.Errorf("save zone: %w", err)
+		return SavedZone{}, fmt.Errorf("save zone: %w", err)
 	}
-	return id, nil
+	return saved, nil
 }
 
 func (s PostgresStore) Delete(ctx context.Context, id string) (bool, error) {

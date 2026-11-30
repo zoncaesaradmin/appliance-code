@@ -26,9 +26,9 @@ func (s *fakeStore) List(context.Context) (json.RawMessage, error) {
 func (s *fakeStore) Export(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-id","properties":{"name":"test"},"geometry":{"type":"Polygon","coordinates":[]}}]}`), nil
 }
-func (s *fakeStore) Save(_ context.Context, r SaveRequest) (string, error) {
+func (s *fakeStore) Save(_ context.Context, r SaveRequest) (SavedZone, error) {
 	s.saved = r
-	return "zone-id", nil
+	return SavedZone{ID: "zone-id", Name: r.Name, Latitude: 12.72, Longitude: 77.71}, nil
 }
 func (s *fakeStore) Delete(_ context.Context, id string) (bool, error) {
 	s.deleted = id
@@ -44,9 +44,11 @@ func (searchableFakeStore) List(context.Context) (json.RawMessage, error) {
 func (searchableFakeStore) Export(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`{"type":"FeatureCollection","features":[]}`), nil
 }
-func (searchableFakeStore) Save(context.Context, SaveRequest) (string, error) { return "", nil }
-func (searchableFakeStore) Delete(context.Context, string) (bool, error)      { return false, nil }
-func (searchableFakeStore) Ready(context.Context) error                       { return nil }
+func (searchableFakeStore) Save(context.Context, SaveRequest) (SavedZone, error) {
+	return SavedZone{}, nil
+}
+func (searchableFakeStore) Delete(context.Context, string) (bool, error) { return false, nil }
+func (searchableFakeStore) Ready(context.Context) error                  { return nil }
 
 func TestDeleteZoneEndpointUsesStableID(t *testing.T) {
 	store := &fakeStore{}

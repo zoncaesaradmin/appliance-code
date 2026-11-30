@@ -95,6 +95,10 @@ spec:
             - {name: GEO_DATABASE_URL_FILE, value: /var/run/appliance/geo/database-url}
             - {name: GEO_INTERNAL_TOKEN_FILE, value: /var/run/appliance/geo/token}
             - {name: GEO_LOG_PATH, value: /var/log/geo-data-api/application.log}
+            {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+            - {name: GEO_APPLICATION_IDENTITY_URL, value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.identity.service.port | int) | quote }} }
+            - {name: GEO_APPLICATION_IDENTITY_KEY_FILE, value: /var/run/appliance/application-identity/internal-key}
+            {{- end }}
             {{- if .Values.geo.snapshot.enabled }}
             - {name: GEO_SNAPSHOT_STORAGE_ENDPOINT, value: {{ $snapshotEndpoint | quote }}}
             - {name: GEO_SNAPSHOT_STORAGE_BUCKET, value: {{ $snapshotBucket | quote }}}
@@ -111,6 +115,9 @@ spec:
           volumeMounts:
             - {name: geo-database, mountPath: /var/run/appliance/geo/database-url, subPath: dsn, readOnly: true}
             - {name: geo-token, mountPath: /var/run/appliance/geo/token, subPath: token, readOnly: true}
+            {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+            - {name: application-identity-key, mountPath: /var/run/appliance/application-identity/internal-key, subPath: internal-key, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
             - {name: logs, mountPath: /var/log/geo-data-api}
             {{- if .Values.geo.snapshot.enabled }}
@@ -120,6 +127,9 @@ spec:
       volumes:
         - {name: geo-database, secret: {secretName: {{ $dbSecret }}, defaultMode: 0440}}
         - {name: geo-token, secret: {secretName: {{ .Values.geo.internalAuthSecretName }}, defaultMode: 0440}}
+        {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+        - {name: application-identity-key, secret: {secretName: {{ .Values.geo.applicationIdentitySyncSecretName }}, items: [{key: internal-key, path: internal-key}], defaultMode: 0440}}
+        {{- end }}
         - {name: migrations, configMap: {name: geo-migrations, defaultMode: 0440}}
         - {name: tmp, emptyDir: {}}
         - {name: logs, hostPath: {path: /data/zon/logs/geo-data-api, type: Directory}}

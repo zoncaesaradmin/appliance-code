@@ -39,6 +39,14 @@ type HTTPHandler struct {
 
 func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/internal/v1/geodata/zones" {
+		h.syncGeoZone(w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/internal/v1/geodata/zones/") {
+		h.deactivateGeoZone(w, r)
+		return
+	}
 	if r.URL.Path == "/internal/v1/application-principal/resolve" {
 		h.resolveChannelPrincipal(w, r)
 		return
@@ -68,6 +76,66 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.proxyAuth(w, r)
+}
+
+func (h HTTPHandler) syncGeoZone(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
+		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		return
+	}
+	if h.Service == nil {
+		authError(w, http.StatusServiceUnavailable, "Geo zone projection is unavailable.")
+		return
+	}
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		return
+	}
+	var zone ZoneProjection
+	if !readAuthJSON(w, r, &zone) {
+		return
+	}
+	if err := h.Service.UpsertGeoZone(r.Context(), zone); errors.Is(err, ErrInvalidZone) {
+		authError(w, http.StatusBadRequest, "Send a valid Geo zone.")
+	} else if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Geo zone projection is unavailable.")
+	} else {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h HTTPHandler) deactivateGeoZone(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		w.Header().Set("Allow", http.MethodDelete)
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
+		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		return
+	}
+	if h.Service == nil {
+		authError(w, http.StatusServiceUnavailable, "Geo zone projection is unavailable.")
+		return
+	}
+	zoneID := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+	if strings.Contains(zoneID, "/") || strings.TrimSpace(zoneID) == "" {
+		authError(w, http.StatusBadRequest, "Send a valid Geo zone ID.")
+		return
+	}
+	if err := h.Service.DeactivateGeoZone(r.Context(), zoneID); errors.Is(err, ErrInvalidZone) {
+		authError(w, http.StatusBadRequest, "Send a valid Geo zone ID.")
+	} else if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Geo zone projection is unavailable.")
+	} else {
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 func isAuthProxyPath(path string) bool {

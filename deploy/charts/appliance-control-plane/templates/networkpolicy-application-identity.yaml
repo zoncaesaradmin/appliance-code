@@ -30,6 +30,20 @@ spec:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
+    {{- if eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true" }}
+    # Geo publishes the authoritative zone projection after an editor write
+    # and during startup reconciliation.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: geo-data-api
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
   egress:
     - to:
         - namespaceSelector:

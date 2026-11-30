@@ -78,6 +78,30 @@ func (s *PostgresStore) NearbyZones(ctx context.Context, tenantID string, latitu
 	return zones, nil
 }
 
+func (s *PostgresStore) UpsertGeoZone(ctx context.Context, zone ZoneProjection) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO identity_zones (id, tenant_id, name, latitude, longitude, join_radius_m, status, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 'active', now())
+		ON CONFLICT (id) DO UPDATE SET
+			tenant_id = EXCLUDED.tenant_id,
+			name = EXCLUDED.name,
+			latitude = EXCLUDED.latitude,
+			longitude = EXCLUDED.longitude,
+			status = 'active'`,
+		zone.ID, DefaultTenantID, zone.Name, zone.Latitude, zone.Longitude, defaultJoinRadiusM)
+	if err != nil {
+		return fmt.Errorf("upsert Geo zone projection: %w", err)
+	}
+	return nil
+}
+
+func (s *PostgresStore) DeactivateGeoZone(ctx context.Context, zoneID string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE identity_zones SET status = 'inactive' WHERE id = $1 AND tenant_id = $2`, zoneID, DefaultTenantID); err != nil {
+		return fmt.Errorf("deactivate Geo zone projection: %w", err)
+	}
+	return nil
+}
+
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenantID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.tenant_id, m.zone_id, z.name

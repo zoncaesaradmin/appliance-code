@@ -1021,6 +1021,8 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 
 	appsDocs := renderChartAs(t, "appliance-ace-apps", append(defaultRenderArgs(),
 		"--set", "geo.enabled=true",
+		"--set", "applicationServices.identity.enabled=true",
+		"--set", "config.enabledCapabilities={application-identity,geo-spatial-store,geo-data-api,geo-zone-editor}",
 		"--set", "database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64),
 		"--set", "rollout.aceInfra.enabled=false",
 		"--set", "rollout.aceSystem.enabled=false",
@@ -1044,6 +1046,13 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	}
 	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "geo-database-connection") {
 		t.Fatal("Geo data API must mount the shared geodata connection secret")
+	}
+	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "application-identity-sync") || !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "containers")), "GEO_APPLICATION_IDENTITY_URL") {
+		t.Fatal("Geo data API must mount and configure the application identity sync contract")
+	}
+	identityPolicy := findByKindAndName(appsDocs, "NetworkPolicy", "identity-allow")
+	if identityPolicy == nil || !strings.Contains(fmt.Sprint(identityPolicy), "geo-data-api") {
+		t.Fatal("application identity NetworkPolicy must allow Geo projection writes")
 	}
 	migrations := findByKindAndName(appsDocs, "ConfigMap", "geo-migrations")
 	if migrations == nil {
