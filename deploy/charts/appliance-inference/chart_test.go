@@ -263,7 +263,7 @@ func TestOpenWebUIWorkloadsAreExplicitlyOptIn(t *testing.T) {
 		"OPENAI_API_BASE_URL",
 		"http://inference-gateway.inference.svc.cluster.local:8080/v1",
 		"CONTROL_PLANE_URL",
-		"http://controlplane.ace-system.svc.cluster.local:8080",
+		"http://controlplane.ace-control.svc.cluster.local:8080",
 		"USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS",
 		"WEBUI_SECRET_KEY",
 		"app.kubernetes.io/component: open-webui-gateway",
@@ -272,7 +272,7 @@ func TestOpenWebUIWorkloadsAreExplicitlyOptIn(t *testing.T) {
 			t.Fatalf("Open WebUI render missing %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "appliance-control-plane.ace-system") {
+	if strings.Contains(out, "appliance-control-plane.ace-control") {
 		t.Fatal("gateway must call controlplane Service DNS, not the chart/image name")
 	}
 	// Open WebUI must resolve inference-gateway Service DNS to list models.

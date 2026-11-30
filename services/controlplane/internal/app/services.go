@@ -279,7 +279,7 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		// bootstrap hostname/IP empty so no product A record is created;
 		// records come from the DNS API/UI or peer publish. During fresh
 		// install, the DNS support namespace/RBAC may still be converging,
-		// so zone sync failure must not block ace-system startup.
+		// so zone sync failure must not block ace-control startup.
 		if err := bootstrapDNS(ctx, logger, dnsSvc); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("app: reconciling dns zone: %w", err)

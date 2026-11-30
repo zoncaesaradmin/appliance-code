@@ -15,7 +15,7 @@ flowchart TD
             Traefik["Traefik pod<br/>HTTPS ingress; HTTP when plaintext-http is enabled"]
         end
 
-        subgraph SystemNS["ace-system namespace"]
+        subgraph SystemNS["ace-control namespace"]
             Control["Controlplane pod<br/>REST + MCP + auth + orchestration"]
             ControlPVC[("Control-plane RWO PVC<br/>SQLite + durable application state")]
             MessageBroker["Message broker (NATS)<br/>JetStream"]

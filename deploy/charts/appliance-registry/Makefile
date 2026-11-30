@@ -8,7 +8,7 @@ build:
 lint:
 	helm lint .
 template:
-	helm template appliance-registry . --namespace ace-system \
+	helm template appliance-registry . --namespace ace-control \
 		--set networkPolicy.traefikNamespaceLabel.kubernetes\\.io/metadata\\.name=traefik > $(RENDER_OUT)
 test:
 	GOWORK=off go test -race ./...

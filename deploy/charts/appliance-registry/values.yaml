@@ -52,7 +52,7 @@ networkPolicy:
   enabled: true
   traefikNamespaceLabel: {}
   controlPlaneNamespaceLabel:
-    kubernetes.io/metadata.name: ace-system
+    kubernetes.io/metadata.name: ace-control
   controlPlanePodLabels:
     # Matches appliance-control-plane chart selectorLabels:
     # app.kubernetes.io/name=controlplane.

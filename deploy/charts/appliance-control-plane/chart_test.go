@@ -901,7 +901,7 @@ func TestFilesMaxUploadBytesRendersAsDecimalString(t *testing.T) {
 
 func TestDisablingOptionalFeaturesRendersCleanly(t *testing.T) {
 	docs := renderChart(t, "--set", "namespace.create=false", "--set", "persistence.enabled=false", "--set", "actionRuntime.persistence.enabled=false", "--set", "ingress.enabled=false", "--set", "ui.enabled=false")
-	if findByKindAndName(docs, "Namespace", "ace-system") != nil {
+	if findByKindAndName(docs, "Namespace", "ace-control") != nil {
 		t.Error("namespace.create=false should omit the control-plane Namespace object")
 	}
 	if findByKindAndName(docs, "Namespace", "apps") != nil {
@@ -951,7 +951,7 @@ func TestBlobStorageBelongsToAceInfraRolloutOnly(t *testing.T) {
 		"--set", "rollout.dnsSupport.enabled=false",
 	)...)
 	if findByKindAndName(aceSystemDocs, "Deployment", "blob-storage") != nil {
-		t.Fatal("ace-system rollout must not render blob-storage Deployment")
+		t.Fatal("ace-control rollout must not render blob-storage Deployment")
 	}
 	infraDocs := renderChart(t, append(defaultRenderArgs(),
 		"--set", "rollout.aceInfra.enabled=true",
@@ -1002,7 +1002,7 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	docs := renderChart(t, args...)
 	secret := findByKindAndName(docs, "Secret", "geo-internal-auth")
 	if secret == nil {
-		t.Fatal("ace-system rollout must create the Geo token Secret")
+		t.Fatal("ace-control rollout must create the Geo token Secret")
 	}
 	if namespace, _ := at(secret, "metadata", "namespace").(string); namespace != "appliance" {
 		t.Fatalf("Geo token Secret namespace = %q, want appliance", namespace)
@@ -1012,11 +1012,11 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 		t.Fatal("expected control-plane Deployment")
 	}
 	if !strings.Contains(fmt.Sprint(at(dep, "spec", "template", "spec", "containers")), "geo-internal-token") {
-		t.Fatal("ace-system control-plane must mount the Geo token")
+		t.Fatal("ace-control control-plane must mount the Geo token")
 	}
 	config := findByKindAndName(docs, "ConfigMap", controlPlaneConfigMapName)
 	if config == nil || at(config, "data", "APPLIANCE_GEO_INTERNAL_TOKEN_FILE") != "/var/run/appliance/geo/token" {
-		t.Fatal("ace-system control-plane must receive the Geo token file path")
+		t.Fatal("ace-control control-plane must receive the Geo token file path")
 	}
 
 	appsDocs := renderChartAs(t, "appliance-ace-apps", append(defaultRenderArgs(),
@@ -1287,7 +1287,7 @@ config:
 
 func TestAppsNamespacePlacesUIAndHostAwayFromControlplane(t *testing.T) {
 	docs := renderChart(t, append(defaultRenderArgs(),
-		"--set", "namespace.name=ace-system",
+		"--set", "namespace.name=ace-control",
 		"--set", "appsNamespace.name=ace-apps",
 		"--set", "hostAgent.enabled=true",
 		"--set", "hostAgent.image.reference=registry.local/host-agent@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -1303,8 +1303,8 @@ func TestAppsNamespacePlacesUIAndHostAwayFromControlplane(t *testing.T) {
 			t.Fatalf("%s/%s namespace = %q, want %q", kind, name, got, wantNS)
 		}
 	}
-	assertNS("Deployment", controlPlaneDeploymentName, "ace-system")
-	assertNS("Service", controlPlaneServiceName, "ace-system")
+	assertNS("Deployment", controlPlaneDeploymentName, "ace-control")
+	assertNS("Service", controlPlaneServiceName, "ace-control")
 	assertNS("Deployment", controlPlaneUIName, "ace-apps")
 	assertNS("Service", controlPlaneUIName, "ace-apps")
 	assertNS("Deployment", "host-agent", "ace-apps")
@@ -1356,7 +1356,7 @@ func TestAppsNamespacePlacesUIAndHostAwayFromControlplane(t *testing.T) {
 		t.Fatal("ui configmap missing")
 	}
 	data, _ := at(cm, "data").(map[string]any)
-	if got, _ := data["APPLIANCE_CONTROL_PLANE_BASE_URL"].(string); got != "http://controlplane.ace-system.svc.cluster.local:8080" {
+	if got, _ := data["APPLIANCE_CONTROL_PLANE_BASE_URL"].(string); got != "http://controlplane.ace-control.svc.cluster.local:8080" {
 		t.Fatalf("UI control plane URL = %q", got)
 	}
 	cpCM := findByKindAndName(docs, "ConfigMap", controlPlaneConfigMapName)
@@ -1368,7 +1368,7 @@ func TestAppsNamespacePlacesUIAndHostAwayFromControlplane(t *testing.T) {
 
 func TestImagePullSecretsRenderedOnControlplaneAndAppsDeployments(t *testing.T) {
 	docs := renderChart(t, append(defaultRenderArgs(),
-		"--set", "namespace.name=ace-system",
+		"--set", "namespace.name=ace-control",
 		"--set", "appsNamespace.name=ace-apps",
 		"--set", "imagePullSecrets[0].name=appliance-image-pull",
 		"--set", "hostAgent.enabled=true",

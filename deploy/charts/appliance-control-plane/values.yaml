@@ -81,7 +81,7 @@ infraNamespace:
 
 # ui-server, host-agent, and action-runtime. Empty name co-locates with
 # controlplane (tests). zonctl injects name: ace-apps in production so
-# only controlplane stays in the Helm release namespace (ace-system).
+# only controlplane stays in the Helm release namespace (ace-control).
 appsNamespace:
   create: true
   name: ""
