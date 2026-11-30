@@ -227,7 +227,7 @@ main.records-main {
 
 .records-table {
   width: 100%;
-  min-width: 720px;
+  min-width: 900px;
   border-collapse: collapse;
   text-align: left;
   table-layout: fixed;
@@ -246,10 +246,11 @@ main.records-main {
 }
 
 .records-table th:nth-child(1) { width: 5%; }
-.records-table th:nth-child(2) { width: 31%; }
-.records-table th:nth-child(3) { width: 30%; }
-.records-table th:nth-child(4) { width: 15%; }
-.records-table th:nth-child(5) { width: 19%; }
+.records-table th:nth-child(2) { width: 23%; }
+.records-table th:nth-child(3) { width: 19%; }
+.records-table th:nth-child(4) { width: 27%; }
+.records-table th:nth-child(5) { width: 12%; }
+.records-table th:nth-child(6) { width: 14%; }
 
 .records-table td {
   padding: 15px 18px;
@@ -304,6 +305,12 @@ main.records-main {
   overflow-wrap: anywhere;
   color: oklch(42% 0.04 200);
   font: 11px ui-monospace, monospace;
+}
+
+.records-table .record-coordinate {
+  color: oklch(42% 0.04 200);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .records-table .record-number {

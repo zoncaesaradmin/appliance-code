@@ -54,14 +54,16 @@
   page; keep “Find a Zonity” as the single opener.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
-  one name/ID search row, a four-column table (name, stable ID, area, updated),
+  one name/ID search row, a five-column table (name, center latitude/longitude,
+  stable ID, area in square feet, updated),
   and 20-row pagination with small arrow controls in the table footer. Rows
   open the detail dialog; descriptions and revision metadata stay out of the
   scan path. The registry stylesheet is isolated from the map editor so global
   `main` and `section` layout rules cannot turn the page into horizontal cards.
-  Each row has a single-select control and a compact overflow action at the
-  far right. Destructive deletion is addressed by stable zone ID, requires
-  explicit confirmation, and refreshes the current page after success.
+  Each row has a checkbox so several zones can be selected, with one common
+  Actions menu beside search. Destructive deletion is addressed by stable zone
+  ID, requires explicit confirmation, and refreshes the current page after
+  success.
   A sibling **Map** tab lazy-loads the complete live collection, fits all
   Polygon/MultiPolygon boundaries into one MapLibre view, and reveals only the
   zone name plus `latitude, longitude` center coordinates on boundary click.
@@ -150,6 +152,8 @@
   single-select row and compact overflow action with destructive confirmation.
 - 2026-11-29: Added a lazy-loaded registry Map tab showing every saved boundary
   with click-to-highlight name and center-coordinate popups.
+- 2026-11-30: Added computed center latitude/longitude and square-foot area to
+  the registry list while keeping the geospatial API's square-metre storage.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service
   ring stays centered in the visible artwork on desktop and mobile.
 - 2026-11-27: Restored the full uncropped v3f1 neighborhood artwork, and on

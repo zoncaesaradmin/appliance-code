@@ -3,7 +3,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { clearAuth, loadAuth } from "../auth.ts";
 import { client } from "../lib/api.ts";
 import { createOfflineBasemapStyle, updateOfflineGrid } from "./basemap.js";
-import { featureCollectionBounds, formatCenterCoordinates, registryMapDefaultCenter, zoneFeatureCollection } from "./records-map.js";
+import { featureCollectionBounds, formatCenterCoordinates as formatMapCenterCoordinates, registryMapDefaultCenter, zoneCenterCoordinates, zoneFeatureCollection } from "./records-map.js";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import "./records.css";
@@ -47,8 +47,8 @@ root.innerHTML = `
           <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
           <div class="records-table-wrap">
           <table class="records-table">
-            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th></tr></thead>
-            <tbody id="records-list"><tr><td class="records-empty" colspan="5">Loading records…</td></tr></tbody>
+            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Center (lat, long)</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area (sq ft)</th><th scope="col">Updated</th></tr></thead>
+            <tbody id="records-list"><tr><td class="records-empty" colspan="6">Loading records…</td></tr></tbody>
           </table>
           </div>
           <div class="records-pagination">
@@ -74,7 +74,7 @@ root.innerHTML = `
         <dl class="records-details">
           <div><dt>Zone ID</dt><dd id="zone-details-id"></dd></div>
           <div><dt>Revision</dt><dd id="zone-details-revision"></dd></div>
-          <div><dt>Area</dt><dd id="zone-details-area"></dd></div>
+          <div><dt>Area (sq ft)</dt><dd id="zone-details-area"></dd></div>
           <div><dt>Perimeter</dt><dd id="zone-details-perimeter"></dd></div>
           <div><dt>Updated</dt><dd id="zone-details-updated"></dd></div>
         </dl>
@@ -101,7 +101,14 @@ let selectedMapZoneID = null;
 let mapPopup = null;
 
 function formatArea(value) {
-  return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString()} m²` : "—";
+  if (value === null || value === undefined || value === "") return "—";
+  const squareFeet = Number(value) * 10.763910416709722;
+  return Number.isFinite(squareFeet) ? `${Math.round(squareFeet).toLocaleString()} sq ft` : "—";
+}
+
+function formatCenter(zone) {
+  const center = zoneCenterCoordinates(zone);
+  return center ? `${center[1].toFixed(6)}, ${center[0].toFixed(6)}` : "—";
 }
 
 function formatDate(value) {
@@ -233,7 +240,7 @@ function showZonePopup(feature, clickCoordinates) {
   const name = document.createElement("strong");
   name.textContent = properties.name || "Unnamed microzone";
   const coordinates = document.createElement("span");
-  coordinates.textContent = formatCenterCoordinates(properties);
+  coordinates.textContent = formatMapCenterCoordinates(properties);
   content.append(name, coordinates);
   mapPopup?.remove();
   mapPopup = new maplibregl.Popup({ offset: 10 }).setLngLat(popupCoordinates).setDOMContent(content).addTo(registryMap);
@@ -330,7 +337,7 @@ function render() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 5;
+    cell.colSpan = 6;
     cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
     list.append(row);
@@ -354,6 +361,9 @@ function render() {
     title.textContent = zone.name || "Unnamed microzone";
     title.addEventListener("click", () => openDetails(zone));
     name.append(title);
+    const center = document.createElement("td");
+    center.className = "record-coordinate";
+    center.textContent = formatCenter(zone);
     const id = document.createElement("td");
     id.className = "record-id";
     id.textContent = zone.id || "—";
@@ -362,7 +372,7 @@ function render() {
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    row.append(selection, name, id, area, updated);
+    row.append(selection, name, center, id, area, updated);
     list.append(row);
   }
   updateSelectionUI();

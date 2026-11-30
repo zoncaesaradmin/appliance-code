@@ -81,3 +81,23 @@ test("bulk actions delete all selected stable zone IDs", async () => {
   expect(fetch.mock.calls[2][1].method).toBe("DELETE");
   expect(document.querySelector("#records-status").textContent).toBe("2 microzones deleted.");
 });
+
+test("renders center coordinates and square-foot area in the registry", async () => {
+  const zone = {
+    id: "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52",
+    name: "Brindavan Gardens",
+    center_latitude: 12.9716,
+    center_longitude: 77.5946,
+    area_sq_m: 120,
+    updated_at: "2026-11-29T16:00:00Z",
+  };
+  fetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ zones: [zone], total: 1 }) });
+
+  await import("./records.js");
+  await vi.waitFor(() => expect(document.querySelectorAll("#records-list tr[data-zone-id]")).toHaveLength(1));
+
+  const cells = document.querySelectorAll("#records-list tr[data-zone-id] td");
+  expect(document.querySelector(".records-table th:nth-child(3)").textContent).toBe("Center (lat, long)");
+  expect(cells[2].textContent).toBe("12.971600, 77.594600");
+  expect(cells[4].textContent).toBe("1,292 sq ft");
+});
