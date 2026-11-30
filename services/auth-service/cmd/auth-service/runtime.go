@@ -228,7 +228,16 @@ func main() {
 	}
 	key, _ := base64.StdEncoding.DecodeString(c.otpKey)
 	rateKey, _ := base64.StdEncoding.DecodeString(c.rateKey)
-	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, ready: ready, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...)}
+	dependencyReady := func(checkCtx context.Context) error {
+		if err := db.PingContext(checkCtx); err != nil {
+			return err
+		}
+		if messagingClient != nil {
+			return messagingClient.Ready(checkCtx, messaging.StreamSpec{Name: "identity", Subjects: []string{"event.identity.>"}})
+		}
+		return nil
+	}
+	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, ready: ready, dependencyReady: dependencyReady, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...)}
 	router.Set(h)
 	ready.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"auth-service\",\"event\":\"dependencies_ready\",\"message\":\"auth dependencies ready\"}")

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -30,10 +31,17 @@ type Handler struct {
 	principalResolver      identityclient.Resolver
 	deduplicator           *messageDeduplicator
 	now                    func() time.Time
+	ready                  atomic.Bool
 }
 
 func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
 	h.principalResolver = resolver
+}
+
+// SetReady controls whether the handler may receive traffic that depends on
+// the configured OTP delivery transport. Liveness remains process-only.
+func (h *Handler) SetReady(ready bool) {
+	h.ready.Store(ready)
 }
 
 func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logger) *Handler {
@@ -45,11 +53,20 @@ func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logg
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /webhook", h.handleVerify)
 	mux.HandleFunc("POST /webhook", h.handleEvent)
-	mux.HandleFunc("GET /healthz", h.handleHealthz)
+	mux.HandleFunc("GET /healthz", h.handleLive)
+	mux.HandleFunc("GET /health/live", h.handleLive)
+	mux.HandleFunc("GET /health/ready", h.handleReady)
 }
-func (h *Handler) handleHealthz(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) handleLive(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("ok\n"))
+}
+func (h *Handler) handleReady(w http.ResponseWriter, _ *http.Request) {
+	if !h.ready.Load() {
+		http.Error(w, "not ready", http.StatusServiceUnavailable)
+		return
+	}
+	h.handleLive(w, nil)
 }
 func (h *Handler) handleVerify(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()

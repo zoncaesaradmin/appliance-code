@@ -106,6 +106,33 @@ func (c *Client) EnsureStream(ctx context.Context, spec StreamSpec) error {
 	return nil
 }
 
+// Ready verifies that the client has a live NATS round trip and that the
+// required JetStream stream is present with the expected subjects. It does
+// not create or modify streams, so callers can safely use it from readiness
+// probes.
+func (c *Client) Ready(ctx context.Context, spec StreamSpec) error {
+	if c == nil || c.conn == nil || !c.conn.IsConnected() {
+		return errors.New("messaging: connection is not ready")
+	}
+	if err := c.conn.FlushWithContext(ctx); err != nil {
+		return fmt.Errorf("messaging: connection flush: %w", err)
+	}
+	if c.js == nil {
+		return errors.New("messaging: readiness requires JetStream")
+	}
+	if spec.Name == "" || len(spec.Subjects) == 0 {
+		return errors.New("messaging: stream name and subjects are required")
+	}
+	info, err := c.js.StreamInfo(spec.Name, nats.Context(ctx))
+	if err != nil {
+		return fmt.Errorf("messaging: inspect stream %s: %w", spec.Name, err)
+	}
+	if !hasSubjects(info.Config.Subjects, spec.Subjects) {
+		return fmt.Errorf("messaging: stream %s exists without required subjects", spec.Name)
+	}
+	return nil
+}
+
 func hasSubjects(existing, required []string) bool {
 	for _, want := range required {
 		found := false

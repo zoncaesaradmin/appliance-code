@@ -102,6 +102,34 @@ func TestHandleVerifyLogsSafeRejectionDetails(t *testing.T) {
 	}
 }
 
+func TestHealthEndpointsSeparateLivenessFromMessagingReadiness(t *testing.T) {
+	logger := &captureLogger{}
+	handler := NewHandler("expected-token", "app-secret", &senderStub{}, logger)
+	mux := http.NewServeMux()
+	handler.Register(mux)
+
+	readyRequest := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
+	readyRecorder := httptest.NewRecorder()
+	mux.ServeHTTP(readyRecorder, readyRequest)
+	if readyRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("initial readiness status = %d, want %d", readyRecorder.Code, http.StatusServiceUnavailable)
+	}
+
+	liveRequest := httptest.NewRequest(http.MethodGet, "/health/live", nil)
+	liveRecorder := httptest.NewRecorder()
+	mux.ServeHTTP(liveRecorder, liveRequest)
+	if liveRecorder.Code != http.StatusOK {
+		t.Fatalf("liveness status = %d, want %d", liveRecorder.Code, http.StatusOK)
+	}
+
+	handler.SetReady(true)
+	readyRecorder = httptest.NewRecorder()
+	mux.ServeHTTP(readyRecorder, readyRequest)
+	if readyRecorder.Code != http.StatusOK {
+		t.Fatalf("ready status after dependency recovery = %d, want %d", readyRecorder.Code, http.StatusOK)
+	}
+}
+
 func TestHandleEventLogsReferenceLifecycle(t *testing.T) {
 	logger := &captureLogger{}
 	handler := NewHandler("expected-token", "app-secret", &senderStub{response: &meta.SendMessageResponse{}}, logger)

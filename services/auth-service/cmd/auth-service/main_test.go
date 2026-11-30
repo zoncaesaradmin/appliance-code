@@ -99,6 +99,25 @@ func TestHandlerHealthAndCapabilities(t *testing.T) {
 	}
 }
 
+func TestHandlerReadinessChecksCurrentDependencies(t *testing.T) {
+	ready := &atomic.Bool{}
+	ready.Store(true)
+	dependencyReady := func(context.Context) error { return errors.New("database unavailable") }
+	h := authHandler{ready: ready, dependencyReady: dependencyReady}
+	request := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
+	recorder := httptest.NewRecorder()
+	h.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("dependency failure status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	h.dependencyReady = func(context.Context) error { return nil }
+	recorder = httptest.NewRecorder()
+	h.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("dependency recovery status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
 func TestLoadConfigDefaultsAddress(t *testing.T) {
 	get := func(name string) string {
 		switch name {

@@ -104,6 +104,7 @@ spec:
             - {name: GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE, value: /var/run/appliance/geo/snapshot/secret-key}
             {{- end }}
           securityContext: {{- toYaml .Values.geo.api.containerSecurityContext | nindent 12 }}
+          startupProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 5, failureThreshold: 24}
           readinessProbe: {httpGet: {path: /health/ready, port: http}, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 20}
           resources: {{- toYaml .Values.geo.api.resources | nindent 12 }}

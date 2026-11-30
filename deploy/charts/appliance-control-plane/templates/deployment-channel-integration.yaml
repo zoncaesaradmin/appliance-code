@@ -52,15 +52,22 @@ spec:
             {{- toYaml .Values.channelIntegration.containerSecurityContext | nindent 12 }}
           resources:
             {{- toYaml .Values.channelIntegration.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+            timeoutSeconds: 1
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: /health/live
               port: http
             periodSeconds: 10
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /health/ready
               port: http
             periodSeconds: 10
             failureThreshold: 3

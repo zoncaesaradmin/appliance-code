@@ -38,6 +38,7 @@ func main() {
 	mux := http.NewServeMux()
 	metaClient := meta.NewClient(c.GraphAccessToken, c.PhoneNumberID, c.GraphAPIVersion)
 	handler := webhook.NewHandler(c.VerifyToken, c.AppSecret, metaClient, logger)
+	handler.SetReady(c.MessagingURL == "")
 	if c.IdentityURL != "" {
 		resolver, err := identityclient.New(c.IdentityURL, c.IdentityKey, c.IdentityTenantID, c.IdentityChannelID)
 		if err != nil {
@@ -65,7 +66,7 @@ func main() {
 	}()
 	logger.Infow("channel integration started", "event", "service_started", "address", c.ListenAddress, "version", buildVersion)
 	if c.MessagingURL != "" {
-		go runOTPDelivery(ctx, c, metaClient, logger)
+		go runOTPDelivery(ctx, c, metaClient, logger, handler)
 	}
 	select {
 	case <-ctx.Done():
@@ -83,7 +84,7 @@ func main() {
 	}
 }
 
-func runOTPDelivery(ctx context.Context, c config.Config, sender *meta.Client, logger logging.Logger) {
+func runOTPDelivery(ctx context.Context, c config.Config, sender *meta.Client, logger logging.Logger, handler *webhook.Handler) {
 	policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
 	for ctx.Err() == nil {
 		var client *messaging.Client
@@ -98,14 +99,19 @@ func runOTPDelivery(ctx context.Context, c config.Config, sender *meta.Client, l
 			}
 			client = candidate
 			return nil
-		}, func(_ error, retryIn time.Duration) {
-			logger.Warnw("OTP delivery messaging unavailable", "event", "otp_delivery_dependency_unavailable", "retry_in", retryIn.String(), "error_kind", "messaging_unavailable")
+		}, func(err error, retryIn time.Duration) {
+			handler.SetReady(false)
+			logger.Warnw("OTP delivery messaging unavailable", "event", "otp_delivery_dependency_unavailable", "retry_in", retryIn.String(), "error_kind", "messaging_unavailable", "error", err.Error())
 		})
 		if err != nil {
+			handler.SetReady(false)
 			return
 		}
+		handler.SetReady(true)
+		logger.Infow("OTP delivery dependencies ready", "event", "dependencies_ready", "dependency", "jetstream")
 		err = otpdelivery.Run(ctx, client, c.OTPDeliveryKey, c.OTPTemplateName, c.OTPTemplateLanguage, sender, logger)
 		client.Close()
+		handler.SetReady(false)
 		if ctx.Err() != nil {
 			return
 		}

@@ -24,6 +24,7 @@ type authHandler struct {
 	ready            *atomic.Bool
 	inbox            *localInbox
 	deliveryChannels []string
+	dependencyReady  func(context.Context) error
 }
 
 func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -33,11 +34,19 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	case "/health/ready":
-		if h.ready != nil && h.ready.Load() {
-			w.WriteHeader(http.StatusOK)
-		} else {
+		if h.ready == nil || !h.ready.Load() {
 			http.Error(w, "not ready", http.StatusServiceUnavailable)
+			return
 		}
+		if h.dependencyReady != nil {
+			checkCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := h.dependencyReady(checkCtx); err != nil {
+				http.Error(w, "not ready", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
 		return
 	case "/api/app/v1/auth/capabilities":
 		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})

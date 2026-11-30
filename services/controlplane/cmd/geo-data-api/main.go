@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/geodata"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -159,12 +160,6 @@ func run() error {
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(2 * time.Minute)
-	schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancelSchema()
-	if err := geodata.ApplySchema(schemaCtx, db); err != nil {
-		return err
-	}
-	log.Printf("geo schema is current")
 	handler, err := geodata.NewHandlerWithSnapshotStore(geodata.PostgresStore{DB: db}, token, snapshotStore, snapshotPrefix)
 	if err != nil {
 		return err
@@ -179,6 +174,17 @@ func run() error {
 	defer stop()
 	errs := make(chan error, 1)
 	go func() { errs <- server.ListenAndServe() }()
+	log.Printf("geo data API started on %s; waiting for database readiness", addr)
+	if err := waitForSchema(ctx, db); err != nil {
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdown)
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
+		return err
+	}
+	log.Printf("geo schema is current")
 	select {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -190,4 +196,18 @@ func run() error {
 		}
 		return fmt.Errorf("serve geo API: %w", err)
 	}
+}
+
+func waitForSchema(ctx context.Context, db *sql.DB) error {
+	return (servicehealth.RetryPolicy{
+		InitialDelay:   time.Second,
+		MaxDelay:       30 * time.Second,
+		AttemptTimeout: 2 * time.Minute,
+	}).Wait(ctx, func(ctx context.Context) error {
+		schemaCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		return geodata.ApplySchema(schemaCtx, db)
+	}, func(err error, retryIn time.Duration) {
+		log.Printf("geo database unavailable; retrying in %s: %v", retryIn, err)
+	})
 }

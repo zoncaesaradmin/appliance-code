@@ -37,12 +37,18 @@ root.innerHTML = `
             <input id="records-search" type="search" placeholder="Search microzones" autocomplete="off">
             <button class="primary" type="submit">Search</button>
           </div>
+          <div id="records-bulk-actions" class="records-bulk-actions">
+            <button id="records-bulk-actions-trigger" class="records-bulk-actions__trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Actions">Actions</button>
+            <div id="records-bulk-menu" class="records-bulk-actions__menu" role="menu" hidden>
+              <button id="records-bulk-delete" class="records-bulk-actions__delete" type="button" role="menuitem">Delete selected</button>
+            </div>
+          </div>
           </form>
           <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
           <div class="records-table-wrap">
           <table class="records-table">
-            <thead><tr><th scope="col" class="record-select-heading"><span class="sr-only">Select</span></th><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th><th scope="col" class="record-actions-heading"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody id="records-list"><tr><td class="records-empty" colspan="6">Loading records…</td></tr></tbody>
+            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area</th><th scope="col">Updated</th></tr></thead>
+            <tbody id="records-list"><tr><td class="records-empty" colspan="5">Loading records…</td></tr></tbody>
           </table>
           </div>
           <div class="records-pagination">
@@ -85,7 +91,7 @@ let total = 0;
 let zones = [];
 let activeTerm = "";
 let previouslyFocused = null;
-let selectedZoneID = null;
+let selectedZoneIDs = new Set();
 let openActions = null;
 let activeView = "list";
 let allZones = null;
@@ -140,30 +146,55 @@ function closeActions(restoreFocus = false) {
   if (restoreFocus) trigger.focus();
 }
 
-function selectZone(id) {
-  selectedZoneID = id;
+function updateSelectionUI() {
+  const selectedCount = selectedZoneIDs.size;
+  const bulkTrigger = $("#records-bulk-actions-trigger");
+  const bulkDelete = $("#records-bulk-delete");
+  const selectAll = $("#records-select-all");
+  bulkTrigger.textContent = "Actions";
+  bulkTrigger.setAttribute("aria-label", selectedCount ? `Actions for ${selectedCount} selected microzones` : "Actions");
+  bulkDelete.disabled = selectedCount === 0;
+  selectAll.checked = zones.length > 0 && zones.every((zone) => selectedZoneIDs.has(zone.id));
+  selectAll.indeterminate = selectedCount > 0 && !selectAll.checked;
   for (const row of document.querySelectorAll("#records-list tr[data-zone-id]")) {
-    const selected = row.dataset.zoneId === id;
+    const selected = selectedZoneIDs.has(row.dataset.zoneId);
     row.classList.toggle("is-selected", selected);
-    const input = row.querySelector('input[type="radio"]');
+    const input = row.querySelector('input[type="checkbox"]');
     if (input) input.checked = selected;
   }
 }
 
-async function deleteZone(zone) {
-  closeActions();
-  if (!window.confirm(`Delete “${zone.name || "Unnamed microzone"}”? This permanently removes only zone ${zone.id} and cannot be undone.`)) return;
-  $("#records-status").textContent = `Deleting ${zone.name || "microzone"}…`;
-  try {
-    await request(`zones/${encodeURIComponent(zone.id)}`, { method: "DELETE" });
-    allZones = null;
-    if (zones.length === 1 && page > 0) page -= 1;
-    selectedZoneID = null;
-    await loadPage(page);
-    $("#records-status").textContent = `${zone.name || "Microzone"} deleted.`;
-  } catch (error) {
-    $("#records-status").textContent = error instanceof Error ? error.message : "Could not delete the microzone.";
+function setZoneSelected(id, selected) {
+  if (selected) selectedZoneIDs.add(id);
+  else selectedZoneIDs.delete(id);
+  updateSelectionUI();
+}
+
+function toggleAllZones(selected) {
+  for (const zone of zones) {
+    if (selected) selectedZoneIDs.add(zone.id);
+    else selectedZoneIDs.delete(zone.id);
   }
+  updateSelectionUI();
+}
+
+async function deleteSelectedZones() {
+  closeActions();
+  const selectedZones = zones.filter((zone) => selectedZoneIDs.has(zone.id));
+  if (!selectedZones.length) return;
+  const count = selectedZones.length;
+  if (!window.confirm(`Delete ${count} selected microzones? This permanently removes them and cannot be undone.`)) return;
+  $("#records-status").textContent = `Deleting ${count} microzones…`;
+  const results = await Promise.allSettled(selectedZones.map((zone) => request(`zones/${encodeURIComponent(zone.id)}`, { method: "DELETE" })));
+  const failed = results.filter((result) => result.status === "rejected").length;
+  const deleted = count - failed;
+  allZones = null;
+  selectedZoneIDs.clear();
+  if (deleted === zones.length && page > 0) page -= 1;
+  await loadPage(page);
+  $("#records-status").textContent = failed
+    ? `${deleted} microzones deleted; ${failed} could not be deleted.`
+    : `${deleted} microzones deleted.`;
 }
 
 function registryMapStyle() {
@@ -299,7 +330,7 @@ function render() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 6;
+    cell.colSpan = 5;
     cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
     list.append(row);
@@ -308,16 +339,14 @@ function render() {
   for (const zone of zones) {
     const row = document.createElement("tr");
     row.dataset.zoneId = zone.id;
-    row.classList.toggle("is-selected", selectedZoneID === zone.id);
     const selection = document.createElement("td");
     selection.className = "record-select";
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "zone-selection";
-    radio.checked = selectedZoneID === zone.id;
-    radio.setAttribute("aria-label", `Select ${zone.name || "unnamed microzone"}`);
-    radio.addEventListener("change", () => selectZone(zone.id));
-    selection.append(radio);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedZoneIDs.has(zone.id);
+    checkbox.setAttribute("aria-label", `Select ${zone.name || "unnamed microzone"}`);
+    checkbox.addEventListener("change", () => setZoneSelected(zone.id, checkbox.checked));
+    selection.append(checkbox);
     const name = document.createElement("td");
     const title = document.createElement("button");
     title.type = "button";
@@ -333,41 +362,10 @@ function render() {
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    const actions = document.createElement("td");
-    actions.className = "record-actions";
-    const actionsButton = document.createElement("button");
-    actionsButton.type = "button";
-    actionsButton.className = "record-actions__trigger";
-    actionsButton.setAttribute("aria-label", `Actions for ${zone.name || "unnamed microzone"}`);
-    actionsButton.setAttribute("aria-haspopup", "menu");
-    actionsButton.setAttribute("aria-expanded", "false");
-    actionsButton.textContent = "⋯";
-    const menu = document.createElement("div");
-    menu.className = "record-actions__menu";
-    menu.setAttribute("role", "menu");
-    menu.hidden = true;
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "record-actions__delete";
-    deleteButton.setAttribute("role", "menuitem");
-    deleteButton.textContent = "Delete microzone";
-    deleteButton.addEventListener("click", () => { void deleteZone(zone); });
-    menu.append(deleteButton);
-    actionsButton.addEventListener("click", () => {
-      const opening = menu.hidden;
-      closeActions();
-      selectZone(zone.id);
-      if (opening) {
-        menu.hidden = false;
-        actionsButton.setAttribute("aria-expanded", "true");
-        openActions = { button: actionsButton, menu };
-        deleteButton.focus();
-      }
-    });
-    actions.append(actionsButton, menu);
-    row.append(selection, name, id, area, updated, actions);
+    row.append(selection, name, id, area, updated);
     list.append(row);
   }
+  updateSelectionUI();
 }
 
 function openDetails(zone) {
@@ -392,7 +390,8 @@ function closeDetails() {
 async function loadPage(nextPage = page) {
   page = Math.max(0, nextPage);
   closeActions();
-  selectedZoneID = null;
+  selectedZoneIDs.clear();
+  updateSelectionUI();
   $("#records-status").textContent = "Loading…";
   try {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
@@ -409,6 +408,21 @@ async function loadPage(nextPage = page) {
     $("#records-status").textContent = error instanceof Error ? error.message : "Could not load records.";
   }
 }
+
+$("#records-select-all").addEventListener("change", (event) => toggleAllZones(event.target.checked));
+$("#records-bulk-actions-trigger").addEventListener("click", () => {
+  const button = $("#records-bulk-actions-trigger");
+  const menu = $("#records-bulk-menu");
+  const opening = menu.hidden;
+  closeActions();
+  if (opening) {
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    openActions = { button, menu };
+    $("#records-bulk-delete").focus();
+  }
+});
+$("#records-bulk-delete").addEventListener("click", () => { void deleteSelectedZones(); });
 
 $("#records-search-form").addEventListener("submit", (event) => {
   event.preventDefault();
