@@ -19,10 +19,6 @@ const profileLandingPolicies: Record<string, LandingPolicy> = {
   "application-core": {
     loginPath: "/app/login",
     authenticatedPath: "/app"
-  },
-  "geo-zone": {
-    loginPath: "/geo/login",
-    authenticatedPath: "/geo"
   }
 };
 

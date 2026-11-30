@@ -203,8 +203,38 @@ func TestLocalPostgresProfileRendersPinnedStatefulSet(t *testing.T) {
 		t.Fatalf("PostgreSQL containers = %d, want 1", len(containers))
 	}
 	container, _ := containers[0].(map[string]any)
-	if image, _ := container["image"].(string); image != "registry.local/postgres@"+digest {
+	if image, _ := container["image"].(string); image != "registry.local/postgis@"+digest {
 		t.Fatalf("PostgreSQL image = %q, want digest-pinned image", image)
+	}
+	security, _ := at(statefulSet, "spec", "template", "spec", "securityContext").(map[string]any)
+	if runAsUser, _ := security["runAsUser"].(int); runAsUser != 999 {
+		t.Fatalf("PostgreSQL runAsUser = %#v, want 999", security["runAsUser"])
+	}
+}
+
+func TestLocalPostgresCreatesGeodataWhenEnabled(t *testing.T) {
+	digest := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	docs := renderChart(t, append(defaultRenderArgs(),
+		"--set", "rollout.aceInfra.enabled=true",
+		"--set", "database.driver=postgres",
+		"--set", "database.postgres.connectionSecretName=controlplane-database-connection",
+		"--set", "database.postgres.local.enabled=true",
+		"--set", "database.postgres.local.geoDatabase.enabled=true",
+		"--set", "database.postgres.local.image.digest="+digest,
+	)...)
+	secret := findByKindAndName(docs, "Secret", "geo-database-connection")
+	if secret == nil {
+		t.Fatal("shared PostGIS server must publish the geodata connection secret")
+	}
+	statefulSet := findByKindAndName(docs, "StatefulSet", "platform-postgres")
+	rendered, _ := yaml.Marshal(statefulSet)
+	if !bytes.Contains(rendered, []byte("bootstrap-geodata.sh")) || !bytes.Contains(rendered, []byte("GEO_DB_PASSWORD")) {
+		t.Fatal("platform-postgres must bootstrap the geodata role without making it a superuser")
+	}
+	policy := findByKindAndName(docs, "NetworkPolicy", "platform-postgres-allow")
+	policyYAML, _ := yaml.Marshal(policy)
+	if !bytes.Contains(policyYAML, []byte("ace-app-geo")) || !bytes.Contains(policyYAML, []byte("geo-data-api")) {
+		t.Fatal("platform-postgres must accept connections from geo-data-api")
 	}
 }
 
@@ -963,7 +993,7 @@ func TestBlobStorageBelongsToAceInfraRolloutOnly(t *testing.T) {
 func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	args := append(defaultRenderArgs(),
 		"--set", "geo.enabled=true",
-		"--set", "geo.postgres.image.digest=sha256:"+strings.Repeat("a", 64),
+		"--set", "database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64),
 		"--set", "rollout.aceInfra.enabled=false",
 		"--set", "rollout.aceSystem.enabled=true",
 		"--set", "rollout.aceApps.enabled=false",
@@ -991,7 +1021,7 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 
 	appsDocs := renderChartAs(t, "appliance-ace-apps", append(defaultRenderArgs(),
 		"--set", "geo.enabled=true",
-		"--set", "geo.postgres.image.digest=sha256:"+strings.Repeat("a", 64),
+		"--set", "database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64),
 		"--set", "rollout.aceInfra.enabled=false",
 		"--set", "rollout.aceSystem.enabled=false",
 		"--set", "rollout.aceApps.enabled=true",
@@ -1005,13 +1035,15 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	if geoDeployment == nil || !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "/data/zon/logs/geo-data-api") {
 		t.Fatal("Geo data API must retain its host-visible log mount")
 	}
-	geoPostgres := findByKindAndName(appsDocs, "StatefulSet", "geo-postgres")
-	if geoPostgres == nil {
-		t.Fatal("Geo PostgreSQL StatefulSet is required")
+	if findByKindAndName(appsDocs, "StatefulSet", "geo-postgres") != nil {
+		t.Fatal("Geo must use platform-postgres and must not render a second database server")
 	}
-	geoPostgresContainers := fmt.Sprint(at(geoPostgres, "spec", "template", "spec", "containers"))
-	if !strings.Contains(geoPostgresContainers, "ALTER ROLE") || !strings.Contains(geoPostgresContainers, "$POSTGRES_USER") || !strings.Contains(geoPostgresContainers, "PASSWORD") {
-		t.Fatal("Geo PostgreSQL must reconcile the persisted role password on startup")
+	geoMigrate := fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "initContainers"))
+	if !strings.Contains(geoMigrate, "registry.local/postgis@sha256:"+strings.Repeat("a", 64)) || !strings.Contains(geoMigrate, "pg_extension") {
+		t.Fatal("Geo migrations must run with the shared PostGIS image after the extension exists")
+	}
+	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "geo-database-connection") {
+		t.Fatal("Geo data API must mount the shared geodata connection secret")
 	}
 	migrations := findByKindAndName(appsDocs, "ConfigMap", "geo-migrations")
 	if migrations == nil {

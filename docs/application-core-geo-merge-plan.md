@@ -1,6 +1,6 @@
 # Application Core and Geo merge
 
-Day-one plan. Existing databases can be wiped. There is no upgrade or data-migration path.
+Implemented. Day-one install only. Existing databases can be wiped. There is no upgrade or data-migration path.
 
 ## Agreed
 
@@ -26,15 +26,13 @@ Day-one plan. Existing databases can be wiped. There is no upgrade or data-migra
 
 Profiles that do not include the Geo capabilities still run this server, with only the `controlplane` database. They do not get a `geodata` database or a `geo` role.
 
-## Confirm before implementation
+## Decisions taken
 
-These three choices change the patch. The recommendations below are the ones to implement unless you say otherwise.
+1. **The image change is global.** Every profile’s `platform-postgres` runs the PostGIS image. Profiles without the Geo capabilities get only the `controlplane` database. The Alpine `postgres:16.15-alpine3.24` image left the bundle.
 
-1. **The image change is global.** `platform-postgres` is the database for every profile, not only `application-core`. Switching it to PostGIS means `core`, storage, and inference also run that image. They will not gain Geo capabilities or the `geodata` database. Recommendation: do this. One database image, one startup path. The Alpine `postgres:16.15-alpine3.24` image leaves the bundle.
+2. **The process user is uid/gid 999.** That is the Debian PostGIS `postgres` user. Wipe `/data/zon/controlplane-database` on the next install. PostGIS was not rebuilt onto Alpine.
 
-2. **The process user changes from 70 to 999.** The Alpine image’s `postgres` user is uid 70, which is what `platform-postgres` and `/data/zon/controlplane-database` use today. The pinned PostGIS image is Debian-based and its `postgres` user is uid 999, which is what `geo-postgres` uses today. Recommendation: run `platform-postgres` as uid/gid 999 and prepare the existing host path as 999. Wipe that directory on the next install. Do not rebuild PostGIS onto Alpine just to keep uid 70.
-
-3. **Remove the `geo-zone` profile.** Leaving it means a second install mode whose `/` still opens `/geo/login`. Recommendation: delete the catalog entry, the UI landing policy, and the install examples. Geo remains the four capabilities on `application-core`. Keep the `geo-stack` pack name for the Geo runtime artifacts (API image, chart, basemap). The PostGIS image itself moves to the foundation pack, because every profile’s database server uses it.
+3. **The `geo-zone` profile is removed.** The four Geo capabilities live on `application-core`. The `geo-stack` pack still carries the Geo runtime image, chart, and basemap. The PostGIS image is in the foundation pack.
 
 Also fixed by this plan, not separate decisions:
 

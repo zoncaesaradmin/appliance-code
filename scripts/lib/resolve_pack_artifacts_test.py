@@ -31,6 +31,7 @@ class ResolvePackArtifactsTest(unittest.TestCase):
         arts = self._resolve("foundation")
         self.assertIn("control-plane-image", arts)
         self.assertIn("ui-image", arts)
+        self.assertIn("postgis-image", arts)
         self.assertIn("blob-storage-image", arts)
         self.assertIn("message-broker-image", arts)
         self.assertIn("host-agent-daemon", arts)

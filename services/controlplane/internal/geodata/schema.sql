@@ -1,5 +1,5 @@
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- postgis and pgcrypto are installed by platform-postgres as the superuser.
+-- This script runs as the non-superuser geo role and cannot create those extensions.
 CREATE TABLE IF NOT EXISTS public.zone_schema_migrations (
   version text PRIMARY KEY,
   applied_at timestamptz NOT NULL DEFAULT now()

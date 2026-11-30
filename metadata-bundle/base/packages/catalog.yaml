@@ -1,7 +1,7 @@
 packages:
   foundation:
     displayName: Foundation
-    description: Core appliance services, baseline product functionality, and local mDNS discovery.
+    description: Core appliance services, the PostGIS database server, baseline product functionality, and local mDNS discovery.
     capabilities: [base, actions, lan-discovery, files, video, guest-access, focus-content, plaintext-http, application-auth]
   app-stack:
     displayName: App Stack
@@ -9,7 +9,7 @@ packages:
     capabilities: [channel-integrations, commerce, application-identity]
   geo-stack:
     displayName: Geo Stack
-    description: Geo-Zone spatial storage, data APIs, offline basemap, and editor capabilities.
+    description: Geo data API, offline basemap, and zone editor. Zone rows live in the foundation PostGIS server's geodata database.
     capabilities: [geo-spatial-store, geo-data-api, geo-basemap, geo-zone-editor]
   storage-network:
     displayName: Storage Network Services

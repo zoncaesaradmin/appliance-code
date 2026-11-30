@@ -19,6 +19,40 @@ type: Opaque
 data:
   password: {{ $password }}
   dsn: {{ $dsn }}
+{{- if $local.geoDatabase.enabled }}
+
+{{- $geoSecret := $local.geoDatabase.credentialsSecretName | default "geo-database-connection" -}}
+{{- $existingGeo := lookup "v1" "Secret" $ns $geoSecret -}}
+{{- $geoPassword := "" -}}
+{{- if $existingGeo -}}
+{{- $geoPassword = required "geodata connection Secret is missing password" (index $existingGeo.data "password") -}}
+{{- else -}}
+{{- $geoPassword = randAlphaNum 40 | b64enc -}}
+{{- end -}}
+{{- $geoPlain := $geoPassword | b64dec -}}
+{{- $geoDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.geoDatabase.username $geoPlain $local.serviceName $ns $local.geoDatabase.name | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $geoSecret }}
+  namespace: {{ $ns }}
+type: Opaque
+data:
+  username: {{ $local.geoDatabase.username | b64enc }}
+  password: {{ $geoPassword }}
+  dsn: {{ $geoDSN }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-postgres-geodata-bootstrap
+  namespace: {{ $ns }}
+data:
+  bootstrap-geodata.sh: |
+{{ .Files.Get "files/postgres-geodata-bootstrap.sh" | indent 4 }}
+{{- end }}
+
 ---
 apiVersion: v1
 kind: PersistentVolume
@@ -108,6 +142,16 @@ spec:
             matchLabels:
               {{- include "appliance-control-plane.authServiceSelectorLabels" . | nindent 14 }}
       ports: [{protocol: TCP, port: 5432}]
+    {{- if $local.geoDatabase.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: geo-data-api
+      ports: [{protocol: TCP, port: 5432}]
+    {{- end }}
   egress:
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
@@ -131,9 +175,9 @@ spec:
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
-        runAsUser: 70
-        runAsGroup: 70
-        fsGroup: 70
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: {type: RuntimeDefault}
       containers:
@@ -150,15 +194,41 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.database.postgres.connectionSecretName }}, key: password}}
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+            {{- if $local.geoDatabase.enabled }}
+            - name: GEO_DB_NAME
+              value: {{ $local.geoDatabase.name | quote }}
+            - name: GEO_DB_USER
+              value: {{ $local.geoDatabase.username | quote }}
+            - name: GEO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $local.geoDatabase.credentialsSecretName | default "geo-database-connection" }}
+                  key: password
+            {{- end }}
+          {{- if $local.geoDatabase.enabled }}
+          lifecycle:
+            postStart:
+              exec:
+                command: ["sh", "/bootstrap/bootstrap-geodata.sh"]
+          {{- end }}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: false, capabilities: {drop: ["ALL"]}}
           resources:
             {{- toYaml $local.resources | nindent 12 }}
           readinessProbe: {exec: {command: ["sh", "-ec", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]}, initialDelaySeconds: 5, periodSeconds: 5}
           livenessProbe: {exec: {command: ["sh", "-ec", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]}, initialDelaySeconds: 15, periodSeconds: 10}
-          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}, {name: tmp, mountPath: /tmp}]
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $local.geoDatabase.enabled }}
+            - {name: geodata-bootstrap, mountPath: /bootstrap, readOnly: true}
+            {{- end }}
       volumes:
         - name: data
           persistentVolumeClaim: {claimName: {{ $local.persistence.claimName }}}
         - name: tmp
           emptyDir: {}
+        {{- if $local.geoDatabase.enabled }}
+        - name: geodata-bootstrap
+          configMap: {name: platform-postgres-geodata-bootstrap, defaultMode: 0555}
+        {{- end }}
 {{- end }}

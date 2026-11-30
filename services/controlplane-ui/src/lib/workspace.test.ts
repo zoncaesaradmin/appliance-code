@@ -21,7 +21,7 @@ describe("workspace routing", () => {
     expect(workspaceForPath("/", "application-core")).toBe("app");
     expect(workspaceForPath("/geo")).toBe("geo");
     expect(isGeoPath("/geo/login")).toBe(true);
-    expect(workspaceForPath("/", "geo-zone")).toBe("geo");
+    expect(workspaceForPath("/", "geo-zone")).toBe("console");
   });
 
   it("does not treat an operator session as an application session", () => {
@@ -40,8 +40,8 @@ describe("workspace routing", () => {
   it("uses a code-defined profile policy with a console fallback", () => {
     expect(defaultLoginPath("application-core")).toBe("/app/login");
     expect(defaultAuthenticatedPath("application-core")).toBe("/app");
-    expect(defaultLoginPath("geo-zone")).toBe("/geo/login");
-    expect(defaultAuthenticatedPath("geo-zone")).toBe("/geo");
+    expect(defaultLoginPath("geo-zone")).toBe("/console/login");
+    expect(defaultAuthenticatedPath("geo-zone")).toBe("/home");
     expect(isApplicationEntryPath("/", "application-core")).toBe(true);
     expect(defaultLoginPath("core")).toBe("/console/login");
     expect(defaultAuthenticatedPath("unknown-profile")).toBe("/home");

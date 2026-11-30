@@ -107,7 +107,7 @@ Options:
   --message-broker-image-reference REF
                                    Canonical registry.local/nats@sha256:... reference.
   --postgres-image PATH             Pinned PostgreSQL OCI archive.
-  --postgres-image-reference REF    Canonical registry.local/postgres@sha256:... reference.
+  --postgres-image-reference REF    Canonical registry.local/postgis@sha256:... reference.
   --help                           Show this help.
 USAGE
 }
@@ -436,8 +436,8 @@ if [[ ! -f "${POSTGRES_IMAGE}" ]]; then
   echo "archive-release-input: PostgreSQL image not found: ${POSTGRES_IMAGE}" >&2
   exit 1
 fi
-if [[ ! "${POSTGRES_IMAGE_REFERENCE}" =~ ^registry\.local/postgres@sha256:[0-9a-f]{64}$ ]]; then
-  echo "archive-release-input: --postgres-image-reference must be registry.local/postgres@sha256:<64 lowercase hex>" >&2
+if [[ ! "${POSTGRES_IMAGE_REFERENCE}" =~ ^registry\.local/postgis@sha256:[0-9a-f]{64}$ ]]; then
+  echo "archive-release-input: --postgres-image-reference must be registry.local/postgis@sha256:<64 lowercase hex>" >&2
   exit 2
 fi
 python3 - "${POSTGRES_IMAGE}" "${POSTGRES_IMAGE_REFERENCE}" <<'PY'
@@ -459,10 +459,10 @@ if len(manifests) != 1:
     raise SystemExit(f"archive-release-input: PostgreSQL OCI index must contain one platform manifest, found {len(manifests)}")
 descriptor = manifests[0]
 annotation = descriptor.get("annotations", {}).get("org.opencontainers.image.ref.name")
-if annotation != "registry.local/postgres:bundled":
-    raise SystemExit(f"archive-release-input: PostgreSQL OCI annotation is {annotation!r}, want 'registry.local/postgres:bundled'")
+if annotation != "registry.local/postgis:bundled":
+    raise SystemExit(f"archive-release-input: PostgreSQL OCI annotation is {annotation!r}, want 'registry.local/postgis:bundled'")
 digest = descriptor.get("digest", "")
-if reference != "registry.local/postgres@" + digest:
+if reference != "registry.local/postgis@" + digest:
     raise SystemExit(f"archive-release-input: PostgreSQL image reference {reference!r} does not match index digest {digest!r}")
 PY
 fi
