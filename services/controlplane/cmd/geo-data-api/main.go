@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -61,6 +62,18 @@ func secretFile(env string) (string, error) {
 		return "", fmt.Errorf("%s is empty", env)
 	}
 	return value, nil
+}
+
+func identityKeyFile(env string) (string, error) {
+	encoded, err := secretFile(env)
+	if err != nil {
+		return "", err
+	}
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(decoded) < 32 {
+		return "", fmt.Errorf("%s must be base64-encoded and at least 32 bytes", env)
+	}
+	return string(decoded), nil
 }
 
 type snapshotBlobStore struct{ client *blobstore.Client }
@@ -163,7 +176,7 @@ func run() error {
 	store := geodata.PostgresStore{DB: db}
 	identityToken := ""
 	if strings.TrimSpace(os.Getenv("GEO_APPLICATION_IDENTITY_KEY_FILE")) != "" {
-		identityKey, keyErr := secretFile("GEO_APPLICATION_IDENTITY_KEY_FILE")
+		identityKey, keyErr := identityKeyFile("GEO_APPLICATION_IDENTITY_KEY_FILE")
 		if keyErr != nil {
 			return keyErr
 		}
