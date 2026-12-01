@@ -58,7 +58,7 @@ function ApplicationLandingPage(): React.JSX.Element {
         {([['services', 'Services'], ['orders', 'Orders'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "application-landing__tab application-landing__tab--active" : "application-landing__tab"} onClick={() => setActiveTab(id)}>{label}</button>)}
       </nav>
       {activeTab === "services" ? <section className="application-service-grid" aria-label="Services">
-        <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Explore nearby</h2><p>Find another Zonity or explore nearby communities.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a Zonity <span aria-hidden="true">↗</span></button></article>
+        <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Discover local services</h2><p>Find another Zonity or explore nearby communities.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a Zonity <span aria-hidden="true">↗</span></button></article>
         <article className="application-service-card"><div className="application-service-card__number">02</div><h2>Ordering</h2><p>Browse local offerings and send a request when ordering becomes available in your Zonity.</p><span className="application-service-card__status">Coming next</span></article>
         <article className="application-service-card"><div className="application-service-card__number">03</div><h2>Payments</h2><p>Keep payment methods and receipts in one private place as services come online.</p><span className="application-service-card__status">Coming next</span></article>
       </section> : null}
@@ -177,10 +177,9 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
   return <div className="application-modal-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose(); }}>
     <section className="application-modal" role="dialog" aria-modal="true" aria-labelledby="application-nearby-title">
       <header className="application-modal__header">
-        <div><p className="application-landing__eyebrow">ZONITY ACCESS</p><h2 id="application-nearby-title">Explore nearby</h2></div>
+        <div><p className="application-landing__eyebrow">ZONITY ACCESS</p><h2 id="application-nearby-title">Choose a Zonity</h2></div>
         <button className="application-modal__close" type="button" onClick={props.onClose} aria-label="Close">×</button>
       </header>
-      <p className="application-modal__description">We’ll use your current location to find nearby Zonities. You can choose another location if you need to search elsewhere.</p>
       {status === "locating" || status === "loading" ? <p className="application-modal__status">{status === "locating" ? "Getting your location…" : "Finding Zonities near you…"}</p> : null}
       {location && choosingAnother ? <div className="application-location-panel">
         <LocationMap location={location} zones={[]} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />
@@ -189,7 +188,6 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
       </div> : null}
       {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
       {status === "ready" && zones.length > 0 && !locationNeedsSearch && !choosingAnother ? <>
-        <p className="application-modal__status">Choose a Zonity to request access.</p>
         <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this Zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div>
         <button className="button button--primary application-modal__primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button>
       </> : null}

@@ -162,6 +162,9 @@
 - 2026-12-01: Made nearby discovery list-first: current-location search runs
   before the map renders, while the map remains an explicit custom-location
   fallback with a visible current-location marker.
+- 2026-12-01: Simplified nearby access copy to a direct Zonity choice and made
+  the boundary-match field explicit across GeoData and Identity so members see
+  an inside-Zonity label instead of a center-distance value.
 - 2026-11-30: Added computed center latitude/longitude and square-foot area to
   the registry list while keeping the geospatial API's square-metre storage.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service

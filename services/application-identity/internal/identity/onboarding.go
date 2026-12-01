@@ -32,7 +32,7 @@ type Zone struct {
 	Latitude       float64 `json:"latitude"`
 	Longitude      float64 `json:"longitude"`
 	Distance       float64 `json:"distance_km"`
-	InsideBoundary bool    `json:"inside_boundary,omitempty"`
+	InsideBoundary bool    `json:"inside_boundary"`
 }
 
 type ActiveMembership struct {

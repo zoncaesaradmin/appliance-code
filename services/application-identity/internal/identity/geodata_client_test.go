@@ -20,7 +20,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 			t.Fatalf("Geo key header = %q", r.Header.Get("X-Application-Identity-Key"))
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","latitude":12.72,"longitude":77.71,"distance_km":0.1}]`)
+		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
 	}))
 	defer server.Close()
 
@@ -32,7 +32,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(zones) != 1 || zones[0].ID != "zone-1" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 {
+	if len(zones) != 1 || zones[0].ID != "zone-1" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 || !zones[0].InsideBoundary {
 		t.Fatalf("nearby zones = %+v", zones)
 	}
 }
