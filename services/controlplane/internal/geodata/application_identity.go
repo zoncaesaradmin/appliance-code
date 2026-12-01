@@ -23,6 +23,34 @@ type ApplicationIdentityProjector struct {
 	client  *http.Client
 }
 
+// storedZone is the Geo API's persisted row shape. The Geo editor exposes
+// center_latitude/center_longitude, while the application-identity projection
+// contract uses latitude/longitude. Keep this translation explicit so startup
+// reconciliation cannot silently publish zero coordinates.
+type storedZone struct {
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Latitude        *float64 `json:"latitude"`
+	Longitude       *float64 `json:"longitude"`
+	CenterLatitude  *float64 `json:"center_latitude"`
+	CenterLongitude *float64 `json:"center_longitude"`
+}
+
+func (z storedZone) projection() (SavedZone, error) {
+	latitude := z.Latitude
+	if z.CenterLatitude != nil {
+		latitude = z.CenterLatitude
+	}
+	longitude := z.Longitude
+	if z.CenterLongitude != nil {
+		longitude = z.CenterLongitude
+	}
+	if latitude == nil || longitude == nil {
+		return SavedZone{}, fmt.Errorf("zone %s has no center coordinates", z.ID)
+	}
+	return SavedZone{ID: z.ID, Name: z.Name, Latitude: *latitude, Longitude: *longitude}, nil
+}
+
 func NewApplicationIdentityProjector(baseURL, key string, client *http.Client) (*ApplicationIdentityProjector, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	parsed, err := url.Parse(baseURL)
@@ -85,9 +113,17 @@ func SynchronizeZones(ctx context.Context, store Store, projector ZoneProjector)
 	if err != nil {
 		return fmt.Errorf("list zones for application discovery sync: %w", err)
 	}
-	var zones []SavedZone
-	if err := json.Unmarshal(payload, &zones); err != nil {
+	var storedZones []storedZone
+	if err := json.Unmarshal(payload, &storedZones); err != nil {
 		return fmt.Errorf("decode zones for application discovery sync: %w", err)
+	}
+	zones := make([]SavedZone, 0, len(storedZones))
+	for _, stored := range storedZones {
+		zone, err := stored.projection()
+		if err != nil {
+			return fmt.Errorf("map zone for application discovery sync: %w", err)
+		}
+		zones = append(zones, zone)
 	}
 	for _, zone := range zones {
 		if err := projector.Upsert(ctx, zone); err != nil {
