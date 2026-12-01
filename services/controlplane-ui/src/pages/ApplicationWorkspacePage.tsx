@@ -47,12 +47,10 @@ function ApplicationLandingPage(): React.JSX.Element {
   }, []);
 
   const hasMembership = memberships.length > 0;
+  const landingTitle = hasMembership ? "Welcome to your Zonity." : "Explore nearby.";
   return <main className="application-landing">
     <section className="application-landing__intro" aria-labelledby="application-landing-title">
-      <div>
-        <p className="application-landing__eyebrow">YOUR ZONITED HOME</p>
-        <h1 id="application-landing-title">Discover local services.</h1>
-      </div>
+      <h1 id="application-landing-title">{landingTitle}</h1>
     </section>
     {membershipLoading ? <p className="application-membership-loading">Loading your Zonity access…</p> : hasMembership ? <>
       <ActiveMembershipSummary memberships={memberships} />
@@ -60,16 +58,17 @@ function ApplicationLandingPage(): React.JSX.Element {
         {([['services', 'Services'], ['orders', 'Orders'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "application-landing__tab application-landing__tab--active" : "application-landing__tab"} onClick={() => setActiveTab(id)}>{label}</button>)}
       </nav>
       {activeTab === "services" ? <section className="application-service-grid" aria-label="Services">
-        <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Nearby Zonities</h2><p>Share your location to see public Zonities within 10 km and request access when you are close enough.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find nearby <span aria-hidden="true">↗</span></button></article>
+        <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Explore nearby</h2><p>Find another Zonity or explore nearby communities.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a Zonity <span aria-hidden="true">↗</span></button></article>
         <article className="application-service-card"><div className="application-service-card__number">02</div><h2>Ordering</h2><p>Browse local offerings and send a request when ordering becomes available in your Zonity.</p><span className="application-service-card__status">Coming next</span></article>
         <article className="application-service-card"><div className="application-service-card__number">03</div><h2>Payments</h2><p>Keep payment methods and receipts in one private place as services come online.</p><span className="application-service-card__status">Coming next</span></article>
       </section> : null}
       {activeTab === "orders" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">ORDERS</p><h2>Your requests will appear here.</h2><p>When ordering is available, this is where you will see the progress of every request.</p></section> : null}
       {activeTab === "payments" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">PAYMENTS</p><h2>Payments will stay simple.</h2><p>Payment methods and receipts will be available here when services need them.</p></section> : null}
     </> : <section className="application-join-prompt" aria-labelledby="application-join-title">
-      <p className="application-landing__eyebrow">GET STARTED</p>
-      <h2 id="application-join-title">Explore and join a Zonity near you.</h2>
-      {membershipError ? <p className="form-error" role="alert">{membershipError}</p> : null}
+      <div className="application-join-prompt__copy">
+        <p id="application-join-title">Find a Zonity near you.</p>
+        {membershipError ? <p className="form-error" role="alert">{membershipError}</p> : null}
+      </div>
       <button className="application-join-prompt__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a Zonity <span aria-hidden="true">↗</span></button>
     </section>}
     {joinDialogOpen ? <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={() => void refreshMemberships()} /> : null}
@@ -197,12 +196,11 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <div className="application-modal__empty"><p>There are no Zonities within 10 km of your current location yet.</p><button className="button button--primary application-modal__primary" type="button" onClick={startMapPick}>Choose another location</button></div> : null}
       {status === "joined" ? <p className="application-modal__empty">{joinMode === "auto_no_admin" ? "You joined this Zonity." : "Your request was sent to the Zonity admin."}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <footer className="application-modal__footer">
-        {showLocationActions && location && locationSource === "pinned" ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Use current location</button> : null}
+      {status === "joined" || (showLocationActions && (!location || !choosingAnother)) ? <footer className="application-modal__footer">
         {showLocationActions && location && !choosingAnother ? <button className="button button--ghost application-modal__action" type="button" onClick={startMapPick}>Choose another location</button> : null}
         {showLocationActions && !location ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Try current location</button> : null}
-        <button className="button button--ghost application-modal__action" type="button" onClick={props.onClose}>{status === "joined" ? "Done" : "Not now"}</button>
-      </footer>
+        {status === "joined" ? <button className="button button--ghost application-modal__action" type="button" onClick={props.onClose}>Done</button> : null}
+      </footer> : null}
     </section>
   </div>;
 }
@@ -262,8 +260,8 @@ function NearbyDiscoveryPage(): React.JSX.Element {
   useEffect(() => {
     // Discovery is the post-OTP landing flow. Resolve the browser's current
     // location immediately so the user sees nearby zones without an extra
-    // "Use current location" click. A cached location is only a map fallback;
-    // it must not suppress the fresh nearby search.
+    // A cached location is only a map fallback; it must not suppress the fresh
+    // nearby search.
     void locate();
   }, []);
 
@@ -314,8 +312,7 @@ function NearbyDiscoveryPage(): React.JSX.Element {
     <div className="application-home">
       <Card title={choosingAnother ? "Choose another location" : "Nearby Zonities"} subtitle={choosingAnother ? "Move the pin to choose a different place, then search this location." : "Your current location is used to find nearby Zonities."}>
         <div className="button-row">
-          {!location || status === "locating" || status === "loading" ? <button className="button button--primary" type="button" onClick={() => void locate()} disabled={status === "locating" || status === "loading"}>{status === "locating" ? "Getting location…" : status === "loading" ? "Finding nearby…" : "Use current location"}</button> : null}
-          {location && status !== "joined" && status !== "locating" && status !== "loading" && locationSource === "pinned" ? <button className="button button--primary" type="button" onClick={() => void locate()}>Use current location</button> : null}
+          {!location && status !== "locating" && status !== "loading" ? <button className="button button--primary" type="button" onClick={() => void locate()}>Try current location</button> : null}
           {location && status !== "joined" && status !== "locating" && status !== "loading" && !choosingAnother ? <button className="button button--ghost" type="button" onClick={startMapPick}>Choose another location</button> : null}
           <button className="button button--ghost" type="button" onClick={() => navigate("/app")}>Back</button>
         </div>

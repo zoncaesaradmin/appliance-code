@@ -160,6 +160,9 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	if err := store.EnsureZoneReference(ctx, principal.TenantID, zoneID); err != nil {
 		return JoinRequest{}, Principal{}, err
 	}
+	// latitude/longitude are the user's selected join location. They may come
+	// from browser GPS or from a custom map pin; joining does not require a
+	// second current-location lookup.
 	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.TenantID, zoneID, zoneLatitude, zoneLongitude, latitude, longitude, s.now())
 	return request, principal, err
 }

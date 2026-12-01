@@ -37,7 +37,7 @@
   `zonited.com` or another public origin. Prefer a product-grade digital
   composition over the marketing-site neighborhood painting, with no story
   card or wordmark overlay so the artwork stays fully visible.
-- The application shell has no operator-console, account, or administration links. Application and operator URL spaces remain separate.
+- The application shell has no operator-console, account, or administration links. Application and operator URL spaces remain separate. Its landing page is state-based: unaffiliated users see one compact nearby-discovery action, while members see a simple Zonity welcome and the service area.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
@@ -53,7 +53,10 @@
   moves the map underneath it, and label the action **Search this location**.
   Keep the desktop map compact enough that the action buttons remain visible
   without unnecessary scrolling. Do not add a second competing search entry on
-  the landing page; keep “Find a Zonity” as the single opener.
+  the landing page; keep “Find a Zonity” as the single opener. The nearby
+  dialog keeps only **Choose another location** after a successful
+  current-location search; closing uses the standard close control or the
+  surrounding scrim.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
   one name/ID search row, a five-column table (name, center latitude/longitude,

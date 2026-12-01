@@ -57,7 +57,8 @@ The onboarding slice creates an identified user, returns up to five active
 public zones within a server-capped 10 km radius, and records a pending join
 request. Joining and requesting a new Zonity require the application session;
 the channel discovery link alone is read-only. Join requests are accepted only
-within each zone's join radius (1 km by default), and are auto-approved only
+when the coordinates submitted for the join (browser GPS or a user-selected
+map point) are within each zone's join radius (1 km by default), and are auto-approved only
 when that zone has no active Zonity admin; otherwise they remain pending for
 Zonity admin review. There is no end-user zone creation API; creation is reserved
 for authorized tenant/platform staff. The Auth Service's web OTP flow remains
