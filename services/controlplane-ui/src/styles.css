@@ -2409,6 +2409,10 @@ body:has(.video-player) {
   text-transform: uppercase;
 }
 
+.application-landing__eyebrow--sentence {
+  text-transform: none;
+}
+
 .application-landing h1 {
   max-width: 18ch;
   margin: 0;
@@ -2519,7 +2523,7 @@ body:has(.video-player) {
 .application-join-prompt__copy > p:first-child {
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1.05;

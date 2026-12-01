@@ -294,7 +294,7 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, ErrJoinTooFar) {
-		authError(w, http.StatusForbidden, "You are outside this Zonity's join radius.")
+		authError(w, http.StatusForbidden, "You are outside this zonity's join radius.")
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {
@@ -328,11 +328,11 @@ func (h HTTPHandler) requestZoneCreation(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "Sign in before requesting a new Zonity.")
+		authError(w, http.StatusUnauthorized, "Sign in before requesting a new zonity.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Could not submit the Zonity request.")
+		authError(w, http.StatusServiceUnavailable, "Could not submit the zonity request.")
 		return
 	}
 	writeAuthJSON(w, http.StatusCreated, request)

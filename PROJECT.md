@@ -4,7 +4,7 @@
 
 - **Zon Appliance** is the operator-facing appliance and operations console.
 - **Zonited** is the application platform and brand.
-- A **Zonity** is an individual geo-mapped community. Do not use “Zonity” as
+- A **zonity** is an individual geo-mapped community. Do not use “zonity” as
   the product name.
 
 ## Zonited brand palette

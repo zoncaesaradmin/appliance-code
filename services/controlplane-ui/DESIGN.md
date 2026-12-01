@@ -4,7 +4,7 @@
 
 - Artifact type: onboarding/auth flow and installable local PWA shell
 - Positioning: trusted, local, quietly distinctive
-- Audience: Zonited application users | Primary action: sign in and choose a service or explore nearby Zonities
+- Audience: Zonited application users | Primary action: sign in and choose a service or explore nearby zonities
 - Adjectives: local, calm, human, precise
 - Aesthetic essence: neighbourhood signal, warm paper, quiet confidence
 - Mode: light | Density: balanced
@@ -22,11 +22,11 @@
 - Base: 16px with compact 1.25 headings and 1.6 body line-height
 - Palette: Burgundy `#7F1D3D`, Fresh Sage `#83AD8B`, Warm Cream `#FFF9F1`, Espresso `#3B2C2C`, White `#FFFFFF`, Warm Sand `#EAD9C6`, Pale Sage `#E7F0E5`, Deep Sage `#496D50`, Soft Amber `#E6AC49`, with semantic error `#B42318`
 - Distribution: 65–75% Cream / White surfaces, 15–20% Burgundy identity, 5–10% Sage, with small functional accents
-- Brand rule: **Zonited** is the platform; **Zonity** is an individual geo-mapped community. Use `microzone` in UI copy when describing the community concept.
+- Brand rule: **Zonited** is the platform; **zonity** is an individual geo-mapped community. Use `microzone` in UI copy when describing the community concept.
 
 ## Layout and components
 
-- Login uses a Neighborhood Canvas split: the bundled Zonity-zone illustration
+- Login uses a Neighborhood Canvas split: the bundled zonity-zone illustration
   owns the left pane with the service ring centered in that visible art, and
   the warm-cream OTP panel owns the right pane (no overlay, no story/wordmark).
   On narrow screens the artwork becomes a short header above the form, still
@@ -37,13 +37,13 @@
   `zonited.com` or another public origin. Prefer a product-grade digital
   composition over the marketing-site neighborhood painting, with no story
   card or wordmark overlay so the artwork stays fully visible.
-- The application shell has no operator-console, account, or administration links. Application and operator URL spaces remain separate. Its landing page is state-based: unaffiliated users see one compact nearby-discovery action, while members see a simple Zonity welcome and the service area.
+- The application shell has no operator-console, account, or administration links. Application and operator URL spaces remain separate. Its landing page is state-based: unaffiliated users see one compact nearby-discovery action, while members see a simple zonity welcome and the service area.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
 - Motion is limited to opacity/transform and respects reduced-motion preferences.
 - Nearby discovery lives in the post-login Explore dialog (and `/app/discover`):
-  requesting nearby Zonities asks for browser location access and searches from
+  requesting nearby zonities asks for browser location access and searches from
   the current coordinates before rendering a map. Show the compact nearby list
   first; load the map only after the user chooses another location or when the
   empty state offers that fallback. The map uses the signed appliance basemap
@@ -51,11 +51,11 @@
   when no override is configured. When the fallback map opens, show the current
   location marker, keep a visible pin fixed at the map center while the user
   moves the map underneath it, and label the action **Search this location**.
-  Nearby results identify when the submitted point is inside a Zonity boundary;
+  Nearby results identify when the submitted point is inside a zonity boundary;
   show that plainly instead of displaying a misleading center distance.
   Keep the desktop map compact enough that the action buttons remain visible
   without unnecessary scrolling. Do not add a second competing search entry on
-  the landing page; keep “Find a Zonity” as the single opener. The nearby
+  the landing page; keep “Find a zonity” as the single opener. The nearby
   dialog keeps only **Choose another location** after a successful
   current-location search; closing uses the standard close control or the
   surrounding scrim.
@@ -109,23 +109,23 @@
 - 2026-11-24: Replaced the login story footer slogans with a single Zonited Solutions attribution.
 - 2026-11-25: Included public brand assets in the production image and refined the login logo scale and vertical alignment.
 - 2026-11-25: Added the application logo to the offline shell so the sign-in identity remains visible in the PWA cache.
-- 2026-11-25: Made the application home membership-aware, showing compact active Zonity access and a location-based join dialog before service tabs become available.
+- 2026-11-25: Made the application home membership-aware, showing compact active zonity access and a location-based join dialog before service tabs become available.
 - 2026-11-25: Added coordinate-aware nearby results, an onboarding map with OpenStreetMap attribution, searched-location confirmation, and a choose-another-location flow.
 - 2026-11-26: Replaced the full-height split login with the Neighborhood Canvas,
   using a login-specific bundled illustration, floating authentication panel,
   and responsive artwork header while preserving the OTP controls.
-- 2026-11-27: Replaced the login hero with a digital Zonity-map artwork so the
+- 2026-11-27: Replaced the login hero with a digital zonity-map artwork so the
   app entry stays distinct from the zonited.com marketing neighborhood painting.
 - 2026-11-27: Switched the login canvas to layered product-preview artwork,
   lightened the story plate, and removed the long support sentence under the
   benefit headline.
-- 2026-11-27: Moved the login canvas to the full-bleed Zonity-zone artwork while
+- 2026-11-27: Moved the login canvas to the full-bleed zonity-zone artwork while
   keeping the light story plate.
 - 2026-11-27: Anchored the story plate to the bottom-left and cropped the canvas
-  so the Zonity service ring stays clear above it.
+  so the zonity service ring stays clear above it.
 - 2026-11-27: Removed the login story card and placed only the transparent
   Zonited wordmark on the canvas.
-- 2026-11-27: Removed the temporary wordmark overlay and refreshed the Zonity
+- 2026-11-27: Removed the temporary wordmark overlay and refreshed the zonity
   canvas so the service ring uses brand burgundy instead of a lighter rose.
 - 2026-11-27: Updated the login neighborhood canvas to the mixed apartment /
   shop / godown / house composition without radiating service lines, with
@@ -162,9 +162,11 @@
 - 2026-12-01: Made nearby discovery list-first: current-location search runs
   before the map renders, while the map remains an explicit custom-location
   fallback with a visible current-location marker.
-- 2026-12-01: Simplified nearby access copy to a direct Zonity choice and made
+- 2026-12-01: Simplified nearby access copy to a direct zonity choice and made
   the boundary-match field explicit across GeoData and Identity so members see
-  an inside-Zonity label instead of a center-distance value.
+  an inside-zonity label instead of a center-distance value.
+- 2026-12-02: Reduced the unaffiliated landing prompt heading so the join call
+  to action stays compact and balanced on desktop and mobile.
 - 2026-11-30: Added computed center latitude/longitude and square-foot area to
   the registry list while keeping the geospatial API's square-metre storage.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service

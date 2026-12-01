@@ -14,7 +14,7 @@ The public API is:
 - `GET /api/app/v1/auth/session`
 - `POST /api/app/v1/auth/logout`
 - `GET /api/app/v1/onboarding/memberships` for the signed-in user's active
-  Zonity memberships
+  zonity memberships
 - Nearby-zone responses include each active zone's latitude, longitude, and
   calculated distance so onboarding clients can show a map confirmation.
 - `POST /api/app/v1/onboarding/nearby` with a signed-in session or a
@@ -22,7 +22,7 @@ The public API is:
 - `POST /api/app/v1/onboarding/join` with an authenticated session and a
   selected public zone ID
 - `POST /api/app/v1/onboarding/zone-requests` with an authenticated session
-  and a requested Zonity name
+  and a requested zonity name
 - Nearby discovery, zone validation, and membership display read the
   authoritative Geo catalog through protected internal Geo APIs. Identity does
   not copy zone names, coordinates, or geometry. The small `identity_zones`
@@ -56,12 +56,12 @@ adapter, and the response contains no phone number or provider identifier.
 The onboarding slice creates an identified user, returns up to five active
 public zones within a server-capped 10 km radius, reports whether the submitted
 point is inside each returned boundary, and records a pending join request.
-Joining and requesting a new Zonity require the application session;
+Joining and requesting a new zonity require the application session;
 the channel discovery link alone is read-only. Join requests are accepted only
 when the coordinates submitted for the join (browser GPS or a user-selected
 map point) are within each zone's join radius (1 km by default), and are auto-approved only
-when that zone has no active Zonity admin; otherwise they remain pending for
-Zonity admin review. There is no end-user zone creation API; creation is reserved
+when that zone has no active zonity admin; otherwise they remain pending for
+zonity admin review. There is no end-user zone creation API; creation is reserved
 for authorized tenant/platform staff. The Auth Service's web OTP flow remains
 bound to the `customer-web` channel and keeps the existing public API contract.
 The channel integration can use the same contract when its identity resolver

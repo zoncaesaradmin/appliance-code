@@ -60,11 +60,11 @@ const memberMessages = new Set([
   "Sign in first.",
   "Memberships are unavailable.",
   "Choose a valid zone and share your location.",
-  "You are outside this Zonity's join radius.",
+  "You are outside this zonity's join radius.",
   "Could not submit the zone request.",
   "Enter a zone name between 2 and 100 characters.",
-  "Sign in before requesting a new Zonity.",
-  "Could not submit the Zonity request.",
+  "Sign in before requesting a new zonity.",
+  "Could not submit the zonity request.",
   "Onboarding is unavailable."
 ]);
 
@@ -125,7 +125,7 @@ export const applicationAuth = {
     return request<ApplicationSessionStatus>("/api/app/v1/auth/session", "Sign-in is unavailable.");
   },
   async memberships(): Promise<{ memberships: ActiveMembership[] }> {
-    const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your Zonity memberships.");
+    const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your zonity memberships.");
     return { memberships: normalizeMemberships(result?.memberships) };
   },
   challenge(phone: string): Promise<{ challenge_id: string }> {
@@ -150,7 +150,7 @@ export const applicationAuth = {
     }).then(() => undefined);
   },
   async nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
-    const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby Zonities.", {
+    const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby zonities.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ latitude, longitude, radius_km: 10, ...(discoveryToken ? { discovery_token: discoveryToken } : {}) })
@@ -165,7 +165,7 @@ export const applicationAuth = {
     });
   },
   requestZone(name: string): Promise<{ name: string; status: string }> {
-    return request<{ name: string; status: string }>("/api/app/v1/onboarding/zone-requests", "Could not submit the Zonity request.", {
+    return request<{ name: string; status: string }>("/api/app/v1/onboarding/zone-requests", "Could not submit the zonity request.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ name })
