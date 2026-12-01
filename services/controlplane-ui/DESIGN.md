@@ -49,9 +49,11 @@
   empty state offers that fallback. The map uses the signed appliance basemap
   supplied through `VITE_MAP_STYLE`, or the Zone Studio OpenFreeMap Bright style
   when no override is configured. When the fallback map opens, show the current
-  location marker, allow the user to move the pin, and label the action
-  **Search this location**. Do not add a second competing search entry on the
-  landing page; keep “Find a Zonity” as the single opener.
+  location marker, keep a visible pin fixed at the map center while the user
+  moves the map underneath it, and label the action **Search this location**.
+  Keep the desktop map compact enough that the action buttons remain visible
+  without unnecessary scrolling. Do not add a second competing search entry on
+  the landing page; keep “Find a Zonity” as the single opener.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
   one name/ID search row, a five-column table (name, center latitude/longitude,

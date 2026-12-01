@@ -39,6 +39,7 @@ it("reports a new point when the interactive map is clicked", () => {
   });
   const map = element.querySelector(".application-location-map") as HTMLDivElement;
   expect(map).toBeTruthy();
+  expect(element.querySelector('[aria-label="Selected location"]')).toBeTruthy();
   expect(element.textContent).toContain("Click or drag the map to place a pin");
   Object.defineProperty(map, "getBoundingClientRect", {
     value: () => ({ left: 0, top: 0, width: 320, height: 240, right: 320, bottom: 240, x: 0, y: 0, toJSON: () => ({}) })

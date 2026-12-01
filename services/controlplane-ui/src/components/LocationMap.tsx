@@ -149,6 +149,11 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     const maplibre = maplibreRef.current;
     if (!map || !maplibre) return;
     map.setCenter([props.location.longitude, props.location.latitude]);
+    if (props.interactive) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
     if (!userMarkerRef.current) {
       const marker = document.createElement("span");
       marker.className = "application-location-map__geographic-marker";
@@ -163,7 +168,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
         .addTo(map);
     }
     userMarkerRef.current.setLngLat([props.location.longitude, props.location.latitude]);
-  }, [props.location.latitude, props.location.longitude, mapState]);
+  }, [props.interactive, props.location.latitude, props.location.longitude, mapState]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -195,6 +200,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
     {props.interactive ? <span className="application-location-map__hint">Click or drag the map to place a pin</span> : null}
     {mapState === "loading" ? <span className="application-location-map__status">Loading map…</span> : null}
     {mapState === "error" ? <span className="application-location-map__status application-location-map__status--error">Map tiles could not be loaded. Check the basemap configuration.</span> : null}
+    {props.interactive ? <span className="application-location-map__selection-pin" aria-label="Selected location" /> : null}
     <span className="application-location-map__label">{locationLabel}</span>
   </div>;
 }
@@ -242,7 +248,7 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
         style={{ left: `calc(50% + ${point.x - center.x}px)`, top: `calc(50% + ${point.y - center.y}px)` }}
       />;
     })}
-    <span className="application-location-map__user" aria-label="Selected location" />
+    {props.interactive ? <span className="application-location-map__selection-pin" aria-label="Selected location" /> : <span className="application-location-map__user" aria-label="Selected location" />}
     <div className="application-location-map__zoom" role="group" aria-label="Map zoom">
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>+</button>
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={(event) => changeZoom(-1, event)}>−</button>

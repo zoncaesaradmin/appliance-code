@@ -2559,7 +2559,7 @@ body:has(.video-player) {
 
 .application-modal {
   width: min(70rem, 100%);
-  max-height: min(94dvh, 60rem);
+  max-height: min(calc(100dvh - 2rem), 60rem);
   overflow: auto;
   padding: clamp(1.25rem, 3vw, 2.25rem);
   border: 1px solid rgba(127, 29, 61, 0.16);
@@ -2671,7 +2671,7 @@ body:has(.video-player) {
 
 .application-location-map {
   position: relative;
-  min-height: clamp(24rem, 58vh, 38rem);
+  min-height: clamp(18rem, 42vh, 30rem);
   overflow: hidden;
   border: 1px solid rgba(127, 29, 61, 0.18);
   border-radius: 0.9rem;
@@ -2688,7 +2688,7 @@ body:has(.video-player) {
 .application-location-map--geographic .maplibregl-canvas {
   width: 100%;
   height: 100%;
-  min-height: clamp(24rem, 58vh, 38rem);
+  min-height: clamp(18rem, 42vh, 30rem);
 }
 
 .application-location-map--geographic .maplibregl-map {
@@ -2858,6 +2858,32 @@ body:has(.video-player) {
   width: 0.42rem;
   height: 0.42rem;
   margin: 0.43rem auto 0;
+  border-radius: 50%;
+  background: var(--brand-background);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.application-location-map__selection-pin {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  width: 1.5rem;
+  height: 1.85rem;
+  border: 2px solid var(--brand-background);
+  border-radius: 50% 50% 50% 0;
+  background: var(--brand-primary);
+  box-shadow: 0 0.25rem 0.55rem rgba(59, 44, 44, 0.32);
+  pointer-events: none;
+  transform: translate(-50%, -100%) rotate(-45deg);
+}
+
+.application-location-map__selection-pin::after {
+  display: block;
+  width: 0.46rem;
+  height: 0.46rem;
+  margin: 0.49rem auto 0;
   border-radius: 50%;
   background: var(--brand-background);
   content: "";
