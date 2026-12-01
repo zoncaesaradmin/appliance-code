@@ -55,7 +55,7 @@ type nearbyFakeStore struct{}
 
 func (nearbyFakeStore) List(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`[
-		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","center_latitude":12.72,"center_longitude":77.71},
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
 		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","center_latitude":13.20,"center_longitude":77.71}
 	]`), nil
 }
@@ -93,7 +93,7 @@ func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&zones); err != nil {
 		t.Fatal(err)
 	}
-	if len(zones) != 1 || zones[0].ID != "11111111-1111-4111-8111-111111111111" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 {
+	if len(zones) != 1 || zones[0].ID != "11111111-1111-4111-8111-111111111111" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 || !zones[0].InsideBoundary {
 		t.Fatalf("nearby zones = %+v", zones)
 	}
 
@@ -103,6 +103,22 @@ func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	h.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"name":"Nearby"`) {
 		t.Fatalf("zone lookup status = %d, body = %s", response.Code, response.Body.String())
+	}
+}
+
+func TestPointInsideGeometryHandlesHolesAndMultiPolygons(t *testing.T) {
+	geometry := json.RawMessage(`{"type":"MultiPolygon","coordinates":[[[[0,0],[10,0],[10,10],[0,10],[0,0]],[[2,2],[8,2],[8,8],[2,8],[2,2]]],[[[20,20],[30,20],[30,30],[20,30],[20,20]]]]}`)
+	inside, err := pointInsideGeometry(1, 1, geometry)
+	if err != nil || !inside {
+		t.Fatalf("outer polygon point: inside=%v err=%v", inside, err)
+	}
+	hole, err := pointInsideGeometry(5, 5, geometry)
+	if err != nil || hole {
+		t.Fatalf("hole point: inside=%v err=%v", hole, err)
+	}
+	multi, err := pointInsideGeometry(25, 25, geometry)
+	if err != nil || !multi {
+		t.Fatalf("second polygon point: inside=%v err=%v", multi, err)
 	}
 }
 

@@ -54,8 +54,9 @@ This endpoint is internal-only; provider verification and mapping stay in the
 adapter, and the response contains no phone number or provider identifier.
 
 The onboarding slice creates an identified user, returns up to five active
-public zones within a server-capped 10 km radius, and records a pending join
-request. Joining and requesting a new Zonity require the application session;
+public zones within a server-capped 10 km radius, reports whether the submitted
+point is inside each returned boundary, and records a pending join request.
+Joining and requesting a new Zonity require the application session;
 the channel discovery link alone is read-only. Join requests are accepted only
 when the coordinates submitted for the join (browser GPS or a user-selected
 map point) are within each zone's join radius (1 km by default), and are auto-approved only

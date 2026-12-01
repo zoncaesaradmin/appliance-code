@@ -27,11 +27,12 @@ var (
 )
 
 type Zone struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Distance  float64 `json:"distance_km"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Latitude       float64 `json:"latitude"`
+	Longitude      float64 `json:"longitude"`
+	Distance       float64 `json:"distance_km"`
+	InsideBoundary bool    `json:"inside_boundary,omitempty"`
 }
 
 type ActiveMembership struct {

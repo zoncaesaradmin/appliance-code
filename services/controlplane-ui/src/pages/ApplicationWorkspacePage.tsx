@@ -47,7 +47,7 @@ function ApplicationLandingPage(): React.JSX.Element {
   }, []);
 
   const hasMembership = memberships.length > 0;
-  const landingTitle = hasMembership ? "Welcome to your Zonity." : "Explore nearby.";
+  const landingTitle = hasMembership ? "Welcome to your Zonity." : "Discover local services.";
   return <main className="application-landing">
     <section className="application-landing__intro" aria-labelledby="application-landing-title">
       <h1 id="application-landing-title">{landingTitle}</h1>
@@ -66,7 +66,7 @@ function ApplicationLandingPage(): React.JSX.Element {
       {activeTab === "payments" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">PAYMENTS</p><h2>Payments will stay simple.</h2><p>Payment methods and receipts will be available here when services need them.</p></section> : null}
     </> : <section className="application-join-prompt" aria-labelledby="application-join-title">
       <div className="application-join-prompt__copy">
-        <p id="application-join-title">Find a Zonity near you.</p>
+        <p id="application-join-title">Join a Zonity near you.</p>
         {membershipError ? <p className="form-error" role="alert">{membershipError}</p> : null}
       </div>
       <button className="application-join-prompt__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a Zonity <span aria-hidden="true">↗</span></button>
@@ -190,7 +190,7 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
       {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
       {status === "ready" && zones.length > 0 && !locationNeedsSearch && !choosingAnother ? <>
         <p className="application-modal__status">Choose a Zonity to request access.</p>
-        <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div>
+        <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this Zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div>
         <button className="button button--primary application-modal__primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button>
       </> : null}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <div className="application-modal__empty"><p>There are no Zonities within 10 km of your current location yet.</p><button className="button button--primary application-modal__primary" type="button" onClick={startMapPick}>Choose another location</button></div> : null}
@@ -325,7 +325,7 @@ function NearbyDiscoveryPage(): React.JSX.Element {
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </Card>
       {status === "joined" ? <Card title={joinMode === "auto_no_admin" ? "You are in" : "Request sent"} subtitle={joinMode === "auto_no_admin" ? "This Zonity does not have a Zonity admin yet." : "The Zonity admin can review your request."}><p>{joinMode === "auto_no_admin" ? "Your request was approved automatically because there is no active Zonity admin." : "Your request is pending Zonity admin approval."}</p></Card> : null}
-      {status !== "joined" && zones.length > 0 && !choosingAnother ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
+      {status !== "joined" && zones.length > 0 && !choosingAnother ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this Zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <Card title="No nearby Zonities yet" subtitle="Search another location if you need to look elsewhere."><p>We did not find a public Zonity within 10 km of your current location.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
     </div>
   </PageFrame>;

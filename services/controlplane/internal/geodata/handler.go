@@ -41,11 +41,12 @@ type SavedZone struct {
 }
 
 type NearbyZone struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Distance  float64 `json:"distance_km"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Latitude       float64 `json:"latitude"`
+	Longitude      float64 `json:"longitude"`
+	Distance       float64 `json:"distance_km"`
+	InsideBoundary bool    `json:"inside_boundary,omitempty"`
 }
 
 type Store interface {
@@ -297,10 +298,11 @@ func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
 }
 
 type storedGeoZone struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	CenterLatitude  float64 `json:"center_latitude"`
-	CenterLongitude float64 `json:"center_longitude"`
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	CenterLatitude  float64         `json:"center_latitude"`
+	CenterLongitude float64         `json:"center_longitude"`
+	Geometry        json.RawMessage `json:"geometry"`
 }
 
 func readStoredZones(ctx context.Context, store Store) ([]storedGeoZone, error) {
@@ -337,7 +339,11 @@ func listNearbyZones(ctx context.Context, store Store, latitude, longitude, radi
 	for _, zone := range stored {
 		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
 		if distance <= radiusKM {
-			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance})
+			insideBoundary, err := pointInsideGeometry(longitude, latitude, zone.Geometry)
+			if err != nil {
+				return nil, fmt.Errorf("check zone %s boundary: %w", zone.ID, err)
+			}
+			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance, InsideBoundary: insideBoundary})
 		}
 	}
 	sort.SliceStable(zones, func(i, j int) bool { return zones[i].Distance < zones[j].Distance })
@@ -345,6 +351,82 @@ func listNearbyZones(ctx context.Context, store Store, latitude, longitude, radi
 		zones = zones[:limit]
 	}
 	return zones, nil
+}
+
+func pointInsideGeometry(x, y float64, raw json.RawMessage) (bool, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return false, nil
+	}
+	var geometry struct {
+		Type        string          `json:"type"`
+		Coordinates json.RawMessage `json:"coordinates"`
+	}
+	if err := json.Unmarshal(raw, &geometry); err != nil {
+		return false, err
+	}
+	switch geometry.Type {
+	case "Polygon":
+		var polygon [][][]float64
+		if err := json.Unmarshal(geometry.Coordinates, &polygon); err != nil {
+			return false, err
+		}
+		return pointInsidePolygon(x, y, polygon), nil
+	case "MultiPolygon":
+		var polygons [][][][]float64
+		if err := json.Unmarshal(geometry.Coordinates, &polygons); err != nil {
+			return false, err
+		}
+		for _, polygon := range polygons {
+			if pointInsidePolygon(x, y, polygon) {
+				return true, nil
+			}
+		}
+		return false, nil
+	default:
+		return false, fmt.Errorf("unsupported boundary geometry %q", geometry.Type)
+	}
+}
+
+func pointInsidePolygon(x, y float64, rings [][][]float64) bool {
+	if len(rings) == 0 || !pointInsideRing(x, y, rings[0]) {
+		return false
+	}
+	for _, hole := range rings[1:] {
+		if pointInsideRing(x, y, hole) {
+			return false
+		}
+	}
+	return true
+}
+
+func pointInsideRing(x, y float64, ring [][]float64) bool {
+	if len(ring) < 3 {
+		return false
+	}
+	inside := false
+	for i, j := 0, len(ring)-1; i < len(ring); j, i = i, i+1 {
+		if len(ring[i]) < 2 || len(ring[j]) < 2 {
+			continue
+		}
+		xi, yi := ring[i][0], ring[i][1]
+		xj, yj := ring[j][0], ring[j][1]
+		if pointOnSegment(x, y, xi, yi, xj, yj) {
+			return true
+		}
+		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
+			inside = !inside
+		}
+	}
+	return inside
+}
+
+func pointOnSegment(x, y, x1, y1, x2, y2 float64) bool {
+	const epsilon = 1e-12
+	cross := (y-y1)*(x2-x1) - (x-x1)*(y2-y1)
+	if math.Abs(cross) > epsilon {
+		return false
+	}
+	return x >= math.Min(x1, x2)-epsilon && x <= math.Max(x1, x2)+epsilon && y >= math.Min(y1, y2)-epsilon && y <= math.Max(y1, y2)+epsilon
 }
 
 func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {

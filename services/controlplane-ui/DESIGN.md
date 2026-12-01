@@ -51,6 +51,8 @@
   when no override is configured. When the fallback map opens, show the current
   location marker, keep a visible pin fixed at the map center while the user
   moves the map underneath it, and label the action **Search this location**.
+  Nearby results identify when the submitted point is inside a Zonity boundary;
+  show that plainly instead of displaying a misleading center distance.
   Keep the desktop map compact enough that the action buttons remain visible
   without unnecessary scrolling. Do not add a second competing search entry on
   the landing page; keep “Find a Zonity” as the single opener. The nearby

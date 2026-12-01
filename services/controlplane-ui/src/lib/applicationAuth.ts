@@ -8,6 +8,7 @@ export interface NearbyZone {
   latitude: number;
   longitude: number;
   distance_km: number;
+  inside_boundary?: boolean;
 }
 
 export interface ActiveMembership {
@@ -38,7 +39,8 @@ function normalizeNearbyZones(value: unknown): NearbyZone[] {
     const distanceKM = typeof raw.distance_km === "number" ? raw.distance_km : Number(raw.distance_km);
     if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(distanceKM)) return [];
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || distanceKM < 0) return [];
-    return [{ id, name, latitude, longitude, distance_km: distanceKM }];
+    const insideBoundary = typeof raw.inside_boundary === "boolean" ? raw.inside_boundary : undefined;
+    return [{ id, name, latitude, longitude, distance_km: distanceKM, ...(insideBoundary === undefined ? {} : { inside_boundary: insideBoundary }) }];
   });
 }
 
