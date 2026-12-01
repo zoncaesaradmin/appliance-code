@@ -23,10 +23,11 @@ The public API is:
   selected public zone ID
 - `POST /api/app/v1/onboarding/zone-requests` with an authenticated session
   and a requested Zonity name
-- Geo editor zones are projected into `identity_zones` through the protected
-  internal synchronization endpoint. Geo remains the source of truth for
-  boundaries and centers; application identity owns the onboarding/join
-  projection and deactivates it when a Geo zone is deleted.
+- Nearby discovery, zone validation, and membership display read the
+  authoritative Geo catalog through protected internal Geo APIs. Identity does
+  not copy zone names, coordinates, or geometry. The small `identity_zones`
+  table remains only as an Identity-owned reference and onboarding-policy
+  anchor for join requests, memberships, and zone administrators.
 
 The public auth paths remain available through this service as a routing
 boundary, but are always forwarded to the deployment-configured Auth Service

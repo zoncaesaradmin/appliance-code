@@ -161,20 +161,15 @@ func run() error {
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(2 * time.Minute)
 	store := geodata.PostgresStore{DB: db}
-	var projector geodata.ZoneProjector
-	identityURL := strings.TrimSpace(os.Getenv("GEO_APPLICATION_IDENTITY_URL"))
-	if identityURL != "" {
+	identityToken := ""
+	if strings.TrimSpace(os.Getenv("GEO_APPLICATION_IDENTITY_KEY_FILE")) != "" {
 		identityKey, keyErr := secretFile("GEO_APPLICATION_IDENTITY_KEY_FILE")
 		if keyErr != nil {
 			return keyErr
 		}
-		identityProjector, projectorErr := geodata.NewApplicationIdentityProjector(identityURL, identityKey, &http.Client{Timeout: 10 * time.Second})
-		if projectorErr != nil {
-			return fmt.Errorf("configure application identity projection: %w", projectorErr)
-		}
-		projector = identityProjector
+		identityToken = identityKey
 	}
-	handler, err := geodata.NewHandlerWithSnapshotStoreAndProjector(store, token, snapshotStore, snapshotPrefix, projector)
+	handler, err := geodata.NewHandlerWithSnapshotStoreAndIdentityToken(store, token, snapshotStore, snapshotPrefix, identityToken)
 	if err != nil {
 		return err
 	}
@@ -199,23 +194,6 @@ func run() error {
 		return err
 	}
 	log.Printf("geo schema is current")
-	if projector != nil {
-		if err := (servicehealth.RetryPolicy{
-			InitialDelay:   time.Second,
-			MaxDelay:       30 * time.Second,
-			AttemptTimeout: 15 * time.Second,
-		}).Wait(ctx, func(ctx context.Context) error {
-			return geodata.SynchronizeZones(ctx, store, projector)
-		}, func(err error, retryIn time.Duration) {
-			log.Printf("application discovery projection unavailable; retrying in %s: %v", retryIn, err)
-		}); err != nil {
-			if errors.Is(err, context.Canceled) {
-				return nil
-			}
-			return err
-		}
-		log.Printf("application discovery projection is current")
-	}
 	select {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)

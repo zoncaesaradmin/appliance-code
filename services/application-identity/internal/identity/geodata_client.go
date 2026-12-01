@@ -1,0 +1,108 @@
+package identity
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// GeoZoneReader reads the authoritative zone catalog. Identity owns user and
+// membership state, but it does not own zone geometry or coordinates.
+type GeoZoneReader interface {
+	NearbyZones(context.Context, float64, float64, float64, int) ([]Zone, error)
+	GetZone(context.Context, string) (Zone, error)
+}
+
+var ErrGeoZoneNotFound = errors.New("Geo zone not found")
+
+type HTTPGeoZoneReader struct {
+	baseURL string
+	key     []byte
+	client  *http.Client
+}
+
+func NewHTTPGeoZoneReader(baseURL string, key []byte, client *http.Client) (*HTTPGeoZoneReader, error) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	parsed, err := url.Parse(baseURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return nil, errors.New("Geo service URL must be an HTTP(S) origin")
+	}
+	if len(key) < 32 {
+		return nil, errors.New("Geo service key must be at least 32 bytes")
+	}
+	if client == nil {
+		client = &http.Client{}
+	}
+	return &HTTPGeoZoneReader{baseURL: baseURL, key: append([]byte(nil), key...), client: client}, nil
+}
+
+func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, latitude, longitude, radiusKM float64, limit int) ([]Zone, error) {
+	query := url.Values{}
+	query.Set("latitude", strconv.FormatFloat(latitude, 'f', -1, 64))
+	query.Set("longitude", strconv.FormatFloat(longitude, 'f', -1, 64))
+	query.Set("radius_km", strconv.FormatFloat(radiusKM, 'f', -1, 64))
+	query.Set("limit", strconv.Itoa(limit))
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/internal/v1/geodata/zones/nearby?"+query.Encode(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("create Geo nearby request: %w", err)
+	}
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
+	response, err := c.client.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("request Geo nearby zones: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+		return nil, fmt.Errorf("Geo nearby request returned HTTP %d", response.StatusCode)
+	}
+	var zones []Zone
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&zones); err != nil {
+		return nil, fmt.Errorf("decode Geo nearby response: %w", err)
+	}
+	for _, zone := range zones {
+		if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !validCoordinates(zone.Latitude, zone.Longitude) {
+			return nil, errors.New("Geo nearby response contains an invalid zone")
+		}
+	}
+	return zones, nil
+}
+
+func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, zoneID string) (Zone, error) {
+	zoneID = strings.TrimSpace(zoneID)
+	if zoneID == "" || strings.Contains(zoneID, "/") {
+		return Zone{}, ErrInvalidZone
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/internal/v1/geodata/zones/"+url.PathEscape(zoneID), nil)
+	if err != nil {
+		return Zone{}, fmt.Errorf("create Geo zone request: %w", err)
+	}
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
+	response, err := c.client.Do(request)
+	if err != nil {
+		return Zone{}, fmt.Errorf("request Geo zone: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return Zone{}, ErrGeoZoneNotFound
+	}
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+		return Zone{}, fmt.Errorf("Geo zone request returned HTTP %d", response.StatusCode)
+	}
+	var zone Zone
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&zone); err != nil {
+		return Zone{}, fmt.Errorf("decode Geo zone response: %w", err)
+	}
+	if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !validCoordinates(zone.Latitude, zone.Longitude) {
+		return Zone{}, errors.New("Geo zone response is invalid")
+	}
+	return zone, nil
+}

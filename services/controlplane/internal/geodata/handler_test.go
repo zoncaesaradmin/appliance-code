@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,61 @@ func (searchableFakeStore) Save(context.Context, SaveRequest) (SavedZone, error)
 }
 func (searchableFakeStore) Delete(context.Context, string) (bool, error) { return false, nil }
 func (searchableFakeStore) Ready(context.Context) error                  { return nil }
+
+type nearbyFakeStore struct{}
+
+func (nearbyFakeStore) List(context.Context) (json.RawMessage, error) {
+	return json.RawMessage(`[
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","center_latitude":12.72,"center_longitude":77.71},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","center_latitude":13.20,"center_longitude":77.71}
+	]`), nil
+}
+func (nearbyFakeStore) Export(context.Context) (json.RawMessage, error) {
+	return json.RawMessage(`[]`), nil
+}
+func (nearbyFakeStore) Save(context.Context, SaveRequest) (SavedZone, error) {
+	return SavedZone{}, nil
+}
+func (nearbyFakeStore) Delete(context.Context, string) (bool, error) { return false, nil }
+func (nearbyFakeStore) Ready(context.Context) error                  { return nil }
+
+func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
+	identityKey := strings.Repeat("i", 32)
+	h, err := NewHandlerWithSnapshotStoreAndIdentityToken(nearbyFakeStore{}, "test-internal-token", nil, "", identityKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/internal/v1/geodata/zones/nearby?latitude=12.7184&longitude=77.7139&radius_km=10&limit=5"
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("missing identity key status = %d", response.Code)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, path, nil)
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(identityKey)))
+	response = httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	var zones []NearbyZone
+	if err := json.NewDecoder(response.Body).Decode(&zones); err != nil {
+		t.Fatal(err)
+	}
+	if len(zones) != 1 || zones[0].ID != "11111111-1111-4111-8111-111111111111" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 {
+		t.Fatalf("nearby zones = %+v", zones)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/11111111-1111-4111-8111-111111111111", nil)
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(identityKey)))
+	response = httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"name":"Nearby"`) {
+		t.Fatalf("zone lookup status = %d, body = %s", response.Code, response.Body.String())
+	}
+}
 
 func TestDeleteZoneEndpointUsesStableID(t *testing.T) {
 	store := &fakeStore{}

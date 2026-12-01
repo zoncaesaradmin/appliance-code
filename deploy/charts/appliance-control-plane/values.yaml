@@ -227,6 +227,8 @@ geo:
   namespace: ace-app-geo
   internalAuthSecretName: geo-internal-auth
   internalTokenMountPath: /var/run/appliance/geo/token
+  # Secret carrying the Identity internal key used to authenticate Geo reads.
+  # The name remains stable for existing bundle/install contracts.
   applicationIdentitySyncSecretName: application-identity-sync
   database:
     credentialsSecretName: geo-database-connection

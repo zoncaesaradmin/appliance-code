@@ -30,10 +30,15 @@ var buildVersion = "development"
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS identity_channel_subjects (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), channel_id text NOT NULL REFERENCES identity_channels (id), external_subject_key bytea NOT NULL CHECK (octet_length(external_subject_key) = 32), user_id text REFERENCES identity_users (id), status text NOT NULL CHECK (status IN ('pending', 'linked', 'blocked')), created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, UNIQUE (channel_id, external_subject_key));
 CREATE INDEX IF NOT EXISTS identity_channel_subjects_user_idx ON identity_channel_subjects (user_id);
-CREATE TABLE IF NOT EXISTS identity_zones (id text PRIMARY KEY, tenant_id text NOT NULL REFERENCES identity_tenants (id), name text NOT NULL, latitude double precision NOT NULL CHECK (latitude >= -90 AND latitude <= 90), longitude double precision NOT NULL CHECK (longitude >= -180 AND longitude <= 180), join_radius_m integer NOT NULL DEFAULT 1000 CHECK (join_radius_m BETWEEN 1 AND 10000), status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')), created_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS identity_zones (id text PRIMARY KEY, tenant_id text NOT NULL REFERENCES identity_tenants (id), join_radius_m integer NOT NULL DEFAULT 1000 CHECK (join_radius_m BETWEEN 1 AND 10000), created_at timestamptz NOT NULL);
+DROP INDEX IF EXISTS identity_zones_tenant_status_idx;
+ALTER TABLE identity_zones DROP COLUMN IF EXISTS name;
+ALTER TABLE identity_zones DROP COLUMN IF EXISTS latitude;
+ALTER TABLE identity_zones DROP COLUMN IF EXISTS longitude;
+ALTER TABLE identity_zones DROP COLUMN IF EXISTS status;
 ALTER TABLE identity_zones ADD COLUMN IF NOT EXISTS join_radius_m integer NOT NULL DEFAULT 1000;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'identity_zones_join_radius_m_check') THEN ALTER TABLE identity_zones ADD CONSTRAINT identity_zones_join_radius_m_check CHECK (join_radius_m BETWEEN 1 AND 10000); END IF; END $$;
-CREATE INDEX IF NOT EXISTS identity_zones_tenant_status_idx ON identity_zones (tenant_id, status);
+CREATE INDEX IF NOT EXISTS identity_zones_tenant_idx ON identity_zones (tenant_id);
 CREATE TABLE IF NOT EXISTS identity_discovery_links (token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32), user_id text NOT NULL REFERENCES identity_users (id), tenant_id text NOT NULL REFERENCES identity_tenants (id), channel_id text NOT NULL REFERENCES identity_channels (id), audience text NOT NULL, expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_discovery_links_expiry_idx ON identity_discovery_links (expires_at);
 CREATE TABLE IF NOT EXISTS identity_zone_join_requests (user_id text NOT NULL REFERENCES identity_users (id), tenant_id text NOT NULL REFERENCES identity_tenants (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')), approval_mode text NOT NULL CHECK (approval_mode IN ('admin_review', 'auto_no_admin')), approved_at timestamptz, approved_by_user_id text REFERENCES identity_users (id), requested_at timestamptz NOT NULL, PRIMARY KEY (user_id, zone_id));
@@ -54,13 +59,13 @@ CREATE INDEX IF NOT EXISTS identity_request_attempts_bucket_time_idx ON identity
 CREATE INDEX IF NOT EXISTS identity_request_attempts_time_idx ON identity_request_attempts (created_at);`
 
 type config struct {
-	environment, address, databaseURL, origin, authServiceURL string
-	rateKey, internalKey                                      []byte
-	proxies                                                   []netip.Prefix
+	environment, address, databaseURL, origin, authServiceURL, geoServiceURL string
+	rateKey, internalKey                                                     []byte
+	proxies                                                                  []netip.Prefix
 }
 
 func loadConfig(get func(string) string) (config, error) {
-	c := config{environment: get("APPLICATION_IDENTITY_ENV"), address: get("APPLICATION_IDENTITY_LISTEN_ADDR"), databaseURL: get("APPLICATION_IDENTITY_DATABASE_URL"), origin: get("APPLICATION_IDENTITY_ORIGIN"), authServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_AUTH_SERVICE_URL"))}
+	c := config{environment: get("APPLICATION_IDENTITY_ENV"), address: get("APPLICATION_IDENTITY_LISTEN_ADDR"), databaseURL: get("APPLICATION_IDENTITY_DATABASE_URL"), origin: get("APPLICATION_IDENTITY_ORIGIN"), authServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_AUTH_SERVICE_URL")), geoServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_GEO_URL"))}
 	if c.environment == "" {
 		c.environment = "local"
 	}
@@ -79,6 +84,12 @@ func loadConfig(get func(string) string) (config, error) {
 	}
 	if c.databaseURL == "" {
 		return config{}, errors.New("APPLICATION_IDENTITY_DATABASE_URL is required")
+	}
+	if c.geoServiceURL != "" {
+		geoURL, err := url.Parse(c.geoServiceURL)
+		if err != nil || (geoURL.Scheme != "http" && geoURL.Scheme != "https") || geoURL.Host == "" || geoURL.User != nil || geoURL.Path != "" || geoURL.RawQuery != "" || geoURL.Fragment != "" {
+			return config{}, errors.New("APPLICATION_IDENTITY_GEO_URL must be an HTTP(S) origin without a path")
+		}
 	}
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
@@ -175,6 +186,14 @@ func main() {
 	}
 	authClient := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("auth service redirect rejected") }}
 	service := identity.NewOnboardingService(store, c.origin, identity.HTTPPrincipalResolver{URL: c.authServiceURL, Client: authClient})
+	if c.geoServiceURL != "" {
+		geoReader, geoErr := identity.NewHTTPGeoZoneReader(c.geoServiceURL, c.internalKey, &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("Geo service redirect rejected") }})
+		if geoErr != nil {
+			fmt.Fprintln(os.Stderr, geoErr)
+			os.Exit(1)
+		}
+		service.SetGeoZoneReader(geoReader)
+	}
 	limiter, err := identity.NewPostgresRequestLimiter(db, c.rateKey, 10*time.Minute, map[string]int{"/api/app/v1/auth/otp/challenges": 20, "/api/app/v1/auth/otp/verify": 50, "/api/app/v1/onboarding/nearby": 60, "/api/app/v1/onboarding/join": 20, "/api/app/v1/onboarding/zone-requests": 10})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

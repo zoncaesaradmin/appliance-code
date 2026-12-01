@@ -34,16 +34,6 @@ type Zone struct {
 	Distance  float64 `json:"distance_km"`
 }
 
-// ZoneProjection is the public Geo zone representation consumed by the
-// application onboarding projection. Geo remains the source of truth for the
-// boundary; identity stores only the fields needed for discovery and joining.
-type ZoneProjection struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-}
-
 type ActiveMembership struct {
 	TenantID string `json:"tenant_id"`
 	ZoneID   string `json:"zone_id"`
@@ -65,15 +55,10 @@ type ZoneCreationRequest struct {
 type OnboardingStore interface {
 	CreateDiscoveryLink(context.Context, [32]byte, Principal, time.Time) error
 	LookupDiscoveryPrincipal(context.Context, [32]byte, time.Time) (Principal, error)
-	NearbyZones(context.Context, string, float64, float64, float64, int) ([]Zone, error)
 	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
-	CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, time.Time) (JoinRequest, error)
+	EnsureZoneReference(context.Context, string, string) error
+	CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error)
 	CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error)
-}
-
-type ZoneProjectionStore interface {
-	UpsertGeoZone(context.Context, ZoneProjection) error
-	DeactivateGeoZone(context.Context, string) error
 }
 
 func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([]ActiveMembership, Principal, error) {
@@ -86,6 +71,25 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 		return nil, Principal{}, errors.New("onboarding is unavailable")
 	}
 	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.TenantID)
+	if err != nil {
+		return memberships, principal, err
+	}
+	if s.geoZoneReader == nil {
+		return nil, Principal{}, errors.New("Geo zone catalog is unavailable")
+	}
+	active := memberships[:0]
+	for _, membership := range memberships {
+		zone, zoneErr := s.geoZoneReader.GetZone(ctx, membership.ZoneID)
+		if errors.Is(zoneErr, ErrGeoZoneNotFound) {
+			continue
+		}
+		if zoneErr != nil {
+			return nil, Principal{}, zoneErr
+		}
+		membership.Name = zone.Name
+		active = append(active, membership)
+	}
+	memberships = active
 	return memberships, principal, err
 }
 
@@ -121,35 +125,11 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	if err != nil {
 		return nil, Principal{}, err
 	}
-	store, ok := s.store.(OnboardingStore)
-	if !ok {
-		return nil, Principal{}, errors.New("onboarding is unavailable")
+	if s.geoZoneReader == nil {
+		return nil, Principal{}, errors.New("Geo zone discovery is unavailable")
 	}
-	zones, err := store.NearbyZones(ctx, principal.TenantID, latitude, longitude, radiusKM, maxNearbyResults)
+	zones, err := s.geoZoneReader.NearbyZones(ctx, latitude, longitude, radiusKM, maxNearbyResults)
 	return zones, principal, err
-}
-
-func (s *Service) UpsertGeoZone(ctx context.Context, zone ZoneProjection) error {
-	store, ok := s.store.(ZoneProjectionStore)
-	if !ok {
-		return errors.New("geo zone projection is unavailable")
-	}
-	if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !validCoordinates(zone.Latitude, zone.Longitude) {
-		return ErrInvalidZone
-	}
-	return store.UpsertGeoZone(ctx, zone)
-}
-
-func (s *Service) DeactivateGeoZone(ctx context.Context, zoneID string) error {
-	store, ok := s.store.(ZoneProjectionStore)
-	if !ok {
-		return errors.New("geo zone projection is unavailable")
-	}
-	zoneID = strings.TrimSpace(zoneID)
-	if zoneID == "" || len(zoneID) > 128 {
-		return ErrInvalidZone
-	}
-	return store.DeactivateGeoZone(ctx, zoneID)
 }
 
 func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, latitude, longitude float64) (JoinRequest, Principal, error) {
@@ -165,7 +145,22 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	if !ok {
 		return JoinRequest{}, Principal{}, errors.New("onboarding is unavailable")
 	}
-	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.TenantID, zoneID, latitude, longitude, s.now())
+	if s.geoZoneReader == nil {
+		return JoinRequest{}, Principal{}, errors.New("Geo zone catalog is unavailable")
+	}
+	zoneLatitude, zoneLongitude := 0.0, 0.0
+	zone, zoneErr := s.geoZoneReader.GetZone(ctx, zoneID)
+	if errors.Is(zoneErr, ErrGeoZoneNotFound) {
+		return JoinRequest{}, Principal{}, ErrInvalidZone
+	}
+	if zoneErr != nil {
+		return JoinRequest{}, Principal{}, zoneErr
+	}
+	zoneLatitude, zoneLongitude = zone.Latitude, zone.Longitude
+	if err := store.EnsureZoneReference(ctx, principal.TenantID, zoneID); err != nil {
+		return JoinRequest{}, Principal{}, err
+	}
+	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.TenantID, zoneID, zoneLatitude, zoneLongitude, latitude, longitude, s.now())
 	return request, principal, err
 }
 

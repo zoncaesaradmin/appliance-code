@@ -35,79 +35,23 @@ func (s *PostgresStore) LookupDiscoveryPrincipal(ctx context.Context, tokenHash 
 	return principal, nil
 }
 
-func (s *PostgresStore) NearbyZones(ctx context.Context, tenantID string, latitude, longitude, radiusKM float64, limit int) ([]Zone, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, latitude, longitude FROM identity_zones WHERE tenant_id = $1 AND status = 'active'`, tenantID)
-	if err != nil {
-		return nil, fmt.Errorf("list nearby zones: %w", err)
-	}
-	defer rows.Close()
-	type candidate struct {
-		zone     Zone
-		lat, lon float64
-	}
-	candidates := make([]candidate, 0)
-	for rows.Next() {
-		var c candidate
-		if err := rows.Scan(&c.zone.ID, &c.zone.Name, &c.lat, &c.lon); err != nil {
-			return nil, fmt.Errorf("scan nearby zone: %w", err)
-		}
-		c.zone.Latitude = c.lat
-		c.zone.Longitude = c.lon
-		c.zone.Distance = haversineKM(latitude, longitude, c.lat, c.lon)
-		if c.zone.Distance <= radiusKM {
-			candidates = append(candidates, c)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list nearby zones: %w", err)
-	}
-	for i := 0; i < len(candidates); i++ {
-		for j := i + 1; j < len(candidates); j++ {
-			if candidates[j].zone.Distance < candidates[i].zone.Distance {
-				candidates[i], candidates[j] = candidates[j], candidates[i]
-			}
-		}
-	}
-	if len(candidates) > limit {
-		candidates = candidates[:limit]
-	}
-	zones := make([]Zone, len(candidates))
-	for i := range candidates {
-		zones[i] = candidates[i].zone
-	}
-	return zones, nil
-}
-
-func (s *PostgresStore) UpsertGeoZone(ctx context.Context, zone ZoneProjection) error {
+func (s *PostgresStore) EnsureZoneReference(ctx context.Context, tenantID, zoneID string) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO identity_zones (id, tenant_id, name, latitude, longitude, join_radius_m, status, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, 'active', now())
-		ON CONFLICT (id) DO UPDATE SET
-			tenant_id = EXCLUDED.tenant_id,
-			name = EXCLUDED.name,
-			latitude = EXCLUDED.latitude,
-			longitude = EXCLUDED.longitude,
-			status = 'active'`,
-		zone.ID, DefaultTenantID, zone.Name, zone.Latitude, zone.Longitude, defaultJoinRadiusM)
+		INSERT INTO identity_zones (id, tenant_id, join_radius_m, created_at)
+		VALUES ($1, $2, $3, now())
+		ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id`,
+		zoneID, tenantID, defaultJoinRadiusM)
 	if err != nil {
-		return fmt.Errorf("upsert Geo zone projection: %w", err)
-	}
-	return nil
-}
-
-func (s *PostgresStore) DeactivateGeoZone(ctx context.Context, zoneID string) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE identity_zones SET status = 'inactive' WHERE id = $1 AND tenant_id = $2`, zoneID, DefaultTenantID); err != nil {
-		return fmt.Errorf("deactivate Geo zone projection: %w", err)
+		return fmt.Errorf("ensure zone reference: %w", err)
 	}
 	return nil
 }
 
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenantID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.tenant_id, m.zone_id, z.name
+		SELECT m.tenant_id, m.zone_id
 		FROM identity_zone_memberships m
-		JOIN identity_zones z ON z.id = m.zone_id AND z.tenant_id = m.tenant_id
-		WHERE m.user_id = $1 AND m.tenant_id = $2 AND m.status = 'active' AND z.status = 'active'
+		WHERE m.user_id = $1 AND m.tenant_id = $2 AND m.status = 'active'
 		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("list active memberships: %w", err)
@@ -116,7 +60,7 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenan
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
-		if err := rows.Scan(&membership.TenantID, &membership.ZoneID, &membership.Name); err != nil {
+		if err := rows.Scan(&membership.TenantID, &membership.ZoneID); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
 		}
 		memberships = append(memberships, membership)
@@ -127,22 +71,21 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenan
 	return memberships, nil
 }
 
-func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenantID, zoneID string, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenantID, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("begin zone join request: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var zoneLat, zoneLon float64
 	var joinRadiusM int
-	err = tx.QueryRowContext(ctx, `SELECT latitude, longitude, join_radius_m FROM identity_zones WHERE id = $1 AND tenant_id = $2 AND status = 'active' FOR SHARE`, zoneID, tenantID).Scan(&zoneLat, &zoneLon, &joinRadiusM)
+	err = tx.QueryRowContext(ctx, `SELECT join_radius_m FROM identity_zones WHERE id = $1 AND tenant_id = $2 FOR SHARE`, zoneID, tenantID).Scan(&joinRadiusM)
 	if errors.Is(err, sql.ErrNoRows) {
 		return JoinRequest{}, ErrInvalidZone
 	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("load join zone: %w", err)
 	}
-	distance := haversineKM(latitude, longitude, zoneLat, zoneLon)
+	distance := haversineKM(latitude, longitude, zoneLatitude, zoneLongitude)
 	if distance > float64(joinRadiusM)/1000 {
 		return JoinRequest{}, ErrJoinTooFar
 	}

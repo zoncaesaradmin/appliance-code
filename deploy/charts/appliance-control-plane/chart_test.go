@@ -1047,12 +1047,12 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "geo-database-connection") {
 		t.Fatal("Geo data API must mount the shared geodata connection secret")
 	}
-	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "application-identity-sync") || !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "containers")), "GEO_APPLICATION_IDENTITY_URL") {
-		t.Fatal("Geo data API must mount and configure the application identity sync contract")
+	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "application-identity-sync") || !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "containers")), "GEO_APPLICATION_IDENTITY_KEY_FILE") {
+		t.Fatal("Geo data API must mount and configure the application identity read contract")
 	}
 	identityPolicy := findByKindAndName(appsDocs, "NetworkPolicy", "identity-allow")
 	if identityPolicy == nil || !strings.Contains(fmt.Sprint(identityPolicy), "geo-data-api") {
-		t.Fatal("application identity NetworkPolicy must allow Geo projection writes")
+		t.Fatal("application identity NetworkPolicy must allow Geo reads")
 	}
 	migrations := findByKindAndName(appsDocs, "ConfigMap", "geo-migrations")
 	if migrations == nil {

@@ -26,6 +26,7 @@ type DomainStore interface {
 // in-cluster Auth Service or a deployment-configured external endpoint.
 type Service struct {
 	store             DomainStore
+	geoZoneReader     GeoZoneReader
 	channelSessionTTL time.Duration
 	origin            string
 	principalResolver PrincipalResolver
@@ -41,6 +42,10 @@ func NewOnboardingService(store DomainStore, origin string, resolver PrincipalRe
 	}
 	service.SetOrigin(origin)
 	return service
+}
+
+func (s *Service) SetGeoZoneReader(reader GeoZoneReader) {
+	s.geoZoneReader = reader
 }
 
 func (s *Service) SetOrigin(origin string) {

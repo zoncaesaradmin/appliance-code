@@ -1,14 +1,10 @@
 CREATE TABLE identity_zones (
     id text PRIMARY KEY,
     tenant_id text NOT NULL REFERENCES identity_tenants (id),
-    name text NOT NULL,
-    latitude double precision NOT NULL CHECK (latitude >= -90 AND latitude <= 90),
-    longitude double precision NOT NULL CHECK (longitude >= -180 AND longitude <= 180),
     join_radius_m integer NOT NULL DEFAULT 1000 CHECK (join_radius_m BETWEEN 1 AND 10000),
-    status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
     created_at timestamptz NOT NULL
 );
-CREATE INDEX identity_zones_tenant_status_idx ON identity_zones (tenant_id, status);
+CREATE INDEX identity_zones_tenant_idx ON identity_zones (tenant_id);
 
 CREATE TABLE identity_discovery_links (
     token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),

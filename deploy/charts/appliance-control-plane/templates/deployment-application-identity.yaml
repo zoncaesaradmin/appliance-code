@@ -36,6 +36,10 @@ spec:
                 configMapKeyRef:
                   name: application-auth-endpoint
                   key: url
+            {{- if eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true" }}
+            - name: APPLICATION_IDENTITY_GEO_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list .Values.geo.api.serviceName .Values.geo.namespace)) (.Values.geo.api.port | int) | quote }}
+            {{- end }}
             - name: APPLICATION_IDENTITY_TRUSTED_PROXIES
               value: {{ .Values.applicationServices.identity.trustedProxies | quote }}
             - name: APPLICATION_IDENTITY_DATABASE_URL

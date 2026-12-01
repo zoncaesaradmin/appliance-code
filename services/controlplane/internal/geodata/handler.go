@@ -7,10 +7,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -38,17 +40,20 @@ type SavedZone struct {
 	Longitude float64 `json:"longitude"`
 }
 
+type NearbyZone struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Distance  float64 `json:"distance_km"`
+}
+
 type Store interface {
 	List(context.Context) (json.RawMessage, error)
 	Export(context.Context) (json.RawMessage, error)
 	Save(context.Context, SaveRequest) (SavedZone, error)
 	Delete(context.Context, string) (bool, error)
 	Ready(context.Context) error
-}
-
-type ZoneProjector interface {
-	Upsert(context.Context, SavedZone) error
-	Deactivate(context.Context, string) error
 }
 
 // PagedStore is implemented by stores that can apply the search and page
@@ -72,14 +77,14 @@ type SnapshotList struct {
 }
 
 func NewHandler(store Store, internalToken string) (http.Handler, error) {
-	return NewHandlerWithSnapshotStoreAndProjector(store, internalToken, nil, "", nil)
+	return NewHandlerWithSnapshotStoreAndIdentityToken(store, internalToken, nil, "", "")
 }
 
 func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix string) (http.Handler, error) {
-	return NewHandlerWithSnapshotStoreAndProjector(store, internalToken, snapshots, snapshotPrefix, nil)
+	return NewHandlerWithSnapshotStoreAndIdentityToken(store, internalToken, snapshots, snapshotPrefix, "")
 }
 
-func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix string, projector ZoneProjector) (http.Handler, error) {
+func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix, identityToken string) (http.Handler, error) {
 	if store == nil || strings.TrimSpace(internalToken) == "" {
 		return nil, errors.New("geo data store and internal token are required")
 	}
@@ -103,6 +108,15 @@ func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, 
 		return func(w http.ResponseWriter, r *http.Request) {
 			actual := sha256.Sum256([]byte(r.Header.Get(InternalAuthHeader)))
 			if subtle.ConstantTimeCompare(actual[:], expected[:]) != 1 {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			next(w, r)
+		}
+	}
+	identityProtect := func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !validIdentityToken(r.Header.Get("X-Application-Identity-Key"), identityToken) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -148,6 +162,38 @@ func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, 
 			Offset int             `json:"offset"`
 		}{Zones: zones, Total: total, Limit: limit, Offset: offset})
 	}))
+	mux.HandleFunc("GET /internal/v1/geodata/zones/nearby", identityProtect(func(w http.ResponseWriter, r *http.Request) {
+		latitude, longitude, radiusKM, limit, err := nearbyParams(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		zones, err := listNearbyZones(r.Context(), store, latitude, longitude, radiusKM, limit)
+		if err != nil {
+			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(zones)
+	}))
+	mux.HandleFunc("GET /internal/v1/geodata/zones/{id}", identityProtect(func(w http.ResponseWriter, r *http.Request) {
+		id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
+		if err != nil {
+			http.Error(w, "invalid zone ID", http.StatusBadRequest)
+			return
+		}
+		zone, found, err := findZone(r.Context(), store, id.String())
+		if err != nil {
+			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if !found {
+			http.Error(w, "zone not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(zone)
+	}))
 	mux.HandleFunc("DELETE /api/v1/geo/zones/{id}", protect(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
 		if err != nil {
@@ -162,12 +208,6 @@ func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, 
 		if !deleted {
 			http.Error(w, "zone not found", http.StatusNotFound)
 			return
-		}
-		if projector != nil {
-			if err := projector.Deactivate(r.Context(), id.String()); err != nil {
-				http.Error(w, "could not remove zone from application discovery", http.StatusServiceUnavailable)
-				return
-			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -219,16 +259,103 @@ func NewHandlerWithSnapshotStoreAndProjector(store Store, internalToken string, 
 			http.Error(w, "could not save zone", http.StatusBadRequest)
 			return
 		}
-		if projector != nil {
-			if err := projector.Upsert(r.Context(), saved); err != nil {
-				http.Error(w, "could not publish zone to application discovery", http.StatusServiceUnavailable)
-				return
-			}
-		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(saved.ID)
 	}))
 	return mux, nil
+}
+
+func validIdentityToken(encoded, expected string) bool {
+	if strings.TrimSpace(expected) == "" {
+		return false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	return err == nil && subtle.ConstantTimeCompare(decoded, []byte(expected)) == 1
+}
+
+func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
+	latitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("latitude")), 64)
+	if err != nil || latitude < -90 || latitude > 90 {
+		return 0, 0, 0, 0, errors.New("latitude must be between -90 and 90")
+	}
+	longitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("longitude")), 64)
+	if err != nil || longitude < -180 || longitude > 180 {
+		return 0, 0, 0, 0, errors.New("longitude must be between -180 and 180")
+	}
+	radiusKM, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("radius_km")), 64)
+	if err != nil || radiusKM <= 0 || radiusKM > 10 {
+		return 0, 0, 0, 0, errors.New("radius_km must be greater than 0 and no more than 10")
+	}
+	limit := 5
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		limit, err = strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > 100 {
+			return 0, 0, 0, 0, errors.New("limit must be between 1 and 100")
+		}
+	}
+	return latitude, longitude, radiusKM, limit, nil
+}
+
+type storedGeoZone struct {
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	CenterLatitude  float64 `json:"center_latitude"`
+	CenterLongitude float64 `json:"center_longitude"`
+}
+
+func readStoredZones(ctx context.Context, store Store) ([]storedGeoZone, error) {
+	payload, err := store.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list zones: %w", err)
+	}
+	var stored []storedGeoZone
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		return nil, fmt.Errorf("decode zones: %w", err)
+	}
+	return stored, nil
+}
+
+func findZone(ctx context.Context, store Store, id string) (NearbyZone, bool, error) {
+	stored, err := readStoredZones(ctx, store)
+	if err != nil {
+		return NearbyZone{}, false, err
+	}
+	for _, zone := range stored {
+		if zone.ID == id {
+			return NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude}, true, nil
+		}
+	}
+	return NearbyZone{}, false, nil
+}
+
+func listNearbyZones(ctx context.Context, store Store, latitude, longitude, radiusKM float64, limit int) ([]NearbyZone, error) {
+	stored, err := readStoredZones(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	zones := make([]NearbyZone, 0, len(stored))
+	for _, zone := range stored {
+		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
+		if distance <= radiusKM {
+			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance})
+		}
+	}
+	sort.SliceStable(zones, func(i, j int) bool { return zones[i].Distance < zones[j].Distance })
+	if len(zones) > limit {
+		zones = zones[:limit]
+	}
+	return zones, nil
+}
+
+func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusKM = 6371.0088
+	const degreesToRadians = 3.141592653589793 / 180
+	lat1 *= degreesToRadians
+	lat2 *= degreesToRadians
+	dLat := lat2 - lat1
+	dLon := (lon2 - lon1) * degreesToRadians
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	return earthRadiusKM * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
 const (
