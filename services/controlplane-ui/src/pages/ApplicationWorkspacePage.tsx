@@ -213,8 +213,6 @@ function NearbyDiscoveryPage(): React.JSX.Element {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
   const [joinMode, setJoinMode] = useState("");
-  const [zoneName, setZoneName] = useState("");
-  const [zoneRequestSent, setZoneRequestSent] = useState(false);
   const discoveryToken = new URLSearchParams(window.location.search).get("token") ?? "";
   const locationStorageKey = `zonited-onboarding-location:${discoveryToken || "session"}`;
   const [location, setLocation] = useState<GeoLocation | null>(() => {
@@ -261,6 +259,14 @@ function NearbyDiscoveryPage(): React.JSX.Element {
     );
   }
 
+  useEffect(() => {
+    // Discovery is the post-OTP landing flow. Resolve the browser's current
+    // location immediately so the user sees nearby zones without an extra
+    // "Use current location" click. A cached location is only a map fallback;
+    // it must not suppress the fresh nearby search.
+    void locate();
+  }, []);
+
   function startMapPick(): void {
     if (!location) {
       void locate();
@@ -302,21 +308,6 @@ function NearbyDiscoveryPage(): React.JSX.Element {
     }
   }
 
-  async function requestZone(): Promise<void> {
-    setError("");
-    try {
-      await applicationAuth.session();
-      await applicationAuth.requestZone(zoneName.trim());
-      setZoneRequestSent(true);
-    } catch (reason: unknown) {
-      if (requiresSignIn(reason)) {
-        navigate(`/app/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        return;
-      }
-      setError(presentedAuthError(reason, "Could not submit the Zonity request."));
-    }
-  }
-
   const mapInteractive = Boolean(location) && status !== "joined" && status !== "locating" && status !== "loading";
 
   return <PageFrame title="Find nearby Zonities" eyebrow="Discovery" description="Your current location appears on the map first. Choose another point to search nearby, then choose whether to request access." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
@@ -338,7 +329,7 @@ function NearbyDiscoveryPage(): React.JSX.Element {
       </Card>
       {status === "joined" ? <Card title={joinMode === "auto_no_admin" ? "You are in" : "Request sent"} subtitle={joinMode === "auto_no_admin" ? "This Zonity does not have a Zonity admin yet." : "The Zonity admin can review your request."}><p>{joinMode === "auto_no_admin" ? "Your request was approved automatically because there is no active Zonity admin." : "Your request is pending Zonity admin approval."}</p></Card> : null}
       {status !== "joined" && zones.length > 0 ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
-      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <Card title="No zones found" subtitle="There are no public zones within 10 km of this location."><p>You cannot create a Zonity from this app. You can request one and the platform team will review and create it if appropriate.</p>{zoneRequestSent ? <p className="message">Your Zonity request was submitted for review.</p> : <form className="application-zone-request" onSubmit={(event) => { event.preventDefault(); void requestZone(); }}><label className="field-label" htmlFor="zone-request-name">Requested Zonity name</label><input id="zone-request-name" className="text-input" value={zoneName} onChange={(event) => setZoneName(event.target.value)} minLength={2} maxLength={100} required placeholder="Name or locality" /><button className="button button--primary" type="submit" disabled={!zoneName.trim()}>Request a Zonity</button></form>}</Card> : null}
+      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <Card title="No nearby Zonities yet" subtitle="Choose another point on the map to search again."><p>We did not find a public Zonity within 10 km of this location. Select a nearby point on the map and we will search there immediately.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
     </div>
   </PageFrame>;
 }

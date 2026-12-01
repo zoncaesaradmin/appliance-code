@@ -170,20 +170,9 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 					continue
 				}
 				reserved := message.ID != ""
-				var principal identityclient.Principal
-				resolved := false
-				if h.principalResolver != nil && message.From != "" {
-					phone := normalizePhone(message.From)
-					if phone == "" {
-						h.logger.Warnw("webhook principal resolution skipped", "event", "webhook_principal_resolution_skipped", "reason", "invalid_sender")
-					} else if resolvedPrincipal, err := h.principalResolver.Resolve(ctx, message.From, phone); err != nil {
-						h.logger.Warnw("webhook principal resolution failed", "event", "webhook_principal_resolution_failed", "error_kind", "identity_unavailable")
-					} else {
-						principal = resolvedPrincipal
-						resolved = true
-						h.logger.Infow("webhook principal resolved", "event", "webhook_principal_resolved", "audience", principal.Audience, "channel_id", principal.ChannelID, "auth_method", principal.AuthMethod)
-					}
-				}
+				// Keep the WhatsApp interaction acknowledgement-only until the
+				// end-to-end onboarding workflow is ready. In particular, do not
+				// resolve a discovery session that cannot be used from this reply.
 				if h.sender == nil {
 					if reserved {
 						h.deduplicator.release(message.ID)
@@ -192,10 +181,7 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 					continue
 				}
 				summary.replyAttempts++
-				reply := "Thanks for your message. Current server time is " + h.now().UTC().Format(time.RFC3339) + "."
-				if resolved && principal.DiscoveryURL != "" {
-					reply = "Thanks. To find nearby Zonities and request access, open this link: " + principal.DiscoveryURL
-				}
+				reply := "Thanks for your message."
 				response, err := h.sender.SendText(ctx, message.From, reply)
 				if err != nil {
 					if reserved {

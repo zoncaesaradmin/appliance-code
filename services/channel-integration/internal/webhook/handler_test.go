@@ -156,10 +156,10 @@ func TestHandleEventLogsReferenceLifecycle(t *testing.T) {
 	}
 }
 
-func TestHandleEventResolvesGenericPrincipalWithoutLoggingSender(t *testing.T) {
+func TestHandleEventSendsAcknowledgementWithoutLoggingSender(t *testing.T) {
 	logger := &captureLogger{}
-	handler := NewHandler("expected-token", "app-secret", &senderStub{response: &meta.SendMessageResponse{}}, logger)
-	handler.SetPrincipalResolver(resolverStub{principal: identityclient.Principal{ChannelID: "customer-whatsapp", Audience: "customer", AuthMethod: "channel_proof"}})
+	sender := &senderStub{response: &meta.SendMessageResponse{}}
+	handler := NewHandler("expected-token", "app-secret", sender, logger)
 	body := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"from":"919999999999","type":"text","text":{"body":"private message"}}]}}]}]}`)
 	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
 	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
@@ -167,12 +167,12 @@ func TestHandleEventResolvesGenericPrincipalWithoutLoggingSender(t *testing.T) {
 
 	handler.handleEvent(recorder, request)
 
-	if recorder.Code != http.StatusOK || !logger.hasEvent("webhook_principal_resolved") || strings.Contains(fmt.Sprint(logger.entries), "919999999999") {
-		t.Fatalf("principal resolution lifecycle failed: status=%d logs=%#v", recorder.Code, logger.entries)
+	if recorder.Code != http.StatusOK || sender.body != "Thanks for your message." || strings.Contains(fmt.Sprint(logger.entries), "919999999999") {
+		t.Fatalf("acknowledgement lifecycle failed: status=%d body=%q logs=%#v", recorder.Code, sender.body, logger.entries)
 	}
 }
 
-func TestHandleEventSendsDiscoveryLinkForResolvedCustomer(t *testing.T) {
+func TestHandleEventSendsAcknowledgementInsteadOfDiscoveryLink(t *testing.T) {
 	logger := &captureLogger{}
 	sender := &senderStub{response: &meta.SendMessageResponse{}}
 	handler := NewHandler("expected-token", "app-secret", sender, logger)
@@ -182,8 +182,8 @@ func TestHandleEventSendsDiscoveryLinkForResolvedCustomer(t *testing.T) {
 	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
 	recorder := httptest.NewRecorder()
 	handler.handleEvent(recorder, request)
-	if recorder.Code != http.StatusOK || !strings.Contains(sender.body, "/app/discover?token=opaque") {
-		t.Fatalf("discovery link was not sent: status=%d body=%q", recorder.Code, sender.body)
+	if recorder.Code != http.StatusOK || sender.body != "Thanks for your message." {
+		t.Fatalf("unexpected acknowledgement: status=%d body=%q", recorder.Code, sender.body)
 	}
 }
 

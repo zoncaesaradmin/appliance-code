@@ -86,15 +86,33 @@ func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (SavedZone
 	if s.DB == nil {
 		return SavedZone{}, errors.New("geo database is required")
 	}
-	var saved SavedZone
-	err := s.DB.QueryRowContext(ctx, `
-		WITH saved AS (
-			SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer) AS id
-		)
-		SELECT z.id::text, z.name, z.center_latitude, z.center_longitude
-		FROM public.zones z JOIN saved ON saved.id = z.id`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision).Scan(&saved.ID, &saved.Name, &saved.Latitude, &saved.Longitude)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return SavedZone{}, fmt.Errorf("save zone: begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Keep the function call and row lookup as separate statements. Calling the
+	// mutating save function inside a CTE and joining public.zones in that same
+	// statement can leave the SELECT on the pre-statement snapshot: the insert
+	// commits, but database/sql receives sql.ErrNoRows while scanning. That
+	// produced a 400 after a successful insert and made browser retries create
+	// duplicate zones.
+	var id string
+	err = tx.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision).Scan(&id)
 	if err != nil {
 		return SavedZone{}, fmt.Errorf("save zone: %w", err)
+	}
+	var saved SavedZone
+	err = tx.QueryRowContext(ctx, `
+		SELECT id::text, name, center_latitude, center_longitude
+		FROM public.zones
+		WHERE id = $1::uuid`, id).Scan(&saved.ID, &saved.Name, &saved.Latitude, &saved.Longitude)
+	if err != nil {
+		return SavedZone{}, fmt.Errorf("save zone: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return SavedZone{}, fmt.Errorf("save zone: commit transaction: %w", err)
 	}
 	return saved, nil
 }
