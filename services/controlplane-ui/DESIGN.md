@@ -43,15 +43,15 @@
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
 - Motion is limited to opacity/transform and respects reduced-motion preferences.
 - Nearby discovery lives in the post-login Explore dialog (and `/app/discover`):
-  the map is centered on the device's current location as soon as location
-  access succeeds, with the current-location state called out below it. The
-  map uses the signed appliance basemap supplied through `VITE_MAP_STYLE`, or
-  the Zone Studio OpenFreeMap Bright style when no override is configured.
-  Compact footer actions keep the
-  two clear workflows in one place — choose another point, then **Search from
-  pinned location**, or return to the current location
-  after a pin move. Do not add a second competing search entry on the landing
-  page; keep “Find a Zonity” as the single opener.
+  requesting nearby Zonities asks for browser location access and searches from
+  the current coordinates before rendering a map. Show the compact nearby list
+  first; load the map only after the user chooses another location or when the
+  empty state offers that fallback. The map uses the signed appliance basemap
+  supplied through `VITE_MAP_STYLE`, or the Zone Studio OpenFreeMap Bright style
+  when no override is configured. When the fallback map opens, show the current
+  location marker, allow the user to move the pin, and label the action
+  **Search this location**. Do not add a second competing search entry on the
+  landing page; keep “Find a Zonity” as the single opener.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
   one name/ID search row, a five-column table (name, center latitude/longitude,
@@ -152,6 +152,9 @@
   single-select row and compact overflow action with destructive confirmation.
 - 2026-11-29: Added a lazy-loaded registry Map tab showing every saved boundary
   with click-to-highlight name and center-coordinate popups.
+- 2026-12-01: Made nearby discovery list-first: current-location search runs
+  before the map renders, while the map remains an explicit custom-location
+  fallback with a visible current-location marker.
 - 2026-11-30: Added computed center latitude/longitude and square-foot area to
   the registry list while keeping the geospatial API's square-metre storage.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service

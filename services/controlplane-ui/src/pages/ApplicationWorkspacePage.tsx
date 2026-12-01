@@ -181,25 +181,25 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
         <div><p className="application-landing__eyebrow">ZONITY ACCESS</p><h2 id="application-nearby-title">Explore nearby</h2></div>
         <button className="application-modal__close" type="button" onClick={props.onClose} aria-label="Close">×</button>
       </header>
-      <p className="application-modal__description">Your current location is shown on the map. Choose another point to search nearby.</p>
+      <p className="application-modal__description">We’ll use your current location to find nearby Zonities. You can choose another location if you need to search elsewhere.</p>
       {status === "locating" || status === "loading" ? <p className="application-modal__status">{status === "locating" ? "Getting your location…" : "Finding Zonities near you…"}</p> : null}
-      {location ? <div className="application-location-panel">
-        <LocationMap location={location} zones={locationNeedsSearch ? [] : zones} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />
+      {location && choosingAnother ? <div className="application-location-panel">
+        <LocationMap location={location} zones={[]} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />
         <p className="application-location-panel__details">{locationSource === "current" ? "This is your current location" : "Pinned location"} · {formatLocation(location)}.</p>
-        {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search nearby when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to choose a point, then search nearby.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
+        {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search this location when you are ready.</p> : <p className="application-location-panel__hint">Move the pin to choose a different place, then search this location.</p>}
       </div> : null}
-      {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search from pinned location</button> : null}
-      {status === "ready" && zones.length > 0 && !locationNeedsSearch ? <>
+      {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
+      {status === "ready" && zones.length > 0 && !locationNeedsSearch && !choosingAnother ? <>
         <p className="application-modal__status">Choose a Zonity to request access.</p>
         <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div>
         <button className="button button--primary application-modal__primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button>
       </> : null}
-      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <p className="application-modal__empty">There are no Zonities within 10 km of this location yet. Choose another point to search nearby.</p> : null}
+      {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <div className="application-modal__empty"><p>There are no Zonities within 10 km of your current location yet.</p><button className="button button--primary application-modal__primary" type="button" onClick={startMapPick}>Choose another location</button></div> : null}
       {status === "joined" ? <p className="application-modal__empty">{joinMode === "auto_no_admin" ? "You joined this Zonity." : "Your request was sent to the Zonity admin."}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <footer className="application-modal__footer">
         {showLocationActions && location && locationSource === "pinned" ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Use current location</button> : null}
-        {showLocationActions && location ? <button className="button button--ghost application-modal__action" type="button" onClick={startMapPick}>{choosingAnother ? "Choose a search location" : "Search near another location"}</button> : null}
+        {showLocationActions && location && !choosingAnother ? <button className="button button--ghost application-modal__action" type="button" onClick={startMapPick}>Choose another location</button> : null}
         {showLocationActions && !location ? <button className="button button--ghost application-modal__action" type="button" onClick={() => void locate()}>Try current location</button> : null}
         <button className="button button--ghost application-modal__action" type="button" onClick={props.onClose}>{status === "joined" ? "Done" : "Not now"}</button>
       </footer>
@@ -310,26 +310,26 @@ function NearbyDiscoveryPage(): React.JSX.Element {
 
   const mapInteractive = Boolean(location) && status !== "joined" && status !== "locating" && status !== "loading";
 
-  return <PageFrame title="Find nearby Zonities" eyebrow="Discovery" description="Your current location appears on the map first. Choose another point to search nearby, then choose whether to request access." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
+  return <PageFrame title="Find nearby Zonities" eyebrow="Discovery" description="We’ll use your current location to find nearby Zonities. Choose another location only if you need to search elsewhere." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
     <div className="application-home">
-      <Card title="Your location" subtitle="Your current location is shown on the map and used to calculate nearby results.">
+      <Card title={choosingAnother ? "Choose another location" : "Nearby Zonities"} subtitle={choosingAnother ? "Move the pin to choose a different place, then search this location." : "Your current location is used to find nearby Zonities."}>
         <div className="button-row">
           {!location || status === "locating" || status === "loading" ? <button className="button button--primary" type="button" onClick={() => void locate()} disabled={status === "locating" || status === "loading"}>{status === "locating" ? "Getting location…" : status === "loading" ? "Finding nearby…" : "Use current location"}</button> : null}
           {location && status !== "joined" && status !== "locating" && status !== "loading" && locationSource === "pinned" ? <button className="button button--primary" type="button" onClick={() => void locate()}>Use current location</button> : null}
-          {location && status !== "joined" && status !== "locating" && status !== "loading" ? <button className="button button--ghost" type="button" onClick={startMapPick}>Choose another location</button> : null}
+          {location && status !== "joined" && status !== "locating" && status !== "loading" && !choosingAnother ? <button className="button button--ghost" type="button" onClick={startMapPick}>Choose another location</button> : null}
           <button className="button button--ghost" type="button" onClick={() => navigate("/app")}>Back</button>
         </div>
-        {location ? <div className="application-location-panel">
-          <LocationMap location={location} zones={locationNeedsSearch ? [] : zones} interactive={mapInteractive} onSelect={selectAnother} label="Current location map" />
+        {location && choosingAnother ? <div className="application-location-panel">
+          <LocationMap location={location} zones={[]} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />
           <p className="application-location-panel__details">{locationSource === "current" ? "This is your current location" : "Pinned location"} · {formatLocation(location)}.</p>
-          {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search nearby when you are ready.</p> : choosingAnother ? <p className="application-location-panel__hint">Tap the map to choose a point, then search nearby.</p> : <p className="application-location-panel__hint">Zoom to confirm the place, or tap the map to choose another point.</p>}
+          {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search this location when you are ready.</p> : <p className="application-location-panel__hint">Move the pin to choose a different place, then search this location.</p>}
         </div> : null}
-        {locationNeedsSearch ? <button className="button button--primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search from pinned location</button> : null}
+        {locationNeedsSearch ? <button className="button button--primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </Card>
       {status === "joined" ? <Card title={joinMode === "auto_no_admin" ? "You are in" : "Request sent"} subtitle={joinMode === "auto_no_admin" ? "This Zonity does not have a Zonity admin yet." : "The Zonity admin can review your request."}><p>{joinMode === "auto_no_admin" ? "Your request was approved automatically because there is no active Zonity admin." : "Your request is pending Zonity admin approval."}</p></Card> : null}
-      {status !== "joined" && zones.length > 0 ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
-      {status === "ready" && zones.length === 0 && !locationNeedsSearch ? <Card title="No nearby Zonities yet" subtitle="Choose another point on the map to search again."><p>We did not find a public Zonity within 10 km of this location. Select a nearby point on the map and we will search there immediately.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
+      {status !== "joined" && zones.length > 0 && !choosingAnother ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.distance_km.toFixed(1)} km away</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
+      {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <Card title="No nearby Zonities yet" subtitle="Search another location if you need to look elsewhere."><p>We did not find a public Zonity within 10 km of your current location.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
     </div>
   </PageFrame>;
 }
