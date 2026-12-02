@@ -35,13 +35,54 @@ type Principal struct {
 	DiscoveryURL      string    `json:"discovery_url,omitempty"`
 }
 
+type InteractionInput struct {
+	EventID   string
+	Kind      string
+	Text      string
+	ActionID  string
+	Latitude  *float64
+	Longitude *float64
+}
+
+type Action struct {
+	Kind    string   `json:"kind"`
+	Text    string   `json:"text,omitempty"`
+	Buttons []Button `json:"buttons,omitempty"`
+	Rows    []Row    `json:"rows,omitempty"`
+}
+
+type Button struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type Row struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+}
+
+type InteractionResult struct {
+	UserState    string   `json:"user_state"`
+	ContextState string   `json:"context_state"`
+	Actions      []Action `json:"actions"`
+}
+
+type OutreachResult struct {
+	Eligible  bool   `json:"eligible"`
+	UserState string `json:"user_state"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+const CustomerAudience = "customer"
+
 type Resolver interface {
 	Resolve(context.Context, string, string) (Principal, error)
 }
 
 type Client struct {
-	endpoint, key, tenantID, channelID string
-	httpClient                         *http.Client
+	endpoint, interactionEndpoint, key, tenantID, channelID string
+	httpClient                                              *http.Client
 }
 
 func New(endpoint, key, tenantID, channelID string) (*Client, error) {
@@ -56,7 +97,8 @@ func New(endpoint, key, tenantID, channelID string) (*Client, error) {
 	if !idPattern.MatchString(tenantID) || !idPattern.MatchString(channelID) {
 		return nil, errors.New("application identity tenant or channel is invalid")
 	}
-	return &Client{endpoint: strings.TrimRight(parsed.String(), "/") + "/internal/v1/application-principal/resolve", key: strings.TrimSpace(key), tenantID: tenantID, channelID: channelID, httpClient: &http.Client{Timeout: 5 * time.Second}}, nil
+	base := strings.TrimRight(parsed.String(), "/")
+	return &Client{endpoint: base + "/internal/v1/application-principal/resolve", interactionEndpoint: base + "/internal/v1/channel/interactions", key: strings.TrimSpace(key), tenantID: tenantID, channelID: channelID, httpClient: &http.Client{Timeout: 10 * time.Second}}, nil
 }
 
 func (c *Client) Resolve(ctx context.Context, subjectID, phone string) (Principal, error) {
@@ -96,4 +138,117 @@ func (c *Client) Resolve(ctx context.Context, subjectID, phone string) (Principa
 	}
 	result.Principal.DiscoveryURL = result.DiscoveryURL
 	return result.Principal, nil
+}
+
+func (c *Client) Interact(ctx context.Context, subjectID, phone string, input InteractionInput) (InteractionResult, error) {
+	if c == nil || strings.TrimSpace(subjectID) == "" || !phonePattern.MatchString(phone) || strings.TrimSpace(input.Kind) == "" {
+		return InteractionResult{}, errors.New("invalid channel interaction")
+	}
+	payload, err := json.Marshal(struct {
+		TenantID  string   `json:"tenant_id"`
+		ChannelID string   `json:"channel_id"`
+		SubjectID string   `json:"subject_id"`
+		Phone     string   `json:"phone"`
+		EventID   string   `json:"event_id,omitempty"`
+		Kind      string   `json:"kind"`
+		Text      string   `json:"text,omitempty"`
+		ActionID  string   `json:"action_id,omitempty"`
+		Latitude  *float64 `json:"latitude,omitempty"`
+		Longitude *float64 `json:"longitude,omitempty"`
+	}{c.tenantID, c.channelID, subjectID, phone, input.EventID, input.Kind, input.Text, input.ActionID, input.Latitude, input.Longitude})
+	if err != nil {
+		return InteractionResult{}, errors.New("encode channel interaction request")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.interactionEndpoint, bytes.NewReader(payload))
+	if err != nil {
+		return InteractionResult{}, errors.New("create channel interaction request")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Application-Identity-Key", c.key)
+	response, err := c.httpClient.Do(req)
+	if err != nil {
+		return InteractionResult{}, errors.New("channel interaction request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return InteractionResult{}, fmt.Errorf("channel interaction rejected: status %d", response.StatusCode)
+	}
+	var result InteractionResult
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&result); err != nil {
+		return InteractionResult{}, errors.New("channel interaction response is invalid")
+	}
+	return result, nil
+}
+
+func (c *Client) EnsureChannel(ctx context.Context, audience string, autoRegister, enabled bool) error {
+	if c == nil || strings.TrimSpace(audience) == "" {
+		return errors.New("invalid application identity channel registration")
+	}
+	payload, err := json.Marshal(struct {
+		TenantID     string `json:"tenant_id"`
+		ChannelID    string `json:"channel_id"`
+		Audience     string `json:"audience"`
+		AutoRegister bool   `json:"auto_register"`
+		Enabled      bool   `json:"enabled"`
+	}{c.tenantID, c.channelID, audience, autoRegister, enabled})
+	if err != nil {
+		return errors.New("encode application identity channel registration")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseEndpoint()+"/internal/v1/channel/registrations", bytes.NewReader(payload))
+	if err != nil {
+		return errors.New("create application identity channel registration request")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Application-Identity-Key", c.key)
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return errors.New("application identity channel registration request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("application identity channel registration rejected: status %d", response.StatusCode)
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4<<10))
+	return nil
+}
+
+func (c *Client) PrepareOnboarding(ctx context.Context, phone string, optInConfirmed bool) (OutreachResult, error) {
+	if c == nil || !phonePattern.MatchString(phone) {
+		return OutreachResult{}, errors.New("invalid channel outreach phone")
+	}
+	payload, err := json.Marshal(struct {
+		TenantID       string `json:"tenant_id"`
+		ChannelID      string `json:"channel_id"`
+		Phone          string `json:"phone"`
+		OptInConfirmed bool   `json:"opt_in_confirmed"`
+	}{c.tenantID, c.channelID, phone, optInConfirmed})
+	if err != nil {
+		return OutreachResult{}, errors.New("encode channel outreach request")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseEndpoint()+"/internal/v1/channel/outreach/onboarding", bytes.NewReader(payload))
+	if err != nil {
+		return OutreachResult{}, errors.New("create channel outreach request")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Application-Identity-Key", c.key)
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return OutreachResult{}, errors.New("channel outreach request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return OutreachResult{}, fmt.Errorf("channel outreach rejected: status %d", response.StatusCode)
+	}
+	var result OutreachResult
+	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&result); err != nil {
+		return OutreachResult{}, errors.New("channel outreach response is invalid")
+	}
+	return result, nil
+}
+
+func (c *Client) baseEndpoint() string {
+	if c == nil {
+		return ""
+	}
+	return strings.TrimSuffix(c.endpoint, "/internal/v1/application-principal/resolve")
 }

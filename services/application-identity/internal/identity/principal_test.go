@@ -10,7 +10,11 @@ import (
 	"time"
 )
 
-type principalTestStore struct{ principal Principal }
+type principalTestStore struct {
+	principal       Principal
+	registered      ChannelRegistrationRequest
+	registrationErr error
+}
 
 func (s *principalTestStore) CreateDiscoveryLink(context.Context, [32]byte, Principal, time.Time) error {
 	return nil
@@ -31,6 +35,10 @@ func (s *principalTestStore) CreateZoneCreationRequest(context.Context, string, 
 func (s *principalTestStore) ResolveChannelSession(_ context.Context, req ChannelSessionRequest, _ [32]byte, sessionID string, _, expires time.Time) (Principal, error) {
 	s.principal = Principal{ApplicationUserID: "user-1", TenantID: req.TenantID, ChannelID: req.ChannelID, Audience: CustomerAudience, SubjectID: "subject-1", SessionID: sessionID, AuthMethod: "channel_proof", ExpiresAt: expires, Permissions: []string{}}
 	return s.principal, nil
+}
+func (s *principalTestStore) EnsureChannel(_ context.Context, request ChannelRegistrationRequest) error {
+	s.registered = request
+	return s.registrationErr
 }
 
 func TestInternalPrincipalResolutionRequiresTargetKey(t *testing.T) {
@@ -65,5 +73,45 @@ func TestChannelPrincipalRequiresAuthResolverForWebSessions(t *testing.T) {
 	service := NewOnboardingService(store, "https://app.example", nil)
 	if _, err := service.Principal(context.Background(), base64.RawURLEncoding.EncodeToString(make([]byte, 32))); err == nil {
 		t.Fatal("web session resolved without auth service")
+	}
+}
+
+func TestChannelRegistrationRequiresTargetKeyAndReconcilesPolicy(t *testing.T) {
+	store := &principalTestStore{}
+	service := NewOnboardingService(store, "https://app.example", nil)
+	key := []byte(strings.Repeat("i", 32))
+	h := HTTPHandler{Service: service, InternalKey: key}
+	request := httptest.NewRequest(http.MethodPost, "/internal/v1/channel/registrations", strings.NewReader(`{"channel_id":"customer-whatsapp-support","audience":"customer","auto_register":true,"enabled":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, request)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("missing key status = %d", w.Code)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/internal/v1/channel/registrations", strings.NewReader(`{"channel_id":"customer-whatsapp-support","audience":"customer","auto_register":true,"enabled":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(key))
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, request)
+	if w.Code != http.StatusOK {
+		t.Fatalf("registration status = %d body = %s", w.Code, w.Body.String())
+	}
+	if store.registered.TenantID != DefaultTenantID || store.registered.ChannelID != "customer-whatsapp-support" || !store.registered.AutoRegister || !store.registered.Enabled {
+		t.Fatalf("registration = %+v", store.registered)
+	}
+}
+
+func TestChannelRegistrationRejectsOwnershipConflict(t *testing.T) {
+	store := &principalTestStore{registrationErr: ErrChannelRegistrationConflict}
+	service := NewOnboardingService(store, "https://app.example", nil)
+	key := []byte(strings.Repeat("i", 32))
+	h := HTTPHandler{Service: service, InternalKey: key}
+	request := httptest.NewRequest(http.MethodPost, "/internal/v1/channel/registrations", strings.NewReader(`{"channel_id":"customer-whatsapp","audience":"customer","auto_register":true,"enabled":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(key))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, request)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("conflict status = %d body = %s", w.Code, w.Body.String())
 	}
 }

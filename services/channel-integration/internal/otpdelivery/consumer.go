@@ -24,6 +24,13 @@ type Sender interface {
 	SendOTPTemplate(context.Context, string, string, string, string) (*meta.SendMessageResponse, error)
 }
 
+type Channel struct {
+	ID               string
+	Sender           Sender
+	TemplateName     string
+	TemplateLanguage string
+}
+
 var (
 	challengeIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	phonePattern       = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
@@ -73,8 +80,23 @@ func (d *deduper) mark(id string, now time.Time) {
 // channels are acknowledged without side effects, allowing independent
 // adapters to share the same provider-neutral event subject.
 func Run(ctx context.Context, client *messaging.Client, key []byte, templateName, templateLanguage string, sender Sender, logger Logger) error {
-	if client == nil || len(key) != 32 || sender == nil || logger == nil {
+	return RunMulti(ctx, client, key, []Channel{{ID: "default", Sender: sender, TemplateName: templateName, TemplateLanguage: templateLanguage}}, "default", logger)
+}
+
+func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, defaultChannelID string, logger Logger) error {
+	if client == nil || len(key) != 32 || len(channels) == 0 || logger == nil {
 		return errors.New("invalid OTP delivery consumer configuration")
+	}
+	byID := make(map[string]Channel, len(channels))
+	for _, channel := range channels {
+		if channel.ID == "" || channel.Sender == nil || channel.TemplateName == "" || channel.TemplateLanguage == "" {
+			return errors.New("invalid OTP delivery channel configuration")
+		}
+		byID[channel.ID] = channel
+	}
+	defaultChannel, ok := byID[defaultChannelID]
+	if !ok {
+		return errors.New("default OTP delivery channel is not configured")
 	}
 	delivered := newDeduper()
 	return client.Subscribe(ctx, "event.identity.otp.requested", "channel-integration-whatsapp-otp", func(ctx context.Context, message messaging.Message) error {
@@ -105,7 +127,11 @@ func Run(ctx context.Context, client *messaging.Client, key []byte, templateName
 			logger.Errorw("OTP event contained an invalid code", "event", "otp_delivery_failed", "error_kind", "invalid_code")
 			return errors.New("invalid OTP code")
 		}
-		response, err := sender.SendOTPTemplate(ctx, event.GetPhone(), templateName, templateLanguage, code)
+		channel := defaultChannel
+		if configured, exists := byID[event.GetOriginChannel()]; exists {
+			channel = configured
+		}
+		response, err := channel.Sender.SendOTPTemplate(ctx, event.GetPhone(), channel.TemplateName, channel.TemplateLanguage, code)
 		if err != nil {
 			kind, status, providerCode, providerType, providerMessage := safeDeliveryError(err)
 			logger.Errorw("WhatsApp OTP delivery failed", "event", "otp_delivery_failed", "error_kind", kind, "http_status", status, "provider_code", providerCode, "provider_type", providerType, "provider_message", providerMessage)

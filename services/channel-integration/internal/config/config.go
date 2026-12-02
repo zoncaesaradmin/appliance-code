@@ -14,24 +14,37 @@ import (
 )
 
 const maxConfigBytes = 64 << 10
+const defaultTemplateLanguage = "en_US"
 
 var graphVersionPattern = regexp.MustCompile(`^v[0-9]+(?:\.[0-9]+)?$`)
+var channelIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
+
+type ChannelConfig struct {
+	VerifyToken                string
+	AppSecret                  string
+	ChannelID                  string
+	PhoneNumberID              string
+	GraphAccessToken           string
+	GraphAPIVersion            string
+	TenantID                   string
+	OTPTemplateName            string
+	OTPTemplateLanguage        string
+	OnboardingTemplateName     string
+	OnboardingTemplateLanguage string
+	OutreachKey                string
+}
 
 type Config struct {
-	ListenAddress       string
-	VerifyToken         string
-	AppSecret           string
-	GraphAccessToken    string
-	PhoneNumberID       string
-	GraphAPIVersion     string
-	IdentityURL         string
-	IdentityKey         string
-	IdentityTenantID    string
-	IdentityChannelID   string
-	MessagingURL        string
-	OTPDeliveryKey      []byte
-	OTPTemplateName     string
-	OTPTemplateLanguage string
+	ListenAddress    string
+	VerifyToken      string
+	AppSecret        string
+	IdentityURL      string
+	IdentityKey      string
+	MessagingURL     string
+	OTPDeliveryKey   []byte
+	OutreachKey      []byte
+	Channels         []ChannelConfig
+	DefaultChannelID string
 }
 
 func Load(get func(string) string) (Config, error) {
@@ -46,8 +59,6 @@ func Load(get func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	c.VerifyToken, c.AppSecret, c.GraphAccessToken = strings.TrimSpace(runtime.VerifyToken), strings.TrimSpace(runtime.AppSecret), strings.TrimSpace(runtime.GraphAccessToken)
-	c.PhoneNumberID, c.GraphAPIVersion = strings.TrimSpace(runtime.PhoneNumberID), strings.TrimSpace(runtime.GraphAPIVersion)
 	c.IdentityURL = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_URL"))
 	c.IdentityKey = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_KEY"))
 	c.MessagingURL = strings.TrimSpace(get("CAPP_MESSAGING_URL"))
@@ -58,26 +69,19 @@ func Load(get func(string) string) (Config, error) {
 			return Config{}, errors.New("CAPP_OTP_DELIVERY_KEY must be base64-encoded and 32 bytes")
 		}
 		c.OTPDeliveryKey = decodedKey
-		c.OTPTemplateName = strings.TrimSpace(runtime.OTPTemplateName)
-		c.OTPTemplateLanguage = strings.TrimSpace(runtime.OTPTemplateLanguage)
-		if c.OTPTemplateName == "" || c.OTPTemplateLanguage == "" {
-			return Config{}, errors.New("WhatsApp OTP template name and language are required when messaging is enabled")
+	}
+	channels, err := buildChannels(runtime)
+	if err != nil {
+		return Config{}, err
+	}
+	c.Channels = channels
+	c.DefaultChannelID = channels[0].ChannelID
+	c.VerifyToken = channels[0].VerifyToken
+	c.AppSecret = channels[0].AppSecret
+	for _, channel := range channels[1:] {
+		if channel.VerifyToken != c.VerifyToken || channel.AppSecret != c.AppSecret {
+			return Config{}, errors.New("all WhatsApp channels must use the same verify_token and app_secret")
 		}
-	}
-	c.IdentityTenantID, c.IdentityChannelID = strings.TrimSpace(runtime.TenantID), strings.TrimSpace(runtime.ChannelID)
-	if c.IdentityTenantID == "" {
-		c.IdentityTenantID = "zonited-solutions"
-	}
-	if c.IdentityChannelID == "" {
-		c.IdentityChannelID = "customer-whatsapp"
-	}
-	for _, required := range []struct{ name, value string }{{"verify_token", c.VerifyToken}, {"app_secret", c.AppSecret}, {"graph_access_token", c.GraphAccessToken}, {"phone_number_id", c.PhoneNumberID}, {"graph_api_version", c.GraphAPIVersion}} {
-		if required.value == "" {
-			return Config{}, fmt.Errorf("%s is required", required.name)
-		}
-	}
-	if !graphVersionPattern.MatchString(c.GraphAPIVersion) {
-		return Config{}, errors.New("graph_api_version must look like v21.0")
 	}
 	if c.IdentityURL != "" {
 		if c.IdentityKey == "" {
@@ -87,25 +91,123 @@ func Load(get func(string) string) (Config, error) {
 		if err != nil || len(decoded) < 32 {
 			return Config{}, errors.New("CAPP_APPLICATION_IDENTITY_KEY must be base64-encoded and at least 32 bytes")
 		}
+		outreachKey, err := base64.StdEncoding.DecodeString(strings.TrimSpace(channels[0].OutreachKey))
+		if err != nil || len(outreachKey) != 32 {
+			return Config{}, errors.New("outreach_key must be base64-encoded and 32 bytes when identity resolution is enabled")
+		}
+		c.OutreachKey = outreachKey
+		for _, channel := range channels[1:] {
+			if channel.OutreachKey != channels[0].OutreachKey {
+				return Config{}, errors.New("all WhatsApp channels must use the same outreach_key")
+			}
+		}
 	}
-	for _, char := range c.PhoneNumberID {
-		if char < '0' || char > '9' {
-			return Config{}, errors.New("phone_number_id must contain only digits")
+	if c.MessagingURL != "" {
+		for _, channel := range channels {
+			if channel.OTPTemplateName == "" || channel.OTPTemplateLanguage == "" {
+				return Config{}, fmt.Errorf("WhatsApp OTP template name and language are required for channel %q when messaging is enabled", channel.ChannelID)
+			}
+		}
+	}
+	if c.IdentityURL != "" {
+		for _, channel := range channels {
+			if channel.OnboardingTemplateName == "" || channel.OnboardingTemplateLanguage == "" {
+				return Config{}, fmt.Errorf("WhatsApp onboarding template name and language are required for channel %q when identity resolution is enabled", channel.ChannelID)
+			}
 		}
 	}
 	return c, nil
 }
 
 type runtimeConfig struct {
-	VerifyToken         string `json:"verify_token"`
-	AppSecret           string `json:"app_secret"`
-	GraphAccessToken    string `json:"graph_access_token"`
-	PhoneNumberID       string `json:"phone_number_id"`
-	GraphAPIVersion     string `json:"graph_api_version"`
-	TenantID            string `json:"tenant_id"`
-	ChannelID           string `json:"channel_id"`
-	OTPTemplateName     string `json:"otp_template_name"`
-	OTPTemplateLanguage string `json:"otp_template_language"`
+	Channels []runtimeChannel `json:"channels"`
+}
+
+type runtimeChannel struct {
+	VerifyToken                string `json:"verify_token"`
+	AppSecret                  string `json:"app_secret"`
+	ChannelID                  string `json:"channel_id"`
+	PhoneNumberID              string `json:"phone_number_id"`
+	GraphAccessToken           string `json:"graph_access_token"`
+	GraphAPIVersion            string `json:"graph_api_version"`
+	TenantID                   string `json:"tenant_id"`
+	TemplateLanguage           string `json:"template_language"`
+	OTPTemplateName            string `json:"otp_template_name"`
+	OTPTemplateLanguage        string `json:"otp_template_language"`
+	OutreachKey                string `json:"outreach_key"`
+	OnboardingTemplateName     string `json:"onboarding_template_name"`
+	OnboardingTemplateLanguage string `json:"onboarding_template_language"`
+}
+
+func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
+	if len(runtime.Channels) == 0 {
+		return nil, errors.New("channels must contain at least one WhatsApp channel")
+	}
+	channels := make([]ChannelConfig, 0, len(runtime.Channels))
+	seenIDs := make(map[string]struct{}, len(runtime.Channels))
+	seenPhoneNumbers := make(map[string]struct{}, len(runtime.Channels))
+	for index, raw := range runtime.Channels {
+		verifyToken := strings.TrimSpace(raw.VerifyToken)
+		appSecret := strings.TrimSpace(raw.AppSecret)
+		channelID := strings.TrimSpace(raw.ChannelID)
+		phoneNumberID := strings.TrimSpace(raw.PhoneNumberID)
+		accessToken := strings.TrimSpace(raw.GraphAccessToken)
+		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
+		tenantID := strings.TrimSpace(raw.TenantID)
+		if tenantID == "" {
+			tenantID = "zonited-solutions"
+		}
+		if verifyToken == "" || appSecret == "" || accessToken == "" {
+			return nil, fmt.Errorf("channels[%d] requires verify_token, app_secret, and graph_access_token", index)
+		}
+		if !channelIDPattern.MatchString(channelID) {
+			return nil, fmt.Errorf("channels[%d].channel_id is invalid", index)
+		}
+		if phoneNumberID == "" || !digitsOnly(phoneNumberID) {
+			return nil, fmt.Errorf("channels[%d].phone_number_id must contain only digits", index)
+		}
+		if !graphVersionPattern.MatchString(graphAPIVersion) {
+			return nil, fmt.Errorf("channels[%d].graph_api_version must look like v21.0", index)
+		}
+		if !channelIDPattern.MatchString(tenantID) {
+			return nil, fmt.Errorf("channels[%d].tenant_id is invalid", index)
+		}
+		if _, exists := seenIDs[channelID]; exists {
+			return nil, fmt.Errorf("channels contains duplicate channel_id %q", channelID)
+		}
+		if _, exists := seenPhoneNumbers[phoneNumberID]; exists {
+			return nil, fmt.Errorf("channels contains duplicate phone_number_id %q", phoneNumberID)
+		}
+		seenIDs[channelID] = struct{}{}
+		seenPhoneNumbers[phoneNumberID] = struct{}{}
+		channels = append(channels, ChannelConfig{
+			VerifyToken:                verifyToken,
+			AppSecret:                  appSecret,
+			ChannelID:                  channelID,
+			PhoneNumberID:              phoneNumberID,
+			GraphAccessToken:           accessToken,
+			GraphAPIVersion:            graphAPIVersion,
+			TenantID:                   tenantID,
+			OTPTemplateName:            strings.TrimSpace(raw.OTPTemplateName),
+			OTPTemplateLanguage:        templateLanguage(raw.OTPTemplateLanguage, raw.TemplateLanguage),
+			OnboardingTemplateName:     strings.TrimSpace(raw.OnboardingTemplateName),
+			OnboardingTemplateLanguage: templateLanguage(raw.OnboardingTemplateLanguage, raw.TemplateLanguage),
+			OutreachKey:                strings.TrimSpace(raw.OutreachKey),
+		})
+	}
+	return channels, nil
+}
+
+func digitsOnly(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, char := range value {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func loadRuntimeConfig(path string) (runtimeConfig, error) {
@@ -131,4 +233,14 @@ func loadRuntimeConfig(path string) (runtimeConfig, error) {
 		return runtimeConfig{}, errors.New("channel integration runtime configuration is invalid")
 	}
 	return config, nil
+}
+
+func templateLanguage(override, defaultLanguage string) string {
+	if language := strings.TrimSpace(override); language != "" {
+		return language
+	}
+	if language := strings.TrimSpace(defaultLanguage); language != "" {
+		return language
+	}
+	return defaultTemplateLanguage
 }

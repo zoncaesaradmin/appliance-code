@@ -51,6 +51,35 @@ func (c *Client) SendText(ctx context.Context, to, body string) (*SendMessageRes
 	return c.send(ctx, payload)
 }
 
+func (c *Client) SendLocationRequest(ctx context.Context, to, body string) (*SendMessageResponse, error) {
+	if body == "" {
+		return nil, &DeliveryError{Kind: "invalid_request"}
+	}
+	return c.sendInteractive(ctx, to, SendInteractiveRequest{Interactive: InteractivePayload{Type: "location_request_message", Body: interactiveTextBody(body), Action: InteractiveAction{Name: "send_location"}}})
+}
+
+func (c *Client) SendReplyButtons(ctx context.Context, to, body string, buttons []InteractiveReply) (*SendMessageResponse, error) {
+	if body == "" || len(buttons) == 0 || len(buttons) > 3 {
+		return nil, &DeliveryError{Kind: "invalid_request"}
+	}
+	items := make([]InteractiveButton, len(buttons))
+	for i, button := range buttons {
+		items[i] = InteractiveButton{Type: "reply", Reply: button}
+	}
+	return c.sendInteractive(ctx, to, SendInteractiveRequest{Interactive: InteractivePayload{Type: "button", Body: interactiveTextBody(body), Action: InteractiveAction{Buttons: items}}})
+}
+
+func (c *Client) SendList(ctx context.Context, to, body string, rows []InteractiveRow) (*SendMessageResponse, error) {
+	if body == "" || len(rows) == 0 || len(rows) > 10 {
+		return nil, &DeliveryError{Kind: "invalid_request"}
+	}
+	return c.sendInteractive(ctx, to, SendInteractiveRequest{Interactive: InteractivePayload{Type: "list", Body: interactiveTextBody(body), Action: InteractiveAction{Button: "Choose a zonity", Sections: []InteractiveSection{{Rows: rows}}}}})
+}
+
+func interactiveTextBody(body string) InteractiveBody {
+	return InteractiveBody{Type: "text", Text: body}
+}
+
 // SendOTPTemplate sends a provider-approved authentication template. The
 // template name and language are operator configuration; the adapter does not
 // invent provider-specific template identifiers.
@@ -75,6 +104,33 @@ func (c *Client) SendOTPTemplate(ctx context.Context, to, templateName, language
 				SubType:    "url",
 				Index:      "0",
 				Parameters: []TemplateParameter{{Type: "text", Text: code}},
+			}},
+		},
+	})
+	if err != nil {
+		return nil, &DeliveryError{Kind: "request_encode_failed"}
+	}
+	return c.send(ctx, payload)
+}
+
+func (c *Client) SendOnboardingTemplate(ctx context.Context, to, templateName, language string) (*SendMessageResponse, error) {
+	recipient, err := normalizeRecipient(to)
+	if err != nil || templateName == "" || language == "" {
+		return nil, &DeliveryError{Kind: "invalid_request"}
+	}
+	payload, err := json.Marshal(SendTemplateRequest{
+		MessagingProduct: "whatsapp",
+		RecipientType:    "individual",
+		To:               recipient,
+		Type:             "template",
+		Template: OTPTemplate{
+			Name:     templateName,
+			Language: TemplateLanguage{Code: language},
+			Components: []TemplateComponent{{
+				Type:       "button",
+				SubType:    "quick_reply",
+				Index:      "0",
+				Parameters: []TemplateParameter{{Type: "payload", Payload: "start_location_onboarding"}},
 			}},
 		},
 	})
@@ -140,6 +196,22 @@ func (c *Client) send(ctx context.Context, payload []byte) (*SendMessageResponse
 		return nil, &DeliveryError{Kind: "response_missing_message", StatusCode: response.StatusCode}
 	}
 	return &sent, nil
+}
+
+func (c *Client) sendInteractive(ctx context.Context, to string, message SendInteractiveRequest) (*SendMessageResponse, error) {
+	recipient, err := normalizeRecipient(to)
+	if err != nil {
+		return nil, &DeliveryError{Kind: "invalid_request"}
+	}
+	message.MessagingProduct = "whatsapp"
+	message.RecipientType = "individual"
+	message.To = recipient
+	message.Type = "interactive"
+	payload, err := json.Marshal(message)
+	if err != nil {
+		return nil, &DeliveryError{Kind: "request_encode_failed"}
+	}
+	return c.send(ctx, payload)
 }
 
 type providerErrorResponse struct {

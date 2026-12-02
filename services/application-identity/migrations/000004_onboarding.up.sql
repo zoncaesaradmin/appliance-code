@@ -61,3 +61,28 @@ CREATE TABLE identity_zone_creation_requests (
 );
 CREATE UNIQUE INDEX identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, requested_name);
 CREATE INDEX identity_zone_creation_requests_tenant_status_idx ON identity_zone_creation_requests (tenant_id, status);
+
+CREATE TABLE identity_channel_contexts (
+    tenant_id text NOT NULL REFERENCES identity_tenants (id),
+    channel_id text NOT NULL REFERENCES identity_channels (id),
+    subject_id text NOT NULL REFERENCES identity_channel_subjects (id),
+    user_id text NOT NULL REFERENCES identity_users (id),
+    state text NOT NULL,
+    latitude double precision,
+    longitude double precision,
+    candidate_zone_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+    expires_at timestamptz NOT NULL,
+    last_event_id text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    PRIMARY KEY (tenant_id, channel_id, subject_id)
+);
+CREATE INDEX identity_channel_contexts_expiry_idx ON identity_channel_contexts (expires_at);
+
+CREATE TABLE identity_channel_interactions (
+    channel_id text NOT NULL REFERENCES identity_channels (id),
+    event_id text NOT NULL,
+    response jsonb NOT NULL,
+    created_at timestamptz NOT NULL,
+    PRIMARY KEY (channel_id, event_id)
+);

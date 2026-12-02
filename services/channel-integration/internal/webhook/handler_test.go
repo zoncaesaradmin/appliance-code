@@ -27,6 +27,20 @@ type resolverStub struct {
 	err       error
 }
 
+type interactionStub struct {
+	result identityclient.InteractionResult
+	err    error
+	input  identityclient.InteractionInput
+	to     string
+}
+
+type richSenderStub struct {
+	senderStub
+	locationCalls int
+	listCalls     int
+	buttonCalls   int
+}
+
 func (s resolverStub) Resolve(context.Context, string, string) (identityclient.Principal, error) {
 	return s.principal, s.err
 }
@@ -34,6 +48,27 @@ func (s resolverStub) Resolve(context.Context, string, string) (identityclient.P
 func (s *senderStub) SendText(_ context.Context, _, body string) (*meta.SendMessageResponse, error) {
 	s.calls++
 	s.body = body
+	return s.response, s.err
+}
+
+func (s *interactionStub) Interact(_ context.Context, _, to string, input identityclient.InteractionInput) (identityclient.InteractionResult, error) {
+	s.to = to
+	s.input = input
+	return s.result, s.err
+}
+
+func (s *richSenderStub) SendLocationRequest(context.Context, string, string) (*meta.SendMessageResponse, error) {
+	s.locationCalls++
+	return s.response, s.err
+}
+
+func (s *richSenderStub) SendReplyButtons(context.Context, string, string, []meta.InteractiveReply) (*meta.SendMessageResponse, error) {
+	s.buttonCalls++
+	return s.response, s.err
+}
+
+func (s *richSenderStub) SendList(context.Context, string, string, []meta.InteractiveRow) (*meta.SendMessageResponse, error) {
+	s.listCalls++
 	return s.response, s.err
 }
 
@@ -187,6 +222,89 @@ func TestHandleEventSendsAcknowledgementInsteadOfDiscoveryLink(t *testing.T) {
 	}
 }
 
+func TestHandleEventRoutesWhatsAppInputThroughStatefulInteraction(t *testing.T) {
+	logger := &captureLogger{}
+	sender := &richSenderStub{senderStub: senderStub{response: &meta.SendMessageResponse{}}}
+	interaction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "text", Text: "Welcome"}, {Kind: "location_request", Text: "Share a location"}}}}
+	handler := NewHandler("expected-token", "app-secret", sender, logger)
+	handler.SetInteractionResolver(interaction)
+	body := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"wamid.interaction","from":"919999999999","type":"text","text":{"body":"hi"}}]}}]}]}`)
+	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
+	recorder := httptest.NewRecorder()
+
+	handler.handleEvent(recorder, request)
+
+	if recorder.Code != http.StatusOK || interaction.input.Kind != "text" || interaction.input.Text != "hi" || interaction.to != "+919999999999" {
+		t.Fatalf("interaction input = %#v, to=%q, status=%d", interaction.input, interaction.to, recorder.Code)
+	}
+	if sender.calls != 1 || sender.locationCalls != 1 {
+		t.Fatalf("sent actions = text:%d location:%d", sender.calls, sender.locationCalls)
+	}
+}
+
+func TestMultiHandlerRoutesInboundMessageByMetaPhoneNumberID(t *testing.T) {
+	logger := &captureLogger{}
+	mainSender := &senderStub{response: &meta.SendMessageResponse{}}
+	supportSender := &senderStub{response: &meta.SendMessageResponse{}}
+	mainInteraction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "text", Text: "main"}}}}
+	supportInteraction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "text", Text: "support"}}}}
+	handler := NewMultiHandler("expected-token", "app-secret", []Channel{
+		{ID: "customer-whatsapp-main", PhoneNumberID: "111", Sender: mainSender, InteractionResolver: mainInteraction},
+		{ID: "customer-whatsapp-support", PhoneNumberID: "222", Sender: supportSender, InteractionResolver: supportInteraction},
+	}, logger)
+	body := []byte(`{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"222"},"messages":[{"id":"wamid.multi","from":"919999999999","type":"text","text":{"body":"hi"}}]}}]}]}`)
+	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
+	recorder := httptest.NewRecorder()
+	handler.handleEvent(recorder, request)
+	if recorder.Code != http.StatusOK || mainSender.calls != 0 || supportSender.calls != 1 || supportSender.body != "support" || supportInteraction.to != "+919999999999" {
+		t.Fatalf("multi-channel routing failed: status=%d main=%d support=%d body=%q interaction=%q", recorder.Code, mainSender.calls, supportSender.calls, supportSender.body, supportInteraction.to)
+	}
+}
+
+func TestHandleEventRoutesLocationThroughStatefulInteraction(t *testing.T) {
+	logger := &captureLogger{}
+	sender := &richSenderStub{senderStub: senderStub{response: &meta.SendMessageResponse{}}}
+	interaction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "list", Text: "Choose a zonity."}}}}
+	handler := NewHandler("expected-token", "app-secret", sender, logger)
+	handler.SetInteractionResolver(interaction)
+	body := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"wamid.location","from":"919999999999","type":"location","location":{"latitude":12.7184,"longitude":77.7139}}]}}]}]}`)
+	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
+	recorder := httptest.NewRecorder()
+
+	handler.handleEvent(recorder, request)
+
+	if recorder.Code != http.StatusOK || interaction.input.Kind != "location" || interaction.input.Latitude == nil || interaction.input.Longitude == nil {
+		t.Fatalf("location interaction input = %#v, status=%d", interaction.input, recorder.Code)
+	}
+	if *interaction.input.Latitude != 12.7184 || *interaction.input.Longitude != 77.7139 || sender.listCalls != 1 {
+		t.Fatalf("location interaction = %#v, list calls=%d", interaction.input, sender.listCalls)
+	}
+}
+
+func TestHandleEventRoutesListSelectionThroughStatefulInteraction(t *testing.T) {
+	logger := &captureLogger{}
+	sender := &richSenderStub{senderStub: senderStub{response: &meta.SendMessageResponse{}}}
+	interaction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "text", Text: "Your request was sent."}}}}
+	handler := NewHandler("expected-token", "app-secret", sender, logger)
+	handler.SetInteractionResolver(interaction)
+	body := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"wamid.list-selection","from":"919999999999","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"zone-1","title":"Local zonity"}}}]}}]}]}`)
+	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
+	recorder := httptest.NewRecorder()
+
+	handler.handleEvent(recorder, request)
+
+	if recorder.Code != http.StatusOK || interaction.input.Kind != "list_selection" || interaction.input.ActionID != "zone-1" || interaction.input.Text != "Local zonity" {
+		t.Fatalf("list selection interaction = %#v, status=%d", interaction.input, recorder.Code)
+	}
+	if sender.calls != 1 || sender.body != "Your request was sent." {
+		t.Fatalf("selection response = calls:%d body:%q", sender.calls, sender.body)
+	}
+}
+
 func TestHandleEventSkipsDuplicateMessageDelivery(t *testing.T) {
 	logger := &captureLogger{}
 	sender := &senderStub{response: &meta.SendMessageResponse{}}
@@ -255,8 +373,8 @@ func TestHandleEventLogsReplyFailure(t *testing.T) {
 
 	handler.handleEvent(recorder, request)
 
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusInternalServerError)
 	}
 	if !logger.hasEvent("webhook_reply_failed") || !logger.hasField("error_kind", "provider_rejected") || !logger.hasField("http_status", http.StatusUnauthorized) || !logger.hasField("replies_failed", 1) {
 		t.Fatalf("missing reply failure details: %#v", logger.entries)

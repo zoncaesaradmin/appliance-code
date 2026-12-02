@@ -25,11 +25,14 @@ const (
 )
 
 var (
-	ErrUnknownChannel   = errors.New("unknown or disabled channel")
-	ErrSubjectBlocked   = errors.New("channel subject is blocked")
-	ErrSubjectNotLinked = errors.New("channel subject is not linked")
-	channelIDPattern    = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
-	tenantIDPattern     = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
+	ErrUnknownChannel                = errors.New("unknown or disabled channel")
+	ErrSubjectBlocked                = errors.New("channel subject is blocked")
+	ErrSubjectNotLinked              = errors.New("channel subject is not linked")
+	ErrInvalidChannelInteraction     = errors.New("invalid channel interaction")
+	ErrChannelOutreachOptInRequired  = errors.New("channel outreach opt-in is required")
+	ErrChannelInteractionUnavailable = errors.New("channel interaction state is unavailable")
+	channelIDPattern                 = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
+	tenantIDPattern                  = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
 )
 
 // Principal is the provider-neutral application identity consumed by later

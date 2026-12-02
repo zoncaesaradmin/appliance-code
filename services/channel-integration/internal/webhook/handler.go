@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -24,11 +25,28 @@ type Logger interface {
 type MessageSender interface {
 	SendText(context.Context, string, string) (*meta.SendMessageResponse, error)
 }
+type RichMessageSender interface {
+	MessageSender
+	SendLocationRequest(context.Context, string, string) (*meta.SendMessageResponse, error)
+	SendReplyButtons(context.Context, string, string, []meta.InteractiveReply) (*meta.SendMessageResponse, error)
+	SendList(context.Context, string, string, []meta.InteractiveRow) (*meta.SendMessageResponse, error)
+}
+type InteractionResolver interface {
+	Interact(context.Context, string, string, identityclient.InteractionInput) (identityclient.InteractionResult, error)
+}
+type Channel struct {
+	ID                  string
+	PhoneNumberID       string
+	Sender              MessageSender
+	InteractionResolver InteractionResolver
+}
 type Handler struct {
 	verifyToken, appSecret string
 	sender                 MessageSender
+	channels               map[string]Channel
 	logger                 Logger
 	principalResolver      identityclient.Resolver
+	interactionResolver    InteractionResolver
 	deduplicator           *messageDeduplicator
 	now                    func() time.Time
 	ready                  atomic.Bool
@@ -36,6 +54,10 @@ type Handler struct {
 
 func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
 	h.principalResolver = resolver
+}
+
+func (h *Handler) SetInteractionResolver(resolver InteractionResolver) {
+	h.interactionResolver = resolver
 }
 
 // SetReady controls whether the handler may receive traffic that depends on
@@ -49,6 +71,17 @@ func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logg
 		panic("channel integration logger is required")
 	}
 	return &Handler{verifyToken: verifyToken, appSecret: appSecret, sender: sender, logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
+}
+
+func NewMultiHandler(verifyToken, appSecret string, channels []Channel, logger Logger) *Handler {
+	handler := NewHandler(verifyToken, appSecret, nil, logger)
+	handler.channels = make(map[string]Channel, len(channels))
+	for _, channel := range channels {
+		if channel.PhoneNumberID != "" {
+			handler.channels[channel.PhoneNumberID] = channel
+		}
+	}
+	return handler
 }
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /webhook", h.handleVerify)
@@ -120,6 +153,10 @@ func (h *Handler) handleEvent(w http.ResponseWriter, r *http.Request) {
 	h.logger.Infow("webhook received", "event", "webhook_received", "kind", classify(payload))
 	summary := h.replyToTextMessages(r.Context(), payload)
 	h.logger.Infow("webhook processed", "event", "webhook_processed", "kind", classify(payload), "text_messages", summary.textMessages, "location_messages", summary.locationMessages, "other_messages", summary.otherMessages, "duplicate_messages", summary.duplicateMessages, "reply_attempts", summary.replyAttempts, "replies_sent", summary.repliesSent, "replies_failed", summary.repliesFailed, "replies_skipped", summary.repliesSkipped)
+	if summary.repliesFailed > 0 {
+		http.Error(w, "temporary webhook processing failure", http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -152,14 +189,19 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 	var summary replySummary
 	for _, entry := range payload.Entry {
 		for _, change := range entry.Changes {
+			channel, channelKnown := h.channelFor(change.Value)
 			for _, message := range change.Value.Messages {
-				isText := message.Type == "text" && message.Text != nil
-				isLocation := message.Type == "location" && message.Location != nil
-				if !isText && !isLocation || message.From == "" {
+				if !channelKnown {
+					summary.otherMessages++
+					h.logger.Warnw("webhook message skipped", "event", "webhook_message_skipped", "reason", "unknown_channel")
+					continue
+				}
+				kind, text, actionID, latitude, longitude, supported := messageInput(message)
+				if !supported || message.From == "" {
 					summary.otherMessages++
 					continue
 				}
-				if isText {
+				if kind == "text" {
 					summary.textMessages++
 				} else {
 					summary.locationMessages++
@@ -170,10 +212,38 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 					continue
 				}
 				reserved := message.ID != ""
-				// Keep the WhatsApp interaction acknowledgement-only until the
-				// end-to-end onboarding workflow is ready. In particular, do not
-				// resolve a discovery session that cannot be used from this reply.
-				if h.sender == nil {
+				resolver := channel.InteractionResolver
+				if resolver == nil {
+					resolver = h.interactionResolver
+				}
+				sender := channel.Sender
+				if sender == nil {
+					sender = h.sender
+				}
+				if resolver != nil {
+					summary.replyAttempts++
+					phone := normalizePhone(message.From)
+					result, err := resolver.Interact(ctx, message.From, phone, identityclient.InteractionInput{EventID: message.ID, Kind: kind, Text: text, ActionID: actionID, Latitude: latitude, Longitude: longitude})
+					if err == nil {
+						sent, sendErr := h.sendActions(ctx, message.From, result.Actions, sender)
+						if sendErr == nil {
+							summary.repliesSent += sent
+						} else {
+							if reserved {
+								h.deduplicator.release(message.ID)
+							}
+							summary.repliesFailed++
+						}
+					} else {
+						if reserved {
+							h.deduplicator.release(message.ID)
+						}
+						summary.repliesFailed++
+						h.logger.Errorw("channel interaction failed", "event", "channel_interaction_failed", "error_kind", "identity_unavailable")
+					}
+					continue
+				}
+				if sender == nil {
 					if reserved {
 						h.deduplicator.release(message.ID)
 					}
@@ -182,7 +252,7 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 				}
 				summary.replyAttempts++
 				reply := "Thanks for your message."
-				response, err := h.sender.SendText(ctx, message.From, reply)
+				response, err := sender.SendText(ctx, message.From, reply)
 				if err != nil {
 					if reserved {
 						h.deduplicator.release(message.ID)
@@ -205,6 +275,82 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 		h.logger.Warnw("webhook reply skipped", "event", "webhook_reply_skipped", "reason", "sender_unavailable", "replies_skipped", summary.repliesSkipped)
 	}
 	return summary
+}
+
+func (h *Handler) sendActions(ctx context.Context, to string, actions []identityclient.Action, sender MessageSender) (int, error) {
+	rich, _ := sender.(RichMessageSender)
+	sent := 0
+	for _, action := range actions {
+		var err error
+		switch action.Kind {
+		case "text":
+			_, err = sender.SendText(ctx, to, action.Text)
+		case "location_request":
+			if rich == nil {
+				return sent, fmt.Errorf("rich WhatsApp sender is unavailable")
+			}
+			_, err = rich.SendLocationRequest(ctx, to, action.Text)
+		case "reply_buttons":
+			if rich == nil {
+				return sent, fmt.Errorf("rich WhatsApp sender is unavailable")
+			}
+			buttons := make([]meta.InteractiveReply, len(action.Buttons))
+			for i, button := range action.Buttons {
+				buttons[i] = meta.InteractiveReply{ID: button.ID, Title: button.Title}
+			}
+			_, err = rich.SendReplyButtons(ctx, to, action.Text, buttons)
+		case "list":
+			if rich == nil {
+				return sent, fmt.Errorf("rich WhatsApp sender is unavailable")
+			}
+			rows := make([]meta.InteractiveRow, len(action.Rows))
+			for i, row := range action.Rows {
+				rows[i] = meta.InteractiveRow{ID: row.ID, Title: row.Title, Description: row.Description}
+			}
+			_, err = rich.SendList(ctx, to, action.Text, rows)
+		default:
+			continue
+		}
+		if err != nil {
+			return sent, err
+		}
+		sent++
+	}
+	return sent, nil
+}
+
+func (h *Handler) channelFor(value meta.Value) (Channel, bool) {
+	if len(h.channels) == 0 {
+		return Channel{Sender: h.sender, InteractionResolver: h.interactionResolver}, true
+	}
+	channel, ok := h.channels[value.Metadata.PhoneNumberID]
+	return channel, ok
+}
+
+func messageInput(message meta.Message) (kind, text, actionID string, latitude, longitude *float64, supported bool) {
+	switch {
+	case message.Type == "text" && message.Text != nil:
+		return "text", message.Text.Body, "", nil, nil, true
+	case message.Type == "location" && message.Location != nil:
+		return "location", "", "", &message.Location.Latitude, &message.Location.Longitude, true
+	case message.Type == "interactive" && message.Interactive != nil && message.Interactive.ButtonReply != nil:
+		return "reply", message.Interactive.ButtonReply.Title, message.Interactive.ButtonReply.ID, nil, nil, true
+	case message.Type == "interactive" && message.Interactive != nil && message.Interactive.ListReply != nil:
+		return "list_selection", message.Interactive.ListReply.Title, message.Interactive.ListReply.ID, nil, nil, true
+	case message.Type == "button" && message.Button != nil:
+		return "reply", message.Button.Text, firstNonEmpty(message.Button.Payload, message.Button.ID), nil, nil, true
+	default:
+		return "", "", "", nil, nil, false
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func normalizePhone(sender string) string {

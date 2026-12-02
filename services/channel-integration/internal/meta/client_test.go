@@ -51,6 +51,55 @@ func TestSendOTPTemplateUsesAuthenticationTemplatePayload(t *testing.T) {
 	}
 }
 
+func TestSendOnboardingTemplateUsesQuickReplyPayload(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload SendTemplateRequest
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Template.Name != "zonity_onboarding" || payload.Template.Language.Code != "en_US" || len(payload.Template.Components) != 1 {
+			t.Fatalf("unexpected onboarding template: %#v", payload.Template)
+		}
+		button := payload.Template.Components[0]
+		if button.Type != "button" || button.SubType != "quick_reply" || button.Index != "0" || len(button.Parameters) != 1 || button.Parameters[0].Type != "payload" || button.Parameters[0].Payload != "start_location_onboarding" {
+			t.Fatalf("unexpected onboarding button: %#v", button)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.onboarding"}]}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("secret", "123", "v21.0")
+	client.baseURL = server.URL
+	if _, err := client.SendOnboardingTemplate(context.Background(), "+919876543210", "zonity_onboarding", "en_US"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSendLocationRequestUsesNativeLocationRequestPayload(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload SendInteractiveRequest
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Type != "interactive" || payload.Interactive.Type != "location_request_message" || payload.Interactive.Body.Type != "text" || payload.Interactive.Body.Text != "Tap Send location." {
+			t.Fatalf("unexpected location request: %#v", payload)
+		}
+		if payload.Interactive.Action.Name != "send_location" {
+			t.Fatalf("unexpected location action: %#v", payload.Interactive.Action)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.location"}]}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("secret", "123", "v21.0")
+	client.baseURL = server.URL
+	if _, err := client.SendLocationRequest(context.Background(), "+919876543210", "Tap Send location."); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSendOTPTemplatePreservesProviderRejectionDetails(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -117,6 +166,30 @@ func TestSendTextNormalizesE164Recipient(t *testing.T) {
 	client := NewClient("secret", "123", "v21.0")
 	client.baseURL = server.URL
 	if _, err := client.SendText(context.Background(), "+919876543210", "hello"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSendListIncludesRequiredSelectionButton(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload SendInteractiveRequest
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Type != "interactive" || payload.Interactive.Type != "list" || payload.Interactive.Action.Button != "Choose a zonity" {
+			t.Fatalf("unexpected list action: %#v", payload.Interactive.Action)
+		}
+		if len(payload.Interactive.Action.Sections) != 1 || len(payload.Interactive.Action.Sections[0].Rows) != 1 {
+			t.Fatalf("unexpected list rows: %#v", payload.Interactive.Action.Sections)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.list"}]}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("secret", "123", "v21.0")
+	client.baseURL = server.URL
+	if _, err := client.SendList(context.Background(), "+919876543210", "Choose a zonity.", []InteractiveRow{{ID: "zone-1", Title: "Local zonity"}}); err != nil {
 		t.Fatal(err)
 	}
 }

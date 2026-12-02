@@ -43,6 +43,18 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.resolveChannelPrincipal(w, r)
 		return
 	}
+	if r.URL.Path == "/internal/v1/channel/registrations" {
+		h.channelRegistration(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/channel/interactions" {
+		h.channelInteraction(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/channel/outreach/onboarding" {
+		h.channelOutreach(w, r)
+		return
+	}
 	if r.URL.Path == "/api/app/v1/onboarding/nearby" {
 		h.nearbyZones(w, r)
 		return
@@ -68,6 +80,50 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.proxyAuth(w, r)
+}
+
+func (h HTTPHandler) channelRegistration(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
+		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		return
+	}
+	if h.Service == nil {
+		authError(w, http.StatusServiceUnavailable, "Channel registration is unavailable.")
+		return
+	}
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		return
+	}
+	var input ChannelRegistrationRequest
+	if !readAuthJSON(w, r, &input) {
+		return
+	}
+	normalized, err := normalizeChannelRegistration(input)
+	if errors.Is(err, ErrInvalidChannelRegistration) {
+		authError(w, http.StatusBadRequest, "The channel registration is invalid.")
+		return
+	}
+	if err := h.Service.EnsureChannelRegistration(r.Context(), normalized); errors.Is(err, ErrChannelRegistrationConflict) {
+		authError(w, http.StatusConflict, "The channel is already registered to another tenant or audience.")
+		return
+	} else if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Channel registration is unavailable.")
+		return
+	}
+	writeAuthJSON(w, http.StatusOK, struct {
+		TenantID     string `json:"tenant_id"`
+		ChannelID    string `json:"channel_id"`
+		Audience     string `json:"audience"`
+		AutoRegister bool   `json:"auto_register"`
+		Enabled      bool   `json:"enabled"`
+	}{normalized.TenantID, normalized.ChannelID, normalized.Audience, normalized.AutoRegister, normalized.Enabled})
 }
 
 func isAuthProxyPath(path string) bool {
@@ -159,6 +215,88 @@ func (h HTTPHandler) resolveChannelPrincipal(w http.ResponseWriter, r *http.Requ
 		Principal    Principal `json:"principal"`
 		DiscoveryURL string    `json:"discovery_url,omitempty"`
 	}{SessionToken: token, Principal: principal, DiscoveryURL: discoveryURL})
+}
+
+func (h HTTPHandler) channelInteraction(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
+		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		return
+	}
+	if h.Service == nil {
+		authError(w, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
+		return
+	}
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		return
+	}
+	var input ChannelInteractionRequest
+	if !readAuthJSON(w, r, &input) {
+		return
+	}
+	result, err := h.Service.HandleChannelInteraction(r.Context(), input)
+	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectNotLinked) || errors.Is(err, ErrSubjectBlocked) {
+		authError(w, http.StatusForbidden, "The channel subject is not eligible.")
+		return
+	}
+	if errors.Is(err, ErrInvalidLocation) {
+		authError(w, http.StatusBadRequest, "Send a valid location.")
+		return
+	}
+	if errors.Is(err, ErrInvalidChannelInteraction) {
+		authError(w, http.StatusBadRequest, "Send a supported channel interaction.")
+		return
+	}
+	if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
+		return
+	}
+	writeAuthJSON(w, http.StatusOK, result)
+}
+
+func (h HTTPHandler) channelOutreach(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
+		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		return
+	}
+	if h.Service == nil {
+		authError(w, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
+		return
+	}
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		return
+	}
+	var input ChannelOutreachRequest
+	if !readAuthJSON(w, r, &input) {
+		return
+	}
+	result, err := h.Service.PrepareChannelOnboarding(r.Context(), input)
+	if errors.Is(err, ErrChannelOutreachOptInRequired) || errors.Is(err, ErrInvalidPhone) {
+		authError(w, http.StatusBadRequest, "A valid outreach opt-in and phone number are required.")
+		return
+	}
+	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectBlocked) {
+		authError(w, http.StatusForbidden, "The channel subject is not eligible.")
+		return
+	}
+	if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
+		return
+	}
+	writeAuthJSON(w, http.StatusOK, result)
 }
 
 func (h HTTPHandler) onboardingRequest(w http.ResponseWriter, r *http.Request) bool {

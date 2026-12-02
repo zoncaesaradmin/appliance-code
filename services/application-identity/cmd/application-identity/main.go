@@ -56,7 +56,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx 
 CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_tenant_status_idx ON identity_zone_creation_requests (tenant_id, status);
 CREATE TABLE IF NOT EXISTS identity_request_attempts (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_key bytea NOT NULL CHECK (octet_length(bucket_key) = 32), created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_request_attempts_bucket_time_idx ON identity_request_attempts (bucket_key, created_at);
-CREATE INDEX IF NOT EXISTS identity_request_attempts_time_idx ON identity_request_attempts (created_at);`
+CREATE INDEX IF NOT EXISTS identity_request_attempts_time_idx ON identity_request_attempts (created_at);
+CREATE TABLE IF NOT EXISTS identity_channel_contexts (tenant_id text NOT NULL REFERENCES identity_tenants (id), channel_id text NOT NULL REFERENCES identity_channels (id), subject_id text NOT NULL REFERENCES identity_channel_subjects (id), user_id text NOT NULL REFERENCES identity_users (id), state text NOT NULL, latitude double precision, longitude double precision, candidate_zone_ids jsonb NOT NULL DEFAULT '[]'::jsonb, expires_at timestamptz NOT NULL, last_event_id text NOT NULL DEFAULT '', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY (tenant_id, channel_id, subject_id));
+CREATE INDEX IF NOT EXISTS identity_channel_contexts_expiry_idx ON identity_channel_contexts (expires_at);
+CREATE TABLE IF NOT EXISTS identity_channel_interactions (channel_id text NOT NULL REFERENCES identity_channels (id), event_id text NOT NULL, response jsonb NOT NULL, created_at timestamptz NOT NULL, PRIMARY KEY (channel_id, event_id));`
 
 type config struct {
 	environment, address, databaseURL, origin, authServiceURL, geoServiceURL string
