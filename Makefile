@@ -248,6 +248,13 @@ verify:
 		exit 1; \
 	fi; \
 	echo "verify stage: OCI source normalization passed"; \
+	echo "verify stage: control-plane UI build context"; \
+	if ! bash ./scripts/test-controlplane-ui-build-context.sh >"$(VERIFY_LOG_DIR)/verify-controlplane-ui-build-context.log" 2>&1; then \
+		echo "verify: control-plane UI build context failed"; \
+		echo "verify: inspect $(VERIFY_LOG_DIR)/verify-controlplane-ui-build-context.log"; \
+		exit 1; \
+	fi; \
+	echo "verify stage: control-plane UI build context passed"; \
 	echo "verify stage: open-webui multi-arch packaging contract"; \
 	if ! bash ./scripts/test-export-open-webui-multiarch.sh >"$(VERIFY_LOG_DIR)/verify-open-webui-multiarch.log" 2>&1; then \
 		echo "verify: open-webui multi-arch packaging contract failed"; \
