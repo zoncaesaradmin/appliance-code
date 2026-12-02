@@ -241,6 +241,13 @@ verify:
 		exit 1; \
 	fi; \
 	echo "verify stage: dev-run storage mounts passed"; \
+	echo "verify stage: OCI source normalization"; \
+	if ! bash ./scripts/test-oci-source-normalization.sh >"$(VERIFY_LOG_DIR)/verify-oci-source-normalization.log" 2>&1; then \
+		echo "verify: OCI source normalization failed"; \
+		echo "verify: inspect $(VERIFY_LOG_DIR)/verify-oci-source-normalization.log"; \
+		exit 1; \
+	fi; \
+	echo "verify stage: OCI source normalization passed"; \
 	echo "verify stage: open-webui multi-arch packaging contract"; \
 	if ! bash ./scripts/test-export-open-webui-multiarch.sh >"$(VERIFY_LOG_DIR)/verify-open-webui-multiarch.log" 2>&1; then \
 		echo "verify: open-webui multi-arch packaging contract failed"; \

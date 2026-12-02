@@ -23,6 +23,28 @@ oci_ref_is_dev_registry() {
   [[ "${bare}" == "${host}/"* || "${bare}" == "${host}:"* ]]
 }
 
+# Skopeo accepts a digest-pinned Docker reference, but some supported Skopeo
+# versions reject a reference that combines a tag and a digest. Keep the
+# operator-visible pin unchanged while normalizing only the source passed to
+# the transport layer: image:tag@sha256:digest becomes image@sha256:digest.
+oci_normalize_source_ref() {
+  local reference="$1"
+  local repository
+  local digest
+  local last_component
+  if [[ "${reference}" == *@sha256:* ]]; then
+    repository="${reference%%@*}"
+    digest="${reference##*@}"
+    last_component="${repository##*/}"
+    if [[ "${last_component}" == *:* ]]; then
+      repository="${repository%:*}"
+    fi
+    printf '%s@%s' "${repository}" "${digest}"
+  else
+    printf '%s' "${reference}"
+  fi
+}
+
 # skopeo copy docker://BARE -> containers-storage:DEST for a target architecture.
 # Architecture is required (3rd arg or TARGET_ARCH) — no amd64 default.
 # LAN Artifact Server pulls get --src-tls-verify=false / --src-creds as needed.
@@ -30,6 +52,8 @@ oci_skopeo_prefetch_docker() {
   local bare="$1"
   local dest_storage_ref="$2"
   local architecture="${3-}"
+  local source_ref
+  source_ref="$(oci_normalize_source_ref "${bare}")"
   if [[ -z "${architecture}" ]]; then
     architecture="${TARGET_ARCH-}"
   fi
@@ -55,7 +79,7 @@ oci_skopeo_prefetch_docker() {
     fi
   fi
 
-  if ! skopeo "${args[@]}" "docker://${bare}" "containers-storage:${dest_storage_ref}"; then
+  if ! skopeo "${args[@]}" "docker://${source_ref}" "containers-storage:${dest_storage_ref}"; then
     echo "oci-pull: failed to prefetch docker://${bare} (arch=${architecture})" >&2
     if oci_ref_is_dev_registry "${bare}"; then
       echo "oci-pull: OFFLINE_BUILD expects this LAN build-cache tag to already exist" >&2
