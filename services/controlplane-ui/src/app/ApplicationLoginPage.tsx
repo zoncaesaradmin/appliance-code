@@ -77,13 +77,14 @@ export function ApplicationLoginPage(props: { onAuthenticated: () => void }): Re
               <div className="application-login__controls application-login__controls--phone" style={{ "--national-length": phoneCountry.maxDigits, "--dial-length": phoneCountry.dialCode.length } as React.CSSProperties}>
                 <div className="application-login__phone-input">
                   <label className="application-login__country" htmlFor="application-country">
+                    <span className="application-login__country-flag" aria-hidden="true">{phoneCountry.flag}</span>
                     <select id="application-country" aria-label={`Country code (${phoneCountry.name})`} title={phoneCountry.name} value={phoneCountry.code} onChange={(event) => {
                       const nextCountry = PHONE_COUNTRIES.find(({ code: countryCode }) => countryCode === event.target.value) ?? DEFAULT_PHONE_COUNTRY;
                       setPhoneCountryCode(nextCountry.code);
                       setPhoneNumber((current) => nationalDigits(current, nextCountry.maxDigits));
                       setError("");
                     }}>
-                      {PHONE_COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.flag} {country.dialCode}</option>)}
+                      {PHONE_COUNTRIES.map((country) => <option key={country.code} value={country.code}>{country.dialCode}</option>)}
                     </select>
                   </label>
                   <input id="application-phone" className="text-input" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={phoneCountry.example} value={phoneDigits} onChange={(event) => {
