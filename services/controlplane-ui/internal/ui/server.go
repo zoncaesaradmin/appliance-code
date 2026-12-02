@@ -29,6 +29,7 @@ type Server struct {
 	cp           controlPlane
 	logger       uilogging.Logger
 	indexPath    string
+	appIndexPath string
 	geoIndexPath string
 	assetsRoot   string
 	assets       http.Handler
@@ -50,6 +51,7 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 		cp:           cp,
 		logger:       logger,
 		indexPath:    filepath.Join(staticDir, "index.html"),
+		appIndexPath: filepath.Join(staticDir, "app.html"),
 		geoIndexPath: filepath.Join(staticDir, "geo.html"),
 		assetsRoot:   staticDir,
 		assets:       http.FileServer(http.Dir(staticDir)),
@@ -119,11 +121,29 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 		s.serveGeoIndex(w, r)
 		return
 	}
+	if isApplicationDocument(path) {
+		s.serveAppIndex(w, r)
+		return
+	}
 	if path != "" && hasFileExtension(path) {
 		s.serveStatic(w, r)
 		return
 	}
 	s.serveIndex(w, r)
+}
+
+func isApplicationDocument(path string) bool {
+	return path == "" || path == "app" || strings.HasPrefix(path, "app/")
+}
+
+func (s *Server) serveAppIndex(w http.ResponseWriter, r *http.Request) {
+	if _, err := os.Stat(s.appIndexPath); err != nil {
+		s.logger.WithContext(r.Context()).Warnw("Application UI static bundle missing", "indexPath", s.appIndexPath, "error", err)
+		http.Error(w, "application UI bundle is not available", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, s.appIndexPath)
 }
 
 func (s *Server) serveGeoIndex(w http.ResponseWriter, r *http.Request) {

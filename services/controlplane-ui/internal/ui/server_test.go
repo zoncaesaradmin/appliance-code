@@ -42,6 +42,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 
 	root := t.TempDir()
 	mustWriteFile(t, filepath.Join(root, "index.html"), "<!doctype html><html><body>controlplane-ui</body></html>")
+	mustWriteFile(t, filepath.Join(root, "app.html"), "<!doctype html><html><body>zonited-app</body></html>")
 	mustWriteFile(t, filepath.Join(root, "geo.html"), "<!doctype html><html><body>geo-zone-ui</body></html>")
 	mustWriteFile(t, filepath.Join(root, "assets", "app.js"), "console.log('ok');")
 
@@ -54,15 +55,31 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("root serves index", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("got status %d, want 200", rec.Code)
+	t.Run("application paths serve the application document", func(t *testing.T) {
+		for _, path := range []string{"/", "/app", "/app/login", "/app/discover"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s got status %d, want 200", path, rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), "zonited-app") {
+				t.Fatalf("%s expected application document, got %q", path, rec.Body.String())
+			}
 		}
-		if !strings.Contains(rec.Body.String(), "controlplane-ui") {
-			t.Fatalf("expected index body, got %q", rec.Body.String())
+	})
+
+	t.Run("console paths serve index", func(t *testing.T) {
+		for _, path := range []string{"/console/login", "/home"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s got status %d, want 200", path, rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), "controlplane-ui") {
+				t.Fatalf("%s expected index body, got %q", path, rec.Body.String())
+			}
 		}
 	})
 

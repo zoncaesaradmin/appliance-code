@@ -39,6 +39,9 @@ function geoEntryPlugin() {
         if (req.method === "GET" && ["/geo", "/geo/login", "/geo/zones"].includes(path)) {
           req.url = `/geo.html${query ? `?${query}` : ""}`;
         }
+        if (req.method === "GET" && (path === "/" || path === "/app" || path.startsWith("/app/"))) {
+          req.url = `/app.html${query ? `?${query}` : ""}`;
+        }
         next();
       });
     }
@@ -129,6 +132,7 @@ export function createViteConfig(mode) {
       rollupOptions: {
         input: {
           appliance: resolve(process.cwd(), "index.html"),
+          app: resolve(process.cwd(), "app.html"),
           geo: resolve(process.cwd(), "geo.html")
         }
       }
