@@ -167,6 +167,9 @@
   an inside-zonity label instead of a center-distance value.
 - 2026-12-02: Reduced the unaffiliated landing prompt heading so the join call
   to action stays compact and balanced on desktop and mobile.
+- 2026-12-02: Rebalanced the mobile login vertically: the artwork keeps its
+  width-driven height, the authentication form centers in the remaining
+  viewport, and the version/copyright footer stays at the bottom.
 - 2026-11-30: Added computed center latitude/longitude and square-foot area to
   the registry list while keeping the geospatial API's square-metre storage.
 - 2026-11-27: Switched desktop login to a true art|panel split so the service

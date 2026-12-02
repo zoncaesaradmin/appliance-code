@@ -1992,18 +1992,38 @@ body:has(.video-player) {
   position: relative;
 }
 
+.application-login__country::after {
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid var(--app-muted);
+  border-bottom: 1.5px solid var(--app-muted);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-65%) rotate(45deg);
+}
+
 .application-login__country select {
   width: 100%;
   min-height: 3.1rem;
   box-sizing: border-box;
   border: 1px solid var(--app-border);
   border-radius: 0.8rem;
-  padding: 0 1.65rem 0 0.55rem;
+  padding: 0 2.4rem 0 0.55rem;
   color: var(--app-ink);
   background: rgba(255, 255, 255, 0.72);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+.application-login__country select::-ms-expand {
+  display: none;
 }
 
 .application-login__country select:focus,
@@ -3151,9 +3171,11 @@ body:has(.video-player) {
 
   .application-login {
     grid-template-columns: 1fr;
-    /* Natural 16:9 art height from width, then the form — full image, no crop. */
-    grid-template-rows: auto auto;
-    align-content: start;
+    /* Natural 16:9 art height from width, then a panel that owns the rest
+       of the viewport so the form can breathe and the footer can sit at the
+       bottom. */
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
     gap: 0;
     min-height: 100svh;
     overflow: visible;
@@ -3186,6 +3208,7 @@ body:has(.video-player) {
     grid-column: 1;
     grid-row: 2;
     min-height: 0;
+    height: 100%;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -3193,6 +3216,10 @@ body:has(.video-player) {
   }
 
   .application-login__form-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
     width: min(28rem, 100%);
     margin: 0 auto;
   }
@@ -3218,7 +3245,9 @@ body:has(.video-player) {
   }
 
   .application-login__footer {
+    flex: 0 0 auto;
     margin-top: 1.15rem;
+    padding-bottom: env(safe-area-inset-bottom);
     gap: 0.25rem;
   }
 }
@@ -3291,7 +3320,7 @@ body:has(.video-player) {
   }
 
   .application-login__panel {
-    padding: 1rem 1.2rem 1.15rem;
+    padding: 1rem 1.2rem calc(1.15rem + env(safe-area-inset-bottom));
   }
 
   .application-login__brand {
@@ -3309,6 +3338,7 @@ body:has(.video-player) {
 
   .application-login__footer {
     margin-top: 1rem;
+    padding-bottom: 0;
   }
 
   .application-login__phone-input {
