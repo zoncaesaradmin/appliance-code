@@ -1,4 +1,4 @@
-CREATE TABLE ordering_merchants (
+CREATE TABLE ordering_providers (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
@@ -8,7 +8,7 @@ CREATE TABLE ordering_merchants (
 
 CREATE TABLE ordering_offerings (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
-    merchant_id text NOT NULL REFERENCES ordering_merchants(id),
+    provider_id text NOT NULL REFERENCES ordering_providers(id),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
     price_minor bigint NOT NULL CHECK (price_minor >= 0),
@@ -17,13 +17,13 @@ CREATE TABLE ordering_offerings (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE ordering_merchant_memberships (
-    merchant_id text NOT NULL REFERENCES ordering_merchants(id) ON DELETE CASCADE,
+CREATE TABLE ordering_provider_memberships (
+    provider_id text NOT NULL REFERENCES ordering_providers(id) ON DELETE CASCADE,
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
     role text NOT NULL CHECK (role IN ('manager','operator')),
     active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (merchant_id, user_id)
+    PRIMARY KEY (provider_id, user_id)
 );
 
 CREATE TABLE ordering_offering_zones (
@@ -35,7 +35,7 @@ CREATE TABLE ordering_offering_zones (
 CREATE TABLE ordering_orders (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
-    merchant_id text NOT NULL REFERENCES ordering_merchants(id),
+    provider_id text NOT NULL REFERENCES ordering_providers(id),
     geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
     channel_id text NOT NULL CHECK (channel_id ~ '^[A-Za-z0-9._:-]{2,128}$'),
     conversation_id text CHECK (conversation_id IS NULL OR conversation_id ~ '^[A-Za-z0-9._:-]{2,256}$'),
@@ -73,7 +73,7 @@ CREATE INDEX ordering_orders_user_idx
     ON ordering_orders (user_id, created_at DESC);
 
 GRANT USAGE ON SCHEMA public TO ordering_runtime;
-GRANT SELECT, INSERT, UPDATE ON ordering_merchants, ordering_merchant_memberships, ordering_offerings,
+GRANT SELECT, INSERT, UPDATE ON ordering_providers, ordering_provider_memberships, ordering_offerings,
     ordering_offering_zones, ordering_orders, ordering_order_lines,
     ordering_idempotency_keys TO ordering_runtime;
 

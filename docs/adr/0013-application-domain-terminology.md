@@ -103,9 +103,10 @@ enrollments. This ADR does not add that service or any provider workflow.
 - Business-domain code and channel audiences use `provider`, never `vendor`.
 - Technical uses of “vendor” remain unchanged when they mean dependencies,
   hardware manufacturers, or signed metadata publishers.
-- Existing wire paths and database compatibility names are not renamed in this
-  terminology-only step. A future breaking schema/API migration must be
-  explicit and preserve the Geo microzone identity.
+- Pre-release Ordering contracts use `provider` and `offering` terminology
+  directly; no `merchant` compatibility names are retained. Future breaking
+  schema/API migrations must remain explicit and preserve the Geo microzone
+  identity.
 - GeoData's zone record owns `tenant_id` and `zone_type` alongside the physical
   boundary and derived center. These are not capability or provider data.
   Identity's `identity_zones` row is an onboarding-policy reference and must
