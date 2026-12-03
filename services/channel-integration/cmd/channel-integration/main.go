@@ -93,8 +93,8 @@ func main() {
 			channelID := c.Channels[index].ChannelID
 			err := policy.Wait(ctx, func(attemptCtx context.Context) error {
 				return resolver.EnsureChannel(attemptCtx, identityclient.CustomerAudience, true, true)
-			}, func(_ error, retryIn time.Duration) {
-				logger.Warnw("application identity channel registration unavailable", "event", "channel_registration_retry", "channel_id", channelID, "retry_in", retryIn.String(), "error_kind", "identity_unavailable")
+			}, func(err error, retryIn time.Duration) {
+				logger.Warnw("application identity channel registration unavailable", "event", "channel_registration_retry", "channel_id", channelID, "retry_in", retryIn.String(), "error_kind", "identity_unavailable", "error", err.Error())
 			})
 			if err != nil {
 				logger.Error("cannot register application identity channel")
