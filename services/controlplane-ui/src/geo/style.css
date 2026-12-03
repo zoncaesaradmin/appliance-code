@@ -41,8 +41,8 @@
 
 /* End of Geo UI styles. */
 
-/* Zone classification is an explicit staff decision; tenant context is
-   displayed as a resolved, read-only operator value. */
+/* Zone classification is an explicit staff decision. Tenant binding remains
+   implicit and is enforced by the authenticated server-side context. */
 .zone-context {
   margin: 16px 0;
   padding: 12px 12px 1px;
