@@ -3,36 +3,39 @@ package storage
 import "context"
 import "time"
 
-// UserState is the lifecycle state of a local user account.
-type UserState string
+const DefaultTenantID = "default-tenant"
+
+// OperatorState is the lifecycle state of a local operator account.
+type OperatorState string
 
 const (
-	UserStateActive   UserState = "active"
-	UserStateDisabled UserState = "disabled"
+	OperatorStateActive   OperatorState = "active"
+	OperatorStateDisabled OperatorState = "disabled"
 )
 
-// User is a local appliance account. Usernames are immutable once created;
+// Operator is a local appliance operator account. Usernames are immutable once created;
 // DisplayName is the only mutable presentation attribute.
-type User struct {
+type Operator struct {
 	ID                string
 	Username          string
 	DisplayName       string
-	State             UserState
+	TenantID          string
+	State             OperatorState
 	CredentialVersion int
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
 
-// PasswordCredential is the Argon2id-hashed local password for a user,
-// stored separately from the user profile so a future external identity
+// PasswordCredential is the Argon2id-hashed local password for an operator,
+// stored separately from the operator profile so a future external identity
 // provider can be linked without touching this table.
 type PasswordCredential struct {
-	UserID    string
-	Algorithm string
-	Params    string // JSON-encoded algorithm parameters recorded with the hash
-	Salt      []byte
-	Hash      []byte
-	UpdatedAt time.Time
+	OperatorID string
+	Algorithm  string
+	Params     string // JSON-encoded algorithm parameters recorded with the hash
+	Salt       []byte
+	Hash       []byte
+	UpdatedAt  time.Time
 }
 
 // PasswordResetCredential is a single-use, time-limited, administrator-issued
@@ -40,28 +43,28 @@ type PasswordCredential struct {
 // non-secret value used to find the row before a constant-time digest
 // comparison.
 type PasswordResetCredential struct {
-	ID        string
-	UserID    string
-	LookupID  string
-	Digest    []byte
-	CreatedAt time.Time
-	ExpiresAt time.Time
-	UsedAt    *time.Time
+	ID         string
+	OperatorID string
+	LookupID   string
+	Digest     []byte
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	UsedAt     *time.Time
 }
 
-// UserStore persists User and credential records.
-type UserStore interface {
-	Create(ctx context.Context, u User) error
-	Get(ctx context.Context, id string) (User, error)
-	GetByUsername(ctx context.Context, username string) (User, error)
-	List(ctx context.Context) ([]User, error)
+// OperatorStore persists operator-account and credential records.
+type OperatorStore interface {
+	Create(ctx context.Context, operator Operator) error
+	Get(ctx context.Context, id string) (Operator, error)
+	GetByUsername(ctx context.Context, username string) (Operator, error)
+	List(ctx context.Context) ([]Operator, error)
 	UpdateDisplayName(ctx context.Context, id, displayName string) error
-	SetState(ctx context.Context, id string, state UserState) error
+	SetState(ctx context.Context, id string, state OperatorState) error
 	BumpCredentialVersion(ctx context.Context, id string) error
-	CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error)
+	CountEnabledAdministrators(ctx context.Context, tenantID, adminRoleID string) (int, error)
 
 	SetPassword(ctx context.Context, cred PasswordCredential) error
-	GetPasswordCredential(ctx context.Context, userID string) (PasswordCredential, error)
+	GetPasswordCredential(ctx context.Context, operatorID string) (PasswordCredential, error)
 
 	CreatePasswordReset(ctx context.Context, cred PasswordResetCredential) error
 	GetPasswordResetByLookupID(ctx context.Context, lookupID string) (PasswordResetCredential, error)
@@ -85,7 +88,7 @@ type Role struct {
 }
 
 // RoleStore persists the permission catalog, roles, role-permission
-// assignments, and user-role assignments.
+// assignments, and operator-role assignments.
 type RoleStore interface {
 	UpsertPermission(ctx context.Context, p Permission) error
 	ListPermissions(ctx context.Context) ([]Permission, error)
@@ -99,17 +102,17 @@ type RoleStore interface {
 	SetRolePermissions(ctx context.Context, roleID string, permissionNames []string) error
 	ListRolePermissions(ctx context.Context, roleID string) ([]string, error)
 
-	AssignUserRole(ctx context.Context, userID, roleID string) error
-	RemoveUserRole(ctx context.Context, userID, roleID string) error
-	SetUserRoles(ctx context.Context, userID string, roleIDs []string) error
-	ListUserRoles(ctx context.Context, userID string) ([]Role, error)
-	ListUsersWithRole(ctx context.Context, roleID string) ([]string, error)
+	AssignOperatorRole(ctx context.Context, operatorID, roleID string) error
+	RemoveOperatorRole(ctx context.Context, operatorID, roleID string) error
+	SetOperatorRoles(ctx context.Context, operatorID string, roleIDs []string) error
+	ListOperatorRoles(ctx context.Context, operatorID string) ([]Role, error)
+	ListOperatorsWithRole(ctx context.Context, roleID string) ([]string, error)
 }
 
 // APIToken is a long-lived, revocable, hashed-at-rest automation credential.
 type APIToken struct {
 	ID         string
-	UserID     string
+	OperatorID string
 	Name       string
 	LookupID   string
 	Digest     []byte
@@ -125,9 +128,9 @@ type TokenStore interface {
 	Create(ctx context.Context, t APIToken) error
 	GetByLookupID(ctx context.Context, lookupID string) (APIToken, error)
 	Get(ctx context.Context, id string) (APIToken, error)
-	ListByUser(ctx context.Context, userID string) ([]APIToken, error)
+	ListByOperator(ctx context.Context, operatorID string) ([]APIToken, error)
 	Revoke(ctx context.Context, id string) error
-	RevokeAllForUser(ctx context.Context, userID string) error
+	RevokeAllForOperator(ctx context.Context, operatorID string) error
 	TouchLastUsed(ctx context.Context, id string, when time.Time) error
 }
 
@@ -135,7 +138,7 @@ type TokenStore interface {
 // credentials, bounded by an absolute lifetime regardless of activity.
 type SessionFamily struct {
 	ID                string
-	UserID            string
+	OperatorID        string
 	AuthDomain        string // authentication domain used at login (e.g. "local")
 	DisplayName       string
 	CreatedAt         time.Time
@@ -162,9 +165,9 @@ type RefreshCredential struct {
 type SessionStore interface {
 	CreateFamily(ctx context.Context, family SessionFamily, refresh RefreshCredential) error
 	GetFamily(ctx context.Context, id string) (SessionFamily, error)
-	ListActiveFamiliesForUser(ctx context.Context, userID string) ([]SessionFamily, error)
+	ListActiveFamiliesForOperator(ctx context.Context, operatorID string) ([]SessionFamily, error)
 	RevokeFamily(ctx context.Context, id, reason string) error
-	RevokeAllFamiliesForUser(ctx context.Context, userID, reason string) error
+	RevokeAllFamiliesForOperator(ctx context.Context, operatorID, reason string) error
 	TouchFamily(ctx context.Context, id string, lastUsedAt time.Time) error
 
 	GetRefresh(ctx context.Context, familyID string) (RefreshCredential, error)
@@ -176,14 +179,14 @@ type SessionStore interface {
 // The gateway binds the resulting bridge session to the interactive session
 // family, so API tokens can never create a browser workspace.
 type WebUILaunchGrant struct {
-	ID        string
-	LookupID  string
-	Digest    []byte
-	UserID    string
-	FamilyID  string
-	CreatedAt time.Time
-	ExpiresAt time.Time
-	UsedAt    *time.Time
+	ID         string
+	LookupID   string
+	Digest     []byte
+	OperatorID string
+	FamilyID   string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	UsedAt     *time.Time
 }
 
 type WebUILaunchGrantStore interface {
@@ -198,7 +201,7 @@ type WebUILaunchGrantStore interface {
 type WebUIBridgeSession struct {
 	ID, LookupID string
 	Digest       []byte
-	UserID       string
+	OperatorID   string
 	FamilyID     string
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
@@ -215,7 +218,7 @@ type WebUIBridgeSessionStore interface {
 type AuditActorType string
 
 const (
-	AuditActorUser      AuditActorType = "user"
+	AuditActorOperator  AuditActorType = "operator"
 	AuditActorAPIToken  AuditActorType = "api_token"
 	AuditActorSystem    AuditActorType = "system"
 	AuditActorAnonymous AuditActorType = "anonymous"
@@ -241,31 +244,31 @@ const (
 // AuditEvent is one immutable, hash-chained audit record. Details must never
 // contain passwords, raw tokens, authorization headers, or other secrets.
 type AuditEvent struct {
-	ID           string
-	Sequence     int64
-	OccurredAt   time.Time
-	ActorUserID  string
-	ActorType    AuditActorType
-	AuthMethod   string
-	CredentialID string
-	Action       string
-	TargetType   string
-	TargetID     string
-	Outcome      AuditOutcome
-	ReasonCode   string
-	RequestID    string
-	SourceAddr   string
-	Severity     AuditSeverity
-	Details      []byte // redacted JSON
+	ID              string
+	Sequence        int64
+	OccurredAt      time.Time
+	ActorOperatorID string
+	ActorType       AuditActorType
+	AuthMethod      string
+	CredentialID    string
+	Action          string
+	TargetType      string
+	TargetID        string
+	Outcome         AuditOutcome
+	ReasonCode      string
+	RequestID       string
+	SourceAddr      string
+	Severity        AuditSeverity
+	Details         []byte // redacted JSON
 }
 
 // AuditFilter narrows AuditStore.List results.
 type AuditFilter struct {
-	ActorUserID    string
-	Action         string
-	Since          time.Time
-	BeforeSequence int64 // when > 0, return events with sequence strictly less than this
-	Limit          int
+	ActorOperatorID string
+	Action          string
+	Since           time.Time
+	BeforeSequence  int64 // when > 0, return events with sequence strictly less than this
+	Limit           int
 }
 
 // AuditCheckpoint records a verified point in the audit hash chain.

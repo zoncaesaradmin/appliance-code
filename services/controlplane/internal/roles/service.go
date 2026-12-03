@@ -31,15 +31,15 @@ var ErrLastAdministrator = errors.New("roles: cannot remove the last enabled adm
 // Service implements role and role-assignment business logic above
 // storage.RoleStore.
 type Service struct {
-	db    storage.DB
-	roles storage.RoleStore
-	users storage.UserStore
-	audit *audit.Recorder
+	db        storage.DB
+	roles     storage.RoleStore
+	operators storage.OperatorStore
+	audit     *audit.Recorder
 }
 
 // NewService wires a Service from its storage dependencies.
-func NewService(db storage.DB, roles storage.RoleStore, users storage.UserStore, recorder *audit.Recorder) *Service {
-	return &Service{db: db, roles: roles, users: users, audit: recorder}
+func NewService(db storage.DB, roles storage.RoleStore, operators storage.OperatorStore, recorder *audit.Recorder) *Service {
+	return &Service{db: db, roles: roles, operators: operators, audit: recorder}
 }
 
 func (s *Service) ListPermissions(ctx context.Context) ([]storage.Permission, error) {
@@ -140,10 +140,10 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, id string) erro
 	})
 }
 
-// SetUserRoles replaces userID's complete role assignment set, refusing any
+// SetOperatorRoles replaces operatorID's complete role assignment set, refusing any
 // change that would leave the appliance without an enabled effective
 // administrator.
-func (s *Service) SetUserRoles(ctx context.Context, actor audit.Actor, userID string, roleIDs []string) error {
+func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, operatorID string, roleIDs []string) error {
 	hadAdmin := false
 	willHaveAdmin := false
 	for _, id := range roleIDs {
@@ -151,7 +151,7 @@ func (s *Service) SetUserRoles(ctx context.Context, actor audit.Actor, userID st
 			willHaveAdmin = true
 		}
 	}
-	current, err := s.roles.ListUserRoles(ctx, userID)
+	current, err := s.roles.ListOperatorRoles(ctx, operatorID)
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,11 @@ func (s *Service) SetUserRoles(ctx context.Context, actor audit.Actor, userID st
 	}
 
 	if hadAdmin && !willHaveAdmin {
-		count, err := s.users.CountEnabledAdministrators(ctx, AdministratorRoleID)
+		operator, err := s.operators.Get(ctx, operatorID)
+		if err != nil {
+			return err
+		}
+		count, err := s.operators.CountEnabledAdministrators(ctx, operator.TenantID, AdministratorRoleID)
 		if err != nil {
 			return err
 		}
@@ -172,16 +176,16 @@ func (s *Service) SetUserRoles(ctx context.Context, actor audit.Actor, userID st
 	}
 
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if err := s.roles.SetUserRoles(ctx, userID, roleIDs); err != nil {
+		if err := s.roles.SetOperatorRoles(ctx, operatorID, roleIDs); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, actor, audit.Event{
-			Action: "users.roles.update", TargetType: "user", TargetID: userID, Outcome: storage.AuditOutcomeSuccess,
+			Action: "operators.roles.update", TargetType: "operator", TargetID: operatorID, Outcome: storage.AuditOutcomeSuccess,
 			Details: map[string]any{"roleIds": roleIDs},
 		})
 	})
 }
 
-func (s *Service) ListUserRoles(ctx context.Context, userID string) ([]storage.Role, error) {
-	return s.roles.ListUserRoles(ctx, userID)
+func (s *Service) ListOperatorRoles(ctx context.Context, operatorID string) ([]storage.Role, error) {
+	return s.roles.ListOperatorRoles(ctx, operatorID)
 }

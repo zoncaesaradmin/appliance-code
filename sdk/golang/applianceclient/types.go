@@ -13,19 +13,22 @@ type LoginResult struct {
 // SessionInfo describes the authenticated principal behind a bearer
 // credential, as returned by GET /api/v1/auth/session.
 type SessionInfo struct {
-	UserID      string   `json:"userId"`
+	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
+	DisplayName string   `json:"displayName"`
+	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`
 }
 
-// User mirrors the appliance's public user representation. Password
+// Operator mirrors the appliance's public operator representation. Password
 // material is never present in any appliance API response.
-type User struct {
+type Operator struct {
 	ID          string    `json:"id"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"displayName"`
+	TenantID    string    `json:"tenantId"`
 	State       string    `json:"state"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -54,7 +57,7 @@ type PasswordResetResult struct {
 // secret is only ever present on CreateTokenResult, at creation time.
 type APIToken struct {
 	ID         string     `json:"id"`
-	UserID     string     `json:"userId"`
+	OperatorID string     `json:"operatorId"`
 	Name       string     `json:"name"`
 	Scopes     []string   `json:"scopes,omitempty"`
 	CreatedAt  time.Time  `json:"createdAt"`

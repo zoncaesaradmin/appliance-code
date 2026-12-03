@@ -38,7 +38,7 @@ CREATE TABLE maintenance_checkpoints (
     updated_at   TEXT NOT NULL
 );
 
-CREATE TABLE users (
+CREATE TABLE operator_accounts (
     id                 TEXT PRIMARY KEY,
     username           TEXT NOT NULL UNIQUE,
     display_name       TEXT NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE users (
 );
 
 CREATE TABLE password_credentials (
-    user_id    TEXT PRIMARY KEY REFERENCES users (id),
+    operator_id    TEXT PRIMARY KEY REFERENCES operator_accounts (id),
     algorithm  TEXT NOT NULL,
     params     TEXT NOT NULL,
     salt       BLOB NOT NULL,
@@ -59,7 +59,7 @@ CREATE TABLE password_credentials (
 
 CREATE TABLE password_reset_credentials (
     id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL REFERENCES users (id),
+    operator_id     TEXT NOT NULL REFERENCES operator_accounts (id),
     lookup_id   TEXT NOT NULL UNIQUE,
     digest      BLOB NOT NULL,
     created_at  TEXT NOT NULL,
@@ -67,7 +67,7 @@ CREATE TABLE password_reset_credentials (
     used_at     TEXT
 );
 
-CREATE INDEX idx_password_reset_user ON password_reset_credentials (user_id);
+CREATE INDEX idx_password_reset_operator ON password_reset_credentials (operator_id);
 
 CREATE TABLE permissions (
     name        TEXT PRIMARY KEY,
@@ -88,16 +88,16 @@ CREATE TABLE role_permissions (
     PRIMARY KEY (role_id, permission_name)
 );
 
-CREATE TABLE user_roles (
-    user_id    TEXT NOT NULL REFERENCES users (id),
+CREATE TABLE operator_roles (
+    operator_id    TEXT NOT NULL REFERENCES operator_accounts (id),
     role_id    TEXT NOT NULL REFERENCES roles (id),
     created_at TEXT NOT NULL,
-    PRIMARY KEY (user_id, role_id)
+    PRIMARY KEY (operator_id, role_id)
 );
 
 CREATE TABLE api_tokens (
     id            TEXT PRIMARY KEY,
-    user_id       TEXT NOT NULL REFERENCES users (id),
+    operator_id       TEXT NOT NULL REFERENCES operator_accounts (id),
     name          TEXT NOT NULL,
     lookup_id     TEXT NOT NULL UNIQUE,
     digest        BLOB NOT NULL,
@@ -108,11 +108,11 @@ CREATE TABLE api_tokens (
     revoked_at    TEXT
 );
 
-CREATE INDEX idx_api_tokens_user ON api_tokens (user_id);
+CREATE INDEX idx_api_tokens_operator ON api_tokens (operator_id);
 
 CREATE TABLE session_families (
     id                   TEXT PRIMARY KEY,
-    user_id              TEXT NOT NULL REFERENCES users (id),
+    operator_id              TEXT NOT NULL REFERENCES operator_accounts (id),
     auth_domain          TEXT NOT NULL DEFAULT 'local',
     display_name         TEXT NOT NULL DEFAULT '',
     created_at           TEXT NOT NULL,
@@ -122,7 +122,7 @@ CREATE TABLE session_families (
     revoked_reason       TEXT
 );
 
-CREATE INDEX idx_session_families_user ON session_families (user_id);
+CREATE INDEX idx_session_families_operator ON session_families (operator_id);
 
 CREATE TABLE focus_content (
     id            INTEGER PRIMARY KEY CHECK (id = 1),
@@ -131,7 +131,7 @@ CREATE TABLE focus_content (
     title         TEXT NOT NULL,
     message       TEXT NOT NULL DEFAULT '',
     published_at  TEXT NOT NULL,
-    published_by  TEXT NOT NULL REFERENCES users (id)
+    published_by  TEXT NOT NULL REFERENCES operator_accounts (id)
 );
 
 CREATE TABLE refresh_credentials (
@@ -155,7 +155,7 @@ CREATE TABLE audit_events (
     id             TEXT PRIMARY KEY,
     sequence       INTEGER NOT NULL,
     occurred_at    TEXT NOT NULL,
-    actor_user_id  TEXT,
+    actor_operator_id  TEXT,
     actor_type     TEXT NOT NULL,
     auth_method    TEXT,
     credential_id  TEXT,
@@ -174,7 +174,7 @@ CREATE TABLE audit_events (
 
 CREATE UNIQUE INDEX idx_audit_events_sequence ON audit_events (sequence);
 CREATE INDEX idx_audit_events_occurred ON audit_events (occurred_at);
-CREATE INDEX idx_audit_events_actor ON audit_events (actor_user_id);
+CREATE INDEX idx_audit_events_actor ON audit_events (actor_operator_id);
 
 CREATE TABLE audit_checkpoints (
     id             TEXT PRIMARY KEY,
@@ -222,7 +222,7 @@ CREATE INDEX idx_builds_status ON builds (status);
 
 CREATE TABLE workspaces (
     id                    TEXT PRIMARY KEY,
-    owner_id              TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    owner_id              TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
     name                  TEXT NOT NULL,
     work_profile          TEXT NOT NULL,
     source_repo_url       TEXT NOT NULL,
@@ -240,14 +240,14 @@ CREATE TABLE workspaces (
 CREATE INDEX idx_workspaces_owner ON workspaces(owner_id, created_at DESC);
 
 CREATE TABLE current_workspaces (
-    user_id      TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    operator_id      TEXT PRIMARY KEY REFERENCES operator_accounts(id) ON DELETE CASCADE,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     updated_at   TEXT NOT NULL
 );
 
 CREATE TABLE jobs (
     id            TEXT PRIMARY KEY,
-    owner_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    owner_id      TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
     workspace_id  TEXT REFERENCES workspaces(id) ON DELETE SET NULL,
     build_id      TEXT REFERENCES builds(id) ON DELETE SET NULL,
     type          TEXT NOT NULL,
@@ -297,7 +297,7 @@ CREATE TABLE licensing_state (
     license_document TEXT,
     license_summary_json TEXT NOT NULL DEFAULT '{}',
     accepted_at TEXT,
-    accepted_by_user_id TEXT,
+    accepted_by_operator_id TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -311,7 +311,7 @@ CREATE TABLE appliance_custom_profiles (
     capabilities_json TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    created_by_user_id TEXT
+    created_by_operator_id TEXT
 );
 
 CREATE TABLE appliance_profile_activation (
@@ -320,7 +320,7 @@ CREATE TABLE appliance_profile_activation (
     status TEXT NOT NULL,
     message TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL,
-    updated_by_user_id TEXT
+    updated_by_operator_id TEXT
 );
 
 INSERT INTO appliance_profile_activation (id, desired_profile_id, status, message, updated_at)
@@ -328,7 +328,7 @@ VALUES (1, NULL, 'active', '', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 
 CREATE TABLE notification_acknowledgements (
     notification_id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL,
+    operator_id TEXT NOT NULL,
     acknowledged_at TEXT NOT NULL
 );
 

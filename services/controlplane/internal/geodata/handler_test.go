@@ -21,17 +21,17 @@ type fakeStore struct {
 	deleted string
 }
 
-func (s *fakeStore) List(context.Context) (json.RawMessage, error) {
-	return json.RawMessage(`[{"name":"test"}]`), nil
+func (s *fakeStore) List(context.Context, string) (json.RawMessage, error) {
+	return json.RawMessage(`[{"name":"test","tenant_id":"default-tenant","zone_type":"residential"}]`), nil
 }
-func (s *fakeStore) Export(context.Context) (json.RawMessage, error) {
-	return json.RawMessage(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-id","properties":{"name":"test"},"geometry":{"type":"Polygon","coordinates":[]}}]}`), nil
+func (s *fakeStore) Export(context.Context, string) (json.RawMessage, error) {
+	return json.RawMessage(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-id","properties":{"name":"test","tenant_id":"default-tenant","zone_type":"residential"},"geometry":{"type":"Polygon","coordinates":[]}}]}`), nil
 }
-func (s *fakeStore) Save(_ context.Context, r SaveRequest) (SavedZone, error) {
+func (s *fakeStore) Save(_ context.Context, _ string, r SaveRequest) (SavedZone, error) {
 	s.saved = r
 	return SavedZone{ID: "zone-id", Name: r.Name, Latitude: 12.72, Longitude: 77.71}, nil
 }
-func (s *fakeStore) Delete(_ context.Context, id string) (bool, error) {
+func (s *fakeStore) Delete(_ context.Context, _ string, id string) (bool, error) {
 	s.deleted = id
 	return id == "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52", nil
 }
@@ -39,34 +39,34 @@ func (s *fakeStore) Ready(context.Context) error { return nil }
 
 type searchableFakeStore struct{}
 
-func (searchableFakeStore) List(context.Context) (json.RawMessage, error) {
+func (searchableFakeStore) List(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`[{"id":"a","name":"Alpha"},{"id":"b","name":"Beta"},{"id":"c","name":"Gamma"}]`), nil
 }
-func (searchableFakeStore) Export(context.Context) (json.RawMessage, error) {
+func (searchableFakeStore) Export(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`{"type":"FeatureCollection","features":[]}`), nil
 }
-func (searchableFakeStore) Save(context.Context, SaveRequest) (SavedZone, error) {
+func (searchableFakeStore) Save(context.Context, string, SaveRequest) (SavedZone, error) {
 	return SavedZone{}, nil
 }
-func (searchableFakeStore) Delete(context.Context, string) (bool, error) { return false, nil }
-func (searchableFakeStore) Ready(context.Context) error                  { return nil }
+func (searchableFakeStore) Delete(context.Context, string, string) (bool, error) { return false, nil }
+func (searchableFakeStore) Ready(context.Context) error                          { return nil }
 
 type nearbyFakeStore struct{}
 
-func (nearbyFakeStore) List(context.Context) (json.RawMessage, error) {
+func (nearbyFakeStore) List(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`[
-		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
-		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","center_latitude":13.20,"center_longitude":77.71}
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","tenant_id":"default-tenant","zone_type":"residential","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","tenant_id":"default-tenant","zone_type":"residential","center_latitude":13.20,"center_longitude":77.71}
 	]`), nil
 }
-func (nearbyFakeStore) Export(context.Context) (json.RawMessage, error) {
+func (nearbyFakeStore) Export(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`[]`), nil
 }
-func (nearbyFakeStore) Save(context.Context, SaveRequest) (SavedZone, error) {
+func (nearbyFakeStore) Save(context.Context, string, SaveRequest) (SavedZone, error) {
 	return SavedZone{}, nil
 }
-func (nearbyFakeStore) Delete(context.Context, string) (bool, error) { return false, nil }
-func (nearbyFakeStore) Ready(context.Context) error                  { return nil }
+func (nearbyFakeStore) Delete(context.Context, string, string) (bool, error) { return false, nil }
+func (nearbyFakeStore) Ready(context.Context) error                          { return nil }
 
 func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	identityKey := strings.Repeat("i", 32)
@@ -245,8 +245,23 @@ func TestEditorEndpointsRequireInternalAuthentication(t *testing.T) {
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `"zone-id"` || store.saved.Name != "zone" {
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `"zone-id"` || store.saved.Name != "zone" || store.saved.ZoneType != DefaultZoneType || store.saved.AccessScope != PlatformSharedAccessScope {
 		t.Fatalf("status %d body %q request %+v", rec.Code, rec.Body.String(), store.saved)
+	}
+	invalid := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null,"p_access_scope":"unknown"}`))
+	invalid.Header.Set(InternalAuthHeader, "test-internal-token")
+	invalidRec := httptest.NewRecorder()
+	h.ServeHTTP(invalidRec, invalid)
+	if invalidRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid access scope status %d, want 400", invalidRec.Code)
+	}
+	shared := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null,"p_access_scope":"platform_shared"}`))
+	shared.Header.Set(InternalAuthHeader, "test-internal-token")
+	shared.Header.Set(OperatorTenantHeader, "tenant-a")
+	sharedRec := httptest.NewRecorder()
+	h.ServeHTTP(sharedRec, shared)
+	if sharedRec.Code != http.StatusForbidden {
+		t.Fatalf("non-default platform-shared status %d, want 403", sharedRec.Code)
 	}
 }
 

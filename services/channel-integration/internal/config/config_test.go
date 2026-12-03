@@ -23,7 +23,7 @@ func TestLoadValidRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ListenAddress != ":8080" || len(got.Channels) != 1 || got.Channels[0].PhoneNumberID != "123" || got.Channels[0].TenantID != "zonited-solutions" || got.Channels[0].ChannelID != "customer-whatsapp-main" {
+	if got.ListenAddress != ":8080" || len(got.Channels) != 1 || got.Channels[0].PhoneNumberID != "123" || got.Channels[0].TenantID != "default-tenant" || got.Channels[0].ChannelID != "customer-whatsapp-main" {
 		t.Fatalf("unexpected config: %+v", got)
 	}
 }
@@ -98,7 +98,7 @@ func TestLoadUsesPerTemplateLanguageOverrides(t *testing.T) {
 func TestLoadSupportsMultipleCompleteChannelEntries(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "runtime.json")
-	content := `{"channels":[{"verify_token":"verify","app_secret":"secret","graph_access_token":"token-1","phone_number_id":"123","graph_api_version":"v21.0","tenant_id":"zonited-solutions","channel_id":"customer-whatsapp-main"},{"verify_token":"verify","app_secret":"secret","graph_access_token":"token-2","phone_number_id":"456","graph_api_version":"v21.0","tenant_id":"zonited-solutions","channel_id":"customer-whatsapp-support"}]}`
+	content := `{"channels":[{"verify_token":"verify","app_secret":"secret","graph_access_token":"token-1","phone_number_id":"123","graph_api_version":"v21.0","tenant_id":"default-tenant","channel_id":"customer-whatsapp-main"},{"verify_token":"verify","app_secret":"secret","graph_access_token":"token-2","phone_number_id":"456","graph_api_version":"v21.0","tenant_id":"default-tenant","channel_id":"customer-whatsapp-support"}]}`
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}

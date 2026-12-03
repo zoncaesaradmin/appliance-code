@@ -22,25 +22,25 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 		return errors.New("geo database is required")
 	}
 	var version string
-	if err := s.DB.QueryRowContext(ctx, `SELECT version FROM public.zone_schema_migrations WHERE version = '005_zone_enrichment.sql'`).Scan(&version); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT version FROM public.zone_schema_migrations WHERE version = '006_zone_scope.sql'`).Scan(&version); err != nil {
 		return fmt.Errorf("geo schema readiness: %w", err)
 	}
 	return nil
 }
 
-func (s PostgresStore) List(ctx context.Context) (json.RawMessage, error) {
+func (s PostgresStore) List(ctx context.Context, tenantID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
 	}
 	var result []byte
-	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(json_agg(row_to_json(z) ORDER BY z.name, z.id), '[]'::json) FROM api.zones z`).Scan(&result)
+	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(json_agg(row_to_json(z) ORDER BY z.name, z.id), '[]'::json) FROM api.zones z WHERE z.tenant_id = $1 OR z.access_scope = 'platform_shared'`, tenantID).Scan(&result)
 	if err != nil {
 		return nil, fmt.Errorf("list zones: %w", err)
 	}
 	return json.RawMessage(result), nil
 }
 
-func (s PostgresStore) Search(ctx context.Context, term string, limit, offset int) (json.RawMessage, int, error) {
+func (s PostgresStore) Search(ctx context.Context, tenantID, term string, limit, offset int) (json.RawMessage, int, error) {
 	if s.DB == nil {
 		return nil, 0, errors.New("geo database is required")
 	}
@@ -49,7 +49,7 @@ func (s PostgresStore) Search(ctx context.Context, term string, limit, offset in
 	if err := s.DB.QueryRowContext(ctx, `
 		SELECT count(*)
 		FROM api.zones z
-		WHERE $1 = '' OR z.name ILIKE $2 OR z.id::text ILIKE $2 OR z.description ILIKE $2`, term, pattern).Scan(&total); err != nil {
+		WHERE (z.tenant_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)`, tenantID, term, pattern).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count zones: %w", err)
 	}
 	var result []byte
@@ -58,21 +58,21 @@ func (s PostgresStore) Search(ctx context.Context, term string, limit, offset in
 		FROM (
 			SELECT z.*
 			FROM api.zones z
-			WHERE $1 = '' OR z.name ILIKE $2 OR z.id::text ILIKE $2 OR z.description ILIKE $2
+			WHERE (z.tenant_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)
 			ORDER BY z.name, z.id
-			LIMIT $3 OFFSET $4
-		) page`, term, pattern, limit, offset).Scan(&result); err != nil {
+			LIMIT $4 OFFSET $5
+		) page`, tenantID, term, pattern, limit, offset).Scan(&result); err != nil {
 		return nil, 0, fmt.Errorf("list zone page: %w", err)
 	}
 	return json.RawMessage(result), total, nil
 }
 
-func (s PostgresStore) Export(ctx context.Context) (json.RawMessage, error) {
+func (s PostgresStore) Export(ctx context.Context, tenantID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
 	}
 	var result []byte
-	if err := s.DB.QueryRowContext(ctx, `SELECT api.export_zones()`).Scan(&result); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT api.export_zones($1)`, tenantID).Scan(&result); err != nil {
 		return nil, fmt.Errorf("export zones: %w", err)
 	}
 	return json.RawMessage(result), nil
@@ -82,7 +82,7 @@ func (s PostgresStore) ReplaceZones(ctx context.Context, zones []geosnapshot.Zon
 	return geosnapshot.PostgresLoader{DB: s.DB}.ReplaceZones(ctx, zones)
 }
 
-func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (SavedZone, error) {
+func (s PostgresStore) Save(ctx context.Context, tenantID string, request SaveRequest) (SavedZone, error) {
 	if s.DB == nil {
 		return SavedZone{}, errors.New("geo database is required")
 	}
@@ -99,15 +99,15 @@ func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (SavedZone
 	// produced a 400 after a successful insert and made browser retries create
 	// duplicate zones.
 	var id string
-	err = tx.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision).Scan(&id)
+	err = tx.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer, $6, $7, $8)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision, tenantID, request.ZoneType, request.AccessScope).Scan(&id)
 	if err != nil {
 		return SavedZone{}, fmt.Errorf("save zone: %w", err)
 	}
 	var saved SavedZone
 	err = tx.QueryRowContext(ctx, `
-		SELECT id::text, name, center_latitude, center_longitude
+		SELECT id::text, name, tenant_id, zone_type, access_scope, center_latitude, center_longitude
 		FROM public.zones
-		WHERE id = $1::uuid`, id).Scan(&saved.ID, &saved.Name, &saved.Latitude, &saved.Longitude)
+		WHERE id = $1::uuid AND tenant_id = $2`, id, tenantID).Scan(&saved.ID, &saved.Name, &saved.TenantID, &saved.ZoneType, &saved.AccessScope, &saved.Latitude, &saved.Longitude)
 	if err != nil {
 		return SavedZone{}, fmt.Errorf("save zone: %w", err)
 	}
@@ -117,11 +117,11 @@ func (s PostgresStore) Save(ctx context.Context, request SaveRequest) (SavedZone
 	return saved, nil
 }
 
-func (s PostgresStore) Delete(ctx context.Context, id string) (bool, error) {
+func (s PostgresStore) Delete(ctx context.Context, tenantID, id string) (bool, error) {
 	if s.DB == nil {
 		return false, errors.New("geo database is required")
 	}
-	result, err := s.DB.ExecContext(ctx, `DELETE FROM public.zones WHERE id = $1::uuid`, id)
+	result, err := s.DB.ExecContext(ctx, `DELETE FROM public.zones WHERE id = $1::uuid AND tenant_id = $2`, id, tenantID)
 	if err != nil {
 		return false, fmt.Errorf("delete zone %s: %w", id, err)
 	}

@@ -347,7 +347,7 @@ export interface paths {
         put?: never;
         /**
          * Log in with appliance credentials
-         * @description Authenticates against an authentication domain. V1 supports only `local` (the appliance-local user store). The `domain` field may be omitted or sent as an empty string; both are treated as `local`.
+         * @description Authenticates against an authentication domain. V1 supports only `local` (the appliance-local operator account store). The `domain` field may be omitted or sent as an empty string; both are treated as `local`.
          */
         post: operations["login"];
         delete?: never;
@@ -420,8 +420,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change the current user's local password
-         * @description Verifies currentPassword for the authenticated interactive session user, then sets newPassword. On success every session family and API token for that user is revoked, so the caller must sign in again with the new password. API-token callers are rejected; only interactive sessions may change a password this way.
+         * Change the current operator's local password
+         * @description Verifies currentPassword for the authenticated interactive session operator, then sets newPassword. On success every session family and API token for that operator is revoked, so the caller must sign in again with the new password. API-token callers are rejected; only interactive sessions may change a password this way.
          */
         post: operations["changePassword"];
         delete?: never;
@@ -476,7 +476,7 @@ export interface paths {
         };
         /**
          * Download the appliance TLS CA certificate
-         * @description Returns the public installer-managed appliance CA certificate as a PEM download (`appliance-ca.pem`). Authenticated users use this file to trust HTTPS from CLI clients (curl, Codex, Podman, and similar). The private CA key is never exposed.
+         * @description Returns the public installer-managed appliance CA certificate as a PEM download (`appliance-ca.pem`). Authenticated operators use this file to trust HTTPS from CLI clients (curl, Codex, Podman, and similar). The private CA key is never exposed.
          */
         get: operations["downloadApplianceTLSCA"];
         put?: never;
@@ -548,6 +548,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List operators in the authenticated tenant */
+        get: operations["listOperators"];
+        put?: never;
+        /** Create an operator in the authenticated tenant */
+        post: operations["createOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Get an operator in the authenticated tenant */
+        get: operations["getOperator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an operator display name */
+        patch: operations["updateOperator"];
+        trace?: never;
+    };
+    "/api/v1/operators/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable an operator */
+        post: operations["disableOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable an operator */
+        post: operations["enableOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock an operator */
+        post: operations["unlockOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a password reset credential */
+        post: operations["resetOperatorPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace an operator's role assignments */
+        put: operations["setOperatorRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -561,6 +684,40 @@ export interface paths {
         /** Create an API token for the caller */
         post: operations["createSelfToken"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{operatorId}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an API token for another operator in the tenant */
+        post: operations["createOperatorToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operators/{operatorId}/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke another operator's API token */
+        delete: operations["revokeOperatorToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1128,7 +1285,7 @@ export interface components {
             domain?: components["schemas"]["AuthDomain"];
         };
         /**
-         * @description Authentication domain (identity store / IdP). V1 supports only `local` — the appliance-local user store. On login request bodies, omitted and empty values are accepted and default to `local`. Session responses always return the resolved domain (never empty).
+         * @description Authentication domain (identity store / IdP). V1 supports only `local` — the appliance-local operator account store. On login request bodies, omitted and empty values are accepted and default to `local`. Session responses always return the resolved domain (never empty).
          * @default local
          * @example local
          * @enum {string}
@@ -1158,10 +1315,39 @@ export interface components {
              */
             newPassword: string;
         };
-        Session: {
-            userId: string;
+        Operator: {
+            id: string;
             username: string;
             displayName: string;
+            tenantId: string;
+            /** @enum {string} */
+            state: "active" | "disabled";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateOperatorRequest: {
+            username: string;
+            displayName: string;
+            /** Format: password */
+            password: string;
+        };
+        PatchOperatorRequest: {
+            displayName: string;
+        };
+        SetOperatorRolesRequest: {
+            roleIds: string[];
+        };
+        PasswordResetResponse: {
+            resetCredential: string;
+        };
+        Session: {
+            operatorId: string;
+            username: string;
+            displayName: string;
+            /** @description Tenant bound to this console operator and all tenant-scoped requests. */
+            tenantId: string;
             domain: components["schemas"]["AuthDomain"];
             authMethod: string;
             permissions: string[];
@@ -1186,7 +1372,7 @@ export interface components {
         };
         APIToken: {
             id: string;
-            userId: string;
+            operatorId: string;
             name: string;
             scopes?: string[];
             /** Format: date-time */
@@ -1209,7 +1395,7 @@ export interface components {
         RegistryGrant: {
             id: string;
             /** @enum {string} */
-            subjectType: "user" | "role";
+            subjectType: "operator" | "role";
             subjectId: string;
             pathPrefix: string;
             actions: ("pull" | "push")[];
@@ -1218,7 +1404,7 @@ export interface components {
         };
         CreateRegistryGrantRequest: {
             /** @enum {string} */
-            subjectType: "user" | "role";
+            subjectType: "operator" | "role";
             subjectId: string;
             pathPrefix: string;
             actions: ("pull" | "push")[];
@@ -1444,6 +1630,8 @@ export interface components {
     parameters: {
         InferenceModelId: string;
         TokenID: string;
+        OperatorID: string;
+        OperatorTokenID: string;
         GrantID: string;
         RepositoryPath: string;
         ProfileId: string;
@@ -2178,7 +2366,7 @@ export interface operations {
                     ipv4: string;
                     /** @example 60 */
                     ttl?: number;
-                    /** @description Defaults to the authenticated principal user id. */
+                    /** @description Defaults to the authenticated principal operator ID. */
                     owner?: string;
                 };
             };
@@ -2318,6 +2506,248 @@ export interface operations {
             };
         };
     };
+    listOperators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant-scoped operator accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Operator"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOperatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Operator created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operator"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operator"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchOperatorRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated operator account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operator"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    disableOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OperatorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator disabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The last enabled administrator cannot be disabled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enableOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OperatorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator enabled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unlockOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OperatorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operator unlocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resetOperatorPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OperatorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single-use reset credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setOperatorRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OperatorID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOperatorRolesRequest"];
+            };
+        };
+        responses: {
+            /** @description Roles updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The last enabled administrator cannot be demoted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listSelfTokens: {
         parameters: {
             query?: never;
@@ -2367,6 +2797,60 @@ export interface operations {
             400: components["responses"]["ValidationProblem"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createOperatorToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: components["parameters"]["OperatorTokenID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Token created. The raw token value is returned only once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateTokenResponse"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    revokeOperatorToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: components["parameters"]["OperatorTokenID"];
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     revokeSelfToken: {

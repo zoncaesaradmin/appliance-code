@@ -72,12 +72,12 @@ func (h Handler) offerings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	zoneID := strings.TrimSpace(r.URL.Query().Get("micro_zone_id"))
-	if zoneID == "" {
-		status(w, http.StatusBadRequest, map[string]string{"error": "micro_zone_id is required"})
+	geoZoneID := strings.TrimSpace(r.URL.Query().Get("geo_zone_id"))
+	if geoZoneID == "" {
+		status(w, http.StatusBadRequest, map[string]string{"error": "geo_zone_id is required"})
 		return
 	}
-	items, err := h.Store.ListOfferings(r.Context(), zoneID, 100)
+	items, err := h.Store.ListOfferings(r.Context(), geoZoneID, 100)
 	if err != nil {
 		status(w, http.StatusServiceUnavailable, map[string]string{"error": "offerings unavailable"})
 		return
@@ -97,8 +97,8 @@ func (h Handler) orders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		MicroZoneID string            `json:"micro_zone_id"`
-		Lines       []order.LineInput `json:"lines"`
+		GeoZoneID string            `json:"geo_zone_id"`
+		Lines     []order.LineInput `json:"lines"`
 	}
 	if err := decodeJSON(w, r, &input, 32<<10); err != nil {
 		return
@@ -108,7 +108,7 @@ func (h Handler) orders(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusBadRequest, map[string]string{"error": "Idempotency-Key is required"})
 		return
 	}
-	created, err := h.Store.CreateOrder(r.Context(), id, order.CreateInput{MicroZoneID: input.MicroZoneID, ChannelID: interactionHeader(r, "X-Appliance-Channel-Id", h.ChannelID), ConversationID: interactionHeader(r, "X-Appliance-Conversation-Id", ""), CorrelationID: interactionHeader(r, "X-Appliance-Correlation-Id", newCorrelation()), IdempotencyKey: key, Lines: input.Lines})
+	created, err := h.Store.CreateOrder(r.Context(), id, order.CreateInput{GeoZoneID: input.GeoZoneID, ChannelID: interactionHeader(r, "X-Appliance-Channel-Id", h.ChannelID), ConversationID: interactionHeader(r, "X-Appliance-Conversation-Id", ""), CorrelationID: interactionHeader(r, "X-Appliance-Correlation-Id", newCorrelation()), IdempotencyKey: key, Lines: input.Lines})
 	if err != nil {
 		switch {
 		case errors.Is(err, order.ErrConflict):

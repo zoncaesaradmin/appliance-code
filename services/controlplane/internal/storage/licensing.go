@@ -14,23 +14,23 @@ const (
 
 // LicensingRecord is the persisted appliance licensing configuration.
 type LicensingRecord struct {
-	State              string
-	LicenseDocument    string
-	LicenseSummaryJSON string
-	AcceptedAt         *time.Time
-	AcceptedByUserID   string
-	UpdatedAt          time.Time
+	State                string
+	LicenseDocument      string
+	LicenseSummaryJSON   string
+	AcceptedAt           *time.Time
+	AcceptedByOperatorID string
+	UpdatedAt            time.Time
 }
 
 // CustomApplianceProfile is an administrator-defined appliance profile.
 type CustomApplianceProfile struct {
-	ID               string
-	DisplayName      string
-	Description      string
-	CapabilitiesJSON string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	CreatedByUserID  string
+	ID                  string
+	DisplayName         string
+	Description         string
+	CapabilitiesJSON    string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	CreatedByOperatorID string
 }
 
 // ProfileActivationStatus values.
@@ -42,17 +42,17 @@ const (
 
 // ProfileActivationRecord tracks desired/pending profile activation.
 type ProfileActivationRecord struct {
-	DesiredProfileID string
-	Status           string
-	Message          string
-	UpdatedAt        time.Time
-	UpdatedByUserID  string
+	DesiredProfileID    string
+	Status              string
+	Message             string
+	UpdatedAt           time.Time
+	UpdatedByOperatorID string
 }
 
 // NotificationAck records that a user acknowledged a notification.
 type NotificationAck struct {
 	NotificationID string
-	UserID         string
+	OperatorID     string
 	AcknowledgedAt time.Time
 }
 
@@ -70,5 +70,5 @@ type LicensingStore interface {
 	PutActivation(ctx context.Context, rec ProfileActivationRecord) error
 
 	AcknowledgeNotification(ctx context.Context, ack NotificationAck) error
-	IsNotificationAcknowledged(ctx context.Context, notificationID, userID string) (bool, error)
+	IsNotificationAcknowledged(ctx context.Context, notificationID, operatorID string) (bool, error)
 }

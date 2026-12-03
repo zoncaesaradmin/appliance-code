@@ -17,10 +17,10 @@ func TestResolveUsesGenericContractAndDoesNotExposeProviderData(t *testing.T) {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.String())
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"principal":{"application_user_id":"user-1","tenant_id":"zonited-solutions","channel_id":"customer-whatsapp","audience":"customer","auth_method":"channel_proof","permissions":[]}}`))
+		_, _ = w.Write([]byte(`{"principal":{"application_user_id":"user-1","tenant_id":"default-tenant","channel_id":"customer-whatsapp","audience":"customer","auth_method":"channel_proof","permissions":[]}}`))
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "zonited-solutions", "customer-whatsapp")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestResolveUsesGenericContractAndDoesNotExposeProviderData(t *testing.T) {
 }
 
 func TestNewRejectsWeakKey(t *testing.T) {
-	if _, err := New("http://identity", base64.StdEncoding.EncodeToString([]byte("short")), "zonited-solutions", "customer-whatsapp"); err == nil {
+	if _, err := New("http://identity", base64.StdEncoding.EncodeToString([]byte("short")), "default-tenant", "customer-whatsapp"); err == nil {
 		t.Fatal("weak key accepted")
 	}
 }
@@ -58,7 +58,7 @@ func TestPrepareOnboardingUsesTrustedIdentityContract(t *testing.T) {
 		_, _ = w.Write([]byte(`{"eligible":true,"user_state":"identified"}`))
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "zonited-solutions", "customer-whatsapp")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,13 +84,13 @@ func TestEnsureChannelRegistersConfiguredWhatsAppChannel(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Fatal(err)
 		}
-		if request.TenantID != "zonited-solutions" || request.ChannelID != "customer-whatsapp-support" || request.Audience != CustomerAudience || !request.AutoRegister || !request.Enabled {
+		if request.TenantID != "default-tenant" || request.ChannelID != "customer-whatsapp-support" || request.Audience != CustomerAudience || !request.AutoRegister || !request.Enabled {
 			t.Fatalf("unexpected registration body: %+v", request)
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "zonited-solutions", "customer-whatsapp-support")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp-support")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -144,7 +144,7 @@ func (s *RoleStore) Delete(ctx context.Context, id string) error {
 		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM role_permissions WHERE role_id = ?`, id); err != nil {
 			return fmt.Errorf("sqlite: deleting role permissions for %s: %w", id, err)
 		}
-		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM user_roles WHERE role_id = ?`, id); err != nil {
+		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE role_id = ?`, id); err != nil {
 			return fmt.Errorf("sqlite: deleting user role assignments for %s: %w", id, err)
 		}
 		res, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM roles WHERE id = ?`, id)
@@ -197,52 +197,52 @@ func (s *RoleStore) ListRolePermissions(ctx context.Context, roleID string) ([]s
 	return names, rows.Err()
 }
 
-func (s *RoleStore) AssignUserRole(ctx context.Context, userID, roleID string) error {
+func (s *RoleStore) AssignOperatorRole(ctx context.Context, operatorID, roleID string) error {
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO user_roles (user_id, role_id, created_at) VALUES (?, ?, ?)
-		ON CONFLICT (user_id, role_id) DO NOTHING`,
-		userID, roleID, time.Now().UTC().Format(time.RFC3339Nano),
+		INSERT INTO operator_roles (operator_id, role_id, created_at) VALUES (?, ?, ?)
+		ON CONFLICT (operator_id, role_id) DO NOTHING`,
+		operatorID, roleID, time.Now().UTC().Format(time.RFC3339Nano),
 	)
 	if err != nil {
-		return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, userID, err)
+		return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorID, err)
 	}
 	return nil
 }
 
-func (s *RoleStore) RemoveUserRole(ctx context.Context, userID, roleID string) error {
-	_, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM user_roles WHERE user_id = ? AND role_id = ?`, userID, roleID)
+func (s *RoleStore) RemoveOperatorRole(ctx context.Context, operatorID, roleID string) error {
+	_, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_id = ? AND role_id = ?`, operatorID, roleID)
 	if err != nil {
-		return fmt.Errorf("sqlite: removing role %s from user %s: %w", roleID, userID, err)
+		return fmt.Errorf("sqlite: removing role %s from user %s: %w", roleID, operatorID, err)
 	}
 	return nil
 }
 
-func (s *RoleStore) SetUserRoles(ctx context.Context, userID string, roleIDs []string) error {
+func (s *RoleStore) SetOperatorRoles(ctx context.Context, operatorID string, roleIDs []string) error {
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM user_roles WHERE user_id = ?`, userID); err != nil {
-			return fmt.Errorf("sqlite: clearing roles for user %s: %w", userID, err)
+		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_id = ?`, operatorID); err != nil {
+			return fmt.Errorf("sqlite: clearing roles for user %s: %w", operatorID, err)
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
 		for _, roleID := range roleIDs {
 			if _, err := s.db.q(ctx).ExecContext(ctx,
-				`INSERT INTO user_roles (user_id, role_id, created_at) VALUES (?, ?, ?)`, userID, roleID, now,
+				`INSERT INTO operator_roles (operator_id, role_id, created_at) VALUES (?, ?, ?)`, operatorID, roleID, now,
 			); err != nil {
-				return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, userID, err)
+				return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorID, err)
 			}
 		}
 		return nil
 	})
 }
 
-func (s *RoleStore) ListUserRoles(ctx context.Context, userID string) ([]storage.Role, error) {
+func (s *RoleStore) ListOperatorRoles(ctx context.Context, operatorID string) ([]storage.Role, error) {
 	rows, err := s.db.q(ctx).QueryContext(ctx, `
 		SELECT r.id, r.name, r.built_in, r.created_at, r.updated_at
 		FROM roles r
-		JOIN user_roles ur ON ur.role_id = r.id
-		WHERE ur.user_id = ?
-		ORDER BY r.name ASC`, userID)
+		JOIN operator_roles ur ON ur.role_id = r.id
+		WHERE ur.operator_id = ?
+		ORDER BY r.name ASC`, operatorID)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: listing roles for user %s: %w", userID, err)
+		return nil, fmt.Errorf("sqlite: listing roles for user %s: %w", operatorID, err)
 	}
 	defer rows.Close()
 
@@ -257,10 +257,10 @@ func (s *RoleStore) ListUserRoles(ctx context.Context, userID string) ([]storage
 	return roles, rows.Err()
 }
 
-func (s *RoleStore) ListUsersWithRole(ctx context.Context, roleID string) ([]string, error) {
-	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT user_id FROM user_roles WHERE role_id = ?`, roleID)
+func (s *RoleStore) ListOperatorsWithRole(ctx context.Context, roleID string) ([]string, error) {
+	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT operator_id FROM operator_roles WHERE role_id = ?`, roleID)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: listing users with role %s: %w", roleID, err)
+		return nil, fmt.Errorf("sqlite: listing operators with role %s: %w", roleID, err)
 	}
 	defer rows.Close()
 

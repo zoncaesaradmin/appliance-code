@@ -227,7 +227,7 @@ Suggested dashboard data:
 - `GET /api/v1/auth/session`
 - `GET /version` through an internal or public control-plane route, depending
   on the final route policy.
-- `GET /api/v1/users` only if the logged-in user has permission.
+- `GET /api/v1/operators` only if the logged-in operator has permission.
 - A minimal health endpoint suitable for UI display. If the existing health
   route remains internal-only, add a small public status endpoint guarded by
   auth.

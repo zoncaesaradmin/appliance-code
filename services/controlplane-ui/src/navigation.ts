@@ -32,8 +32,8 @@ const ADMIN_PERMISSION_MARKERS = new Set([
   "roles.create",
   "roles.delete",
   "system.operate",
-  "users.create",
-  "users.disable"
+  "operators.create",
+  "operators.disable"
 ]);
 
 function alwaysVisible(): boolean {

@@ -170,7 +170,7 @@ func (s *Service) InstallArchive(ctx context.Context, actor audit.Actor, archive
 			DirectoryPath:   extracted,
 			Signature:       signature,
 			InstalledAt:     s.now().UTC(),
-			InstalledBy:     actor.UserID,
+			InstalledBy:     actor.OperatorID,
 		}
 		if err := s.store.PutMetadataBundle(txCtx, rec); err != nil {
 			return err

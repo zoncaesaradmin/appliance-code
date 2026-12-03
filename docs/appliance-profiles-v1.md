@@ -8,7 +8,7 @@ or download a different bundle.
 
 | Capability | Purpose |
 | --- | --- |
-| `base` | Health/version, authentication, users, roles, tokens, files, and the shared MCP transport. |
+| `base` | Health/version, authentication, operator accounts, roles, tokens, files, and the shared MCP transport. |
 | `lan-discovery` | Host-level mDNS advertisement for same-network discovery. |
 | `files` | Authenticated appliance file spaces backed by the foundation blob store. |
 | `artifact` | OCI registry APIs backed by the local Artifact Server. |

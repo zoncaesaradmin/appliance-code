@@ -14,7 +14,7 @@ The goal for v1 is a single control plane server that exposes:
 - An MCP endpoint at `/mcp`
 - OCI registry token and lifecycle APIs, with the control plane owning token issuance
 
-The server must support the basic appliance flows for local users, builds, artifacts, and automation, while remaining easy to extend later for external identity providers such as LDAP/AD, SAML, and OIDC.
+The server must support the basic appliance flows for local operators, builds, artifacts, and automation, while remaining easy to extend later for external identity providers such as LDAP/AD, SAML, and OIDC.
 
 V1 is an offline-first product with one production package: a complete signed air-gap appliance bundle. Installation and runtime must work with public network egress denied. The bundle contains every product dependency, including supported-host package prerequisites, K3s and its images, the control plane, Artifact Server, the workflow engine, OCI task images, scanner data, charts, CRDs, and verification material.
 
@@ -43,13 +43,13 @@ The discussion converged on a simple v1 identity model:
 ### In Scope
 
 - Single control plane server process
-- `/api/v1` HTTP endpoints for auth, users, roles, tokens, builds, and artifacts
+- `/api/v1` HTTP endpoints for auth, operators, roles, tokens, builds, and artifacts
 - `/mcp` endpoint with authentication, authorization, and protocol shell
 - OCI registry token and lifecycle APIs used by Podman, Skopeo, Buildah, Helm, and ORAS clients
 - Appliance-profile selection at startup, resolving product-level appliance
   profiles into implementation-level appliance capabilities. See
   [appliance-profiles-v1.md](appliance-profiles-v1.md).
-- Local user database
+- Local operator-account database
 - Role-based access control
 - Audit-friendly authentication and authorization flow
 - Deployment model for K3s with Traefik ingress
@@ -113,9 +113,9 @@ Expected front-door routing:
 
 This repo implements API-token lifecycle, OCI scope authorization, and the OCI registry token-service endpoint. Artifact Server implements the OCI data plane and verifies control-plane-signed registry tokens.
 
-### 3. Local Users First, Pluggable Identity Later
+### 3. Local Operators First, Pluggable Identity Later
 
-V1 should implement only local users, but behind a layered authentication provider interface. The provider boundary must make it possible to add:
+V1 should implement only local operator accounts, but behind a layered authentication provider interface. The provider boundary must make it possible to add:
 
 - OIDC login
 - SAML login
@@ -221,10 +221,10 @@ Implement RBAC with:
 
 Accepted initial permission families:
 
-- `users.read`
-- `users.create`
-- `users.update`
-- `users.disable`
+- `operators.read`
+- `operators.create`
+- `operators.update`
+- `operators.disable`
 - `roles.read`
 - `roles.create`
 - `roles.update`
@@ -291,21 +291,21 @@ POST /api/v1/auth/password/reset
 GET  /api/v1/auth/session
 ```
 
-### User Management
+### Operator Management
 
 ```text
-POST   /api/v1/users
-GET    /api/v1/users
-GET    /api/v1/users/{id}
-PATCH  /api/v1/users/{id}
-POST   /api/v1/users/{id}/disable
-POST   /api/v1/users/{id}/enable
-POST   /api/v1/users/{id}/unlock
-POST   /api/v1/users/{id}/password-reset
-PUT    /api/v1/users/{id}/roles
+POST   /api/v1/operators
+GET    /api/v1/operators
+GET    /api/v1/operators/{id}
+PATCH  /api/v1/operators/{id}
+POST   /api/v1/operators/{id}/disable
+POST   /api/v1/operators/{id}/enable
+POST   /api/v1/operators/{id}/unlock
+POST   /api/v1/operators/{id}/password-reset
+PUT    /api/v1/operators/{id}/roles
 ```
 
-V1 should disable users rather than physically delete security principals. Login usernames are immutable; `PATCH` may change presentation metadata and allowed account attributes only. Historical audit and build records must continue to resolve the original actor. The service must reject any operation that would leave the appliance without an enabled effective administrator.
+V1 should disable operators rather than physically delete security principals. Login usernames are immutable; `PATCH` may change presentation metadata and allowed account attributes only. Historical audit and build records must continue to resolve the original actor. The service must reject any operation that would leave the appliance without an enabled effective administrator.
 
 ### Role Management
 
@@ -323,8 +323,8 @@ DELETE /api/v1/roles/{id}
 POST   /api/v1/tokens
 GET    /api/v1/tokens
 DELETE /api/v1/tokens/{id}
-POST   /api/v1/users/{userId}/tokens
-DELETE /api/v1/users/{userId}/tokens/{tokenId}
+POST   /api/v1/operators/{operatorId}/tokens
+DELETE /api/v1/operators/{operatorId}/tokens/{tokenId}
 ```
 
 ### Registry Authentication And Integration
@@ -417,14 +417,14 @@ Installer or bootstrap job provides:
 
 The system creates:
 
-- local admin user
+- local admin operator account
 - `administrator` role binding
 
 ### Interactive Admin Flow
 
 1. Admin logs in with username and password.
 2. Server returns a short-lived session token.
-3. Admin creates users and assigns roles.
+3. Admin creates operators and assigns roles.
 
 ### Developer Automation Flow
 
@@ -466,7 +466,7 @@ services/
       mcp/
       authn/
       authz/
-      users/
+      operators/
       roles/
       tokens/
       registryauth/
@@ -547,12 +547,12 @@ Interface ownership rules:
 
 Minimum v1 entities:
 
-- `users`
+- `operator_accounts`
 - `password_credentials`
 - `password_reset_credentials`
 - `roles`
 - `permissions`
-- `user_roles`
+- `operator_roles`
 - `api_tokens`
 - `api_token_scopes`
 - `session_families`
@@ -573,7 +573,7 @@ Recommended design choices:
 
 - Keep token metadata separate from token secret material
 - Store API token hashes with prefix, owner, created time, expiry, last-used time, revoked time
-- Separate auth provider identity from local user profile so external IdP linking can be added later
+- Separate auth provider identity from the local operator profile so external IdP linking can be added later
 
 ## Production-Readiness Review Findings
 
@@ -718,7 +718,7 @@ Before handlers are added, publish OpenAPI and enforce the ADR 0010 defaults for
 - `Cache-Control: no-store` for credential-bearing responses, strict content types, `nosniff`, frame restrictions, and a deliberate HSTS policy at ingress.
 - Stable error codes without account enumeration or internal details; request IDs must be generated or validated at the trust boundary.
 - Idempotency keys for build and other expensive creates, optimistic concurrency or ETags for mutable resources, and deterministic `409`/`412` behavior.
-- Soft-disable users rather than destructive deletion. Prevent disabling/deleting the last effective administrator.
+- Soft-disable operators rather than destructive deletion. Prevent disabling/deleting the last effective administrator.
 - Build cancellation as an explicit state transition, not overloaded record deletion.
 
 ### P1: Make Authentication Semantics Precise
@@ -796,13 +796,13 @@ Accepted implementation:
 - Put all persistence behind repository interfaces from the start.
 - Use one SQLite-backed implementation in the first cut.
 - Keep the implementation in its own package so a Postgres-backed implementation can be added later.
-- Do not let Kubernetes itself become the source of truth for users, tokens, or RBAC state.
+- Do not let Kubernetes itself become the source of truth for operators, tokens, or RBAC state.
 
 Execution notes:
 
 - Avoid an ORM-heavy design that leaks database semantics into handlers.
 - Keep SQL and migrations explicit and first-class.
-- Keep storage package boundaries narrow: user store, token store, role store, build store, audit store.
+- Keep storage package boundaries narrow: operator store, token store, role store, build store, audit store.
 - Use a Go storage interface boundary with one SQLite-backed implementation first and one Postgres-backed implementation later.
 - Do not spend effort on simultaneous mixed-backend runtime support in one deployment.
 - Keep the SQLite implementation usable for both local host execution and early appliance-oriented development.
@@ -869,7 +869,7 @@ Implications for v1:
 Design direction from the shared `Lightweight Artifactory Setup` discussion:
 
 - Keep a small appliance control plane even for artifact-oriented deployment.
-- The control plane should own users, credentials, RBAC intent, TLS, lifecycle operations, and backup/restore concerns.
+- The control plane should own operator accounts, credentials, RBAC intent, TLS, lifecycle operations, and backup/restore concerns.
 - The artifact service should be treated as a data plane behind that control plane, not as the primary system of record for identity.
 - Prefer standard OCI token authentication over managed `htpasswd`, because token scopes provide repository-specific pull/push authorization without duplicating users in the registry.
 
@@ -928,7 +928,7 @@ Error envelope:
   "status": 400,
   "code": "validation_error",
   "detail": "username is required",
-  "instance": "/api/v1/users",
+  "instance": "/api/v1/operators",
   "requestId": "01K1ABCDEF1234567890XYZABC",
   "errors": [
     {
@@ -1442,7 +1442,7 @@ Recommended adapter boundary (all paths below are relative to `services/controlp
 - `internal/registryauth/` owns OCI challenge parameters, scope parsing/intersection, registry JWT claims, signing, and key rotation.
 - `internal/artifactserver/` owns Artifact Server API calls, health, events, extension/index status, storage reconciliation, and error translation.
 - `internal/authz/` remains transport- and registry-product-neutral.
-- `internal/users/` and `internal/tokens/` do not import Artifact Server concerns.
+- `internal/operators/` and `internal/tokens/` do not import Artifact Server concerns.
 
 The Artifact Server adapter must not own users, API tokens, RBAC policy, audit policy, REST/MCP handlers, or raw signing keys. It receives already-authorized domain operations or verifies only the data-plane state needed for reconciliation.
 

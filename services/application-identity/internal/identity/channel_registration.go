@@ -58,7 +58,7 @@ func normalizeChannelRegistration(request ChannelRegistrationRequest) (ChannelRe
 
 func validChannelAudience(audience string) bool {
 	switch audience {
-	case "customer", "vendor", "zone-admin", "tenant-admin":
+	case "customer", "provider", "zone-admin", "tenant-admin":
 		return true
 	default:
 		return false

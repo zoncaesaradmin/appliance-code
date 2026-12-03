@@ -351,7 +351,7 @@ paths:
       summary: Log in with appliance credentials
       description: >
         Authenticates against an authentication domain. V1 supports only
-        `local` (the appliance-local user store). The `domain` field may be
+        `local` (the appliance-local operator account store). The `domain` field may be
         omitted or sent as an empty string; both are treated as `local`.
       operationId: login
       security: []
@@ -454,11 +454,11 @@ paths:
           $ref: "#/components/responses/Unauthorized"
   /api/v1/auth/password:
     post:
-      summary: Change the current user's local password
+      summary: Change the current operator's local password
       description: >
-        Verifies currentPassword for the authenticated interactive session user,
+        Verifies currentPassword for the authenticated interactive session operator,
         then sets newPassword. On success every session family and API token for
-        that user is revoked, so the caller must sign in again with the new
+        that operator is revoked, so the caller must sign in again with the new
         password. API-token callers are rejected; only interactive sessions may
         change a password this way.
       operationId: changePassword
@@ -537,7 +537,7 @@ paths:
       summary: Download the appliance TLS CA certificate
       description: >
         Returns the public installer-managed appliance CA certificate as a PEM
-        download (`appliance-ca.pem`). Authenticated users use this file to
+        download (`appliance-ca.pem`). Authenticated operators use this file to
         trust HTTPS from CLI clients (curl, Codex, Podman, and similar). The
         private CA key is never exposed.
       operationId: downloadApplianceTLSCA
@@ -593,7 +593,7 @@ paths:
                   example: 60
                 owner:
                   type: string
-                  description: Defaults to the authenticated principal user id.
+                  description: Defaults to the authenticated principal operator ID.
       responses:
         "200":
           description: Remote DNS appliance accepted the record.
@@ -707,6 +707,187 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           description: Record not found or dns capability disabled.
+  /api/v1/operators:
+    get:
+      summary: List operators in the authenticated tenant
+      operationId: listOperators
+      responses:
+        "200":
+          description: Tenant-scoped operator accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Operator"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create an operator in the authenticated tenant
+      operationId: createOperator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOperatorRequest"
+      responses:
+        "201":
+          description: Operator created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operator"
+        "400":
+          $ref: "#/components/responses/ValidationProblem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/operators/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get an operator in the authenticated tenant
+      operationId: getOperator
+      responses:
+        "200":
+          description: Operator account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operator"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update an operator display name
+      operationId: updateOperator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchOperatorRequest"
+      responses:
+        "200":
+          description: Updated operator account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operator"
+        "400":
+          $ref: "#/components/responses/ValidationProblem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/operators/{id}/disable:
+    post:
+      summary: Disable an operator
+      operationId: disableOperator
+      parameters:
+        - $ref: "#/components/parameters/OperatorID"
+      responses:
+        "204":
+          description: Operator disabled.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The last enabled administrator cannot be disabled.
+  /api/v1/operators/{id}/enable:
+    post:
+      summary: Enable an operator
+      operationId: enableOperator
+      parameters:
+        - $ref: "#/components/parameters/OperatorID"
+      responses:
+        "204":
+          description: Operator enabled.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/operators/{id}/unlock:
+    post:
+      summary: Unlock an operator
+      operationId: unlockOperator
+      parameters:
+        - $ref: "#/components/parameters/OperatorID"
+      responses:
+        "204":
+          description: Operator unlocked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/operators/{id}/password-reset:
+    post:
+      summary: Issue a password reset credential
+      operationId: resetOperatorPassword
+      parameters:
+        - $ref: "#/components/parameters/OperatorID"
+      responses:
+        "200":
+          description: Single-use reset credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/operators/{id}/roles:
+    put:
+      summary: Replace an operator's role assignments
+      operationId: setOperatorRoles
+      parameters:
+        - $ref: "#/components/parameters/OperatorID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOperatorRolesRequest"
+      responses:
+        "204":
+          description: Roles updated.
+        "400":
+          $ref: "#/components/responses/ValidationProblem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The last enabled administrator cannot be demoted.
   /api/v1/tokens:
     get:
       summary: List the caller's API tokens
@@ -750,6 +931,53 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/operators/{operatorId}/tokens:
+    post:
+      summary: Create an API token for another operator in the tenant
+      operationId: createOperatorToken
+      parameters:
+        - $ref: "#/components/parameters/OperatorTokenID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTokenRequest"
+      responses:
+        "201":
+          description: Token created. The raw token value is returned only once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateTokenResponse"
+        "400":
+          $ref: "#/components/responses/ValidationProblem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/operators/{operatorId}/tokens/{tokenId}:
+    delete:
+      summary: Revoke another operator's API token
+      operationId: revokeOperatorToken
+      parameters:
+        - $ref: "#/components/parameters/OperatorTokenID"
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Token revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/tokens/{id}:
     parameters:
       - $ref: "#/components/parameters/TokenID"
@@ -1274,6 +1502,18 @@ components:
       required: true
       schema:
         type: string
+    OperatorID:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+    OperatorTokenID:
+      in: path
+      name: operatorId
+      required: true
+      schema:
+        type: string
     GrantID:
       in: path
       name: id
@@ -1659,7 +1899,7 @@ components:
       type: string
       description: >
         Authentication domain (identity store / IdP). V1 supports only
-        `local` — the appliance-local user store. On login request bodies,
+        `local` — the appliance-local operator account store. On login request bodies,
         omitted and empty values are accepted and default to `local`.
         Session responses always return the resolved domain (never empty).
       enum: [local]
@@ -1704,16 +1944,71 @@ components:
           description: >
             Replacement password. Must satisfy the appliance password policy
             and must differ from currentPassword.
-    Session:
+    Operator:
       type: object
-      required: [userId, username, displayName, domain, authMethod, permissions]
+      required: [id, username, displayName, tenantId, state, createdAt, updatedAt]
       properties:
-        userId:
+        id:
           type: string
         username:
           type: string
         displayName:
           type: string
+        tenantId:
+          type: string
+        state:
+          type: string
+          enum: [active, disabled]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateOperatorRequest:
+      type: object
+      required: [username, displayName, password]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        password:
+          type: string
+          format: password
+    PatchOperatorRequest:
+      type: object
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+    SetOperatorRolesRequest:
+      type: object
+      required: [roleIds]
+      properties:
+        roleIds:
+          type: array
+          items:
+            type: string
+    PasswordResetResponse:
+      type: object
+      required: [resetCredential]
+      properties:
+        resetCredential:
+          type: string
+    Session:
+      type: object
+      required: [operatorId, username, displayName, tenantId, domain, authMethod, permissions]
+      properties:
+        operatorId:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        tenantId:
+          type: string
+          description: Tenant bound to this console operator and all tenant-scoped requests.
         domain:
           $ref: "#/components/schemas/AuthDomain"
         authMethod:
@@ -1753,11 +2048,11 @@ components:
           format: date-time
     APIToken:
       type: object
-      required: [id, userId, name, createdAt, expiresAt]
+      required: [id, operatorId, name, createdAt, expiresAt]
       properties:
         id:
           type: string
-        userId:
+        operatorId:
           type: string
         name:
           type: string
@@ -1805,7 +2100,7 @@ components:
           type: string
         subjectType:
           type: string
-          enum: [user, role]
+          enum: [operator, role]
         subjectId:
           type: string
         pathPrefix:
@@ -1824,7 +2119,7 @@ components:
       properties:
         subjectType:
           type: string
-          enum: [user, role]
+          enum: [operator, role]
         subjectId:
           type: string
         pathPrefix:

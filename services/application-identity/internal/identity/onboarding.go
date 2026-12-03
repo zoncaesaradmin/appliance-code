@@ -27,25 +27,30 @@ var (
 )
 
 type Zone struct {
-	ID             string  `json:"id"`
-	Name           string  `json:"name"`
-	Latitude       float64 `json:"latitude"`
-	Longitude      float64 `json:"longitude"`
-	Distance       float64 `json:"distance_km"`
-	InsideBoundary bool    `json:"inside_boundary"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	TenantID       string   `json:"tenant_id"`
+	AccessScope    string   `json:"access_scope"`
+	ZoneType       ZoneType `json:"zone_type"`
+	Latitude       float64  `json:"latitude"`
+	Longitude      float64  `json:"longitude"`
+	Distance       float64  `json:"distance_km"`
+	InsideBoundary bool     `json:"inside_boundary"`
 }
 
 type ActiveMembership struct {
-	TenantID string `json:"tenant_id"`
-	ZoneID   string `json:"zone_id"`
-	Name     string `json:"name"`
+	TenantID string   `json:"tenant_id"`
+	ZoneID   string   `json:"zone_id"`
+	ZoneType ZoneType `json:"zone_type"`
+	Name     string   `json:"name"`
 }
 
 type JoinRequest struct {
-	ZoneID       string  `json:"zone_id"`
-	Status       string  `json:"status"`
-	ApprovalMode string  `json:"approval_mode"`
-	DistanceKM   float64 `json:"distance_km"`
+	ZoneID       string   `json:"zone_id"`
+	ZoneType     ZoneType `json:"zone_type"`
+	Status       string   `json:"status"`
+	ApprovalMode string   `json:"approval_mode"`
+	DistanceKM   float64  `json:"distance_km"`
 }
 
 type ZoneCreationRequest struct {
@@ -57,7 +62,7 @@ type OnboardingStore interface {
 	CreateDiscoveryLink(context.Context, [32]byte, Principal, time.Time) error
 	LookupDiscoveryPrincipal(context.Context, [32]byte, time.Time) (Principal, error)
 	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
-	EnsureZoneReference(context.Context, string, string) error
+	EnsureZoneReference(context.Context, string, string, string) error
 	CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error)
 	CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error)
 }
@@ -80,7 +85,7 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 	}
 	active := memberships[:0]
 	for _, membership := range memberships {
-		zone, zoneErr := s.geoZoneReader.GetZone(ctx, membership.ZoneID)
+		zone, zoneErr := s.geoZoneReader.GetZone(ctx, membership.TenantID, membership.ZoneID)
 		if errors.Is(zoneErr, ErrGeoZoneNotFound) {
 			continue
 		}
@@ -88,6 +93,7 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 			return nil, Principal{}, zoneErr
 		}
 		membership.Name = zone.Name
+		membership.ZoneType = zone.ZoneType
 		active = append(active, membership)
 	}
 	memberships = active
@@ -129,7 +135,7 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	if s.geoZoneReader == nil {
 		return nil, Principal{}, errors.New("Geo zone discovery is unavailable")
 	}
-	zones, err := s.geoZoneReader.NearbyZones(ctx, latitude, longitude, radiusKM, maxNearbyResults)
+	zones, err := s.geoZoneReader.NearbyZones(ctx, principal.TenantID, latitude, longitude, radiusKM, maxNearbyResults)
 	return zones, principal, err
 }
 
@@ -150,7 +156,7 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 		return JoinRequest{}, Principal{}, errors.New("Geo zone catalog is unavailable")
 	}
 	zoneLatitude, zoneLongitude := 0.0, 0.0
-	zone, zoneErr := s.geoZoneReader.GetZone(ctx, zoneID)
+	zone, zoneErr := s.geoZoneReader.GetZone(ctx, principal.TenantID, zoneID)
 	if errors.Is(zoneErr, ErrGeoZoneNotFound) {
 		return JoinRequest{}, Principal{}, ErrInvalidZone
 	}
@@ -158,7 +164,7 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 		return JoinRequest{}, Principal{}, zoneErr
 	}
 	zoneLatitude, zoneLongitude = zone.Latitude, zone.Longitude
-	if err := store.EnsureZoneReference(ctx, principal.TenantID, zoneID); err != nil {
+	if err := store.EnsureZoneReference(ctx, zone.TenantID, zoneID, string(zone.ZoneType)); err != nil {
 		return JoinRequest{}, Principal{}, err
 	}
 	// latitude/longitude are the user's selected join location. They may come
@@ -170,6 +176,8 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 
 // RequestZoneCreation records a request only. It deliberately has no method
 // that creates a zone; creation remains a tenant/platform administrator task.
+// The administrator assigns ZoneType at creation time; absent an explicit
+// commercial decision, the application default is residential.
 func (s *Service) RequestZoneCreation(ctx context.Context, sessionToken, name string) (ZoneCreationRequest, Principal, error) {
 	name = strings.TrimSpace(name)
 	if len([]rune(name)) < 2 || len([]rune(name)) > 100 {

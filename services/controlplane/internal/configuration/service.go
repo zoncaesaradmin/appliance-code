@@ -236,17 +236,17 @@ func (s *Service) importSnapshot(ctx context.Context, payload []byte, actorID st
 			if err := s.stores.Licensing.UpsertCustomProfile(txCtx, storage.CustomApplianceProfile{
 				ID: profile.ID, DisplayName: profile.DisplayName, Description: profile.Description,
 				CapabilitiesJSON: string(profile.Capabilities), CreatedAt: now, UpdatedAt: now,
-				CreatedByUserID: strings.TrimSpace(actorID),
+				CreatedByOperatorID: strings.TrimSpace(actorID),
 			}); err != nil {
 				return fmt.Errorf("configuration: import custom profile %q: %w", profile.ID, err)
 			}
 		}
 		if err := s.stores.Licensing.PutActivation(txCtx, storage.ProfileActivationRecord{
-			DesiredProfileID: snapshot.ProfileActivation.DesiredProfileID,
-			Status:           storage.ProfileActivationPendingRestart,
-			Message:          "configuration import pending reconciliation",
-			UpdatedAt:        now,
-			UpdatedByUserID:  strings.TrimSpace(actorID),
+			DesiredProfileID:    snapshot.ProfileActivation.DesiredProfileID,
+			Status:              storage.ProfileActivationPendingRestart,
+			Message:             "configuration import pending reconciliation",
+			UpdatedAt:           now,
+			UpdatedByOperatorID: strings.TrimSpace(actorID),
 		}); err != nil {
 			return fmt.Errorf("configuration: import profile activation: %w", err)
 		}

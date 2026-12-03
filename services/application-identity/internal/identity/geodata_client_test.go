@@ -19,8 +19,11 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 		if r.Header.Get("X-Application-Identity-Key") != base64.StdEncoding.EncodeToString(key) {
 			t.Fatalf("Geo key header = %q", r.Header.Get("X-Application-Identity-Key"))
 		}
+		if r.Header.Get("X-Application-Tenant-ID") != "default-tenant" {
+			t.Fatalf("Geo tenant header = %q", r.Header.Get("X-Application-Tenant-ID"))
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
+		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","tenant_id":"default-tenant","zone_type":"residential","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
 	}))
 	defer server.Close()
 
@@ -28,7 +31,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	zones, err := reader.NearbyZones(context.Background(), 12.72, 77.71, 10, 5)
+	zones, err := reader.NearbyZones(context.Background(), "default-tenant", 12.72, 77.71, 10, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,5 +46,16 @@ func TestHTTPGeoZoneReaderRejectsInvalidConfiguration(t *testing.T) {
 	}
 	if _, err := NewHTTPGeoZoneReader("http://geo.example", []byte("short"), nil); err == nil {
 		t.Fatal("short Geo key was accepted")
+	}
+}
+
+func TestZoneVisibleToTenantAllowsPlatformSharedOwnership(t *testing.T) {
+	shared := Zone{TenantID: "default-tenant", AccessScope: "platform_shared"}
+	if !zoneVisibleToTenant(shared, "tenant-a") {
+		t.Fatal("platform-shared zone should be visible to another tenant")
+	}
+	private := Zone{TenantID: "default-tenant", AccessScope: "tenant"}
+	if zoneVisibleToTenant(private, "tenant-a") {
+		t.Fatal("tenant-only zone should not be visible to another tenant")
 	}
 }

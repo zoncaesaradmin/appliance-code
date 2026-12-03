@@ -27,4 +27,6 @@ recompute it from the authoritative boundary rather than trusting snapshot
 coordinates.
 
 `PostgresLoader` calls the canonical `api.import_zones(jsonb)` function, which
-replaces the target set atomically.
+reconciles represented tenant-owned zones atomically. Platform-shared zones
+visible in a tenant export are preserved and never deleted as a side effect of
+restoring that tenant's snapshot.

@@ -19,8 +19,8 @@ type LicensingHandlers struct {
 func (h *LicensingHandlers) actor(r *http.Request) audit.Actor {
 	principal, _ := PrincipalFromContext(r.Context())
 	return audit.Actor{
-		UserID:     principal.UserID,
-		Type:       storage.AuditActorUser,
+		OperatorID: principal.OperatorID,
+		Type:       storage.AuditActorOperator,
 		AuthMethod: principal.AuthMethod,
 	}
 }
@@ -116,7 +116,7 @@ func (h *SetupStateHandlers) Get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	principal, _ := PrincipalFromContext(r.Context())
-	notes, err := h.Notifications.List(r.Context(), principal.UserID)
+	notes, err := h.Notifications.List(r.Context(), principal.OperatorID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -155,7 +155,7 @@ func (h *NotificationHandlers) List(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusUnauthorized, "unauthorized", "Authentication required", "")
 		return
 	}
-	items, err := h.Notifications.List(r.Context(), principal.UserID)
+	items, err := h.Notifications.List(r.Context(), principal.OperatorID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -177,7 +177,7 @@ func (h *NotificationHandlers) Acknowledge(w http.ResponseWriter, r *http.Reques
 		WriteValidationProblem(w, r, "notification id is required", nil)
 		return
 	}
-	if err := h.Notifications.Acknowledge(r.Context(), principal.UserID, id); err != nil {
+	if err := h.Notifications.Acknowledge(r.Context(), principal.OperatorID, id); err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}

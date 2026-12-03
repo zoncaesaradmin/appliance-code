@@ -15,19 +15,26 @@ The public API is:
 - `POST /api/app/v1/auth/logout`
 - `GET /api/app/v1/onboarding/memberships` for the signed-in user's active
   zonity memberships
-- Nearby-zone responses include each active zone's latitude, longitude, and
+- Nearby-microzone responses include each active microzone's latitude, longitude, and
   calculated distance so onboarding clients can show a map confirmation.
 - `POST /api/app/v1/onboarding/nearby` with a signed-in session or a
   short-lived channel discovery token and `{\"latitude\":…,\"longitude\":…}`
 - `POST /api/app/v1/onboarding/join` with an authenticated session and a
-  selected public zone ID
+  selected public microzone ID
 - `POST /api/app/v1/onboarding/zone-requests` with an authenticated session
   and a requested zonity name
-- Nearby discovery, zone validation, and membership display read the
+- Nearby discovery, microzone validation, and membership display read the
   authoritative Geo catalog through protected internal Geo APIs. Identity does
-  not copy zone names, coordinates, or geometry. The small `identity_zones`
-  table remains only as an Identity-owned reference and onboarding-policy
-  anchor for join requests, memberships, and zone administrators.
+  not copy microzone names, coordinates, or geometry. The small
+  `identity_zones` table remains only as an Identity-owned reference and
+  onboarding-policy anchor for join requests, memberships, and zonity
+  administrators. Its current `zone_id`/`id` values are the Geo-created
+  microzone IDs; they are not a separate application-generated Zonity ID.
+  `identity_zones.zone_type` is a synchronized onboarding reference to the
+  authoritative Geo zone classification. The Geo zone record owns the
+  constrained values `residential` and `commercial`; Identity mirrors the
+  value for join and membership responses and never derives it from geometry
+  or coordinates.
 
 The public auth paths remain available through this service as a routing
 boundary, but are always forwarded to the deployment-configured Auth Service
@@ -44,25 +51,33 @@ boundary keys are supplied by the installer through target-generated
 Kubernetes Secrets; the plaintext keys are never logged or included in a bundle.
 
 The identity schema now has the first generic application-principal slice:
-the explicit `zonited-solutions` tenant (display name `Zonited Solutions`), server-side channel policies, keyed channel
+the technical `default-tenant` (display name `Default tenant`), server-side channel policies, keyed channel
 subject mappings, and channel-bound short-lived sessions. A trusted adapter
 may call `POST /internal/v1/application-principal/resolve` with
-`{"tenant_id":"zonited-solutions","channel_id":"...","subject_id":"...","phone":"+..."}`
+`{"tenant_id":"default-tenant","channel_id":"...","subject_id":"...","phone":"+..."}`
 and the target-generated `X-Application-Identity-Key` header. The response
 contains an opaque short-lived session token and a provider-neutral principal.
 This endpoint is internal-only; provider verification and mapping stay in the
 adapter, and the response contains no phone number or provider identifier.
 
 The onboarding slice creates an identified user, returns up to five active
-public zones within a server-capped 10 km radius, reports whether the submitted
-point is inside each returned boundary, and records a pending join request.
+public microzones within a server-capped 10 km radius, reports whether the
+submitted point is inside each returned boundary, and records a pending join
+request. The application presents the selected area's zonity name; the
+technical microzone ID is not a user-facing identity.
 Joining and requesting a new zonity require the application session;
 the channel discovery link alone is read-only. Join requests are accepted only
 when the coordinates submitted for the join (browser GPS or a user-selected
-map point) are within each zone's join radius (1 km by default), and are auto-approved only
-when that zone has no active zonity admin; otherwise they remain pending for
-zonity admin review. There is no end-user zone creation API; creation is reserved
-for authorized tenant/platform staff. The Auth Service's web OTP flow remains
+map point) are within each microzone's join radius (1 km by default), and are
+auto-approved only when that microzone has no active zonity admin; otherwise
+they remain pending for zonity admin review. There is no end-user zonity
+creation API; creation is reserved for authorized tenant/platform staff in
+the Geo workspace. Zone creation assigns both the trusted tenant context and
+the zone type. Staff must explicitly classify a new zonity as `commercial`
+when applicable; otherwise the Geo API defaults it to `residential`. The
+technical tenant fallback is `default-tenant`; its display name is operator
+configuration, not a tenant identifier embedded in application logic. The
+Auth Service's web OTP flow remains
 bound to the `customer-web` channel and keeps the existing public API contract.
 The channel integration can use the same contract when its identity resolver
 is configured; it passes only an opaque channel subject and normalized identity
@@ -74,6 +89,6 @@ For a local/test smoke test, an operator with access to the pod can retrieve a
 pending code without exposing it publicly:
 
 ```sh
-SOCKET=$(kubectl -n ace-app-core exec deploy/auth-service -- sh -c 'find /var/run/zon-auth -name inbox.sock -print -quit')
-kubectl -n ace-app-core exec deploy/auth-service -- /auth-service take-code --socket "$SOCKET" --phone +919876543210
+SOCKET=$(kubectl -n ace-core exec deploy/auth-service -- sh -c 'find /var/run/zon-auth -name inbox.sock -print -quit')
+kubectl -n ace-core exec deploy/auth-service -- /auth-service take-code --socket "$SOCKET" --phone +919876543210
 ```

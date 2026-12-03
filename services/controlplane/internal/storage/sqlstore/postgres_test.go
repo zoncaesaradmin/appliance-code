@@ -3,8 +3,8 @@ package sqlstore
 import "testing"
 
 func TestPostgresPlaceholders(t *testing.T) {
-	got := postgresPlaceholders(`SELECT '?' AS literal, id FROM users WHERE id = ? AND username = ?`)
-	const want = `SELECT '?' AS literal, id FROM users WHERE id = $1 AND username = $2`
+	got := postgresPlaceholders(`SELECT '?' AS literal, id FROM operator_accounts WHERE id = ? AND username = ?`)
+	const want = `SELECT '?' AS literal, id FROM operator_accounts WHERE id = $1 AND username = $2`
 	if got != want {
 		t.Fatalf("postgresPlaceholders() = %q, want %q", got, want)
 	}

@@ -9,10 +9,10 @@ import (
 
 	"appliance-code/services/controlplane/internal/audit"
 	"appliance-code/services/controlplane/internal/keys"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/registryauth"
 	"appliance-code/services/controlplane/internal/reqauth"
 	"appliance-code/services/controlplane/internal/storage"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 // RegistryTokenHandlers implements GET /api/v1/registry/token, the OCI
@@ -20,7 +20,7 @@ import (
 // ORAS call automatically after the artifact server's registry challenge.
 type RegistryTokenHandlers struct {
 	Auth       reqauth.Deps
-	Users      *users.Service
+	Operators  *operators.Service
 	Authorizer *registryauth.Authorizer
 	Keys       *keys.Material
 	Issuer     string
@@ -60,13 +60,13 @@ func (h *RegistryTokenHandlers) Token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.Users.Get(r.Context(), principal.UserID)
+	user, err := h.Operators.Get(r.Context(), principal.OperatorID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
 
-	decisions, err := h.Authorizer.Authorize(r.Context(), principal.UserID, user.Username, principal.Permissions, requests)
+	decisions, err := h.Authorizer.Authorize(r.Context(), principal.OperatorID, user.Username, principal.Permissions, requests)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -82,7 +82,7 @@ func (h *RegistryTokenHandlers) Token(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jti := uuid.Must(uuid.NewV7()).String()
-	token, expiresAt, err := registryauth.IssueToken(h.Keys.RegistryPrivateKey, h.Keys.RegistryKeyID, h.Issuer, principal.UserID, "artifact-server", jti, access)
+	token, expiresAt, err := registryauth.IssueToken(h.Keys.RegistryPrivateKey, h.Keys.RegistryKeyID, h.Issuer, principal.OperatorID, "artifact-server", jti, access)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -145,8 +145,8 @@ func (h *RegistryGrantHandlers) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.SubjectType != string(storage.RegistryGrantSubjectUser) && req.SubjectType != string(storage.RegistryGrantSubjectRole) {
-		WriteValidationProblem(w, r, `subjectType must be "user" or "role"`, nil)
+	if req.SubjectType != string(storage.RegistryGrantSubjectOperator) && req.SubjectType != string(storage.RegistryGrantSubjectRole) {
+		WriteValidationProblem(w, r, `subjectType must be "operator" or "role"`, nil)
 		return
 	}
 	if req.SubjectID == "" {

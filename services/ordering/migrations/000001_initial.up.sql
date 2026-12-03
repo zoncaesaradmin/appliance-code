@@ -26,17 +26,17 @@ CREATE TABLE ordering_merchant_memberships (
     PRIMARY KEY (merchant_id, user_id)
 );
 
-CREATE TABLE ordering_offering_micro_zones (
+CREATE TABLE ordering_offering_zones (
     offering_id text NOT NULL REFERENCES ordering_offerings(id) ON DELETE CASCADE,
-    micro_zone_id text NOT NULL CHECK (micro_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
-    PRIMARY KEY (offering_id, micro_zone_id)
+    geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
+    PRIMARY KEY (offering_id, geo_zone_id)
 );
 
 CREATE TABLE ordering_orders (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
     merchant_id text NOT NULL REFERENCES ordering_merchants(id),
-    micro_zone_id text NOT NULL CHECK (micro_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
+    geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
     channel_id text NOT NULL CHECK (channel_id ~ '^[A-Za-z0-9._:-]{2,128}$'),
     conversation_id text CHECK (conversation_id IS NULL OR conversation_id ~ '^[A-Za-z0-9._:-]{2,256}$'),
     correlation_id text NOT NULL CHECK (correlation_id ~ '^[A-Za-z0-9._:-]{2,128}$'),
@@ -67,13 +67,13 @@ CREATE TABLE ordering_idempotency_keys (
     PRIMARY KEY (user_id, request_key)
 );
 
-CREATE INDEX ordering_offerings_zone_idx
-    ON ordering_offering_micro_zones (micro_zone_id, offering_id);
+CREATE INDEX ordering_offering_zones_geo_zone_idx
+    ON ordering_offering_zones (geo_zone_id, offering_id);
 CREATE INDEX ordering_orders_user_idx
     ON ordering_orders (user_id, created_at DESC);
 
 GRANT USAGE ON SCHEMA public TO ordering_runtime;
 GRANT SELECT, INSERT, UPDATE ON ordering_merchants, ordering_merchant_memberships, ordering_offerings,
-    ordering_offering_micro_zones, ordering_orders, ordering_order_lines,
+    ordering_offering_zones, ordering_orders, ordering_order_lines,
     ordering_idempotency_keys TO ordering_runtime;
 

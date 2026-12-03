@@ -25,7 +25,9 @@ func (s *principalTestStore) LookupDiscoveryPrincipal(context.Context, [32]byte,
 func (s *principalTestStore) ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error) {
 	return nil, nil
 }
-func (s *principalTestStore) EnsureZoneReference(context.Context, string, string) error { return nil }
+func (s *principalTestStore) EnsureZoneReference(context.Context, string, string, string) error {
+	return nil
+}
 func (s *principalTestStore) CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error) {
 	return JoinRequest{}, nil
 }

@@ -214,11 +214,11 @@ func (s *Service) Activate(ctx context.Context, actor audit.Actor, profileID str
 	message := fmt.Sprintf("Profile %q accepted; restart the control plane with this appliance profile to complete activation.", profileID)
 	err = s.db.WithTx(ctx, func(txCtx context.Context) error {
 		rec := storage.ProfileActivationRecord{
-			DesiredProfileID: profileID,
-			Status:           storage.ProfileActivationPendingRestart,
-			Message:          message,
-			UpdatedAt:        now,
-			UpdatedByUserID:  actor.UserID,
+			DesiredProfileID:    profileID,
+			Status:              storage.ProfileActivationPendingRestart,
+			Message:             message,
+			UpdatedAt:           now,
+			UpdatedByOperatorID: actor.OperatorID,
 		}
 		if profileID == s.runtimeProfile {
 			rec.Status = storage.ProfileActivationActive

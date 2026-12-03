@@ -57,9 +57,9 @@ func TestGatewayRequiresAndRevalidatesBridge(t *testing.T) {
 			return
 		}
 		validations++
-		_ = json.NewEncoder(w).Encode(bridgeResponse{UserID: "opaque-user", DisplayName: "Alice"})
+		_ = json.NewEncoder(w).Encode(bridgeResponse{OperatorID: "opaque-operator", DisplayName: "Alice"})
 	}), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("X-Appliance-User"); got != "opaque-user" {
+		if got := r.Header.Get("X-Appliance-User"); got != "opaque-operator" {
 			t.Errorf("trusted user header = %q", got)
 		}
 		if got := r.Header.Get("X-Appliance-Display-Name"); got != "Alice" {
@@ -99,7 +99,7 @@ func TestGatewayLaunchUsesPOSTAndStrictCookie(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["grant"] != "one-time" {
 			t.Fatalf("unexpected grant body: %#v (%v)", body, err)
 		}
-		_ = json.NewEncoder(w).Encode(bridgeResponse{Bridge: "bridge-cookie", UserID: "u"})
+		_ = json.NewEncoder(w).Encode(bridgeResponse{Bridge: "bridge-cookie", OperatorID: "operator-1"})
 	}), http.NotFoundHandler())
 
 	req := httptest.NewRequest(http.MethodPost, "https://appliance.invalid/webui/launch", strings.NewReader("grant=one-time"))
@@ -120,7 +120,7 @@ func TestGatewayDoesNotProxyOutsideWebUIPath(t *testing.T) {
 		t.Fatal("non-WebUI request reached upstream")
 	}))
 	got := httptest.NewRecorder()
-	g.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "https://appliance.invalid/api/v1/users", nil))
+	g.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "https://appliance.invalid/api/v1/operators", nil))
 	if got.Code != http.StatusNotFound {
 		t.Fatalf("non-WebUI status = %d", got.Code)
 	}

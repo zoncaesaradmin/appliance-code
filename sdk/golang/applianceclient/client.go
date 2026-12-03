@@ -133,13 +133,13 @@ func (c *Client) doWithHeaders(ctx context.Context, method, path string, cred cr
 
 // Login authenticates with a username and password and returns a new
 // interactive session's access and refresh tokens. domain defaults to the
-// appliance-local user store ("local") when empty.
+// appliance-local operator account store ("local") when empty.
 func (c *Client) Login(ctx context.Context, username, password string) (*LoginResult, error) {
 	return c.LoginDomain(ctx, username, password, "local")
 }
 
 // LoginDomain authenticates against the given authentication domain.
-// V1 supports only "local" (appliance-local users). Empty or whitespace
+// V1 supports only "local" (appliance-local operator accounts). Empty or whitespace
 // domain values are sent as "local", matching the control-plane default.
 func (c *Client) LoginDomain(ctx context.Context, username, password, domain string) (*LoginResult, error) {
 	domain = strings.ToLower(strings.TrimSpace(domain))
@@ -176,7 +176,7 @@ type ChangePasswordRequest struct {
 }
 
 // ChangePassword verifies the caller's current password and sets a new one.
-// On success every session and API token for that user is revoked.
+// On success every session and API token for that operator is revoked.
 func (c *Client) ChangePassword(ctx context.Context, accessToken string, req ChangePasswordRequest) error {
 	return c.do(ctx, http.MethodPost, "/api/v1/auth/password", bearerCredential(accessToken), req, nil)
 }
@@ -190,80 +190,80 @@ func (c *Client) Session(ctx context.Context, accessToken string) (*SessionInfo,
 	return &result, nil
 }
 
-// CreateUserRequest describes a new local user.
-type CreateUserRequest struct {
+// CreateOperatorRequest describes a new local operator.
+type CreateOperatorRequest struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Password    string `json:"password"`
 }
 
-// CreateUser creates a new local user.
-func (c *Client) CreateUser(ctx context.Context, accessToken string, req CreateUserRequest) (*User, error) {
-	var result User
-	if err := c.do(ctx, http.MethodPost, "/api/v1/users", bearerCredential(accessToken), req, &result); err != nil {
+// CreateOperator creates a new local operator.
+func (c *Client) CreateOperator(ctx context.Context, accessToken string, req CreateOperatorRequest) (*Operator, error) {
+	var result Operator
+	if err := c.do(ctx, http.MethodPost, "/api/v1/operators", bearerCredential(accessToken), req, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// ListUsers lists every user visible to the caller.
-func (c *Client) ListUsers(ctx context.Context, accessToken string) ([]User, error) {
+// ListOperators lists every operator visible to the caller.
+func (c *Client) ListOperators(ctx context.Context, accessToken string) ([]Operator, error) {
 	var result struct {
-		Items []User `json:"items"`
+		Items []Operator `json:"items"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/api/v1/users", bearerCredential(accessToken), nil, &result); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/api/v1/operators", bearerCredential(accessToken), nil, &result); err != nil {
 		return nil, err
 	}
 	return result.Items, nil
 }
 
-// GetUser returns one user by ID.
-func (c *Client) GetUser(ctx context.Context, accessToken, userID string) (*User, error) {
-	var result User
-	if err := c.do(ctx, http.MethodGet, "/api/v1/users/"+url.PathEscape(userID), bearerCredential(accessToken), nil, &result); err != nil {
+// GetOperator returns one operator by ID.
+func (c *Client) GetOperator(ctx context.Context, accessToken, operatorID string) (*Operator, error) {
+	var result Operator
+	if err := c.do(ctx, http.MethodGet, "/api/v1/operators/"+url.PathEscape(operatorID), bearerCredential(accessToken), nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// UpdateUserDisplayName updates the only mutable user profile field in v1.
-func (c *Client) UpdateUserDisplayName(ctx context.Context, accessToken, userID, displayName string) (*User, error) {
-	var result User
+// UpdateOperatorDisplayName updates the only mutable operator profile field in v1.
+func (c *Client) UpdateOperatorDisplayName(ctx context.Context, accessToken, operatorID, displayName string) (*Operator, error) {
+	var result Operator
 	body := map[string]string{"displayName": displayName}
-	if err := c.do(ctx, http.MethodPatch, "/api/v1/users/"+url.PathEscape(userID), bearerCredential(accessToken), body, &result); err != nil {
+	if err := c.do(ctx, http.MethodPatch, "/api/v1/operators/"+url.PathEscape(operatorID), bearerCredential(accessToken), body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// DisableUser disables a user account.
-func (c *Client) DisableUser(ctx context.Context, accessToken, userID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/users/"+url.PathEscape(userID)+"/disable", bearerCredential(accessToken), nil, nil)
+// DisableOperator disables an operator account.
+func (c *Client) DisableOperator(ctx context.Context, accessToken, operatorID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/disable", bearerCredential(accessToken), nil, nil)
 }
 
-// EnableUser re-enables a user account.
-func (c *Client) EnableUser(ctx context.Context, accessToken, userID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/users/"+url.PathEscape(userID)+"/enable", bearerCredential(accessToken), nil, nil)
+// EnableOperator re-enables an operator account.
+func (c *Client) EnableOperator(ctx context.Context, accessToken, operatorID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/enable", bearerCredential(accessToken), nil, nil)
 }
 
-// UnlockUser clears a user's durable login lockout.
-func (c *Client) UnlockUser(ctx context.Context, accessToken, userID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/users/"+url.PathEscape(userID)+"/unlock", bearerCredential(accessToken), nil, nil)
+// UnlockOperator clears an operator's durable login lockout.
+func (c *Client) UnlockOperator(ctx context.Context, accessToken, operatorID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/unlock", bearerCredential(accessToken), nil, nil)
 }
 
-// InitiatePasswordReset triggers an administrator-issued password reset for userID.
-func (c *Client) InitiatePasswordReset(ctx context.Context, accessToken, userID string) (*PasswordResetResult, error) {
+// InitiatePasswordReset triggers an administrator-issued password reset for operatorID.
+func (c *Client) InitiatePasswordReset(ctx context.Context, accessToken, operatorID string) (*PasswordResetResult, error) {
 	var result PasswordResetResult
-	if err := c.do(ctx, http.MethodPost, "/api/v1/users/"+url.PathEscape(userID)+"/password-reset", bearerCredential(accessToken), nil, &result); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/password-reset", bearerCredential(accessToken), nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// SetUserRoles replaces the target user's role assignment set.
-func (c *Client) SetUserRoles(ctx context.Context, accessToken, userID string, roleIDs []string) error {
+// SetOperatorRoles replaces the target operator's role assignment set.
+func (c *Client) SetOperatorRoles(ctx context.Context, accessToken, operatorID string, roleIDs []string) error {
 	body := map[string][]string{"roleIds": roleIDs}
-	return c.do(ctx, http.MethodPut, "/api/v1/users/"+url.PathEscape(userID)+"/roles", bearerCredential(accessToken), body, nil)
+	return c.do(ctx, http.MethodPut, "/api/v1/operators/"+url.PathEscape(operatorID)+"/roles", bearerCredential(accessToken), body, nil)
 }
 
 // ListRoles lists every role.
@@ -348,18 +348,18 @@ func (c *Client) RevokeToken(ctx context.Context, accessToken, tokenID string) e
 	return c.do(ctx, http.MethodDelete, "/api/v1/tokens/"+url.PathEscape(tokenID), bearerCredential(accessToken), nil, nil)
 }
 
-// CreateTokenForUser issues a new API token owned by another user.
-func (c *Client) CreateTokenForUser(ctx context.Context, accessToken, userID string, req CreateTokenRequest) (*CreateTokenResult, error) {
+// CreateTokenForOperator issues a new API token owned by another operator.
+func (c *Client) CreateTokenForOperator(ctx context.Context, accessToken, operatorID string, req CreateTokenRequest) (*CreateTokenResult, error) {
 	var result CreateTokenResult
-	if err := c.do(ctx, http.MethodPost, "/api/v1/users/"+url.PathEscape(userID)+"/tokens", bearerCredential(accessToken), req, &result); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/tokens", bearerCredential(accessToken), req, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// RevokeTokenForUser revokes a token owned by another user.
-func (c *Client) RevokeTokenForUser(ctx context.Context, accessToken, userID, tokenID string) error {
-	return c.do(ctx, http.MethodDelete, "/api/v1/users/"+url.PathEscape(userID)+"/tokens/"+url.PathEscape(tokenID), bearerCredential(accessToken), nil, nil)
+// RevokeTokenForOperator revokes a token owned by another operator.
+func (c *Client) RevokeTokenForOperator(ctx context.Context, accessToken, operatorID, tokenID string) error {
+	return c.do(ctx, http.MethodDelete, "/api/v1/operators/"+url.PathEscape(operatorID)+"/tokens/"+url.PathEscape(tokenID), bearerCredential(accessToken), nil, nil)
 }
 
 // RegistryToken requests a short-lived OCI registry access token, following

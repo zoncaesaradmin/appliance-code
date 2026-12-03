@@ -16,9 +16,9 @@ import (
 
 // issueSelfToken creates an API token for username and returns the raw
 // value, for use as the OCI Distribution Basic-auth password.
-func (ts *testServer) issueSelfToken(t *testing.T, userID string) string {
+func (ts *testServer) issueSelfToken(t *testing.T, operatorID string) string {
 	t.Helper()
-	raw, _, err := ts.services.Tokens.Create(t.Context(), audit.Actor{Type: storage.AuditActorSystem}, userID, "registry-test-token", 0, nil)
+	raw, _, err := ts.services.Tokens.Create(t.Context(), audit.Actor{Type: storage.AuditActorSystem}, operatorID, "registry-test-token", 0, nil)
 	if err != nil {
 		t.Fatalf("creating api token: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestRegistryTokenDeveloperOwnPrefixOnly(t *testing.T) {
 	ts := newTestServer(t)
 	ts.bootstrapAdmin(t, "admin", testPassword)
 	ts.createUserWithRole(t, "alice", testPassword, roles.DeveloperRoleID)
-	user, err := ts.services.UserStore.GetByUsername(t.Context(), "alice")
+	user, err := ts.services.OperatorStore.GetByUsername(t.Context(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestRegistryGrantsCRUD(t *testing.T) {
 	ts.bootstrapAdmin(t, "admin", testPassword)
 	adminToken := ts.login(t, "admin", testPassword)
 
-	createBody := `{"subjectType":"user","subjectId":"some-automation-user","pathPrefix":"ci/pipeline-a","actions":["pull","push"]}`
+	createBody := `{"subjectType":"operator","subjectId":"some-automation-user","pathPrefix":"ci/pipeline-a","actions":["pull","push"]}`
 	resp := ts.doJSON(t, "POST", "/api/v1/registry/grants", adminToken, createBody)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated {

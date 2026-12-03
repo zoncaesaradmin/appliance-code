@@ -34,6 +34,9 @@ export function zoneFeatureCollection(zones) {
       properties: {
         zoneID: zone.id,
         name: zone.name || "Unnamed microzone",
+        zoneType: zone.zone_type || "residential",
+        tenantId: zone.tenant_id || "default-tenant",
+        accessScope: zone.access_scope || "tenant",
         centerLongitude: center?.[0] ?? null,
         centerLatitude: center?.[1] ?? null,
       },

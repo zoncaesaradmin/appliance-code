@@ -74,6 +74,45 @@ func TestMigrateAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 	}
 }
 
+func TestOperatorStoreDefaultsAndPersistsTenantBinding(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	store := sqlstore.NewOperatorStore(db)
+
+	if err := store.Create(ctx, storage.Operator{
+		ID:          "user-default-tenant",
+		Username:    "default@example.test",
+		DisplayName: "Default user",
+		State:       storage.OperatorStateActive,
+	}); err != nil {
+		t.Fatalf("Create default-tenant user: %v", err)
+	}
+	got, err := store.Get(ctx, "user-default-tenant")
+	if err != nil {
+		t.Fatalf("Get default-tenant user: %v", err)
+	}
+	if got.TenantID != storage.DefaultTenantID {
+		t.Fatalf("default tenant = %q, want %q", got.TenantID, storage.DefaultTenantID)
+	}
+
+	if err := store.Create(ctx, storage.Operator{
+		ID:          "user-explicit-tenant",
+		Username:    "tenant@example.test",
+		DisplayName: "Tenant user",
+		TenantID:    storage.DefaultTenantID,
+		State:       storage.OperatorStateActive,
+	}); err != nil {
+		t.Fatalf("Create explicitly bound user: %v", err)
+	}
+	got, err = store.Get(ctx, "user-explicit-tenant")
+	if err != nil {
+		t.Fatalf("Get explicitly bound user: %v", err)
+	}
+	if got.TenantID != storage.DefaultTenantID {
+		t.Fatalf("explicit tenant = %q, want %q", got.TenantID, storage.DefaultTenantID)
+	}
+}
+
 func TestOperationsStoreLifecycle(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)

@@ -72,8 +72,8 @@ type fakeRoleLister struct {
 	rolesByUser map[string][]storage.Role
 }
 
-func (f *fakeRoleLister) ListUserRoles(_ context.Context, userID string) ([]storage.Role, error) {
-	return f.rolesByUser[userID], nil
+func (f *fakeRoleLister) ListOperatorRoles(_ context.Context, operatorID string) ([]storage.Role, error) {
+	return f.rolesByUser[operatorID], nil
 }
 
 type fakeGrantStore struct {
@@ -95,10 +95,10 @@ func (f *fakeGrantStore) Get(_ context.Context, id string) (storage.RegistryGran
 func (f *fakeGrantStore) List(_ context.Context) ([]storage.RegistryGrant, error) {
 	return f.grants, nil
 }
-func (f *fakeGrantStore) ListForSubjects(_ context.Context, userID string, roleIDs []string) ([]storage.RegistryGrant, error) {
+func (f *fakeGrantStore) ListForSubjects(_ context.Context, operatorID string, roleIDs []string) ([]storage.RegistryGrant, error) {
 	var out []storage.RegistryGrant
 	for _, g := range f.grants {
-		if g.SubjectType == storage.RegistryGrantSubjectUser && g.SubjectID == userID {
+		if g.SubjectType == storage.RegistryGrantSubjectOperator && g.SubjectID == operatorID {
 			out = append(out, g)
 			continue
 		}
@@ -189,7 +189,7 @@ func TestAuthorizeAutomationRequiresExplicitGrant(t *testing.T) {
 	}
 
 	grantStore.grants = append(grantStore.grants, storage.RegistryGrant{
-		ID: "g1", SubjectType: storage.RegistryGrantSubjectUser, SubjectID: "auto-1",
+		ID: "g1", SubjectType: storage.RegistryGrantSubjectOperator, SubjectID: "auto-1",
 		PathPrefix: "ci/pipeline-a", Actions: []string{"pull", "push"},
 	})
 	decisions, err = authz.Authorize(context.Background(), "auto-1", "ci-bot", perms, req)

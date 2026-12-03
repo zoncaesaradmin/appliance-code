@@ -68,12 +68,12 @@ func runBootstrapInit(argv []string) error {
 	}
 	defer services.DB.Close()
 
-	result, err := bootstrap.Init(context.Background(), services.DB, services.UserStore, services.RoleStore, services.Users, *adminUsername, password, *adminUsername)
+	result, err := bootstrap.Init(context.Background(), services.DB, services.OperatorStore, services.RoleStore, services.Operators, *adminUsername, password, *adminUsername)
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("bootstrap: created administrator %q (id %s)\n", result.Username, result.AdminUserID)
+	fmt.Printf("bootstrap: created administrator %q (id %s)\n", result.Username, result.AdminOperatorID)
 	return nil
 }
 
@@ -147,12 +147,12 @@ func runRecoveryResetPassword(argv []string) error {
 	defer services.DB.Close()
 
 	ctx := context.Background()
-	user, err := services.UserStore.GetByUsername(ctx, normalized)
+	user, err := services.OperatorStore.GetByUsername(ctx, normalized)
 	if err != nil {
 		return fmt.Errorf("looking up user %q: %w", normalized, err)
 	}
 
-	if err := services.Users.SetPasswordDirect(ctx, audit.Actor{Type: storage.AuditActorSystem, AuthMethod: "break_glass"}, user.ID, newPassword); err != nil {
+	if err := services.Operators.SetPasswordDirect(ctx, audit.Actor{Type: storage.AuditActorSystem, AuthMethod: "break_glass"}, user.ID, newPassword); err != nil {
 		return err
 	}
 

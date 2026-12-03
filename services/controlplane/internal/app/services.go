@@ -31,12 +31,12 @@ import (
 	"appliance-code/services/controlplane/internal/logging"
 	"appliance-code/services/controlplane/internal/metadatabundle"
 	"appliance-code/services/controlplane/internal/notifications"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/profiles"
 	"appliance-code/services/controlplane/internal/registryauth"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
 	"appliance-code/services/controlplane/internal/tokens"
-	"appliance-code/services/controlplane/internal/users"
 	"appliance-code/services/controlplane/internal/webui"
 )
 
@@ -52,7 +52,7 @@ type Services struct {
 
 	DB storage.DB
 
-	UserStore          storage.UserStore
+	OperatorStore      storage.OperatorStore
 	RoleStore          storage.RoleStore
 	AuditStore         storage.AuditStore
 	RegistryGrantStore storage.RegistryGrantStore
@@ -61,7 +61,7 @@ type Services struct {
 	WebUIGrantStore    storage.WebUILaunchGrantStore
 	WebUIBridgeStore   storage.WebUIBridgeSessionStore
 
-	Users                *users.Service
+	Operators            *operators.Service
 	Roles                *roles.Service
 	Tokens               *tokens.Service
 	Sessions             *authn.SessionService
@@ -133,9 +133,9 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		return nil, fmt.Errorf("app: loading key material: %w", err)
 	}
 
-	userStore := stores.UserStore
+	operatorStore := stores.OperatorStore
 	if resolved.Capabilities.Enabled(appliance.CapabilityGuestAccess) {
-		if err := ensureGuestUser(ctx, db, userStore, roleStore); err != nil {
+		if err := ensureGuestOperator(ctx, db, operatorStore, roleStore); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("app: ensuring guest user: %w", err)
 		}
@@ -246,13 +246,13 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 			db.Close()
 			return nil, fmt.Errorf("app: wiring inference management: %w", err)
 		}
-		webuiSvc, err = webui.New(webuiGrantStore, webuiBridgeStore, userStore, sessionStore, authz.NewService(roleStore), keyMaterial.RefreshPepper)
+		webuiSvc, err = webui.New(webuiGrantStore, webuiBridgeStore, operatorStore, sessionStore, authz.NewService(roleStore), keyMaterial.RefreshPepper)
 		if err != nil {
 			db.Close()
 			return nil, fmt.Errorf("app: wiring WebUI grants: %w", err)
 		}
 	}
-	usersSvc := users.NewService(db, userStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
+	operatorsSvc := operators.NewService(db, operatorStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
 	tokensSvc := tokens.NewService(db, tokenStore, recorder, keyMaterial)
 
 	var dnsSvc *dnsrecords.Service
@@ -290,7 +290,7 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		ApplianceProfile:     resolved,
 		Modules:              resolvedModules,
 		DB:                   db,
-		UserStore:            userStore,
+		OperatorStore:        operatorStore,
 		RoleStore:            roleStore,
 		AuditStore:           auditStore,
 		RegistryGrantStore:   registryGrantStore,
@@ -298,10 +298,10 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		FocusContentStore:    focusContentStore,
 		WebUIGrantStore:      webuiGrantStore,
 		WebUIBridgeStore:     webuiBridgeStore,
-		Users:                usersSvc,
-		Roles:                roles.NewService(db, roleStore, userStore, recorder),
+		Operators:            operatorsSvc,
+		Roles:                roles.NewService(db, roleStore, operatorStore, recorder),
 		Tokens:               tokensSvc,
-		Sessions:             authn.NewSessionService(db, userStore, sessionStore, throttleStore, recorder, keyMaterial, cfg.CanonicalOrigin, SessionAudience),
+		Sessions:             authn.NewSessionService(db, operatorStore, sessionStore, throttleStore, recorder, keyMaterial, cfg.CanonicalOrigin, SessionAudience),
 		Authz:                authz.NewService(roleStore),
 		RegistryAuthorizer:   registryAuthorizer,
 		ArtifactServer:       artifactServerClient,
@@ -320,25 +320,25 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 	}, nil
 }
 
-func ensureGuestUser(ctx context.Context, db storage.DB, userStore storage.UserStore, roleStore storage.RoleStore) error {
-	guest, err := userStore.GetByUsername(ctx, authn.GuestUsername)
+func ensureGuestOperator(ctx context.Context, db storage.DB, operatorStore storage.OperatorStore, roleStore storage.RoleStore) error {
+	guest, err := operatorStore.GetByUsername(ctx, authn.GuestUsername)
 	if err == nil {
-		return roleStore.AssignUserRole(ctx, guest.ID, roles.GuestRoleID)
+		return roleStore.AssignOperatorRole(ctx, guest.ID, roles.GuestRoleID)
 	}
 	if !errors.Is(err, storage.ErrNotFound) {
 		return err
 	}
 
 	now := time.Now().UTC()
-	guest = storage.User{
+	guest = storage.Operator{
 		ID: uuid.Must(uuid.NewV7()).String(), Username: authn.GuestUsername, DisplayName: "Guest",
-		State: storage.UserStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
+		State: storage.OperatorStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		if err := userStore.Create(ctx, guest); err != nil {
+		if err := operatorStore.Create(ctx, guest); err != nil {
 			return err
 		}
-		return roleStore.AssignUserRole(ctx, guest.ID, roles.GuestRoleID)
+		return roleStore.AssignOperatorRole(ctx, guest.ID, roles.GuestRoleID)
 	})
 }
 

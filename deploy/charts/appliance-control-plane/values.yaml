@@ -87,12 +87,12 @@ appsNamespace:
   name: ""
 
 # Shared application prerequisites such as the platform authentication
-# service. zonctl injects ace-app-core in production; keeping this separate
+# service. zonctl injects ace-core in production; keeping this separate
 # from appsNamespace allows the application-facing workloads to be rolled out
 # only after these prerequisites are ready.
 appCoreNamespace:
   create: true
-  name: ace-app-core
+  name: ace-core
 
 # Non-secret runtime configuration, rendered into a ConfigMap and consumed
 # as APPLIANCE_* environment variables by internal/config. Secrets (signing
@@ -471,7 +471,7 @@ applicationServices:
     # Remote Auth and Identity deployments currently share the durable
     # PostgreSQL auth/domain schema until a replicated user-store contract is
     # introduced.
-    authServiceURL: http://auth-service.ace-app-core.svc.cluster.local:8080
+    authServiceURL: http://auth-service.ace-core.svc.cluster.local:8080
     # Optional private CIDRs for an external Auth Service deployment. Keep
     # empty for the in-cluster endpoint; operators must explicitly allow the
     # private network used by a remote Auth Service.
@@ -568,6 +568,7 @@ ingress:
     enabled: true
     responseHeaders:
       - X-Appliance-User-Id
+      - X-Appliance-Tenant-ID
       - X-Appliance-Username
       - X-Appliance-Auth-Domain
       - X-Appliance-Scopes

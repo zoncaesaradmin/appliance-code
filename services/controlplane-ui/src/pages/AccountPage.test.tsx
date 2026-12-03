@@ -24,7 +24,7 @@ vi.mock("../components", () => ({
 }));
 
 const session = {
-  userId: "u1",
+  operatorId: "u1",
   username: "admin",
   displayName: "Admin",
   domain: "local",

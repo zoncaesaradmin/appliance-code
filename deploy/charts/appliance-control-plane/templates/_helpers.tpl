@@ -112,14 +112,14 @@ true
 
 {{/*
 Namespace for shared application prerequisites such as authentication. The
-installer uses ace-app-core in production; the chart default keeps rendering
+installer uses ace-core in production; the chart default keeps rendering
 and isolated chart tests self-contained.
 */}}
 {{- define "appliance-control-plane.appCoreNamespace" -}}
 {{- if .Values.appCoreNamespace -}}
-{{- .Values.appCoreNamespace.name | default "ace-app-core" -}}
+{{- .Values.appCoreNamespace.name | default "ace-core" -}}
 {{- else -}}
-ace-app-core
+ace-core
 {{- end -}}
 {{- end -}}
 

@@ -141,8 +141,8 @@ func (r *runner) run(ctx context.Context) error {
 		return fmt.Errorf("admin token %s not present in list", adminToken.ID)
 	}
 
-	r.logger.Print("creating and managing alice user")
-	alice, err := r.client.CreateUser(ctx, adminAccess, applianceclient.CreateUserRequest{
+	r.logger.Print("creating and managing alice operator")
+	alice, err := r.client.CreateOperator(ctx, adminAccess, applianceclient.CreateOperatorRequest{
 		Username:    "alice",
 		DisplayName: "Alice",
 		Password:    r.cfg.alicePassword,
@@ -150,24 +150,24 @@ func (r *runner) run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("create alice: %w", err)
 	}
-	if _, err := r.client.UpdateUserDisplayName(ctx, adminAccess, alice.ID, "Alice Example"); err != nil {
+	if _, err := r.client.UpdateOperatorDisplayName(ctx, adminAccess, alice.ID, "Alice Example"); err != nil {
 		return fmt.Errorf("update alice display name: %w", err)
 	}
-	users, err := r.client.ListUsers(ctx, adminAccess)
+	operators, err := r.client.ListOperators(ctx, adminAccess)
 	if err != nil {
-		return fmt.Errorf("list users: %w", err)
+		return fmt.Errorf("list operators: %w", err)
 	}
-	if !containsUser(users, alice.ID) {
-		return fmt.Errorf("alice not present in user list")
+	if !containsOperator(operators, alice.ID) {
+		return fmt.Errorf("alice not present in operator list")
 	}
-	gotAlice, err := r.client.GetUser(ctx, adminAccess, alice.ID)
+	gotAlice, err := r.client.GetOperator(ctx, adminAccess, alice.ID)
 	if err != nil {
 		return fmt.Errorf("get alice: %w", err)
 	}
 	if gotAlice.DisplayName != "Alice Example" {
 		return fmt.Errorf("alice display name = %q, want Alice Example", gotAlice.DisplayName)
 	}
-	if err := r.client.UnlockUser(ctx, adminAccess, alice.ID); err != nil {
+	if err := r.client.UnlockOperator(ctx, adminAccess, alice.ID); err != nil {
 		return fmt.Errorf("unlock alice: %w", err)
 	}
 
@@ -176,8 +176,8 @@ func (r *runner) run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list permissions: %w", err)
 	}
-	if !containsPermission(permissions, "users.read") {
-		return fmt.Errorf("permission catalog missing users.read")
+	if !containsPermission(permissions, "operators.read") {
+		return fmt.Errorf("permission catalog missing operators.read")
 	}
 	roles, err := r.client.ListRoles(ctx, adminAccess)
 	if err != nil {
@@ -214,12 +214,12 @@ func (r *runner) run(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("update alice role: %w", err)
 	}
-	if err := r.client.SetUserRoles(ctx, adminAccess, alice.ID, []string{aliceRole.ID}); err != nil {
+	if err := r.client.SetOperatorRoles(ctx, adminAccess, alice.ID, []string{aliceRole.ID}); err != nil {
 		return fmt.Errorf("set alice roles: %w", err)
 	}
 
 	r.logger.Print("verifying disable/enable and alice login")
-	if err := r.client.DisableUser(ctx, adminAccess, alice.ID); err != nil {
+	if err := r.client.DisableOperator(ctx, adminAccess, alice.ID); err != nil {
 		return fmt.Errorf("disable alice: %w", err)
 	}
 	if _, err := r.client.Login(ctx, "alice", r.cfg.alicePassword); err == nil {
@@ -227,7 +227,7 @@ func (r *runner) run(ctx context.Context) error {
 	} else if problemCode(err) != "invalid_credentials" {
 		return fmt.Errorf("alice disabled login error = %v, want invalid_credentials", err)
 	}
-	if err := r.client.EnableUser(ctx, adminAccess, alice.ID); err != nil {
+	if err := r.client.EnableOperator(ctx, adminAccess, alice.ID); err != nil {
 		return fmt.Errorf("enable alice: %w", err)
 	}
 
@@ -237,10 +237,10 @@ func (r *runner) run(ctx context.Context) error {
 	}
 	aliceAccess := aliceLogin.AccessToken
 
-	if _, err := r.client.ListUsers(ctx, aliceAccess); err == nil {
-		return fmt.Errorf("alice unexpectedly listed users")
+	if _, err := r.client.ListOperators(ctx, aliceAccess); err == nil {
+		return fmt.Errorf("alice unexpectedly listed operators")
 	} else if problemCode(err) != "forbidden" {
-		return fmt.Errorf("alice list users error = %v, want forbidden", err)
+		return fmt.Errorf("alice list operators error = %v, want forbidden", err)
 	}
 
 	aliceToken, err := r.client.CreateToken(ctx, aliceAccess, applianceclient.CreateTokenRequest{Name: "alice-self-token"})
@@ -276,8 +276,8 @@ func (r *runner) run(ctx context.Context) error {
 	}
 	aliceAccess = aliceLogin.AccessToken
 
-	r.logger.Print("exercising admin create-for-user token and registry flows")
-	aliceRegistryToken, err := r.client.CreateTokenForUser(ctx, adminAccess, alice.ID, applianceclient.CreateTokenRequest{
+	r.logger.Print("exercising admin create-for-operator token and registry flows")
+	aliceRegistryToken, err := r.client.CreateTokenForOperator(ctx, adminAccess, alice.ID, applianceclient.CreateTokenRequest{
 		Name:   "alice-registry-token",
 		Scopes: []string{"artifacts.read"},
 	})
@@ -285,7 +285,7 @@ func (r *runner) run(ctx context.Context) error {
 		return fmt.Errorf("admin create token for alice: %w", err)
 	}
 	grant, err := r.client.CreateRegistryGrant(ctx, adminAccess, applianceclient.CreateRegistryGrantRequest{
-		SubjectType: "user",
+		SubjectType: "operator",
 		SubjectID:   alice.ID,
 		PathPrefix:  "ci/pipeline-a",
 		Actions:     []string{"pull"},
@@ -323,13 +323,13 @@ func (r *runner) run(ctx context.Context) error {
 	if err := r.client.DeleteRegistryGrant(ctx, adminAccess, grant.ID); err != nil {
 		return fmt.Errorf("delete registry grant: %w", err)
 	}
-	if err := r.client.RevokeTokenForUser(ctx, adminAccess, alice.ID, aliceRegistryToken.ID); err != nil {
+	if err := r.client.RevokeTokenForOperator(ctx, adminAccess, alice.ID, aliceRegistryToken.ID); err != nil {
 		return fmt.Errorf("revoke admin-created alice token: %w", err)
 	}
 	if err := r.client.RevokeToken(ctx, aliceAccess, aliceToken.ID); err != nil {
 		return fmt.Errorf("revoke alice self token: %w", err)
 	}
-	if err := r.client.SetUserRoles(ctx, adminAccess, alice.ID, nil); err != nil {
+	if err := r.client.SetOperatorRoles(ctx, adminAccess, alice.ID, nil); err != nil {
 		return fmt.Errorf("clear alice roles: %w", err)
 	}
 	if err := r.client.DeleteRole(ctx, adminAccess, aliceRole.ID); err != nil {
@@ -475,9 +475,9 @@ func (r *runner) mcpPOST(ctx context.Context, bearer, sessionID string, payload 
 	return decoded, resp.Header.Get("Mcp-Session-Id"), nil
 }
 
-func containsUser(users []applianceclient.User, userID string) bool {
-	for _, u := range users {
-		if u.ID == userID {
+func containsOperator(operators []applianceclient.Operator, operatorID string) bool {
+	for _, operator := range operators {
+		if operator.ID == operatorID {
 			return true
 		}
 	}

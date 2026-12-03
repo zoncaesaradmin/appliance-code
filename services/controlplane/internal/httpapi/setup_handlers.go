@@ -7,15 +7,15 @@ import (
 
 	"appliance-code/services/controlplane/internal/authn"
 	"appliance-code/services/controlplane/internal/bootstrap"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/storage"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 type SetupHandlers struct {
-	DB        storage.DB
-	UserStore storage.UserStore
-	RoleStore storage.RoleStore
-	Users     *users.Service
+	DB            storage.DB
+	OperatorStore storage.OperatorStore
+	RoleStore     storage.RoleStore
+	Operators     *operators.Service
 }
 
 type setupStatusResponse struct {
@@ -33,7 +33,7 @@ type createFirstAdminResponse struct {
 }
 
 func (h *SetupHandlers) Status(w http.ResponseWriter, r *http.Request) {
-	initialized, err := bootstrap.Initialized(r.Context(), h.UserStore)
+	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorStore)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -65,7 +65,7 @@ func (h *SetupHandlers) CreateFirstAdmin(w http.ResponseWriter, r *http.Request)
 		req.DisplayName = req.Username
 	}
 
-	created, err := bootstrap.Init(r.Context(), h.DB, h.UserStore, h.RoleStore, h.Users, req.Username, req.Password, req.DisplayName)
+	created, err := bootstrap.Init(r.Context(), h.DB, h.OperatorStore, h.RoleStore, h.Operators, req.Username, req.Password, req.DisplayName)
 	switch {
 	case errors.Is(err, bootstrap.ErrAlreadyInitialized):
 		WriteProblem(w, r, http.StatusConflict, "already_initialized", "Appliance is already initialized", "")

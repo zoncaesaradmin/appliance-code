@@ -78,8 +78,8 @@ function formatTarget(event: AuditEvent): string {
 }
 
 function formatActor(event: AuditEvent): string {
-  if (event.actorUserId) {
-    return event.actorUserId;
+  if (event.actorOperatorId) {
+    return event.actorOperatorId;
   }
   return event.actorType || "—";
 }

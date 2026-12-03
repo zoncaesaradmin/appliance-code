@@ -156,13 +156,13 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 
 	authDeps := httpapi.AuthDeps{
 		Sessions: services.Sessions, Tokens: services.Tokens, Authz: services.Authz,
-		Users: services.Users, Roles: services.Roles,
+		Operators: services.Operators, Roles: services.Roles,
 	}
 	deps := httpapi.Deps{
 		Logger: logger,
 		Auth:   authDeps,
-		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Users: services.Users, UserStore: services.UserStore},
-		SetupH: &httpapi.SetupHandlers{DB: services.DB, UserStore: services.UserStore, RoleStore: services.RoleStore, Users: services.Users},
+		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, OperatorStore: services.OperatorStore},
+		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorStore: services.OperatorStore, RoleStore: services.RoleStore, Operators: services.Operators},
 		CapabilitiesH: &httpapi.CapabilitiesHandlers{
 			Profile:      services.ApplianceProfile.Name,
 			Capabilities: services.ApplianceProfile.Capabilities,
@@ -176,9 +176,9 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 		ForwardAuthH: &httpapi.ForwardAuthHandlers{
 			Auth: authDeps, Audit: services.Audit, Capabilities: services.ApplianceProfile.Capabilities,
 		},
-		UsersH:         &httpapi.UserHandlers{Users: services.Users, Roles: services.Roles},
+		OperatorsH:     &httpapi.OperatorHandlers{Operators: services.Operators, Roles: services.Roles},
 		RolesH:         &httpapi.RoleHandlers{Roles: services.Roles},
-		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens},
+		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens, Operators: services.Operators},
 		LANDNSPublishH: &httpapi.LANDNSPublishHandlers{Audit: services.Audit},
 		LicensingH:     &httpapi.LicensingHandlers{Licensing: services.Licensing},
 		SetupStateH: &httpapi.SetupStateHandlers{
@@ -205,12 +205,12 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameArtifactRegistry) {
 		deps.RegistryH = &httpapi.RegistryTokenHandlers{
-			Auth: authDeps, Users: services.Users, Authorizer: services.RegistryAuthorizer,
+			Auth: authDeps, Operators: services.Operators, Authorizer: services.RegistryAuthorizer,
 			Keys: services.Keys, Issuer: cfg.CanonicalOrigin,
 		}
 		deps.RegistryGrantsH = &httpapi.RegistryGrantHandlers{Grants: services.RegistryGrantStore, Audit: services.Audit}
 		deps.RegistryCatalogH = &httpapi.RegistryCatalogHandlers{
-			ArtifactServer: services.ArtifactServer, Authorizer: services.RegistryAuthorizer, Users: services.Users,
+			ArtifactServer: services.ArtifactServer, Authorizer: services.RegistryAuthorizer, Operators: services.Operators,
 		}
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameFiles) || resolved.Capabilities.Enabled(appliance.CapabilityVideo) {
@@ -259,11 +259,11 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 // bootstrap package, mirroring how the real CLI does it.
 func (ts *testServer) bootstrapAdmin(t *testing.T, username, password string) string {
 	t.Helper()
-	result, err := bootstrap.Init(t.Context(), ts.services.DB, ts.services.UserStore, ts.services.RoleStore, ts.services.Users, username, password, username)
+	result, err := bootstrap.Init(t.Context(), ts.services.DB, ts.services.OperatorStore, ts.services.RoleStore, ts.services.Operators, username, password, username)
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
-	return result.AdminUserID
+	return result.AdminOperatorID
 }
 
 // createUserWithRole creates a user assigned exactly roleID, for driving
@@ -271,11 +271,11 @@ func (ts *testServer) bootstrapAdmin(t *testing.T, username, password string) st
 func (ts *testServer) createUserWithRole(t *testing.T, username, password, roleID string) string {
 	t.Helper()
 	actor := audit.Actor{Type: storage.AuditActorSystem, AuthMethod: "test"}
-	user, err := ts.services.Users.Create(t.Context(), actor, username, username, password)
+	user, err := ts.services.Operators.Create(t.Context(), actor, username, username, password)
 	if err != nil {
 		t.Fatalf("creating user %s: %v", username, err)
 	}
-	if err := ts.services.Roles.SetUserRoles(t.Context(), actor, user.ID, []string{roleID}); err != nil {
+	if err := ts.services.Roles.SetOperatorRoles(t.Context(), actor, user.ID, []string{roleID}); err != nil {
 		t.Fatalf("assigning role to %s: %v", username, err)
 	}
 	return user.ID
@@ -653,7 +653,7 @@ func TestUnauthenticatedRequestsAreRejected(t *testing.T) {
 	ts := newTestServer(t)
 	ts.bootstrapAdmin(t, "admin", testPassword)
 
-	for _, path := range []string{"/api/v1/users", "/api/v1/roles", "/api/v1/tokens", "/api/v1/permissions"} {
+	for _, path := range []string{"/api/v1/operators", "/api/v1/roles", "/api/v1/tokens", "/api/v1/permissions"} {
 		resp := ts.doJSON(t, "GET", path, "", "")
 		if resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("GET %s without credentials = %d, want 401", path, resp.StatusCode)
@@ -679,6 +679,9 @@ func TestForwardAuthCheckAllowsAuthorizedMCPRequest(t *testing.T) {
 	}
 	if got := resp.Header.Get("X-Appliance-User-Id"); got == "" {
 		t.Error("forward auth should return X-Appliance-User-Id")
+	}
+	if got := resp.Header.Get("X-Appliance-Tenant-ID"); got != storage.DefaultTenantID {
+		t.Errorf("X-Appliance-Tenant-ID = %q, want %q", got, storage.DefaultTenantID)
 	}
 	if got := resp.Header.Get("X-Appliance-Username"); got != "admin" {
 		t.Errorf("X-Appliance-Username = %q, want admin", got)
@@ -773,7 +776,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 		permission string
 	}
 	probes := []probe{
-		{"users.read", "GET", "/api/v1/users", "", roles.PermUsersRead},
+		{"operators.read", "GET", "/api/v1/operators", "", roles.PermOperatorsRead},
 		{"roles.read", "GET", "/api/v1/roles", "", roles.PermRolesRead},
 		{"permissions.read", "GET", "/api/v1/permissions", "", roles.PermRolesRead},
 		{"tokens.read.self", "GET", "/api/v1/tokens", "", roles.PermTokensReadSelf},
@@ -814,7 +817,7 @@ func TestLastAdministratorInvariantOverHTTP(t *testing.T) {
 	adminID := ts.bootstrapAdmin(t, "admin", testPassword)
 	token := ts.login(t, "admin", testPassword)
 
-	resp := ts.doJSON(t, "POST", "/api/v1/users/"+adminID+"/disable", token, "")
+	resp := ts.doJSON(t, "POST", "/api/v1/operators/"+adminID+"/disable", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusConflict {
 		t.Errorf("disabling the last administrator over HTTP = %d, want 409", resp.StatusCode)

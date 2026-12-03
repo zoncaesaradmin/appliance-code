@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	DefaultTenantID       = "zonited-solutions"
+	DefaultTenantID       = "default-tenant"
 	CustomerWebChannelID  = "customer-web"
 	CustomerAudience      = "customer"
 	ChannelSubjectLinked  = "linked"

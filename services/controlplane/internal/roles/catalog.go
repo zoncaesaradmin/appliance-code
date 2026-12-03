@@ -33,10 +33,10 @@ const (
 
 // Permission name constants matching the published catalog in ADR 0010.
 const (
-	PermUsersRead    = "users.read"
-	PermUsersCreate  = "users.create"
-	PermUsersUpdate  = "users.update"
-	PermUsersDisable = "users.disable"
+	PermOperatorsRead    = "operators.read"
+	PermOperatorsCreate  = "operators.create"
+	PermOperatorsUpdate  = "operators.update"
+	PermOperatorsDisable = "operators.disable"
 
 	PermRolesRead   = "roles.read"
 	PermRolesCreate = "roles.create"
@@ -109,10 +109,10 @@ const (
 
 // AllPermissions is the complete published v1 permission catalog.
 var AllPermissions = []storage.Permission{
-	{Name: PermUsersRead, Description: "Read user accounts"},
-	{Name: PermUsersCreate, Description: "Create user accounts"},
-	{Name: PermUsersUpdate, Description: "Update user profile attributes"},
-	{Name: PermUsersDisable, Description: "Disable or enable user accounts"},
+	{Name: PermOperatorsRead, Description: "Read operator accounts"},
+	{Name: PermOperatorsCreate, Description: "Create operator accounts"},
+	{Name: PermOperatorsUpdate, Description: "Update operator account attributes"},
+	{Name: PermOperatorsDisable, Description: "Disable or enable operator accounts"},
 
 	{Name: PermRolesRead, Description: "Read roles and the permission catalog"},
 	{Name: PermRolesCreate, Description: "Create custom roles"},

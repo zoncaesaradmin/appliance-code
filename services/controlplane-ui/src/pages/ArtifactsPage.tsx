@@ -11,7 +11,7 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
   const [digest, setDigest] = useState("");
   const [referrers, setReferrers] = useState<RegistryDescriptor[]>([]);
   const [grants, setGrants] = useState<RegistryGrant[]>([]);
-  const [subjectType, setSubjectType] = useState("user");
+  const [subjectType, setSubjectType] = useState("operator");
   const [subjectId, setSubjectID] = useState("admin");
   const [pathPrefix, setPathPrefix] = useState("appliance/");
   const [actions, setActions] = useState({ pull: true, push: false });
@@ -76,7 +76,7 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
           subtitle="Registry login uses your username plus an API token from Account → API Keys"
         >
           <p className="m-0 text-sm leading-6 text-slate-600">
-            Create or revoke artifact-server API tokens under Account → API Keys (user menu → Manage API keys).
+            Create or revoke artifact-server API tokens under Account → API Keys (operator menu → Manage API keys).
             Grants below only authorize repository path prefixes after that token authenticates.
           </p>
           <div className="button-row mt-3">
@@ -87,12 +87,12 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
         </Card>
         {props.pathname === "/manage/artifacts/grants" ? (
           <div className="grid-two">
-            <Card title="Create registry grant" subtitle="User or role-scoped grant creation">
+            <Card title="Create registry grant" subtitle="Operator or role-scoped grant creation">
               <form className="stack-form" onSubmit={createGrant}>
                 <label className="field">
                   <span>Subject type</span>
                   <select value={subjectType} onChange={(event) => setSubjectType(event.target.value)}>
-                    <option value="user">User</option>
+                    <option value="operator">Operator</option>
                     <option value="role">Role</option>
                   </select>
                 </label>

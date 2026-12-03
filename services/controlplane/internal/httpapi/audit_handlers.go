@@ -22,27 +22,27 @@ type AuditHandlers struct {
 }
 
 type auditEventResponse struct {
-	ID           string          `json:"id"`
-	Sequence     int64           `json:"sequence"`
-	OccurredAt   time.Time       `json:"occurredAt"`
-	ActorUserID  string          `json:"actorUserId,omitempty"`
-	ActorType    string          `json:"actorType"`
-	AuthMethod   string          `json:"authMethod,omitempty"`
-	CredentialID string          `json:"credentialId,omitempty"`
-	Action       string          `json:"action"`
-	TargetType   string          `json:"targetType,omitempty"`
-	TargetID     string          `json:"targetId,omitempty"`
-	Outcome      string          `json:"outcome"`
-	ReasonCode   string          `json:"reasonCode,omitempty"`
-	RequestID    string          `json:"requestId,omitempty"`
-	SourceAddr   string          `json:"sourceAddr,omitempty"`
-	Severity     string          `json:"severity"`
-	Details      json.RawMessage `json:"details,omitempty"`
+	ID              string          `json:"id"`
+	Sequence        int64           `json:"sequence"`
+	OccurredAt      time.Time       `json:"occurredAt"`
+	ActorOperatorID string          `json:"actorOperatorId,omitempty"`
+	ActorType       string          `json:"actorType"`
+	AuthMethod      string          `json:"authMethod,omitempty"`
+	CredentialID    string          `json:"credentialId,omitempty"`
+	Action          string          `json:"action"`
+	TargetType      string          `json:"targetType,omitempty"`
+	TargetID        string          `json:"targetId,omitempty"`
+	Outcome         string          `json:"outcome"`
+	ReasonCode      string          `json:"reasonCode,omitempty"`
+	RequestID       string          `json:"requestId,omitempty"`
+	SourceAddr      string          `json:"sourceAddr,omitempty"`
+	Severity        string          `json:"severity"`
+	Details         json.RawMessage `json:"details,omitempty"`
 }
 
 func toAuditEventResponse(e storage.AuditEvent) auditEventResponse {
 	resp := auditEventResponse{
-		ID: e.ID, Sequence: e.Sequence, OccurredAt: e.OccurredAt, ActorUserID: e.ActorUserID,
+		ID: e.ID, Sequence: e.Sequence, OccurredAt: e.OccurredAt, ActorOperatorID: e.ActorOperatorID,
 		ActorType: string(e.ActorType), AuthMethod: e.AuthMethod, CredentialID: e.CredentialID,
 		Action: e.Action, TargetType: e.TargetType, TargetID: e.TargetID, Outcome: string(e.Outcome),
 		ReasonCode: e.ReasonCode, RequestID: e.RequestID, SourceAddr: e.SourceAddr, Severity: string(e.Severity),
@@ -55,9 +55,9 @@ func toAuditEventResponse(e storage.AuditEvent) auditEventResponse {
 
 func (h *AuditHandlers) ListEvents(w http.ResponseWriter, r *http.Request) {
 	filter := storage.AuditFilter{
-		ActorUserID: r.URL.Query().Get("actorUserId"),
-		Action:      r.URL.Query().Get("action"),
-		Limit:       50,
+		ActorOperatorID: r.URL.Query().Get("actorOperatorId"),
+		Action:          r.URL.Query().Get("action"),
+		Limit:           50,
 	}
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -114,7 +114,7 @@ func (h *AuditHandlers) CreateExport(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusUnauthorized, "unauthorized", "Authentication required", "")
 		return
 	}
-	op, err := h.Ops.StartExport(r.Context(), principal.UserID)
+	op, err := h.Ops.StartExport(r.Context(), principal.OperatorID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return

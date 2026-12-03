@@ -18,25 +18,29 @@ type fixedGeoZoneReader struct {
 	zone Zone
 }
 
-func (r fixedGeoZoneReader) NearbyZones(context.Context, float64, float64, float64, int) ([]Zone, error) {
+func (r fixedGeoZoneReader) NearbyZones(context.Context, string, float64, float64, float64, int) ([]Zone, error) {
 	return nil, nil
 }
 
-func (r fixedGeoZoneReader) GetZone(context.Context, string) (Zone, error) {
+func (r fixedGeoZoneReader) GetZone(context.Context, string, string) (Zone, error) {
 	return r.zone, nil
 }
 
 type capturedJoinStore struct {
 	*principalTestStore
 	zoneID             string
+	zoneTenantID       string
+	zoneType           string
 	zoneLatitude       float64
 	zoneLongitude      float64
 	submittedLatitude  float64
 	submittedLongitude float64
 }
 
-func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, _ string, zoneID string) error {
+func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneTenantID, zoneID, zoneType string) error {
+	s.zoneTenantID = zoneTenantID
 	s.zoneID = zoneID
+	s.zoneType = zoneType
 	return nil
 }
 
@@ -58,6 +62,8 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 	service.SetGeoZoneReader(fixedGeoZoneReader{zone: Zone{
 		ID:        "zone-1",
 		Name:      "Local",
+		TenantID:  "default-tenant",
+		ZoneType:  ZoneTypeCommercial,
 		Latitude:  12.7000,
 		Longitude: 77.7000,
 	}})
@@ -69,6 +75,12 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 	}
 	if store.zoneID != "zone-1" {
 		t.Fatalf("zone ID = %q", store.zoneID)
+	}
+	if store.zoneTenantID != "default-tenant" {
+		t.Fatalf("zone owner tenant ID = %q", store.zoneTenantID)
+	}
+	if store.zoneType != string(ZoneTypeCommercial) {
+		t.Fatalf("zone type = %q", store.zoneType)
 	}
 	if store.zoneLatitude != 12.7000 || store.zoneLongitude != 77.7000 {
 		t.Fatalf("GeoData center = %f, %f", store.zoneLatitude, store.zoneLongitude)

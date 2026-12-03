@@ -61,8 +61,8 @@
   surrounding scrim.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
-  one name/ID search row, a five-column table (name, center latitude/longitude,
-  stable ID, area in square feet, updated),
+  one name/ID search row, a tenant-scoped table (name, type, tenant context,
+  center latitude/longitude, stable ID, area in square feet, updated),
   and 20-row pagination with small arrow controls in the table footer. Rows
   open the detail dialog; descriptions and revision metadata stay out of the
   scan path. The registry stylesheet is isolated from the map editor so global
@@ -82,6 +82,10 @@
 - The Geo editor opens centered on Bengaluru (`12.9716, 77.5946`) when no
   current location, saved zone, or operator-entered coordinate has taken
   precedence.
+- The Geo editor assigns physical zone classification at creation/update:
+  Residential is the default, Commercial is an explicit employee choice, and
+  the operator tenant is displayed read-only from the console authorization
+  context. Tenant IDs are never typed into the form.
 
 ## PWA and security
 
@@ -91,11 +95,11 @@
   uses the separate application identity service's local/test mobile OTP
   contract; it must never fall back to appliance operator credentials.
 - `/app` is the customer-oriented application entrypoint. Future
-  customer, vendor, and zone-administration entrypoints select an application
+  customer, provider, and microzone-administration entrypoints select an application
   audience/channel, but a route is not a permission grant. Their APIs must
-  enforce the resolved user, tenant, role, service, and zone scope server-side.
+  enforce the resolved user, tenant, role, offering, and microzone scope server-side.
 - The current PWA knows only application-session validity. It must not present
-  a placeholder identity as proof of customer, vendor, or administrator
+  a placeholder identity as proof of customer, provider, or administrator
   authority until the generic application-principal contract is implemented.
 
 ## Changelog
@@ -167,6 +171,9 @@
   an inside-zonity label instead of a center-distance value.
 - 2026-12-02: Reduced the unaffiliated landing prompt heading so the join call
   to action stays compact and balanced on desktop and mobile.
+- 2026-12-03: Added explicit Residential/Commercial classification and a
+  read-only operator-tenant context to the Geo zone creation form, with clear
+  staff guidance for commercial zones.
 - 2026-12-02: Rebalanced the mobile login vertically: the artwork keeps its
   width-driven height, the authentication form centers in the remaining
   viewport, and the version/copyright footer stays at the bottom.

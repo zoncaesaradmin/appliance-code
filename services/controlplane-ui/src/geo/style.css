@@ -40,3 +40,23 @@
 @media(max-width:700px){.records-heading{align-items:flex-start;flex-direction:column}.records-heading .secondary{width:100%}.records-search{align-items:stretch;flex-direction:column;gap:8px}.records-dialog__panel{padding:26px 20px}.records-details{grid-template-columns:1fr}.records-dialog__actions{flex-direction:column}.records-dialog__actions>*{width:100%;text-align:center}}
 
 /* End of Geo UI styles. */
+
+/* Zone classification is an explicit staff decision; tenant context is
+   displayed as a resolved, read-only operator value. */
+.zone-context {
+  margin: 16px 0;
+  padding: 12px 12px 1px;
+  border: 1px solid oklch(88% .015 190);
+  border-radius: 5px;
+  background: oklch(97% .008 190);
+}
+.zone-context legend {
+  padding: 0 5px;
+  font: 700 9px ui-monospace, monospace;
+  letter-spacing: .12em;
+  color: oklch(53% .045 195);
+}
+.zone-context label { margin-bottom: 10px; }
+.zone-context select { width: 100%; display: block; margin-top: 7px; padding: 10px 11px; border: 1px solid oklch(85% .018 190); border-radius: 5px; background: white; color: oklch(25% .03 200); font-size: 13px; }
+.zone-context select:focus-visible { outline: 3px solid oklch(65% .14 47); outline-offset: 2px; }
+.field-help { margin: -4px 0 12px; color: oklch(52% .025 200); font-size: 10px; line-height: 1.45; }

@@ -51,6 +51,9 @@ type Zone struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	Description     string          `json:"description"`
+	TenantID        string          `json:"tenant_id"`
+	ZoneType        string          `json:"zone_type"`
+	AccessScope     string          `json:"access_scope"`
 	Revision        int             `json:"revision"`
 	Geometry        json.RawMessage `json:"geometry"`
 	Center          json.RawMessage `json:"center,omitempty"`
@@ -203,7 +206,8 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 
 // Load atomically hands a verified snapshot to the target loader. The
 // canonical PostgresLoader below uses api.import_zones, whose SQL function
-// performs the replacement in one database transaction.
+// reconciles tenant-owned records in one database transaction while
+// preserving platform-shared records visible in the snapshot.
 func Load(ctx context.Context, loader ZoneLoader, snapshot Snapshot) (LoadResult, error) {
 	if loader == nil {
 		return LoadResult{}, errors.New("zone loader is required")
@@ -353,6 +357,36 @@ func parseZones(content []byte) ([]Zone, error) {
 		if revision < 1 || len(feature.Geometry) == 0 || !json.Valid(feature.Geometry) {
 			return nil, fmt.Errorf("feature %d has invalid geometry or revision", index)
 		}
+		tenantID, err := propertyString(feature.Properties, "tenant_id", false)
+		if err != nil {
+			return nil, fmt.Errorf("feature %d tenant_id: %w", index, err)
+		}
+		if tenantID == "" {
+			tenantID = "default-tenant"
+		}
+		zoneType, err := propertyString(feature.Properties, "zone_type", false)
+		if err != nil {
+			return nil, fmt.Errorf("feature %d zone_type: %w", index, err)
+		}
+		if zoneType == "" {
+			zoneType = "residential"
+		}
+		if zoneType != "residential" && zoneType != "commercial" {
+			return nil, fmt.Errorf("feature %d zone_type: unsupported value", index)
+		}
+		accessScope, err := propertyString(feature.Properties, "access_scope", false)
+		if err != nil {
+			return nil, fmt.Errorf("feature %d access_scope: %w", index, err)
+		}
+		if accessScope == "" {
+			accessScope = "tenant"
+			if tenantID == "default-tenant" {
+				accessScope = "platform_shared"
+			}
+		}
+		if accessScope != "tenant" && accessScope != "platform_shared" {
+			return nil, fmt.Errorf("feature %d access_scope: unsupported value", index)
+		}
 		var geometry struct {
 			Type        string          `json:"type"`
 			Coordinates json.RawMessage `json:"coordinates"`
@@ -365,7 +399,7 @@ func parseZones(content []byte) ([]Zone, error) {
 			return nil, fmt.Errorf("feature %d center: %w", index, err)
 		}
 		zones = append(zones, Zone{
-			ID: feature.ID, Name: name, Description: description, Revision: revision,
+			ID: feature.ID, Name: name, Description: description, TenantID: tenantID, ZoneType: zoneType, AccessScope: accessScope, Revision: revision,
 			Geometry: append(json.RawMessage(nil), feature.Geometry...), Center: center,
 			CenterLatitude: centerLatitude, CenterLongitude: centerLongitude,
 		})

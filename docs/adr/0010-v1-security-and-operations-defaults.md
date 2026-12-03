@@ -88,7 +88,7 @@ Built-in roles are immutable:
 
 Use explicit permissions rather than broad `write` aliases:
 
-- `users.read`, `users.create`, `users.update`, `users.disable`
+- `operators.read`, `operators.create`, `operators.update`, `operators.disable`
 - `roles.read`, `roles.create`, `roles.update`, `roles.delete`
 - `tokens.read.self`, `tokens.create.self`, `tokens.revoke.self`, `tokens.revoke.any`
 - `tokens.create.any`

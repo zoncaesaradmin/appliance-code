@@ -7,7 +7,7 @@ import (
 )
 
 // AuthDomainLocal is the only authentication domain supported in V1: the
-// appliance-local user store (not a DNS zone or security realm name).
+// appliance-local operator account store (not a DNS zone or security realm name).
 const AuthDomainLocal = "local"
 
 // SupportedAuthDomains lists every authentication domain the control plane

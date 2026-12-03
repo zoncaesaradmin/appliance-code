@@ -27,11 +27,11 @@ func NewService(roles storage.RoleStore) *Service {
 }
 
 // EffectivePermissions returns the union of permissions granted by every
-// role assigned to userID.
-func (s *Service) EffectivePermissions(ctx context.Context, userID string) (map[string]bool, error) {
-	userRoles, err := s.roles.ListUserRoles(ctx, userID)
+// role assigned to operatorID.
+func (s *Service) EffectivePermissions(ctx context.Context, operatorID string) (map[string]bool, error) {
+	userRoles, err := s.roles.ListOperatorRoles(ctx, operatorID)
 	if err != nil {
-		return nil, fmt.Errorf("authz: listing roles for user %s: %w", userID, err)
+		return nil, fmt.Errorf("authz: listing roles for user %s: %w", operatorID, err)
 	}
 
 	perms := make(map[string]bool)
@@ -47,13 +47,13 @@ func (s *Service) EffectivePermissions(ctx context.Context, userID string) (map[
 	return perms, nil
 }
 
-// Check resolves userID's effective permissions and returns ErrForbidden if
+// Check resolves operatorID's effective permissions and returns ErrForbidden if
 // permission is not among them. Callers holding an API token must first
 // intersect the result of EffectivePermissions with IntersectScopes before
 // calling HasPermission directly; Check always evaluates the user's full
 // role-derived permissions.
-func (s *Service) Check(ctx context.Context, userID, permission string) error {
-	perms, err := s.EffectivePermissions(ctx, userID)
+func (s *Service) Check(ctx context.Context, operatorID, permission string) error {
+	perms, err := s.EffectivePermissions(ctx, operatorID)
 	if err != nil {
 		return err
 	}

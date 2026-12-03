@@ -39,7 +39,7 @@ func (h *WebUIHandlers) Launch(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusConflict, "webui_model_unavailable", "Open AI Workspace requires a ready loaded model", "")
 		return
 	}
-	grant, err := h.WebUI.Issue(r.Context(), p.UserID, p.FamilyID)
+	grant, err := h.WebUI.Issue(r.Context(), p.OperatorID, p.FamilyID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "webui_launch_failed", "Could not create workspace launch", "")
 		return
@@ -83,13 +83,13 @@ func (h *WebUIHandlers) Consume(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusBadRequest, "invalid_grant", "Invalid workspace launch", "")
 		return
 	}
-	bridge, userID, displayName, err := h.WebUI.ConsumeGrant(r.Context(), strings.TrimSpace(body.Grant))
+	bridge, operatorID, displayName, err := h.WebUI.ConsumeGrant(r.Context(), strings.TrimSpace(body.Grant))
 	if err != nil {
 		WriteProblem(w, r, http.StatusUnauthorized, "invalid_grant", "Invalid or expired workspace launch", "")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]string{"bridge": bridge, "userId": userID, "displayName": displayName})
+	writeJSON(w, http.StatusOK, map[string]string{"bridge": bridge, "operatorId": operatorID, "displayName": displayName})
 }
 
 func (h *WebUIHandlers) Validate(w http.ResponseWriter, r *http.Request) {
@@ -100,11 +100,11 @@ func (h *WebUIHandlers) Validate(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusBadRequest, "invalid_bridge", "Invalid workspace session", "")
 		return
 	}
-	userID, displayName, err := h.WebUI.ValidateBridge(r.Context(), strings.TrimSpace(body.Bridge))
+	operatorID, displayName, err := h.WebUI.ValidateBridge(r.Context(), strings.TrimSpace(body.Bridge))
 	if err != nil {
 		WriteProblem(w, r, http.StatusUnauthorized, "invalid_bridge", "Workspace session expired", "")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]string{"userId": userID, "displayName": displayName})
+	writeJSON(w, http.StatusOK, map[string]string{"operatorId": operatorID, "displayName": displayName})
 }

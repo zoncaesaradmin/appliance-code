@@ -1076,24 +1076,24 @@ func TestApplicationCoreRolloutOwnsDedicatedNamespace(t *testing.T) {
 		"--set", "rollout.aceAppCore.enabled=true",
 		"--set", "rollout.aceApps.enabled=false",
 		"--set", "rollout.dnsSupport.enabled=false",
-		"--set", "appCoreNamespace.name=ace-app-core",
+		"--set", "appCoreNamespace.name=ace-core",
 	)...)
-	ns := findByKindAndName(docs, "Namespace", "ace-app-core")
+	ns := findByKindAndName(docs, "Namespace", "ace-core")
 	if ns == nil {
-		t.Fatal("ace-app-core rollout must render the dedicated namespace")
+		t.Fatal("ace-core rollout must render the dedicated namespace")
 	}
 	marker := findByKindAndName(docs, "ConfigMap", "appliance-application-core")
 	if marker == nil {
-		t.Fatal("ace-app-core rollout must render its ownership marker")
+		t.Fatal("ace-core rollout must render its ownership marker")
 	}
-	if got, _ := at(marker, "metadata", "namespace").(string); got != "ace-app-core" {
-		t.Fatalf("application-core marker namespace = %q, want ace-app-core", got)
+	if got, _ := at(marker, "metadata", "namespace").(string); got != "ace-core" {
+		t.Fatalf("application-core marker namespace = %q, want ace-core", got)
 	}
 	if findByKindAndName(docs, "Deployment", controlPlaneDeploymentName) != nil {
-		t.Fatal("ace-app-core rollout must not render the control-plane Deployment")
+		t.Fatal("ace-core rollout must not render the control-plane Deployment")
 	}
 	if findByKindAndName(docs, "Deployment", "blob-storage") != nil {
-		t.Fatal("ace-app-core rollout must not render infrastructure workloads")
+		t.Fatal("ace-core rollout must not render infrastructure workloads")
 	}
 }
 
@@ -1102,7 +1102,7 @@ func TestApplicationIdentityEndpointBelongsToAceAppsRollout(t *testing.T) {
 		"--set", "applicationServices.identity.enabled=true",
 		"--set", "config.enabledCapabilities={application-identity,application-auth}",
 		"--set", "appsNamespace.name=ace-apps",
-		"--set", "appCoreNamespace.name=ace-app-core",
+		"--set", "appCoreNamespace.name=ace-core",
 		"--set", "rollout.aceInfra.enabled=false",
 		"--set", "rollout.aceSystem.enabled=false",
 		"--set", "rollout.aceApps.enabled=false",
@@ -1111,10 +1111,10 @@ func TestApplicationIdentityEndpointBelongsToAceAppsRollout(t *testing.T) {
 	}
 	appCoreDocs := renderChart(t, append(defaultRenderArgs(), base...)...)
 	if findByKindAndName(appCoreDocs, "ConfigMap", "application-auth-endpoint") != nil {
-		t.Fatal("application-auth-endpoint must not render in the ace-app-core rollout")
+		t.Fatal("application-auth-endpoint must not render in the ace-core rollout")
 	}
 	if findByKindAndName(appCoreDocs, "NetworkPolicy", "identity-allow") != nil {
-		t.Fatal("identity NetworkPolicy must not render in the ace-app-core rollout")
+		t.Fatal("identity NetworkPolicy must not render in the ace-core rollout")
 	}
 	appsArgs := append([]string{}, base...)
 	appsArgs[13] = "rollout.aceApps.enabled=true"

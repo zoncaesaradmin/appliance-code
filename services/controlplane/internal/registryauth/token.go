@@ -38,7 +38,7 @@ type registryHeader struct {
 }
 
 // IssueToken signs a short-lived registry access token granting access,
-// scoped to subject (the authenticated user ID) and jti (a fresh, unique
+// scoped to subject (the authenticated operator ID) and jti (a fresh, unique
 // token identifier). The artifact server verifies the signature using the
 // corresponding public key; this package never validates its own output
 // back, since verification is the artifact server's responsibility, not

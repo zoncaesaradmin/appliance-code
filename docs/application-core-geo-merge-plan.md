@@ -75,7 +75,7 @@ Also fixed by this plan, not separate decisions:
 
 ## Unchanged
 
-- Namespaces `ace-control`, `ace-app-core`, `ace-apps`, and `ace-app-geo`.
+- Namespaces `ace-control`, `ace-core`, `ace-apps`, and `ace-app-geo`.
 - Two logins. Application users stay mobile OTP. Geo employees stay local username/password with `geo.read` and `geo.write`.
 - `identity_zones` in `controlplane` and `public.zones` in `geodata` stay
   different tables. Geo is the source of truth for boundaries and centers;

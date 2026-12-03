@@ -23,7 +23,15 @@ import (
 	"github.com/google/uuid"
 )
 
-const InternalAuthHeader = "X-Appliance-Internal-Auth"
+const (
+	InternalAuthHeader        = "X-Appliance-Internal-Auth"
+	OperatorTenantHeader      = "X-Appliance-Tenant-ID"
+	ApplicationTenantHeader   = "X-Application-Tenant-ID"
+	DefaultTenantID           = "default-tenant"
+	DefaultZoneType           = "residential"
+	DefaultAccessScope        = "tenant"
+	PlatformSharedAccessScope = "platform_shared"
+)
 
 type SaveRequest struct {
 	Name        string          `json:"p_name"`
@@ -31,18 +39,26 @@ type SaveRequest struct {
 	Geometry    json.RawMessage `json:"p_geometry"`
 	ID          *string         `json:"p_id"`
 	Revision    *int            `json:"p_revision"`
+	ZoneType    string          `json:"p_zone_type"`
+	AccessScope string          `json:"p_access_scope"`
 }
 
 type SavedZone struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	TenantID    string  `json:"tenant_id"`
+	ZoneType    string  `json:"zone_type"`
+	AccessScope string  `json:"access_scope"`
+	Latitude    float64 `json:"latitude"`
+	Longitude   float64 `json:"longitude"`
 }
 
 type NearbyZone struct {
 	ID             string  `json:"id"`
 	Name           string  `json:"name"`
+	TenantID       string  `json:"tenant_id"`
+	ZoneType       string  `json:"zone_type"`
+	AccessScope    string  `json:"access_scope"`
 	Latitude       float64 `json:"latitude"`
 	Longitude      float64 `json:"longitude"`
 	Distance       float64 `json:"distance_km"`
@@ -50,10 +66,10 @@ type NearbyZone struct {
 }
 
 type Store interface {
-	List(context.Context) (json.RawMessage, error)
-	Export(context.Context) (json.RawMessage, error)
-	Save(context.Context, SaveRequest) (SavedZone, error)
-	Delete(context.Context, string) (bool, error)
+	List(context.Context, string) (json.RawMessage, error)
+	Export(context.Context, string) (json.RawMessage, error)
+	Save(context.Context, string, SaveRequest) (SavedZone, error)
+	Delete(context.Context, string, string) (bool, error)
 	Ready(context.Context) error
 }
 
@@ -61,7 +77,7 @@ type Store interface {
 // window in the database. The optional interface keeps the original List
 // contract available to small test stores and older integrations.
 type PagedStore interface {
-	Search(context.Context, string, int, int) (json.RawMessage, int, error)
+	Search(context.Context, string, string, int, int) (json.RawMessage, int, error)
 }
 
 // SnapshotObjectStore is the small object-storage contract needed for Geo
@@ -125,7 +141,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 	}
 	mux.HandleFunc("GET /api/v1/geo/zones", protect(func(w http.ResponseWriter, r *http.Request) {
-		zones, err := store.List(r.Context())
+		tenantID, err := operatorTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		zones, err := store.List(r.Context(), tenantID)
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 			return
@@ -144,12 +165,17 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		tenantID, err := operatorTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		var zones json.RawMessage
 		var total int
 		if paged, ok := store.(PagedStore); ok {
-			zones, total, err = paged.Search(r.Context(), term, limit, offset)
+			zones, total, err = paged.Search(r.Context(), tenantID, term, limit, offset)
 		} else {
-			zones, total, err = filterZonePage(store, r.Context(), term, limit, offset)
+			zones, total, err = filterZonePage(store, r.Context(), tenantID, term, limit, offset)
 		}
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
@@ -169,7 +195,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		zones, err := listNearbyZones(r.Context(), store, latitude, longitude, radiusKM, limit)
+		tenantID, err := applicationTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		zones, err := listNearbyZones(r.Context(), store, tenantID, latitude, longitude, radiusKM, limit)
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 			return
@@ -183,7 +214,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "invalid zone ID", http.StatusBadRequest)
 			return
 		}
-		zone, found, err := findZone(r.Context(), store, id.String())
+		tenantID, err := applicationTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		zone, found, err := findZone(r.Context(), store, tenantID, id.String())
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 			return
@@ -201,7 +237,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "invalid zone ID", http.StatusBadRequest)
 			return
 		}
-		deleted, err := store.Delete(r.Context(), id.String())
+		tenantID, err := operatorTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		deleted, err := store.Delete(r.Context(), tenantID, id.String())
 		if err != nil {
 			http.Error(w, "could not delete zone", http.StatusServiceUnavailable)
 			return
@@ -230,7 +271,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "snapshot export is not configured", http.StatusServiceUnavailable)
 			return
 		}
-		export, err := exportSnapshot(r.Context(), store, snapshots, snapshotPrefix, time.Now)
+		tenantID, err := operatorTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		export, err := exportSnapshot(r.Context(), store, snapshots, snapshotPrefix, tenantID, time.Now)
 		if err != nil {
 			http.Error(w, "could not export zone snapshot", http.StatusBadGateway)
 			return
@@ -255,7 +301,33 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "invalid zone request", http.StatusBadRequest)
 			return
 		}
-		saved, err := store.Save(r.Context(), request)
+		tenantID, err := operatorTenantID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if request.ZoneType == "" {
+			request.ZoneType = DefaultZoneType
+		}
+		if request.ZoneType != "residential" && request.ZoneType != "commercial" {
+			http.Error(w, "invalid zone type", http.StatusBadRequest)
+			return
+		}
+		if request.AccessScope == "" {
+			request.AccessScope = DefaultAccessScope
+			if tenantID == DefaultTenantID {
+				request.AccessScope = PlatformSharedAccessScope
+			}
+		}
+		if request.AccessScope != DefaultAccessScope && request.AccessScope != PlatformSharedAccessScope {
+			http.Error(w, "invalid access scope", http.StatusBadRequest)
+			return
+		}
+		if request.AccessScope == PlatformSharedAccessScope && tenantID != DefaultTenantID {
+			http.Error(w, "platform-shared zones require the default tenant", http.StatusForbidden)
+			return
+		}
+		saved, err := store.Save(r.Context(), tenantID, request)
 		if err != nil {
 			http.Error(w, "could not save zone", http.StatusBadRequest)
 			return
@@ -264,6 +336,34 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		_ = json.NewEncoder(w).Encode(saved.ID)
 	}))
 	return mux, nil
+}
+
+func tenantIDFromHeader(r *http.Request, header string) (string, error) {
+	tenantID := strings.TrimSpace(r.Header.Get(header))
+	if tenantID == "" {
+		return DefaultTenantID, nil
+	}
+	if len(tenantID) > 63 {
+		return "", errors.New("tenant ID is too long")
+	}
+	for index, char := range tenantID {
+		if (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '-' || char == '.' {
+			if index == 0 && (char < 'a' || char > 'z') {
+				return "", errors.New("tenant ID is invalid")
+			}
+			continue
+		}
+		return "", errors.New("tenant ID is invalid")
+	}
+	return tenantID, nil
+}
+
+func operatorTenantID(r *http.Request) (string, error) {
+	return tenantIDFromHeader(r, OperatorTenantHeader)
+}
+
+func applicationTenantID(r *http.Request) (string, error) {
+	return tenantIDFromHeader(r, ApplicationTenantHeader)
 }
 
 func validIdentityToken(encoded, expected string) bool {
@@ -300,13 +400,16 @@ func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
 type storedGeoZone struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
+	TenantID        string          `json:"tenant_id"`
+	ZoneType        string          `json:"zone_type"`
+	AccessScope     string          `json:"access_scope"`
 	CenterLatitude  float64         `json:"center_latitude"`
 	CenterLongitude float64         `json:"center_longitude"`
 	Geometry        json.RawMessage `json:"geometry"`
 }
 
-func readStoredZones(ctx context.Context, store Store) ([]storedGeoZone, error) {
-	payload, err := store.List(ctx)
+func readStoredZones(ctx context.Context, store Store, tenantID string) ([]storedGeoZone, error) {
+	payload, err := store.List(ctx, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("list zones: %w", err)
 	}
@@ -317,21 +420,21 @@ func readStoredZones(ctx context.Context, store Store) ([]storedGeoZone, error) 
 	return stored, nil
 }
 
-func findZone(ctx context.Context, store Store, id string) (NearbyZone, bool, error) {
-	stored, err := readStoredZones(ctx, store)
+func findZone(ctx context.Context, store Store, tenantID, id string) (NearbyZone, bool, error) {
+	stored, err := readStoredZones(ctx, store, tenantID)
 	if err != nil {
 		return NearbyZone{}, false, err
 	}
 	for _, zone := range stored {
 		if zone.ID == id {
-			return NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude}, true, nil
+			return NearbyZone{ID: zone.ID, Name: zone.Name, TenantID: zone.TenantID, ZoneType: zone.ZoneType, AccessScope: zone.AccessScope, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude}, true, nil
 		}
 	}
 	return NearbyZone{}, false, nil
 }
 
-func listNearbyZones(ctx context.Context, store Store, latitude, longitude, radiusKM float64, limit int) ([]NearbyZone, error) {
-	stored, err := readStoredZones(ctx, store)
+func listNearbyZones(ctx context.Context, store Store, tenantID string, latitude, longitude, radiusKM float64, limit int) ([]NearbyZone, error) {
+	stored, err := readStoredZones(ctx, store, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +446,7 @@ func listNearbyZones(ctx context.Context, store Store, latitude, longitude, radi
 			if err != nil {
 				return nil, fmt.Errorf("check zone %s boundary: %w", zone.ID, err)
 			}
-			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance, InsideBoundary: insideBoundary})
+			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, TenantID: zone.TenantID, ZoneType: zone.ZoneType, AccessScope: zone.AccessScope, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance, InsideBoundary: insideBoundary})
 		}
 	}
 	sort.SliceStable(zones, func(i, j int) bool { return zones[i].Distance < zones[j].Distance })
@@ -465,8 +568,8 @@ func pageParams(r *http.Request) (int, int, error) {
 	return limit, offset, nil
 }
 
-func filterZonePage(store Store, ctx context.Context, term string, limit, offset int) (json.RawMessage, int, error) {
-	payload, err := store.List(ctx)
+func filterZonePage(store Store, ctx context.Context, tenantID, term string, limit, offset int) (json.RawMessage, int, error) {
+	payload, err := store.List(ctx, tenantID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -498,8 +601,8 @@ func filterZonePage(store Store, ctx context.Context, term string, limit, offset
 	return page, len(matches), nil
 }
 
-func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectStore, prefix string, now func() time.Time) (SnapshotExport, error) {
-	content, err := store.Export(ctx)
+func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectStore, prefix, tenantID string, now func() time.Time) (SnapshotExport, error) {
+	content, err := store.Export(ctx, tenantID)
 	if err != nil {
 		return SnapshotExport{}, err
 	}

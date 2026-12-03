@@ -222,8 +222,8 @@ curl_request GET "${INTERNAL_URL}/version"
 assert_status 200 "GET /version"
 assert_contains "${CURL_RESPONSE_BODY}" '"version"' "version response"
 
-curl_request GET "${PUBLIC_URL}/api/v1/users"
-assert_status 401 "GET /api/v1/users without auth"
+curl_request GET "${PUBLIC_URL}/api/v1/operators"
+assert_status 401 "GET /api/v1/operators without auth"
 assert_contains "${CURL_RESPONSE_BODY}" '"code":"unauthorized"' "unauthorized response"
 
 login_body_file="${RUN_DIR}/login.json"
@@ -238,7 +238,7 @@ admin_refresh_token="$(json_field "${CURL_RESPONSE_BODY}" "refreshToken")"
 
 curl_request GET "${PUBLIC_URL}/api/v1/auth/session" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/auth/session"
-assert_contains "${CURL_RESPONSE_BODY}" "\"userId\"" "session response"
+assert_contains "${CURL_RESPONSE_BODY}" "\"operatorId\"" "session response"
 assert_contains "${CURL_RESPONSE_BODY}" '"authMethod":"session"' "session response"
 
 refresh_body_file="${RUN_DIR}/refresh.json"
@@ -265,18 +265,18 @@ curl_request GET "${PUBLIC_URL}/api/v1/tokens" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/tokens"
 assert_contains "${CURL_RESPONSE_BODY}" "\"name\":\"${API_TOKEN_NAME}\"" "list tokens response"
 
-create_user_body_file="${RUN_DIR}/create-user.json"
-cat > "${create_user_body_file}" <<EOF
+create_operator_body_file="${RUN_DIR}/create-operator.json"
+cat > "${create_operator_body_file}" <<EOF
 {"username":"${ALICE_USERNAME}","displayName":"Alice","password":"${ALICE_PASSWORD}"}
 EOF
-curl_request POST "${PUBLIC_URL}/api/v1/users" "Bearer ${admin_access_token}" "${create_user_body_file}"
-assert_status 201 "POST /api/v1/users"
-assert_contains "${CURL_RESPONSE_BODY}" "\"username\":\"${ALICE_USERNAME}\"" "create user response"
-alice_user_id="$(json_field "${CURL_RESPONSE_BODY}" "id")"
+curl_request POST "${PUBLIC_URL}/api/v1/operators" "Bearer ${admin_access_token}" "${create_operator_body_file}"
+assert_status 201 "POST /api/v1/operators"
+assert_contains "${CURL_RESPONSE_BODY}" "\"username\":\"${ALICE_USERNAME}\"" "create operator response"
+alice_operator_id="$(json_field "${CURL_RESPONSE_BODY}" "id")"
 
-curl_request GET "${PUBLIC_URL}/api/v1/users" "Bearer ${admin_access_token}"
-assert_status 200 "GET /api/v1/users"
-assert_contains "${CURL_RESPONSE_BODY}" "\"username\":\"${ALICE_USERNAME}\"" "list users response"
+curl_request GET "${PUBLIC_URL}/api/v1/operators" "Bearer ${admin_access_token}"
+assert_status 200 "GET /api/v1/operators"
+assert_contains "${CURL_RESPONSE_BODY}" "\"username\":\"${ALICE_USERNAME}\"" "list operators response"
 
 curl_request GET "${PUBLIC_URL}/api/v1/roles" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/roles"
@@ -284,7 +284,7 @@ assert_contains "${CURL_RESPONSE_BODY}" '"name":"administrator"' "list roles res
 
 curl_request GET "${PUBLIC_URL}/api/v1/permissions" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/permissions"
-assert_contains "${CURL_RESPONSE_BODY}" '"name":"users.read"' "list permissions response"
+assert_contains "${CURL_RESPONSE_BODY}" '"name":"operators.read"' "list permissions response"
 
 create_role_body_file="${RUN_DIR}/create-role.json"
 cat > "${create_role_body_file}" <<EOF
@@ -295,12 +295,12 @@ assert_status 201 "POST /api/v1/roles"
 assert_contains "${CURL_RESPONSE_BODY}" "\"name\":\"${ROLE_NAME}\"" "create role response"
 role_id="$(json_field "${CURL_RESPONSE_BODY}" "id")"
 
-set_roles_body_file="${RUN_DIR}/set-user-roles.json"
+set_roles_body_file="${RUN_DIR}/set-operator-roles.json"
 cat > "${set_roles_body_file}" <<EOF
 {"roleIds":["${role_id}"]}
 EOF
-curl_request PUT "${PUBLIC_URL}/api/v1/users/${alice_user_id}/roles" "Bearer ${admin_access_token}" "${set_roles_body_file}"
-assert_status 204 "PUT /api/v1/users/{id}/roles"
+curl_request PUT "${PUBLIC_URL}/api/v1/operators/${alice_operator_id}/roles" "Bearer ${admin_access_token}" "${set_roles_body_file}"
+assert_status 204 "PUT /api/v1/operators/{id}/roles"
 
 alice_login_body_file="${RUN_DIR}/alice-login.json"
 cat > "${alice_login_body_file}" <<EOF
@@ -313,21 +313,21 @@ alice_access_token="$(json_field "${CURL_RESPONSE_BODY}" "accessToken")"
 curl_request GET "${PUBLIC_URL}/api/v1/tokens" "Bearer ${alice_access_token}"
 assert_status 200 "GET /api/v1/tokens for alice"
 
-curl_request GET "${PUBLIC_URL}/api/v1/users" "Bearer ${alice_access_token}"
-assert_status 403 "GET /api/v1/users for alice"
+curl_request GET "${PUBLIC_URL}/api/v1/operators" "Bearer ${alice_access_token}"
+assert_status 403 "GET /api/v1/operators for alice"
 assert_contains "${CURL_RESPONSE_BODY}" '"code":"forbidden"' "alice forbidden response"
 
 create_alice_token_body_file="${RUN_DIR}/create-alice-token.json"
 cat > "${create_alice_token_body_file}" <<EOF
 {"name":"${ALICE_API_TOKEN_NAME}","scopes":["artifacts.read"]}
 EOF
-curl_request POST "${PUBLIC_URL}/api/v1/users/${alice_user_id}/tokens" "Bearer ${admin_access_token}" "${create_alice_token_body_file}"
-assert_status 201 "POST /api/v1/users/{id}/tokens"
+curl_request POST "${PUBLIC_URL}/api/v1/operators/${alice_operator_id}/tokens" "Bearer ${admin_access_token}" "${create_alice_token_body_file}"
+assert_status 201 "POST /api/v1/operators/{id}/tokens"
 alice_api_token="$(json_field "${CURL_RESPONSE_BODY}" "token")"
 
 create_grant_body_file="${RUN_DIR}/create-grant.json"
 cat > "${create_grant_body_file}" <<EOF
-{"subjectType":"user","subjectId":"${alice_user_id}","pathPrefix":"ci/pipeline-a","actions":["pull"]}
+{"subjectType":"operator","subjectId":"${alice_operator_id}","pathPrefix":"ci/pipeline-a","actions":["pull"]}
 EOF
 curl_request POST "${PUBLIC_URL}/api/v1/registry/grants" "Bearer ${admin_access_token}" "${create_grant_body_file}"
 assert_status 201 "POST /api/v1/registry/grants"
@@ -378,10 +378,10 @@ Validated flows:
 - unauthorized rejection
 - login, session, refresh
 - self token create/list/revoke
-- user create/list
+- operator create/list
 - roles and permissions list
 - custom role create and assignment
-- forbidden RBAC response for limited user
+- forbidden RBAC response for limited operator
 - registry grant CRUD
 - registry token issuance
 - build create/get/list/logs

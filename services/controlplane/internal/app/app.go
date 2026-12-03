@@ -96,13 +96,13 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 
 	authDeps := reqauth.Deps{
 		Sessions: services.Sessions, Tokens: services.Tokens, Authz: services.Authz,
-		Users: services.Users, Roles: services.Roles,
+		Operators: services.Operators, Roles: services.Roles,
 	}
 	deps := httpapi.Deps{
 		Logger: logger,
 		Auth:   authDeps,
-		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Users: services.Users, UserStore: services.UserStore},
-		SetupH: &httpapi.SetupHandlers{DB: services.DB, UserStore: services.UserStore, RoleStore: services.RoleStore, Users: services.Users},
+		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, OperatorStore: services.OperatorStore},
+		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorStore: services.OperatorStore, RoleStore: services.RoleStore, Operators: services.Operators},
 		CapabilitiesH: &httpapi.CapabilitiesHandlers{
 			Profile:      services.ApplianceProfile.Name,
 			Capabilities: services.ApplianceProfile.Capabilities,
@@ -117,9 +117,9 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 		ForwardAuthH: &httpapi.ForwardAuthHandlers{
 			Auth: authDeps, Audit: services.Audit, Capabilities: services.ApplianceProfile.Capabilities,
 		},
-		UsersH:         &httpapi.UserHandlers{Users: services.Users, Roles: services.Roles},
+		OperatorsH:     &httpapi.OperatorHandlers{Operators: services.Operators, Roles: services.Roles},
 		RolesH:         &httpapi.RoleHandlers{Roles: services.Roles},
-		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens},
+		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens, Operators: services.Operators},
 		LANDNSPublishH: &httpapi.LANDNSPublishHandlers{Audit: services.Audit},
 		LicensingH:     &httpapi.LicensingHandlers{Licensing: services.Licensing},
 		SetupStateH: &httpapi.SetupStateHandlers{
@@ -149,12 +149,12 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameArtifactRegistry) {
 		deps.RegistryH = &httpapi.RegistryTokenHandlers{
-			Auth: authDeps, Users: services.Users, Authorizer: services.RegistryAuthorizer,
+			Auth: authDeps, Operators: services.Operators, Authorizer: services.RegistryAuthorizer,
 			Keys: services.Keys, Issuer: cfg.CanonicalOrigin,
 		}
 		deps.RegistryGrantsH = &httpapi.RegistryGrantHandlers{Grants: services.RegistryGrantStore, Audit: services.Audit}
 		deps.RegistryCatalogH = &httpapi.RegistryCatalogHandlers{
-			ArtifactServer: services.ArtifactServer, Authorizer: services.RegistryAuthorizer, Users: services.Users,
+			ArtifactServer: services.ArtifactServer, Authorizer: services.RegistryAuthorizer, Operators: services.Operators,
 		}
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameFiles) || services.ApplianceProfile.Capabilities.Enabled(appliance.CapabilityVideo) {

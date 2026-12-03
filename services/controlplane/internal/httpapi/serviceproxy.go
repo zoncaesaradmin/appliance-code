@@ -142,8 +142,13 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			WriteProblem(w, r, http.StatusForbidden, "forbidden", "Insufficient permissions", "")
 			return
 		}
+		// Tenant context is selected by the authenticated console user. Do not
+		// forward a browser-supplied tenant header to a tenant-scoped upstream.
+		r.Header.Del("X-Appliance-Tenant-ID")
+		r.Header.Set("X-Appliance-Tenant-ID", principal.TenantID)
 
-		r.Header.Del(forwardauth.HeaderUserID)
+		r.Header.Del(forwardauth.HeaderPrincipalID)
+		r.Header.Del(forwardauth.HeaderTenantID)
 		r.Header.Del(forwardauth.HeaderUsername)
 		r.Header.Del(forwardauth.HeaderAuthDomain)
 		r.Header.Del(forwardauth.HeaderAuthMethod)
@@ -153,7 +158,8 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		if domain == "" {
 			domain = authn.AuthDomainLocal
 		}
-		r.Header.Set(forwardauth.HeaderUserID, principal.UserID)
+		r.Header.Set(forwardauth.HeaderPrincipalID, principal.OperatorID)
+		r.Header.Set(forwardauth.HeaderTenantID, principal.TenantID)
 		r.Header.Set(forwardauth.HeaderUsername, principal.Username)
 		r.Header.Set(forwardauth.HeaderAuthDomain, domain)
 		r.Header.Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)

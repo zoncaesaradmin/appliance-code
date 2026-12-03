@@ -8,13 +8,13 @@ CREATE TABLE identity_tenants (
 );
 
 INSERT INTO identity_tenants (id, display_name, status, created_at)
-VALUES ('zonited-solutions', 'Zonited Solutions', 'active', CURRENT_TIMESTAMP)
+VALUES ('default-tenant', 'Default tenant', 'active', CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE identity_channels (
     id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'),
     tenant_id text NOT NULL REFERENCES identity_tenants (id),
-    audience text NOT NULL CHECK (audience IN ('customer', 'vendor', 'zone-admin', 'tenant-admin')),
+    audience text NOT NULL CHECK (audience IN ('customer', 'provider', 'zone-admin', 'tenant-admin')),
     auto_register boolean NOT NULL DEFAULT false,
     enabled boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL,
@@ -23,10 +23,10 @@ CREATE TABLE identity_channels (
 CREATE INDEX identity_channels_tenant_idx ON identity_channels (tenant_id);
 
 INSERT INTO identity_channels (id, tenant_id, audience, auto_register, enabled, created_at, updated_at)
-VALUES ('customer-web', 'zonited-solutions', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+VALUES ('customer-web', 'default-tenant', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO identity_channels (id, tenant_id, audience, auto_register, enabled, created_at, updated_at)
-VALUES ('customer-whatsapp', 'zonited-solutions', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+VALUES ('customer-whatsapp', 'default-tenant', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE identity_channel_subjects (
@@ -42,7 +42,7 @@ CREATE TABLE identity_channel_subjects (
 CREATE INDEX identity_channel_subjects_user_idx ON identity_channel_subjects (user_id);
 
 ALTER TABLE identity_sessions ADD COLUMN session_id text;
-ALTER TABLE identity_sessions ADD COLUMN tenant_id text NOT NULL DEFAULT 'zonited-solutions' REFERENCES identity_tenants (id);
+ALTER TABLE identity_sessions ADD COLUMN tenant_id text NOT NULL DEFAULT 'default-tenant' REFERENCES identity_tenants (id);
 ALTER TABLE identity_sessions ADD COLUMN channel_id text NOT NULL DEFAULT 'customer-web' REFERENCES identity_channels (id);
 ALTER TABLE identity_sessions ADD COLUMN subject_id text REFERENCES identity_channel_subjects (id);
 ALTER TABLE identity_sessions ADD COLUMN audience text NOT NULL DEFAULT 'customer';

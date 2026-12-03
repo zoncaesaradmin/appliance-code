@@ -10,9 +10,9 @@ import (
 
 	"appliance-code/services/controlplane/internal/audit"
 	"appliance-code/services/controlplane/internal/authn"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 // ErrAlreadyInitialized is returned when Init is called against a database
@@ -21,14 +21,14 @@ var ErrAlreadyInitialized = errors.New("bootstrap: appliance is already initiali
 
 // Result reports the created administrator's identity.
 type Result struct {
-	AdminUserID string
-	Username    string
+	AdminOperatorID string
+	Username        string
 }
 
 // Initialized reports whether a non-system user exists, meaning the appliance
 // has completed first-admin setup.
-func Initialized(ctx context.Context, userStore storage.UserStore) (bool, error) {
-	existing, err := userStore.List(ctx)
+func Initialized(ctx context.Context, operatorStore storage.OperatorStore) (bool, error) {
+	existing, err := operatorStore.List(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -44,10 +44,10 @@ func Initialized(ctx context.Context, userStore storage.UserStore) (bool, error)
 // assignment in one transaction, refusing to run if any user already
 // exists. It never overwrites or reinitializes an already-initialized
 // appliance.
-func Init(ctx context.Context, db storage.DB, userStore storage.UserStore, roleStore storage.RoleStore, usersSvc *users.Service, adminUsername, adminPassword, displayName string) (Result, error) {
+func Init(ctx context.Context, db storage.DB, operatorStore storage.OperatorStore, roleStore storage.RoleStore, operatorsSvc *operators.Service, adminUsername, adminPassword, displayName string) (Result, error) {
 	var result Result
 	err := db.WithTx(ctx, func(ctx context.Context) error {
-		existing, err := userStore.List(ctx)
+		existing, err := operatorStore.List(ctx)
 		if err != nil {
 			return err
 		}
@@ -57,16 +57,16 @@ func Init(ctx context.Context, db storage.DB, userStore storage.UserStore, roleS
 			}
 		}
 
-		user, err := usersSvc.Create(ctx, audit.Actor{Type: storage.AuditActorSystem, AuthMethod: "bootstrap"}, adminUsername, displayName, adminPassword)
+		user, err := operatorsSvc.Create(ctx, audit.Actor{Type: storage.AuditActorSystem, AuthMethod: "bootstrap"}, adminUsername, displayName, adminPassword)
 		if err != nil {
 			return err
 		}
 
-		if err := roleStore.AssignUserRole(ctx, user.ID, roles.AdministratorRoleID); err != nil {
+		if err := roleStore.AssignOperatorRole(ctx, user.ID, roles.AdministratorRoleID); err != nil {
 			return err
 		}
 
-		result = Result{AdminUserID: user.ID, Username: user.Username}
+		result = Result{AdminOperatorID: user.ID, Username: user.Username}
 		return nil
 	})
 	return result, err

@@ -35,12 +35,12 @@ func (s *PostgresStore) LookupDiscoveryPrincipal(ctx context.Context, tokenHash 
 	return principal, nil
 }
 
-func (s *PostgresStore) EnsureZoneReference(ctx context.Context, tenantID, zoneID string) error {
+func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneTenantID, zoneID, zoneType string) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO identity_zones (id, tenant_id, join_radius_m, created_at)
-		VALUES ($1, $2, $3, now())
-		ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id`,
-		zoneID, tenantID, defaultJoinRadiusM)
+		INSERT INTO identity_zones (id, tenant_id, zone_type, join_radius_m, created_at)
+		VALUES ($1, $2, $3, $4, now())
+		ON CONFLICT (id) DO UPDATE SET zone_type = EXCLUDED.zone_type`,
+		zoneID, zoneTenantID, zoneType, defaultJoinRadiusM)
 	if err != nil {
 		return fmt.Errorf("ensure zone reference: %w", err)
 	}
@@ -49,8 +49,9 @@ func (s *PostgresStore) EnsureZoneReference(ctx context.Context, tenantID, zoneI
 
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenantID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.tenant_id, m.zone_id
+		SELECT m.tenant_id, m.zone_id, z.zone_type
 		FROM identity_zone_memberships m
+		JOIN identity_zones z ON z.id = m.zone_id
 		WHERE m.user_id = $1 AND m.tenant_id = $2 AND m.status = 'active'
 		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, tenantID)
 	if err != nil {
@@ -60,7 +61,7 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenan
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
-		if err := rows.Scan(&membership.TenantID, &membership.ZoneID); err != nil {
+		if err := rows.Scan(&membership.TenantID, &membership.ZoneID, &membership.ZoneType); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
 		}
 		memberships = append(memberships, membership)
@@ -78,7 +79,8 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 	}
 	defer func() { _ = tx.Rollback() }()
 	var joinRadiusM int
-	err = tx.QueryRowContext(ctx, `SELECT join_radius_m FROM identity_zones WHERE id = $1 AND tenant_id = $2 FOR SHARE`, zoneID, tenantID).Scan(&joinRadiusM)
+	var zoneType ZoneType
+	err = tx.QueryRowContext(ctx, `SELECT join_radius_m, zone_type FROM identity_zones WHERE id = $1 FOR SHARE`, zoneID).Scan(&joinRadiusM, &zoneType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return JoinRequest{}, ErrInvalidZone
 	}
@@ -102,14 +104,15 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 	var request JoinRequest
 	autoApproved := status == "approved"
 	var storedApprovedAt sql.NullTime
-	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, tenant_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, tenantID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, tenant_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, tenant_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, tenantID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
 	}
 	request.ApprovalMode = approvalMode
+	request.ZoneType = zoneType
 	request.DistanceKM = distance
 	if request.Status == "approved" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, tenant_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4) ON CONFLICT (user_id, zone_id) DO UPDATE SET status = 'active'`, userID, tenantID, zoneID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, tenant_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4) ON CONFLICT (user_id, tenant_id, zone_id) DO UPDATE SET status = 'active'`, userID, tenantID, zoneID, now); err != nil {
 			return JoinRequest{}, fmt.Errorf("create zone membership: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = 'onboarded' WHERE id = $1`, userID); err != nil {
@@ -126,7 +129,7 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 
 func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, tenantID, name string, now time.Time) (ZoneCreationRequest, error) {
 	var request ZoneCreationRequest
-	err := s.db.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, tenant_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, tenantID, name, now).Scan(&request.Name, &request.Status)
+	err := s.db.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, tenant_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, tenant_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, tenantID, name, now).Scan(&request.Name, &request.Status)
 	if err != nil {
 		return ZoneCreationRequest{}, fmt.Errorf("create zone creation request: %w", err)
 	}

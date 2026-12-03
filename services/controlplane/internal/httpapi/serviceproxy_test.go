@@ -10,9 +10,10 @@ import (
 )
 
 func TestGeoWildcardProxyPreservesPathAndAuthorization(t *testing.T) {
-	var gotPath, gotQuery string
+	var gotPath, gotQuery, gotTenant string
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+		gotTenant = r.Header.Get("X-Appliance-Tenant-ID")
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer upstream.Close()
@@ -28,14 +29,27 @@ func TestGeoWildcardProxyPreservesPathAndAuthorization(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle(proxyPattern(route), handler)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/editor/rpc/save_zone?order=name.asc", nil)
-	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{UserID: "u1", Permissions: map[string]bool{"geo.read": true}}))
+	req.Header.Set("X-Appliance-Tenant-ID", "attacker-tenant")
+	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorID: "u1", Permissions: map[string]bool{"geo.read": true}}))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent || gotPath != "/api/v1/geo/editor/rpc/save_zone" || gotQuery != "order=name.asc" {
 		t.Fatalf("status=%d path=%q query=%q", rec.Code, gotPath, gotQuery)
 	}
+	if gotTenant != "" {
+		t.Fatalf("browser tenant header was not replaced: %q", gotTenant)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/geo/editor/rpc/save_zone?order=name.asc", nil)
+	req.Header.Set("X-Appliance-Tenant-ID", "attacker-tenant")
+	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorID: "u1", TenantID: "tenant-a", Permissions: map[string]bool{"geo.read": true}}))
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent || gotTenant != "tenant-a" {
+		t.Fatalf("status=%d trusted tenant=%q, want tenant-a", rec.Code, gotTenant)
+	}
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones", nil)
-	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{UserID: "u2", Permissions: map[string]bool{}}))
+	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorID: "u2", Permissions: map[string]bool{}}))
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {

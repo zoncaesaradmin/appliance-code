@@ -39,8 +39,10 @@ type LoginResult struct {
 }
 
 type Session struct {
-	UserID      string   `json:"userId"`
+	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
+	DisplayName string   `json:"displayName"`
+	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`
@@ -108,7 +110,7 @@ type CreateRegistryGrantRequest struct {
 // APIToken is token metadata. The raw secret is only on CreateAPITokenResult.
 type APIToken struct {
 	ID         string     `json:"id"`
-	UserID     string     `json:"userId"`
+	OperatorID string     `json:"operatorId"`
 	Name       string     `json:"name"`
 	Scopes     []string   `json:"scopes,omitempty"`
 	CreatedAt  time.Time  `json:"createdAt"`

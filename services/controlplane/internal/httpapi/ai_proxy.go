@@ -36,7 +36,7 @@ func NewAIProxyHandler(logger logging.Logger, baseURL string) (http.Handler, err
 			pr.Out.Header.Del("X-Appliance-User-Id")
 			pr.Out.Header.Del("X-Appliance-Request-Id")
 			if principal, ok := PrincipalFromContext(pr.In.Context()); ok {
-				pr.Out.Header.Set("X-Appliance-User-Id", principal.UserID)
+				pr.Out.Header.Set("X-Appliance-User-Id", principal.OperatorID)
 			}
 			if requestID := requestIDFromRequest(pr.In); requestID != "" {
 				pr.Out.Header.Set("X-Appliance-Request-Id", requestID)

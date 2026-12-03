@@ -71,7 +71,7 @@ func TestAIProxyInjectsAuthenticatedIdentity(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "/ai/v1/chat/completions", nil)
 	req.Header.Set("X-Appliance-User-Id", "attacker")
-	ctx := context.WithValue(req.Context(), principalCtxKey{}, Principal{UserID: "user-1"})
+	ctx := context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorID: "user-1"})
 	req = req.WithContext(ctxutil.WithRequestID(ctx, "request-1"))
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 }

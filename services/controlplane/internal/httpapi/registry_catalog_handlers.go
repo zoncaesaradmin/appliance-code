@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"appliance-code/services/controlplane/internal/artifactserver"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/registryauth"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 // RegistryCatalogHandlers implements the read-only repository/tag/referrer
@@ -18,24 +18,24 @@ import (
 type RegistryCatalogHandlers struct {
 	ArtifactServer artifactserver.Client
 	Authorizer     *registryauth.Authorizer
-	Users          *users.Service
+	Operators      *operators.Service
 }
 
-func (h *RegistryCatalogHandlers) callerIdentity(r *http.Request) (userID, username string, ok bool) {
+func (h *RegistryCatalogHandlers) callerIdentity(r *http.Request) (operatorID, username string, ok bool) {
 	principal, ok := PrincipalFromContext(r.Context())
 	if !ok {
 		return "", "", false
 	}
-	user, err := h.Users.Get(r.Context(), principal.UserID)
+	user, err := h.Operators.Get(r.Context(), principal.OperatorID)
 	if err != nil {
 		return "", "", false
 	}
-	return principal.UserID, user.Username, true
+	return principal.OperatorID, user.Username, true
 }
 
 func (h *RegistryCatalogHandlers) ListRepositories(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	userID, username, ok := h.callerIdentity(r)
+	operatorID, username, ok := h.callerIdentity(r)
 	if !ok {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -47,7 +47,7 @@ func (h *RegistryCatalogHandlers) ListRepositories(w http.ResponseWriter, r *htt
 		return
 	}
 
-	visible, err := h.Authorizer.FilterPullable(r.Context(), userID, username, principal.Permissions, all)
+	visible, err := h.Authorizer.FilterPullable(r.Context(), operatorID, username, principal.Permissions, all)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -59,7 +59,7 @@ func (h *RegistryCatalogHandlers) ListRepositories(w http.ResponseWriter, r *htt
 
 func (h *RegistryCatalogHandlers) checkRepositoryPullable(w http.ResponseWriter, r *http.Request, repository string) bool {
 	principal, _ := PrincipalFromContext(r.Context())
-	userID, username, ok := h.callerIdentity(r)
+	operatorID, username, ok := h.callerIdentity(r)
 	if !ok {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return false
@@ -69,7 +69,7 @@ func (h *RegistryCatalogHandlers) checkRepositoryPullable(w http.ResponseWriter,
 		WriteValidationProblem(w, r, err.Error(), nil)
 		return false
 	}
-	canPull, err := h.Authorizer.CanPull(r.Context(), userID, username, principal.Permissions, normalized)
+	canPull, err := h.Authorizer.CanPull(r.Context(), operatorID, username, principal.Permissions, normalized)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return false

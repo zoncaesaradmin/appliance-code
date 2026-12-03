@@ -22,7 +22,7 @@ type Deps struct {
 	CapabilitiesH    *CapabilitiesHandlers
 	IdentityH        *IdentityHandlers
 	ForwardAuthH     *ForwardAuthHandlers
-	UsersH           *UserHandlers
+	OperatorsH       *OperatorHandlers
 	RolesH           *RoleHandlers
 	TokensH          *TokenHandlers
 	RegistryH        *RegistryTokenHandlers
@@ -63,7 +63,7 @@ type wrappers struct {
 }
 
 // NewPublicMux builds the mux for the public-facing listener: the Phase 2
-// auth/user/role/token surface, protected by RequireAuth and per-route
+// auth/operator/role/token surface, protected by RequireAuth and per-route
 // RequirePermission/RequireAnyPermission. Everything else falls through to
 // a standard application/problem+json 404.
 func NewPublicMux(deps Deps, capabilities appliance.Set, modules []appliance.ModuleDescriptor) (http.Handler, error) {
@@ -383,59 +383,59 @@ func publicRoutes() []publicRoute {
 			}
 			return http.HandlerFunc(deps.ForwardAuthH.Check), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersCreate, deps.UsersH.Create), nil
+			return w.protect(roles.PermOperatorsCreate, deps.OperatorsH.Create), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/users", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/operators", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersRead, deps.UsersH.List), nil
+			return w.protect(roles.PermOperatorsRead, deps.OperatorsH.List), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/users/{id}", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/operators/{id}", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersRead, deps.UsersH.Get), nil
+			return w.protect(roles.PermOperatorsRead, deps.OperatorsH.Get), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "PATCH /api/v1/users/{id}", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "PATCH /api/v1/operators/{id}", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersUpdate, deps.UsersH.Patch), nil
+			return w.protect(roles.PermOperatorsUpdate, deps.OperatorsH.Patch), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users/{id}/disable", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{id}/disable", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersDisable, deps.UsersH.Disable), nil
+			return w.protect(roles.PermOperatorsDisable, deps.OperatorsH.Disable), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users/{id}/enable", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{id}/enable", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersDisable, deps.UsersH.Enable), nil
+			return w.protect(roles.PermOperatorsDisable, deps.OperatorsH.Enable), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users/{id}/unlock", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{id}/unlock", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersDisable, deps.UsersH.Unlock), nil
+			return w.protect(roles.PermOperatorsDisable, deps.OperatorsH.Unlock), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users/{id}/password-reset", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{id}/password-reset", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersUpdate, deps.UsersH.PasswordReset), nil
+			return w.protect(roles.PermOperatorsUpdate, deps.OperatorsH.PasswordReset), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "PUT /api/v1/users/{id}/roles", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.UsersH == nil {
-				return nil, fmt.Errorf("missing user handlers")
+		{capability: appliance.CapabilityBase, pattern: "PUT /api/v1/operators/{id}/roles", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
 			}
-			return w.protect(roles.PermUsersUpdate, deps.UsersH.SetRoles), nil
+			return w.protect(roles.PermOperatorsUpdate, deps.OperatorsH.SetRoles), nil
 		}},
 		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/roles", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.RolesH == nil {
@@ -485,17 +485,17 @@ func publicRoutes() []publicRoute {
 			}
 			return w.protectAny(deps.TokensH.RevokeSelf, roles.PermTokensRevokeSelf, roles.PermTokensRevokeAny), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users/{userId}/tokens", build: func(deps Deps, w wrappers) (http.Handler, error) {
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{operatorId}/tokens", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.TokensH == nil {
 				return nil, fmt.Errorf("missing token handlers")
 			}
-			return w.protect(roles.PermTokensCreateAny, deps.TokensH.CreateForUser), nil
+			return w.protect(roles.PermTokensCreateAny, deps.TokensH.CreateForOperator), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "DELETE /api/v1/users/{userId}/tokens/{tokenId}", build: func(deps Deps, w wrappers) (http.Handler, error) {
+		{capability: appliance.CapabilityBase, pattern: "DELETE /api/v1/operators/{operatorId}/tokens/{tokenId}", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.TokensH == nil {
 				return nil, fmt.Errorf("missing token handlers")
 			}
-			return w.protect(roles.PermTokensRevokeAny, deps.TokensH.RevokeForUser), nil
+			return w.protect(roles.PermTokensRevokeAny, deps.TokensH.RevokeForOperator), nil
 		}},
 		{capability: appliance.CapabilityBase, pattern: "/mcp", build: func(deps Deps, _ wrappers) (http.Handler, error) {
 			if deps.MCPHandler == nil {

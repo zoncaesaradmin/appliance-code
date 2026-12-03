@@ -155,7 +155,7 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
 		tenantID := strings.TrimSpace(raw.TenantID)
 		if tenantID == "" {
-			tenantID = "zonited-solutions"
+			tenantID = "default-tenant"
 		}
 		if verifyToken == "" || appSecret == "" || accessToken == "" {
 			return nil, fmt.Errorf("channels[%d] requires verify_token, app_secret, and graph_access_token", index)

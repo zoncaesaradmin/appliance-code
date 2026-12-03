@@ -9,17 +9,17 @@ import (
 
 	"appliance-code/services/controlplane/internal/authn"
 	"appliance-code/services/controlplane/internal/bootstrap"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/reqauth"
 	"appliance-code/services/controlplane/internal/storage"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 // AuthHandlers implements POST /api/v1/auth/login, logout, refresh,
 // change-password, and GET /api/v1/auth/session.
 type AuthHandlers struct {
-	Sessions  *authn.SessionService
-	Users     *users.Service
-	UserStore storage.UserStore
+	Sessions      *authn.SessionService
+	Operators     *operators.Service
+	OperatorStore storage.OperatorStore
 }
 
 type loginRequest struct {
@@ -89,7 +89,7 @@ func (h *AuthHandlers) Guest(w http.ResponseWriter, r *http.Request) {
 		WriteValidationProblem(w, r, "name is required and must be at most 128 characters", nil)
 		return
 	}
-	initialized, err := bootstrap.Initialized(r.Context(), h.UserStore)
+	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorStore)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -184,7 +184,7 @@ func (h *AuthHandlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusBadRequest, "not_a_session", "Changing password requires an interactive session credential", "")
 		return
 	}
-	if h.Users == nil {
+	if h.Operators == nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
@@ -199,10 +199,10 @@ func (h *AuthHandlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.Users.ChangePassword(
+	err := h.Operators.ChangePassword(
 		r.Context(),
 		principal.Actor(requestIDFromRequest(r), r.RemoteAddr),
-		principal.UserID,
+		principal.OperatorID,
 		req.CurrentPassword,
 		req.NewPassword,
 	)
@@ -218,9 +218,10 @@ func (h *AuthHandlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 type sessionResponse struct {
-	UserID      string   `json:"userId"`
+	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
 	DisplayName string   `json:"displayName"`
+	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`
@@ -246,7 +247,7 @@ func (h *AuthHandlers) Session(w http.ResponseWriter, r *http.Request) {
 		displayName = principal.Username
 	}
 	writeJSON(w, http.StatusOK, sessionResponse{
-		UserID: principal.UserID, Username: principal.Username, DisplayName: displayName, Domain: domain,
+		OperatorID: principal.OperatorID, Username: principal.Username, DisplayName: displayName, TenantID: principal.TenantID, Domain: domain,
 		AuthMethod: principal.AuthMethod, Permissions: perms,
 	})
 }

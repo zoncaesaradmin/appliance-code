@@ -12,21 +12,21 @@ import (
 	"appliance-code/services/controlplane/internal/authz"
 	"appliance-code/services/controlplane/internal/bootstrap"
 	"appliance-code/services/controlplane/internal/keys"
+	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
 	"appliance-code/services/controlplane/internal/storage/sqlstore"
 	"appliance-code/services/controlplane/internal/tokens"
-	"appliance-code/services/controlplane/internal/users"
 )
 
 type harness struct {
-	db       *sqlstore.DB
-	users    *users.Service
-	roles    *roles.Service
-	tokens   *tokens.Service
-	sessions *authn.SessionService
-	authz    *authz.Service
-	audit    storage.AuditStore
+	db        *sqlstore.DB
+	operators *operators.Service
+	roles     *roles.Service
+	tokens    *tokens.Service
+	sessions  *authn.SessionService
+	authz     *authz.Service
+	audit     storage.AuditStore
 }
 
 func newHarness(t *testing.T) *harness {
@@ -55,18 +55,18 @@ func newHarness(t *testing.T) *harness {
 	auditStore := sqlstore.NewAuditStore(db)
 	recorder := audit.NewRecorder(auditStore)
 
-	userStore := sqlstore.NewUserStore(db)
+	operatorStore := sqlstore.NewOperatorStore(db)
 	tokenStore := sqlstore.NewTokenStore(db)
 	sessionStore := sqlstore.NewSessionStore(db)
 	throttleStore := sqlstore.NewThrottleStore(db)
 
-	usersSvc := users.NewService(db, userStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
-	rolesSvc := roles.NewService(db, roleStore, userStore, recorder)
+	operatorsSvc := operators.NewService(db, operatorStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
+	rolesSvc := roles.NewService(db, roleStore, operatorStore, recorder)
 	tokensSvc := tokens.NewService(db, tokenStore, recorder, keyMaterial)
-	sessionSvc := authn.NewSessionService(db, userStore, sessionStore, throttleStore, recorder, keyMaterial, "https://appliance.local", "appliance-api")
+	sessionSvc := authn.NewSessionService(db, operatorStore, sessionStore, throttleStore, recorder, keyMaterial, "https://appliance.local", "appliance-api")
 	authzSvc := authz.NewService(roleStore)
 
-	return &harness{db: db, users: usersSvc, roles: rolesSvc, tokens: tokensSvc, sessions: sessionSvc, authz: authzSvc, audit: auditStore}
+	return &harness{db: db, operators: operatorsSvc, roles: rolesSvc, tokens: tokensSvc, sessions: sessionSvc, authz: authzSvc, audit: auditStore}
 }
 
 func systemActor() audit.Actor {
@@ -77,7 +77,7 @@ func TestBootstrapCreatesAdministrator(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 
-	result, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	result, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
@@ -85,11 +85,11 @@ func TestBootstrapCreatesAdministrator(t *testing.T) {
 		t.Errorf("Username = %q, want admin", result.Username)
 	}
 
-	perms, err := h.authz.EffectivePermissions(ctx, result.AdminUserID)
+	perms, err := h.authz.EffectivePermissions(ctx, result.AdminOperatorID)
 	if err != nil {
 		t.Fatalf("EffectivePermissions: %v", err)
 	}
-	if !perms[roles.PermUsersCreate] || !perms[roles.PermSystemOperate] {
+	if !perms[roles.PermOperatorsCreate] || !perms[roles.PermSystemOperate] {
 		t.Errorf("administrator should have full permissions, got %v", perms)
 	}
 }
@@ -97,13 +97,13 @@ func TestBootstrapCreatesAdministrator(t *testing.T) {
 func TestBootstrapRefusesSecondCall(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	userStore := sqlstore.NewUserStore(h.db)
+	operatorStore := sqlstore.NewOperatorStore(h.db)
 	roleStore := sqlstore.NewRoleStore(h.db)
 
-	if _, err := bootstrap.Init(ctx, h.db, userStore, roleStore, h.users, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
+	if _, err := bootstrap.Init(ctx, h.db, operatorStore, roleStore, h.operators, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
 		t.Fatalf("first Init: %v", err)
 	}
-	if _, err := bootstrap.Init(ctx, h.db, userStore, roleStore, h.users, "admin2", "another-long-password-here", "Second"); !errors.Is(err, bootstrap.ErrAlreadyInitialized) {
+	if _, err := bootstrap.Init(ctx, h.db, operatorStore, roleStore, h.operators, "admin2", "another-long-password-here", "Second"); !errors.Is(err, bootstrap.ErrAlreadyInitialized) {
 		t.Errorf("second Init error = %v, want ErrAlreadyInitialized", err)
 	}
 }
@@ -111,7 +111,7 @@ func TestBootstrapRefusesSecondCall(t *testing.T) {
 func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	result, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	result, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValidateAccessToken: %v", err)
 	}
-	if user.ID != result.AdminUserID || claims.FamilyID != login.FamilyID {
+	if user.ID != result.AdminOperatorID || claims.FamilyID != login.FamilyID {
 		t.Errorf("validated token doesn't match issued session: user=%+v claims=%+v", user, claims)
 	}
 
@@ -154,7 +154,7 @@ func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Login: %v", err)
 	}
-	if err := h.sessions.Logout(ctx, audit.Actor{UserID: result.AdminUserID, Type: storage.AuditActorUser}, login2.FamilyID); err != nil {
+	if err := h.sessions.Logout(ctx, audit.Actor{OperatorID: result.AdminOperatorID, Type: storage.AuditActorOperator}, login2.FamilyID); err != nil {
 		t.Fatalf("Logout: %v", err)
 	}
 	if _, err := h.sessions.Refresh(ctx, "127.0.0.1", "req-6", login2.RefreshToken); !errors.Is(err, authn.ErrInvalidRefreshToken) {
@@ -165,7 +165,7 @@ func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 func TestLoginRejectsWrongPasswordAndUnknownUser(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
+	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 
@@ -181,16 +181,16 @@ func TestDisableRevokesSessionsAndTokens(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 
-	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
-	dev, err := h.users.Create(ctx, systemActor(), "developer", "Dev", "a-very-long-developer-password")
+	dev, err := h.operators.Create(ctx, systemActor(), "developer", "Dev", "a-very-long-developer-password")
 	if err != nil {
 		t.Fatalf("creating developer: %v", err)
 	}
-	if err := h.roles.SetUserRoles(ctx, systemActor(), dev.ID, []string{roles.DeveloperRoleID}); err != nil {
-		t.Fatalf("SetUserRoles: %v", err)
+	if err := h.roles.SetOperatorRoles(ctx, systemActor(), dev.ID, []string{roles.DeveloperRoleID}); err != nil {
+		t.Fatalf("SetOperatorRoles: %v", err)
 	}
 
 	login, err := h.sessions.Login(ctx, "127.0.0.1", "req-1", authn.AuthDomainLocal, "developer", "a-very-long-developer-password")
@@ -202,7 +202,7 @@ func TestDisableRevokesSessionsAndTokens(t *testing.T) {
 		t.Fatalf("Create token: %v", err)
 	}
 
-	if err := h.users.Disable(ctx, audit.Actor{UserID: admin.AdminUserID, Type: storage.AuditActorUser}, dev.ID); err != nil {
+	if err := h.operators.Disable(ctx, audit.Actor{OperatorID: admin.AdminOperatorID, Type: storage.AuditActorOperator}, dev.ID); err != nil {
 		t.Fatalf("Disable: %v", err)
 	}
 
@@ -225,27 +225,27 @@ func TestDisableRevokesSessionsAndTokens(t *testing.T) {
 func TestLastAdministratorInvariant(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 
-	if err := h.users.Disable(ctx, systemActor(), admin.AdminUserID); !errors.Is(err, users.ErrLastAdministrator) {
+	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorID); !errors.Is(err, operators.ErrLastAdministrator) {
 		t.Errorf("disabling the last administrator error = %v, want ErrLastAdministrator", err)
 	}
-	if err := h.roles.SetUserRoles(ctx, systemActor(), admin.AdminUserID, []string{roles.ViewerRoleID}); !errors.Is(err, roles.ErrLastAdministrator) {
+	if err := h.roles.SetOperatorRoles(ctx, systemActor(), admin.AdminOperatorID, []string{roles.ViewerRoleID}); !errors.Is(err, roles.ErrLastAdministrator) {
 		t.Errorf("demoting the last administrator error = %v, want ErrLastAdministrator", err)
 	}
 
 	// Adding a second administrator must make both operations succeed now.
-	second, err := h.users.Create(ctx, systemActor(), "admin2", "Second Admin", "another-long-admin-password")
+	second, err := h.operators.Create(ctx, systemActor(), "admin2", "Second Admin", "another-long-admin-password")
 	if err != nil {
 		t.Fatalf("creating second admin: %v", err)
 	}
-	if err := h.roles.SetUserRoles(ctx, systemActor(), second.ID, []string{roles.AdministratorRoleID}); err != nil {
+	if err := h.roles.SetOperatorRoles(ctx, systemActor(), second.ID, []string{roles.AdministratorRoleID}); err != nil {
 		t.Fatalf("promoting second admin: %v", err)
 	}
-	if err := h.users.Disable(ctx, systemActor(), admin.AdminUserID); err != nil {
+	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorID); err != nil {
 		t.Errorf("disabling the first admin should now succeed: %v", err)
 	}
 }
@@ -253,7 +253,7 @@ func TestLastAdministratorInvariant(t *testing.T) {
 func TestPasswordResetInvalidatesSessionsAndSetsNewPassword(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
@@ -263,16 +263,16 @@ func TestPasswordResetInvalidatesSessionsAndSetsNewPassword(t *testing.T) {
 		t.Fatalf("Login: %v", err)
 	}
 
-	raw, err := h.users.InitiatePasswordReset(ctx, systemActor(), admin.AdminUserID)
+	raw, err := h.operators.InitiatePasswordReset(ctx, systemActor(), admin.AdminOperatorID)
 	if err != nil {
 		t.Fatalf("InitiatePasswordReset: %v", err)
 	}
 
-	if err := h.users.CompletePasswordReset(ctx, raw, "brand-new-long-password-1"); err != nil {
+	if err := h.operators.CompletePasswordReset(ctx, raw, "brand-new-long-password-1"); err != nil {
 		t.Fatalf("CompletePasswordReset: %v", err)
 	}
 	// Single-use: replaying the same credential must fail.
-	if err := h.users.CompletePasswordReset(ctx, raw, "another-new-long-password"); !errors.Is(err, users.ErrInvalidResetCredential) {
+	if err := h.operators.CompletePasswordReset(ctx, raw, "another-new-long-password"); !errors.Is(err, operators.ErrInvalidResetCredential) {
 		t.Errorf("replayed reset credential error = %v, want ErrInvalidResetCredential", err)
 	}
 
@@ -291,12 +291,12 @@ func TestPasswordResetInvalidatesSessionsAndSetsNewPassword(t *testing.T) {
 func TestAPITokenCreateAuthenticateRevoke(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator")
+	admin, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator")
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 
-	raw, tok, err := h.tokens.Create(ctx, systemActor(), admin.AdminUserID, "test-token", 0, nil)
+	raw, tok, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorID, "test-token", 0, nil)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -319,7 +319,7 @@ func TestAPITokenCreateAuthenticateRevoke(t *testing.T) {
 		t.Errorf("authenticating a revoked token error = %v, want ErrInvalidToken", err)
 	}
 
-	if _, _, err := h.tokens.Create(ctx, systemActor(), admin.AdminUserID, "bad-ttl", time.Minute, nil); !errors.Is(err, tokens.ErrInvalidLifetime) {
+	if _, _, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorID, "bad-ttl", time.Minute, nil); !errors.Is(err, tokens.ErrInvalidLifetime) {
 		t.Errorf("creating a token below MinLifetime error = %v, want ErrInvalidLifetime", err)
 	}
 }
@@ -327,7 +327,7 @@ func TestAPITokenCreateAuthenticateRevoke(t *testing.T) {
 func TestAuditChainVerifies(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewUserStore(h.db), sqlstore.NewRoleStore(h.db), h.users, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
+	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 	if _, err := h.sessions.Login(ctx, "127.0.0.1", "req-1", authn.AuthDomainLocal, "admin", "a-very-long-bootstrap-password"); err != nil {

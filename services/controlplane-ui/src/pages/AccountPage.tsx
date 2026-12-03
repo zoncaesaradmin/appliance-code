@@ -54,7 +54,7 @@ export function AccountPage(props: {
     setCopied(false);
     setCreating(true);
     try {
-      // Omit scopes so the token inherits this user's full permissions.
+      // Omit scopes so the token inherits this operator's full permissions.
       // Artifact-only scopes break seed-build-deps: OCI needs artifacts.*,
       // while /api/v1/files uploads need files.write.
       const response = await client.createToken({
@@ -336,7 +336,7 @@ export function AccountPage(props: {
         </Card>
       ) : (
         <div className="grid-two">
-          <Card title="Profile" subtitle="Your appliance user identity">
+          <Card title="Profile" subtitle="Your operator account identity">
             <div className="detail-list">
               <div>
                 <span>Display name</span>
@@ -347,8 +347,8 @@ export function AccountPage(props: {
                 <strong>{props.session.username}</strong>
               </div>
               <div>
-                <span>User ID</span>
-                <strong>{props.session.userId}</strong>
+                <span>Operator ID</span>
+                <strong>{props.session.operatorId}</strong>
               </div>
               <div>
                 <span>Domain</span>

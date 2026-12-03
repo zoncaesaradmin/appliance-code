@@ -19,7 +19,7 @@ var (
 	ErrNotFound    = errors.New("order not found")
 	ErrUnavailable = errors.New("ordering store unavailable")
 	idPattern      = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	zonePattern    = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
+	geoZonePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
 	keyPattern     = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
 	contextPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{2,256}$`)
 )
@@ -30,7 +30,7 @@ type LineInput struct {
 }
 
 type CreateInput struct {
-	MicroZoneID    string
+	GeoZoneID      string
 	ChannelID      string
 	ConversationID string
 	CorrelationID  string
@@ -61,7 +61,7 @@ type Order struct {
 	ID             string      `json:"id"`
 	UserID         string      `json:"user_id"`
 	MerchantID     string      `json:"merchant_id"`
-	MicroZoneID    string      `json:"micro_zone_id"`
+	GeoZoneID      string      `json:"geo_zone_id"`
 	ChannelID      string      `json:"channel_id"`
 	ConversationID string      `json:"conversation_id,omitempty"`
 	CorrelationID  string      `json:"correlation_id"`
@@ -88,16 +88,16 @@ func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 	return &PostgresStore{db: db}, nil
 }
 
-func (s *PostgresStore) ListOfferings(ctx context.Context, zoneID string, limit int) ([]Offering, error) {
-	if !zonePattern.MatchString(zoneID) || limit < 1 || limit > 100 {
+func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, limit int) ([]Offering, error) {
+	if !geoZonePattern.MatchString(geoZoneID) || limit < 1 || limit > 100 {
 		return nil, errors.New("invalid offering query")
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT o.id, o.merchant_id, o.name, o.description, o.price_minor, o.currency, o.created_at
 		FROM ordering_offerings o
 		JOIN ordering_merchants m ON m.id = o.merchant_id AND m.active
-		JOIN ordering_offering_micro_zones z ON z.offering_id = o.id AND z.micro_zone_id = $1
-		WHERE o.active ORDER BY o.created_at, o.id LIMIT $2`, zoneID, limit)
+		JOIN ordering_offering_zones z ON z.offering_id = o.id AND z.geo_zone_id = $1
+		WHERE o.active ORDER BY o.created_at, o.id LIMIT $2`, geoZoneID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list offerings: %w", err)
 	}
@@ -118,7 +118,7 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, zoneID string, limit 
 }
 
 func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input CreateInput) (Order, error) {
-	if !idPattern.MatchString(userID) || !zonePattern.MatchString(input.MicroZoneID) || !contextPattern.MatchString(input.ChannelID) || (input.ConversationID != "" && !contextPattern.MatchString(input.ConversationID)) || !contextPattern.MatchString(input.CorrelationID) || !keyPattern.MatchString(input.IdempotencyKey) || len(input.Lines) == 0 || len(input.Lines) > 50 {
+	if !idPattern.MatchString(userID) || !geoZonePattern.MatchString(input.GeoZoneID) || !contextPattern.MatchString(input.ChannelID) || (input.ConversationID != "" && !contextPattern.MatchString(input.ConversationID)) || !contextPattern.MatchString(input.CorrelationID) || !keyPattern.MatchString(input.IdempotencyKey) || len(input.Lines) == 0 || len(input.Lines) > 50 {
 		return Order{}, errors.New("invalid order")
 	}
 	body, err := json.Marshal(input)
@@ -161,7 +161,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 	if err != nil {
 		return Order{}, err
 	}
-	order := Order{ID: orderID, UserID: userID, MicroZoneID: input.MicroZoneID, ChannelID: input.ChannelID, ConversationID: input.ConversationID, CorrelationID: input.CorrelationID, Status: "submitted"}
+	order := Order{ID: orderID, UserID: userID, GeoZoneID: input.GeoZoneID, ChannelID: input.ChannelID, ConversationID: input.ConversationID, CorrelationID: input.CorrelationID, Status: "submitted"}
 	var merchantID, currency string
 	for i, line := range input.Lines {
 		if !idPattern.MatchString(line.OfferingID) || line.Quantity < 1 || line.Quantity > 1000 {
@@ -172,8 +172,8 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 			SELECT o.id,o.merchant_id,o.name,o.price_minor,o.currency
 			FROM ordering_offerings o
 			JOIN ordering_merchants m ON m.id=o.merchant_id AND m.active
-			JOIN ordering_offering_micro_zones z ON z.offering_id=o.id AND z.micro_zone_id=$2
-			WHERE o.id=$1 AND o.active`, line.OfferingID, input.MicroZoneID).Scan(&item.ID, &item.MerchantID, &item.Name, &item.PriceMinor, &item.Currency)
+			JOIN ordering_offering_zones z ON z.offering_id=o.id AND z.geo_zone_id=$2
+			WHERE o.id=$1 AND o.active`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.MerchantID, &item.Name, &item.PriceMinor, &item.Currency)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Order{}, ErrNotFound
 		}
@@ -198,7 +198,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		}
 	}
 	order.MerchantID, order.Currency = merchantID, currency
-	if err := tx.QueryRowContext(ctx, `INSERT INTO ordering_orders(id,user_id,merchant_id,micro_zone_id,channel_id,conversation_id,correlation_id,status,currency,total_minor) VALUES($1,$2,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10) RETURNING created_at,updated_at`, order.ID, order.UserID, order.MerchantID, order.MicroZoneID, order.ChannelID, order.ConversationID, order.CorrelationID, order.Status, order.Currency, order.TotalMinor).Scan(&order.CreatedAt, &order.UpdatedAt); err != nil {
+	if err := tx.QueryRowContext(ctx, `INSERT INTO ordering_orders(id,user_id,merchant_id,geo_zone_id,channel_id,conversation_id,correlation_id,status,currency,total_minor) VALUES($1,$2,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10) RETURNING created_at,updated_at`, order.ID, order.UserID, order.MerchantID, order.GeoZoneID, order.ChannelID, order.ConversationID, order.CorrelationID, order.Status, order.Currency, order.TotalMinor).Scan(&order.CreatedAt, &order.UpdatedAt); err != nil {
 		return Order{}, fmt.Errorf("insert order: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE ordering_idempotency_keys SET order_id=$3 WHERE user_id=$1 AND request_key=$2`, userID, input.IdempotencyKey, order.ID); err != nil {
@@ -233,7 +233,7 @@ func (s *PostgresStore) getOrderTx(ctx context.Context, tx *sql.Tx, userID, orde
 		row = tx
 	}
 	var order Order
-	if err := row.QueryRowContext(ctx, `SELECT id,user_id,merchant_id,micro_zone_id,channel_id,COALESCE(conversation_id,''),correlation_id,status,currency,total_minor,created_at,updated_at FROM ordering_orders WHERE id=$1 AND user_id=$2`, orderID, userID).Scan(&order.ID, &order.UserID, &order.MerchantID, &order.MicroZoneID, &order.ChannelID, &order.ConversationID, &order.CorrelationID, &order.Status, &order.Currency, &order.TotalMinor, &order.CreatedAt, &order.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
+	if err := row.QueryRowContext(ctx, `SELECT id,user_id,merchant_id,geo_zone_id,channel_id,COALESCE(conversation_id,''),correlation_id,status,currency,total_minor,created_at,updated_at FROM ordering_orders WHERE id=$1 AND user_id=$2`, orderID, userID).Scan(&order.ID, &order.UserID, &order.MerchantID, &order.GeoZoneID, &order.ChannelID, &order.ConversationID, &order.CorrelationID, &order.Status, &order.Currency, &order.TotalMinor, &order.CreatedAt, &order.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
 		return Order{}, ErrNotFound
 	} else if err != nil {
 		return Order{}, fmt.Errorf("read order: %w", err)

@@ -15,7 +15,7 @@ func TestBootstrapHealthHandler(t *testing.T) {
 		{path: "/health/live", want: http.StatusOK},
 		{path: "/health/startup", want: http.StatusServiceUnavailable},
 		{path: "/health/ready", want: http.StatusServiceUnavailable},
-		{path: "/api/v1/users", want: http.StatusServiceUnavailable},
+		{path: "/api/v1/operators", want: http.StatusServiceUnavailable},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {

@@ -28,7 +28,7 @@ describe("remote control-plane client", () => {
           accessExpiresAt: "2026-08-03T02:00:00Z"
         })
       )
-      .mockResolvedValueOnce(jsonResponse({ userId: "u1", username: "admin", domain: "local", authMethod: "password", permissions: [] }));
+      .mockResolvedValueOnce(jsonResponse({ operatorId: "u1", username: "admin", displayName: "Admin", tenantId: "default-tenant", domain: "local", authMethod: "password", permissions: [] }));
     vi.stubGlobal("fetch", fetchMock);
 
     const client = new RemoteControlPlaneClient("https://appliance.example/");

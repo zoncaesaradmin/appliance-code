@@ -83,7 +83,7 @@ function mockApiPlugin(enabled) {
         }
         if (req.method === "GET" && path === "/api/v1/auth/session") {
           return json(res, 200, {
-            userId: "mock-user",
+            operatorId: "mock-operator",
             username: "admin",
             domain: "local",
             authMethod: "password",
