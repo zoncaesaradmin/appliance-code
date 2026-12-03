@@ -140,15 +140,9 @@ export const MODES: Mode[] = [
         icon: "status"
       },
       {
-        label: "Tenants",
+        label: "Tenants & Members",
         path: "/admin/tenants",
-        description: "Create and review tenant boundaries",
-        icon: "admin"
-      },
-      {
-        label: "Members",
-        path: "/admin/members",
-        description: "Create tenant members for a selected tenant",
+        description: "Create tenants and manage their members",
         icon: "admin"
       },
       {

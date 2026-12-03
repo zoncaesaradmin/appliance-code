@@ -40,6 +40,17 @@ describe("navigation model", () => {
     expect(currentMode("/admin/members").id).toBe("admin");
   });
 
+  it("groups tenant and member administration under one Admin feature", () => {
+    const admin = MODES.find((mode) => mode.id === "admin");
+    const tenantFeatures = admin?.features.filter((feature) => feature.path.startsWith("/admin/tenant")) ?? [];
+
+    expect(tenantFeatures).toHaveLength(1);
+    expect(tenantFeatures[0]).toMatchObject({
+      label: "Tenants & Members",
+      path: "/admin/tenants"
+    });
+  });
+
   it("lists Videos under Manage only when the video capability is enabled", () => {
     const manage = MODES.find((mode) => mode.id === "manage");
     expect(manage?.features.some((feature) => feature.path === "/manage/videos")).toBe(true);
