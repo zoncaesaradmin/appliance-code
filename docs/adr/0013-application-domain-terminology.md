@@ -88,10 +88,12 @@ The intended v1 lifecycle is deliberately one tenant per console operator:
    the appliance identity database and therefore travel through the existing
    backup, restore, and migration paths.
 
-The current slice establishes steps 2–5 and seeds `default-tenant` for the
-initial appliance. The tenant-creation/configuration API and console screen
-remain a separate follow-up surface; adding them later does not change the
-stored binding or request-propagation contract.
+The initial appliance seeds `default-tenant`. The control plane now exposes
+tenant creation and tenant-member provisioning to platform administrators at
+`/api/v1/tenants` and `/admin/tenants`. Tenant members receive the dedicated
+`tenant-member` role and use the existing control-plane login and Geo entry
+points; this does not add a second identity database or change the stored
+binding and request-propagation contract.
 
 Provider Management will be a separate application service, like Ordering.
 It may use Identity for authentication and principal context, but it will own

@@ -5,6 +5,24 @@ import "time"
 
 const DefaultTenantID = "default-tenant"
 
+// Tenant is the durable control-plane isolation boundary. The default tenant
+// is seeded by migration and remains available for first-use compatibility.
+type Tenant struct {
+	ID          string
+	DisplayName string
+	State       string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// TenantStore persists tenant records independently from operator accounts.
+type TenantStore interface {
+	Create(context.Context, Tenant) error
+	Get(context.Context, string) (Tenant, error)
+	List(context.Context) ([]Tenant, error)
+	Update(context.Context, Tenant) error
+}
+
 // OperatorState is the lifecycle state of a local operator account.
 type OperatorState string
 

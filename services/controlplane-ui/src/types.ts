@@ -18,6 +18,36 @@ export interface SetupStatus {
   initialized: boolean;
 }
 
+export interface Tenant {
+  id: string;
+  displayName: string;
+  state: "active" | "disabled" | string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateTenantRequest {
+  id?: string;
+  displayName: string;
+}
+
+export interface CreateTenantMemberRequest {
+  username: string;
+  displayName: string;
+  password: string;
+}
+
+export interface OperatorAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  tenantId: string;
+  state: "active" | "disabled" | string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CapabilitiesResponse {
   profile: string;
   capabilities: string[];

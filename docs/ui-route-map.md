@@ -12,6 +12,7 @@ image; product APIs remain owned and authorized by the control plane.
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, tenant-scoped saved zones, residential/commercial type assignment, and GeoJSON export |
+| `/admin/tenants` | Tenants & Members administration | Existing platform-administrator bearer session | `/api/v1/tenants`, `/api/v1/tenants/{tenantID}/members` | Creates tenants and provisions tenant-member accounts; the seeded `default-tenant` is marked in the list |
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at
@@ -27,9 +28,11 @@ the initial bootstrap operator is bound to the seeded technical
 `default-tenant`.
 
 The built-in administrator role already includes `geo.read` and `geo.write`,
-so the appliance administrator can use `/geo/login` immediately. Other local
-operator accounts need a role that grants the Geo permissions; the Geo login
-page itself does not create a separate operator or role database.
+so the appliance administrator can use `/geo/login` immediately. The tenant
+administration page provisions tenant members with the dedicated
+`tenant-member` role, which grants the Geo permissions without creating a
+separate operator or role database. The Geo login page itself does not create
+accounts.
 
 The Geo page uses the Zone Studio OpenFreeMap Bright style when no style is
 configured, preserving the geographic map used by the original POC. A signed

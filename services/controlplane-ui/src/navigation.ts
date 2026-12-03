@@ -140,6 +140,12 @@ export const MODES: Mode[] = [
         icon: "status"
       },
       {
+        label: "Tenants & Members",
+        path: "/admin/tenants",
+        description: "Create tenants and provision tenant-scoped Geo members",
+        icon: "admin"
+      },
+      {
         label: "AI Services",
         path: "/admin/ai-services",
         description: "Inspect the inference runtime and manage installed models",

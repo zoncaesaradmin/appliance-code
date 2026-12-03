@@ -177,6 +177,7 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 			Auth: authDeps, Audit: services.Audit, Capabilities: services.ApplianceProfile.Capabilities,
 		},
 		OperatorsH:     &httpapi.OperatorHandlers{Operators: services.Operators, Roles: services.Roles},
+		TenantsH:       &httpapi.TenantHandlers{Tenants: services.Tenants},
 		RolesH:         &httpapi.RoleHandlers{Roles: services.Roles},
 		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens, Operators: services.Operators},
 		LANDNSPublishH: &httpapi.LANDNSPublishHandlers{Audit: services.Audit},
@@ -488,6 +489,89 @@ func TestSetupStatusAndFirstAdminFlow(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("session after setup status = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestTenantAdministrationAndMemberBinding(t *testing.T) {
+	ts := newTestServer(t)
+	ts.bootstrapAdmin(t, "admin", testPassword)
+	adminToken := ts.login(t, "admin", testPassword)
+
+	list := ts.doJSON(t, http.MethodGet, "/api/v1/tenants", adminToken, "")
+	if list.StatusCode != http.StatusOK {
+		list.Body.Close()
+		t.Fatalf("list tenants status = %d, want 200", list.StatusCode)
+	}
+	var initial struct {
+		Items []struct {
+			ID        string `json:"id"`
+			IsDefault bool   `json:"isDefault"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(list.Body).Decode(&initial); err != nil {
+		list.Body.Close()
+		t.Fatalf("decode initial tenants: %v", err)
+	}
+	list.Body.Close()
+	foundDefault := false
+	for _, tenant := range initial.Items {
+		if tenant.ID == storage.DefaultTenantID && tenant.IsDefault {
+			foundDefault = true
+		}
+	}
+	if !foundDefault {
+		t.Fatalf("initial tenants = %#v, want marked default tenant", initial.Items)
+	}
+
+	createTenant := ts.doJSON(t, http.MethodPost, "/api/v1/tenants", adminToken, `{"id":"acme","displayName":"Acme"}`)
+	if createTenant.StatusCode != http.StatusCreated {
+		createTenant.Body.Close()
+		t.Fatalf("create tenant status = %d, want 201", createTenant.StatusCode)
+	}
+	createTenant.Body.Close()
+
+	createMember := ts.doJSON(t, http.MethodPost, "/api/v1/tenants/acme/members", adminToken, fmt.Sprintf(
+		`{"username":"acme-user","displayName":"Acme User","password":%q}`, testPassword))
+	if createMember.StatusCode != http.StatusCreated {
+		createMember.Body.Close()
+		t.Fatalf("create tenant member status = %d, want 201", createMember.StatusCode)
+	}
+	var member struct {
+		ID       string `json:"id"`
+		TenantID string `json:"tenantId"`
+	}
+	if err := json.NewDecoder(createMember.Body).Decode(&member); err != nil {
+		createMember.Body.Close()
+		t.Fatalf("decode tenant member: %v", err)
+	}
+	createMember.Body.Close()
+	if member.ID == "" || member.TenantID != "acme" {
+		t.Fatalf("tenant member = %#v, want an acme-bound account", member)
+	}
+
+	memberToken := ts.login(t, "acme-user", testPassword)
+	session := ts.doJSON(t, http.MethodGet, "/api/v1/auth/session", memberToken, "")
+	if session.StatusCode != http.StatusOK {
+		session.Body.Close()
+		t.Fatalf("member session status = %d, want 200", session.StatusCode)
+	}
+	var principal struct {
+		Username string `json:"username"`
+		TenantID string `json:"tenantId"`
+	}
+	if err := json.NewDecoder(session.Body).Decode(&principal); err != nil {
+		session.Body.Close()
+		t.Fatalf("decode member session: %v", err)
+	}
+	session.Body.Close()
+	if principal.Username != "acme-user" || principal.TenantID != "acme" {
+		t.Fatalf("member principal = %#v, want acme-user/acme", principal)
+	}
+
+	forbidden := ts.doJSON(t, http.MethodGet, "/api/v1/tenants", memberToken, "")
+	defer forbidden.Body.Close()
+	if forbidden.StatusCode != http.StatusForbidden {
+		t.Fatalf("tenant member list status = %d, want 403", forbidden.StatusCode)
 	}
 }
 

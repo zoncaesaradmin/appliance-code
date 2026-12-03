@@ -707,6 +707,122 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           description: Record not found or dns capability disabled.
+  /api/v1/tenants:
+    get:
+      summary: List tenants
+      operationId: listTenants
+      responses:
+        "200":
+          description: Tenant records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tenant"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a tenant
+      operationId: createTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTenantRequest"
+      responses:
+        "201":
+          description: Tenant created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400": { $ref: "#/components/responses/ValidationProblem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/tenants/{tenantID}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    get:
+      summary: Get a tenant
+      operationId: getTenant
+      responses:
+        "200":
+          description: Tenant record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update a tenant
+      operationId: updateTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTenantRequest"
+      responses:
+        "200":
+          description: Updated tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400": { $ref: "#/components/responses/ValidationProblem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/tenants/{tenantID}/members:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    get:
+      summary: List tenant members
+      operationId: listTenantMembers
+      responses:
+        "200":
+          description: Tenant-scoped member accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Operator"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      summary: Create a tenant member
+      operationId: createTenantMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOperatorRequest"
+      responses:
+        "201":
+          description: Tenant member created with the tenant-member role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operator"
+        "400": { $ref: "#/components/responses/ValidationProblem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/operators:
     get:
       summary: List operators in the authenticated tenant
@@ -1508,6 +1624,12 @@ components:
       required: true
       schema:
         type: string
+    TenantID:
+      in: path
+      name: tenantID
+      required: true
+      schema:
+        type: string
     OperatorTokenID:
       in: path
       name: operatorId
@@ -1965,6 +2087,42 @@ components:
         updatedAt:
           type: string
           format: date-time
+    Tenant:
+      type: object
+      required: [id, displayName, state, isDefault, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        state:
+          type: string
+          enum: [active, disabled]
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateTenantRequest:
+      type: object
+      required: [displayName]
+      properties:
+        id:
+          type: string
+          description: Optional stable tenant ID. When omitted, the server generates one.
+        displayName:
+          type: string
+    UpdateTenantRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+        state:
+          type: string
+          enum: [active, disabled]
     CreateOperatorRequest:
       type: object
       required: [username, displayName, password]

@@ -118,6 +118,7 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 			Auth: authDeps, Audit: services.Audit, Capabilities: services.ApplianceProfile.Capabilities,
 		},
 		OperatorsH:     &httpapi.OperatorHandlers{Operators: services.Operators, Roles: services.Roles},
+		TenantsH:       &httpapi.TenantHandlers{Tenants: services.Tenants},
 		RolesH:         &httpapi.RoleHandlers{Roles: services.Roles},
 		TokensH:        &httpapi.TokenHandlers{Tokens: services.Tokens, Operators: services.Operators},
 		LANDNSPublishH: &httpapi.LANDNSPublishHandlers{Audit: services.Audit},
