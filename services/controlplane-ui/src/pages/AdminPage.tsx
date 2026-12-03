@@ -26,6 +26,7 @@ import type {
 import { DNSPage } from "./DNSPage";
 import { BackupRestorePage } from "./BackupRestorePage";
 import { TenantsPage } from "./TenantsPage";
+import { TenantMembersPage } from "./TenantMembersPage";
 
 export function AdminPage(props: { pathname: string; capabilities: string[] }): React.JSX.Element {
   const isProfiles = props.pathname === "/admin/profiles" || props.pathname.startsWith("/admin/profiles/");
@@ -38,6 +39,7 @@ export function AdminPage(props: { pathname: string; capabilities: string[] }): 
   const isLANServices =
     props.pathname === "/admin/lan-services" || props.pathname.startsWith("/admin/lan-services/");
   const isTenants = props.pathname === "/admin/tenants" || props.pathname.startsWith("/admin/tenants/");
+  const isMembers = props.pathname === "/admin/members" || props.pathname.startsWith("/admin/members/");
   const isSystemStatus =
     props.pathname === "/admin/system-status" ||
     props.pathname.startsWith("/admin/system-status/") ||
@@ -60,6 +62,9 @@ export function AdminPage(props: { pathname: string; capabilities: string[] }): 
   }
   if (isTenants) {
     return <TenantsPage pathname={props.pathname} />;
+  }
+  if (isMembers) {
+    return <TenantMembersPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/admin/backup-restore")) {
     return <BackupRestorePage pathname={props.pathname} />;

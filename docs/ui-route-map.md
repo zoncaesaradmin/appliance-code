@@ -12,7 +12,8 @@ image; product APIs remain owned and authorized by the control plane.
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, tenant-scoped saved zones, residential/commercial type assignment, and GeoJSON export |
-| `/admin/tenants` | Tenants & Members administration | Existing platform-administrator bearer session | `/api/v1/tenants`, `/api/v1/tenants/{tenantID}/members` | Creates tenants and provisions tenant-member accounts; the seeded `default-tenant` is marked in the list |
+| `/admin/tenants` | Tenant administration | Existing platform-administrator bearer session | `/api/v1/tenants` | Creates and reviews tenant records; the seeded `default-tenant` is marked in the list |
+| `/admin/members` | Tenant-member administration | Existing platform-administrator bearer session | `/api/v1/tenants`, `/api/v1/tenants/{tenantID}/members` | Selects a tenant, creates its username/password member accounts, and lists members for that tenant |
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at

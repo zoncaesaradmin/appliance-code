@@ -34,7 +34,6 @@ export interface CreateTenantRequest {
 
 export interface CreateTenantMemberRequest {
   username: string;
-  displayName: string;
   password: string;
 }
 

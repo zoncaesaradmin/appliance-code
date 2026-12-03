@@ -1412,6 +1412,11 @@ export interface components {
             /** Format: password */
             password: string;
         };
+        CreateTenantMemberRequest: {
+            username: string;
+            /** Format: password */
+            password: string;
+        };
         PatchOperatorRequest: {
             displayName: string;
         };
@@ -2730,7 +2735,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateOperatorRequest"];
+                "application/json": components["schemas"]["CreateTenantMemberRequest"];
             };
         };
         responses: {

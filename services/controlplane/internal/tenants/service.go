@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"appliance-code/services/controlplane/internal/audit"
+	"appliance-code/services/controlplane/internal/authn"
 	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
@@ -139,14 +140,18 @@ func (s *Service) ListMembers(ctx context.Context, tenantID string) ([]storage.O
 	return result, nil
 }
 
-func (s *Service) CreateMember(ctx context.Context, actor audit.Actor, tenantID, username, displayName, password string) (storage.Operator, error) {
+func (s *Service) CreateMember(ctx context.Context, actor audit.Actor, tenantID, username, password string) (storage.Operator, error) {
 	if _, err := s.tenant.Get(ctx, tenantID); err != nil {
 		return storage.Operator{}, err
 	}
+	normalizedUsername, err := authn.NormalizeUsername(username)
+	if err != nil {
+		return storage.Operator{}, err
+	}
 	var member storage.Operator
-	err := s.db.WithTx(ctx, func(ctx context.Context) error {
+	err = s.db.WithTx(ctx, func(ctx context.Context) error {
 		var err error
-		member, err = s.operators.CreateInTenant(ctx, actor, tenantID, username, displayName, password)
+		member, err = s.operators.CreateInTenant(ctx, actor, tenantID, normalizedUsername, normalizedUsername, password)
 		if err != nil {
 			return err
 		}

@@ -45,9 +45,8 @@ type updateTenantRequest struct {
 }
 
 type createTenantMemberRequest struct {
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	Password    string `json:"password"`
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 func (h *TenantHandlers) List(w http.ResponseWriter, r *http.Request) {
@@ -151,7 +150,7 @@ func (h *TenantHandlers) CreateMember(w http.ResponseWriter, r *http.Request) {
 	}
 	principal, _ := PrincipalFromContext(r.Context())
 	tenantID := strings.TrimSpace(r.PathValue("tenantID"))
-	member, err := h.Tenants.CreateMember(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), tenantID, req.Username, req.DisplayName, req.Password)
+	member, err := h.Tenants.CreateMember(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), tenantID, req.Username, req.Password)
 	if errors.Is(err, storage.ErrNotFound) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Tenant not found", "")
 		return

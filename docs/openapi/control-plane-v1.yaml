@@ -811,7 +811,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateOperatorRequest"
+              $ref: "#/components/schemas/CreateTenantMemberRequest"
       responses:
         "201":
           description: Tenant member created with the tenant-member role.
@@ -2130,6 +2130,15 @@ components:
         username:
           type: string
         displayName:
+          type: string
+        password:
+          type: string
+          format: password
+    CreateTenantMemberRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
           type: string
         password:
           type: string

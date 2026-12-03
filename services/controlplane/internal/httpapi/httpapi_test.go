@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -531,22 +532,25 @@ func TestTenantAdministrationAndMemberBinding(t *testing.T) {
 	createTenant.Body.Close()
 
 	createMember := ts.doJSON(t, http.MethodPost, "/api/v1/tenants/acme/members", adminToken, fmt.Sprintf(
-		`{"username":"acme-user","displayName":"Acme User","password":%q}`, testPassword))
+		`{"username":"acme-user","password":%q}`, testPassword))
 	if createMember.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(createMember.Body)
 		createMember.Body.Close()
-		t.Fatalf("create tenant member status = %d, want 201", createMember.StatusCode)
+		t.Fatalf("create tenant member status = %d, want 201, body=%s", createMember.StatusCode, body)
 	}
 	var member struct {
-		ID       string `json:"id"`
-		TenantID string `json:"tenantId"`
+		ID          string `json:"id"`
+		Username    string `json:"username"`
+		DisplayName string `json:"displayName"`
+		TenantID    string `json:"tenantId"`
 	}
 	if err := json.NewDecoder(createMember.Body).Decode(&member); err != nil {
 		createMember.Body.Close()
 		t.Fatalf("decode tenant member: %v", err)
 	}
 	createMember.Body.Close()
-	if member.ID == "" || member.TenantID != "acme" {
-		t.Fatalf("tenant member = %#v, want an acme-bound account", member)
+	if member.ID == "" || member.Username != "acme-user" || member.DisplayName != "acme-user" || member.TenantID != "acme" {
+		t.Fatalf("tenant member = %#v, want an acme-bound account named from its username", member)
 	}
 
 	memberToken := ts.login(t, "acme-user", testPassword)

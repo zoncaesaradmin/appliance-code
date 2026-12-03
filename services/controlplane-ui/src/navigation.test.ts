@@ -37,6 +37,7 @@ describe("navigation model", () => {
     expect(currentMode("/admin/host-services").id).toBe("admin");
     expect(currentMode("/admin/host-services/mdns").id).toBe("admin");
     expect(currentMode("/admin/lan-services").id).toBe("admin");
+    expect(currentMode("/admin/members").id).toBe("admin");
   });
 
   it("lists Videos under Manage only when the video capability is enabled", () => {
