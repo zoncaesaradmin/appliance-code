@@ -15,6 +15,8 @@ import (
 
 const maxConfigBytes = 64 << 10
 const defaultTemplateLanguage = "en_US"
+const defaultTenantID = "default-tenant"
+const legacyOperatorTenantID = "zonited-solutions"
 
 var graphVersionPattern = regexp.MustCompile(`^v[0-9]+(?:\.[0-9]+)?$`)
 var channelIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
@@ -154,8 +156,8 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		accessToken := strings.TrimSpace(raw.GraphAccessToken)
 		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
 		tenantID := strings.TrimSpace(raw.TenantID)
-		if tenantID == "" {
-			tenantID = "default-tenant"
+		if tenantID == "" || tenantID == legacyOperatorTenantID {
+			tenantID = defaultTenantID
 		}
 		if verifyToken == "" || appSecret == "" || accessToken == "" {
 			return nil, fmt.Errorf("channels[%d] requires verify_token, app_secret, and graph_access_token", index)
