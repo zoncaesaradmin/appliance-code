@@ -35,10 +35,12 @@ state are business-domain state and have their own ownership boundaries.
 
 The first implementation slice now provides the deployable boundary needed for
 the remaining provider workflows: `provider-svc` owns provider organizations
-and provider memberships in its `provider_*` schema, the optional
+and provider memberships in its `provider_*` schema, the
 `provider-management` capability selects its signed image, and the installer,
 upgrade path, readiness checks, chart policies, and release packaging all carry
-that capability without changing the default profile. The shared UI exposes
+that capability. The unified `application-core` profile enables the provider
+capability for the current product, while `provider-core` remains available as
+an independent profile. The shared UI exposes
 `provider.zonited.com/provider/login` and `/provider`; later slices can add
 provider profile, offering, coverage, and channel workflows without changing
 the boundary or API namespace.

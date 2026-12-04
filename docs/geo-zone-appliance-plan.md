@@ -13,9 +13,9 @@ granular capabilities:
 - `geo-zone-editor` — the MapLibre/Terra Draw editor and its static assets.
 
 The `application-core` profile selects all four capabilities plus the shared
-application capabilities. `geo-stack` is the delivery pack for the Geo runtime
-image, chart, and basemap. The PostGIS server itself is the foundation
-database image and also holds the control-plane database.
+application and provider capabilities. `geo-stack` is the delivery pack for
+the Geo runtime image, chart, and basemap. The PostGIS server itself is the
+foundation database image and also holds the control-plane database.
 
 The Geo employee entrypoint and Zone Studio editor are now delivered as a
 second static entrypoint in the shared appliance UI image. `/geo/login` uses
@@ -40,7 +40,7 @@ data service is absent.
 ## User flow
 
 1. Install the `application-core` profile with the signed `foundation`,
-   `app-stack`, and `geo-stack` packs present.
+   `app-stack`, `provider-stack`, and `geo-stack` packs present.
 2. Complete normal appliance setup and create the first local administrator.
 3. Open `/geo/login` and sign in with that local operator username/password. A
    successful session lands at `/geo`; `/console/login` remains the separate

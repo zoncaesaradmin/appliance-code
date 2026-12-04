@@ -41,7 +41,6 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
           </header>
           <div className="provider-login__eyebrow">Provider workspace · secure access</div>
           <h1>{challengeID ? "Verify your number." : "Welcome, provider."}</h1>
-          <p className="provider-login__intro">Use the phone number your appliance administrator granted to your provider account.</p>
           {!challengeID ? (
             <form onSubmit={(event) => {
               event.preventDefault();

@@ -36,6 +36,26 @@ export function isProviderPath(pathname: string): boolean {
   return pathname === "/provider" || pathname.startsWith("/provider/");
 }
 
+/** Keep legacy console URLs on provider.zonited.com in the provider flow. */
+export function isProviderHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().split(":", 1)[0];
+  return normalized === "provider.zonited.com" || normalized.startsWith("provider.");
+}
+
+export function isProviderHostPath(pathname: string, hostname: string): boolean {
+  if (!isProviderHost(hostname)) {
+    return false;
+  }
+  return (
+    isProviderPath(pathname) ||
+    pathname === "/home" ||
+    pathname.startsWith("/home/") ||
+    pathname === "/console" ||
+    pathname.startsWith("/console/") ||
+    pathname === "/login"
+  );
+}
+
 export function landingPolicyForProfile(profile: string | null | undefined): LandingPolicy {
   const normalized = (profile ?? "").trim().toLowerCase();
   return profileLandingPolicies[normalized] ?? defaultLandingPolicy;

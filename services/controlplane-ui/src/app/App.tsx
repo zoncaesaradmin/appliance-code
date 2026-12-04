@@ -4,6 +4,7 @@ import { AuthLayout } from "./AuthLayout";
 import { ApplicationLoginPage } from "./ApplicationLoginPage";
 import { ProviderLoginPage } from "./ProviderLoginPage";
 import { ApplicationShell } from "./ApplicationShell";
+import { ProviderShell } from "./ProviderShell";
 import { BootScreen } from "./BootScreen";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
@@ -14,6 +15,8 @@ import {
   isApplicationPath,
   isGeoEntryPath,
   isGeoPath,
+  isProviderHost,
+  isProviderHostPath,
   isProviderPath,
   loginDestination,
   workspaceForPath
@@ -43,6 +46,7 @@ export function App(): React.JSX.Element {
   const [refreshKey, setRefreshKey] = useState(0);
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
+  const providerHost = isProviderHost(window.location.hostname);
 
   useEffect(() => {
     const onPopState = () =>
@@ -52,7 +56,7 @@ export function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    document.title = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname) || isProviderPath(location.pathname)
+    document.title = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname) || isProviderHostPath(location.pathname, window.location.hostname)
       ? "Zonited"
       : "Zon Appliance";
   }, [location.pathname, shellState.profile]);
@@ -62,26 +66,37 @@ export function App(): React.JSX.Element {
     async function boot() {
       setBootError("");
       try {
+        const providerRoute = isProviderHostPath(window.location.pathname, window.location.hostname);
+        if (providerRoute) {
+          try {
+            const status = await providerAuth.session();
+            setProviderAuthenticated(status.authenticated);
+          } catch {
+            setProviderAuthenticated(false);
+          }
+          if (!ignore) {
+            setShellState({
+              booting: false,
+              initialized: true,
+              profile: "",
+              capabilities: [],
+              session: null
+            });
+          }
+          return;
+        }
         const [setup, capabilities] = await Promise.all([
           client.getSetupStatus(),
           client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse))
         ]);
         let session: Session | null = null;
         const applicationRoute = isApplicationPath(window.location.pathname) || isApplicationEntryPath(window.location.pathname, capabilities.profile);
-        const providerRoute = isProviderPath(window.location.pathname);
         if (applicationRoute) {
           try {
             const status = await applicationAuth.session();
             setApplicationAuthenticated(status.authenticated);
           } catch {
             setApplicationAuthenticated(false);
-          }
-        } else if (providerRoute) {
-          try {
-            const status = await providerAuth.session();
-            setProviderAuthenticated(status.authenticated);
-          } catch {
-            setProviderAuthenticated(false);
           }
         } else if (loadAuth()) {
           try {
@@ -155,7 +170,7 @@ export function App(): React.JSX.Element {
     const pathname = location.pathname;
     const applicationPath = isApplicationPath(pathname) || isApplicationEntryPath(pathname, shellState.profile);
     const geoPath = isGeoPath(pathname) || isGeoEntryPath(pathname, shellState.profile);
-    const providerPath = isProviderPath(pathname);
+    const providerPath = isProviderHostPath(pathname, window.location.hostname);
     const discoveryPath = pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
     if (shellState.booting) {
       return;
@@ -168,6 +183,10 @@ export function App(): React.JSX.Element {
     }
     if (!providerPath && providerAuthenticated) {
       setProviderAuthenticated(false);
+      return;
+    }
+    if (providerHost && providerPath && !isProviderPath(pathname)) {
+      navigate(providerAuthenticated ? "/provider" : "/provider/login", true);
       return;
     }
     if (!shellState.initialized && pathname !== "/setup") {
@@ -264,7 +283,7 @@ export function App(): React.JSX.Element {
   }
 
   const applicationPath = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile);
-  const providerPath = isProviderPath(location.pathname);
+  const providerPath = isProviderHostPath(location.pathname, window.location.hostname);
   const discoveryPath = location.pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
 
   if (shellState.initialized && applicationPath && !applicationAuthenticated && !discoveryPath) {
@@ -309,17 +328,10 @@ export function App(): React.JSX.Element {
   }
 
   if (providerPath && providerAuthenticated) {
-    const providerSession: Session = { operatorUserId: "", username: "provider", displayName: "Provider user", domain: "application", authMethod: "mobile_otp", permissions: [] };
     return (
-      <Shell
-        pathname={location.pathname}
-        session={providerSession}
-        capabilities={shellState.capabilities}
+      <ProviderShell
+        pathname={isProviderPath(location.pathname) ? location.pathname : "/provider"}
         onLogout={handleProviderLogout}
-        onSignedOut={() => {
-          setProviderAuthenticated(false);
-          navigate("/provider/login", true);
-        }}
       />
     );
   }

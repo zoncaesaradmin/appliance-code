@@ -5,7 +5,7 @@ Implemented. Day-one install only. Existing databases can be wiped. There is no 
 ## Agreed
 
 - Do not add a profile. Add Geo’s capabilities to `application-core`.
-- `application-core` capabilities become `base`, `commerce`, `channel-integrations`, `application-identity`, `application-auth`, `geo-spatial-store`, `geo-data-api`, `geo-basemap`, and `geo-zone-editor`.
+- `application-core` capabilities become `base`, `commerce`, `channel-integrations`, `application-identity`, `application-auth`, `provider-management`, `geo-spatial-store`, `geo-data-api`, `geo-basemap`, and `geo-zone-editor`.
 - `/` stays the application login (`/app/login`). Employees still open `/geo/login` on the application hostname. Drop `geo.zonited.com`. The application certificate already covers `/geo`.
 - One Postgres server, the PostGIS image, holds two databases: `controlplane` and `geodata`.
 - Remove the `geo-postgres` server. Keep `geo-data-api` in `ace-app-geo`.
@@ -69,9 +69,9 @@ Also fixed by this plan, not separate decisions:
 
 - `deps/postgresql`: remove this seed, or stop calling it from bundle assembly, once nothing consumes the Alpine image.
 - `deps/postgis`: unchanged pin. It becomes the only database-server image. Offline seed and online pull stay the shared path.
-- `scripts/build-full-bundle.sh`: export one database image, `registry.local/postgis`. `application-core` publish sets include `foundation`, `app-stack`, and `geo-stack`.
+- `scripts/build-full-bundle.sh`: export one database image, `registry.local/postgis`. `application-core` publish sets include `foundation`, `app-stack`, `provider-stack`, and `geo-stack`.
 - Release-input flags and `validate-release-artifacts.py`: one PostGIS reference. Retire `--postgres-image` / `registry.local/postgres:bundled`.
-- `.agents/skills/release/references/config*.yaml` and `docs/offline-build-deps.md`: `application-core` needs `foundation,app-stack,geo-stack`. Remove `geo-zone` profile examples if the profile is removed.
+- `.agents/skills/release/references/config*.yaml` and `docs/offline-build-deps.md`: `application-core` needs `foundation,app-stack,provider-stack,geo-stack`. Remove `geo-zone` profile examples if the profile is removed.
 
 ## Unchanged
 

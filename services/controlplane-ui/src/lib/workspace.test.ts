@@ -7,6 +7,8 @@ import {
   isApplicationPath,
   isApplicationSession,
   isGeoPath,
+  isProviderHost,
+  isProviderHostPath,
   loginDestination,
   safeNextPath,
   workspaceForPath
@@ -28,6 +30,16 @@ describe("workspace routing", () => {
     expect(isApplicationSession({ domain: "local", authMethod: "password" })).toBe(false);
     expect(isApplicationSession({ domain: "local", authMethod: "session" })).toBe(false);
     expect(isApplicationSession({ domain: "application", authMethod: "mobile_otp" })).toBe(true);
+  });
+
+  it("keeps legacy console paths on the provider host in the provider workspace", () => {
+    expect(isProviderHost("provider.zonited.com")).toBe(true);
+    expect(isProviderHost("provider.example.test:443")).toBe(true);
+    expect(isProviderHost("app.zonited.com")).toBe(false);
+    expect(isProviderHostPath("/home", "provider.zonited.com")).toBe(true);
+    expect(isProviderHostPath("/console/login", "provider.zonited.com")).toBe(true);
+    expect(isProviderHostPath("/provider/login", "provider.zonited.com")).toBe(true);
+    expect(isProviderHostPath("/home", "app.zonited.com")).toBe(false);
   });
 
   it("maps console paths to the existing shell without changing legacy URLs", () => {
