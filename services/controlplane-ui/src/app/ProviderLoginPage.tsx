@@ -36,7 +36,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
         <div className="provider-login__form-wrap">
           <header className="provider-login__brand" aria-label="Zonited provider access">
             <span className="provider-login__brand-logo">
-              <img src="/zonited-logo-square.png" alt="Zonited" />
+              <img src="/zonited-provider-logo-square.png" alt="Zonited provider" />
             </span>
           </header>
           <div className="provider-login__eyebrow">Provider workspace · secure access</div>

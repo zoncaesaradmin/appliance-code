@@ -114,6 +114,18 @@
 
 ## Changelog
 
+- 2026-12-04: Added provider-specific install metadata for `provider.zonited.com`:
+  separate app name, manifest, theme metadata, and a single replaceable
+  provider square icon so installed provider and customer PWAs are visually
+  distinct. The provider manifest owns the provider host origin, including the
+  `/provider` landing route. The same icon is used by the browser/touch metadata
+  and provider sign-in page, while runtime title selection keeps the provider
+  name after the React shell mounts.
+
+- 2026-12-04: Reworked the provider login canvas label to use the approved
+  Burgundy and Warm Cream brand pairing, keeping the provider network identity
+  readable over bright and dark artwork crops.
+
 - 2026-12-04: Simplified provider navigation to service areas only by removing
   the operator-style Providers and Users tabs, and hid the navigation scrollbar
   so the shell stays clean while remaining horizontally scrollable on mobile.

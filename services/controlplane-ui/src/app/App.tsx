@@ -56,9 +56,9 @@ export function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    document.title = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname) || isProviderHostPath(location.pathname, window.location.hostname)
-      ? "Zonited"
-      : "Zon Appliance";
+    const providerEntry = providerHost && isProviderHostPath(location.pathname, window.location.hostname);
+    const applicationEntry = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname);
+    document.title = providerEntry ? "Zonited provider" : applicationEntry ? "Zonited" : "Zon Appliance";
   }, [location.pathname, shellState.profile]);
 
   useEffect(() => {

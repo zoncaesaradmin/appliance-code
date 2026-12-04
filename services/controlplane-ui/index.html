@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Zon Appliance</title>
+    <meta name="application-name" content="Zonited" />
     <meta name="theme-color" content="#7F1D3D" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
@@ -13,6 +14,22 @@
       name="description"
       content="Infrastructure appliance UI for management, analysis, and administration."
     />
+    <script>
+      (() => {
+        const hostname = window.location.hostname;
+        const providerHost = hostname === "provider.zonited.com" || hostname.startsWith("provider.");
+        if (!providerHost) return;
+
+        document.title = "Zonited provider";
+        document.querySelector('meta[name="application-name"]')?.setAttribute("content", "Zonited provider");
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#7F1D3D");
+        document.querySelector('meta[name="description"]')?.setAttribute("content", "Zonited provider workspace for local services and provider operations.");
+        document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/provider-manifest.webmanifest");
+        document.querySelector('link[rel="icon"][sizes="16x16"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+        document.querySelector('link[rel="icon"][sizes="32x32"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+        document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>

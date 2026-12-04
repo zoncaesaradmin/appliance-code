@@ -1,4 +1,4 @@
-const CACHE_NAME = "zonity-shell-v24";
+const CACHE_NAME = "zonity-shell-v25";
 const SHELL_URLS = [
   "/",
   "/app",
@@ -7,10 +7,14 @@ const SHELL_URLS = [
   "/geo/zones",
   "/geo/login",
   "/manifest.webmanifest",
+  "/provider-manifest.webmanifest",
   "/favicon-32.png",
+  "/favicon-16.png",
   "/apple-touch-icon.png",
   "/zonited-login-neighborhood.jpg",
-  "/zonited-logo-square.png"
+  "/zonited-logo-square.png",
+  "/zonited-provider-logo-square.png",
+  "/zonited-provider-login-workshop.png"
 ];
 
 self.addEventListener("install", (event) => {

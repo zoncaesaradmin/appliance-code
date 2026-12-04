@@ -1801,11 +1801,10 @@ body:has(.video-player) {
 .provider-login {
   --provider-ink: #102838;
   --provider-ink-soft: #3c5867;
-  --provider-paper: #f5f1e9;
+  --provider-paper: #fff9f1;
   --provider-border: #cdd7d7;
-  --provider-accent: #9b2f4b;
-  --provider-accent-dark: #722139;
-  --provider-amber: #d28c42;
+  --provider-accent: #7f1d3d;
+  --provider-accent-dark: #7f1d3d;
   --provider-error: #b42318;
   position: relative;
   isolation: isolate;
@@ -1862,17 +1861,26 @@ body:has(.video-player) {
   display: grid;
   gap: 0.55rem;
   max-width: min(29rem, 70%);
-  color: #fff8ed;
+  color: #fff9f1;
   text-shadow: 0 0.15rem 1rem rgba(16, 40, 56, 0.42);
 }
 
 .provider-login__canvas-kicker,
 .provider-login__eyebrow {
-  color: var(--provider-amber);
   font-size: 0.7rem;
   font-weight: 850;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.provider-login__canvas-kicker {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 0.35rem;
+  padding: 0.28rem 0.55rem;
+  background: rgba(255, 249, 241, 0.94);
+  color: var(--provider-accent);
+  box-shadow: 0 0.25rem 0.8rem rgba(16, 40, 56, 0.16);
 }
 
 .provider-login__canvas-note strong {
@@ -2116,7 +2124,7 @@ body:has(.video-player) {
 
 .provider-login__secondary:hover {
   border-color: var(--provider-accent);
-  background: rgba(155, 47, 75, 0.06);
+  background: rgba(127, 29, 61, 0.06);
   transform: translateY(-1px);
 }
 
