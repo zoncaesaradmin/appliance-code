@@ -26,13 +26,13 @@ The current signed catalog defines these profiles:
 
 | Profile | Capabilities |
 | --- | --- |
-| `core` | `base`, `actions`, `lan-discovery`, `files` |
+| `core` | `base`, `automations`, `lan-discovery`, `files` |
 | `application-core` | `base`, `commerce`, `channel-integrations`, `application-identity`, `application-auth`, `provider-management`, `geo-spatial-store`, `geo-data-api`, `geo-basemap`, `geo-zone-editor` |
-| `provider-core` | `base`, `actions`, `lan-discovery`, `files`, `application-auth`, `provider-management` |
-| `storage-landns` | `base`, `actions`, `lan-discovery`, `files`, `artifact`, `dns` |
-| `training` | `base`, `actions`, `lan-discovery`, `files`, `video`, `guest-access`, `focus-content`, `plaintext-http` |
-| `private-ai` | `base`, `actions`, `lan-discovery`, `inference` |
-| `private-ai-webui` | `base`, `actions`, `lan-discovery`, `inference`, `open-webui` |
+| `provider-core` | `base`, `automations`, `lan-discovery`, `files`, `application-auth`, `provider-management` |
+| `storage-landns` | `base`, `automations`, `lan-discovery`, `files`, `artifact`, `dns` |
+| `training` | `base`, `automations`, `lan-discovery`, `files`, `video`, `guest-access`, `focus-content`, `plaintext-http` |
+| `private-ai` | `base`, `automations`, `lan-discovery`, `inference` |
+| `private-ai-webui` | `base`, `automations`, `lan-discovery`, `inference`, `open-webui` |
 
 The authoritative profile, capability, package, and module definitions are the
 signed metadata catalogs under `metadata-bundle/base/`. Installers must use

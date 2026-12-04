@@ -329,9 +329,9 @@ func TestCapabilitiesReflectsResolvedProfile(t *testing.T) {
 		profile appliance.Profile
 		want    []string
 	}{
-		{appliance.ProfileCore, []string{"actions", "base", "files", "lan-discovery"}},
-		{appliance.ProfileStorageLANDNS, []string{"actions", "artifact", "base", "dns", "files", "lan-discovery"}},
-		{appliance.ProfileTraining, []string{"actions", "base", "files", "focus-content", "guest-access", "lan-discovery", "plaintext-http", "video"}},
+		{appliance.ProfileCore, []string{"automations", "base", "files", "lan-discovery"}},
+		{appliance.ProfileStorageLANDNS, []string{"artifact", "automations", "base", "dns", "files", "lan-discovery"}},
+		{appliance.ProfileTraining, []string{"automations", "base", "files", "focus-content", "guest-access", "lan-discovery", "plaintext-http", "video"}},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.profile), func(t *testing.T) {

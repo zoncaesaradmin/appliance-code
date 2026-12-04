@@ -2,7 +2,7 @@ packages:
   foundation:
     displayName: Foundation
     description: Core appliance services, the PostGIS database server, baseline product functionality, and local mDNS discovery.
-    capabilities: [base, actions, lan-discovery, files, video, guest-access, focus-content, plaintext-http, application-auth]
+    capabilities: [base, automations, lan-discovery, files, video, guest-access, focus-content, plaintext-http, application-auth]
   app-stack:
     displayName: App Stack
     description: Channel integrations and application-facing services such as offerings.

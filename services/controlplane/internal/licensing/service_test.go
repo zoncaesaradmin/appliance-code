@@ -65,9 +65,9 @@ func TestLicensedBaseEntitlesAutomationForCompatibility(t *testing.T) {
 	if _, err := svc.ImportLicense(context.Background(), audit.SystemActor, doc); err != nil {
 		t.Fatal(err)
 	}
-	ok, err := svc.IsCapabilityEntitled(context.Background(), string(appliance.CapabilityActions))
+	ok, err := svc.IsCapabilityEntitled(context.Background(), string(appliance.CapabilityAutomations))
 	if err != nil || !ok {
-		t.Fatalf("actions entitled=%v err=%v", ok, err)
+		t.Fatalf("automations entitled=%v err=%v", ok, err)
 	}
 }
 

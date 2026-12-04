@@ -14,12 +14,12 @@ capabilities:
         - blob-storage-image
         - message-broker-image
         - message-broker-chart
-  actions:
-    displayName: Actions
+  automations:
+    displayName: Automations
     requires: [base]
     conflicts: []
     license:
-      requiredEntitlement: zon.capabilities.actions
+      requiredEntitlement: zon.capabilities.automations
     artifacts:
       # Action Runtime shares the control-plane image. This capability
       # controls its deployment and lifecycle rather than a separate archive.

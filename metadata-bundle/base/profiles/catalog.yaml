@@ -2,7 +2,7 @@ profiles:
   core:
     displayName: core
     description: "Default base appliance profile."
-    capabilities: [base, actions, lan-discovery, files]
+    capabilities: [base, automations, lan-discovery, files]
   application-core:
     displayName: application-core
     description: "Complete application appliance profile, including Geo zone editing and provider workflows."
@@ -10,20 +10,20 @@ profiles:
   provider-core:
     displayName: provider-core
     description: "Provider workspace profile for independent provider onboarding and provider-scoped users."
-    capabilities: [base, actions, lan-discovery, files, application-auth, provider-management]
+    capabilities: [base, automations, lan-discovery, files, application-auth, provider-management]
   storage-landns:
     displayName: storage-landns
     description: "File storage, artifact registry, and LAN DNS."
-    capabilities: [base, actions, lan-discovery, files, artifact, dns]
+    capabilities: [base, automations, lan-discovery, files, artifact, dns]
   training:
     displayName: training
     description: "Core appliance plus video library and playback."
-    capabilities: [base, actions, lan-discovery, files, video, guest-access, focus-content, plaintext-http]
+    capabilities: [base, automations, lan-discovery, files, video, guest-access, focus-content, plaintext-http]
   private-ai:
     displayName: private-ai
     description: "Private ai appliance providing multi user inference."
-    capabilities: [base, actions, lan-discovery, inference]
+    capabilities: [base, automations, lan-discovery, inference]
   private-ai-webui:
     displayName: private-ai-webui
     description: "Private ai appliance providing multi user inference and optional Open WebUI chat."
-    capabilities: [base, actions, lan-discovery, inference, open-webui]
+    capabilities: [base, automations, lan-discovery, inference, open-webui]

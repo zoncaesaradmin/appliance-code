@@ -226,7 +226,7 @@ func (s *Service) entitledCapabilities(rec storage.LicensingRecord) ([]string, e
 		if err := json.Unmarshal([]byte(rec.LicenseSummaryJSON), &summary); err != nil {
 			return nil, fmt.Errorf("licensing: parse summary: %w", err)
 		}
-		return capabilitiesWithBaseActions(summary.Capabilities), nil
+		return capabilitiesWithBaseAutomations(summary.Capabilities), nil
 	default:
 		return nil, fmt.Errorf("licensing: unknown state %q", rec.State)
 	}
@@ -235,20 +235,20 @@ func (s *Service) entitledCapabilities(rec storage.LicensingRecord) ([]string, e
 func baseFreeCapabilities() []string {
 	return []string{
 		string(appliance.CapabilityBase),
-		string(appliance.CapabilityActions),
+		string(appliance.CapabilityAutomations),
 		string(appliance.CapabilityLANDiscovery),
 		string(appliance.CapabilityHost),
 		string(appliance.CapabilityFiles),
 	}
 }
 
-// capabilitiesWithBaseActions keeps licenses issued before actions was
-// split from base compatible with profiles that now declare it explicitly.
-func capabilitiesWithBaseActions(capabilities []string) []string {
+// capabilitiesWithBaseAutomations keeps base licenses compatible with profiles
+// that declare automations explicitly.
+func capabilitiesWithBaseAutomations(capabilities []string) []string {
 	capabilities = normalizeCapabilities(capabilities)
 	for _, capability := range capabilities {
 		if capability == string(appliance.CapabilityBase) {
-			return normalizeCapabilities(append(capabilities, string(appliance.CapabilityActions)))
+			return normalizeCapabilities(append(capabilities, string(appliance.CapabilityAutomations)))
 		}
 	}
 	return capabilities

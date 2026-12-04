@@ -11,9 +11,9 @@ func TestResolveProfileUsesCanonicalMetadataCatalog(t *testing.T) {
 		name string
 		want []appliance.Capability
 	}{
-		{"core", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityActions, appliance.CapabilityFiles}},
-		{"storage-landns", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityActions, appliance.CapabilityFiles, appliance.CapabilityArtifact, appliance.CapabilityDNS}},
-		{"training", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityActions, appliance.CapabilityFiles, appliance.CapabilityVideo, appliance.CapabilityPlaintextHTTP}},
+		{"core", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityAutomations, appliance.CapabilityFiles}},
+		{"storage-landns", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityAutomations, appliance.CapabilityFiles, appliance.CapabilityArtifact, appliance.CapabilityDNS}},
+		{"training", []appliance.Capability{appliance.CapabilityBase, appliance.CapabilityAutomations, appliance.CapabilityFiles, appliance.CapabilityVideo, appliance.CapabilityPlaintextHTTP}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

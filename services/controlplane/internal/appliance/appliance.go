@@ -26,7 +26,7 @@ type Capability string
 
 const (
 	CapabilityBase                Capability = "base"
-	CapabilityActions             Capability = "actions"
+	CapabilityAutomations         Capability = "automations"
 	CapabilityChannelIntegrations Capability = "channel-integrations"
 	CapabilityCommerce            Capability = "commerce"
 	CapabilityProviderManagement  Capability = "provider-management"

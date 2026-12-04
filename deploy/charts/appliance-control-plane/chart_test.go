@@ -631,7 +631,7 @@ func TestActionRuntimeCanBeDisabledByCapabilityDerivedValues(t *testing.T) {
 		{kind: "PersistentVolumeClaim", name: actionRuntimeName + "-data"},
 	} {
 		if findByKindAndName(docs, resource.kind, resource.name) != nil {
-			t.Fatalf("actions-disabled render contains %s/%s", resource.kind, resource.name)
+			t.Fatalf("automations-disabled render contains %s/%s", resource.kind, resource.name)
 		}
 	}
 	cm := findByKindAndName(docs, "ConfigMap", controlPlaneConfigMapName)
@@ -640,7 +640,7 @@ func TestActionRuntimeCanBeDisabledByCapabilityDerivedValues(t *testing.T) {
 	}
 	data, _ := at(cm, "data").(map[string]any)
 	if got, _ := data["APPLIANCE_ACTION_RUNTIME_BASE_URL"].(string); got != "" {
-		t.Fatalf("APPLIANCE_ACTION_RUNTIME_BASE_URL = %q, want empty when actions are disabled", got)
+		t.Fatalf("APPLIANCE_ACTION_RUNTIME_BASE_URL = %q, want empty when automations are disabled", got)
 	}
 }
 
