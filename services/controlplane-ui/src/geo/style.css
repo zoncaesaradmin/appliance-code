@@ -41,7 +41,7 @@
 
 /* End of Geo UI styles. */
 
-/* Zone classification is an explicit staff decision. Tenant binding remains
+/* Zone classification is an explicit staff decision. Operator scope remains
    implicit and is enforced by the authenticated server-side context. */
 .zone-context {
   margin: 16px 0;

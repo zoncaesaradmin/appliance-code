@@ -221,7 +221,6 @@ type sessionResponse struct {
 	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
 	DisplayName string   `json:"displayName"`
-	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`
@@ -247,7 +246,7 @@ func (h *AuthHandlers) Session(w http.ResponseWriter, r *http.Request) {
 		displayName = principal.Username
 	}
 	writeJSON(w, http.StatusOK, sessionResponse{
-		OperatorID: principal.OperatorID, Username: principal.Username, DisplayName: displayName, TenantID: principal.TenantID, Domain: domain,
+		OperatorID: principal.OperatorID, Username: principal.Username, DisplayName: displayName, Domain: domain,
 		AuthMethod: principal.AuthMethod, Permissions: perms,
 	})
 }

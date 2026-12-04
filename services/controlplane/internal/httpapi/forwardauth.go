@@ -64,7 +64,7 @@ func (h *ForwardAuthHandlers) Check(w http.ResponseWriter, r *http.Request) {
 		domain = authn.AuthDomainLocal
 	}
 	w.Header().Set(forwardauth.HeaderPrincipalID, principal.OperatorID)
-	w.Header().Set(forwardauth.HeaderTenantID, principal.TenantID)
+	w.Header().Set(forwardauth.HeaderOperatorScopeID, principal.OperatorScopeID)
 	w.Header().Set(forwardauth.HeaderUsername, principal.Username)
 	w.Header().Set(forwardauth.HeaderAuthDomain, domain)
 	w.Header().Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)

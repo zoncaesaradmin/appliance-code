@@ -16,12 +16,12 @@ import (
 )
 
 const (
-	DefaultTenantID       = "default-tenant"
-	CustomerWebChannelID  = "customer-web"
-	CustomerAudience      = "customer"
-	ChannelSubjectLinked  = "linked"
-	ChannelSubjectPending = "pending"
-	ChannelSubjectBlocked = "blocked"
+	DefaultOperatorScopeID = "default-operator-scope"
+	CustomerWebChannelID   = "customer-web"
+	CustomerAudience       = "customer"
+	ChannelSubjectLinked   = "linked"
+	ChannelSubjectPending  = "pending"
+	ChannelSubjectBlocked  = "blocked"
 )
 
 var (
@@ -32,7 +32,7 @@ var (
 	ErrChannelOutreachOptInRequired  = errors.New("channel outreach opt-in is required")
 	ErrChannelInteractionUnavailable = errors.New("channel interaction state is unavailable")
 	channelIDPattern                 = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
-	tenantIDPattern                  = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
+	operatorScopeIDPattern           = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
 )
 
 // Principal is the provider-neutral application identity consumed by later
@@ -40,7 +40,7 @@ var (
 // identifier, phone number, or UI route.
 type Principal struct {
 	ApplicationUserID string    `json:"application_user_id"`
-	TenantID          string    `json:"tenant_id"`
+	OperatorScopeID   string    `json:"operator_scope_id"`
 	ChannelID         string    `json:"channel_id"`
 	Audience          string    `json:"audience"`
 	SubjectID         string    `json:"subject_id,omitempty"`
@@ -57,10 +57,10 @@ type Principal struct {
 // adapter. The adapter must validate its provider proof and map the provider
 // sender to an opaque subject ID before calling this API.
 type ChannelSessionRequest struct {
-	TenantID  string `json:"tenant_id"`
-	ChannelID string `json:"channel_id"`
-	SubjectID string `json:"subject_id"`
-	Phone     string `json:"phone,omitempty"`
+	OperatorScopeID string `json:"operator_scope_id"`
+	ChannelID       string `json:"channel_id"`
+	SubjectID       string `json:"subject_id"`
+	Phone           string `json:"phone,omitempty"`
 }
 
 // PrincipalStore is implemented by the durable identity store for channel
@@ -125,14 +125,14 @@ func (s *Service) Principal(ctx context.Context, token string) (Principal, error
 // user according to the channel's server-side policy and creates a short-lived
 // opaque session for the interaction. It never accepts provider-specific data.
 func (s *Service) ResolveChannelSession(ctx context.Context, request ChannelSessionRequest) (string, Principal, error) {
-	request.TenantID = strings.TrimSpace(request.TenantID)
-	if request.TenantID == "" {
-		request.TenantID = DefaultTenantID
+	request.OperatorScopeID = strings.TrimSpace(request.OperatorScopeID)
+	if request.OperatorScopeID == "" {
+		request.OperatorScopeID = DefaultOperatorScopeID
 	}
 	request.ChannelID = strings.TrimSpace(request.ChannelID)
 	request.SubjectID = strings.TrimSpace(request.SubjectID)
 	request.Phone = strings.TrimSpace(request.Phone)
-	if !tenantIDPattern.MatchString(request.TenantID) || !channelIDPattern.MatchString(request.ChannelID) || request.SubjectID == "" || len(request.SubjectID) > 256 {
+	if !operatorScopeIDPattern.MatchString(request.OperatorScopeID) || !channelIDPattern.MatchString(request.ChannelID) || request.SubjectID == "" || len(request.SubjectID) > 256 {
 		return "", Principal{}, ErrSubjectNotLinked
 	}
 	if request.Phone != "" && !phonePattern.MatchString(request.Phone) {

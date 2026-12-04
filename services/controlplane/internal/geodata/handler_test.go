@@ -22,10 +22,10 @@ type fakeStore struct {
 }
 
 func (s *fakeStore) List(context.Context, string) (json.RawMessage, error) {
-	return json.RawMessage(`[{"name":"test","tenant_id":"default-tenant","zone_type":"residential"}]`), nil
+	return json.RawMessage(`[{"name":"test","operator_scope_id":"default-operator-scope","zone_type":"residential"}]`), nil
 }
 func (s *fakeStore) Export(context.Context, string) (json.RawMessage, error) {
-	return json.RawMessage(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-id","properties":{"name":"test","tenant_id":"default-tenant","zone_type":"residential"},"geometry":{"type":"Polygon","coordinates":[]}}]}`), nil
+	return json.RawMessage(`{"type":"FeatureCollection","features":[{"type":"Feature","id":"zone-id","properties":{"name":"test","operator_scope_id":"default-operator-scope","zone_type":"residential"},"geometry":{"type":"Polygon","coordinates":[]}}]}`), nil
 }
 func (s *fakeStore) Save(_ context.Context, _ string, r SaveRequest) (SavedZone, error) {
 	s.saved = r
@@ -55,8 +55,8 @@ type nearbyFakeStore struct{}
 
 func (nearbyFakeStore) List(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`[
-		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","tenant_id":"default-tenant","zone_type":"residential","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
-		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","tenant_id":"default-tenant","zone_type":"residential","center_latitude":13.20,"center_longitude":77.71}
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","operator_scope_id":"default-operator-scope","zone_type":"residential","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","operator_scope_id":"default-operator-scope","zone_type":"residential","center_latitude":13.20,"center_longitude":77.71}
 	]`), nil
 }
 func (nearbyFakeStore) Export(context.Context, string) (json.RawMessage, error) {
@@ -257,7 +257,7 @@ func TestEditorEndpointsRequireInternalAuthentication(t *testing.T) {
 	}
 	shared := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null,"p_access_scope":"platform_shared"}`))
 	shared.Header.Set(InternalAuthHeader, "test-internal-token")
-	shared.Header.Set(OperatorTenantHeader, "tenant-a")
+	shared.Header.Set(OperatorScopeHeader, "operator-a")
 	sharedRec := httptest.NewRecorder()
 	h.ServeHTTP(sharedRec, shared)
 	if sharedRec.Code != http.StatusForbidden {

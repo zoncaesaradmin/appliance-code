@@ -162,11 +162,7 @@ func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, opera
 	}
 
 	if hadAdmin && !willHaveAdmin {
-		operator, err := s.operators.Get(ctx, operatorID)
-		if err != nil {
-			return err
-		}
-		count, err := s.operators.CountEnabledAdministrators(ctx, operator.TenantID, AdministratorRoleID)
+		count, err := s.operators.CountEnabledAdministrators(ctx, AdministratorRoleID)
 		if err != nil {
 			return err
 		}

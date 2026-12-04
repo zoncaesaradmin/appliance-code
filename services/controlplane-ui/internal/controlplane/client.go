@@ -42,7 +42,6 @@ type Session struct {
 	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
 	DisplayName string   `json:"displayName"`
-	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`

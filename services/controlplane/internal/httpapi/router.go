@@ -23,7 +23,6 @@ type Deps struct {
 	IdentityH        *IdentityHandlers
 	ForwardAuthH     *ForwardAuthHandlers
 	OperatorsH       *OperatorHandlers
-	TenantsH         *TenantHandlers
 	RolesH           *RoleHandlers
 	TokensH          *TokenHandlers
 	RegistryH        *RegistryTokenHandlers
@@ -389,42 +388,6 @@ func publicRoutes() []publicRoute {
 				return nil, fmt.Errorf("missing operator handlers")
 			}
 			return w.protect(roles.PermOperatorsCreate, deps.OperatorsH.Create), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/tenants", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsRead, deps.TenantsH.List), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/tenants", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsCreate, deps.TenantsH.Create), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/tenants/{tenantID}", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsRead, deps.TenantsH.Get), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "PATCH /api/v1/tenants/{tenantID}", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsUpdate, deps.TenantsH.Update), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/tenants/{tenantID}/members", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsRead, deps.TenantsH.ListMembers), nil
-		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/tenants/{tenantID}/members", build: func(deps Deps, w wrappers) (http.Handler, error) {
-			if deps.TenantsH == nil {
-				return nil, fmt.Errorf("missing tenant handlers")
-			}
-			return w.protect(roles.PermTenantsCreate, deps.TenantsH.CreateMember), nil
 		}},
 		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/operators", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.OperatorsH == nil {

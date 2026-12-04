@@ -19,9 +19,6 @@ import type {
   RegistryGrant,
   Session,
   SetupStatus,
-  Tenant,
-  CreateTenantRequest,
-  CreateTenantMemberRequest,
   UpsertDNSRecordRequest,
   Version,
   ApplianceCapabilityInfo,
@@ -166,11 +163,8 @@ export interface ControlPlaneClient {
   getSetupStatus(): Promise<SetupStatus>;
   getCapabilities(): Promise<CapabilitiesResponse>;
   createFirstAdmin(username: string, password: string, displayName: string): Promise<void>;
-  listTenants(): Promise<Tenant[]>;
-  createTenant(request: CreateTenantRequest): Promise<Tenant>;
-  updateTenant(id: string, request: { displayName?: string; state?: "active" | "disabled" }): Promise<Tenant>;
-  listTenantMembers(tenantID: string): Promise<OperatorAccount[]>;
-  createTenantMember(tenantID: string, request: CreateTenantMemberRequest): Promise<OperatorAccount>;
+  listOperators(): Promise<OperatorAccount[]>;
+  createOperator(request: { username: string; password: string }): Promise<OperatorAccount>;
   listProviders(): Promise<ProviderSummary[]>;
   createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
   listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
@@ -299,26 +293,13 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async listTenants(): Promise<Tenant[]> {
-    const response = await this.request<{ items: Tenant[] }>("/api/v1/tenants");
+  async listOperators(): Promise<OperatorAccount[]> {
+    const response = await this.request<{ items: OperatorAccount[] }>("/api/v1/operators");
     return response.items || [];
   }
 
-  async createTenant(request: CreateTenantRequest): Promise<Tenant> {
-    return this.request<Tenant>("/api/v1/tenants", { method: "POST", body: request });
-  }
-
-  async updateTenant(id: string, request: { displayName?: string; state?: "active" | "disabled" }): Promise<Tenant> {
-    return this.request<Tenant>(`/api/v1/tenants/${encodeURIComponent(id)}`, { method: "PATCH", body: request });
-  }
-
-  async listTenantMembers(tenantID: string): Promise<OperatorAccount[]> {
-    const response = await this.request<{ items: OperatorAccount[] }>(`/api/v1/tenants/${encodeURIComponent(tenantID)}/members`);
-    return response.items || [];
-  }
-
-  async createTenantMember(tenantID: string, request: CreateTenantMemberRequest): Promise<OperatorAccount> {
-    return this.request<OperatorAccount>(`/api/v1/tenants/${encodeURIComponent(tenantID)}/members`, { method: "POST", body: request });
+  async createOperator(request: { username: string; password: string }): Promise<OperatorAccount> {
+    return this.request<OperatorAccount>("/api/v1/operators", { method: "POST", body: request });
   }
 
   async listProviders(): Promise<ProviderSummary[]> {

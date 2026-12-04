@@ -548,64 +548,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tenants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenants */
-        get: operations["listTenants"];
-        put?: never;
-        /** Create a tenant */
-        post: operations["createTenant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tenants/{tenantID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        /** Get a tenant */
-        get: operations["getTenant"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update a tenant */
-        patch: operations["updateTenant"];
-        trace?: never;
-    };
-    "/api/v1/tenants/{tenantID}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        /** List tenant members */
-        get: operations["listTenantMembers"];
-        put?: never;
-        /** Create a tenant member */
-        post: operations["createTenantMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/operators": {
         parameters: {
             query?: never;
@@ -613,10 +555,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List operators in the authenticated tenant */
+        /** List operator users in the authenticated operator scope */
         get: operations["listOperators"];
         put?: never;
-        /** Create an operator in the authenticated tenant */
+        /** Create an operator user in the authenticated operator scope */
         post: operations["createOperator"];
         delete?: never;
         options?: never;
@@ -633,7 +575,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get an operator in the authenticated tenant */
+        /** Get an operator user in the authenticated operator scope */
         get: operations["getOperator"];
         put?: never;
         post?: never;
@@ -756,7 +698,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an API token for another operator in the tenant */
+        /** Create an API token for another operator user in the operator scope */
         post: operations["createOperatorToken"];
         delete?: never;
         options?: never;
@@ -1377,42 +1319,14 @@ export interface components {
             id: string;
             username: string;
             displayName: string;
-            tenantId: string;
             /** @enum {string} */
             state: "active" | "disabled";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-        };
-        Tenant: {
-            id: string;
-            displayName: string;
-            /** @enum {string} */
-            state: "active" | "disabled";
-            isDefault: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        CreateTenantRequest: {
-            /** @description Optional stable tenant ID. When omitted, the server generates one. */
-            id?: string;
-            displayName: string;
-        };
-        UpdateTenantRequest: {
-            displayName?: string;
-            /** @enum {string} */
-            state?: "active" | "disabled";
         };
         CreateOperatorRequest: {
-            username: string;
-            displayName: string;
-            /** Format: password */
-            password: string;
-        };
-        CreateTenantMemberRequest: {
             username: string;
             /** Format: password */
             password: string;
@@ -1430,8 +1344,6 @@ export interface components {
             operatorId: string;
             username: string;
             displayName: string;
-            /** @description Tenant bound to this console operator and all tenant-scoped requests. */
-            tenantId: string;
             domain: components["schemas"]["AuthDomain"];
             authMethod: string;
             permissions: string[];
@@ -1715,7 +1627,6 @@ export interface components {
         InferenceModelId: string;
         TokenID: string;
         OperatorID: string;
-        TenantID: string;
         OperatorTokenID: string;
         GrantID: string;
         RepositoryPath: string;
@@ -2591,169 +2502,6 @@ export interface operations {
             };
         };
     };
-    listTenants: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tenant records. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Tenant"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createTenant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateTenantRequest"];
-            };
-        };
-        responses: {
-            /** @description Tenant created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Tenant"];
-                };
-            };
-            400: components["responses"]["ValidationProblem"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getTenant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tenant record. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Tenant"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateTenant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateTenantRequest"];
-            };
-        };
-        responses: {
-            /** @description Updated tenant. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Tenant"];
-                };
-            };
-            400: components["responses"]["ValidationProblem"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    listTenantMembers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tenant-scoped member accounts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Operator"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    createTenantMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantID: components["parameters"]["TenantID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateTenantMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description Tenant member created with the tenant-member role. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Operator"];
-                };
-            };
-            400: components["responses"]["ValidationProblem"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listOperators: {
         parameters: {
             query?: never;
@@ -2763,7 +2511,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Tenant-scoped operator accounts. */
+            /** @description Operator users in the authenticated operator scope. */
             200: {
                 headers: {
                     [name: string]: unknown;

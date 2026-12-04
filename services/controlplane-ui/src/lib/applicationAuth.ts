@@ -5,9 +5,9 @@ export interface ApplicationSessionStatus {
 export interface NearbyZone {
   id: string;
   name: string;
-  tenant_id?: string;
+  operator_scope_id?: string;
   zone_type?: "residential" | "commercial";
-  access_scope?: "tenant" | "platform_shared";
+  access_scope?: "operator" | "platform_shared";
   latitude: number;
   longitude: number;
   distance_km: number;
@@ -15,7 +15,7 @@ export interface NearbyZone {
 }
 
 export interface ActiveMembership {
-	tenant_id?: string;
+	operator_scope_id?: string;
 	zone_id: string;
 	name: string;
 	zone_type?: "residential" | "commercial";
@@ -28,9 +28,9 @@ function normalizeMemberships(value: unknown): ActiveMembership[] {
     const raw = candidate as Record<string, unknown>;
     const zoneID = typeof raw.zone_id === "string" ? raw.zone_id.trim() : "";
     const name = typeof raw.name === "string" ? raw.name.trim() : "";
-    const tenantID = typeof raw.tenant_id === "string" ? raw.tenant_id.trim() : "";
+    const operatorScopeID = typeof raw.operator_scope_id === "string" ? raw.operator_scope_id.trim() : "";
     const zoneType = raw.zone_type === "residential" || raw.zone_type === "commercial" ? raw.zone_type : undefined;
-    return zoneID && name ? [{ zone_id: zoneID, name, ...(tenantID ? { tenant_id: tenantID } : {}), ...(zoneType ? { zone_type: zoneType } : {}) }] : [];
+    return zoneID && name ? [{ zone_id: zoneID, name, ...(operatorScopeID ? { operator_scope_id: operatorScopeID } : {}), ...(zoneType ? { zone_type: zoneType } : {}) }] : [];
   });
 }
 
@@ -47,10 +47,10 @@ function normalizeNearbyZones(value: unknown): NearbyZone[] {
     if (!id || !name || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(distanceKM)) return [];
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || distanceKM < 0) return [];
     const insideBoundary = typeof raw.inside_boundary === "boolean" ? raw.inside_boundary : undefined;
-    const tenantID = typeof raw.tenant_id === "string" ? raw.tenant_id.trim() : "";
+    const operatorScopeID = typeof raw.operator_scope_id === "string" ? raw.operator_scope_id.trim() : "";
     const zoneType = raw.zone_type === "residential" || raw.zone_type === "commercial" ? raw.zone_type : undefined;
-    const accessScope = raw.access_scope === "tenant" || raw.access_scope === "platform_shared" ? raw.access_scope : undefined;
-    return [{ id, name, latitude, longitude, distance_km: distanceKM, ...(tenantID ? { tenant_id: tenantID } : {}), ...(zoneType ? { zone_type: zoneType } : {}), ...(accessScope ? { access_scope: accessScope } : {}), ...(insideBoundary === undefined ? {} : { inside_boundary: insideBoundary }) }];
+    const accessScope = raw.access_scope === "operator" || raw.access_scope === "platform_shared" ? raw.access_scope : undefined;
+    return [{ id, name, latitude, longitude, distance_km: distanceKM, ...(operatorScopeID ? { operator_scope_id: operatorScopeID } : {}), ...(zoneType ? { zone_type: zoneType } : {}), ...(accessScope ? { access_scope: accessScope } : {}), ...(insideBoundary === undefined ? {} : { inside_boundary: insideBoundary }) }];
   });
 }
 

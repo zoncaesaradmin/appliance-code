@@ -72,7 +72,7 @@ func TestSessionSendsBearerToken(t *testing.T) {
 		gotAuth = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"operatorId": "operator-1", "username": "admin", "displayName": "Administrator", "tenantId": "tenant-a",
+			"operatorId": "operator-1", "username": "admin", "displayName": "Administrator",
 			"authMethod": "session", "permissions": []string{"operators.read"},
 		})
 	}))
@@ -86,7 +86,7 @@ func TestSessionSendsBearerToken(t *testing.T) {
 	if gotAuth != "Bearer my-access-token" {
 		t.Errorf("Authorization header = %q, want %q", gotAuth, "Bearer my-access-token")
 	}
-	if info.OperatorID != "operator-1" || info.Username != "admin" || info.DisplayName != "Administrator" || info.TenantID != "tenant-a" || len(info.Permissions) != 1 {
+	if info.OperatorID != "operator-1" || info.Username != "admin" || info.DisplayName != "Administrator" || len(info.Permissions) != 1 {
 		t.Errorf("unexpected session info: %+v", info)
 	}
 }

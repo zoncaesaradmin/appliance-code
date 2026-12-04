@@ -10,7 +10,7 @@ func TestValidChannelAudience(t *testing.T) {
 		{audience: "customer", valid: true},
 		{audience: "provider", valid: true},
 		{audience: "zone-admin", valid: true},
-		{audience: "tenant-admin", valid: true},
+		{audience: "operator-admin", valid: true},
 		{audience: "vendor", valid: false},
 		{audience: "", valid: false},
 	}

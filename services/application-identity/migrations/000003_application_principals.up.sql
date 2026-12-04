@@ -1,32 +1,32 @@
 -- Provider-neutral application identity context. Provider identifiers are
 -- stored only as keyed digests in identity_channel_subjects.
-CREATE TABLE identity_tenants (
+CREATE TABLE identity_operator_scopes (
     id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'),
     display_name text NOT NULL,
     status text NOT NULL CHECK (status IN ('active', 'suspended')),
     created_at timestamptz NOT NULL
 );
 
-INSERT INTO identity_tenants (id, display_name, status, created_at)
-VALUES ('default-tenant', 'Default tenant', 'active', CURRENT_TIMESTAMP)
+INSERT INTO identity_operator_scopes (id, display_name, status, created_at)
+VALUES ('default-operator-scope', 'Default operator scope', 'active', CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE identity_channels (
     id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'),
-    tenant_id text NOT NULL REFERENCES identity_tenants (id),
-    audience text NOT NULL CHECK (audience IN ('customer', 'provider', 'zone-admin', 'tenant-admin')),
+    operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id),
+    audience text NOT NULL CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin')),
     auto_register boolean NOT NULL DEFAULT false,
     enabled boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL,
     updated_at timestamptz NOT NULL
 );
-CREATE INDEX identity_channels_tenant_idx ON identity_channels (tenant_id);
+CREATE INDEX identity_channels_operator_scope_idx ON identity_channels (operator_scope_id);
 
-INSERT INTO identity_channels (id, tenant_id, audience, auto_register, enabled, created_at, updated_at)
-VALUES ('customer-web', 'default-tenant', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+INSERT INTO identity_channels (id, operator_scope_id, audience, auto_register, enabled, created_at, updated_at)
+VALUES ('customer-web', 'default-operator-scope', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
-INSERT INTO identity_channels (id, tenant_id, audience, auto_register, enabled, created_at, updated_at)
-VALUES ('customer-whatsapp', 'default-tenant', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+INSERT INTO identity_channels (id, operator_scope_id, audience, auto_register, enabled, created_at, updated_at)
+VALUES ('customer-whatsapp', 'default-operator-scope', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE identity_channel_subjects (
@@ -42,7 +42,7 @@ CREATE TABLE identity_channel_subjects (
 CREATE INDEX identity_channel_subjects_user_idx ON identity_channel_subjects (user_id);
 
 ALTER TABLE identity_sessions ADD COLUMN session_id text;
-ALTER TABLE identity_sessions ADD COLUMN tenant_id text NOT NULL DEFAULT 'default-tenant' REFERENCES identity_tenants (id);
+ALTER TABLE identity_sessions ADD COLUMN operator_scope_id text NOT NULL DEFAULT 'default-operator-scope' REFERENCES identity_operator_scopes (id);
 ALTER TABLE identity_sessions ADD COLUMN channel_id text NOT NULL DEFAULT 'customer-web' REFERENCES identity_channels (id);
 ALTER TABLE identity_sessions ADD COLUMN subject_id text REFERENCES identity_channel_subjects (id);
 ALTER TABLE identity_sessions ADD COLUMN audience text NOT NULL DEFAULT 'customer';

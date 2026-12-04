@@ -24,16 +24,16 @@ const (
 )
 
 type ChannelInteractionRequest struct {
-	TenantID  string   `json:"tenant_id"`
-	ChannelID string   `json:"channel_id"`
-	SubjectID string   `json:"subject_id"`
-	Phone     string   `json:"phone,omitempty"`
-	EventID   string   `json:"event_id,omitempty"`
-	Kind      string   `json:"kind"`
-	Text      string   `json:"text,omitempty"`
-	ActionID  string   `json:"action_id,omitempty"`
-	Latitude  *float64 `json:"latitude,omitempty"`
-	Longitude *float64 `json:"longitude,omitempty"`
+	OperatorScopeID string   `json:"operator_scope_id"`
+	ChannelID       string   `json:"channel_id"`
+	SubjectID       string   `json:"subject_id"`
+	Phone           string   `json:"phone,omitempty"`
+	EventID         string   `json:"event_id,omitempty"`
+	Kind            string   `json:"kind"`
+	Text            string   `json:"text,omitempty"`
+	ActionID        string   `json:"action_id,omitempty"`
+	Latitude        *float64 `json:"latitude,omitempty"`
+	Longitude       *float64 `json:"longitude,omitempty"`
 }
 
 type ChannelInteractionResult struct {
@@ -78,7 +78,7 @@ type channelInteractionStore interface {
 }
 
 func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInteractionRequest) (ChannelInteractionResult, error) {
-	input.TenantID = strings.TrimSpace(input.TenantID)
+	input.OperatorScopeID = strings.TrimSpace(input.OperatorScopeID)
 	input.ChannelID = strings.TrimSpace(input.ChannelID)
 	input.SubjectID = strings.TrimSpace(input.SubjectID)
 	input.Phone = strings.TrimSpace(input.Phone)
@@ -86,7 +86,7 @@ func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInt
 	input.Kind = strings.TrimSpace(input.Kind)
 	input.Text = strings.TrimSpace(input.Text)
 	input.ActionID = strings.TrimSpace(input.ActionID)
-	if input.TenantID == "" || input.ChannelID == "" || input.SubjectID == "" || len(input.SubjectID) > 256 || len(input.EventID) > 256 {
+	if input.OperatorScopeID == "" || input.ChannelID == "" || input.SubjectID == "" || len(input.SubjectID) > 256 || len(input.EventID) > 256 {
 		return ChannelInteractionResult{}, ErrSubjectNotLinked
 	}
 	if input.Kind != channelInputText && input.Kind != channelInputLocation && input.Kind != channelInputReply && input.Kind != channelInputListSelection {
@@ -115,16 +115,16 @@ func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInt
 	}
 
 	token, principal, err := s.ResolveChannelSession(ctx, ChannelSessionRequest{
-		TenantID: input.TenantID, ChannelID: input.ChannelID, SubjectID: input.SubjectID, Phone: input.Phone,
+		OperatorScopeID: input.OperatorScopeID, ChannelID: input.ChannelID, SubjectID: input.SubjectID, Phone: input.Phone,
 	})
 	if err != nil {
 		return ChannelInteractionResult{}, err
 	}
-	contextState, err := store.LoadChannelContext(ctx, principal.TenantID, principal.ChannelID, principal.SubjectID, s.now())
+	contextState, err := store.LoadChannelContext(ctx, principal.OperatorScopeID, principal.ChannelID, principal.SubjectID, s.now())
 	if err != nil {
 		return ChannelInteractionResult{}, err
 	}
-	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.TenantID)
+	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.OperatorScopeID)
 	if err != nil {
 		return ChannelInteractionResult{}, err
 	}
@@ -141,7 +141,7 @@ func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInt
 	}
 
 	result, next := s.handleChannelInput(ctx, token, input, userState, contextState)
-	if err := store.SaveChannelContext(ctx, principal.TenantID, principal.ChannelID, principal.SubjectID, principal.ApplicationUserID, next, input.EventID, s.now().Add(channelStateTTL)); err != nil {
+	if err := store.SaveChannelContext(ctx, principal.OperatorScopeID, principal.ChannelID, principal.SubjectID, principal.ApplicationUserID, next, input.EventID, s.now().Add(channelStateTTL)); err != nil {
 		return ChannelInteractionResult{}, err
 	}
 	result.UserState = userState

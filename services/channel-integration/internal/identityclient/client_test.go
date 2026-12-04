@@ -17,10 +17,10 @@ func TestResolveUsesGenericContractAndDoesNotExposeProviderData(t *testing.T) {
 			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.String())
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"principal":{"application_user_id":"user-1","tenant_id":"default-tenant","channel_id":"customer-whatsapp","audience":"customer","auth_method":"channel_proof","permissions":[]}}`))
+		_, _ = w.Write([]byte(`{"principal":{"application_user_id":"user-1","operator_scope_id":"default-operator-scope","channel_id":"customer-whatsapp","audience":"customer","auth_method":"channel_proof","permissions":[]}}`))
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-operator-scope", "customer-whatsapp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestResolveUsesGenericContractAndDoesNotExposeProviderData(t *testing.T) {
 }
 
 func TestNewRejectsWeakKey(t *testing.T) {
-	if _, err := New("http://identity", base64.StdEncoding.EncodeToString([]byte("short")), "default-tenant", "customer-whatsapp"); err == nil {
+	if _, err := New("http://identity", base64.StdEncoding.EncodeToString([]byte("short")), "default-operator-scope", "customer-whatsapp"); err == nil {
 		t.Fatal("weak key accepted")
 	}
 }
@@ -43,10 +43,10 @@ func TestPrepareOnboardingUsesTrustedIdentityContract(t *testing.T) {
 			t.Fatalf("unexpected outreach request: %s %s", r.Method, r.URL.String())
 		}
 		var request struct {
-			TenantID       string `json:"tenant_id"`
-			ChannelID      string `json:"channel_id"`
-			Phone          string `json:"phone"`
-			OptInConfirmed bool   `json:"opt_in_confirmed"`
+			OperatorScopeID string `json:"operator_scope_id"`
+			ChannelID       string `json:"channel_id"`
+			Phone           string `json:"phone"`
+			OptInConfirmed  bool   `json:"opt_in_confirmed"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Fatal(err)
@@ -58,7 +58,7 @@ func TestPrepareOnboardingUsesTrustedIdentityContract(t *testing.T) {
 		_, _ = w.Write([]byte(`{"eligible":true,"user_state":"identified"}`))
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-operator-scope", "customer-whatsapp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,22 +75,22 @@ func TestEnsureChannelRegistersConfiguredWhatsAppChannel(t *testing.T) {
 			t.Fatalf("unexpected registration request: %s %s", r.Method, r.URL.String())
 		}
 		var request struct {
-			TenantID     string `json:"tenant_id"`
-			ChannelID    string `json:"channel_id"`
-			Audience     string `json:"audience"`
-			AutoRegister bool   `json:"auto_register"`
-			Enabled      bool   `json:"enabled"`
+			OperatorScopeID string `json:"operator_scope_id"`
+			ChannelID       string `json:"channel_id"`
+			Audience        string `json:"audience"`
+			AutoRegister    bool   `json:"auto_register"`
+			Enabled         bool   `json:"enabled"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Fatal(err)
 		}
-		if request.TenantID != "default-tenant" || request.ChannelID != "customer-whatsapp-support" || request.Audience != CustomerAudience || !request.AutoRegister || !request.Enabled {
+		if request.OperatorScopeID != "default-operator-scope" || request.ChannelID != "customer-whatsapp-support" || request.Audience != CustomerAudience || !request.AutoRegister || !request.Enabled {
 			t.Fatalf("unexpected registration body: %+v", request)
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-tenant", "customer-whatsapp-support")
+	client, err := New(server.URL, base64.StdEncoding.EncodeToString(key), "default-operator-scope", "customer-whatsapp-support")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,25 +3,7 @@ package storage
 import "context"
 import "time"
 
-const DefaultTenantID = "default-tenant"
-
-// Tenant is the durable control-plane isolation boundary. The default tenant
-// is seeded by migration and remains available for first-use compatibility.
-type Tenant struct {
-	ID          string
-	DisplayName string
-	State       string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-// TenantStore persists tenant records independently from operator accounts.
-type TenantStore interface {
-	Create(context.Context, Tenant) error
-	Get(context.Context, string) (Tenant, error)
-	List(context.Context) ([]Tenant, error)
-	Update(context.Context, Tenant) error
-}
+const DefaultOperatorScopeID = "default-operator-scope"
 
 // OperatorState is the lifecycle state of a local operator account.
 type OperatorState string
@@ -37,7 +19,6 @@ type Operator struct {
 	ID                string
 	Username          string
 	DisplayName       string
-	TenantID          string
 	State             OperatorState
 	CredentialVersion int
 	CreatedAt         time.Time
@@ -79,7 +60,7 @@ type OperatorStore interface {
 	UpdateDisplayName(ctx context.Context, id, displayName string) error
 	SetState(ctx context.Context, id string, state OperatorState) error
 	BumpCredentialVersion(ctx context.Context, id string) error
-	CountEnabledAdministrators(ctx context.Context, tenantID, adminRoleID string) (int, error)
+	CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error)
 
 	SetPassword(ctx context.Context, cred PasswordCredential) error
 	GetPasswordCredential(ctx context.Context, operatorID string) (PasswordCredential, error)

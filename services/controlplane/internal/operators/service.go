@@ -58,16 +58,6 @@ func NewService(
 // It does not assign any role; callers assign roles separately (bootstrap
 // assigns administrator directly).
 func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displayName, password string) (storage.Operator, error) {
-	return s.CreateInTenant(ctx, actor, storage.DefaultTenantID, username, displayName, password)
-}
-
-// CreateInTenant validates and creates a local operator bound to exactly one
-// tenant. The tenant is supplied by trusted server-side authorization context;
-// callers must not take it from a browser request body or header.
-func (s *Service) CreateInTenant(ctx context.Context, actor audit.Actor, tenantID, username, displayName, password string) (storage.Operator, error) {
-	if tenantID == "" {
-		tenantID = storage.DefaultTenantID
-	}
 	normalized, err := authn.NormalizeUsername(username)
 	if err != nil {
 		return storage.Operator{}, err
@@ -87,7 +77,7 @@ func (s *Service) CreateInTenant(ctx context.Context, actor audit.Actor, tenantI
 
 	now := time.Now().UTC()
 	operator := storage.Operator{
-		ID: uuid.Must(uuid.NewV7()).String(), Username: normalized, DisplayName: displayName, TenantID: tenantID,
+		ID: uuid.Must(uuid.NewV7()).String(), Username: normalized, DisplayName: displayName,
 		State: storage.OperatorStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
 	}
 
@@ -118,47 +108,12 @@ func (s *Service) Get(ctx context.Context, id string) (storage.Operator, error) 
 	return s.operators.Get(ctx, id)
 }
 
-// GetInTenant returns an operator only when it belongs to tenantID. A tenant
-// mismatch is reported as not found so callers cannot use this API to probe
-// operator accounts owned by another tenant.
-func (s *Service) GetInTenant(ctx context.Context, id, tenantID string) (storage.Operator, error) {
-	operator, err := s.operators.Get(ctx, id)
-	if err != nil {
-		return storage.Operator{}, err
-	}
-	if tenantID == "" {
-		tenantID = storage.DefaultTenantID
-	}
-	if operator.TenantID != tenantID {
-		return storage.Operator{}, storage.ErrNotFound
-	}
-	return operator, nil
-}
-
 func (s *Service) GetByUsername(ctx context.Context, username string) (storage.Operator, error) {
 	return s.operators.GetByUsername(ctx, username)
 }
 
 func (s *Service) List(ctx context.Context) ([]storage.Operator, error) {
 	return s.operators.List(ctx)
-}
-
-// ListInTenant returns only the operators in the authenticated tenant scope.
-func (s *Service) ListInTenant(ctx context.Context, tenantID string) ([]storage.Operator, error) {
-	if tenantID == "" {
-		tenantID = storage.DefaultTenantID
-	}
-	operators, err := s.operators.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	filtered := operators[:0]
-	for _, operator := range operators {
-		if operator.TenantID == tenantID {
-			filtered = append(filtered, operator)
-		}
-	}
-	return filtered, nil
 }
 
 func (s *Service) UpdateDisplayName(ctx context.Context, actor audit.Actor, id, displayName string) error {
@@ -175,7 +130,7 @@ func (s *Service) UpdateDisplayName(ctx context.Context, actor audit.Actor, id, 
 // wouldRemoveLastAdministrator reports whether disabling/demoting operatorID
 // would leave zero enabled administrators.
 func (s *Service) wouldRemoveLastAdministrator(ctx context.Context, operatorID string) (bool, error) {
-	operator, err := s.operators.Get(ctx, operatorID)
+	_, err := s.operators.Get(ctx, operatorID)
 	if err != nil {
 		return false, err
 	}
@@ -193,7 +148,7 @@ func (s *Service) wouldRemoveLastAdministrator(ctx context.Context, operatorID s
 	if !isAdmin {
 		return false, nil
 	}
-	count, err := s.operators.CountEnabledAdministrators(ctx, operator.TenantID, roles.AdministratorRoleID)
+	count, err := s.operators.CountEnabledAdministrators(ctx, roles.AdministratorRoleID)
 	if err != nil {
 		return false, err
 	}

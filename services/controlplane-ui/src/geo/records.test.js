@@ -87,7 +87,7 @@ test("renders center coordinates and square-foot area in the registry", async ()
     id: "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52",
     name: "Brindavan Gardens",
     zone_type: "commercial",
-    tenant_id: "default-tenant",
+    operator_scope_id: "default-operator-scope",
     access_scope: "platform_shared",
     center_latitude: 12.9716,
     center_longitude: 77.5946,
@@ -102,8 +102,7 @@ test("renders center coordinates and square-foot area in the registry", async ()
   const cells = document.querySelectorAll("#records-list tr[data-zone-id] td");
   expect(document.querySelector(".records-table th:nth-child(3)").textContent).toBe("Type");
   expect(cells[2].textContent).toBe("commercial");
-  expect(cells[3].textContent).toBe("default-tenant");
-  expect(cells[4].textContent).toBe("Platform-shared");
-  expect(cells[5].textContent).toBe("12.971600, 77.594600");
-  expect(cells[7].textContent).toBe("1,292 sq ft");
+  expect(cells[3].textContent).toBe("Platform-shared");
+  expect(cells[4].textContent).toBe("12.971600, 77.594600");
+  expect(cells[6].textContent).toBe("1,292 sq ft");
 });

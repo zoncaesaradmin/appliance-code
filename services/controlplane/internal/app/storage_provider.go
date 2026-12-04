@@ -22,7 +22,6 @@ import (
 // complete set for appliance and cloud deployments.
 type StorageSet struct {
 	DB                 storage.DB
-	TenantStore        storage.TenantStore
 	OperatorStore      storage.OperatorStore
 	RoleStore          storage.RoleStore
 	TokenStore         storage.TokenStore
@@ -75,7 +74,6 @@ func (localSQLStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 	}
 	return StorageSet{
 		DB:                 db,
-		TenantStore:        sqlstore.NewTenantStore(db),
 		OperatorStore:      sqlstore.NewOperatorStore(db),
 		RoleStore:          sqlstore.NewRoleStore(db),
 		TokenStore:         sqlstore.NewTokenStore(db),
@@ -107,7 +105,6 @@ func (postgresStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 	}
 	return StorageSet{
 		DB:                 db,
-		TenantStore:        sqlstore.NewTenantStore(db),
 		OperatorStore:      sqlstore.NewOperatorStore(db),
 		RoleStore:          sqlstore.NewRoleStore(db),
 		TokenStore:         sqlstore.NewTokenStore(db),

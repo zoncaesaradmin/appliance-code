@@ -20,7 +20,6 @@ type operatorResponse struct {
 	ID          string    `json:"id"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"displayName"`
-	TenantID    string    `json:"tenantId"`
 	State       string    `json:"state"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -28,15 +27,14 @@ type operatorResponse struct {
 
 func toOperatorResponse(u storage.Operator) operatorResponse {
 	return operatorResponse{
-		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, TenantID: u.TenantID, State: string(u.State),
+		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, State: string(u.State),
 		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 	}
 }
 
 type createOperatorRequest struct {
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	Password    string `json:"password"`
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 func (h *OperatorHandlers) Create(w http.ResponseWriter, r *http.Request) {
@@ -47,21 +45,20 @@ func (h *OperatorHandlers) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	principal, _ := PrincipalFromContext(r.Context())
-	tenantID := principal.TenantID
-	if tenantID == "" {
-		tenantID = storage.DefaultTenantID
-	}
-	user, err := h.Operators.CreateInTenant(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), tenantID, req.Username, req.DisplayName, req.Password)
+	user, err := h.Operators.Create(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), req.Username, req.Username, req.Password)
 	if err != nil {
 		WriteValidationProblem(w, r, err.Error(), nil)
+		return
+	}
+	if err := h.Roles.SetOperatorRoles(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), user.ID, []string{roles.OperatorMemberRoleID}); err != nil {
+		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
 	writeJSON(w, http.StatusCreated, toOperatorResponse(user))
 }
 
 func (h *OperatorHandlers) List(w http.ResponseWriter, r *http.Request) {
-	principal, _ := PrincipalFromContext(r.Context())
-	list, err := h.Operators.ListInTenant(r.Context(), principal.TenantID)
+	list, err := h.Operators.List(r.Context())
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -76,8 +73,7 @@ func (h *OperatorHandlers) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OperatorHandlers) Get(w http.ResponseWriter, r *http.Request) {
-	principal, _ := PrincipalFromContext(r.Context())
-	user, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID)
+	user, err := h.Operators.Get(r.Context(), r.PathValue("id"))
 	if errors.Is(err, storage.ErrNotFound) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Operator not found", "")
 		return
@@ -106,7 +102,7 @@ func (h *OperatorHandlers) Patch(w http.ResponseWriter, r *http.Request) {
 
 	principal, _ := PrincipalFromContext(r.Context())
 	id := r.PathValue("id")
-	if _, err := h.Operators.GetInTenant(r.Context(), id, principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), id); err != nil {
 		writeUserMutationError(w, r, err)
 		return
 	}
@@ -114,7 +110,7 @@ func (h *OperatorHandlers) Patch(w http.ResponseWriter, r *http.Request) {
 		writeUserMutationError(w, r, err)
 		return
 	}
-	user, err := h.Operators.GetInTenant(r.Context(), id, principal.TenantID)
+	user, err := h.Operators.Get(r.Context(), id)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -124,7 +120,7 @@ func (h *OperatorHandlers) Patch(w http.ResponseWriter, r *http.Request) {
 
 func (h *OperatorHandlers) Disable(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	if _, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("id")); err != nil {
 		writeUserMutationError(w, r, err)
 		return
 	}
@@ -142,7 +138,7 @@ func (h *OperatorHandlers) Disable(w http.ResponseWriter, r *http.Request) {
 
 func (h *OperatorHandlers) Enable(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	if _, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("id")); err != nil {
 		writeUserMutationError(w, r, err)
 		return
 	}
@@ -159,7 +155,7 @@ type passwordResetResponse struct {
 
 func (h *OperatorHandlers) PasswordReset(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	if _, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("id")); err != nil {
 		writeUserMutationError(w, r, err)
 		return
 	}
@@ -173,7 +169,7 @@ func (h *OperatorHandlers) PasswordReset(w http.ResponseWriter, r *http.Request)
 
 func (h *OperatorHandlers) Unlock(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	user, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID)
+	user, err := h.Operators.Get(r.Context(), r.PathValue("id"))
 	if errors.Is(err, storage.ErrNotFound) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Operator not found", "")
 		return
@@ -200,7 +196,7 @@ func (h *OperatorHandlers) SetRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	principal, _ := PrincipalFromContext(r.Context())
-	if _, err := h.Operators.GetInTenant(r.Context(), r.PathValue("id"), principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("id")); err != nil {
 		writeUserMutationError(w, r, err)
 		return
 	}

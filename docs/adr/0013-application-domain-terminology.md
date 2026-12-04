@@ -10,10 +10,10 @@ Use these names consistently:
 
 - **Operator** is the organization operating the platform. Zonited Solutions
   is the initial operator and is not a provider.
-- **Tenant** is the technical isolation and policy boundary. `tenant_id`
+- **Tenant** is the technical isolation and policy boundary. `operator_scope_id`
   identifies the operator-controlled application context. For now the
   operator and tenant are the same boundary; the technical fallback is
-  `default-tenant`, while the operator's display name is configuration data.
+  `default-operator-scope`, while the operator's display name is configuration data.
 - **Zone** is the technical GeoData concept and always means a small
   microzone in the platform. GeoData owns its boundary, center, stable opaque
   ID, tenant scope, and zone classification.
@@ -61,15 +61,15 @@ second classification decision.
 Every physical zone is created within one tenant scope. The Geo API filters
 lists, searches, exports, updates, and deletes by that scope. The Geo UI
 currently displays the resolved tenant as read-only. Newly created local
-operator accounts are bound to `default-tenant` unless an authorized tenant-management
+operator accounts are bound to `default-operator-scope` unless an authorized tenant-management
 workflow assigns another configured tenant. The proxy derives the tenant
 from the authenticated console operator's durable binding; a browser cannot
 choose a tenant by sending a request header.
 
-Zone ownership and reuse are separate. `tenant_id` identifies the owning
+Zone ownership and reuse are separate. `operator_scope_id` identifies the owning
 tenant. `access_scope` is either `tenant` (tenant-only) or `platform_shared`
 (readable and usable by other tenants while remaining owned by the original
-tenant). Zones owned by `default-tenant` use `platform_shared` by default.
+tenant). Zones owned by `default-operator-scope` use `platform_shared` by default.
 
 ## Console tenancy lifecycle
 
@@ -77,7 +77,7 @@ The intended v1 lifecycle is deliberately one tenant per console operator:
 
 1. A platform administrator creates and configures a tenant record.
 2. An employee operator account is created under the administrator's trusted
-   tenant context. The operator record stores exactly one `tenant_id`; the request body
+   tenant context. The operator record stores exactly one `operator_scope_id`; the request body
    does not choose it.
 3. Password sessions and API tokens resolve the operator record and carry the same
    tenant binding into the authenticated principal.
@@ -88,7 +88,7 @@ The intended v1 lifecycle is deliberately one tenant per console operator:
    the appliance identity database and therefore travel through the existing
    backup, restore, and migration paths.
 
-The initial appliance seeds `default-tenant`. The control plane now exposes
+The initial appliance seeds `default-operator-scope`. The control plane now exposes
 tenant creation and tenant-member provisioning to platform administrators at
 `/api/v1/tenants` and `/admin/tenants`. Tenant members receive the dedicated
 `tenant-member` role and use the existing control-plane login and Geo entry
@@ -109,7 +109,7 @@ behind the same provider boundary.
   directly; no `merchant` compatibility names are retained. Future breaking
   schema/API migrations must remain explicit and preserve the Geo microzone
   identity.
-- GeoData's zone record owns `tenant_id` and `zone_type` alongside the physical
+- GeoData's zone record owns `operator_scope_id` and `zone_type` alongside the physical
   boundary and derived center. These are not capability or provider data.
   Identity's `identity_zones` row is an onboarding-policy reference and must
   mirror the Geo classification when a member joins.

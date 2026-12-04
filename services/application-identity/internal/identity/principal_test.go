@@ -35,7 +35,7 @@ func (s *principalTestStore) CreateZoneCreationRequest(context.Context, string, 
 	return ZoneCreationRequest{}, nil
 }
 func (s *principalTestStore) ResolveChannelSession(_ context.Context, req ChannelSessionRequest, _ [32]byte, sessionID string, _, expires time.Time) (Principal, error) {
-	s.principal = Principal{ApplicationUserID: "user-1", TenantID: req.TenantID, ChannelID: req.ChannelID, Audience: CustomerAudience, SubjectID: "subject-1", SessionID: sessionID, AuthMethod: "channel_proof", ExpiresAt: expires, Permissions: []string{}}
+	s.principal = Principal{ApplicationUserID: "user-1", OperatorScopeID: req.OperatorScopeID, ChannelID: req.ChannelID, Audience: CustomerAudience, SubjectID: "subject-1", SessionID: sessionID, AuthMethod: "channel_proof", ExpiresAt: expires, Permissions: []string{}}
 	return s.principal, nil
 }
 func (s *principalTestStore) EnsureChannel(_ context.Context, request ChannelRegistrationRequest) error {
@@ -98,7 +98,7 @@ func TestChannelRegistrationRequiresTargetKeyAndReconcilesPolicy(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("registration status = %d body = %s", w.Code, w.Body.String())
 	}
-	if store.registered.TenantID != DefaultTenantID || store.registered.ChannelID != "customer-whatsapp-support" || !store.registered.AutoRegister || !store.registered.Enabled {
+	if store.registered.OperatorScopeID != DefaultOperatorScopeID || store.registered.ChannelID != "customer-whatsapp-support" || !store.registered.AutoRegister || !store.registered.Enabled {
 		t.Fatalf("registration = %+v", store.registered)
 	}
 }

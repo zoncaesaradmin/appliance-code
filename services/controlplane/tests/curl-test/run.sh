@@ -267,7 +267,7 @@ assert_contains "${CURL_RESPONSE_BODY}" "\"name\":\"${API_TOKEN_NAME}\"" "list t
 
 create_operator_body_file="${RUN_DIR}/create-operator.json"
 cat > "${create_operator_body_file}" <<EOF
-{"username":"${ALICE_USERNAME}","displayName":"Alice","password":"${ALICE_PASSWORD}"}
+{"username":"${ALICE_USERNAME}","password":"${ALICE_PASSWORD}"}
 EOF
 curl_request POST "${PUBLIC_URL}/api/v1/operators" "Bearer ${admin_access_token}" "${create_operator_body_file}"
 assert_status 201 "POST /api/v1/operators"

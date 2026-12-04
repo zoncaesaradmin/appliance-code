@@ -28,17 +28,17 @@ func (r fixedGeoZoneReader) GetZone(context.Context, string, string) (Zone, erro
 
 type capturedJoinStore struct {
 	*principalTestStore
-	zoneID             string
-	zoneTenantID       string
-	zoneType           string
-	zoneLatitude       float64
-	zoneLongitude      float64
-	submittedLatitude  float64
-	submittedLongitude float64
+	zoneID              string
+	zoneOperatorScopeID string
+	zoneType            string
+	zoneLatitude        float64
+	zoneLongitude       float64
+	submittedLatitude   float64
+	submittedLongitude  float64
 }
 
-func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneTenantID, zoneID, zoneType string) error {
-	s.zoneTenantID = zoneTenantID
+func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneOperatorScopeID, zoneID, zoneType string) error {
+	s.zoneOperatorScopeID = zoneOperatorScopeID
 	s.zoneID = zoneID
 	s.zoneType = zoneType
 	return nil
@@ -57,15 +57,15 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 	store := &capturedJoinStore{principalTestStore: &principalTestStore{}}
 	service := NewOnboardingService(store, "https://app.example", fixedPrincipalResolver{principal: Principal{
 		ApplicationUserID: "user-1",
-		TenantID:          "tenant-1",
+		OperatorScopeID:   "operator-1",
 	}})
 	service.SetGeoZoneReader(fixedGeoZoneReader{zone: Zone{
-		ID:        "zone-1",
-		Name:      "Local",
-		TenantID:  "default-tenant",
-		ZoneType:  ZoneTypeCommercial,
-		Latitude:  12.7000,
-		Longitude: 77.7000,
+		ID:              "zone-1",
+		Name:            "Local",
+		OperatorScopeID: "default-operator-scope",
+		ZoneType:        ZoneTypeCommercial,
+		Latitude:        12.7000,
+		Longitude:       77.7000,
 	}})
 
 	const selectedLatitude = 12.705
@@ -76,8 +76,8 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 	if store.zoneID != "zone-1" {
 		t.Fatalf("zone ID = %q", store.zoneID)
 	}
-	if store.zoneTenantID != "default-tenant" {
-		t.Fatalf("zone owner tenant ID = %q", store.zoneTenantID)
+	if store.zoneOperatorScopeID != "default-operator-scope" {
+		t.Fatalf("zone owner operator scope ID = %q", store.zoneOperatorScopeID)
 	}
 	if store.zoneType != string(ZoneTypeCommercial) {
 		t.Fatalf("zone type = %q", store.zoneType)

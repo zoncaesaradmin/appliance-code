@@ -64,7 +64,7 @@ func TestZoneViewAppendsNewColumnsAfterExistingColumns(t *testing.T) {
 		"ST_AsGeoJSON(center)::json AS center",
 		"center_latitude",
 		"center_longitude",
-		"tenant_id",
+		"operator_scope_id",
 		"zone_type",
 		"access_scope",
 	}
@@ -82,8 +82,8 @@ func TestZoneImportPreservesSharedOwnership(t *testing.T) {
 	if !strings.Contains(schemaSQL, "access_scope <> 'platform_shared'") {
 		t.Fatal("zone import must not delete platform-shared zones")
 	}
-	if !strings.Contains(schemaSQL, "treat an empty snapshot as a safe no-op") {
-		t.Fatal("zone import must not clear the default tenant on an empty visible snapshot")
+	if !strings.Contains(schemaSQL, "treat an empty snapshot as a safe") {
+		t.Fatal("zone import must not clear the operator scope on an empty visible snapshot")
 	}
 	if !strings.Contains(schemaSQL, "Zone snapshot attempts to change ownership") {
 		t.Fatal("zone import must reject stable-ID ownership changes")

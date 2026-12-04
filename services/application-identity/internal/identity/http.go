@@ -111,19 +111,19 @@ func (h HTTPHandler) channelRegistration(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := h.Service.EnsureChannelRegistration(r.Context(), normalized); errors.Is(err, ErrChannelRegistrationConflict) {
-		authError(w, http.StatusConflict, "The channel is already registered to another tenant or audience.")
+		authError(w, http.StatusConflict, "The channel is already registered to another operator scope or audience.")
 		return
 	} else if err != nil {
 		authError(w, http.StatusServiceUnavailable, "Channel registration is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, struct {
-		TenantID     string `json:"tenant_id"`
-		ChannelID    string `json:"channel_id"`
-		Audience     string `json:"audience"`
-		AutoRegister bool   `json:"auto_register"`
-		Enabled      bool   `json:"enabled"`
-	}{normalized.TenantID, normalized.ChannelID, normalized.Audience, normalized.AutoRegister, normalized.Enabled})
+		OperatorScopeID string `json:"operator_scope_id"`
+		ChannelID       string `json:"channel_id"`
+		Audience        string `json:"audience"`
+		AutoRegister    bool   `json:"auto_register"`
+		Enabled         bool   `json:"enabled"`
+	}{normalized.OperatorScopeID, normalized.ChannelID, normalized.Audience, normalized.AutoRegister, normalized.Enabled})
 }
 
 func isAuthProxyPath(path string) bool {

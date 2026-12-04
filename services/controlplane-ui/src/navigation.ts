@@ -156,9 +156,9 @@ export const MODES: Mode[] = [
         icon: "status"
       },
       {
-        label: "Tenants & Members",
-        path: "/admin/tenants",
-        description: "Create tenants and manage their members",
+        label: "Operator Users",
+        path: "/admin/users",
+        description: "Create and manage users for this operator",
         icon: "admin"
       },
       {

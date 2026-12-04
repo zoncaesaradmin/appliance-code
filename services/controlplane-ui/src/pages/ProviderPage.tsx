@@ -175,7 +175,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
             <button className="button button--primary" type="submit" disabled={working}>Create provider</button>
           </form>
         </Card>
-        <Card title="Provider organizations" subtitle="Provider lifecycle is separate from tenant membership.">
+        <Card title="Provider organizations" subtitle="Provider lifecycle is separate from operator-user administration.">
           {providers.length === 0 ? <EmptyState message="No providers are available yet." /> : <div className="space-y-2">{providers.map((item) => <button key={item.id} type="button" onClick={() => setSelectedID(item.id)} className={`w-full rounded-xl border px-3 py-3 text-left ${item.id === selectedID ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}><strong className="block text-sm text-slate-900">{item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.description || "No description"}</span></button>)}</div>}
         </Card>
       </div>}

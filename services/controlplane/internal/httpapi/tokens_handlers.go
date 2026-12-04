@@ -82,8 +82,7 @@ func (h *TokenHandlers) CreateSelf(w http.ResponseWriter, r *http.Request) {
 // CreateForOperator handles POST /api/v1/operators/{operatorId}/tokens: an
 // administrator creates a token owned by another operator.
 func (h *TokenHandlers) CreateForOperator(w http.ResponseWriter, r *http.Request) {
-	principal, _ := PrincipalFromContext(r.Context())
-	if _, err := h.Operators.GetInTenant(r.Context(), r.PathValue("operatorId"), principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("operatorId")); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}
@@ -126,7 +125,7 @@ func (h *TokenHandlers) RevokeSelf(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
-	if _, err := h.Operators.GetInTenant(r.Context(), tok.OperatorID, principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), tok.OperatorID); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}
@@ -152,7 +151,7 @@ func (h *TokenHandlers) RevokeSelf(w http.ResponseWriter, r *http.Request) {
 func (h *TokenHandlers) RevokeForOperator(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
 	operatorID, tokenID := r.PathValue("operatorId"), r.PathValue("tokenId")
-	if _, err := h.Operators.GetInTenant(r.Context(), operatorID, principal.TenantID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), operatorID); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}

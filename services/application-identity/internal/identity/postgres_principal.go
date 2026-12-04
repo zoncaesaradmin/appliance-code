@@ -12,7 +12,7 @@ import (
 )
 
 func (s *PostgresStore) CreateDiscoveryLink(ctx context.Context, tokenHash [32]byte, principal Principal, expires time.Time) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO identity_discovery_links (token_hash, user_id, tenant_id, channel_id, audience, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`, tokenHash[:], principal.ApplicationUserID, principal.TenantID, principal.ChannelID, principal.Audience, expires, time.Now().UTC())
+	_, err := s.db.ExecContext(ctx, `INSERT INTO identity_discovery_links (token_hash, user_id, operator_scope_id, channel_id, audience, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`, tokenHash[:], principal.ApplicationUserID, principal.OperatorScopeID, principal.ChannelID, principal.Audience, expires, time.Now().UTC())
 	if err != nil {
 		return fmt.Errorf("create discovery link: %w", err)
 	}
@@ -21,7 +21,7 @@ func (s *PostgresStore) CreateDiscoveryLink(ctx context.Context, tokenHash [32]b
 
 func (s *PostgresStore) LookupDiscoveryPrincipal(ctx context.Context, tokenHash [32]byte, now time.Time) (Principal, error) {
 	var principal Principal
-	err := s.db.QueryRowContext(ctx, `SELECT user_id, tenant_id, channel_id, audience FROM identity_discovery_links WHERE token_hash = $1 AND expires_at > $2 AND used_at IS NULL`, tokenHash[:], now).Scan(&principal.ApplicationUserID, &principal.TenantID, &principal.ChannelID, &principal.Audience)
+	err := s.db.QueryRowContext(ctx, `SELECT user_id, operator_scope_id, channel_id, audience FROM identity_discovery_links WHERE token_hash = $1 AND expires_at > $2 AND used_at IS NULL`, tokenHash[:], now).Scan(&principal.ApplicationUserID, &principal.OperatorScopeID, &principal.ChannelID, &principal.Audience)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Principal{}, ErrUnauthenticated
 	}
@@ -35,25 +35,25 @@ func (s *PostgresStore) LookupDiscoveryPrincipal(ctx context.Context, tokenHash 
 	return principal, nil
 }
 
-func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneTenantID, zoneID, zoneType string) error {
+func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneOperatorScopeID, zoneID, zoneType string) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO identity_zones (id, tenant_id, zone_type, join_radius_m, created_at)
+		INSERT INTO identity_zones (id, operator_scope_id, zone_type, join_radius_m, created_at)
 		VALUES ($1, $2, $3, $4, now())
 		ON CONFLICT (id) DO UPDATE SET zone_type = EXCLUDED.zone_type`,
-		zoneID, zoneTenantID, zoneType, defaultJoinRadiusM)
+		zoneID, zoneOperatorScopeID, zoneType, defaultJoinRadiusM)
 	if err != nil {
 		return fmt.Errorf("ensure zone reference: %w", err)
 	}
 	return nil
 }
 
-func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenantID string) ([]ActiveMembership, error) {
+func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, operatorScopeID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.tenant_id, m.zone_id, z.zone_type
+		SELECT m.operator_scope_id, m.zone_id, z.zone_type
 		FROM identity_zone_memberships m
 		JOIN identity_zones z ON z.id = m.zone_id
-		WHERE m.user_id = $1 AND m.tenant_id = $2 AND m.status = 'active'
-		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, tenantID)
+		WHERE m.user_id = $1 AND m.operator_scope_id = $2 AND m.status = 'active'
+		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, operatorScopeID)
 	if err != nil {
 		return nil, fmt.Errorf("list active memberships: %w", err)
 	}
@@ -61,7 +61,7 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenan
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
-		if err := rows.Scan(&membership.TenantID, &membership.ZoneID, &membership.ZoneType); err != nil {
+		if err := rows.Scan(&membership.OperatorScopeID, &membership.ZoneID, &membership.ZoneType); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
 		}
 		memberships = append(memberships, membership)
@@ -72,7 +72,7 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, tenan
 	return memberships, nil
 }
 
-func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenantID, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorScopeID, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("begin zone join request: %w", err)
@@ -92,7 +92,7 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 		return JoinRequest{}, ErrJoinTooFar
 	}
 	var hasAdmin bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identity_zone_admins WHERE zone_id = $1 AND tenant_id = $2 AND status = 'active')`, zoneID, tenantID).Scan(&hasAdmin); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identity_zone_admins WHERE zone_id = $1 AND operator_scope_id = $2 AND status = 'active')`, zoneID, operatorScopeID).Scan(&hasAdmin); err != nil {
 		return JoinRequest{}, fmt.Errorf("check zonity admins: %w", err)
 	}
 	status := "pending"
@@ -104,7 +104,7 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 	var request JoinRequest
 	autoApproved := status == "approved"
 	var storedApprovedAt sql.NullTime
-	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, tenant_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, tenant_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, tenantID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, operator_scope_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, operator_scope_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, operatorScopeID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
 	}
@@ -112,7 +112,7 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 	request.ZoneType = zoneType
 	request.DistanceKM = distance
 	if request.Status == "approved" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, tenant_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4) ON CONFLICT (user_id, tenant_id, zone_id) DO UPDATE SET status = 'active'`, userID, tenantID, zoneID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_scope_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4) ON CONFLICT (user_id, operator_scope_id, zone_id) DO UPDATE SET status = 'active'`, userID, operatorScopeID, zoneID, now); err != nil {
 			return JoinRequest{}, fmt.Errorf("create zone membership: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = 'onboarded' WHERE id = $1`, userID); err != nil {
@@ -127,9 +127,9 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, tenan
 	return request, nil
 }
 
-func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, tenantID, name string, now time.Time) (ZoneCreationRequest, error) {
+func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, operatorScopeID, name string, now time.Time) (ZoneCreationRequest, error) {
 	var request ZoneCreationRequest
-	err := s.db.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, tenant_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, tenant_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, tenantID, name, now).Scan(&request.Name, &request.Status)
+	err := s.db.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, operator_scope_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, operator_scope_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, operatorScopeID, name, now).Scan(&request.Name, &request.Status)
 	if err != nil {
 		return ZoneCreationRequest{}, fmt.Errorf("create zone creation request: %w", err)
 	}
@@ -147,7 +147,7 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 }
 
 func (s *PostgresStore) ResolveChannelSession(ctx context.Context, request ChannelSessionRequest, tokenHash [32]byte, sessionID string, now, expires time.Time) (Principal, error) {
-	if request.TenantID == "" || request.ChannelID == "" || request.SubjectID == "" || sessionID == "" || !expires.After(now) {
+	if request.OperatorScopeID == "" || request.ChannelID == "" || request.SubjectID == "" || sessionID == "" || !expires.After(now) {
 		return Principal{}, ErrSubjectNotLinked
 	}
 	subjectKey := s.rateDigest("channel-subject:"+request.ChannelID, request.SubjectID)
@@ -158,7 +158,7 @@ func (s *PostgresStore) ResolveChannelSession(ctx context.Context, request Chann
 	defer func() { _ = tx.Rollback() }()
 	var audience string
 	var autoRegister, enabled bool
-	if err := tx.QueryRowContext(ctx, `SELECT audience, auto_register, enabled FROM identity_channels WHERE id = $1 AND tenant_id = $2 FOR SHARE`, request.ChannelID, request.TenantID).Scan(&audience, &autoRegister, &enabled); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, `SELECT audience, auto_register, enabled FROM identity_channels WHERE id = $1 AND operator_scope_id = $2 FOR SHARE`, request.ChannelID, request.OperatorScopeID).Scan(&audience, &autoRegister, &enabled); errors.Is(err, sql.ErrNoRows) {
 		return Principal{}, ErrUnknownChannel
 	} else if err != nil {
 		return Principal{}, fmt.Errorf("load channel policy: %w", err)
@@ -203,13 +203,13 @@ func (s *PostgresStore) ResolveChannelSession(ctx context.Context, request Chann
 			return Principal{}, fmt.Errorf("link channel subject: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_sessions (token_hash, session_id, user_id, tenant_id, channel_id, subject_id, audience, auth_method, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, tokenHash[:], sessionID, userID, request.TenantID, request.ChannelID, subjectID, audience, "channel_proof", expires, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_sessions (token_hash, session_id, user_id, operator_scope_id, channel_id, subject_id, audience, auth_method, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, tokenHash[:], sessionID, userID, request.OperatorScopeID, request.ChannelID, subjectID, audience, "channel_proof", expires, now); err != nil {
 		return Principal{}, fmt.Errorf("create channel session: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return Principal{}, fmt.Errorf("commit channel session: %w", err)
 	}
-	return Principal{ApplicationUserID: userID, TenantID: request.TenantID, ChannelID: request.ChannelID, Audience: audience, SubjectID: subjectID, SessionID: sessionID, AuthMethod: "channel_proof", ExpiresAt: expires, Roles: []string{}, Permissions: []string{}, ZoneScopes: []string{}}, nil
+	return Principal{ApplicationUserID: userID, OperatorScopeID: request.OperatorScopeID, ChannelID: request.ChannelID, Audience: audience, SubjectID: subjectID, SessionID: sessionID, AuthMethod: "channel_proof", ExpiresAt: expires, Roles: []string{}, Permissions: []string{}, ZoneScopes: []string{}}, nil
 }
 
 func findOrCreateUser(ctx context.Context, tx *sql.Tx, phone string, now time.Time) (string, error) {

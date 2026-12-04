@@ -51,7 +51,7 @@ type Zone struct {
 	ID              string          `json:"id"`
 	Name            string          `json:"name"`
 	Description     string          `json:"description"`
-	TenantID        string          `json:"tenant_id"`
+	OperatorScopeID string          `json:"operator_scope_id"`
 	ZoneType        string          `json:"zone_type"`
 	AccessScope     string          `json:"access_scope"`
 	Revision        int             `json:"revision"`
@@ -206,7 +206,7 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 
 // Load atomically hands a verified snapshot to the target loader. The
 // canonical PostgresLoader below uses api.import_zones, whose SQL function
-// reconciles tenant-owned records in one database transaction while
+// reconciles operator-owned records in one database transaction while
 // preserving platform-shared records visible in the snapshot.
 func Load(ctx context.Context, loader ZoneLoader, snapshot Snapshot) (LoadResult, error) {
 	if loader == nil {
@@ -357,12 +357,12 @@ func parseZones(content []byte) ([]Zone, error) {
 		if revision < 1 || len(feature.Geometry) == 0 || !json.Valid(feature.Geometry) {
 			return nil, fmt.Errorf("feature %d has invalid geometry or revision", index)
 		}
-		tenantID, err := propertyString(feature.Properties, "tenant_id", false)
+		operatorScopeID, err := propertyString(feature.Properties, "operator_scope_id", false)
 		if err != nil {
-			return nil, fmt.Errorf("feature %d tenant_id: %w", index, err)
+			return nil, fmt.Errorf("feature %d operator_scope_id: %w", index, err)
 		}
-		if tenantID == "" {
-			tenantID = "default-tenant"
+		if operatorScopeID == "" {
+			operatorScopeID = "default-operator-scope"
 		}
 		zoneType, err := propertyString(feature.Properties, "zone_type", false)
 		if err != nil {
@@ -379,12 +379,12 @@ func parseZones(content []byte) ([]Zone, error) {
 			return nil, fmt.Errorf("feature %d access_scope: %w", index, err)
 		}
 		if accessScope == "" {
-			accessScope = "tenant"
-			if tenantID == "default-tenant" {
+			accessScope = "operator"
+			if operatorScopeID == "default-operator-scope" {
 				accessScope = "platform_shared"
 			}
 		}
-		if accessScope != "tenant" && accessScope != "platform_shared" {
+		if accessScope != "operator" && accessScope != "platform_shared" {
 			return nil, fmt.Errorf("feature %d access_scope: unsupported value", index)
 		}
 		var geometry struct {
@@ -399,7 +399,7 @@ func parseZones(content []byte) ([]Zone, error) {
 			return nil, fmt.Errorf("feature %d center: %w", index, err)
 		}
 		zones = append(zones, Zone{
-			ID: feature.ID, Name: name, Description: description, TenantID: tenantID, ZoneType: zoneType, AccessScope: accessScope, Revision: revision,
+			ID: feature.ID, Name: name, Description: description, OperatorScopeID: operatorScopeID, ZoneType: zoneType, AccessScope: accessScope, Revision: revision,
 			Geometry: append(json.RawMessage(nil), feature.Geometry...), Center: center,
 			CenterLatitude: centerLatitude, CenterLongitude: centerLongitude,
 		})

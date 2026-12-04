@@ -22,7 +22,7 @@ var idPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
 // It intentionally has no WhatsApp or other provider fields.
 type Principal struct {
 	ApplicationUserID string    `json:"application_user_id"`
-	TenantID          string    `json:"tenant_id"`
+	OperatorScopeID   string    `json:"operator_scope_id"`
 	ChannelID         string    `json:"channel_id"`
 	Audience          string    `json:"audience"`
 	SubjectID         string    `json:"subject_id,omitempty"`
@@ -81,11 +81,11 @@ type Resolver interface {
 }
 
 type Client struct {
-	endpoint, interactionEndpoint, key, tenantID, channelID string
-	httpClient                                              *http.Client
+	endpoint, interactionEndpoint, key, operatorScopeID, channelID string
+	httpClient                                                     *http.Client
 }
 
-func New(endpoint, key, tenantID, channelID string) (*Client, error) {
+func New(endpoint, key, operatorScopeID, channelID string) (*Client, error) {
 	parsed, err := url.Parse(strings.TrimSpace(endpoint))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return nil, errors.New("application identity URL is invalid")
@@ -94,11 +94,11 @@ func New(endpoint, key, tenantID, channelID string) (*Client, error) {
 	if err != nil || len(decoded) < 32 {
 		return nil, errors.New("application identity key is invalid")
 	}
-	if !idPattern.MatchString(tenantID) || !idPattern.MatchString(channelID) {
-		return nil, errors.New("application identity tenant or channel is invalid")
+	if !idPattern.MatchString(operatorScopeID) || !idPattern.MatchString(channelID) {
+		return nil, errors.New("application identity operator scope or channel is invalid")
 	}
 	base := strings.TrimRight(parsed.String(), "/")
-	return &Client{endpoint: base + "/internal/v1/application-principal/resolve", interactionEndpoint: base + "/internal/v1/channel/interactions", key: strings.TrimSpace(key), tenantID: tenantID, channelID: channelID, httpClient: &http.Client{Timeout: 10 * time.Second}}, nil
+	return &Client{endpoint: base + "/internal/v1/application-principal/resolve", interactionEndpoint: base + "/internal/v1/channel/interactions", key: strings.TrimSpace(key), operatorScopeID: operatorScopeID, channelID: channelID, httpClient: &http.Client{Timeout: 10 * time.Second}}, nil
 }
 
 func (c *Client) Resolve(ctx context.Context, subjectID, phone string) (Principal, error) {
@@ -106,11 +106,11 @@ func (c *Client) Resolve(ctx context.Context, subjectID, phone string) (Principa
 		return Principal{}, errors.New("invalid application identity subject")
 	}
 	payload, err := json.Marshal(struct {
-		TenantID  string `json:"tenant_id"`
-		ChannelID string `json:"channel_id"`
-		SubjectID string `json:"subject_id"`
-		Phone     string `json:"phone"`
-	}{c.tenantID, c.channelID, subjectID, phone})
+		OperatorScopeID string `json:"operator_scope_id"`
+		ChannelID       string `json:"channel_id"`
+		SubjectID       string `json:"subject_id"`
+		Phone           string `json:"phone"`
+	}{c.operatorScopeID, c.channelID, subjectID, phone})
 	if err != nil {
 		return Principal{}, errors.New("encode application identity request")
 	}
@@ -145,17 +145,17 @@ func (c *Client) Interact(ctx context.Context, subjectID, phone string, input In
 		return InteractionResult{}, errors.New("invalid channel interaction")
 	}
 	payload, err := json.Marshal(struct {
-		TenantID  string   `json:"tenant_id"`
-		ChannelID string   `json:"channel_id"`
-		SubjectID string   `json:"subject_id"`
-		Phone     string   `json:"phone"`
-		EventID   string   `json:"event_id,omitempty"`
-		Kind      string   `json:"kind"`
-		Text      string   `json:"text,omitempty"`
-		ActionID  string   `json:"action_id,omitempty"`
-		Latitude  *float64 `json:"latitude,omitempty"`
-		Longitude *float64 `json:"longitude,omitempty"`
-	}{c.tenantID, c.channelID, subjectID, phone, input.EventID, input.Kind, input.Text, input.ActionID, input.Latitude, input.Longitude})
+		OperatorScopeID string   `json:"operator_scope_id"`
+		ChannelID       string   `json:"channel_id"`
+		SubjectID       string   `json:"subject_id"`
+		Phone           string   `json:"phone"`
+		EventID         string   `json:"event_id,omitempty"`
+		Kind            string   `json:"kind"`
+		Text            string   `json:"text,omitempty"`
+		ActionID        string   `json:"action_id,omitempty"`
+		Latitude        *float64 `json:"latitude,omitempty"`
+		Longitude       *float64 `json:"longitude,omitempty"`
+	}{c.operatorScopeID, c.channelID, subjectID, phone, input.EventID, input.Kind, input.Text, input.ActionID, input.Latitude, input.Longitude})
 	if err != nil {
 		return InteractionResult{}, errors.New("encode channel interaction request")
 	}
@@ -185,12 +185,12 @@ func (c *Client) EnsureChannel(ctx context.Context, audience string, autoRegiste
 		return errors.New("invalid application identity channel registration")
 	}
 	payload, err := json.Marshal(struct {
-		TenantID     string `json:"tenant_id"`
-		ChannelID    string `json:"channel_id"`
-		Audience     string `json:"audience"`
-		AutoRegister bool   `json:"auto_register"`
-		Enabled      bool   `json:"enabled"`
-	}{c.tenantID, c.channelID, audience, autoRegister, enabled})
+		OperatorScopeID string `json:"operator_scope_id"`
+		ChannelID       string `json:"channel_id"`
+		Audience        string `json:"audience"`
+		AutoRegister    bool   `json:"auto_register"`
+		Enabled         bool   `json:"enabled"`
+	}{c.operatorScopeID, c.channelID, audience, autoRegister, enabled})
 	if err != nil {
 		return errors.New("encode application identity channel registration")
 	}
@@ -217,11 +217,11 @@ func (c *Client) PrepareOnboarding(ctx context.Context, phone string, optInConfi
 		return OutreachResult{}, errors.New("invalid channel outreach phone")
 	}
 	payload, err := json.Marshal(struct {
-		TenantID       string `json:"tenant_id"`
-		ChannelID      string `json:"channel_id"`
-		Phone          string `json:"phone"`
-		OptInConfirmed bool   `json:"opt_in_confirmed"`
-	}{c.tenantID, c.channelID, phone, optInConfirmed})
+		OperatorScopeID string `json:"operator_scope_id"`
+		ChannelID       string `json:"channel_id"`
+		Phone           string `json:"phone"`
+		OptInConfirmed  bool   `json:"opt_in_confirmed"`
+	}{c.operatorScopeID, c.channelID, phone, optInConfirmed})
 	if err != nil {
 		return OutreachResult{}, errors.New("encode channel outreach request")
 	}

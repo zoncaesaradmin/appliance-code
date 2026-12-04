@@ -9,13 +9,13 @@ import (
 type Key string
 
 const (
-	TraceIDKey       Key = "ctxutil.traceId"
-	RequestIDKey     Key = "ctxutil.requestId"
-	CorrelationIDKey Key = "ctxutil.correlationId"
-	UserIDKey        Key = "ctxutil.userId"
-	TenantIDKey      Key = "ctxutil.tenantId"
-	DebugEnabledKey  Key = "ctxutil.debugEnabled"
-	fieldsKey        Key = "ctxutil.fields"
+	TraceIDKey         Key = "ctxutil.traceId"
+	RequestIDKey       Key = "ctxutil.requestId"
+	CorrelationIDKey   Key = "ctxutil.correlationId"
+	UserIDKey          Key = "ctxutil.userId"
+	OperatorScopeIDKey Key = "ctxutil.operatorScopeId"
+	DebugEnabledKey    Key = "ctxutil.debugEnabled"
+	fieldsKey          Key = "ctxutil.fields"
 )
 
 // WithTraceID stores a trace ID in the context.
@@ -58,14 +58,14 @@ func GetUserID(ctx context.Context) (string, bool) {
 	return lookupString(ctx, UserIDKey, "userId", "userID", "user_id")
 }
 
-// WithTenantID stores a tenant ID in the context.
-func WithTenantID(ctx context.Context, tenantID string) context.Context {
-	return withValue(ctx, TenantIDKey, tenantID)
+// WithOperatorScopeID stores an operator-scope ID in the context.
+func WithOperatorScopeID(ctx context.Context, operatorScopeID string) context.Context {
+	return withValue(ctx, OperatorScopeIDKey, operatorScopeID)
 }
 
-// GetTenantID reads a tenant ID from the context.
-func GetTenantID(ctx context.Context) (string, bool) {
-	return lookupString(ctx, TenantIDKey, "tenantId", "tenantID", "tenant_id")
+// GetOperatorScopeID reads an operator-scope ID from the context.
+func GetOperatorScopeID(ctx context.Context) (string, bool) {
+	return lookupString(ctx, OperatorScopeIDKey, "operatorScopeId", "operatorScopeID", "operator_scope_id")
 }
 
 // WithDebugEnabled stores a per-flow debug override in the context.

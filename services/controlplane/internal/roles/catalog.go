@@ -16,21 +16,21 @@ import (
 // built-in role names and IDs never change even as their effective
 // permissions are versioned.
 const (
-	AdministratorRoleID = "role-administrator"
-	DeveloperRoleID     = "role-developer"
-	ViewerRoleID        = "role-viewer"
-	AutomationRoleID    = "role-automation"
-	GuestRoleID         = "role-guest"
-	TenantMemberRoleID  = "role-tenant-member"
+	AdministratorRoleID  = "role-administrator"
+	DeveloperRoleID      = "role-developer"
+	ViewerRoleID         = "role-viewer"
+	AutomationRoleID     = "role-automation"
+	GuestRoleID          = "role-guest"
+	OperatorMemberRoleID = "role-operator-member"
 )
 
 const (
-	Administrator = "administrator"
-	Developer     = "developer"
-	Viewer        = "viewer"
-	Automation    = "automation"
-	Guest         = "guest"
-	TenantMember  = "tenant-member"
+	Administrator  = "administrator"
+	Developer      = "developer"
+	Viewer         = "viewer"
+	Automation     = "automation"
+	Guest          = "guest"
+	OperatorMember = "operator-member"
 )
 
 // Permission name constants matching the published catalog in ADR 0010.
@@ -109,11 +109,6 @@ const (
 
 	PermGeoRead  = "geo.read"
 	PermGeoWrite = "geo.write"
-
-	PermTenantsRead    = "tenants.read"
-	PermTenantsCreate  = "tenants.create"
-	PermTenantsUpdate  = "tenants.update"
-	PermTenantsDisable = "tenants.disable"
 )
 
 // AllPermissions is the complete published v1 permission catalog.
@@ -188,10 +183,6 @@ var AllPermissions = []storage.Permission{
 	{Name: PermOutreachSend, Description: "Send audited operator-initiated customer outreach"},
 	{Name: PermGeoRead, Description: "Read Geo-Zone boundaries and spatial query results"},
 	{Name: PermGeoWrite, Description: "Create, update, delete, and export Geo-Zone boundaries"},
-	{Name: PermTenantsRead, Description: "Read tenant records and tenant members"},
-	{Name: PermTenantsCreate, Description: "Create tenants and tenant members"},
-	{Name: PermTenantsUpdate, Description: "Update tenant records and tenant members"},
-	{Name: PermTenantsDisable, Description: "Disable or enable tenants and tenant members"},
 }
 
 func allPermissionNames() []string {
@@ -269,8 +260,8 @@ var BuiltInRoles = []BuiltInRole{
 		},
 	},
 	{
-		ID:          TenantMemberRoleID,
-		Name:        TenantMember,
+		ID:          OperatorMemberRoleID,
+		Name:        OperatorMember,
 		Permissions: []string{PermGeoRead, PermGeoWrite},
 	},
 }

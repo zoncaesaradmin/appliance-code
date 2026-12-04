@@ -43,7 +43,7 @@ func NewHTTPGeoZoneReader(baseURL string, key []byte, client *http.Client) (*HTT
 	return &HTTPGeoZoneReader{baseURL: baseURL, key: append([]byte(nil), key...), client: client}, nil
 }
 
-func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, tenantID string, latitude, longitude, radiusKM float64, limit int) ([]Zone, error) {
+func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorScopeID string, latitude, longitude, radiusKM float64, limit int) ([]Zone, error) {
 	query := url.Values{}
 	query.Set("latitude", strconv.FormatFloat(latitude, 'f', -1, 64))
 	query.Set("longitude", strconv.FormatFloat(longitude, 'f', -1, 64))
@@ -54,7 +54,7 @@ func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, tenantID string, la
 		return nil, fmt.Errorf("create Geo nearby request: %w", err)
 	}
 	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
-	request.Header.Set("X-Application-Tenant-ID", tenantID)
+	request.Header.Set("X-Application-Operator-Scope-ID", operatorScopeID)
 	response, err := c.client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("request Geo nearby zones: %w", err)
@@ -69,14 +69,14 @@ func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, tenantID string, la
 		return nil, fmt.Errorf("decode Geo nearby response: %w", err)
 	}
 	for _, zone := range zones {
-		if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !zone.ZoneType.Valid() || !validCoordinates(zone.Latitude, zone.Longitude) || !zoneVisibleToTenant(zone, tenantID) {
+		if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !zone.ZoneType.Valid() || !validCoordinates(zone.Latitude, zone.Longitude) || !zoneVisibleToOperatorScope(zone, operatorScopeID) {
 			return nil, errors.New("Geo nearby response contains an invalid zone")
 		}
 	}
 	return zones, nil
 }
 
-func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, tenantID, zoneID string) (Zone, error) {
+func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, operatorScopeID, zoneID string) (Zone, error) {
 	zoneID = strings.TrimSpace(zoneID)
 	if zoneID == "" || strings.Contains(zoneID, "/") {
 		return Zone{}, ErrInvalidZone
@@ -86,7 +86,7 @@ func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, tenantID, zoneID string
 		return Zone{}, fmt.Errorf("create Geo zone request: %w", err)
 	}
 	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
-	request.Header.Set("X-Application-Tenant-ID", tenantID)
+	request.Header.Set("X-Application-Operator-Scope-ID", operatorScopeID)
 	response, err := c.client.Do(request)
 	if err != nil {
 		return Zone{}, fmt.Errorf("request Geo zone: %w", err)
@@ -103,12 +103,12 @@ func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, tenantID, zoneID string
 	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&zone); err != nil {
 		return Zone{}, fmt.Errorf("decode Geo zone response: %w", err)
 	}
-	if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !zone.ZoneType.Valid() || !validCoordinates(zone.Latitude, zone.Longitude) || !zoneVisibleToTenant(zone, tenantID) {
+	if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !zone.ZoneType.Valid() || !validCoordinates(zone.Latitude, zone.Longitude) || !zoneVisibleToOperatorScope(zone, operatorScopeID) {
 		return Zone{}, errors.New("Geo zone response is invalid")
 	}
 	return zone, nil
 }
 
-func zoneVisibleToTenant(zone Zone, tenantID string) bool {
-	return strings.TrimSpace(zone.TenantID) == strings.TrimSpace(tenantID) || zone.AccessScope == "platform_shared"
+func zoneVisibleToOperatorScope(zone Zone, operatorScopeID string) bool {
+	return strings.TrimSpace(zone.OperatorScopeID) == strings.TrimSpace(operatorScopeID) || zone.AccessScope == "platform_shared"
 }

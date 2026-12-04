@@ -37,17 +37,17 @@ describe("navigation model", () => {
     expect(currentMode("/admin/host-services").id).toBe("admin");
     expect(currentMode("/admin/host-services/mdns").id).toBe("admin");
     expect(currentMode("/admin/lan-services").id).toBe("admin");
-    expect(currentMode("/admin/members").id).toBe("admin");
+    expect(currentMode("/admin/users").id).toBe("admin");
   });
 
-  it("groups tenant and member administration under one Admin feature", () => {
+  it("exposes operator user administration as one Admin feature", () => {
     const admin = MODES.find((mode) => mode.id === "admin");
-    const tenantFeatures = admin?.features.filter((feature) => feature.path.startsWith("/admin/tenant")) ?? [];
+    const userFeatures = admin?.features.filter((feature) => feature.path === "/admin/users") ?? [];
 
-    expect(tenantFeatures).toHaveLength(1);
-    expect(tenantFeatures[0]).toMatchObject({
-      label: "Tenants & Members",
-      path: "/admin/tenants"
+    expect(userFeatures).toHaveLength(1);
+    expect(userFeatures[0]).toMatchObject({
+      label: "Operator Users",
+      path: "/admin/users"
     });
   });
 

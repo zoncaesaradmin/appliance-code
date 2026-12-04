@@ -23,16 +23,16 @@ import (
 // Principal is the authenticated identity and resolved permission set for
 // one request.
 type Principal struct {
-	OperatorID  string
-	Username    string
-	DisplayName string
-	TenantID    string
-	Domain      string // authentication domain (e.g. authn.AuthDomainLocal); never assume empty means local at call sites — Authenticate always sets it
-	RoleNames   []string
-	Permissions map[string]bool
-	AuthMethod  string // "session" | "api_token"
-	FamilyID    string // set for AuthMethod == "session"
-	TokenID     string // set for AuthMethod == "api_token"
+	OperatorID      string
+	Username        string
+	DisplayName     string
+	OperatorScopeID string
+	Domain          string // authentication domain (e.g. authn.AuthDomainLocal); never assume empty means local at call sites — Authenticate always sets it
+	RoleNames       []string
+	Permissions     map[string]bool
+	AuthMethod      string // "session" | "api_token"
+	FamilyID        string // set for AuthMethod == "session"
+	TokenID         string // set for AuthMethod == "api_token"
 }
 
 // Actor builds the audit.Actor for this principal, for handlers that need
@@ -105,7 +105,7 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 			return Principal{}, err
 		}
 		return Principal{
-			OperatorID: tok.OperatorID, Username: user.Username, DisplayName: user.DisplayName, TenantID: user.TenantID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
+			OperatorID: tok.OperatorID, Username: user.Username, DisplayName: user.DisplayName, OperatorScopeID: storage.DefaultOperatorScopeID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
 			Permissions: authz.IntersectScopes(effective, tok.Scopes),
 			AuthMethod:  "api_token", TokenID: tok.ID,
 		}, nil
@@ -128,7 +128,7 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 		domain = authn.AuthDomainLocal
 	}
 	return Principal{
-		OperatorID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, TenantID: user.TenantID, Domain: domain, RoleNames: roleNames, Permissions: effective,
+		OperatorID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorScopeID: storage.DefaultOperatorScopeID, Domain: domain, RoleNames: roleNames, Permissions: effective,
 		AuthMethod: "session", FamilyID: claims.FamilyID,
 	}, nil
 }

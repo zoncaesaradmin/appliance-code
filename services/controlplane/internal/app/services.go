@@ -36,7 +36,6 @@ import (
 	"appliance-code/services/controlplane/internal/registryauth"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
-	"appliance-code/services/controlplane/internal/tenants"
 	"appliance-code/services/controlplane/internal/tokens"
 	"appliance-code/services/controlplane/internal/webui"
 )
@@ -53,7 +52,6 @@ type Services struct {
 
 	DB storage.DB
 
-	TenantStore        storage.TenantStore
 	OperatorStore      storage.OperatorStore
 	RoleStore          storage.RoleStore
 	AuditStore         storage.AuditStore
@@ -65,7 +63,6 @@ type Services struct {
 
 	Operators            *operators.Service
 	Roles                *roles.Service
-	Tenants              *tenants.Service
 	Tokens               *tokens.Service
 	Sessions             *authn.SessionService
 	Authz                *authz.Service
@@ -257,7 +254,6 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 	}
 	operatorsSvc := operators.NewService(db, operatorStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
 	rolesSvc := roles.NewService(db, roleStore, operatorStore, recorder)
-	tenantsSvc := tenants.NewService(db, stores.TenantStore, operatorsSvc, rolesSvc, recorder)
 	tokensSvc := tokens.NewService(db, tokenStore, recorder, keyMaterial)
 
 	var dnsSvc *dnsrecords.Service
@@ -295,7 +291,6 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		ApplianceProfile:     resolved,
 		Modules:              resolvedModules,
 		DB:                   db,
-		TenantStore:          stores.TenantStore,
 		OperatorStore:        operatorStore,
 		RoleStore:            roleStore,
 		AuditStore:           auditStore,
@@ -306,7 +301,6 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		WebUIBridgeStore:     webuiBridgeStore,
 		Operators:            operatorsSvc,
 		Roles:                rolesSvc,
-		Tenants:              tenantsSvc,
 		Tokens:               tokensSvc,
 		Sessions:             authn.NewSessionService(db, operatorStore, sessionStore, throttleStore, recorder, keyMaterial, cfg.CanonicalOrigin, SessionAudience),
 		Authz:                authz.NewService(roleStore),

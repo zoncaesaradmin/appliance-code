@@ -16,7 +16,6 @@ type SessionInfo struct {
 	OperatorID  string   `json:"operatorId"`
 	Username    string   `json:"username"`
 	DisplayName string   `json:"displayName"`
-	TenantID    string   `json:"tenantId"`
 	Domain      string   `json:"domain"`
 	AuthMethod  string   `json:"authMethod"`
 	Permissions []string `json:"permissions"`
@@ -28,7 +27,6 @@ type Operator struct {
 	ID          string    `json:"id"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"displayName"`
-	TenantID    string    `json:"tenantId"`
 	State       string    `json:"state"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`

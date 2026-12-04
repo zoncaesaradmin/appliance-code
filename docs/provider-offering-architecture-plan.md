@@ -208,7 +208,7 @@ Keep the existing control-plane ownership for:
 - control-plane audit records
 - operator workflow records that are not provider or customer business state
 
-The seeded `default-tenant` remains part of the existing installation path.
+The seeded `default-operator-scope` remains part of the existing installation path.
 There is no new operator configuration database in this plan.
 
 #### Customer/application identity storage

@@ -67,7 +67,7 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	}
 	service := NewOnboardingService(store, "", fixedPrincipalResolver{principal: Principal{
 		ApplicationUserID: "user-1",
-		TenantID:          "tenant-1",
+		OperatorScopeID:   "operator-1",
 		ChannelID:         "customer-whatsapp",
 		Audience:          CustomerAudience,
 	}})
@@ -81,13 +81,13 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	}}})
 
 	result, err := service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
-		TenantID:  "tenant-1",
-		ChannelID: "customer-whatsapp",
-		SubjectID: "subject-1",
-		Phone:     "+919876543210",
-		EventID:   "event-1",
-		Kind:      channelInputText,
-		Text:      "hi",
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		SubjectID:       "subject-1",
+		Phone:           "+919876543210",
+		EventID:         "event-1",
+		Kind:            channelInputText,
+		Text:            "hi",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -97,14 +97,14 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	}
 
 	result, err = service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
-		TenantID:  "tenant-1",
-		ChannelID: "customer-whatsapp",
-		SubjectID: "subject-1",
-		Phone:     "+919876543210",
-		EventID:   "event-2",
-		Kind:      channelInputLocation,
-		Latitude:  float64Ptr(12.7),
-		Longitude: float64Ptr(77.7),
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		SubjectID:       "subject-1",
+		Phone:           "+919876543210",
+		EventID:         "event-2",
+		Kind:            channelInputLocation,
+		Latitude:        float64Ptr(12.7),
+		Longitude:       float64Ptr(77.7),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -117,13 +117,13 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	}
 
 	result, err = service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
-		TenantID:  "tenant-1",
-		ChannelID: "customer-whatsapp",
-		SubjectID: "subject-1",
-		Phone:     "+919876543210",
-		EventID:   "event-3",
-		Kind:      channelInputListSelection,
-		ActionID:  "zone-1",
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		SubjectID:       "subject-1",
+		Phone:           "+919876543210",
+		EventID:         "event-3",
+		Kind:            channelInputListSelection,
+		ActionID:        "zone-1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -136,13 +136,13 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	}
 
 	cached, err := service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
-		TenantID:  "tenant-1",
-		ChannelID: "customer-whatsapp",
-		SubjectID: "subject-1",
-		Phone:     "+919876543210",
-		EventID:   "event-3",
-		Kind:      channelInputListSelection,
-		ActionID:  "zone-1",
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		SubjectID:       "subject-1",
+		Phone:           "+919876543210",
+		EventID:         "event-3",
+		Kind:            channelInputListSelection,
+		ActionID:        "zone-1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -160,21 +160,21 @@ func TestHandleChannelInteractionDistinguishesGeoDataFailureFromEmptyResults(t *
 	}
 	service := NewOnboardingService(store, "", fixedPrincipalResolver{principal: Principal{
 		ApplicationUserID: "user-1",
-		TenantID:          "tenant-1",
+		OperatorScopeID:   "operator-1",
 		ChannelID:         "customer-whatsapp",
 		Audience:          CustomerAudience,
 	}})
 	service.SetGeoZoneReader(channelInteractionGeoReader{err: ErrGeoZoneNotFound})
 
 	result, err := service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
-		TenantID:  "tenant-1",
-		ChannelID: "customer-whatsapp",
-		SubjectID: "subject-1",
-		Phone:     "+919876543210",
-		EventID:   "geo-error-1",
-		Kind:      channelInputLocation,
-		Latitude:  float64Ptr(12.7),
-		Longitude: float64Ptr(77.7),
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		SubjectID:       "subject-1",
+		Phone:           "+919876543210",
+		EventID:         "geo-error-1",
+		Kind:            channelInputLocation,
+		Latitude:        float64Ptr(12.7),
+		Longitude:       float64Ptr(77.7),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -197,22 +197,22 @@ func TestPrepareChannelOnboardingRequiresOptInAndSkipsMembers(t *testing.T) {
 	}
 
 	result, err := service.PrepareChannelOnboarding(context.Background(), ChannelOutreachRequest{
-		TenantID:       "tenant-1",
-		ChannelID:      "customer-whatsapp",
-		Phone:          "+919876543210",
-		OptInConfirmed: true,
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		Phone:           "+919876543210",
+		OptInConfirmed:  true,
 	})
 	if err != nil || !result.Eligible || result.UserState != "identified" {
 		t.Fatalf("eligible outreach = %+v, error = %v", result, err)
 	}
 
-	store.principalTestStore.principal = Principal{ApplicationUserID: "user-1", TenantID: "tenant-1", ChannelID: "customer-whatsapp"}
+	store.principalTestStore.principal = Principal{ApplicationUserID: "user-1", OperatorScopeID: "operator-1", ChannelID: "customer-whatsapp"}
 	store.onboarding = "join_pending"
 	result, err = service.PrepareChannelOnboarding(context.Background(), ChannelOutreachRequest{
-		TenantID:       "tenant-1",
-		ChannelID:      "customer-whatsapp",
-		Phone:          "+919876543210",
-		OptInConfirmed: true,
+		OperatorScopeID: "operator-1",
+		ChannelID:       "customer-whatsapp",
+		Phone:           "+919876543210",
+		OptInConfirmed:  true,
 	})
 	if err != nil || result.Eligible || result.Reason != "join_pending" {
 		t.Fatalf("pending outreach = %+v, error = %v", result, err)

@@ -265,7 +265,7 @@ export function App(): React.JSX.Element {
   }
 
   if (applicationPath && (applicationAuthenticated || discoveryPath)) {
-    const applicationSession: Session = { operatorId: "", username: "Member", displayName: "Member", tenantId: "", domain: "application", authMethod: "mobile_otp", permissions: [] };
+    const applicationSession: Session = { operatorId: "", username: "Member", displayName: "Member", domain: "application", authMethod: "mobile_otp", permissions: [] };
     return (
       <ApplicationShell
         pathname={location.pathname}

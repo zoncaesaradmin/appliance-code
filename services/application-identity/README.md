@@ -51,10 +51,10 @@ boundary keys are supplied by the installer through target-generated
 Kubernetes Secrets; the plaintext keys are never logged or included in a bundle.
 
 The identity schema now has the first generic application-principal slice:
-the technical `default-tenant` (display name `Default tenant`), server-side channel policies, keyed channel
+the technical `default-operator-scope` (display name `Default operator scope`), server-side channel policies, keyed channel
 subject mappings, and channel-bound short-lived sessions. A trusted adapter
 may call `POST /internal/v1/application-principal/resolve` with
-`{"tenant_id":"default-tenant","channel_id":"...","subject_id":"...","phone":"+..."}`
+`{"operator_scope_id":"default-operator-scope","channel_id":"...","subject_id":"...","phone":"+..."}`
 and the target-generated `X-Application-Identity-Key` header. The response
 contains an opaque short-lived session token and a provider-neutral principal.
 This endpoint is internal-only; provider verification and mapping stay in the
@@ -71,11 +71,11 @@ when the coordinates submitted for the join (browser GPS or a user-selected
 map point) are within each microzone's join radius (1 km by default), and are
 auto-approved only when that microzone has no active zonity admin; otherwise
 they remain pending for zonity admin review. There is no end-user zonity
-creation API; creation is reserved for authorized tenant/platform staff in
-the Geo workspace. Zone creation assigns both the trusted tenant context and
+creation API; creation is reserved for authorized operator staff in
+the Geo workspace. Zone creation assigns the trusted operator-scope context and
 the zone type. Staff must explicitly classify a new zonity as `commercial`
 when applicable; otherwise the Geo API defaults it to `residential`. The
-technical tenant fallback is `default-tenant`; its display name is operator
+technical operator-scope fallback is `default-operator-scope`; its display name is operator
 configuration, not a tenant identifier embedded in application logic. The
 Auth Service's web OTP flow remains
 bound to the `customer-web` channel and keeps the existing public API contract.

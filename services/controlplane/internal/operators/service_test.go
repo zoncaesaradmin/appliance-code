@@ -25,21 +25,21 @@ func (s scopedOperatorStore) List(context.Context) ([]storage.Operator, error) {
 	return append([]storage.Operator(nil), s.items...), nil
 }
 
-func TestTenantScopedOperatorQueries(t *testing.T) {
+func TestOperatorQueriesUseSingleScope(t *testing.T) {
 	store := scopedOperatorStore{items: []storage.Operator{
-		{ID: "operator-a", TenantID: "tenant-a"},
-		{ID: "operator-b", TenantID: "tenant-b"},
+		{ID: "operator-a", Username: "alice"},
+		{ID: "operator-b", Username: "bob"},
 	}}
 	service := &Service{operators: store}
 
-	if _, err := service.GetInTenant(context.Background(), "operator-b", "tenant-a"); err != storage.ErrNotFound {
-		t.Fatalf("GetInTenant cross-tenant error = %v, want storage.ErrNotFound", err)
+	if got, err := service.Get(context.Background(), "operator-b"); err != nil || got.Username != "bob" {
+		t.Fatalf("Get operator-b = %+v, %v", got, err)
 	}
-	list, err := service.ListInTenant(context.Background(), "tenant-a")
+	list, err := service.List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 1 || list[0].ID != "operator-a" {
-		t.Fatalf("ListInTenant = %+v, want only tenant-a operator", list)
+	if len(list) != 2 {
+		t.Fatalf("List = %+v, want all operator users", list)
 	}
 }

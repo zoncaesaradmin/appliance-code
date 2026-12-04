@@ -47,8 +47,8 @@ root.innerHTML = `
           <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
           <div class="records-table-wrap">
           <table class="records-table">
-            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Tenant ID</th><th scope="col">Access scope</th><th scope="col">Center (lat, long)</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area (sq ft)</th><th scope="col">Updated</th></tr></thead>
-            <tbody id="records-list"><tr><td class="records-empty" colspan="9">Loading records…</td></tr></tbody>
+            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Access scope</th><th scope="col">Center (lat, long)</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area (sq ft)</th><th scope="col">Updated</th></tr></thead>
+            <tbody id="records-list"><tr><td class="records-empty" colspan="8">Loading records…</td></tr></tbody>
           </table>
           </div>
           <div class="records-pagination">
@@ -74,7 +74,6 @@ root.innerHTML = `
         <dl class="records-details">
           <div><dt>Zone ID</dt><dd id="zone-details-id"></dd></div>
           <div><dt>Zone type</dt><dd id="zone-details-type"></dd></div>
-          <div><dt>Tenant ID</dt><dd id="zone-details-tenant"></dd></div>
           <div><dt>Access scope</dt><dd id="zone-details-access-scope"></dd></div>
           <div><dt>Revision</dt><dd id="zone-details-revision"></dd></div>
           <div><dt>Area (sq ft)</dt><dd id="zone-details-area"></dd></div>
@@ -242,10 +241,9 @@ function showZonePopup(feature, clickCoordinates) {
   content.className = "records-map-popup";
   const name = document.createElement("strong");
   name.textContent = properties.name || "Unnamed microzone";
-  const scope = document.createElement("span");
   const zoneType = properties.zoneType || "residential";
-  const tenantID = properties.tenantId || "default-tenant";
-  scope.textContent = `${zoneType} · ${tenantID}`;
+  const scope = document.createElement("span");
+  scope.textContent = zoneType;
   const coordinates = document.createElement("span");
   coordinates.textContent = formatMapCenterCoordinates(properties);
   content.append(name, scope, coordinates);
@@ -370,11 +368,8 @@ function render() {
     name.append(title);
     const type = document.createElement("td");
     type.textContent = zone.zone_type || "residential";
-    const tenant = document.createElement("td");
-    tenant.className = "record-id";
-    tenant.textContent = zone.tenant_id || "default-tenant";
     const accessScope = document.createElement("td");
-    accessScope.textContent = zone.access_scope === "platform_shared" ? "Platform-shared" : "Tenant-only";
+    accessScope.textContent = zone.access_scope === "platform_shared" ? "Platform-shared" : "Operator-only";
     const center = document.createElement("td");
     center.className = "record-coordinate";
     center.textContent = formatCenter(zone);
@@ -386,7 +381,7 @@ function render() {
     area.textContent = formatArea(zone.area_sq_m);
     const updated = document.createElement("td");
     updated.textContent = formatDate(zone.updated_at);
-    row.append(selection, name, type, tenant, accessScope, center, id, area, updated);
+    row.append(selection, name, type, accessScope, center, id, area, updated);
     list.append(row);
   }
   updateSelectionUI();
@@ -397,8 +392,7 @@ function openDetails(zone) {
   $("#zone-details-title").textContent = zone.name || "Unnamed microzone";
   $("#zone-details-id").textContent = zone.id || "—";
   $("#zone-details-type").textContent = zone.zone_type || "residential";
-  $("#zone-details-tenant").textContent = zone.tenant_id || "default-tenant";
-  $("#zone-details-access-scope").textContent = zone.access_scope === "platform_shared" ? "Platform-shared" : "Tenant-only";
+  $("#zone-details-access-scope").textContent = zone.access_scope === "platform_shared" ? "Platform-shared" : "Operator-only";
   $("#zone-details-revision").textContent = zone.revision == null ? "—" : String(zone.revision);
   $("#zone-details-area").textContent = formatArea(zone.area_sq_m);
   $("#zone-details-perimeter").textContent = formatLength(zone.perimeter_m);

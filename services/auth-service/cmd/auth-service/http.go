@@ -149,8 +149,8 @@ func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
 		authError(w, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
-	var userID, tenantID, channelID, audience, authMethod string
-	err := h.store.db.QueryRowContext(r.Context(), `SELECT s.user_id, COALESCE(s.tenant_id, 'default-tenant'), COALESCE(s.channel_id, 'customer-web'), COALESCE(s.audience, 'customer'), COALESCE(s.auth_method, 'mobile_otp') FROM identity_sessions s WHERE s.token_hash=$1 AND s.expires_at>$2 AND s.revoked_at IS NULL`, sessionTokenHash(token), time.Now()).Scan(&userID, &tenantID, &channelID, &audience, &authMethod)
+	var userID, operatorScopeID, channelID, audience, authMethod string
+	err := h.store.db.QueryRowContext(r.Context(), `SELECT s.user_id, COALESCE(s.operator_scope_id, 'default-operator-scope'), COALESCE(s.channel_id, 'customer-web'), COALESCE(s.audience, 'customer'), COALESCE(s.auth_method, 'mobile_otp') FROM identity_sessions s WHERE s.token_hash=$1 AND s.expires_at>$2 AND s.revoked_at IS NULL`, sessionTokenHash(token), time.Now()).Scan(&userID, &operatorScopeID, &channelID, &audience, &authMethod)
 	if errors.Is(err, sql.ErrNoRows) {
 		authError(w, http.StatusUnauthorized, "Sign in first.")
 		return
@@ -159,7 +159,7 @@ func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
 		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"application_user_id": userID, "tenant_id": tenantID, "channel_id": channelID, "audience": audience, "auth_method": authMethod, "roles": []string{}, "permissions": []string{}, "zone_scopes": []string{}})
+	writeJSON(w, http.StatusOK, map[string]any{"application_user_id": userID, "operator_scope_id": operatorScopeID, "channel_id": channelID, "audience": audience, "auth_method": authMethod, "roles": []string{}, "permissions": []string{}, "zone_scopes": []string{}})
 }
 func (h authHandler) begin(ctx context.Context, phone, client string, channels []string) (string, error) {
 	if !phonePattern.MatchString(phone) {
@@ -177,7 +177,7 @@ func (h authHandler) begin(ctx context.Context, phone, client string, channels [
 	if err := h.store.createChallenge(ctx, id, phone, createChallenge(h.otpKey, id, code), expires, client); err != nil {
 		return "", err
 	}
-	if err := h.sender.SendOTP(ctx, otpRequest{ChallengeID: id, Phone: phone, Code: code, Factor: "otp", DeliveryChannels: channels, Purpose: "login", OriginChannel: "web", Audience: "customer", TenantID: "default-tenant", ExpiresAt: expires}); err != nil {
+	if err := h.sender.SendOTP(ctx, otpRequest{ChallengeID: id, Phone: phone, Code: code, Factor: "otp", DeliveryChannels: channels, Purpose: "login", OriginChannel: "web", Audience: "customer", OperatorScopeID: "default-operator-scope", ExpiresAt: expires}); err != nil {
 		_ = h.store.revokeChallenge(ctx, id)
 		return "", errDelivery
 	}

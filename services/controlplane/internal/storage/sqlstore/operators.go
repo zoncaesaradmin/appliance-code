@@ -32,13 +32,10 @@ func (s *OperatorStore) Create(ctx context.Context, u storage.Operator) error {
 	if u.CredentialVersion == 0 {
 		u.CredentialVersion = 1
 	}
-	if u.TenantID == "" {
-		u.TenantID = storage.DefaultTenantID
-	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO operator_accounts (id, username, display_name, tenant_id, state, credential_version, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.ID, u.Username, u.DisplayName, u.TenantID, string(u.State), u.CredentialVersion,
+		INSERT INTO operator_accounts (id, username, display_name, state, credential_version, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		u.ID, u.Username, u.DisplayName, string(u.State), u.CredentialVersion,
 		u.CreatedAt.Format(time.RFC3339Nano), u.UpdatedAt.Format(time.RFC3339Nano),
 	)
 	if isUniqueConstraintErr(err) {
@@ -58,7 +55,7 @@ func scanOperator(row interface {
 		state                string
 		createdAt, updatedAt string
 	)
-	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.TenantID, &state, &u.CredentialVersion, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &state, &u.CredentialVersion, &createdAt, &updatedAt); err != nil {
 		return storage.Operator{}, err
 	}
 	u.State = storage.OperatorState(state)
@@ -72,7 +69,7 @@ func scanOperator(row interface {
 	return u, nil
 }
 
-const selectOperatorColumns = `id, username, display_name, tenant_id, state, credential_version, created_at, updated_at`
+const selectOperatorColumns = `id, username, display_name, state, credential_version, created_at, updated_at`
 
 func (s *OperatorStore) Get(ctx context.Context, id string) (storage.Operator, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `SELECT `+selectOperatorColumns+` FROM operator_accounts WHERE id = ?`, id)
@@ -146,13 +143,12 @@ func (s *OperatorStore) exec1(ctx context.Context, query string, args ...any) er
 	return nil
 }
 
-// CountEnabledAdministrators counts active operators in tenantID holding
-// adminRoleID, used to enforce the per-tenant last-administrator invariant.
-func (s *OperatorStore) CountEnabledAdministrators(ctx context.Context, tenantID, adminRoleID string) (int, error) {
+// CountEnabledAdministrators counts active operator users holding adminRoleID.
+func (s *OperatorStore) CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM operator_accounts u
 		JOIN operator_roles ur ON ur.operator_id = u.id
-		WHERE ur.role_id = ? AND u.state = ? AND u.tenant_id = ?`, adminRoleID, string(storage.OperatorStateActive), tenantID)
+		WHERE ur.role_id = ? AND u.state = ?`, adminRoleID, string(storage.OperatorStateActive))
 	var n int
 	if err := row.Scan(&n); err != nil {
 		return 0, fmt.Errorf("sqlite: counting enabled administrators: %w", err)
