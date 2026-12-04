@@ -48,6 +48,26 @@ func TestLoadNormalizesLegacyOperatorAccount(t *testing.T) {
 	}
 }
 
+func TestLoadNormalizesLegacyTenantDescriptor(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "runtime.json")
+	if err := os.WriteFile(path, []byte(`{"channels":[{"verify_token":"verify","app_secret":"secret","graph_access_token":"token","phone_number_id":"123","graph_api_version":"v21.0","tenant_id":"zonited-solutions","channel_id":"customer-whatsapp-main"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(func(key string) string {
+		if key == "CAPP_WHATSAPP_CONFIG_FILE" {
+			return path
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Channels[0].OperatorAccountID != defaultOperatorAccountID {
+		t.Fatalf("operator account ID = %q, want %q", got.Channels[0].OperatorAccountID, defaultOperatorAccountID)
+	}
+}
+
 func TestLoadRejectsMissingRuntime(t *testing.T) {
 	if _, err := Load(func(string) string { return "" }); err == nil {
 		t.Fatal("expected missing runtime error")

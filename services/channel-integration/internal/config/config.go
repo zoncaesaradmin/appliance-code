@@ -156,14 +156,19 @@ type runtimeConfig struct {
 }
 
 type runtimeChannel struct {
-	VerifyToken                string `json:"verify_token"`
-	AppSecret                  string `json:"app_secret"`
-	ChannelID                  string `json:"channel_id"`
-	Audience                   string `json:"audience"`
-	PhoneNumberID              string `json:"phone_number_id"`
-	GraphAccessToken           string `json:"graph_access_token"`
-	GraphAPIVersion            string `json:"graph_api_version"`
-	OperatorAccountID          string `json:"operator_account_id"`
+	VerifyToken       string `json:"verify_token"`
+	AppSecret         string `json:"app_secret"`
+	ChannelID         string `json:"channel_id"`
+	Audience          string `json:"audience"`
+	PhoneNumberID     string `json:"phone_number_id"`
+	GraphAccessToken  string `json:"graph_access_token"`
+	GraphAPIVersion   string `json:"graph_api_version"`
+	OperatorAccountID string `json:"operator_account_id"`
+	// TenantID is accepted only as a compatibility alias for protected runtime
+	// descriptors created before the operator-account terminology was adopted.
+	// It is never exposed as runtime state; those descriptors use the default
+	// operator account below.
+	TenantID                   string `json:"tenant_id"`
 	TemplateLanguage           string `json:"template_language"`
 	OTPTemplateName            string `json:"otp_template_name"`
 	OTPTemplateLanguage        string `json:"otp_template_language"`
@@ -191,6 +196,9 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		accessToken := strings.TrimSpace(raw.GraphAccessToken)
 		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
 		operatorAccountID := strings.TrimSpace(raw.OperatorAccountID)
+		if operatorAccountID == "" && strings.TrimSpace(raw.TenantID) != "" {
+			operatorAccountID = defaultOperatorAccountID
+		}
 		if operatorAccountID == "" || operatorAccountID == legacyOperatorAccountID {
 			operatorAccountID = defaultOperatorAccountID
 		}
