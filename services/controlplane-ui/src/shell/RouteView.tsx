@@ -10,6 +10,7 @@ import { ApplicationWorkspacePage } from "../pages/ApplicationWorkspacePage";
 import { CodingChatPage } from "../pages/CodingChatPage";
 import { HomePage } from "../pages/HomePage";
 import { navigate } from "../lib/navigate";
+import { ProviderPage } from "../pages/ProviderPage";
 import type { Session } from "../types";
 
 function Redirect(props: { to: string }): React.JSX.Element | null {
@@ -27,6 +28,9 @@ export function RouteView(props: {
 }): React.JSX.Element {
   if (props.pathname === "/app" || props.pathname.startsWith("/app/")) {
     return <ApplicationWorkspacePage pathname={props.pathname} session={props.session} />;
+  }
+  if (props.pathname === "/provider" || props.pathname.startsWith("/provider/")) {
+    return <ProviderPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/account")) {
     return (

@@ -325,6 +325,10 @@ channel-integration
 {{- if and .Values.applicationServices.offeringSvc.enabled (has "commerce" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
+{{- define "appliance-control-plane.providerManagementEnabled" -}}
+{{- if and .Values.applicationServices.providerSvc.enabled (has "provider-management" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
+{{- end -}}
+
 {{- define "appliance-control-plane.identityName" -}}identity{{- end -}}
 {{- define "appliance-control-plane.applicationIdentityEnabled" -}}
 {{- if and .Values.applicationServices.identity.enabled (has "application-identity" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
@@ -370,6 +374,19 @@ app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" .
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{ include "appliance-control-plane.offeringSvcSelectorLabels" . }}
 app.kubernetes.io/component: application-service
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "appliance-control-plane.providerSvcName" -}}provider-svc{{- end -}}
+{{- define "appliance-control-plane.providerSvcSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "appliance-control-plane.providerSvcName" . }}
+app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
+{{- end -}}
+{{- define "appliance-control-plane.providerSvcLabels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+{{ include "appliance-control-plane.providerSvcSelectorLabels" . }}
+app.kubernetes.io/component: provider-service
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}

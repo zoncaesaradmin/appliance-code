@@ -13,6 +13,7 @@ import {
   isApplicationPath,
   isGeoEntryPath,
   isGeoPath,
+  isProviderPath,
   loginDestination,
   workspaceForPath
 } from "../lib/workspace";
@@ -48,7 +49,7 @@ export function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    document.title = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname)
+    document.title = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname) || isProviderPath(location.pathname)
       ? "Zonited"
       : "Zon Appliance";
   }, [location.pathname, shellState.profile]);
@@ -143,11 +144,12 @@ export function App(): React.JSX.Element {
     const pathname = location.pathname;
     const applicationPath = isApplicationPath(pathname) || isApplicationEntryPath(pathname, shellState.profile);
     const geoPath = isGeoPath(pathname) || isGeoEntryPath(pathname, shellState.profile);
+    const providerPath = isProviderPath(pathname);
     const discoveryPath = pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
     if (shellState.booting) {
       return;
     }
-    if (!applicationPath && applicationAuthenticated) {
+    if (!applicationPath && !providerPath && applicationAuthenticated) {
       // Keep the operator and application identities separate when a user
       // moves between the two URL spaces in the same browser session.
       setApplicationAuthenticated(false);
@@ -163,10 +165,14 @@ export function App(): React.JSX.Element {
       navigate(defaultLoginPath(shellState.profile), true);
       return;
     }
-    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login") {
+    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login") {
       const next = loginDestination(pathname, location.search, shellState.profile);
       if (isApplicationPath(pathname)) {
         navigate(`/app/login?next=${encodeURIComponent(next)}`, true);
+        return;
+      }
+      if (providerPath) {
+        navigate(next === "/provider" ? "/provider/login" : `/provider/login?next=${encodeURIComponent(pathname)}`, true);
         return;
       }
       navigate(next === "/home" ? "/console/login" : `/console/login?next=${encodeURIComponent(pathname)}`, true);
@@ -174,7 +180,7 @@ export function App(): React.JSX.Element {
     }
     if (
       shellState.session &&
-      (pathname === "/" || pathname === "/login" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/setup")
+      (pathname === "/" || pathname === "/login" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/setup")
     ) {
       navigate(loginDestination(pathname, location.search, shellState.profile), true);
       return;

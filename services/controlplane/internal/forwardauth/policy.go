@@ -74,6 +74,12 @@ func RequiredPermission(host, method, rawURI string) Decision {
 			}
 		}
 		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
+	case strings.HasPrefix(path, "/api/provider/v1/"):
+		// The provider service performs provider-membership authorization from
+		// the trusted identity headers. ForwardAuth still requires an
+		// authenticated principal and the capability, but provider membership
+		// must not be represented as an appliance operator permission.
+		return Decision{Allowed: true, Capability: appliance.CapabilityProviderManagement}
 	default:
 		return Decision{Allowed: false, ReasonCode: "no_matching_policy"}
 	}

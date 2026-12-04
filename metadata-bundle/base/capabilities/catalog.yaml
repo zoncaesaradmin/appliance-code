@@ -40,6 +40,14 @@ capabilities:
       requiredEntitlement: zon.capabilities.commerce
     artifacts:
       required: [offering-svc-image]
+  provider-management:
+    displayName: Provider Management
+    requires: [base, application-auth]
+    conflicts: []
+    license:
+      requiredEntitlement: zon.capabilities.provider-management
+    artifacts:
+      required: [provider-svc-image]
   application-identity:
     displayName: Application Identity
     requires: [base, application-auth]

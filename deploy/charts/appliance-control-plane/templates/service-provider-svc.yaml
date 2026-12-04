@@ -1,0 +1,16 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "appliance-control-plane.providerSvcName" . }}
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.providerSvcLabels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.applicationServices.providerSvc.service.port }}
+      targetPort: http
+{{- end }}

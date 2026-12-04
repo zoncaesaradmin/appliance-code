@@ -1,0 +1,54 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "appliance-control-plane.providerSvcName" . }}
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.providerSvcLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "appliance-control-plane.providerSvcLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.applicationServices.providerSvc.podSecurityContext | nindent 8 }}
+      containers:
+        - name: provider-svc
+          image: {{ .Values.applicationServices.providerSvc.image.reference | quote }}
+          imagePullPolicy: {{ .Values.applicationServices.providerSvc.image.pullPolicy }}
+          env:
+            - name: PROVIDER_SVC_LISTEN_ADDR
+              value: :{{ .Values.applicationServices.providerSvc.service.port }}
+            - name: PROVIDER_SVC_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.applicationServices.providerSvc.database.connectionSecretName | quote }}
+                  key: {{ .Values.applicationServices.providerSvc.database.connectionSecretKey | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.applicationServices.providerSvc.service.port }}
+          securityContext:
+            {{- toYaml .Values.applicationServices.providerSvc.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.applicationServices.providerSvc.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+{{- end }}

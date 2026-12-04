@@ -1,6 +1,6 @@
 # Provider and Offering Architecture Plan
 
-- Status: Proposed plan; no runtime or schema changes are made by this document
+- Status: Implementation in progress; the first provider/offering boundary slice is implemented on `main`
 - Date: 2026-12-04
 - Scope: provider domain, offering domain, customer/operator boundaries, channel integration, UI surfaces, storage, deployment, migration, and delivery sequencing
 - Related decisions: `docs/adr/0013-application-domain-terminology.md`, `docs/ui-route-map.md`, `docs/whatsapp-native-onboarding-plan.md`, `docs/service-lifecycle-contract.md`
@@ -30,6 +30,18 @@ This plan intentionally does not introduce an operator configuration database.
 Operator tenants, operator accounts, roles, and related control-plane state
 remain in the existing control-plane identity storage. Provider and offering
 state are business-domain state and have their own ownership boundaries.
+
+## 1.1 Implemented first slice
+
+The first implementation slice now provides the deployable boundary needed for
+the remaining provider workflows: `provider-svc` owns provider organizations
+and provider memberships in its `provider_*` schema, the optional
+`provider-management` capability selects its signed image, and the installer,
+upgrade path, readiness checks, chart policies, and release packaging all carry
+that capability without changing the default profile. The shared UI exposes
+`provider.zonited.com/provider/login` and `/provider`; later slices can add
+provider profile, offering, coverage, and channel workflows without changing
+the boundary or API namespace.
 
 ## 2. Decisions already agreed
 

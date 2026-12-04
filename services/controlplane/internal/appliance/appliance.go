@@ -29,6 +29,7 @@ const (
 	CapabilityActions             Capability = "actions"
 	CapabilityChannelIntegrations Capability = "channel-integrations"
 	CapabilityCommerce            Capability = "commerce"
+	CapabilityProviderManagement  Capability = "provider-management"
 	CapabilityApplicationAuth     Capability = "application-auth"
 	CapabilityLANDiscovery        Capability = "lan-discovery"
 	CapabilityHost                Capability = "host"

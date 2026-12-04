@@ -52,7 +52,7 @@ func (h *ForwardAuthHandlers) Check(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Not found", "")
 		return
 	}
-	if !authz.HasPermission(principal.Permissions, decision.Permission) {
+	if decision.Permission != "" && !authz.HasPermission(principal.Permissions, decision.Permission) {
 		h.recordPrincipal(r, principal, storage.AuditOutcomeFailure, "insufficient_permission", host, method, uri, decision.Permission)
 		WriteProblem(w, r, http.StatusForbidden, "forbidden", "Insufficient permissions", "")
 		return

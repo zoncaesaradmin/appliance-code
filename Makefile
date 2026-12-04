@@ -31,9 +31,10 @@ INFERENCE_GOARCH := $(if $(strip $(TARGET_ARCH)),$(TARGET_ARCH),$(_host_arch_det
 
 CHANNEL_INTEGRATION_DIR := services/channel-integration
 OFFERING_SVC_DIR := services/offering-svc
+PROVIDER_SVC_DIR := services/provider-svc
 APPLICATION_IDENTITY_DIR := services/application-identity
 AUTH_SERVICE_DIR := services/auth-service
-GO_MODULE_DIRS := $(BACKEND_DIR) $(UI_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
+GO_MODULE_DIRS := $(BACKEND_DIR) $(UI_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
 # Product/release version for packaged images and /version. Prefer an explicit
 # CODE_VERSION/PRODUCT_VERSION/IMAGE_TAG from the release flow; otherwise use a
 # reachable git tag, not a bare commit SHA from `git describe --always`.
@@ -156,7 +157,7 @@ DEV_FORWARD_ENV_VARS := DEV_REGISTRY_USER DEV_REGISTRY_TOKEN DEV_IMAGE_TAG DEV_I
 DEV_FORWARD_ENV_FLAGS := $(foreach var,$(DEV_FORWARD_ENV_VARS),-e $(var))
 SUDOERS_FILE := /etc/sudoers.d/appliance-podman-nopasswd
 
-.PHONY: build test test-curl lint coverage verify run stop dev-k3s clean dev-shell dev-registry-login dev-registry-auth-check dev-sudo-setup package-control-plane-image-archive package-ui-image-archive package-host-agent-image-archive package-channel-integration-image-archive package-offering-svc-image-archive package-application-identity-image-archive package-auth-service-image-archive package-artifact-server-image-archive package-dns-server-image-archive package-inference-runtime-image-archive package-inference-manager-image-archive package-open-webui-image-archive package-open-webui-gateway-image-archive package-blob-storage-image-archive package-message-broker-image-archive package-postgresql-image-archive package-postgis-image-archive package-host-packages package-metadata-bundle package-release-input-tar
+.PHONY: build test test-curl lint coverage verify run stop dev-k3s clean dev-shell dev-registry-login dev-registry-auth-check dev-sudo-setup package-control-plane-image-archive package-ui-image-archive package-host-agent-image-archive package-channel-integration-image-archive package-offering-svc-image-archive package-provider-svc-image-archive package-application-identity-image-archive package-auth-service-image-archive package-artifact-server-image-archive package-dns-server-image-archive package-inference-runtime-image-archive package-inference-manager-image-archive package-open-webui-image-archive package-open-webui-gateway-image-archive package-blob-storage-image-archive package-message-broker-image-archive package-postgresql-image-archive package-postgis-image-archive package-host-packages package-metadata-bundle package-release-input-tar
 
 ## build: compile the local server binary (services/controlplane/bin/appliance-server)
 build:
@@ -371,6 +372,18 @@ package-offering-svc-image-archive:
 		reference_out_file="$${REFERENCE_OUT_FILE:-$${out_file%.tar}.reference}"; \
 		mkdir -p "$$(dirname "$$out_file")" "$$(dirname "$$reference_out_file")"; \
 		bash ./scripts/package/export-offering-svc-image-archive.sh \
+			--out-file "$$out_file" \
+			--reference-out-file "$$reference_out_file" \
+			--image-tag "$$image_tag"
+
+## package-provider-svc-image-archive: build and export the provider-domain
+## service as a signed-bundle OCI archive.
+package-provider-svc-image-archive:
+	@image_tag="$${IMAGE_TAG:-$${CODE_VERSION:-$${PRODUCT_VERSION:-$(CONTROL_PLANE_CODE_VERSION)}}}"; \
+		out_file="$${OUT_FILE:-$(CURDIR)/.run/provider-svc-$$image_tag.tar}"; \
+		reference_out_file="$${REFERENCE_OUT_FILE:-$${out_file%.tar}.reference}"; \
+		mkdir -p "$$(dirname "$$out_file")" "$$(dirname "$$reference_out_file")"; \
+		bash ./scripts/package/export-provider-svc-image-archive.sh \
 			--out-file "$$out_file" \
 			--reference-out-file "$$reference_out_file" \
 			--image-tag "$$image_tag"
@@ -631,6 +644,13 @@ package-release-input-tar:
 		--k3s-version "$${K3S_VERSION}"; \
 	set -- "$$@" --extra-oci-image "$$channel_integration_image" --extra-oci-image-reference "$$channel_integration_image_ref"; \
 	set -- "$$@" --extra-oci-image "$$offering_svc_image" --extra-oci-image-reference "$$offering_svc_image_ref"; \
+	if [ "$${PROVIDER_SVC_ENABLED:-0}" = "1" ]; then \
+		provider_svc_image="$(CURDIR)/.run/provider-svc-image.tar"; \
+		provider_svc_reference_file="$(CURDIR)/.run/provider-svc-image.reference"; \
+		$(MAKE) --no-print-directory package-provider-svc-image-archive OUT_FILE="$$provider_svc_image" REFERENCE_OUT_FILE="$$provider_svc_reference_file"; \
+		provider_svc_image_ref="$$(tr -d '\r\n' < "$$provider_svc_reference_file")"; \
+		set -- "$$@" --extra-oci-image "$$provider_svc_image" --extra-oci-image-reference "$$provider_svc_image_ref"; \
+	fi; \
 	set -- "$$@" --extra-oci-image "$$application_identity_image" --extra-oci-image-reference "$$application_identity_image_ref"; \
 	set -- "$$@" --extra-oci-image "$$auth_service_image" --extra-oci-image-reference "$$auth_service_image_ref"; \
 	if [ -n "$${LATEST_OUT_FILE:-}" ]; then set -- "$$@" --latest-out-file "$${LATEST_OUT_FILE}"; fi; \

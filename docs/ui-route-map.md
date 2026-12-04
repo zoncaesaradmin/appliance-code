@@ -14,6 +14,8 @@ image; product APIs remain owned and authorized by the control plane.
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, tenant-scoped saved zones, residential/commercial type assignment, and GeoJSON export |
 | `/admin/tenants` | Tenant administration | Existing platform-administrator bearer session | `/api/v1/tenants` | Creates and reviews tenant records; the seeded `default-tenant` is marked in the list |
 | `/admin/members` | Tenant-member administration | Existing platform-administrator bearer session | `/api/v1/tenants`, `/api/v1/tenants/{tenantID}/members` | Selects a tenant, creates its username/password member accounts, and lists members for that tenant |
+| `/provider/login` | Provider workspace React entry | Existing authenticated appliance principal at the first provider slice | `POST /api/v1/auth/login` followed by `/api/provider/v1/providers` | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
+| `/provider` | Provider workspace | Provider-management capability and authenticated principal | `/api/provider/v1/providers`, `/api/provider/v1/providers/{providerID}/members` | Creates provider organizations for an operator and manages explicit provider memberships |
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at

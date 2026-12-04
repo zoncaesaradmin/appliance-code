@@ -7,6 +7,10 @@ profiles:
     displayName: application-core
     description: "Application as appliance base profile, including Geo zone editing."
     capabilities: [base, commerce, channel-integrations, application-identity, application-auth, geo-spatial-store, geo-data-api, geo-basemap, geo-zone-editor]
+  provider-core:
+    displayName: provider-core
+    description: "Provider workspace profile for independent provider onboarding and provider-scoped users."
+    capabilities: [base, actions, lan-discovery, files, application-auth, provider-management]
   storage-landns:
     displayName: storage-landns
     description: "File storage, artifact registry, and LAN DNS."

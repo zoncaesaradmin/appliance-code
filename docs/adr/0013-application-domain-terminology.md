@@ -36,10 +36,10 @@ may be a member in one zonity and a representative of a provider in the same
 or another zonity, tenant, or operator context. Every provider relationship
 is explicit and scoped.
 
-The provider-facing presentation/channel label is **Partner**. The future
-provider surface may use `partner.zonited.com`, `/partner/login`, and channel
-IDs such as `partner-web` and `partner-whatsapp-main`. These are presentation
-names only; the backend domain and audience remain `provider`.
+The provider-facing presentation/channel label is **Provider**. The provider
+surface uses `provider.zonited.com`, `/provider/login`, and provider-audience
+channel IDs such as `provider-web` and `provider-whatsapp-main`. The backend
+domain and audience are also `provider`.
 
 GeoData creates the shared `geo_zone_id`. Within the platform, `zone` always
 means this small GeoData microzone. The current implementation's
@@ -95,10 +95,10 @@ tenant creation and tenant-member provisioning to platform administrators at
 points; this does not add a second identity database or change the stored
 binding and request-propagation contract.
 
-Provider Management will be a separate application service, like Ordering.
-It may use Identity for authentication and principal context, but it will own
-provider organizations, representatives, approvals, offerings, and
-enrollments. This ADR does not add that service or any provider workflow.
+Provider Management is a separate application service named `provider-svc`.
+The first slice owns provider organizations and provider memberships, with the
+remaining provider profile, offering, coverage, and channel workflows added
+behind the same provider boundary.
 
 ## Consequences
 
@@ -117,5 +117,5 @@ enrollments. This ADR does not add that service or any provider workflow.
   form assigns the tenant context and defaults the type to `residential`;
   staff must explicitly choose `commercial` when appropriate. Customer
   location or discovery cannot make that decision.
-- Customer and future Partner channels share application contracts; a channel
+- Customer and future Provider channels share application contracts; a channel
   ID selects policy but never grants provider authority by itself.

@@ -1,10 +1,10 @@
 import type { Session } from "../types";
 
-export type Workspace = "app" | "console" | "geo";
+export type Workspace = "app" | "console" | "geo" | "provider";
 
 type LandingPolicy = {
-  loginPath: "/app/login" | "/console/login" | "/geo/login";
-  authenticatedPath: "/app" | "/home" | "/geo";
+  loginPath: "/app/login" | "/console/login" | "/geo/login" | "/provider/login";
+  authenticatedPath: "/app" | "/home" | "/geo" | "/provider";
 };
 
 const defaultLandingPolicy: LandingPolicy = {
@@ -22,7 +22,7 @@ const profileLandingPolicies: Record<string, LandingPolicy> = {
   }
 };
 
-const INTERNAL_PATH = /^(?:\/(?:app|console|geo|home|manage|analyze|admin|account)(?:\/|$)|\/$)/;
+const INTERNAL_PATH = /^(?:\/(?:app|console|geo|provider|home|manage|analyze|admin|account)(?:\/|$)|\/$)/;
 
 export function isApplicationPath(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
@@ -30,6 +30,10 @@ export function isApplicationPath(pathname: string): boolean {
 
 export function isGeoPath(pathname: string): boolean {
   return pathname === "/geo" || pathname.startsWith("/geo/");
+}
+
+export function isProviderPath(pathname: string): boolean {
+  return pathname === "/provider" || pathname.startsWith("/provider/");
 }
 
 export function landingPolicyForProfile(profile: string | null | undefined): LandingPolicy {
@@ -68,6 +72,9 @@ export function workspaceForPath(pathname: string, profile?: string | null): Wor
   }
   if (isGeoPath(pathname) || isGeoEntryPath(pathname, profile)) {
     return "geo";
+  }
+  if (isProviderPath(pathname)) {
+    return "provider";
   }
   return "console";
 }
@@ -110,6 +117,7 @@ export function safeNextPath(raw: string | null | undefined, fallback = "/home")
     value === "/console/login" ||
     value === "/app/login" ||
     value === "/geo/login" ||
+    value === "/provider/login" ||
     value === "/setup"
   ) {
     return fallback;
@@ -136,6 +144,9 @@ export function loginDestination(pathname: string, search: string, profile?: str
   }
   if (isGeoPath(pathname)) {
     return pathname === "/geo/login" ? "/geo" : pathname;
+  }
+  if (isProviderPath(pathname)) {
+    return pathname === "/provider/login" ? "/provider" : pathname;
   }
   return pathname === "/" ? defaultAuthenticatedPath(profile) : "/home";
 }

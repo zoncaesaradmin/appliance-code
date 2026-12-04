@@ -23,6 +23,7 @@ export type Mode = {
 export type NavigationContext = {
   session: Pick<Session, "permissions" | "username">;
   capabilities?: string[];
+  workspace?: "provider";
 };
 
 const ADMIN_USERNAMES = new Set(["admin", "administrator"]);
@@ -51,6 +52,15 @@ export function isSystemAdministrator(session: NavigationContext["session"]): bo
 }
 
 export const MODES: Mode[] = [
+  {
+    id: "provider",
+    label: "Provider",
+    shortLabel: "PV",
+    icon: "manage",
+    defaultPath: "/provider",
+    features: [],
+    visibleWhen: (context) => context.workspace === "provider"
+  },
   {
     id: "home",
     label: "Home",
@@ -159,7 +169,7 @@ export const MODES: Mode[] = [
         icon: "dns"
       }
     ],
-    visibleWhen: (context) => isSystemAdministrator(context.session)
+    visibleWhen: (context) => context.workspace !== "provider" && isSystemAdministrator(context.session)
   }
 ];
 

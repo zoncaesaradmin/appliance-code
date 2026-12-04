@@ -1,0 +1,28 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") .Values.ingress.enabled .Values.ui.enabled .Values.applicationServices.providerSvc.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-provider-ui
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+  labels:
+    {{- include "appliance-control-plane.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
+  routes:
+    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/provider`)
+      kind: Rule
+      services:
+        - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          port: {{ .Values.ui.service.port }}
+    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/api/v1`)
+      kind: Rule
+      middlewares:
+        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.fullname" . }}
+          port: {{ .Values.service.publicPort }}
+  tls:
+    secretName: {{ .Values.ingress.tlsSecretName }}
+{{- end }}

@@ -15,6 +15,7 @@ import {
   visibleModes,
   type Mode
 } from "../navigation";
+import { isProviderPath } from "../lib/workspace";
 import type { Session } from "../types";
 import { AboutApplianceDialog } from "./AboutApplianceDialog";
 import { RouteView } from "./RouteView";
@@ -29,7 +30,8 @@ export function Shell(props: {
 }): React.JSX.Element {
   const navigationModes = visibleModes({
     session: props.session,
-    capabilities: props.capabilities
+    capabilities: props.capabilities,
+    workspace: isProviderPath(props.pathname) ? "provider" : undefined
   });
   const mode = currentMode(props.pathname, navigationModes);
   const [userMenuOpen, setUserMenuOpen] = useState(false);

@@ -7,6 +7,10 @@ packages:
     displayName: App Stack
     description: Channel integrations and application-facing services such as offerings.
     capabilities: [channel-integrations, commerce, application-identity]
+  provider-stack:
+    displayName: Provider Stack
+    description: Provider-domain management and provider user workflows.
+    capabilities: [provider-management]
   geo-stack:
     displayName: Geo Stack
     description: Geo data API, offline basemap, and zone editor. Zone rows live in the foundation PostGIS server's geodata database.

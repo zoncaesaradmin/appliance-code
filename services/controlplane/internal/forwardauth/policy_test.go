@@ -61,3 +61,16 @@ func TestRequiredPermissionFailsClosedForUnknownRoute(t *testing.T) {
 		t.Error("ReasonCode should be set for a denied decision")
 	}
 }
+
+func TestRequiredPermissionProviderServiceDelegatesProviderAuthorization(t *testing.T) {
+	decision := RequiredPermission("provider.zonited.com", http.MethodPost, "/api/provider/v1/providers")
+	if !decision.Allowed {
+		t.Fatal("provider route should be authenticated at the ingress boundary")
+	}
+	if decision.Capability != appliance.CapabilityProviderManagement {
+		t.Errorf("capability = %q, want %q", decision.Capability, appliance.CapabilityProviderManagement)
+	}
+	if decision.Permission != "" {
+		t.Fatalf("permission = %q, want empty provider-service authorization", decision.Permission)
+	}
+}

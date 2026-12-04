@@ -112,6 +112,34 @@ export class ApiError extends Error {
   }
 }
 
+export type ProviderSummary = {
+  id: string;
+  name: string;
+  description: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProviderMembership = {
+  provider_id: string;
+  user_id: string;
+  role: string;
+  active: boolean;
+  created_at: string;
+};
+
+export type CreateProviderRequest = {
+  name: string;
+  description?: string;
+  admin_user_id?: string;
+};
+
+export type AddProviderMemberRequest = {
+  user_id: string;
+  role: "admin" | "operator";
+};
+
 export interface ControlPlaneClient {
   getSetupStatus(): Promise<SetupStatus>;
   getCapabilities(): Promise<CapabilitiesResponse>;
@@ -121,6 +149,10 @@ export interface ControlPlaneClient {
   updateTenant(id: string, request: { displayName?: string; state?: "active" | "disabled" }): Promise<Tenant>;
   listTenantMembers(tenantID: string): Promise<OperatorAccount[]>;
   createTenantMember(tenantID: string, request: CreateTenantMemberRequest): Promise<OperatorAccount>;
+  listProviders(): Promise<ProviderSummary[]>;
+  createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
+  listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
+  addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership>;
   login(username: string, password: string, domain?: string): Promise<LoginResponse>;
   loginAsGuest(name: string): Promise<LoginResponse>;
   refresh(): Promise<LoginResponse>;
@@ -251,6 +283,24 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 
   async createTenantMember(tenantID: string, request: CreateTenantMemberRequest): Promise<OperatorAccount> {
     return this.request<OperatorAccount>(`/api/v1/tenants/${encodeURIComponent(tenantID)}/members`, { method: "POST", body: request });
+  }
+
+  async listProviders(): Promise<ProviderSummary[]> {
+    const response = await this.request<{ providers: ProviderSummary[] }>("/api/provider/v1/providers");
+    return response.providers || [];
+  }
+
+  async createProvider(request: CreateProviderRequest): Promise<ProviderSummary> {
+    return this.request<ProviderSummary>("/api/provider/v1/providers", { method: "POST", body: request });
+  }
+
+  async listProviderMembers(providerID: string): Promise<ProviderMembership[]> {
+    const response = await this.request<{ members: ProviderMembership[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/members`);
+    return response.members || [];
+  }
+
+  async addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership> {
+    return this.request<ProviderMembership>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/members`, { method: "POST", body: request });
   }
 
   async login(username: string, password: string, domain?: string): Promise<LoginResponse> {
