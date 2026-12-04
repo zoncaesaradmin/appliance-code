@@ -49,7 +49,7 @@ func actionSet(actions ...string) map[string]bool {
 // (satisfied by *roles.Service), kept narrow so this package doesn't need
 // the whole roles.Service surface.
 type RoleLister interface {
-	ListOperatorRoles(ctx context.Context, operatorID string) ([]storage.Role, error)
+	ListOperatorRoles(ctx context.Context, operatorUserID string) ([]storage.Role, error)
 }
 
 // Authorizer combines a principal's built-in-role defaults with explicit
@@ -73,13 +73,13 @@ type Decision struct {
 	Granted []string
 }
 
-// grantsFor gathers operatorID's complete grant set: each assigned built-in
+// grantsFor gathers operatorUserID's complete grant set: each assigned built-in
 // role's implicit defaults (expanded with username for personal prefixes)
 // plus every explicit grant stored against the user or any of their roles.
-func (a *Authorizer) grantsFor(ctx context.Context, operatorID, username string) ([]grant, error) {
-	userRoles, err := a.roles.ListOperatorRoles(ctx, operatorID)
+func (a *Authorizer) grantsFor(ctx context.Context, operatorUserID, username string) ([]grant, error) {
+	userRoles, err := a.roles.ListOperatorRoles(ctx, operatorUserID)
 	if err != nil {
-		return nil, fmt.Errorf("registryauth: listing roles for user %s: %w", operatorID, err)
+		return nil, fmt.Errorf("registryauth: listing roles for user %s: %w", operatorUserID, err)
 	}
 
 	roleIDs := make([]string, len(userRoles))
@@ -89,7 +89,7 @@ func (a *Authorizer) grantsFor(ctx context.Context, operatorID, username string)
 		allGrants = append(allGrants, implicitGrantsForRole(r.ID, username)...)
 	}
 
-	explicit, err := a.grants.ListForSubjects(ctx, operatorID, roleIDs)
+	explicit, err := a.grants.ListForSubjects(ctx, operatorUserID, roleIDs)
 	if err != nil {
 		return nil, fmt.Errorf("registryauth: listing explicit registry grants: %w", err)
 	}
@@ -99,15 +99,15 @@ func (a *Authorizer) grantsFor(ctx context.Context, operatorID, username string)
 	return allGrants, nil
 }
 
-// Authorize resolves the actions granted to operatorID (with the given
+// Authorize resolves the actions granted to operatorUserID (with the given
 // username, used to expand personal-prefix defaults) for each requested
 // scope. permissions is the principal's already-scope-intersected effective
 // permission set; a base artifacts.read/artifacts.write permission is
 // required before any prefix grant is even considered for that action, per
 // the plan's "intersects role permission, prefix grant, ... and optional
 // API-token scope" requirement.
-func (a *Authorizer) Authorize(ctx context.Context, operatorID, username string, permissions map[string]bool, requests []ScopeRequest) ([]Decision, error) {
-	allGrants, err := a.grantsFor(ctx, operatorID, username)
+func (a *Authorizer) Authorize(ctx context.Context, operatorUserID, username string, permissions map[string]bool, requests []ScopeRequest) ([]Decision, error) {
+	allGrants, err := a.grantsFor(ctx, operatorUserID, username)
 	if err != nil {
 		return nil, err
 	}
@@ -128,28 +128,28 @@ func (a *Authorizer) Authorize(ctx context.Context, operatorID, username string,
 	return decisions, nil
 }
 
-// CanPull reports whether operatorID may pull repoName, combining the base
+// CanPull reports whether operatorUserID may pull repoName, combining the base
 // artifacts.read permission with prefix-grant matching the same way
 // Authorize does for a single repository and action.
-func (a *Authorizer) CanPull(ctx context.Context, operatorID, username string, permissions map[string]bool, repoName string) (bool, error) {
+func (a *Authorizer) CanPull(ctx context.Context, operatorUserID, username string, permissions map[string]bool, repoName string) (bool, error) {
 	if !hasBasePermission(permissions, "pull") {
 		return false, nil
 	}
-	allGrants, err := a.grantsFor(ctx, operatorID, username)
+	allGrants, err := a.grantsFor(ctx, operatorUserID, username)
 	if err != nil {
 		return false, err
 	}
 	return matchesAnyGrant(allGrants, repoName, "pull"), nil
 }
 
-// FilterPullable narrows repoNames to those operatorID may pull. Names that
+// FilterPullable narrows repoNames to those operatorUserID may pull. Names that
 // fail repository-name normalization are skipped rather than erroring, since
 // callers pass catalog entries the artifact server itself already considers valid.
-func (a *Authorizer) FilterPullable(ctx context.Context, operatorID, username string, permissions map[string]bool, repoNames []string) ([]string, error) {
+func (a *Authorizer) FilterPullable(ctx context.Context, operatorUserID, username string, permissions map[string]bool, repoNames []string) ([]string, error) {
 	if !hasBasePermission(permissions, "pull") {
 		return nil, nil
 	}
-	allGrants, err := a.grantsFor(ctx, operatorID, username)
+	allGrants, err := a.grantsFor(ctx, operatorUserID, username)
 	if err != nil {
 		return nil, err
 	}

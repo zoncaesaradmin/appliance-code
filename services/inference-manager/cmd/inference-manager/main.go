@@ -1079,7 +1079,7 @@ func (m *manager) proxyOpenAI(w http.ResponseWriter, r *http.Request) {
 	// This intentionally records identity only after the control-plane proxy
 	// has authenticated and injected it. It is an audit/usage foundation, not
 	// billing: token accounting can consume these correlated events later.
-	log.Printf("inference request user_id=%q request_id=%q model_id=%q instance_id=%q method=%q path=%q", r.Header.Get("X-Appliance-User-Id"), r.Header.Get("X-Appliance-Request-Id"), modelID, instanceID, r.Method, r.URL.Path)
+	log.Printf("inference request user_id=%q request_id=%q model_id=%q instance_id=%q method=%q path=%q", r.Header.Get("X-Appliance-Operator-User-ID"), r.Header.Get("X-Appliance-Request-Id"), modelID, instanceID, r.Method, r.URL.Path)
 
 	// A non-local instance is reached through its manager OpenAI endpoint, not
 	// directly through a runtime pod. That preserves the remote node's engine

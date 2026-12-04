@@ -19,19 +19,19 @@ type TokenHandlers struct {
 }
 
 type tokenResponse struct {
-	ID         string     `json:"id"`
-	OperatorID string     `json:"operatorId"`
-	Name       string     `json:"name"`
-	Scopes     []string   `json:"scopes,omitempty"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	ExpiresAt  time.Time  `json:"expiresAt"`
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
-	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	ID             string     `json:"id"`
+	OperatorUserID string     `json:"operatorUserId"`
+	Name           string     `json:"name"`
+	Scopes         []string   `json:"scopes,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	ExpiresAt      time.Time  `json:"expiresAt"`
+	LastUsedAt     *time.Time `json:"lastUsedAt,omitempty"`
+	RevokedAt      *time.Time `json:"revokedAt,omitempty"`
 }
 
 func toTokenResponse(t storage.APIToken) tokenResponse {
 	return tokenResponse{
-		ID: t.ID, OperatorID: t.OperatorID, Name: t.Name, Scopes: t.Scopes,
+		ID: t.ID, OperatorUserID: t.OperatorUserID, Name: t.Name, Scopes: t.Scopes,
 		CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, LastUsedAt: t.LastUsedAt, RevokedAt: t.RevokedAt,
 	}
 }
@@ -47,7 +47,7 @@ type createTokenResponse struct {
 	tokenResponse
 }
 
-func (h *TokenHandlers) createFor(w http.ResponseWriter, r *http.Request, ownerOperatorID string) {
+func (h *TokenHandlers) createFor(w http.ResponseWriter, r *http.Request, ownerOperatorUserID string) {
 	var req createTokenRequest
 	if err := decodeJSON(w, r, &req); err != nil || req.Name == "" {
 		WriteValidationProblem(w, r, "name is required", nil)
@@ -60,7 +60,7 @@ func (h *TokenHandlers) createFor(w http.ResponseWriter, r *http.Request, ownerO
 	}
 
 	principal, _ := PrincipalFromContext(r.Context())
-	raw, tok, err := h.Tokens.Create(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), ownerOperatorID, req.Name, ttl, req.Scopes)
+	raw, tok, err := h.Tokens.Create(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), ownerOperatorUserID, req.Name, ttl, req.Scopes)
 	if errors.Is(err, tokens.ErrInvalidLifetime) {
 		WriteValidationProblem(w, r, err.Error(), nil)
 		return
@@ -76,27 +76,27 @@ func (h *TokenHandlers) createFor(w http.ResponseWriter, r *http.Request, ownerO
 // themself.
 func (h *TokenHandlers) CreateSelf(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	h.createFor(w, r, principal.OperatorID)
+	h.createFor(w, r, principal.OperatorUserID)
 }
 
-// CreateForOperator handles POST /api/v1/operators/{operatorId}/tokens: an
+// CreateForOperator handles POST /api/v1/operators/{operatorUserId}/tokens: an
 // administrator creates a token owned by another operator.
 func (h *TokenHandlers) CreateForOperator(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.Operators.Get(r.Context(), r.PathValue("operatorId")); err != nil {
+	if _, err := h.Operators.Get(r.Context(), r.PathValue("operatorUserId")); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}
-	h.createFor(w, r, r.PathValue("operatorId"))
+	h.createFor(w, r, r.PathValue("operatorUserId"))
 }
 
 // ListSelf handles GET /api/v1/tokens: the caller's own tokens.
 func (h *TokenHandlers) ListSelf(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	h.listFor(w, r, principal.OperatorID)
+	h.listFor(w, r, principal.OperatorUserID)
 }
 
-func (h *TokenHandlers) listFor(w http.ResponseWriter, r *http.Request, operatorID string) {
-	list, err := h.Tokens.ListByOperator(r.Context(), operatorID)
+func (h *TokenHandlers) listFor(w http.ResponseWriter, r *http.Request, operatorUserID string) {
+	list, err := h.Tokens.ListByOperator(r.Context(), operatorUserID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -125,11 +125,11 @@ func (h *TokenHandlers) RevokeSelf(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
-	if _, err := h.Operators.Get(r.Context(), tok.OperatorID); err != nil {
+	if _, err := h.Operators.Get(r.Context(), tok.OperatorUserID); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}
-	if tok.OperatorID != principal.OperatorID && !authz.HasPermission(principal.Permissions, roles.PermTokensRevokeAny) {
+	if tok.OperatorUserID != principal.OperatorUserID && !authz.HasPermission(principal.Permissions, roles.PermTokensRevokeAny) {
 		WriteProblem(w, r, http.StatusForbidden, "forbidden", "Insufficient permissions", "")
 		return
 	}
@@ -145,19 +145,19 @@ func (h *TokenHandlers) RevokeSelf(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// RevokeForOperator handles DELETE /api/v1/operators/{operatorId}/tokens/{tokenId},
+// RevokeForOperator handles DELETE /api/v1/operators/{operatorUserId}/tokens/{tokenId},
 // requiring tokens.revoke.any at the route level and additionally
 // confirming the token belongs to the named operator.
 func (h *TokenHandlers) RevokeForOperator(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	operatorID, tokenID := r.PathValue("operatorId"), r.PathValue("tokenId")
-	if _, err := h.Operators.Get(r.Context(), operatorID); err != nil {
+	operatorUserID, tokenID := r.PathValue("operatorUserId"), r.PathValue("tokenId")
+	if _, err := h.Operators.Get(r.Context(), operatorUserID); err != nil {
 		writeTokenTargetError(w, r, err)
 		return
 	}
 
 	tok, err := h.Tokens.Get(r.Context(), tokenID)
-	if errors.Is(err, storage.ErrNotFound) || (err == nil && tok.OperatorID != operatorID) {
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && tok.OperatorUserID != operatorUserID) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Token not found", "")
 		return
 	}

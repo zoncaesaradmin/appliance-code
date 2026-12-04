@@ -140,10 +140,10 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, id string) erro
 	})
 }
 
-// SetOperatorRoles replaces operatorID's complete role assignment set, refusing any
+// SetOperatorRoles replaces operatorUserID's complete role assignment set, refusing any
 // change that would leave the appliance without an enabled effective
 // administrator.
-func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, operatorID string, roleIDs []string) error {
+func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, operatorUserID string, roleIDs []string) error {
 	hadAdmin := false
 	willHaveAdmin := false
 	for _, id := range roleIDs {
@@ -151,7 +151,7 @@ func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, opera
 			willHaveAdmin = true
 		}
 	}
-	current, err := s.roles.ListOperatorRoles(ctx, operatorID)
+	current, err := s.roles.ListOperatorRoles(ctx, operatorUserID)
 	if err != nil {
 		return err
 	}
@@ -172,16 +172,16 @@ func (s *Service) SetOperatorRoles(ctx context.Context, actor audit.Actor, opera
 	}
 
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if err := s.roles.SetOperatorRoles(ctx, operatorID, roleIDs); err != nil {
+		if err := s.roles.SetOperatorRoles(ctx, operatorUserID, roleIDs); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, actor, audit.Event{
-			Action: "operators.roles.update", TargetType: "operator", TargetID: operatorID, Outcome: storage.AuditOutcomeSuccess,
+			Action: "operators.roles.update", TargetType: "operator", TargetID: operatorUserID, Outcome: storage.AuditOutcomeSuccess,
 			Details: map[string]any{"roleIds": roleIDs},
 		})
 	})
 }
 
-func (s *Service) ListOperatorRoles(ctx context.Context, operatorID string) ([]storage.Role, error) {
-	return s.roles.ListOperatorRoles(ctx, operatorID)
+func (s *Service) ListOperatorRoles(ctx context.Context, operatorUserID string) ([]storage.Role, error) {
+	return s.roles.ListOperatorRoles(ctx, operatorUserID)
 }

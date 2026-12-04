@@ -147,7 +147,7 @@ func (s *Service) runExport(id string) {
 		for _, event := range batch {
 			row := map[string]any{
 				"id": event.ID, "sequence": event.Sequence, "occurredAt": event.OccurredAt.UTC().Format(time.RFC3339Nano),
-				"actorOperatorId": event.ActorOperatorID, "actorType": string(event.ActorType), "authMethod": event.AuthMethod,
+				"actorOperatorUserId": event.ActorOperatorUserID, "actorType": string(event.ActorType), "authMethod": event.AuthMethod,
 				"credentialId": event.CredentialID, "action": event.Action, "targetType": event.TargetType,
 				"targetId": event.TargetID, "outcome": string(event.Outcome), "reasonCode": event.ReasonCode,
 				"requestId": event.RequestID, "sourceAddr": event.SourceAddr, "severity": string(event.Severity),

@@ -10,10 +10,10 @@ import (
 // trusted caller that owns the outreach audience; Identity still enforces it
 // at this boundary so an unconsented number cannot be sent downstream.
 type ChannelOutreachRequest struct {
-	OperatorScopeID string `json:"operator_scope_id"`
-	ChannelID       string `json:"channel_id"`
-	Phone           string `json:"phone"`
-	OptInConfirmed  bool   `json:"opt_in_confirmed"`
+	OperatorAccountID string `json:"operator_account_id"`
+	ChannelID         string `json:"channel_id"`
+	Phone             string `json:"phone"`
+	OptInConfirmed    bool   `json:"opt_in_confirmed"`
 }
 
 type ChannelOutreachResult struct {
@@ -23,7 +23,7 @@ type ChannelOutreachResult struct {
 }
 
 func (s *Service) PrepareChannelOnboarding(ctx context.Context, request ChannelOutreachRequest) (ChannelOutreachResult, error) {
-	request.OperatorScopeID = strings.TrimSpace(request.OperatorScopeID)
+	request.OperatorAccountID = strings.TrimSpace(request.OperatorAccountID)
 	request.ChannelID = strings.TrimSpace(request.ChannelID)
 	request.Phone = strings.TrimSpace(request.Phone)
 	if !request.OptInConfirmed {
@@ -32,8 +32,8 @@ func (s *Service) PrepareChannelOnboarding(ctx context.Context, request ChannelO
 	if !phonePattern.MatchString(request.Phone) {
 		return ChannelOutreachResult{}, ErrInvalidPhone
 	}
-	if request.OperatorScopeID == "" {
-		request.OperatorScopeID = DefaultOperatorScopeID
+	if request.OperatorAccountID == "" {
+		request.OperatorAccountID = DefaultOperatorAccountID
 	}
 	if request.ChannelID == "" {
 		return ChannelOutreachResult{}, ErrUnknownChannel
@@ -44,10 +44,10 @@ func (s *Service) PrepareChannelOnboarding(ctx context.Context, request ChannelO
 	// outreach and later replies resolve to one channel subject.
 	subjectID := strings.TrimPrefix(request.Phone, "+")
 	_, principal, err := s.ResolveChannelSession(ctx, ChannelSessionRequest{
-		OperatorScopeID: request.OperatorScopeID,
-		ChannelID:       request.ChannelID,
-		SubjectID:       subjectID,
-		Phone:           request.Phone,
+		OperatorAccountID: request.OperatorAccountID,
+		ChannelID:         request.ChannelID,
+		SubjectID:         subjectID,
+		Phone:             request.Phone,
 	})
 	if err != nil {
 		return ChannelOutreachResult{}, err
@@ -59,7 +59,7 @@ func (s *Service) PrepareChannelOnboarding(ctx context.Context, request ChannelO
 	if !ok {
 		return ChannelOutreachResult{}, ErrChannelInteractionUnavailable
 	}
-	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.OperatorScopeID)
+	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.OperatorAccountID)
 	if err != nil {
 		return ChannelOutreachResult{}, err
 	}

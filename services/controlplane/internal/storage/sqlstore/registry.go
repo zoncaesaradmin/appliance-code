@@ -94,9 +94,9 @@ func (s *RegistryGrantStore) List(ctx context.Context) ([]storage.RegistryGrant,
 	return grants, rows.Err()
 }
 
-func (s *RegistryGrantStore) ListForSubjects(ctx context.Context, operatorID string, roleIDs []string) ([]storage.RegistryGrant, error) {
+func (s *RegistryGrantStore) ListForSubjects(ctx context.Context, operatorUserID string, roleIDs []string) ([]storage.RegistryGrant, error) {
 	query := `SELECT ` + selectRegistryGrantColumns + ` FROM registry_grants WHERE (subject_type = 'operator' AND subject_id = ?)`
-	args := []any{operatorID}
+	args := []any{operatorUserID}
 	if len(roleIDs) > 0 {
 		placeholders := make([]string, len(roleIDs))
 		for i, id := range roleIDs {

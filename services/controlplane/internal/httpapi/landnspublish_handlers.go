@@ -43,7 +43,7 @@ func (h *LANDNSPublishHandlers) Publish(w http.ResponseWriter, r *http.Request) 
 	}
 	owner := strings.TrimSpace(req.Owner)
 	if owner == "" {
-		owner = principal.OperatorID
+		owner = principal.OperatorUserID
 	}
 	err := client.Publish(r.Context(), landnspublish.Request{
 		DNSApplianceURL: req.DNSApplianceURL,

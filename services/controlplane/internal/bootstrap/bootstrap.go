@@ -21,8 +21,8 @@ var ErrAlreadyInitialized = errors.New("bootstrap: appliance is already initiali
 
 // Result reports the created administrator's identity.
 type Result struct {
-	AdminOperatorID string
-	Username        string
+	AdminOperatorUserID string
+	Username            string
 }
 
 // Initialized reports whether a non-system user exists, meaning the appliance
@@ -66,7 +66,7 @@ func Init(ctx context.Context, db storage.DB, operatorStore storage.OperatorStor
 			return err
 		}
 
-		result = Result{AdminOperatorID: user.ID, Username: user.Username}
+		result = Result{AdminOperatorUserID: user.ID, Username: user.Username}
 		return nil
 	})
 	return result, err

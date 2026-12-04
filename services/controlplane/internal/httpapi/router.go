@@ -485,13 +485,13 @@ func publicRoutes() []publicRoute {
 			}
 			return w.protectAny(deps.TokensH.RevokeSelf, roles.PermTokensRevokeSelf, roles.PermTokensRevokeAny), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{operatorId}/tokens", build: func(deps Deps, w wrappers) (http.Handler, error) {
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/operators/{operatorUserId}/tokens", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.TokensH == nil {
 				return nil, fmt.Errorf("missing token handlers")
 			}
 			return w.protect(roles.PermTokensCreateAny, deps.TokensH.CreateForOperator), nil
 		}},
-		{capability: appliance.CapabilityBase, pattern: "DELETE /api/v1/operators/{operatorId}/tokens/{tokenId}", build: func(deps Deps, w wrappers) (http.Handler, error) {
+		{capability: appliance.CapabilityBase, pattern: "DELETE /api/v1/operators/{operatorUserId}/tokens/{tokenId}", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.TokensH == nil {
 				return nil, fmt.Errorf("missing token handlers")
 			}

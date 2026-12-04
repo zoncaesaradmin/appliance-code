@@ -475,9 +475,9 @@ func (r *runner) mcpPOST(ctx context.Context, bearer, sessionID string, payload 
 	return decoded, resp.Header.Get("Mcp-Session-Id"), nil
 }
 
-func containsOperator(operators []applianceclient.Operator, operatorID string) bool {
+func containsOperator(operators []applianceclient.Operator, operatorUserID string) bool {
 	for _, operator := range operators {
-		if operator.ID == operatorID {
+		if operator.ID == operatorUserID {
 			return true
 		}
 	}

@@ -709,11 +709,11 @@ paths:
           description: Record not found or dns capability disabled.
   /api/v1/operators:
     get:
-      summary: List operator users in the authenticated operator scope
+      summary: List operator users in the authenticated operator account
       operationId: listOperators
       responses:
         "200":
-          description: Operator users in the authenticated operator scope.
+          description: Operator users in the authenticated operator account.
           content:
             application/json:
               schema:
@@ -729,7 +729,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
     post:
-      summary: Create an operator user in the authenticated operator scope
+      summary: Create an operator user in the authenticated operator account
       operationId: createOperator
       requestBody:
         required: true
@@ -758,7 +758,7 @@ paths:
         schema:
           type: string
     get:
-      summary: Get an operator user in the authenticated operator scope
+      summary: Get an operator user in the authenticated operator account
       operationId: getOperator
       responses:
         "200":
@@ -802,7 +802,7 @@ paths:
       summary: Disable an operator
       operationId: disableOperator
       parameters:
-        - $ref: "#/components/parameters/OperatorID"
+        - $ref: "#/components/parameters/OperatorUserID"
       responses:
         "204":
           description: Operator disabled.
@@ -819,7 +819,7 @@ paths:
       summary: Enable an operator
       operationId: enableOperator
       parameters:
-        - $ref: "#/components/parameters/OperatorID"
+        - $ref: "#/components/parameters/OperatorUserID"
       responses:
         "204":
           description: Operator enabled.
@@ -834,7 +834,7 @@ paths:
       summary: Unlock an operator
       operationId: unlockOperator
       parameters:
-        - $ref: "#/components/parameters/OperatorID"
+        - $ref: "#/components/parameters/OperatorUserID"
       responses:
         "204":
           description: Operator unlocked.
@@ -849,7 +849,7 @@ paths:
       summary: Issue a password reset credential
       operationId: resetOperatorPassword
       parameters:
-        - $ref: "#/components/parameters/OperatorID"
+        - $ref: "#/components/parameters/OperatorUserID"
       responses:
         "200":
           description: Single-use reset credential.
@@ -868,7 +868,7 @@ paths:
       summary: Replace an operator's role assignments
       operationId: setOperatorRoles
       parameters:
-        - $ref: "#/components/parameters/OperatorID"
+        - $ref: "#/components/parameters/OperatorUserID"
       requestBody:
         required: true
         content:
@@ -931,9 +931,9 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-  /api/v1/operators/{operatorId}/tokens:
+  /api/v1/operators/{operatorUserId}/tokens:
     post:
-      summary: Create an API token for another operator user in the operator scope
+      summary: Create an API token for another operator user in the operator account
       operationId: createOperatorToken
       parameters:
         - $ref: "#/components/parameters/OperatorTokenID"
@@ -958,7 +958,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  /api/v1/operators/{operatorId}/tokens/{tokenId}:
+  /api/v1/operators/{operatorUserId}/tokens/{tokenId}:
     delete:
       summary: Revoke another operator's API token
       operationId: revokeOperatorToken
@@ -1502,7 +1502,7 @@ components:
       required: true
       schema:
         type: string
-    OperatorID:
+    OperatorUserID:
       in: path
       name: id
       required: true
@@ -1510,7 +1510,7 @@ components:
         type: string
     OperatorTokenID:
       in: path
-      name: operatorId
+      name: operatorUserId
       required: true
       schema:
         type: string
@@ -1994,9 +1994,9 @@ components:
           type: string
     Session:
       type: object
-      required: [operatorId, username, displayName, domain, authMethod, permissions]
+      required: [operatorUserId, username, displayName, domain, authMethod, permissions]
       properties:
-        operatorId:
+        operatorUserId:
           type: string
         username:
           type: string
@@ -2041,11 +2041,11 @@ components:
           format: date-time
     APIToken:
       type: object
-      required: [id, operatorId, name, createdAt, expiresAt]
+      required: [id, operatorUserId, name, createdAt, expiresAt]
       properties:
         id:
           type: string
-        operatorId:
+        operatorUserId:
           type: string
         name:
           type: string

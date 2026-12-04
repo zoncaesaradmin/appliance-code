@@ -29,15 +29,15 @@ var (
 const authSchemaSQL = `
 CREATE TABLE IF NOT EXISTS identity_users (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), phone text NOT NULL UNIQUE CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'), onboarding_state text NOT NULL DEFAULT 'identified' CHECK (onboarding_state IN ('identified', 'join_pending', 'onboarded', 'suspended')), created_at timestamptz NOT NULL);
 ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS onboarding_state text NOT NULL DEFAULT 'identified';
-CREATE TABLE IF NOT EXISTS identity_operator_scopes (id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'), display_name text NOT NULL, status text NOT NULL CHECK (status IN ('active', 'suspended')), created_at timestamptz NOT NULL);
-INSERT INTO identity_operator_scopes (id, display_name, status, created_at) VALUES ('default-operator-scope', 'Zonited Solutions', 'active', CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
-CREATE TABLE IF NOT EXISTS identity_channels (id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), audience text NOT NULL CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin')), auto_register boolean NOT NULL DEFAULT false, enabled boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS identity_operator_accounts (id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'), display_name text NOT NULL, status text NOT NULL CHECK (status IN ('active', 'suspended')), created_at timestamptz NOT NULL);
+INSERT INTO identity_operator_accounts (id, display_name, status, created_at) VALUES ('default-operator-account', 'Default operator account', 'active', CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS identity_channels (id text PRIMARY KEY CHECK (id ~ '^[a-z][a-z0-9.-]{1,62}$'), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), audience text NOT NULL CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin')), auto_register boolean NOT NULL DEFAULT false, enabled boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL);
 ALTER TABLE identity_channels DROP CONSTRAINT IF EXISTS identity_channels_audience_check;
 UPDATE identity_channels SET audience = 'provider' WHERE audience = 'vendor';
 ALTER TABLE identity_channels ADD CONSTRAINT identity_channels_audience_check CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin'));
-CREATE INDEX IF NOT EXISTS identity_channels_operator_scope_idx ON identity_channels (operator_scope_id);
-INSERT INTO identity_channels (id, operator_scope_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-web', 'default-operator-scope', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
-INSERT INTO identity_channels (id, operator_scope_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-whatsapp', 'default-operator-scope', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
+CREATE INDEX IF NOT EXISTS identity_channels_operator_account_idx ON identity_channels (operator_account_id);
+INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-web', 'default-operator-account', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
+INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-whatsapp', 'default-operator-account', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS identity_otp_challenges (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), phone text NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'), digest bytea NOT NULL CHECK (octet_length(digest) = 32), expires_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0), consumed_at timestamptz);
 CREATE INDEX IF NOT EXISTS identity_otp_challenges_expiry_idx ON identity_otp_challenges (expires_at);
 CREATE TABLE IF NOT EXISTS identity_otp_issuances (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, phone_key bytea NOT NULL CHECK (octet_length(phone_key) = 32), client_key bytea NOT NULL CHECK (octet_length(client_key) = 32), created_at timestamptz NOT NULL);
@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS identity_otp_issuances_phone_time_idx ON identity_otp
 CREATE INDEX IF NOT EXISTS identity_otp_issuances_client_time_idx ON identity_otp_issuances (client_key, created_at);
 CREATE TABLE IF NOT EXISTS identity_sessions (token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32), user_id text NOT NULL REFERENCES identity_users (id), created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz, CHECK (expires_at > created_at));
 ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS session_id text;
-ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS operator_scope_id text NOT NULL DEFAULT 'default-operator-scope';
+ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS operator_account_id text NOT NULL DEFAULT 'default-operator-account';
 ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS channel_id text NOT NULL DEFAULT 'customer-web';
 ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS subject_id text;
 ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'customer';
@@ -59,9 +59,9 @@ type config struct {
 }
 
 type otpRequest struct {
-	ChallengeID, Phone, Code, Factor, Purpose, OriginChannel, Audience, OperatorScopeID string
-	DeliveryChannels                                                                    []string
-	ExpiresAt                                                                           time.Time
+	ChallengeID, Phone, Code, Factor, Purpose, OriginChannel, Audience, OperatorAccountID string
+	DeliveryChannels                                                                      []string
+	ExpiresAt                                                                             time.Time
 }
 
 type sender interface {

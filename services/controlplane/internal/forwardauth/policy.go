@@ -14,14 +14,14 @@ import (
 )
 
 const (
-	HeaderPrincipalID     = "X-Appliance-User-Id"
-	HeaderOperatorScopeID = "X-Appliance-Operator-Scope-ID"
-	HeaderUsername        = "X-Appliance-Username"
-	HeaderAuthDomain      = "X-Appliance-Auth-Domain"
-	HeaderScopes          = "X-Appliance-Scopes"
-	HeaderRoles           = "X-Appliance-Roles"
-	HeaderAuthMethod      = "X-Appliance-Auth-Method"
-	HeaderAuthAudience    = "X-Appliance-Auth-Audience"
+	HeaderPrincipalID       = "X-Appliance-Operator-User-ID"
+	HeaderOperatorAccountID = "X-Appliance-Operator-Account-ID"
+	HeaderUsername          = "X-Appliance-Username"
+	HeaderAuthDomain        = "X-Appliance-Auth-Domain"
+	HeaderScopes            = "X-Appliance-Scopes"
+	HeaderRoles             = "X-Appliance-Roles"
+	HeaderAuthMethod        = "X-Appliance-Auth-Method"
+	HeaderAuthAudience      = "X-Appliance-Auth-Audience"
 )
 
 // Decision describes the authorization requirement for one forwarded request.

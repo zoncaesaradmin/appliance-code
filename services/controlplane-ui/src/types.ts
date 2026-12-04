@@ -5,7 +5,7 @@ export interface LoginResponse {
 }
 
 export interface Session {
-  operatorId: string;
+  operatorUserId: string;
   username: string;
   displayName?: string;
   domain: string;
@@ -52,7 +52,7 @@ export interface ApplianceIdentity {
 
 export interface APIToken {
   id: string;
-  operatorId: string;
+  operatorUserId: string;
   name: string;
   scopes?: string[];
   createdAt: string;
@@ -70,7 +70,7 @@ export interface CreateTokenRequest {
 export interface CreateTokenResponse {
   token: string;
   id: string;
-  operatorId: string;
+  operatorUserId: string;
   name: string;
   scopes?: string[];
   createdAt: string;
@@ -384,7 +384,7 @@ export interface AuditEvent {
   id: string;
   sequence: number;
   occurredAt: string;
-  actorOperatorId?: string;
+  actorOperatorUserId?: string;
   actorType: string;
   authMethod?: string;
   credentialId?: string;

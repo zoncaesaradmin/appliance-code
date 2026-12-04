@@ -154,7 +154,7 @@ func (s *Service) executeAutomation(ctx context.Context, actor audit.Actor, doc 
 		if s.auditOps == nil {
 			return nil, fmt.Errorf("metadatabundle: audit export action is unavailable")
 		}
-		ownerID := strings.TrimSpace(actor.OperatorID)
+		ownerID := strings.TrimSpace(actor.OperatorUserID)
 		if ownerID == "" {
 			ownerID = "system"
 		}

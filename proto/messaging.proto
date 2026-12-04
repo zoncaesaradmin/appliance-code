@@ -104,7 +104,7 @@ message IdentityEvent {
   string purpose = 6;
   string origin_channel = 7;
   string audience = 8;
-  string operator_scope_id = 9;
+  string operator_account_id = 9;
   bytes encrypted_code = 10;
   string delivery_channel = 11;
   string delivery_status = 12;

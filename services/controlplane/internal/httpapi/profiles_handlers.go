@@ -21,9 +21,9 @@ type ProfileHandlers struct {
 func (h *ProfileHandlers) actor(r *http.Request) audit.Actor {
 	principal, _ := PrincipalFromContext(r.Context())
 	return audit.Actor{
-		OperatorID: principal.OperatorID,
-		Type:       storage.AuditActorOperator,
-		AuthMethod: principal.AuthMethod,
+		OperatorUserID: principal.OperatorUserID,
+		Type:           storage.AuditActorOperator,
+		AuthMethod:     principal.AuthMethod,
 	}
 }
 
@@ -107,9 +107,9 @@ type MetadataBundleHandlers struct {
 func (h *MetadataBundleHandlers) actor(r *http.Request) audit.Actor {
 	principal, _ := PrincipalFromContext(r.Context())
 	return audit.Actor{
-		OperatorID: principal.OperatorID,
-		Type:       storage.AuditActorOperator,
-		AuthMethod: principal.AuthMethod,
+		OperatorUserID: principal.OperatorUserID,
+		Type:           storage.AuditActorOperator,
+		AuthMethod:     principal.AuthMethod,
 	}
 }
 

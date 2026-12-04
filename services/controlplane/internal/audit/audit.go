@@ -18,12 +18,12 @@ import (
 
 // Actor identifies who performed an audited action.
 type Actor struct {
-	OperatorID   string
-	Type         storage.AuditActorType
-	AuthMethod   string
-	CredentialID string
-	RequestID    string
-	SourceAddr   string
+	OperatorUserID string
+	Type           storage.AuditActorType
+	AuthMethod     string
+	CredentialID   string
+	RequestID      string
+	SourceAddr     string
 }
 
 // SystemActor is used for actions the control plane itself performs
@@ -74,21 +74,21 @@ func (r *Recorder) Record(ctx context.Context, actor Actor, e Event) error {
 	}
 
 	event := storage.AuditEvent{
-		ID:              uuid.Must(uuid.NewV7()).String(),
-		OccurredAt:      time.Now().UTC(),
-		ActorOperatorID: actor.OperatorID,
-		ActorType:       actor.Type,
-		AuthMethod:      actor.AuthMethod,
-		CredentialID:    actor.CredentialID,
-		Action:          e.Action,
-		TargetType:      e.TargetType,
-		TargetID:        e.TargetID,
-		Outcome:         e.Outcome,
-		ReasonCode:      e.ReasonCode,
-		RequestID:       actor.RequestID,
-		SourceAddr:      actor.SourceAddr,
-		Severity:        e.Severity,
-		Details:         detailsJSON,
+		ID:                  uuid.Must(uuid.NewV7()).String(),
+		OccurredAt:          time.Now().UTC(),
+		ActorOperatorUserID: actor.OperatorUserID,
+		ActorType:           actor.Type,
+		AuthMethod:          actor.AuthMethod,
+		CredentialID:        actor.CredentialID,
+		Action:              e.Action,
+		TargetType:          e.TargetType,
+		TargetID:            e.TargetID,
+		Outcome:             e.Outcome,
+		ReasonCode:          e.ReasonCode,
+		RequestID:           actor.RequestID,
+		SourceAddr:          actor.SourceAddr,
+		Severity:            e.Severity,
+		Details:             detailsJSON,
 	}
 	if err := r.store.Append(ctx, event); err != nil {
 		return fmt.Errorf("audit: appending event %s: %w", e.Action, err)

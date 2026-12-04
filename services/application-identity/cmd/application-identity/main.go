@@ -30,7 +30,7 @@ var buildVersion = "development"
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS identity_channel_subjects (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), channel_id text NOT NULL REFERENCES identity_channels (id), external_subject_key bytea NOT NULL CHECK (octet_length(external_subject_key) = 32), user_id text REFERENCES identity_users (id), status text NOT NULL CHECK (status IN ('pending', 'linked', 'blocked')), created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, UNIQUE (channel_id, external_subject_key));
 CREATE INDEX IF NOT EXISTS identity_channel_subjects_user_idx ON identity_channel_subjects (user_id);
-CREATE TABLE IF NOT EXISTS identity_zones (id text PRIMARY KEY, operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), zone_type text NOT NULL DEFAULT 'residential' CHECK (zone_type IN ('residential', 'commercial')), join_radius_m integer NOT NULL DEFAULT 1000 CHECK (join_radius_m BETWEEN 1 AND 10000), created_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS identity_zones (id text PRIMARY KEY, operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_type text NOT NULL DEFAULT 'residential' CHECK (zone_type IN ('residential', 'commercial')), join_radius_m integer NOT NULL DEFAULT 1000 CHECK (join_radius_m BETWEEN 1 AND 10000), created_at timestamptz NOT NULL);
 DROP INDEX IF EXISTS identity_zones_tenant_status_idx;
 DROP INDEX IF EXISTS identity_zone_join_requests_tenant_status_idx;
 DROP INDEX IF EXISTS identity_zone_creation_requests_tenant_status_idx;
@@ -45,41 +45,41 @@ ALTER TABLE identity_zones ALTER COLUMN zone_type SET DEFAULT 'residential';
 ALTER TABLE identity_zones ALTER COLUMN zone_type SET NOT NULL;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'identity_zones_zone_type_check') THEN ALTER TABLE identity_zones ADD CONSTRAINT identity_zones_zone_type_check CHECK (zone_type IN ('residential', 'commercial')); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'identity_zones_join_radius_m_check') THEN ALTER TABLE identity_zones ADD CONSTRAINT identity_zones_join_radius_m_check CHECK (join_radius_m BETWEEN 1 AND 10000); END IF; END $$;
-CREATE INDEX IF NOT EXISTS identity_zones_operator_scope_idx ON identity_zones (operator_scope_id);
-CREATE TABLE IF NOT EXISTS identity_discovery_links (token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32), user_id text NOT NULL REFERENCES identity_users (id), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), channel_id text NOT NULL REFERENCES identity_channels (id), audience text NOT NULL, expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS identity_zones_operator_account_idx ON identity_zones (operator_account_id);
+CREATE TABLE IF NOT EXISTS identity_discovery_links (token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32), user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), channel_id text NOT NULL REFERENCES identity_channels (id), audience text NOT NULL, expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_discovery_links_expiry_idx ON identity_discovery_links (expires_at);
-CREATE TABLE IF NOT EXISTS identity_zone_join_requests (user_id text NOT NULL REFERENCES identity_users (id), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')), approval_mode text NOT NULL CHECK (approval_mode IN ('admin_review', 'auto_no_admin')), approved_at timestamptz, approved_by_user_id text REFERENCES identity_users (id), requested_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_scope_id, zone_id));
+CREATE TABLE IF NOT EXISTS identity_zone_join_requests (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')), approval_mode text NOT NULL CHECK (approval_mode IN ('admin_review', 'auto_no_admin')), approved_at timestamptz, approved_by_user_id text REFERENCES identity_users (id), requested_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 ALTER TABLE identity_zone_join_requests ADD COLUMN IF NOT EXISTS approval_mode text NOT NULL DEFAULT 'admin_review';
 ALTER TABLE identity_zone_join_requests ADD COLUMN IF NOT EXISTS approved_at timestamptz;
 ALTER TABLE identity_zone_join_requests ADD COLUMN IF NOT EXISTS approved_by_user_id text REFERENCES identity_users (id);
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'identity_zone_join_requests_approval_mode_check') THEN ALTER TABLE identity_zone_join_requests ADD CONSTRAINT identity_zone_join_requests_approval_mode_check CHECK (approval_mode IN ('admin_review', 'auto_no_admin')); END IF; END $$;
-CREATE INDEX IF NOT EXISTS identity_zone_join_requests_operator_scope_status_idx ON identity_zone_join_requests (operator_scope_id, status);
-CREATE TABLE IF NOT EXISTS identity_zone_admins (user_id text NOT NULL REFERENCES identity_users (id), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), assigned_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_scope_id, zone_id));
+CREATE INDEX IF NOT EXISTS identity_zone_join_requests_operator_account_status_idx ON identity_zone_join_requests (operator_account_id, status);
+CREATE TABLE IF NOT EXISTS identity_zone_admins (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), assigned_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_admins_zone_status_idx ON identity_zone_admins (zone_id, status);
-CREATE TABLE IF NOT EXISTS identity_zone_memberships (user_id text NOT NULL REFERENCES identity_users (id), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), joined_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_scope_id, zone_id));
+CREATE TABLE IF NOT EXISTS identity_zone_memberships (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), joined_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_memberships_zone_status_idx ON identity_zone_memberships (zone_id, status);
-CREATE TABLE IF NOT EXISTS identity_zone_creation_requests (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id text NOT NULL REFERENCES identity_users (id), operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), requested_name text NOT NULL CHECK (char_length(requested_name) BETWEEN 2 AND 100), status text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')), requested_at timestamptz NOT NULL);
-CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, operator_scope_id, requested_name);
-CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_operator_scope_status_idx ON identity_zone_creation_requests (operator_scope_id, status);
+CREATE TABLE IF NOT EXISTS identity_zone_creation_requests (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), requested_name text NOT NULL CHECK (char_length(requested_name) BETWEEN 2 AND 100), status text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')), requested_at timestamptz NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, operator_account_id, requested_name);
+CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_operator_account_status_idx ON identity_zone_creation_requests (operator_account_id, status);
 CREATE TABLE IF NOT EXISTS identity_request_attempts (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_key bytea NOT NULL CHECK (octet_length(bucket_key) = 32), created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_request_attempts_bucket_time_idx ON identity_request_attempts (bucket_key, created_at);
 CREATE INDEX IF NOT EXISTS identity_request_attempts_time_idx ON identity_request_attempts (created_at);
-CREATE TABLE IF NOT EXISTS identity_channel_contexts (operator_scope_id text NOT NULL REFERENCES identity_operator_scopes (id), channel_id text NOT NULL REFERENCES identity_channels (id), subject_id text NOT NULL REFERENCES identity_channel_subjects (id), user_id text NOT NULL REFERENCES identity_users (id), state text NOT NULL, latitude double precision, longitude double precision, candidate_zone_ids jsonb NOT NULL DEFAULT '[]'::jsonb, expires_at timestamptz NOT NULL, last_event_id text NOT NULL DEFAULT '', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY (operator_scope_id, channel_id, subject_id));
+CREATE TABLE IF NOT EXISTS identity_channel_contexts (operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), channel_id text NOT NULL REFERENCES identity_channels (id), subject_id text NOT NULL REFERENCES identity_channel_subjects (id), user_id text NOT NULL REFERENCES identity_users (id), state text NOT NULL, latitude double precision, longitude double precision, candidate_zone_ids jsonb NOT NULL DEFAULT '[]'::jsonb, expires_at timestamptz NOT NULL, last_event_id text NOT NULL DEFAULT '', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY (operator_account_id, channel_id, subject_id));
 CREATE INDEX IF NOT EXISTS identity_channel_contexts_expiry_idx ON identity_channel_contexts (expires_at);
 CREATE TABLE IF NOT EXISTS identity_channel_interactions (channel_id text NOT NULL REFERENCES identity_channels (id), event_id text NOT NULL, response jsonb NOT NULL, created_at timestamptz NOT NULL, PRIMARY KEY (channel_id, event_id));
 UPDATE identity_sessions SET audience = 'provider' WHERE audience = 'vendor';
 UPDATE identity_discovery_links SET audience = 'provider' WHERE audience = 'vendor';
-INSERT INTO identity_operator_scopes (id, display_name, status, created_at) VALUES ('default-operator-scope', 'Default operator scope', 'active', CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
-UPDATE identity_channels SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_sessions SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_discovery_links SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_zones SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_zone_join_requests SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_zone_admins SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_zone_memberships SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_zone_creation_requests SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-UPDATE identity_channel_contexts SET operator_scope_id = 'default-operator-scope' WHERE operator_scope_id = 'zonited-solutions';
-DELETE FROM identity_operator_scopes WHERE id = 'zonited-solutions';`
+INSERT INTO identity_operator_accounts (id, display_name, status, created_at) VALUES ('default-operator-account', 'Default operator account', 'active', CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
+UPDATE identity_channels SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_sessions SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_discovery_links SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_zones SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_zone_join_requests SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_zone_admins SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_zone_memberships SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_zone_creation_requests SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+UPDATE identity_channel_contexts SET operator_account_id = 'default-operator-account' WHERE operator_account_id = 'zonited-solutions';
+DELETE FROM identity_operator_accounts WHERE id = 'zonited-solutions';`
 
 type config struct {
 	environment, address, databaseURL, origin, authServiceURL, geoServiceURL string

@@ -72,7 +72,7 @@ func TestSessionSendsBearerToken(t *testing.T) {
 		gotAuth = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"operatorId": "operator-1", "username": "admin", "displayName": "Administrator",
+			"operatorUserId": "operator-1", "username": "admin", "displayName": "Administrator",
 			"authMethod": "session", "permissions": []string{"operators.read"},
 		})
 	}))
@@ -86,7 +86,7 @@ func TestSessionSendsBearerToken(t *testing.T) {
 	if gotAuth != "Bearer my-access-token" {
 		t.Errorf("Authorization header = %q, want %q", gotAuth, "Bearer my-access-token")
 	}
-	if info.OperatorID != "operator-1" || info.Username != "admin" || info.DisplayName != "Administrator" || len(info.Permissions) != 1 {
+	if info.OperatorUserID != "operator-1" || info.Username != "admin" || info.DisplayName != "Administrator" || len(info.Permissions) != 1 {
 		t.Errorf("unexpected session info: %+v", info)
 	}
 }
@@ -118,7 +118,7 @@ func TestCreateTokenParsesRawTokenAndMetadata(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"token": "apt_raw-secret-value", "id": "tok-1", "operatorId": "user-1", "name": "ci-token",
+			"token": "apt_raw-secret-value", "id": "tok-1", "operatorUserId": "user-1", "name": "ci-token",
 			"createdAt": "2026-01-01T00:00:00Z", "expiresAt": "2026-04-01T00:00:00Z",
 		})
 	}))

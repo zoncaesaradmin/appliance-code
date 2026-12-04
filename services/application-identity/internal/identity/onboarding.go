@@ -27,22 +27,22 @@ var (
 )
 
 type Zone struct {
-	ID              string   `json:"id"`
-	Name            string   `json:"name"`
-	OperatorScopeID string   `json:"operator_scope_id"`
-	AccessScope     string   `json:"access_scope"`
-	ZoneType        ZoneType `json:"zone_type"`
-	Latitude        float64  `json:"latitude"`
-	Longitude       float64  `json:"longitude"`
-	Distance        float64  `json:"distance_km"`
-	InsideBoundary  bool     `json:"inside_boundary"`
+	ID                string   `json:"id"`
+	Name              string   `json:"name"`
+	OperatorAccountID string   `json:"operator_account_id"`
+	AccessScope       string   `json:"access_scope"`
+	ZoneType          ZoneType `json:"zone_type"`
+	Latitude          float64  `json:"latitude"`
+	Longitude         float64  `json:"longitude"`
+	Distance          float64  `json:"distance_km"`
+	InsideBoundary    bool     `json:"inside_boundary"`
 }
 
 type ActiveMembership struct {
-	OperatorScopeID string   `json:"operator_scope_id"`
-	ZoneID          string   `json:"zone_id"`
-	ZoneType        ZoneType `json:"zone_type"`
-	Name            string   `json:"name"`
+	OperatorAccountID string   `json:"operator_account_id"`
+	ZoneID            string   `json:"zone_id"`
+	ZoneType          ZoneType `json:"zone_type"`
+	Name              string   `json:"name"`
 }
 
 type JoinRequest struct {
@@ -76,7 +76,7 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 	if !ok {
 		return nil, Principal{}, errors.New("onboarding is unavailable")
 	}
-	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.OperatorScopeID)
+	memberships, err := store.ListActiveMemberships(ctx, principal.ApplicationUserID, principal.OperatorAccountID)
 	if err != nil {
 		return memberships, principal, err
 	}
@@ -85,7 +85,7 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 	}
 	active := memberships[:0]
 	for _, membership := range memberships {
-		zone, zoneErr := s.geoZoneReader.GetZone(ctx, membership.OperatorScopeID, membership.ZoneID)
+		zone, zoneErr := s.geoZoneReader.GetZone(ctx, membership.OperatorAccountID, membership.ZoneID)
 		if errors.Is(zoneErr, ErrGeoZoneNotFound) {
 			continue
 		}
@@ -135,7 +135,7 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	if s.geoZoneReader == nil {
 		return nil, Principal{}, errors.New("Geo zone discovery is unavailable")
 	}
-	zones, err := s.geoZoneReader.NearbyZones(ctx, principal.OperatorScopeID, latitude, longitude, radiusKM, maxNearbyResults)
+	zones, err := s.geoZoneReader.NearbyZones(ctx, principal.OperatorAccountID, latitude, longitude, radiusKM, maxNearbyResults)
 	return zones, principal, err
 }
 
@@ -156,7 +156,7 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 		return JoinRequest{}, Principal{}, errors.New("Geo zone catalog is unavailable")
 	}
 	zoneLatitude, zoneLongitude := 0.0, 0.0
-	zone, zoneErr := s.geoZoneReader.GetZone(ctx, principal.OperatorScopeID, zoneID)
+	zone, zoneErr := s.geoZoneReader.GetZone(ctx, principal.OperatorAccountID, zoneID)
 	if errors.Is(zoneErr, ErrGeoZoneNotFound) {
 		return JoinRequest{}, Principal{}, ErrInvalidZone
 	}
@@ -164,13 +164,13 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 		return JoinRequest{}, Principal{}, zoneErr
 	}
 	zoneLatitude, zoneLongitude = zone.Latitude, zone.Longitude
-	if err := store.EnsureZoneReference(ctx, zone.OperatorScopeID, zoneID, string(zone.ZoneType)); err != nil {
+	if err := store.EnsureZoneReference(ctx, zone.OperatorAccountID, zoneID, string(zone.ZoneType)); err != nil {
 		return JoinRequest{}, Principal{}, err
 	}
 	// latitude/longitude are the user's selected join location. They may come
 	// from browser GPS or from a custom map pin; joining does not require a
 	// second current-location lookup.
-	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorScopeID, zoneID, zoneLatitude, zoneLongitude, latitude, longitude, s.now())
+	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, zoneLatitude, zoneLongitude, latitude, longitude, s.now())
 	return request, principal, err
 }
 
@@ -191,7 +191,7 @@ func (s *Service) RequestZoneCreation(ctx context.Context, sessionToken, name st
 	if !ok {
 		return ZoneCreationRequest{}, Principal{}, errors.New("onboarding is unavailable")
 	}
-	request, err := store.CreateZoneCreationRequest(ctx, principal.ApplicationUserID, principal.OperatorScopeID, name, s.now())
+	request, err := store.CreateZoneCreationRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, name, s.now())
 	return request, principal, err
 }
 

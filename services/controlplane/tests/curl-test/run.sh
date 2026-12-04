@@ -238,7 +238,7 @@ admin_refresh_token="$(json_field "${CURL_RESPONSE_BODY}" "refreshToken")"
 
 curl_request GET "${PUBLIC_URL}/api/v1/auth/session" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/auth/session"
-assert_contains "${CURL_RESPONSE_BODY}" "\"operatorId\"" "session response"
+assert_contains "${CURL_RESPONSE_BODY}" "\"operatorUserId\"" "session response"
 assert_contains "${CURL_RESPONSE_BODY}" '"authMethod":"session"' "session response"
 
 refresh_body_file="${RUN_DIR}/refresh.json"
@@ -272,7 +272,7 @@ EOF
 curl_request POST "${PUBLIC_URL}/api/v1/operators" "Bearer ${admin_access_token}" "${create_operator_body_file}"
 assert_status 201 "POST /api/v1/operators"
 assert_contains "${CURL_RESPONSE_BODY}" "\"username\":\"${ALICE_USERNAME}\"" "create operator response"
-alice_operator_id="$(json_field "${CURL_RESPONSE_BODY}" "id")"
+alice_operator_user_id="$(json_field "${CURL_RESPONSE_BODY}" "id")"
 
 curl_request GET "${PUBLIC_URL}/api/v1/operators" "Bearer ${admin_access_token}"
 assert_status 200 "GET /api/v1/operators"
@@ -299,7 +299,7 @@ set_roles_body_file="${RUN_DIR}/set-operator-roles.json"
 cat > "${set_roles_body_file}" <<EOF
 {"roleIds":["${role_id}"]}
 EOF
-curl_request PUT "${PUBLIC_URL}/api/v1/operators/${alice_operator_id}/roles" "Bearer ${admin_access_token}" "${set_roles_body_file}"
+curl_request PUT "${PUBLIC_URL}/api/v1/operators/${alice_operator_user_id}/roles" "Bearer ${admin_access_token}" "${set_roles_body_file}"
 assert_status 204 "PUT /api/v1/operators/{id}/roles"
 
 alice_login_body_file="${RUN_DIR}/alice-login.json"
@@ -321,13 +321,13 @@ create_alice_token_body_file="${RUN_DIR}/create-alice-token.json"
 cat > "${create_alice_token_body_file}" <<EOF
 {"name":"${ALICE_API_TOKEN_NAME}","scopes":["artifacts.read"]}
 EOF
-curl_request POST "${PUBLIC_URL}/api/v1/operators/${alice_operator_id}/tokens" "Bearer ${admin_access_token}" "${create_alice_token_body_file}"
+curl_request POST "${PUBLIC_URL}/api/v1/operators/${alice_operator_user_id}/tokens" "Bearer ${admin_access_token}" "${create_alice_token_body_file}"
 assert_status 201 "POST /api/v1/operators/{id}/tokens"
 alice_api_token="$(json_field "${CURL_RESPONSE_BODY}" "token")"
 
 create_grant_body_file="${RUN_DIR}/create-grant.json"
 cat > "${create_grant_body_file}" <<EOF
-{"subjectType":"operator","subjectId":"${alice_operator_id}","pathPrefix":"ci/pipeline-a","actions":["pull"]}
+{"subjectType":"operator","subjectId":"${alice_operator_user_id}","pathPrefix":"ci/pipeline-a","actions":["pull"]}
 EOF
 curl_request POST "${PUBLIC_URL}/api/v1/registry/grants" "Bearer ${admin_access_token}" "${create_grant_body_file}"
 assert_status 201 "POST /api/v1/registry/grants"

@@ -13,12 +13,12 @@ type LoginResult struct {
 // SessionInfo describes the authenticated principal behind a bearer
 // credential, as returned by GET /api/v1/auth/session.
 type SessionInfo struct {
-	OperatorID  string   `json:"operatorId"`
-	Username    string   `json:"username"`
-	DisplayName string   `json:"displayName"`
-	Domain      string   `json:"domain"`
-	AuthMethod  string   `json:"authMethod"`
-	Permissions []string `json:"permissions"`
+	OperatorUserID string   `json:"operatorUserId"`
+	Username       string   `json:"username"`
+	DisplayName    string   `json:"displayName"`
+	Domain         string   `json:"domain"`
+	AuthMethod     string   `json:"authMethod"`
+	Permissions    []string `json:"permissions"`
 }
 
 // Operator mirrors the appliance's public operator representation. Password
@@ -54,14 +54,14 @@ type PasswordResetResult struct {
 // APIToken mirrors the appliance's token metadata representation. The raw
 // secret is only ever present on CreateTokenResult, at creation time.
 type APIToken struct {
-	ID         string     `json:"id"`
-	OperatorID string     `json:"operatorId"`
-	Name       string     `json:"name"`
-	Scopes     []string   `json:"scopes,omitempty"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	ExpiresAt  time.Time  `json:"expiresAt"`
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
-	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	ID             string     `json:"id"`
+	OperatorUserID string     `json:"operatorUserId"`
+	Name           string     `json:"name"`
+	Scopes         []string   `json:"scopes,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	ExpiresAt      time.Time  `json:"expiresAt"`
+	LastUsedAt     *time.Time `json:"lastUsedAt,omitempty"`
+	RevokedAt      *time.Time `json:"revokedAt,omitempty"`
 }
 
 // CreateTokenResult is returned only once, at token-creation time, and

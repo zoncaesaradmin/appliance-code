@@ -20,7 +20,7 @@ func TestAIProxyStripsOnlyAIPrefix(t *testing.T) {
 		if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
 			t.Fatalf("appliance credentials reached upstream")
 		}
-		if r.Header.Get("X-Appliance-User-Id") != "" {
+		if r.Header.Get("X-Appliance-Operator-User-ID") != "" {
 			t.Fatalf("caller-controlled identity reached upstream")
 		}
 		_, _ = io.WriteString(w, "ok")
@@ -56,7 +56,7 @@ func TestAIProxyRejectsOutsidePrefix(t *testing.T) {
 
 func TestAIProxyInjectsAuthenticatedIdentity(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("X-Appliance-User-Id"); got != "user-1" {
+		if got := r.Header.Get("X-Appliance-Operator-User-ID"); got != "user-1" {
 			t.Fatalf("user header = %q", got)
 		}
 		if got := r.Header.Get("X-Appliance-Request-Id"); got != "request-1" {
@@ -70,8 +70,8 @@ func TestAIProxyInjectsAuthenticatedIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest(http.MethodPost, "/ai/v1/chat/completions", nil)
-	req.Header.Set("X-Appliance-User-Id", "attacker")
-	ctx := context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorID: "user-1"})
+	req.Header.Set("X-Appliance-Operator-User-ID", "attacker")
+	ctx := context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorUserID: "user-1"})
 	req = req.WithContext(ctxutil.WithRequestID(ctx, "request-1"))
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 }

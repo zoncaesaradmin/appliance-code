@@ -48,17 +48,17 @@ type Manifest struct {
 // Zone is the canonical snapshot representation consumed by Postgres loaders.
 // Geometry is a GeoJSON Polygon or MultiPolygon object with SRID 4326.
 type Zone struct {
-	ID              string          `json:"id"`
-	Name            string          `json:"name"`
-	Description     string          `json:"description"`
-	OperatorScopeID string          `json:"operator_scope_id"`
-	ZoneType        string          `json:"zone_type"`
-	AccessScope     string          `json:"access_scope"`
-	Revision        int             `json:"revision"`
-	Geometry        json.RawMessage `json:"geometry"`
-	Center          json.RawMessage `json:"center,omitempty"`
-	CenterLatitude  *float64        `json:"center_latitude,omitempty"`
-	CenterLongitude *float64        `json:"center_longitude,omitempty"`
+	ID                string          `json:"id"`
+	Name              string          `json:"name"`
+	Description       string          `json:"description"`
+	OperatorAccountID string          `json:"operator_account_id"`
+	ZoneType          string          `json:"zone_type"`
+	AccessScope       string          `json:"access_scope"`
+	Revision          int             `json:"revision"`
+	Geometry          json.RawMessage `json:"geometry"`
+	Center            json.RawMessage `json:"center,omitempty"`
+	CenterLatitude    *float64        `json:"center_latitude,omitempty"`
+	CenterLongitude   *float64        `json:"center_longitude,omitempty"`
 }
 
 type Snapshot struct {
@@ -357,12 +357,12 @@ func parseZones(content []byte) ([]Zone, error) {
 		if revision < 1 || len(feature.Geometry) == 0 || !json.Valid(feature.Geometry) {
 			return nil, fmt.Errorf("feature %d has invalid geometry or revision", index)
 		}
-		operatorScopeID, err := propertyString(feature.Properties, "operator_scope_id", false)
+		operatorAccountID, err := propertyString(feature.Properties, "operator_account_id", false)
 		if err != nil {
-			return nil, fmt.Errorf("feature %d operator_scope_id: %w", index, err)
+			return nil, fmt.Errorf("feature %d operator_account_id: %w", index, err)
 		}
-		if operatorScopeID == "" {
-			operatorScopeID = "default-operator-scope"
+		if operatorAccountID == "" {
+			operatorAccountID = "default-operator-account"
 		}
 		zoneType, err := propertyString(feature.Properties, "zone_type", false)
 		if err != nil {
@@ -380,7 +380,7 @@ func parseZones(content []byte) ([]Zone, error) {
 		}
 		if accessScope == "" {
 			accessScope = "operator"
-			if operatorScopeID == "default-operator-scope" {
+			if operatorAccountID == "default-operator-account" {
 				accessScope = "platform_shared"
 			}
 		}
@@ -399,7 +399,7 @@ func parseZones(content []byte) ([]Zone, error) {
 			return nil, fmt.Errorf("feature %d center: %w", index, err)
 		}
 		zones = append(zones, Zone{
-			ID: feature.ID, Name: name, Description: description, OperatorScopeID: operatorScopeID, ZoneType: zoneType, AccessScope: accessScope, Revision: revision,
+			ID: feature.ID, Name: name, Description: description, OperatorAccountID: operatorAccountID, ZoneType: zoneType, AccessScope: accessScope, Revision: revision,
 			Geometry: append(json.RawMessage(nil), feature.Geometry...), Center: center,
 			CenterLatitude: centerLatitude, CenterLongitude: centerLongitude,
 		})

@@ -16,9 +16,9 @@ import (
 
 // issueSelfToken creates an API token for username and returns the raw
 // value, for use as the OCI Distribution Basic-auth password.
-func (ts *testServer) issueSelfToken(t *testing.T, operatorID string) string {
+func (ts *testServer) issueSelfToken(t *testing.T, operatorUserID string) string {
 	t.Helper()
-	raw, _, err := ts.services.Tokens.Create(t.Context(), audit.Actor{Type: storage.AuditActorSystem}, operatorID, "registry-test-token", 0, nil)
+	raw, _, err := ts.services.Tokens.Create(t.Context(), audit.Actor{Type: storage.AuditActorSystem}, operatorUserID, "registry-test-token", 0, nil)
 	if err != nil {
 		t.Fatalf("creating api token: %v", err)
 	}

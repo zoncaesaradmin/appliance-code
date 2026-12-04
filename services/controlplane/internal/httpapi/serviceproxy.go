@@ -142,13 +142,13 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			WriteProblem(w, r, http.StatusForbidden, "forbidden", "Insufficient permissions", "")
 			return
 		}
-		// Operator scope is selected by the authenticated console user. Do not
-		// forward a browser-supplied scope header to an operator-scoped upstream.
-		r.Header.Del("X-Appliance-Operator-Scope-ID")
-		r.Header.Set("X-Appliance-Operator-Scope-ID", principal.OperatorScopeID)
+		// Operator account is selected by the authenticated console user. Do not
+		// forward a browser-supplied scope header to an operator-account-owned upstream.
+		r.Header.Del("X-Appliance-Operator-Account-ID")
+		r.Header.Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)
 
 		r.Header.Del(forwardauth.HeaderPrincipalID)
-		r.Header.Del(forwardauth.HeaderOperatorScopeID)
+		r.Header.Del(forwardauth.HeaderOperatorAccountID)
 		r.Header.Del(forwardauth.HeaderUsername)
 		r.Header.Del(forwardauth.HeaderAuthDomain)
 		r.Header.Del(forwardauth.HeaderAuthMethod)
@@ -159,8 +159,8 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		if domain == "" {
 			domain = authn.AuthDomainLocal
 		}
-		r.Header.Set(forwardauth.HeaderPrincipalID, principal.OperatorID)
-		r.Header.Set(forwardauth.HeaderOperatorScopeID, principal.OperatorScopeID)
+		r.Header.Set(forwardauth.HeaderPrincipalID, principal.OperatorUserID)
+		r.Header.Set(forwardauth.HeaderOperatorAccountID, principal.OperatorAccountID)
 		r.Header.Set(forwardauth.HeaderUsername, principal.Username)
 		r.Header.Set(forwardauth.HeaderAuthDomain, domain)
 		r.Header.Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)

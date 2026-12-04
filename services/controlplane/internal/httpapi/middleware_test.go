@@ -51,10 +51,10 @@ func TestAPIExchangeLogRedactsRequestAndResponse(t *testing.T) {
 			t.Fatalf("path = %s, want /api/v1/auth/session", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"operatorId":"user-1","accessToken":"secret-access"}`))
+		_, _ = w.Write([]byte(`{"operatorUserId":"user-1","accessToken":"secret-access"}`))
 	}))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/session", strings.NewReader(`{"operatorId":"user-1","password":"secret-password"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/session", strings.NewReader(`{"operatorUserId":"user-1","password":"secret-password"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(ctxutil.TraceIDHeader, "trace-controlplane-456")
 	rec := httptest.NewRecorder()
@@ -79,8 +79,8 @@ func TestAPIExchangeLogRedactsRequestAndResponse(t *testing.T) {
 	if !ok {
 		t.Fatalf("request = %#v, want object", record["request"])
 	}
-	if got := request["operatorId"]; got != "user-1" {
-		t.Fatalf("request.operatorId = %#v, want user-1", got)
+	if got := request["operatorUserId"]; got != "user-1" {
+		t.Fatalf("request.operatorUserId = %#v, want user-1", got)
 	}
 	if got := request["password"]; got != "[REDACTED]" {
 		t.Fatalf("request.password = %#v, want [REDACTED]", got)
@@ -90,8 +90,8 @@ func TestAPIExchangeLogRedactsRequestAndResponse(t *testing.T) {
 	if !ok {
 		t.Fatalf("response = %#v, want object", record["response"])
 	}
-	if got := response["operatorId"]; got != "user-1" {
-		t.Fatalf("response.operatorId = %#v, want user-1", got)
+	if got := response["operatorUserId"]; got != "user-1" {
+		t.Fatalf("response.operatorUserId = %#v, want user-1", got)
 	}
 	if got := response["accessToken"]; got != "[REDACTED]" {
 		t.Fatalf("response.accessToken = %#v, want [REDACTED]", got)

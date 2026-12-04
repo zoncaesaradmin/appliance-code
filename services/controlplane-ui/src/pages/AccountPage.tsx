@@ -348,7 +348,7 @@ export function AccountPage(props: {
               </div>
               <div>
                 <span>Operator ID</span>
-                <strong>{props.session.operatorId}</strong>
+                <strong>{props.session.operatorUserId}</strong>
               </div>
               <div>
                 <span>Domain</span>

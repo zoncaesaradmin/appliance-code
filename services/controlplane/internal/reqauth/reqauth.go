@@ -23,16 +23,16 @@ import (
 // Principal is the authenticated identity and resolved permission set for
 // one request.
 type Principal struct {
-	OperatorID      string
-	Username        string
-	DisplayName     string
-	OperatorScopeID string
-	Domain          string // authentication domain (e.g. authn.AuthDomainLocal); never assume empty means local at call sites — Authenticate always sets it
-	RoleNames       []string
-	Permissions     map[string]bool
-	AuthMethod      string // "session" | "api_token"
-	FamilyID        string // set for AuthMethod == "session"
-	TokenID         string // set for AuthMethod == "api_token"
+	OperatorUserID    string
+	Username          string
+	DisplayName       string
+	OperatorAccountID string
+	Domain            string // authentication domain (e.g. authn.AuthDomainLocal); never assume empty means local at call sites — Authenticate always sets it
+	RoleNames         []string
+	Permissions       map[string]bool
+	AuthMethod        string // "session" | "api_token"
+	FamilyID          string // set for AuthMethod == "session"
+	TokenID           string // set for AuthMethod == "api_token"
 }
 
 // Actor builds the audit.Actor for this principal, for handlers that need
@@ -43,7 +43,7 @@ func (p Principal) Actor(requestID, sourceAddr string) audit.Actor {
 		credentialID = p.TokenID
 	}
 	return audit.Actor{
-		OperatorID: p.OperatorID, Type: storage.AuditActorOperator, AuthMethod: p.AuthMethod,
+		OperatorUserID: p.OperatorUserID, Type: storage.AuditActorOperator, AuthMethod: p.AuthMethod,
 		CredentialID: credentialID, RequestID: requestID, SourceAddr: sourceAddr,
 	}
 }
@@ -96,16 +96,16 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 		if err != nil {
 			return Principal{}, ErrInvalidCredential
 		}
-		effective, err := deps.Authz.EffectivePermissions(ctx, tok.OperatorID)
+		effective, err := deps.Authz.EffectivePermissions(ctx, tok.OperatorUserID)
 		if err != nil {
 			return Principal{}, err
 		}
-		user, roleNames, err := principalIdentity(ctx, deps, tok.OperatorID)
+		user, roleNames, err := principalIdentity(ctx, deps, tok.OperatorUserID)
 		if err != nil {
 			return Principal{}, err
 		}
 		return Principal{
-			OperatorID: tok.OperatorID, Username: user.Username, DisplayName: user.DisplayName, OperatorScopeID: storage.DefaultOperatorScopeID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
+			OperatorUserID: tok.OperatorUserID, Username: user.Username, DisplayName: user.DisplayName, OperatorAccountID: storage.DefaultOperatorAccountID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
 			Permissions: authz.IntersectScopes(effective, tok.Scopes),
 			AuthMethod:  "api_token", TokenID: tok.ID,
 		}, nil
@@ -128,31 +128,31 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 		domain = authn.AuthDomainLocal
 	}
 	return Principal{
-		OperatorID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorScopeID: storage.DefaultOperatorScopeID, Domain: domain, RoleNames: roleNames, Permissions: effective,
+		OperatorUserID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorAccountID: storage.DefaultOperatorAccountID, Domain: domain, RoleNames: roleNames, Permissions: effective,
 		AuthMethod: "session", FamilyID: claims.FamilyID,
 	}, nil
 }
 
-func principalIdentity(ctx context.Context, deps Deps, operatorID string) (storage.Operator, []string, error) {
+func principalIdentity(ctx context.Context, deps Deps, operatorUserID string) (storage.Operator, []string, error) {
 	if deps.Operators == nil {
 		return storage.Operator{}, nil, errors.New("reqauth: operators service is required")
 	}
-	user, err := deps.Operators.Get(ctx, operatorID)
+	user, err := deps.Operators.Get(ctx, operatorUserID)
 	if err != nil {
 		return storage.Operator{}, nil, err
 	}
-	roleNames, err := principalRoleNames(ctx, deps, operatorID)
+	roleNames, err := principalRoleNames(ctx, deps, operatorUserID)
 	if err != nil {
 		return storage.Operator{}, nil, err
 	}
 	return user, roleNames, nil
 }
 
-func principalRoleNames(ctx context.Context, deps Deps, operatorID string) ([]string, error) {
+func principalRoleNames(ctx context.Context, deps Deps, operatorUserID string) ([]string, error) {
 	if deps.Roles == nil {
 		return nil, errors.New("reqauth: roles service is required")
 	}
-	userRoles, err := deps.Roles.ListOperatorRoles(ctx, operatorID)
+	userRoles, err := deps.Roles.ListOperatorRoles(ctx, operatorUserID)
 	if err != nil {
 		return nil, err
 	}

@@ -147,7 +147,7 @@ func (s *OperatorStore) exec1(ctx context.Context, query string, args ...any) er
 func (s *OperatorStore) CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM operator_accounts u
-		JOIN operator_roles ur ON ur.operator_id = u.id
+		JOIN operator_roles ur ON ur.operator_user_id = u.id
 		WHERE ur.role_id = ? AND u.state = ?`, adminRoleID, string(storage.OperatorStateActive))
 	var n int
 	if err := row.Scan(&n); err != nil {
@@ -162,36 +162,36 @@ func (s *OperatorStore) SetPassword(ctx context.Context, cred storage.PasswordCr
 		cred.UpdatedAt = now
 	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO password_credentials (operator_id, algorithm, params, salt, hash, updated_at)
+		INSERT INTO password_credentials (operator_user_id, algorithm, params, salt, hash, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT (operator_id) DO UPDATE SET
+		ON CONFLICT (operator_user_id) DO UPDATE SET
 			algorithm = excluded.algorithm,
 			params = excluded.params,
 			salt = excluded.salt,
 			hash = excluded.hash,
 			updated_at = excluded.updated_at`,
-		cred.OperatorID, cred.Algorithm, cred.Params, cred.Salt, cred.Hash, cred.UpdatedAt.Format(time.RFC3339Nano),
+		cred.OperatorUserID, cred.Algorithm, cred.Params, cred.Salt, cred.Hash, cred.UpdatedAt.Format(time.RFC3339Nano),
 	)
 	if err != nil {
-		return fmt.Errorf("sqlite: setting password for operator %s: %w", cred.OperatorID, err)
+		return fmt.Errorf("sqlite: setting password for operator %s: %w", cred.OperatorUserID, err)
 	}
 	return nil
 }
 
-func (s *OperatorStore) GetPasswordCredential(ctx context.Context, operatorID string) (storage.PasswordCredential, error) {
+func (s *OperatorStore) GetPasswordCredential(ctx context.Context, operatorUserID string) (storage.PasswordCredential, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT operator_id, algorithm, params, salt, hash, updated_at
-		FROM password_credentials WHERE operator_id = ?`, operatorID)
+		SELECT operator_user_id, algorithm, params, salt, hash, updated_at
+		FROM password_credentials WHERE operator_user_id = ?`, operatorUserID)
 
 	var (
 		cred      storage.PasswordCredential
 		updatedAt string
 	)
-	if err := row.Scan(&cred.OperatorID, &cred.Algorithm, &cred.Params, &cred.Salt, &cred.Hash, &updatedAt); err != nil {
+	if err := row.Scan(&cred.OperatorUserID, &cred.Algorithm, &cred.Params, &cred.Salt, &cred.Hash, &updatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return storage.PasswordCredential{}, storage.ErrNotFound
 		}
-		return storage.PasswordCredential{}, fmt.Errorf("sqlite: getting password credential for operator %s: %w", operatorID, err)
+		return storage.PasswordCredential{}, fmt.Errorf("sqlite: getting password credential for operator %s: %w", operatorUserID, err)
 	}
 	var err error
 	if cred.UpdatedAt, err = time.Parse(time.RFC3339Nano, updatedAt); err != nil {
@@ -202,20 +202,20 @@ func (s *OperatorStore) GetPasswordCredential(ctx context.Context, operatorID st
 
 func (s *OperatorStore) CreatePasswordReset(ctx context.Context, cred storage.PasswordResetCredential) error {
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO password_reset_credentials (id, operator_id, lookup_id, digest, created_at, expires_at)
+		INSERT INTO password_reset_credentials (id, operator_user_id, lookup_id, digest, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		cred.ID, cred.OperatorID, cred.LookupID, cred.Digest,
+		cred.ID, cred.OperatorUserID, cred.LookupID, cred.Digest,
 		cred.CreatedAt.Format(time.RFC3339Nano), cred.ExpiresAt.Format(time.RFC3339Nano),
 	)
 	if err != nil {
-		return fmt.Errorf("sqlite: creating password reset for operator %s: %w", cred.OperatorID, err)
+		return fmt.Errorf("sqlite: creating password reset for operator %s: %w", cred.OperatorUserID, err)
 	}
 	return nil
 }
 
 func (s *OperatorStore) GetPasswordResetByLookupID(ctx context.Context, lookupID string) (storage.PasswordResetCredential, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT id, operator_id, lookup_id, digest, created_at, expires_at, used_at
+		SELECT id, operator_user_id, lookup_id, digest, created_at, expires_at, used_at
 		FROM password_reset_credentials WHERE lookup_id = ?`, lookupID)
 
 	var (
@@ -223,7 +223,7 @@ func (s *OperatorStore) GetPasswordResetByLookupID(ctx context.Context, lookupID
 		createdAt, expiresAt string
 		usedAt               sql.NullString
 	)
-	if err := row.Scan(&cred.ID, &cred.OperatorID, &cred.LookupID, &cred.Digest, &createdAt, &expiresAt, &usedAt); err != nil {
+	if err := row.Scan(&cred.ID, &cred.OperatorUserID, &cred.LookupID, &cred.Digest, &createdAt, &expiresAt, &usedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return storage.PasswordResetCredential{}, storage.ErrNotFound
 		}

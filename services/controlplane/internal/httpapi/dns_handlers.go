@@ -90,9 +90,9 @@ func (h *DNSHandlers) Upsert(w http.ResponseWriter, r *http.Request) {
 	owner := strings.TrimSpace(req.Owner)
 	if !asAdmin {
 		if owner == "" {
-			owner = principal.OperatorID
+			owner = principal.OperatorUserID
 		}
-		if owner != principal.OperatorID {
+		if owner != principal.OperatorUserID {
 			WriteValidationProblem(w, r, "owner must match the authenticated principal for peer registration", nil)
 			return
 		}

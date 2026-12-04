@@ -616,8 +616,8 @@ ingress:
   forwardAuth:
     enabled: true
     responseHeaders:
-      - X-Appliance-User-Id
-      - X-Appliance-Operator-Scope-ID
+      - X-Appliance-Operator-User-ID
+      - X-Appliance-Operator-Account-ID
       - X-Appliance-Username
       - X-Appliance-Auth-Domain
       - X-Appliance-Scopes

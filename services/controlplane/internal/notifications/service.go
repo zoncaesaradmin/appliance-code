@@ -32,7 +32,7 @@ func NewService(licensingSvc *licensing.Service, store storage.LicensingStore) *
 	return &Service{licensing: licensingSvc, store: store, now: time.Now}
 }
 
-func (s *Service) List(ctx context.Context, operatorID string) ([]Notification, error) {
+func (s *Service) List(ctx context.Context, operatorUserID string) ([]Notification, error) {
 	st, err := s.licensing.Status(ctx)
 	if err != nil {
 		return nil, err
@@ -52,14 +52,14 @@ func (s *Service) List(ctx context.Context, operatorID string) ([]Notification, 
 	return out, nil
 }
 
-func (s *Service) Acknowledge(ctx context.Context, operatorID, notificationID string) error {
+func (s *Service) Acknowledge(ctx context.Context, operatorUserID, notificationID string) error {
 	// Unresolved licensing stays visible until licensing is resolved.
 	if notificationID == UnresolvedLicenseNotificationID {
 		return nil
 	}
 	return s.store.AcknowledgeNotification(ctx, storage.NotificationAck{
 		NotificationID: notificationID,
-		OperatorID:     operatorID,
+		OperatorUserID: operatorUserID,
 		AcknowledgedAt: s.now().UTC(),
 	})
 }

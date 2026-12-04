@@ -96,7 +96,7 @@ func (s eventSender) SendOTP(ctx context.Context, r otpRequest) error {
 	if len(channels) == 0 {
 		channels = s.channels
 	}
-	return s.client.Publish(ctx, "event.identity.otp.requested", "auth-service", &gen.IdentityEvent{Type: gen.IdentityEvent_OTP_REQUESTED, ChallengeId: r.ChallengeID, Phone: r.Phone, Factor: r.Factor, DeliveryChannels: channels, Purpose: r.Purpose, OriginChannel: r.OriginChannel, Audience: r.Audience, OperatorScopeId: r.OperatorScopeID, EncryptedCode: encrypted, ExpiresAt: timestamppb.New(r.ExpiresAt)})
+	return s.client.Publish(ctx, "event.identity.otp.requested", "auth-service", &gen.IdentityEvent{Type: gen.IdentityEvent_OTP_REQUESTED, ChallengeId: r.ChallengeID, Phone: r.Phone, Factor: r.Factor, DeliveryChannels: channels, Purpose: r.Purpose, OriginChannel: r.OriginChannel, Audience: r.Audience, OperatorAccountId: r.OperatorAccountID, EncryptedCode: encrypted, ExpiresAt: timestamppb.New(r.ExpiresAt)})
 }
 func connectMessaging(ctx context.Context, url string) (*messaging.Client, error) {
 	var client *messaging.Client

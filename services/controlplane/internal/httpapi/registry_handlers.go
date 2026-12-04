@@ -60,13 +60,13 @@ func (h *RegistryTokenHandlers) Token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.Operators.Get(r.Context(), principal.OperatorID)
+	user, err := h.Operators.Get(r.Context(), principal.OperatorUserID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
 
-	decisions, err := h.Authorizer.Authorize(r.Context(), principal.OperatorID, user.Username, principal.Permissions, requests)
+	decisions, err := h.Authorizer.Authorize(r.Context(), principal.OperatorUserID, user.Username, principal.Permissions, requests)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -82,7 +82,7 @@ func (h *RegistryTokenHandlers) Token(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jti := uuid.Must(uuid.NewV7()).String()
-	token, expiresAt, err := registryauth.IssueToken(h.Keys.RegistryPrivateKey, h.Keys.RegistryKeyID, h.Issuer, principal.OperatorID, "artifact-server", jti, access)
+	token, expiresAt, err := registryauth.IssueToken(h.Keys.RegistryPrivateKey, h.Keys.RegistryKeyID, h.Issuer, principal.OperatorUserID, "artifact-server", jti, access)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return

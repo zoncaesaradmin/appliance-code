@@ -202,7 +202,7 @@ func (h *AuthHandlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	err := h.Operators.ChangePassword(
 		r.Context(),
 		principal.Actor(requestIDFromRequest(r), r.RemoteAddr),
-		principal.OperatorID,
+		principal.OperatorUserID,
 		req.CurrentPassword,
 		req.NewPassword,
 	)
@@ -218,12 +218,12 @@ func (h *AuthHandlers) ChangePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 type sessionResponse struct {
-	OperatorID  string   `json:"operatorId"`
-	Username    string   `json:"username"`
-	DisplayName string   `json:"displayName"`
-	Domain      string   `json:"domain"`
-	AuthMethod  string   `json:"authMethod"`
-	Permissions []string `json:"permissions"`
+	OperatorUserID string   `json:"operatorUserId"`
+	Username       string   `json:"username"`
+	DisplayName    string   `json:"displayName"`
+	Domain         string   `json:"domain"`
+	AuthMethod     string   `json:"authMethod"`
+	Permissions    []string `json:"permissions"`
 }
 
 func (h *AuthHandlers) Session(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +246,7 @@ func (h *AuthHandlers) Session(w http.ResponseWriter, r *http.Request) {
 		displayName = principal.Username
 	}
 	writeJSON(w, http.StatusOK, sessionResponse{
-		OperatorID: principal.OperatorID, Username: principal.Username, DisplayName: displayName, Domain: domain,
+		OperatorUserID: principal.OperatorUserID, Username: principal.Username, DisplayName: displayName, Domain: domain,
 		AuthMethod: principal.AuthMethod, Permissions: perms,
 	})
 }

@@ -33,10 +33,10 @@ func NewAIProxyHandler(logger logging.Logger, baseURL string) (http.Handler, err
 			// context, never caller-provided values. The shared inference gateway
 			// records them with the routed model instance as the usage-accounting
 			// foundation.
-			pr.Out.Header.Del("X-Appliance-User-Id")
+			pr.Out.Header.Del("X-Appliance-Operator-User-ID")
 			pr.Out.Header.Del("X-Appliance-Request-Id")
 			if principal, ok := PrincipalFromContext(pr.In.Context()); ok {
-				pr.Out.Header.Set("X-Appliance-User-Id", principal.OperatorID)
+				pr.Out.Header.Set("X-Appliance-Operator-User-ID", principal.OperatorUserID)
 			}
 			if requestID := requestIDFromRequest(pr.In); requestID != "" {
 				pr.Out.Header.Set("X-Appliance-Request-Id", requestID)

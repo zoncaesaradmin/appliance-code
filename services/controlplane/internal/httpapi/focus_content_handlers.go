@@ -54,7 +54,7 @@ func (h *FocusContentHandlers) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := PrincipalFromContext(r.Context())
-	content := storage.FocusContent{ResourceType: resourceType, ResourcePath: resourcePath, Title: title, Message: message, PublishedAt: time.Now().UTC(), PublishedBy: actor.OperatorID}
+	content := storage.FocusContent{ResourceType: resourceType, ResourcePath: resourcePath, Title: title, Message: message, PublishedAt: time.Now().UTC(), PublishedBy: actor.OperatorUserID}
 	if err := h.Store.PutFocusContent(r.Context(), content); err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return

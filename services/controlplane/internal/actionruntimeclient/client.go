@@ -124,8 +124,8 @@ func (c *Client) doMultipartArchive(ctx context.Context, endpoint, archivePath, 
 		return err
 	}
 	_ = writer.WriteField("signature", signature)
-	if actor.OperatorID != "" {
-		_ = writer.WriteField("actorOperatorId", actor.OperatorID)
+	if actor.OperatorUserID != "" {
+		_ = writer.WriteField("actorOperatorUserId", actor.OperatorUserID)
 	}
 	if actor.AuthMethod != "" {
 		_ = writer.WriteField("actorAuthMethod", actor.AuthMethod)

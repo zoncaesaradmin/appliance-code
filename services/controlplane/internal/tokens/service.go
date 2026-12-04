@@ -46,10 +46,10 @@ func NewService(db storage.DB, tokens storage.TokenStore, recorder *audit.Record
 	return &Service{db: db, tokens: tokens, audit: recorder, keys: keyMaterial}
 }
 
-// Create issues a new API token for ownerOperatorID. A zero ttl selects
+// Create issues a new API token for ownerOperatorUserID. A zero ttl selects
 // DefaultLifetime; scopes may reduce, but never expand, the owner's
 // effective permissions and a nil scopes means "inherit all."
-func (s *Service) Create(ctx context.Context, actor audit.Actor, ownerOperatorID, name string, ttl time.Duration, scopes []string) (raw string, token storage.APIToken, err error) {
+func (s *Service) Create(ctx context.Context, actor audit.Actor, ownerOperatorUserID, name string, ttl time.Duration, scopes []string) (raw string, token storage.APIToken, err error) {
 	if ttl == 0 {
 		ttl = DefaultLifetime
 	}
@@ -65,7 +65,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, ownerOperatorID
 
 	now := time.Now().UTC()
 	token = storage.APIToken{
-		ID: uuid.Must(uuid.NewV7()).String(), OperatorID: ownerOperatorID, Name: name,
+		ID: uuid.Must(uuid.NewV7()).String(), OperatorUserID: ownerOperatorUserID, Name: name,
 		LookupID: lookupID, Digest: digest, Scopes: scopes,
 		CreatedAt: now, ExpiresAt: now.Add(ttl),
 	}
@@ -76,7 +76,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, ownerOperatorID
 		}
 		return s.audit.Record(ctx, actor, audit.Event{
 			Action: "tokens.create", TargetType: "api_token", TargetID: token.ID, Outcome: storage.AuditOutcomeSuccess,
-			Details: map[string]any{"name": name, "ownerOperatorId": ownerOperatorID},
+			Details: map[string]any{"name": name, "ownerOperatorUserId": ownerOperatorUserID},
 		})
 	})
 	if errors.Is(err, storage.ErrConflict) {
@@ -89,8 +89,8 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, ownerOperatorID
 }
 
 // ListByOperator returns the caller's active (non-revoked) API tokens.
-func (s *Service) ListByOperator(ctx context.Context, operatorID string) ([]storage.APIToken, error) {
-	return s.tokens.ListByOperator(ctx, operatorID)
+func (s *Service) ListByOperator(ctx context.Context, operatorUserID string) ([]storage.APIToken, error) {
+	return s.tokens.ListByOperator(ctx, operatorUserID)
 }
 
 func (s *Service) Get(ctx context.Context, id string) (storage.APIToken, error) {

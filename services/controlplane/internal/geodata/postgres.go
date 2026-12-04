@@ -28,19 +28,19 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 	return nil
 }
 
-func (s PostgresStore) List(ctx context.Context, operatorScopeID string) (json.RawMessage, error) {
+func (s PostgresStore) List(ctx context.Context, operatorAccountID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
 	}
 	var result []byte
-	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(json_agg(row_to_json(z) ORDER BY z.name, z.id), '[]'::json) FROM api.zones z WHERE z.operator_scope_id = $1 OR z.access_scope = 'platform_shared'`, operatorScopeID).Scan(&result)
+	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(json_agg(row_to_json(z) ORDER BY z.name, z.id), '[]'::json) FROM api.zones z WHERE z.operator_account_id = $1 OR z.access_scope = 'platform_shared'`, operatorAccountID).Scan(&result)
 	if err != nil {
 		return nil, fmt.Errorf("list zones: %w", err)
 	}
 	return json.RawMessage(result), nil
 }
 
-func (s PostgresStore) Search(ctx context.Context, operatorScopeID, term string, limit, offset int) (json.RawMessage, int, error) {
+func (s PostgresStore) Search(ctx context.Context, operatorAccountID, term string, limit, offset int) (json.RawMessage, int, error) {
 	if s.DB == nil {
 		return nil, 0, errors.New("geo database is required")
 	}
@@ -49,7 +49,7 @@ func (s PostgresStore) Search(ctx context.Context, operatorScopeID, term string,
 	if err := s.DB.QueryRowContext(ctx, `
 		SELECT count(*)
 		FROM api.zones z
-		WHERE (z.operator_scope_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)`, operatorScopeID, term, pattern).Scan(&total); err != nil {
+		WHERE (z.operator_account_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)`, operatorAccountID, term, pattern).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count zones: %w", err)
 	}
 	var result []byte
@@ -58,21 +58,21 @@ func (s PostgresStore) Search(ctx context.Context, operatorScopeID, term string,
 		FROM (
 			SELECT z.*
 			FROM api.zones z
-			WHERE (z.operator_scope_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)
+			WHERE (z.operator_account_id = $1 OR z.access_scope = 'platform_shared') AND ($2 = '' OR z.name ILIKE $3 OR z.id::text ILIKE $3 OR z.description ILIKE $3)
 			ORDER BY z.name, z.id
 			LIMIT $4 OFFSET $5
-		) page`, operatorScopeID, term, pattern, limit, offset).Scan(&result); err != nil {
+		) page`, operatorAccountID, term, pattern, limit, offset).Scan(&result); err != nil {
 		return nil, 0, fmt.Errorf("list zone page: %w", err)
 	}
 	return json.RawMessage(result), total, nil
 }
 
-func (s PostgresStore) Export(ctx context.Context, operatorScopeID string) (json.RawMessage, error) {
+func (s PostgresStore) Export(ctx context.Context, operatorAccountID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
 	}
 	var result []byte
-	if err := s.DB.QueryRowContext(ctx, `SELECT api.export_zones($1)`, operatorScopeID).Scan(&result); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT api.export_zones($1)`, operatorAccountID).Scan(&result); err != nil {
 		return nil, fmt.Errorf("export zones: %w", err)
 	}
 	return json.RawMessage(result), nil
@@ -82,7 +82,7 @@ func (s PostgresStore) ReplaceZones(ctx context.Context, zones []geosnapshot.Zon
 	return geosnapshot.PostgresLoader{DB: s.DB}.ReplaceZones(ctx, zones)
 }
 
-func (s PostgresStore) Save(ctx context.Context, operatorScopeID string, request SaveRequest) (SavedZone, error) {
+func (s PostgresStore) Save(ctx context.Context, operatorAccountID string, request SaveRequest) (SavedZone, error) {
 	if s.DB == nil {
 		return SavedZone{}, errors.New("geo database is required")
 	}
@@ -99,15 +99,15 @@ func (s PostgresStore) Save(ctx context.Context, operatorScopeID string, request
 	// produced a 400 after a successful insert and made browser retries create
 	// duplicate zones.
 	var id string
-	err = tx.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer, $6, $7, $8)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision, operatorScopeID, request.ZoneType, request.AccessScope).Scan(&id)
+	err = tx.QueryRowContext(ctx, `SELECT api.save_zone($1, $2, $3::jsonb, $4::uuid, $5::integer, $6, $7, $8)::text`, request.Name, request.Description, string(request.Geometry), request.ID, request.Revision, operatorAccountID, request.ZoneType, request.AccessScope).Scan(&id)
 	if err != nil {
 		return SavedZone{}, fmt.Errorf("save zone: %w", err)
 	}
 	var saved SavedZone
 	err = tx.QueryRowContext(ctx, `
-		SELECT id::text, name, operator_scope_id, zone_type, access_scope, center_latitude, center_longitude
+		SELECT id::text, name, operator_account_id, zone_type, access_scope, center_latitude, center_longitude
 		FROM public.zones
-		WHERE id = $1::uuid AND operator_scope_id = $2`, id, operatorScopeID).Scan(&saved.ID, &saved.Name, &saved.OperatorScopeID, &saved.ZoneType, &saved.AccessScope, &saved.Latitude, &saved.Longitude)
+		WHERE id = $1::uuid AND operator_account_id = $2`, id, operatorAccountID).Scan(&saved.ID, &saved.Name, &saved.OperatorAccountID, &saved.ZoneType, &saved.AccessScope, &saved.Latitude, &saved.Longitude)
 	if err != nil {
 		return SavedZone{}, fmt.Errorf("save zone: %w", err)
 	}
@@ -117,11 +117,11 @@ func (s PostgresStore) Save(ctx context.Context, operatorScopeID string, request
 	return saved, nil
 }
 
-func (s PostgresStore) Delete(ctx context.Context, operatorScopeID, id string) (bool, error) {
+func (s PostgresStore) Delete(ctx context.Context, operatorAccountID, id string) (bool, error) {
 	if s.DB == nil {
 		return false, errors.New("geo database is required")
 	}
-	result, err := s.DB.ExecContext(ctx, `DELETE FROM public.zones WHERE id = $1::uuid AND operator_scope_id = $2`, id, operatorScopeID)
+	result, err := s.DB.ExecContext(ctx, `DELETE FROM public.zones WHERE id = $1::uuid AND operator_account_id = $2`, id, operatorAccountID)
 	if err != nil {
 		return false, fmt.Errorf("delete zone %s: %w", id, err)
 	}

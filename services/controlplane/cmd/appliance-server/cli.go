@@ -73,7 +73,7 @@ func runBootstrapInit(argv []string) error {
 		return err
 	}
 
-	fmt.Printf("bootstrap: created administrator %q (id %s)\n", result.Username, result.AdminOperatorID)
+	fmt.Printf("bootstrap: created administrator %q (id %s)\n", result.Username, result.AdminOperatorUserID)
 	return nil
 }
 

@@ -14,8 +14,8 @@ This register tracks architecture decisions for the appliance control plane. An 
 | [0009](adr/0009-oci-toolchain.md) | Buildah, Podman, Skopeo, ORAS, Artifact Server, and Helm with explicit responsibilities | Accepted with compatibility gates | 2026-07-03 | Shared auth, trust policy, client matrix, build corpus, and air-gap tests |
 | [0010](adr/0010-v1-security-and-operations-defaults.md) | Concrete v1 auth, MCP, RBAC, HTTP, audit, telemetry, supply-chain, support, and Artifact Server defaults | Accepted with validation gates | 2026-07-03 | Security-policy, failure, air-gap, and minimum-host validation suites |
 | [0012](adr/0012-offline-first-appliance.md) | One complete air-gap package with no install-time or runtime public-network dependency | Accepted | 2026-07-03 | Egress-denied install, operation, update, restore, and conformance suites |
-| [0013](adr/0013-application-domain-terminology.md) | Application terminology separates operator/tenant, Geo microzone, zonity, member, provider, offering, capability, and channel; Provider is the provider-facing channel label | Superseded by ADR 0014 | 2026-12-02 | Replaced by the single operator-scope model |
-| [0014](adr/0014-single-operator-scope.md) | One appliance has one operator scope; tenant entities and tenant workflows are removed | Accepted | 2026-12-04 | Cross-repository terminology, migration, API, UI, and upgrade verification |
+| [0013](adr/0013-application-domain-terminology.md) | Application terminology separates operator/tenant, Geo microzone, zonity, member, provider, offering, capability, and channel; Provider is the provider-facing channel label | Superseded by ADR 0014 | 2026-12-02 | Replaced by the single operator-account model |
+| [0014](adr/0014-single-operator-account.md) | One appliance has one operator account; tenant entities and tenant workflows are removed | Accepted | 2026-12-04 | Fresh-install terminology, API, UI, and service contracts |
 
 ## Release Data Still To Pin
 

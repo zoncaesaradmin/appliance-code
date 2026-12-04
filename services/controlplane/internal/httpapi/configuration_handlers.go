@@ -48,7 +48,7 @@ func (h *ConfigurationHandlers) Archive(w http.ResponseWriter, r *http.Request) 
 	revisionID := request.RevisionID
 	if revisionID == "" {
 		principal, _ := PrincipalFromContext(r.Context())
-		revision, err := h.Configuration.Capture(r.Context(), principal.OperatorID)
+		revision, err := h.Configuration.Capture(r.Context(), principal.OperatorUserID)
 		if err != nil {
 			WriteProblem(w, r, http.StatusInternalServerError, "configuration_capture_failed", "Configuration capture failed", "")
 			return
@@ -109,7 +109,7 @@ func (h *ConfigurationHandlers) ImportArchive(w http.ResponseWriter, r *http.Req
 		return
 	}
 	principal, _ := PrincipalFromContext(r.Context())
-	revision, err := h.Archives.Import(r.Context(), r.PathValue("archiveID"), principal.OperatorID, request.Replace)
+	revision, err := h.Archives.Import(r.Context(), r.PathValue("archiveID"), principal.OperatorUserID, request.Replace)
 	if errors.Is(err, configuration.ErrArchiveNotFound) {
 		WriteProblem(w, r, http.StatusNotFound, "configuration_archive_not_found", "Configuration archive not found", "")
 		return
@@ -138,7 +138,7 @@ type configurationRevisionResponse struct {
 
 func (h *ConfigurationHandlers) Capture(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	revision, err := h.Configuration.Capture(r.Context(), principal.OperatorID)
+	revision, err := h.Configuration.Capture(r.Context(), principal.OperatorUserID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "configuration_capture_failed", "Configuration capture failed", "")
 		return
@@ -179,7 +179,7 @@ func (h *ConfigurationHandlers) Import(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusConflict, "configuration_import_requires_replace_confirmation", "Configuration import requires replacement confirmation", "Set replace to true after reviewing the import impact.")
 		return
 	}
-	revision, err := h.Configuration.ReplaceAndReconcile(r.Context(), request.Payload, principal.OperatorID)
+	revision, err := h.Configuration.ReplaceAndReconcile(r.Context(), request.Payload, principal.OperatorUserID)
 	if errors.Is(err, configuration.ErrInvalidSnapshot) {
 		WriteProblem(w, r, http.StatusBadRequest, "configuration_import_invalid", "Configuration import payload is invalid", "")
 		return

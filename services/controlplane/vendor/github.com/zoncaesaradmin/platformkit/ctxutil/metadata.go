@@ -40,8 +40,8 @@ func FieldsFromContext(ctx context.Context) map[string]interface{} {
 	if userID, ok := GetUserID(ctx); ok && userID != "" {
 		fields["userId"] = userID
 	}
-	if operatorScopeID, ok := GetOperatorScopeID(ctx); ok && operatorScopeID != "" {
-		fields["operatorScopeId"] = operatorScopeID
+	if operatorAccountID, ok := GetOperatorAccountID(ctx); ok && operatorAccountID != "" {
+		fields["operatorAccountId"] = operatorAccountID
 	}
 	if debugEnabled, ok := GetDebugEnabled(ctx); ok && debugEnabled {
 		fields["debugEnabled"] = true

@@ -3,7 +3,7 @@ package storage
 import "context"
 import "time"
 
-const DefaultOperatorScopeID = "default-operator-scope"
+const DefaultOperatorAccountID = "default-operator-account"
 
 // OperatorState is the lifecycle state of a local operator account.
 type OperatorState string
@@ -29,12 +29,12 @@ type Operator struct {
 // stored separately from the operator profile so a future external identity
 // provider can be linked without touching this table.
 type PasswordCredential struct {
-	OperatorID string
-	Algorithm  string
-	Params     string // JSON-encoded algorithm parameters recorded with the hash
-	Salt       []byte
-	Hash       []byte
-	UpdatedAt  time.Time
+	OperatorUserID string
+	Algorithm      string
+	Params         string // JSON-encoded algorithm parameters recorded with the hash
+	Salt           []byte
+	Hash           []byte
+	UpdatedAt      time.Time
 }
 
 // PasswordResetCredential is a single-use, time-limited, administrator-issued
@@ -42,13 +42,13 @@ type PasswordCredential struct {
 // non-secret value used to find the row before a constant-time digest
 // comparison.
 type PasswordResetCredential struct {
-	ID         string
-	OperatorID string
-	LookupID   string
-	Digest     []byte
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	UsedAt     *time.Time
+	ID             string
+	OperatorUserID string
+	LookupID       string
+	Digest         []byte
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	UsedAt         *time.Time
 }
 
 // OperatorStore persists operator-account and credential records.
@@ -63,7 +63,7 @@ type OperatorStore interface {
 	CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error)
 
 	SetPassword(ctx context.Context, cred PasswordCredential) error
-	GetPasswordCredential(ctx context.Context, operatorID string) (PasswordCredential, error)
+	GetPasswordCredential(ctx context.Context, operatorUserID string) (PasswordCredential, error)
 
 	CreatePasswordReset(ctx context.Context, cred PasswordResetCredential) error
 	GetPasswordResetByLookupID(ctx context.Context, lookupID string) (PasswordResetCredential, error)
@@ -101,25 +101,25 @@ type RoleStore interface {
 	SetRolePermissions(ctx context.Context, roleID string, permissionNames []string) error
 	ListRolePermissions(ctx context.Context, roleID string) ([]string, error)
 
-	AssignOperatorRole(ctx context.Context, operatorID, roleID string) error
-	RemoveOperatorRole(ctx context.Context, operatorID, roleID string) error
-	SetOperatorRoles(ctx context.Context, operatorID string, roleIDs []string) error
-	ListOperatorRoles(ctx context.Context, operatorID string) ([]Role, error)
+	AssignOperatorRole(ctx context.Context, operatorUserID, roleID string) error
+	RemoveOperatorRole(ctx context.Context, operatorUserID, roleID string) error
+	SetOperatorRoles(ctx context.Context, operatorUserID string, roleIDs []string) error
+	ListOperatorRoles(ctx context.Context, operatorUserID string) ([]Role, error)
 	ListOperatorsWithRole(ctx context.Context, roleID string) ([]string, error)
 }
 
 // APIToken is a long-lived, revocable, hashed-at-rest automation credential.
 type APIToken struct {
-	ID         string
-	OperatorID string
-	Name       string
-	LookupID   string
-	Digest     []byte
-	Scopes     []string // nil means "inherit all owner permissions"
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	LastUsedAt *time.Time
-	RevokedAt  *time.Time
+	ID             string
+	OperatorUserID string
+	Name           string
+	LookupID       string
+	Digest         []byte
+	Scopes         []string // nil means "inherit all owner permissions"
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	LastUsedAt     *time.Time
+	RevokedAt      *time.Time
 }
 
 // TokenStore persists APIToken records.
@@ -127,9 +127,9 @@ type TokenStore interface {
 	Create(ctx context.Context, t APIToken) error
 	GetByLookupID(ctx context.Context, lookupID string) (APIToken, error)
 	Get(ctx context.Context, id string) (APIToken, error)
-	ListByOperator(ctx context.Context, operatorID string) ([]APIToken, error)
+	ListByOperator(ctx context.Context, operatorUserID string) ([]APIToken, error)
 	Revoke(ctx context.Context, id string) error
-	RevokeAllForOperator(ctx context.Context, operatorID string) error
+	RevokeAllForOperator(ctx context.Context, operatorUserID string) error
 	TouchLastUsed(ctx context.Context, id string, when time.Time) error
 }
 
@@ -137,7 +137,7 @@ type TokenStore interface {
 // credentials, bounded by an absolute lifetime regardless of activity.
 type SessionFamily struct {
 	ID                string
-	OperatorID        string
+	OperatorUserID    string
 	AuthDomain        string // authentication domain used at login (e.g. "local")
 	DisplayName       string
 	CreatedAt         time.Time
@@ -164,9 +164,9 @@ type RefreshCredential struct {
 type SessionStore interface {
 	CreateFamily(ctx context.Context, family SessionFamily, refresh RefreshCredential) error
 	GetFamily(ctx context.Context, id string) (SessionFamily, error)
-	ListActiveFamiliesForOperator(ctx context.Context, operatorID string) ([]SessionFamily, error)
+	ListActiveFamiliesForOperator(ctx context.Context, operatorUserID string) ([]SessionFamily, error)
 	RevokeFamily(ctx context.Context, id, reason string) error
-	RevokeAllFamiliesForOperator(ctx context.Context, operatorID, reason string) error
+	RevokeAllFamiliesForOperator(ctx context.Context, operatorUserID, reason string) error
 	TouchFamily(ctx context.Context, id string, lastUsedAt time.Time) error
 
 	GetRefresh(ctx context.Context, familyID string) (RefreshCredential, error)
@@ -178,14 +178,14 @@ type SessionStore interface {
 // The gateway binds the resulting bridge session to the interactive session
 // family, so API tokens can never create a browser workspace.
 type WebUILaunchGrant struct {
-	ID         string
-	LookupID   string
-	Digest     []byte
-	OperatorID string
-	FamilyID   string
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	UsedAt     *time.Time
+	ID             string
+	LookupID       string
+	Digest         []byte
+	OperatorUserID string
+	FamilyID       string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	UsedAt         *time.Time
 }
 
 type WebUILaunchGrantStore interface {
@@ -198,13 +198,13 @@ type WebUILaunchGrantStore interface {
 // a launch grant is consumed. Only its digest is stored; the raw value lives
 // solely in the HttpOnly gateway cookie.
 type WebUIBridgeSession struct {
-	ID, LookupID string
-	Digest       []byte
-	OperatorID   string
-	FamilyID     string
-	CreatedAt    time.Time
-	ExpiresAt    time.Time
-	RevokedAt    *time.Time
+	ID, LookupID   string
+	Digest         []byte
+	OperatorUserID string
+	FamilyID       string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	RevokedAt      *time.Time
 }
 
 type WebUIBridgeSessionStore interface {
@@ -243,31 +243,31 @@ const (
 // AuditEvent is one immutable, hash-chained audit record. Details must never
 // contain passwords, raw tokens, authorization headers, or other secrets.
 type AuditEvent struct {
-	ID              string
-	Sequence        int64
-	OccurredAt      time.Time
-	ActorOperatorID string
-	ActorType       AuditActorType
-	AuthMethod      string
-	CredentialID    string
-	Action          string
-	TargetType      string
-	TargetID        string
-	Outcome         AuditOutcome
-	ReasonCode      string
-	RequestID       string
-	SourceAddr      string
-	Severity        AuditSeverity
-	Details         []byte // redacted JSON
+	ID                  string
+	Sequence            int64
+	OccurredAt          time.Time
+	ActorOperatorUserID string
+	ActorType           AuditActorType
+	AuthMethod          string
+	CredentialID        string
+	Action              string
+	TargetType          string
+	TargetID            string
+	Outcome             AuditOutcome
+	ReasonCode          string
+	RequestID           string
+	SourceAddr          string
+	Severity            AuditSeverity
+	Details             []byte // redacted JSON
 }
 
 // AuditFilter narrows AuditStore.List results.
 type AuditFilter struct {
-	ActorOperatorID string
-	Action          string
-	Since           time.Time
-	BeforeSequence  int64 // when > 0, return events with sequence strictly less than this
-	Limit           int
+	ActorOperatorUserID string
+	Action              string
+	Since               time.Time
+	BeforeSequence      int64 // when > 0, return events with sequence strictly less than this
+	Limit               int
 }
 
 // AuditCheckpoint records a verified point in the audit hash chain.

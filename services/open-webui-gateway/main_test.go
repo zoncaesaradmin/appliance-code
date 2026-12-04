@@ -57,7 +57,7 @@ func TestGatewayRequiresAndRevalidatesBridge(t *testing.T) {
 			return
 		}
 		validations++
-		_ = json.NewEncoder(w).Encode(bridgeResponse{OperatorID: "opaque-operator", DisplayName: "Alice"})
+		_ = json.NewEncoder(w).Encode(bridgeResponse{OperatorUserID: "opaque-operator", DisplayName: "Alice"})
 	}), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("X-Appliance-User"); got != "opaque-operator" {
 			t.Errorf("trusted user header = %q", got)
@@ -99,7 +99,7 @@ func TestGatewayLaunchUsesPOSTAndStrictCookie(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["grant"] != "one-time" {
 			t.Fatalf("unexpected grant body: %#v (%v)", body, err)
 		}
-		_ = json.NewEncoder(w).Encode(bridgeResponse{Bridge: "bridge-cookie", OperatorID: "operator-1"})
+		_ = json.NewEncoder(w).Encode(bridgeResponse{Bridge: "bridge-cookie", OperatorUserID: "operator-1"})
 	}), http.NotFoundHandler())
 
 	req := httptest.NewRequest(http.MethodPost, "https://appliance.invalid/webui/launch", strings.NewReader("grant=one-time"))

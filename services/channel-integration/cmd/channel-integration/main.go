@@ -56,7 +56,7 @@ func main() {
 		}
 		var resolver *identityclient.Client
 		if c.IdentityURL != "" && channel.Audience == "customer" {
-			resolver, err = identityclient.New(c.IdentityURL, c.IdentityKey, channel.OperatorScopeID, channel.ChannelID)
+			resolver, err = identityclient.New(c.IdentityURL, c.IdentityKey, channel.OperatorAccountID, channel.ChannelID)
 			if err != nil {
 				logger.Error("cannot initialize application identity resolver")
 				os.Exit(1)
@@ -110,7 +110,7 @@ func main() {
 				cancel()
 				return
 			}
-			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_scope_id", c.Channels[index].OperatorScopeID, "auto_register", true)
+			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", c.Channels[index].OperatorAccountID, "auto_register", true)
 		}
 		if c.MessagingURL == "" {
 			handler.SetReady(true)

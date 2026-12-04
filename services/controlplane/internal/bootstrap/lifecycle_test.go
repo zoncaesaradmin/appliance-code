@@ -85,7 +85,7 @@ func TestBootstrapCreatesAdministrator(t *testing.T) {
 		t.Errorf("Username = %q, want admin", result.Username)
 	}
 
-	perms, err := h.authz.EffectivePermissions(ctx, result.AdminOperatorID)
+	perms, err := h.authz.EffectivePermissions(ctx, result.AdminOperatorUserID)
 	if err != nil {
 		t.Fatalf("EffectivePermissions: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValidateAccessToken: %v", err)
 	}
-	if user.ID != result.AdminOperatorID || claims.FamilyID != login.FamilyID {
+	if user.ID != result.AdminOperatorUserID || claims.FamilyID != login.FamilyID {
 		t.Errorf("validated token doesn't match issued session: user=%+v claims=%+v", user, claims)
 	}
 
@@ -154,7 +154,7 @@ func TestLoginRefreshLogoutLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Login: %v", err)
 	}
-	if err := h.sessions.Logout(ctx, audit.Actor{OperatorID: result.AdminOperatorID, Type: storage.AuditActorOperator}, login2.FamilyID); err != nil {
+	if err := h.sessions.Logout(ctx, audit.Actor{OperatorUserID: result.AdminOperatorUserID, Type: storage.AuditActorOperator}, login2.FamilyID); err != nil {
 		t.Fatalf("Logout: %v", err)
 	}
 	if _, err := h.sessions.Refresh(ctx, "127.0.0.1", "req-6", login2.RefreshToken); !errors.Is(err, authn.ErrInvalidRefreshToken) {
@@ -202,7 +202,7 @@ func TestDisableRevokesSessionsAndTokens(t *testing.T) {
 		t.Fatalf("Create token: %v", err)
 	}
 
-	if err := h.operators.Disable(ctx, audit.Actor{OperatorID: admin.AdminOperatorID, Type: storage.AuditActorOperator}, dev.ID); err != nil {
+	if err := h.operators.Disable(ctx, audit.Actor{OperatorUserID: admin.AdminOperatorUserID, Type: storage.AuditActorOperator}, dev.ID); err != nil {
 		t.Fatalf("Disable: %v", err)
 	}
 
@@ -230,10 +230,10 @@ func TestLastAdministratorInvariant(t *testing.T) {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 
-	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorID); !errors.Is(err, operators.ErrLastAdministrator) {
+	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorUserID); !errors.Is(err, operators.ErrLastAdministrator) {
 		t.Errorf("disabling the last administrator error = %v, want ErrLastAdministrator", err)
 	}
-	if err := h.roles.SetOperatorRoles(ctx, systemActor(), admin.AdminOperatorID, []string{roles.ViewerRoleID}); !errors.Is(err, roles.ErrLastAdministrator) {
+	if err := h.roles.SetOperatorRoles(ctx, systemActor(), admin.AdminOperatorUserID, []string{roles.ViewerRoleID}); !errors.Is(err, roles.ErrLastAdministrator) {
 		t.Errorf("demoting the last administrator error = %v, want ErrLastAdministrator", err)
 	}
 
@@ -245,7 +245,7 @@ func TestLastAdministratorInvariant(t *testing.T) {
 	if err := h.roles.SetOperatorRoles(ctx, systemActor(), second.ID, []string{roles.AdministratorRoleID}); err != nil {
 		t.Fatalf("promoting second admin: %v", err)
 	}
-	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorID); err != nil {
+	if err := h.operators.Disable(ctx, systemActor(), admin.AdminOperatorUserID); err != nil {
 		t.Errorf("disabling the first admin should now succeed: %v", err)
 	}
 }
@@ -263,7 +263,7 @@ func TestPasswordResetInvalidatesSessionsAndSetsNewPassword(t *testing.T) {
 		t.Fatalf("Login: %v", err)
 	}
 
-	raw, err := h.operators.InitiatePasswordReset(ctx, systemActor(), admin.AdminOperatorID)
+	raw, err := h.operators.InitiatePasswordReset(ctx, systemActor(), admin.AdminOperatorUserID)
 	if err != nil {
 		t.Fatalf("InitiatePasswordReset: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestAPITokenCreateAuthenticateRevoke(t *testing.T) {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 
-	raw, tok, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorID, "test-token", 0, nil)
+	raw, tok, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorUserID, "test-token", 0, nil)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -319,7 +319,7 @@ func TestAPITokenCreateAuthenticateRevoke(t *testing.T) {
 		t.Errorf("authenticating a revoked token error = %v, want ErrInvalidToken", err)
 	}
 
-	if _, _, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorID, "bad-ttl", time.Minute, nil); !errors.Is(err, tokens.ErrInvalidLifetime) {
+	if _, _, err := h.tokens.Create(ctx, systemActor(), admin.AdminOperatorUserID, "bad-ttl", time.Minute, nil); !errors.Is(err, tokens.ErrInvalidLifetime) {
 		t.Errorf("creating a token below MinLifetime error = %v, want ErrInvalidLifetime", err)
 	}
 }

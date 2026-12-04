@@ -27,9 +27,9 @@ func (s *TokenStore) Create(ctx context.Context, t storage.APIToken) error {
 		return err
 	}
 	_, err = s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO api_tokens (id, operator_id, name, lookup_id, digest, scopes, created_at, expires_at)
+		INSERT INTO api_tokens (id, operator_user_id, name, lookup_id, digest, scopes, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.ID, t.OperatorID, t.Name, t.LookupID, t.Digest, scopesJSON,
+		t.ID, t.OperatorUserID, t.Name, t.LookupID, t.Digest, scopesJSON,
 		t.CreatedAt.Format(time.RFC3339Nano), t.ExpiresAt.Format(time.RFC3339Nano),
 	)
 	if isUniqueConstraintErr(err) {
@@ -63,7 +63,7 @@ func decodeScopes(raw []byte) ([]string, error) {
 	return scopes, nil
 }
 
-const selectAPITokenColumns = `id, operator_id, name, lookup_id, digest, scopes, created_at, expires_at, last_used_at, revoked_at`
+const selectAPITokenColumns = `id, operator_user_id, name, lookup_id, digest, scopes, created_at, expires_at, last_used_at, revoked_at`
 
 func scanAPIToken(row interface{ Scan(dest ...any) error }) (storage.APIToken, error) {
 	var (
@@ -72,7 +72,7 @@ func scanAPIToken(row interface{ Scan(dest ...any) error }) (storage.APIToken, e
 		createdAt, expiresAt  string
 		lastUsedAt, revokedAt sql.NullString
 	)
-	if err := row.Scan(&t.ID, &t.OperatorID, &t.Name, &t.LookupID, &t.Digest, &scopesRaw, &createdAt, &expiresAt, &lastUsedAt, &revokedAt); err != nil {
+	if err := row.Scan(&t.ID, &t.OperatorUserID, &t.Name, &t.LookupID, &t.Digest, &scopesRaw, &createdAt, &expiresAt, &lastUsedAt, &revokedAt); err != nil {
 		return storage.APIToken{}, err
 	}
 
@@ -129,12 +129,12 @@ func (s *TokenStore) Get(ctx context.Context, id string) (storage.APIToken, erro
 	return t, nil
 }
 
-func (s *TokenStore) ListByOperator(ctx context.Context, operatorID string) ([]storage.APIToken, error) {
+func (s *TokenStore) ListByOperator(ctx context.Context, operatorUserID string) ([]storage.APIToken, error) {
 	// Soft-revoked tokens remain in the table for audit, but operator-facing
 	// lists only return active tokens so revoke removes them from the UI.
-	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT `+selectAPITokenColumns+` FROM api_tokens WHERE operator_id = ? AND revoked_at IS NULL ORDER BY created_at ASC`, operatorID)
+	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT `+selectAPITokenColumns+` FROM api_tokens WHERE operator_user_id = ? AND revoked_at IS NULL ORDER BY created_at ASC`, operatorUserID)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: listing api tokens for user %s: %w", operatorID, err)
+		return nil, fmt.Errorf("sqlite: listing api tokens for user %s: %w", operatorUserID, err)
 	}
 	defer rows.Close()
 
@@ -167,13 +167,13 @@ func (s *TokenStore) Revoke(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *TokenStore) RevokeAllForOperator(ctx context.Context, operatorID string) error {
+func (s *TokenStore) RevokeAllForOperator(ctx context.Context, operatorUserID string) error {
 	_, err := s.db.q(ctx).ExecContext(ctx,
-		`UPDATE api_tokens SET revoked_at = ? WHERE operator_id = ? AND revoked_at IS NULL`,
-		time.Now().UTC().Format(time.RFC3339Nano), operatorID,
+		`UPDATE api_tokens SET revoked_at = ? WHERE operator_user_id = ? AND revoked_at IS NULL`,
+		time.Now().UTC().Format(time.RFC3339Nano), operatorUserID,
 	)
 	if err != nil {
-		return fmt.Errorf("sqlite: revoking api tokens for user %s: %w", operatorID, err)
+		return fmt.Errorf("sqlite: revoking api tokens for user %s: %w", operatorUserID, err)
 	}
 	return nil
 }

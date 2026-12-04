@@ -160,9 +160,9 @@ func readArchive(r *http.Request) (string, string, audit.Actor, func(), error) {
 		return "", "", actor, cleanup, errors.New("signature is required")
 	}
 	actor = audit.Actor{
-		OperatorID: r.FormValue("actorOperatorId"),
-		Type:       storage.AuditActorOperator,
-		AuthMethod: r.FormValue("actorAuthMethod"),
+		OperatorUserID: r.FormValue("actorOperatorUserId"),
+		Type:           storage.AuditActorOperator,
+		AuthMethod:     r.FormValue("actorAuthMethod"),
 	}
 	file, _, err := r.FormFile("archive")
 	if err != nil {

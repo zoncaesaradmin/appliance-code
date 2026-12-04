@@ -134,7 +134,7 @@ func (s *Service) AcceptBaseEntitlement(ctx context.Context, actor audit.Actor) 
 		rec.LicenseDocument = ""
 		rec.LicenseSummaryJSON = string(summary)
 		rec.AcceptedAt = &now
-		rec.AcceptedByOperatorID = actor.OperatorID
+		rec.AcceptedByOperatorUserID = actor.OperatorUserID
 		rec.UpdatedAt = now
 		if err := s.store.PutLicensing(txCtx, rec); err != nil {
 			return err
@@ -188,7 +188,7 @@ func (s *Service) ImportLicense(ctx context.Context, actor audit.Actor, raw stri
 		rec.LicenseDocument = strings.TrimSpace(raw)
 		rec.LicenseSummaryJSON = string(summary)
 		rec.AcceptedAt = &now
-		rec.AcceptedByOperatorID = actor.OperatorID
+		rec.AcceptedByOperatorUserID = actor.OperatorUserID
 		rec.UpdatedAt = now
 		if err := s.store.PutLicensing(txCtx, rec); err != nil {
 			return err

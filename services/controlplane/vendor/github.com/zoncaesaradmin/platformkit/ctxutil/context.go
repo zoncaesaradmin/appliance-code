@@ -9,13 +9,13 @@ import (
 type Key string
 
 const (
-	TraceIDKey         Key = "ctxutil.traceId"
-	RequestIDKey       Key = "ctxutil.requestId"
-	CorrelationIDKey   Key = "ctxutil.correlationId"
-	UserIDKey          Key = "ctxutil.userId"
-	OperatorScopeIDKey Key = "ctxutil.operatorScopeId"
-	DebugEnabledKey    Key = "ctxutil.debugEnabled"
-	fieldsKey          Key = "ctxutil.fields"
+	TraceIDKey           Key = "ctxutil.traceId"
+	RequestIDKey         Key = "ctxutil.requestId"
+	CorrelationIDKey     Key = "ctxutil.correlationId"
+	UserIDKey            Key = "ctxutil.userId"
+	OperatorAccountIDKey Key = "ctxutil.operatorAccountId"
+	DebugEnabledKey      Key = "ctxutil.debugEnabled"
+	fieldsKey            Key = "ctxutil.fields"
 )
 
 // WithTraceID stores a trace ID in the context.
@@ -58,14 +58,14 @@ func GetUserID(ctx context.Context) (string, bool) {
 	return lookupString(ctx, UserIDKey, "userId", "userID", "user_id")
 }
 
-// WithOperatorScopeID stores an operator-scope ID in the context.
-func WithOperatorScopeID(ctx context.Context, operatorScopeID string) context.Context {
-	return withValue(ctx, OperatorScopeIDKey, operatorScopeID)
+// WithOperatorAccountID stores an operator-account ID in the context.
+func WithOperatorAccountID(ctx context.Context, operatorAccountID string) context.Context {
+	return withValue(ctx, OperatorAccountIDKey, operatorAccountID)
 }
 
-// GetOperatorScopeID reads an operator-scope ID from the context.
-func GetOperatorScopeID(ctx context.Context) (string, bool) {
-	return lookupString(ctx, OperatorScopeIDKey, "operatorScopeId", "operatorScopeID", "operator_scope_id")
+// GetOperatorAccountID reads an operator-account ID from the context.
+func GetOperatorAccountID(ctx context.Context) (string, bool) {
+	return lookupString(ctx, OperatorAccountIDKey, "operatorAccountId", "operatorAccountID", "operator_account_id")
 }
 
 // WithDebugEnabled stores a per-flow debug override in the context.

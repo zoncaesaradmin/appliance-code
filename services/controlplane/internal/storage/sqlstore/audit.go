@@ -47,12 +47,12 @@ func (s *AuditStore) Append(ctx context.Context, event storage.AuditEvent) error
 
 		_, err := s.db.q(ctx).ExecContext(ctx, `
 			INSERT INTO audit_events (
-				id, sequence, occurred_at, actor_operator_id, actor_type, auth_method, credential_id,
+				id, sequence, occurred_at, actor_operator_user_id, actor_type, auth_method, credential_id,
 				action, target_type, target_id, outcome, reason_code, request_id, source_addr,
 				severity, details, prev_hash, hash
 			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			event.ID, nextSeq, event.OccurredAt.Format(time.RFC3339Nano),
-			nullableString(event.ActorOperatorID), string(event.ActorType), nullableString(event.AuthMethod), nullableString(event.CredentialID),
+			nullableString(event.ActorOperatorUserID), string(event.ActorType), nullableString(event.AuthMethod), nullableString(event.CredentialID),
 			event.Action, nullableString(event.TargetType), nullableString(event.TargetID), string(event.Outcome), nullableString(event.ReasonCode),
 			nullableString(event.RequestID), nullableString(event.SourceAddr), string(event.Severity), event.Details, lastHash, hash,
 		)
@@ -71,7 +71,7 @@ func chainHash(sequence int64, e storage.AuditEvent, prevHash []byte) []byte {
 	b.WriteByte(0x1f)
 	b.WriteString(e.OccurredAt.UTC().Format(time.RFC3339Nano))
 	b.WriteByte(0x1f)
-	b.WriteString(e.ActorOperatorID)
+	b.WriteString(e.ActorOperatorUserID)
 	b.WriteByte(0x1f)
 	b.WriteString(string(e.ActorType))
 	b.WriteByte(0x1f)
@@ -109,13 +109,13 @@ func (s *AuditStore) List(ctx context.Context, filter storage.AuditFilter) ([]st
 		limit = 50
 	}
 
-	query := `SELECT id, sequence, occurred_at, actor_operator_id, actor_type, auth_method, credential_id,
+	query := `SELECT id, sequence, occurred_at, actor_operator_user_id, actor_type, auth_method, credential_id,
 		action, target_type, target_id, outcome, reason_code, request_id, source_addr, severity, details
 		FROM audit_events WHERE 1 = 1`
 	var args []any
-	if filter.ActorOperatorID != "" {
-		query += ` AND actor_operator_id = ?`
-		args = append(args, filter.ActorOperatorID)
+	if filter.ActorOperatorUserID != "" {
+		query += ` AND actor_operator_user_id = ?`
+		args = append(args, filter.ActorOperatorUserID)
 	}
 	if filter.Action != "" {
 		query += ` AND action = ?`
@@ -152,13 +152,13 @@ func (s *AuditStore) List(ctx context.Context, filter storage.AuditFilter) ([]st
 
 func scanAuditEvent(row interface{ Scan(dest ...any) error }) (storage.AuditEvent, int64, error) {
 	var (
-		e                                                                                                  storage.AuditEvent
-		sequence                                                                                           int64
-		occurredAt                                                                                         string
-		actorOperatorID, authMethod, credentialID, targetType, targetID, reasonCode, requestID, sourceAddr sql.NullString
+		e                                                                                                      storage.AuditEvent
+		sequence                                                                                               int64
+		occurredAt                                                                                             string
+		actorOperatorUserID, authMethod, credentialID, targetType, targetID, reasonCode, requestID, sourceAddr sql.NullString
 	)
 	if err := row.Scan(
-		&e.ID, &sequence, &occurredAt, &actorOperatorID, &e.ActorType, &authMethod, &credentialID,
+		&e.ID, &sequence, &occurredAt, &actorOperatorUserID, &e.ActorType, &authMethod, &credentialID,
 		&e.Action, &targetType, &targetID, &e.Outcome, &reasonCode, &requestID, &sourceAddr,
 		&e.Severity, &e.Details,
 	); err != nil {
@@ -169,7 +169,7 @@ func scanAuditEvent(row interface{ Scan(dest ...any) error }) (storage.AuditEven
 	if e.OccurredAt, err = time.Parse(time.RFC3339Nano, occurredAt); err != nil {
 		return storage.AuditEvent{}, 0, err
 	}
-	e.ActorOperatorID = actorOperatorID.String
+	e.ActorOperatorUserID = actorOperatorUserID.String
 	e.AuthMethod = authMethod.String
 	e.CredentialID = credentialID.String
 	e.TargetType = targetType.String
@@ -187,7 +187,7 @@ func scanAuditEvent(row interface{ Scan(dest ...any) error }) (storage.AuditEven
 // prev_hash as the baseline.
 func (s *AuditStore) VerifyChain(ctx context.Context) error {
 	rows, err := s.db.q(ctx).QueryContext(ctx, `
-		SELECT id, sequence, occurred_at, actor_operator_id, actor_type, auth_method, credential_id,
+		SELECT id, sequence, occurred_at, actor_operator_user_id, actor_type, auth_method, credential_id,
 			action, target_type, target_id, outcome, reason_code, request_id, source_addr, severity, details,
 			prev_hash, hash
 		FROM audit_events ORDER BY sequence ASC`)
@@ -200,14 +200,14 @@ func (s *AuditStore) VerifyChain(ctx context.Context) error {
 	first := true
 	for rows.Next() {
 		var (
-			e                                                                                                  storage.AuditEvent
-			sequence                                                                                           int64
-			occurredAt                                                                                         string
-			actorOperatorID, authMethod, credentialID, targetType, targetID, reasonCode, requestID, sourceAddr sql.NullString
-			prevHash, hash                                                                                     []byte
+			e                                                                                                      storage.AuditEvent
+			sequence                                                                                               int64
+			occurredAt                                                                                             string
+			actorOperatorUserID, authMethod, credentialID, targetType, targetID, reasonCode, requestID, sourceAddr sql.NullString
+			prevHash, hash                                                                                         []byte
 		)
 		if err := rows.Scan(
-			&e.ID, &sequence, &occurredAt, &actorOperatorID, &e.ActorType, &authMethod, &credentialID,
+			&e.ID, &sequence, &occurredAt, &actorOperatorUserID, &e.ActorType, &authMethod, &credentialID,
 			&e.Action, &targetType, &targetID, &e.Outcome, &reasonCode, &requestID, &sourceAddr,
 			&e.Severity, &e.Details, &prevHash, &hash,
 		); err != nil {
@@ -216,7 +216,7 @@ func (s *AuditStore) VerifyChain(ctx context.Context) error {
 		if e.OccurredAt, err = time.Parse(time.RFC3339Nano, occurredAt); err != nil {
 			return err
 		}
-		e.ActorOperatorID, e.AuthMethod, e.CredentialID = actorOperatorID.String, authMethod.String, credentialID.String
+		e.ActorOperatorUserID, e.AuthMethod, e.CredentialID = actorOperatorUserID.String, authMethod.String, credentialID.String
 		e.TargetType, e.TargetID, e.ReasonCode = targetType.String, targetID.String, reasonCode.String
 		e.RequestID, e.SourceAddr = requestID.String, sourceAddr.String
 		e.Sequence = sequence
@@ -310,7 +310,7 @@ func (s *AuditStore) ExportEvents(ctx context.Context, sinceSequence int64, limi
 		limit = 500
 	}
 	rows, err := s.db.q(ctx).QueryContext(ctx, `
-		SELECT id, sequence, occurred_at, actor_operator_id, actor_type, auth_method, credential_id,
+		SELECT id, sequence, occurred_at, actor_operator_user_id, actor_type, auth_method, credential_id,
 			action, target_type, target_id, outcome, reason_code, request_id, source_addr, severity, details
 		FROM audit_events
 		WHERE sequence > ?

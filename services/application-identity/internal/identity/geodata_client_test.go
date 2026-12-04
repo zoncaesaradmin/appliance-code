@@ -19,11 +19,11 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 		if r.Header.Get("X-Application-Identity-Key") != base64.StdEncoding.EncodeToString(key) {
 			t.Fatalf("Geo key header = %q", r.Header.Get("X-Application-Identity-Key"))
 		}
-		if r.Header.Get("X-Application-Operator-Scope-ID") != "default-operator-scope" {
-			t.Fatalf("Geo operator-scope header = %q", r.Header.Get("X-Application-Operator-Scope-ID"))
+		if r.Header.Get("X-Application-Operator-Account-ID") != "default-operator-account" {
+			t.Fatalf("Geo operator-account header = %q", r.Header.Get("X-Application-Operator-Account-ID"))
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","operator_scope_id":"default-operator-scope","zone_type":"residential","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
+		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","operator_account_id":"default-operator-account","zone_type":"residential","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
 	}))
 	defer server.Close()
 
@@ -31,7 +31,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	zones, err := reader.NearbyZones(context.Background(), "default-operator-scope", 12.72, 77.71, 10, 5)
+	zones, err := reader.NearbyZones(context.Background(), "default-operator-account", 12.72, 77.71, 10, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,13 +49,13 @@ func TestHTTPGeoZoneReaderRejectsInvalidConfiguration(t *testing.T) {
 	}
 }
 
-func TestZoneVisibleToOperatorScopeAllowsPlatformSharedOwnership(t *testing.T) {
-	shared := Zone{OperatorScopeID: "default-operator-scope", AccessScope: "platform_shared"}
-	if !zoneVisibleToOperatorScope(shared, "operator-a") {
-		t.Fatal("platform-shared zone should be visible to another operator scope")
+func TestZoneVisibleToOperatorAccountAllowsPlatformSharedOwnership(t *testing.T) {
+	shared := Zone{OperatorAccountID: "default-operator-account", AccessScope: "platform_shared"}
+	if !zoneVisibleToOperatorAccount(shared, "operator-a") {
+		t.Fatal("platform-shared zone should be visible to another operator account")
 	}
-	private := Zone{OperatorScopeID: "default-operator-scope", AccessScope: "operator"}
-	if zoneVisibleToOperatorScope(private, "operator-a") {
-		t.Fatal("operator-only zone should not be visible to another operator scope")
+	private := Zone{OperatorAccountID: "default-operator-account", AccessScope: "operator"}
+	if zoneVisibleToOperatorAccount(private, "operator-a") {
+		t.Fatal("operator-only zone should not be visible to another operator account")
 	}
 }

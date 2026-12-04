@@ -122,7 +122,7 @@ func (s *SessionService) Guest(ctx context.Context, sourceAddr, requestID, name 
 	if err != nil {
 		return LoginResult{}, err
 	}
-	if err := s.audit.Record(ctx, audit.Actor{OperatorID: user.ID, Type: storage.AuditActorAnonymous, AuthMethod: "guest", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
+	if err := s.audit.Record(ctx, audit.Actor{OperatorUserID: user.ID, Type: storage.AuditActorAnonymous, AuthMethod: "guest", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
 		Action: "auth.guest", TargetType: "operator", TargetID: user.ID, Outcome: storage.AuditOutcomeSuccess,
 		Details: map[string]any{"name": name},
 	}); err != nil {
@@ -183,7 +183,7 @@ func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, req
 		return LoginResult{}, err
 	}
 
-	if err := s.audit.Record(ctx, audit.Actor{OperatorID: user.ID, Type: storage.AuditActorOperator, AuthMethod: "password", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
+	if err := s.audit.Record(ctx, audit.Actor{OperatorUserID: user.ID, Type: storage.AuditActorOperator, AuthMethod: "password", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
 		Action: "auth.login", TargetType: "operator", TargetID: user.ID, Outcome: storage.AuditOutcomeSuccess,
 		Details: map[string]any{"domain": AuthDomainLocal},
 	}); err != nil {
@@ -221,7 +221,7 @@ func (s *SessionService) createSessionFamily(ctx context.Context, user storage.O
 		displayName = user.DisplayName
 	}
 	family := storage.SessionFamily{
-		ID: uuid.Must(uuid.NewV7()).String(), OperatorID: user.ID, AuthDomain: domain,
+		ID: uuid.Must(uuid.NewV7()).String(), OperatorUserID: user.ID, AuthDomain: domain,
 		DisplayName: displayName,
 		CreatedAt:   now, LastUsedAt: now, AbsoluteExpiresAt: now.Add(RefreshAbsoluteLifetime),
 	}
@@ -342,7 +342,7 @@ func (s *SessionService) Refresh(ctx context.Context, sourceAddr, requestID, ref
 			if err := s.sessions.RevokeFamily(ctx, familyID, "refresh token reuse detected"); err != nil {
 				return err
 			}
-			return s.audit.Record(ctx, audit.Actor{OperatorID: family.OperatorID, Type: storage.AuditActorOperator, AuthMethod: "refresh_token", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
+			return s.audit.Record(ctx, audit.Actor{OperatorUserID: family.OperatorUserID, Type: storage.AuditActorOperator, AuthMethod: "refresh_token", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
 				Action: "auth.refresh_reuse_detected", TargetType: "session_family", TargetID: familyID,
 				Outcome: storage.AuditOutcomeDenied, Severity: storage.AuditSeverityHigh,
 			})
@@ -356,7 +356,7 @@ func (s *SessionService) Refresh(ctx context.Context, sourceAddr, requestID, ref
 		return LoginResult{}, ErrInvalidRefreshToken
 	}
 
-	user, err := s.operators.Get(ctx, family.OperatorID)
+	user, err := s.operators.Get(ctx, family.OperatorUserID)
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -386,7 +386,7 @@ func (s *SessionService) Refresh(ctx context.Context, sourceAddr, requestID, ref
 			AccessToken: accessToken, RefreshToken: familyScopedRefreshToken(familyID, newRaw),
 			FamilyID: familyID, AccessExpiresAt: now.Add(SessionAccessLifetime),
 		}
-		return s.audit.Record(ctx, audit.Actor{OperatorID: user.ID, Type: storage.AuditActorOperator, AuthMethod: "refresh_token", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
+		return s.audit.Record(ctx, audit.Actor{OperatorUserID: user.ID, Type: storage.AuditActorOperator, AuthMethod: "refresh_token", RequestID: requestID, SourceAddr: sourceAddr}, audit.Event{
 			Action: "auth.refresh", TargetType: "session_family", TargetID: familyID, Outcome: storage.AuditOutcomeSuccess,
 			Details: map[string]any{"domain": family.AuthDomain},
 		})

@@ -197,52 +197,52 @@ func (s *RoleStore) ListRolePermissions(ctx context.Context, roleID string) ([]s
 	return names, rows.Err()
 }
 
-func (s *RoleStore) AssignOperatorRole(ctx context.Context, operatorID, roleID string) error {
+func (s *RoleStore) AssignOperatorRole(ctx context.Context, operatorUserID, roleID string) error {
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO operator_roles (operator_id, role_id, created_at) VALUES (?, ?, ?)
-		ON CONFLICT (operator_id, role_id) DO NOTHING`,
-		operatorID, roleID, time.Now().UTC().Format(time.RFC3339Nano),
+		INSERT INTO operator_roles (operator_user_id, role_id, created_at) VALUES (?, ?, ?)
+		ON CONFLICT (operator_user_id, role_id) DO NOTHING`,
+		operatorUserID, roleID, time.Now().UTC().Format(time.RFC3339Nano),
 	)
 	if err != nil {
-		return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorID, err)
+		return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorUserID, err)
 	}
 	return nil
 }
 
-func (s *RoleStore) RemoveOperatorRole(ctx context.Context, operatorID, roleID string) error {
-	_, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_id = ? AND role_id = ?`, operatorID, roleID)
+func (s *RoleStore) RemoveOperatorRole(ctx context.Context, operatorUserID, roleID string) error {
+	_, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_user_id = ? AND role_id = ?`, operatorUserID, roleID)
 	if err != nil {
-		return fmt.Errorf("sqlite: removing role %s from user %s: %w", roleID, operatorID, err)
+		return fmt.Errorf("sqlite: removing role %s from user %s: %w", roleID, operatorUserID, err)
 	}
 	return nil
 }
 
-func (s *RoleStore) SetOperatorRoles(ctx context.Context, operatorID string, roleIDs []string) error {
+func (s *RoleStore) SetOperatorRoles(ctx context.Context, operatorUserID string, roleIDs []string) error {
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_id = ?`, operatorID); err != nil {
-			return fmt.Errorf("sqlite: clearing roles for user %s: %w", operatorID, err)
+		if _, err := s.db.q(ctx).ExecContext(ctx, `DELETE FROM operator_roles WHERE operator_user_id = ?`, operatorUserID); err != nil {
+			return fmt.Errorf("sqlite: clearing roles for user %s: %w", operatorUserID, err)
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
 		for _, roleID := range roleIDs {
 			if _, err := s.db.q(ctx).ExecContext(ctx,
-				`INSERT INTO operator_roles (operator_id, role_id, created_at) VALUES (?, ?, ?)`, operatorID, roleID, now,
+				`INSERT INTO operator_roles (operator_user_id, role_id, created_at) VALUES (?, ?, ?)`, operatorUserID, roleID, now,
 			); err != nil {
-				return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorID, err)
+				return fmt.Errorf("sqlite: assigning role %s to user %s: %w", roleID, operatorUserID, err)
 			}
 		}
 		return nil
 	})
 }
 
-func (s *RoleStore) ListOperatorRoles(ctx context.Context, operatorID string) ([]storage.Role, error) {
+func (s *RoleStore) ListOperatorRoles(ctx context.Context, operatorUserID string) ([]storage.Role, error) {
 	rows, err := s.db.q(ctx).QueryContext(ctx, `
 		SELECT r.id, r.name, r.built_in, r.created_at, r.updated_at
 		FROM roles r
 		JOIN operator_roles ur ON ur.role_id = r.id
-		WHERE ur.operator_id = ?
-		ORDER BY r.name ASC`, operatorID)
+		WHERE ur.operator_user_id = ?
+		ORDER BY r.name ASC`, operatorUserID)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: listing roles for user %s: %w", operatorID, err)
+		return nil, fmt.Errorf("sqlite: listing roles for user %s: %w", operatorUserID, err)
 	}
 	defer rows.Close()
 
@@ -258,7 +258,7 @@ func (s *RoleStore) ListOperatorRoles(ctx context.Context, operatorID string) ([
 }
 
 func (s *RoleStore) ListOperatorsWithRole(ctx context.Context, roleID string) ([]string, error) {
-	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT operator_id FROM operator_roles WHERE role_id = ?`, roleID)
+	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT operator_user_id FROM operator_roles WHERE role_id = ?`, roleID)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: listing operators with role %s: %w", roleID, err)
 	}

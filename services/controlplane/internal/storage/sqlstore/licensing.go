@@ -23,14 +23,14 @@ func NewLicensingStore(db *DB) *LicensingStore {
 func (s *LicensingStore) GetLicensing(ctx context.Context) (storage.LicensingRecord, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
 		SELECT state, COALESCE(license_document, ''), license_summary_json,
-		       accepted_at, COALESCE(accepted_by_operator_id, ''), updated_at
+		       accepted_at, COALESCE(accepted_by_operator_user_id, ''), updated_at
 		FROM licensing_state WHERE id = 1`)
 	var (
 		rec        storage.LicensingRecord
 		acceptedAt sql.NullString
 		updatedAt  string
 	)
-	if err := row.Scan(&rec.State, &rec.LicenseDocument, &rec.LicenseSummaryJSON, &acceptedAt, &rec.AcceptedByOperatorID, &updatedAt); err != nil {
+	if err := row.Scan(&rec.State, &rec.LicenseDocument, &rec.LicenseSummaryJSON, &acceptedAt, &rec.AcceptedByOperatorUserID, &updatedAt); err != nil {
 		return storage.LicensingRecord{}, fmt.Errorf("sqlite: getting licensing state: %w", err)
 	}
 	var err error
@@ -66,10 +66,10 @@ func (s *LicensingStore) PutLicensing(ctx context.Context, rec storage.Licensing
 	_, err := s.db.q(ctx).ExecContext(ctx, `
 		UPDATE licensing_state
 		SET state = ?, license_document = ?, license_summary_json = ?,
-		    accepted_at = ?, accepted_by_operator_id = ?, updated_at = ?
+		    accepted_at = ?, accepted_by_operator_user_id = ?, updated_at = ?
 		WHERE id = 1`,
 		rec.State, nullIfEmpty(rec.LicenseDocument), rec.LicenseSummaryJSON,
-		accepted, nullIfEmpty(rec.AcceptedByOperatorID),
+		accepted, nullIfEmpty(rec.AcceptedByOperatorUserID),
 		rec.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	)
 	if err != nil {
@@ -87,7 +87,7 @@ func nullIfEmpty(s string) any {
 
 func (s *LicensingStore) ListCustomProfiles(ctx context.Context) ([]storage.CustomApplianceProfile, error) {
 	rows, err := s.db.q(ctx).QueryContext(ctx, `
-		SELECT id, display_name, description, capabilities_json, created_at, updated_at, COALESCE(created_by_operator_id, '')
+		SELECT id, display_name, description, capabilities_json, created_at, updated_at, COALESCE(created_by_operator_user_id, '')
 		FROM appliance_custom_profiles ORDER BY id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: listing custom profiles: %w", err)
@@ -106,7 +106,7 @@ func (s *LicensingStore) ListCustomProfiles(ctx context.Context) ([]storage.Cust
 
 func (s *LicensingStore) GetCustomProfile(ctx context.Context, id string) (storage.CustomApplianceProfile, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT id, display_name, description, capabilities_json, created_at, updated_at, COALESCE(created_by_operator_id, '')
+		SELECT id, display_name, description, capabilities_json, created_at, updated_at, COALESCE(created_by_operator_user_id, '')
 		FROM appliance_custom_profiles WHERE id = ?`, id)
 	p, err := scanCustomProfile(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -124,7 +124,7 @@ func scanCustomProfile(row interface{ Scan(dest ...any) error }) (storage.Custom
 		createdAt string
 		updatedAt string
 	)
-	if err := row.Scan(&p.ID, &p.DisplayName, &p.Description, &p.CapabilitiesJSON, &createdAt, &updatedAt, &p.CreatedByOperatorID); err != nil {
+	if err := row.Scan(&p.ID, &p.DisplayName, &p.Description, &p.CapabilitiesJSON, &createdAt, &updatedAt, &p.CreatedByOperatorUserID); err != nil {
 		return storage.CustomApplianceProfile{}, err
 	}
 	var err error
@@ -154,7 +154,7 @@ func (s *LicensingStore) UpsertCustomProfile(ctx context.Context, profile storag
 	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
 		INSERT INTO appliance_custom_profiles
-			(id, display_name, description, capabilities_json, created_at, updated_at, created_by_operator_id)
+			(id, display_name, description, capabilities_json, created_at, updated_at, created_by_operator_user_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			display_name = excluded.display_name,
@@ -164,7 +164,7 @@ func (s *LicensingStore) UpsertCustomProfile(ctx context.Context, profile storag
 		profile.ID, profile.DisplayName, profile.Description, profile.CapabilitiesJSON,
 		profile.CreatedAt.UTC().Format(time.RFC3339Nano),
 		profile.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		nullIfEmpty(profile.CreatedByOperatorID),
+		nullIfEmpty(profile.CreatedByOperatorUserID),
 	)
 	if err != nil {
 		return fmt.Errorf("sqlite: upserting custom profile %s: %w", profile.ID, err)
@@ -189,13 +189,13 @@ func (s *LicensingStore) DeleteCustomProfile(ctx context.Context, id string) err
 
 func (s *LicensingStore) GetActivation(ctx context.Context) (storage.ProfileActivationRecord, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT COALESCE(desired_profile_id, ''), status, message, updated_at, COALESCE(updated_by_operator_id, '')
+		SELECT COALESCE(desired_profile_id, ''), status, message, updated_at, COALESCE(updated_by_operator_user_id, '')
 		FROM appliance_profile_activation WHERE id = 1`)
 	var (
 		rec       storage.ProfileActivationRecord
 		updatedAt string
 	)
-	if err := row.Scan(&rec.DesiredProfileID, &rec.Status, &rec.Message, &updatedAt, &rec.UpdatedByOperatorID); err != nil {
+	if err := row.Scan(&rec.DesiredProfileID, &rec.Status, &rec.Message, &updatedAt, &rec.UpdatedByOperatorUserID); err != nil {
 		return storage.ProfileActivationRecord{}, fmt.Errorf("sqlite: getting profile activation: %w", err)
 	}
 	var err error
@@ -211,11 +211,11 @@ func (s *LicensingStore) PutActivation(ctx context.Context, rec storage.ProfileA
 	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
 		UPDATE appliance_profile_activation
-		SET desired_profile_id = ?, status = ?, message = ?, updated_at = ?, updated_by_operator_id = ?
+		SET desired_profile_id = ?, status = ?, message = ?, updated_at = ?, updated_by_operator_user_id = ?
 		WHERE id = 1`,
 		nullIfEmpty(rec.DesiredProfileID), rec.Status, rec.Message,
 		rec.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		nullIfEmpty(rec.UpdatedByOperatorID),
+		nullIfEmpty(rec.UpdatedByOperatorUserID),
 	)
 	if err != nil {
 		return fmt.Errorf("sqlite: putting profile activation: %w", err)
@@ -228,12 +228,12 @@ func (s *LicensingStore) AcknowledgeNotification(ctx context.Context, ack storag
 		ack.AcknowledgedAt = time.Now().UTC()
 	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO notification_acknowledgements (notification_id, operator_id, acknowledged_at)
+		INSERT INTO notification_acknowledgements (notification_id, operator_user_id, acknowledged_at)
 		VALUES (?, ?, ?)
 		ON CONFLICT(notification_id) DO UPDATE SET
-			operator_id = excluded.operator_id,
+			operator_user_id = excluded.operator_user_id,
 			acknowledged_at = excluded.acknowledged_at`,
-		ack.NotificationID, ack.OperatorID, ack.AcknowledgedAt.UTC().Format(time.RFC3339Nano),
+		ack.NotificationID, ack.OperatorUserID, ack.AcknowledgedAt.UTC().Format(time.RFC3339Nano),
 	)
 	if err != nil {
 		return fmt.Errorf("sqlite: acknowledging notification %s: %w", ack.NotificationID, err)
@@ -241,10 +241,10 @@ func (s *LicensingStore) AcknowledgeNotification(ctx context.Context, ack storag
 	return nil
 }
 
-func (s *LicensingStore) IsNotificationAcknowledged(ctx context.Context, notificationID, operatorID string) (bool, error) {
+func (s *LicensingStore) IsNotificationAcknowledged(ctx context.Context, notificationID, operatorUserID string) (bool, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT 1 FROM notification_acknowledgements WHERE notification_id = ? AND operator_id = ?`,
-		notificationID, operatorID)
+		SELECT 1 FROM notification_acknowledgements WHERE notification_id = ? AND operator_user_id = ?`,
+		notificationID, operatorUserID)
 	var one int
 	err := row.Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {

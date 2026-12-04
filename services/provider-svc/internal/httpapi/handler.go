@@ -352,7 +352,7 @@ func (h Handler) channels(w http.ResponseWriter, r *http.Request, actor, provide
 }
 
 func actorID(r *http.Request) (string, bool) {
-	return strings.TrimSpace(r.Header.Get("X-Appliance-User-Id")), r.Header.Get("X-Appliance-User-Id") != ""
+	return strings.TrimSpace(r.Header.Get("X-Appliance-Operator-User-ID")), r.Header.Get("X-Appliance-Operator-User-ID") != ""
 }
 func isOperator(r *http.Request) bool {
 	return strings.Contains(","+r.Header.Get("X-Appliance-Scopes")+",", ",providers.manage,") || strings.Contains(","+r.Header.Get("X-Appliance-Roles")+",", ",administrator,")

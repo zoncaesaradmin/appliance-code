@@ -86,7 +86,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displ
 			return err
 		}
 		if err := s.operators.SetPassword(ctx, storage.PasswordCredential{
-			OperatorID: operator.ID, Algorithm: authn.PasswordAlgorithmArgon2id, Params: paramsJSON, Salt: salt, Hash: hash, UpdatedAt: now,
+			OperatorUserID: operator.ID, Algorithm: authn.PasswordAlgorithmArgon2id, Params: paramsJSON, Salt: salt, Hash: hash, UpdatedAt: now,
 		}); err != nil {
 			return err
 		}
@@ -127,14 +127,14 @@ func (s *Service) UpdateDisplayName(ctx context.Context, actor audit.Actor, id, 
 	})
 }
 
-// wouldRemoveLastAdministrator reports whether disabling/demoting operatorID
+// wouldRemoveLastAdministrator reports whether disabling/demoting operatorUserID
 // would leave zero enabled administrators.
-func (s *Service) wouldRemoveLastAdministrator(ctx context.Context, operatorID string) (bool, error) {
-	_, err := s.operators.Get(ctx, operatorID)
+func (s *Service) wouldRemoveLastAdministrator(ctx context.Context, operatorUserID string) (bool, error) {
+	_, err := s.operators.Get(ctx, operatorUserID)
 	if err != nil {
 		return false, err
 	}
-	userRoles, err := s.roles.ListOperatorRoles(ctx, operatorID)
+	userRoles, err := s.roles.ListOperatorRoles(ctx, operatorUserID)
 	if err != nil {
 		return false, err
 	}
@@ -209,7 +209,7 @@ func (s *Service) InitiatePasswordReset(ctx context.Context, actor audit.Actor, 
 
 	now := time.Now().UTC()
 	cred := storage.PasswordResetCredential{
-		ID: uuid.Must(uuid.NewV7()).String(), OperatorID: id, LookupID: lookupID, Digest: digest,
+		ID: uuid.Must(uuid.NewV7()).String(), OperatorUserID: id, LookupID: lookupID, Digest: digest,
 		CreatedAt: now, ExpiresAt: now.Add(PasswordResetTTL),
 	}
 
@@ -260,23 +260,23 @@ func (s *Service) CompletePasswordReset(ctx context.Context, raw, newPassword st
 		return err
 	}
 
-	return s.setPasswordAndRevoke(ctx, audit.Actor{OperatorID: cred.OperatorID, Type: storage.AuditActorOperator, AuthMethod: "password_reset"}, cred.OperatorID, newPassword, "operators.password_reset.complete", "password reset")
+	return s.setPasswordAndRevoke(ctx, audit.Actor{OperatorUserID: cred.OperatorUserID, Type: storage.AuditActorOperator, AuthMethod: "password_reset"}, cred.OperatorUserID, newPassword, "operators.password_reset.complete", "password reset")
 }
 
-// SetPasswordDirect sets operatorID's password without a reset-credential
+// SetPasswordDirect sets operatorUserID's password without a reset-credential
 // round trip, for the node-local break-glass recovery command. It applies
 // the same policy validation and session/token revocation as
 // CompletePasswordReset.
-func (s *Service) SetPasswordDirect(ctx context.Context, actor audit.Actor, operatorID, newPassword string) error {
-	return s.setPasswordAndRevoke(ctx, actor, operatorID, newPassword, "operators.password_reset.break_glass", "password reset")
+func (s *Service) SetPasswordDirect(ctx context.Context, actor audit.Actor, operatorUserID, newPassword string) error {
+	return s.setPasswordAndRevoke(ctx, actor, operatorUserID, newPassword, "operators.password_reset.break_glass", "password reset")
 }
 
-// ChangePassword verifies currentPassword for operatorID and, on success, sets
+// ChangePassword verifies currentPassword for operatorUserID and, on success, sets
 // newPassword, bumps credential version, and revokes every session and API
-// token the operator owns. Callers must already have authenticated as operatorID
+// token the operator owns. Callers must already have authenticated as operatorUserID
 // (interactive session). Wrong current passwords return
 // authn.ErrInvalidCredentials without revealing whether the account exists.
-func (s *Service) ChangePassword(ctx context.Context, actor audit.Actor, operatorID, currentPassword, newPassword string) error {
+func (s *Service) ChangePassword(ctx context.Context, actor audit.Actor, operatorUserID, currentPassword, newPassword string) error {
 	if currentPassword == "" || newPassword == "" {
 		return fmt.Errorf("operators: currentPassword and newPassword are required")
 	}
@@ -284,7 +284,7 @@ func (s *Service) ChangePassword(ctx context.Context, actor audit.Actor, operato
 		return fmt.Errorf("operators: new password must differ from the current password")
 	}
 
-	cred, err := s.operators.GetPasswordCredential(ctx, operatorID)
+	cred, err := s.operators.GetPasswordCredential(ctx, operatorUserID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return authn.ErrInvalidCredentials
 	}
@@ -299,14 +299,14 @@ func (s *Service) ChangePassword(ctx context.Context, actor audit.Actor, operato
 		return authn.ErrInvalidCredentials
 	}
 
-	return s.setPasswordAndRevoke(ctx, actor, operatorID, newPassword, "operators.password.change", "password change")
+	return s.setPasswordAndRevoke(ctx, actor, operatorUserID, newPassword, "operators.password.change", "password change")
 }
 
 // setPasswordAndRevoke validates newPassword, sets it, bumps the operator's
 // credential version, and revokes every session and API token they own, all
 // in one transaction, then records a high-severity audit event under
 // action.
-func (s *Service) setPasswordAndRevoke(ctx context.Context, actor audit.Actor, operatorID, newPassword, action, revokeReason string) error {
+func (s *Service) setPasswordAndRevoke(ctx context.Context, actor audit.Actor, operatorUserID, newPassword, action, revokeReason string) error {
 	if err := authn.ValidatePasswordPolicy(newPassword); err != nil {
 		return err
 	}
@@ -321,21 +321,21 @@ func (s *Service) setPasswordAndRevoke(ctx context.Context, actor audit.Actor, o
 
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
 		if err := s.operators.SetPassword(ctx, storage.PasswordCredential{
-			OperatorID: operatorID, Algorithm: authn.PasswordAlgorithmArgon2id, Params: paramsJSON, Salt: salt, Hash: hash,
+			OperatorUserID: operatorUserID, Algorithm: authn.PasswordAlgorithmArgon2id, Params: paramsJSON, Salt: salt, Hash: hash,
 		}); err != nil {
 			return err
 		}
-		if err := s.operators.BumpCredentialVersion(ctx, operatorID); err != nil {
+		if err := s.operators.BumpCredentialVersion(ctx, operatorUserID); err != nil {
 			return err
 		}
-		if err := s.sessions.RevokeAllFamiliesForOperator(ctx, operatorID, revokeReason); err != nil {
+		if err := s.sessions.RevokeAllFamiliesForOperator(ctx, operatorUserID, revokeReason); err != nil {
 			return err
 		}
-		if err := s.tokens.RevokeAllForOperator(ctx, operatorID); err != nil {
+		if err := s.tokens.RevokeAllForOperator(ctx, operatorUserID); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, actor, audit.Event{
-			Action: action, TargetType: "operator", TargetID: operatorID,
+			Action: action, TargetType: "operator", TargetID: operatorUserID,
 			Outcome: storage.AuditOutcomeSuccess, Severity: storage.AuditSeverityHigh,
 		})
 	})

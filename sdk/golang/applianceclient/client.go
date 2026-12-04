@@ -218,52 +218,52 @@ func (c *Client) ListOperators(ctx context.Context, accessToken string) ([]Opera
 }
 
 // GetOperator returns one operator by ID.
-func (c *Client) GetOperator(ctx context.Context, accessToken, operatorID string) (*Operator, error) {
+func (c *Client) GetOperator(ctx context.Context, accessToken, operatorUserID string) (*Operator, error) {
 	var result Operator
-	if err := c.do(ctx, http.MethodGet, "/api/v1/operators/"+url.PathEscape(operatorID), bearerCredential(accessToken), nil, &result); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/api/v1/operators/"+url.PathEscape(operatorUserID), bearerCredential(accessToken), nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
 // UpdateOperatorDisplayName updates the only mutable operator profile field in v1.
-func (c *Client) UpdateOperatorDisplayName(ctx context.Context, accessToken, operatorID, displayName string) (*Operator, error) {
+func (c *Client) UpdateOperatorDisplayName(ctx context.Context, accessToken, operatorUserID, displayName string) (*Operator, error) {
 	var result Operator
 	body := map[string]string{"displayName": displayName}
-	if err := c.do(ctx, http.MethodPatch, "/api/v1/operators/"+url.PathEscape(operatorID), bearerCredential(accessToken), body, &result); err != nil {
+	if err := c.do(ctx, http.MethodPatch, "/api/v1/operators/"+url.PathEscape(operatorUserID), bearerCredential(accessToken), body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
 // DisableOperator disables an operator account.
-func (c *Client) DisableOperator(ctx context.Context, accessToken, operatorID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/disable", bearerCredential(accessToken), nil, nil)
+func (c *Client) DisableOperator(ctx context.Context, accessToken, operatorUserID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/disable", bearerCredential(accessToken), nil, nil)
 }
 
 // EnableOperator re-enables an operator account.
-func (c *Client) EnableOperator(ctx context.Context, accessToken, operatorID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/enable", bearerCredential(accessToken), nil, nil)
+func (c *Client) EnableOperator(ctx context.Context, accessToken, operatorUserID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/enable", bearerCredential(accessToken), nil, nil)
 }
 
 // UnlockOperator clears an operator's durable login lockout.
-func (c *Client) UnlockOperator(ctx context.Context, accessToken, operatorID string) error {
-	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/unlock", bearerCredential(accessToken), nil, nil)
+func (c *Client) UnlockOperator(ctx context.Context, accessToken, operatorUserID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/unlock", bearerCredential(accessToken), nil, nil)
 }
 
-// InitiatePasswordReset triggers an administrator-issued password reset for operatorID.
-func (c *Client) InitiatePasswordReset(ctx context.Context, accessToken, operatorID string) (*PasswordResetResult, error) {
+// InitiatePasswordReset triggers an administrator-issued password reset for operatorUserID.
+func (c *Client) InitiatePasswordReset(ctx context.Context, accessToken, operatorUserID string) (*PasswordResetResult, error) {
 	var result PasswordResetResult
-	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/password-reset", bearerCredential(accessToken), nil, &result); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/password-reset", bearerCredential(accessToken), nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
 // SetOperatorRoles replaces the target operator's role assignment set.
-func (c *Client) SetOperatorRoles(ctx context.Context, accessToken, operatorID string, roleIDs []string) error {
+func (c *Client) SetOperatorRoles(ctx context.Context, accessToken, operatorUserID string, roleIDs []string) error {
 	body := map[string][]string{"roleIds": roleIDs}
-	return c.do(ctx, http.MethodPut, "/api/v1/operators/"+url.PathEscape(operatorID)+"/roles", bearerCredential(accessToken), body, nil)
+	return c.do(ctx, http.MethodPut, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/roles", bearerCredential(accessToken), body, nil)
 }
 
 // ListRoles lists every role.
@@ -349,17 +349,17 @@ func (c *Client) RevokeToken(ctx context.Context, accessToken, tokenID string) e
 }
 
 // CreateTokenForOperator issues a new API token owned by another operator.
-func (c *Client) CreateTokenForOperator(ctx context.Context, accessToken, operatorID string, req CreateTokenRequest) (*CreateTokenResult, error) {
+func (c *Client) CreateTokenForOperator(ctx context.Context, accessToken, operatorUserID string, req CreateTokenRequest) (*CreateTokenResult, error) {
 	var result CreateTokenResult
-	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorID)+"/tokens", bearerCredential(accessToken), req, &result); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/tokens", bearerCredential(accessToken), req, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
 // RevokeTokenForOperator revokes a token owned by another operator.
-func (c *Client) RevokeTokenForOperator(ctx context.Context, accessToken, operatorID, tokenID string) error {
-	return c.do(ctx, http.MethodDelete, "/api/v1/operators/"+url.PathEscape(operatorID)+"/tokens/"+url.PathEscape(tokenID), bearerCredential(accessToken), nil, nil)
+func (c *Client) RevokeTokenForOperator(ctx context.Context, accessToken, operatorUserID, tokenID string) error {
+	return c.do(ctx, http.MethodDelete, "/api/v1/operators/"+url.PathEscape(operatorUserID)+"/tokens/"+url.PathEscape(tokenID), bearerCredential(accessToken), nil, nil)
 }
 
 // RegistryToken requests a short-lived OCI registry access token, following

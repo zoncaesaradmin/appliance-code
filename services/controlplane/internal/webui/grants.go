@@ -39,7 +39,7 @@ func New(store storage.WebUILaunchGrantStore, bridges storage.WebUIBridgeSession
 
 // ConsumeGrant atomically burns a launch grant and creates an opaque bridge
 // session. The returned raw value is only ever placed in the gateway cookie.
-func (s *Service) ConsumeGrant(ctx context.Context, raw string) (bridge, operatorID, displayName string, err error) {
+func (s *Service) ConsumeGrant(ctx context.Context, raw string) (bridge, operatorUserID, displayName string, err error) {
 	if len(raw) < 17 {
 		return "", "", "", storage.ErrNotFound
 	}
@@ -47,7 +47,7 @@ func (s *Service) ConsumeGrant(ctx context.Context, raw string) (bridge, operato
 	if err != nil || g.UsedAt != nil || !g.ExpiresAt.After(s.now()) || subtle.ConstantTimeCompare(g.Digest, authn.DigestOpaqueCredential([]byte(raw), s.pepper)) != 1 {
 		return "", "", "", storage.ErrNotFound
 	}
-	user, family, err := s.validateActor(ctx, g.OperatorID, g.FamilyID)
+	user, family, err := s.validateActor(ctx, g.OperatorUserID, g.FamilyID)
 	if err != nil {
 		return "", "", "", storage.ErrNotFound
 	}
@@ -57,7 +57,7 @@ func (s *Service) ConsumeGrant(ctx context.Context, raw string) (bridge, operato
 	}
 	bridge = base64.RawURLEncoding.EncodeToString(b)
 	now := s.now()
-	session := storage.WebUIBridgeSession{ID: bridge[16:], LookupID: bridge[:16], Digest: authn.DigestOpaqueCredential([]byte(bridge), s.pepper), OperatorID: user.ID, FamilyID: family.ID, CreatedAt: now, ExpiresAt: now.Add(BridgeLifetime)}
+	session := storage.WebUIBridgeSession{ID: bridge[16:], LookupID: bridge[:16], Digest: authn.DigestOpaqueCredential([]byte(bridge), s.pepper), OperatorUserID: user.ID, FamilyID: family.ID, CreatedAt: now, ExpiresAt: now.Add(BridgeLifetime)}
 	if err := s.store.ConsumeWebUILaunchGrant(ctx, g.ID, now); err != nil {
 		return "", "", "", err
 	}
@@ -68,7 +68,7 @@ func (s *Service) ConsumeGrant(ctx context.Context, raw string) (bridge, operato
 }
 
 // ValidateBridge rechecks all revocable state on every gateway request.
-func (s *Service) ValidateBridge(ctx context.Context, raw string) (operatorID, displayName string, err error) {
+func (s *Service) ValidateBridge(ctx context.Context, raw string) (operatorUserID, displayName string, err error) {
 	if len(raw) < 17 {
 		return "", "", storage.ErrNotFound
 	}
@@ -76,7 +76,7 @@ func (s *Service) ValidateBridge(ctx context.Context, raw string) (operatorID, d
 	if err != nil || b.RevokedAt != nil || !b.ExpiresAt.After(s.now()) || subtle.ConstantTimeCompare(b.Digest, authn.DigestOpaqueCredential([]byte(raw), s.pepper)) != 1 {
 		return "", "", storage.ErrNotFound
 	}
-	user, _, err := s.validateActor(ctx, b.OperatorID, b.FamilyID)
+	user, _, err := s.validateActor(ctx, b.OperatorUserID, b.FamilyID)
 	if err != nil {
 		return "", "", storage.ErrNotFound
 	}
@@ -85,11 +85,11 @@ func (s *Service) ValidateBridge(ctx context.Context, raw string) (operatorID, d
 
 // Issue is session-only by construction: callers supply a FamilyID obtained
 // from reqauth.Principal after rejecting API-token authentication.
-func (s *Service) Issue(ctx context.Context, operatorID, familyID string) (string, error) {
-	if operatorID == "" || familyID == "" {
+func (s *Service) Issue(ctx context.Context, operatorUserID, familyID string) (string, error) {
+	if operatorUserID == "" || familyID == "" {
 		return "", fmt.Errorf("webui: user and session family are required")
 	}
-	if _, _, err := s.validateActor(ctx, operatorID, familyID); err != nil {
+	if _, _, err := s.validateActor(ctx, operatorUserID, familyID); err != nil {
 		return "", storage.ErrNotFound
 	}
 	b := make([]byte, 32)
@@ -99,7 +99,7 @@ func (s *Service) Issue(ctx context.Context, operatorID, familyID string) (strin
 	raw := base64.RawURLEncoding.EncodeToString(b)
 	lookup := raw[:16]
 	now := s.now()
-	g := storage.WebUILaunchGrant{ID: raw[16:], LookupID: lookup, Digest: authn.DigestOpaqueCredential([]byte(raw), s.pepper), OperatorID: operatorID, FamilyID: familyID, CreatedAt: now, ExpiresAt: now.Add(GrantLifetime)}
+	g := storage.WebUILaunchGrant{ID: raw[16:], LookupID: lookup, Digest: authn.DigestOpaqueCredential([]byte(raw), s.pepper), OperatorUserID: operatorUserID, FamilyID: familyID, CreatedAt: now, ExpiresAt: now.Add(GrantLifetime)}
 	if e := s.store.CreateWebUILaunchGrant(ctx, g); e != nil {
 		return "", e
 	}
@@ -109,13 +109,13 @@ func (s *Service) Issue(ctx context.Context, operatorID, familyID string) (strin
 // validateActor is shared by issuance, grant consumption, and bridge
 // validation so a grant can never outlive a disabled user, revoked session
 // family, or removed inference permission.
-func (s *Service) validateActor(ctx context.Context, operatorID, familyID string) (storage.Operator, storage.SessionFamily, error) {
-	user, err := s.operators.Get(ctx, operatorID)
+func (s *Service) validateActor(ctx context.Context, operatorUserID, familyID string) (storage.Operator, storage.SessionFamily, error) {
+	user, err := s.operators.Get(ctx, operatorUserID)
 	if err != nil || user.State != storage.OperatorStateActive {
 		return storage.Operator{}, storage.SessionFamily{}, storage.ErrNotFound
 	}
 	family, err := s.sessions.GetFamily(ctx, familyID)
-	if err != nil || family.OperatorID != user.ID || family.RevokedAt != nil || !family.AbsoluteExpiresAt.After(s.now()) {
+	if err != nil || family.OperatorUserID != user.ID || family.RevokedAt != nil || !family.AbsoluteExpiresAt.After(s.now()) {
 		return storage.Operator{}, storage.SessionFamily{}, storage.ErrNotFound
 	}
 	if err := s.authz.Check(ctx, user.ID, roles.PermInferenceUse); err != nil {

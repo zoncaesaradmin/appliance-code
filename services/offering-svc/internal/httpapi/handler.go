@@ -60,7 +60,7 @@ func New(h Handler) (http.Handler, error) {
 }
 
 func userID(r *http.Request) (string, error) {
-	id := strings.TrimSpace(r.Header.Get("X-Appliance-User-Id"))
+	id := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-User-ID"))
 	if !headerIDPattern.MatchString(id) {
 		return "", errors.New("authenticated user header is missing")
 	}

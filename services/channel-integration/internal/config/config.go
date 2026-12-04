@@ -16,8 +16,8 @@ import (
 
 const maxConfigBytes = 64 << 10
 const defaultTemplateLanguage = "en_US"
-const defaultOperatorScopeID = "default-operator-scope"
-const legacyOperatorScopeID = "zonited-solutions"
+const defaultOperatorAccountID = "default-operator-account"
+const legacyOperatorAccountID = "zonited-solutions"
 
 var graphVersionPattern = regexp.MustCompile(`^v[0-9]+(?:\.[0-9]+)?$`)
 var channelIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
@@ -30,7 +30,7 @@ type ChannelConfig struct {
 	PhoneNumberID              string
 	GraphAccessToken           string
 	GraphAPIVersion            string
-	OperatorScopeID            string
+	OperatorAccountID          string
 	OTPTemplateName            string
 	OTPTemplateLanguage        string
 	OnboardingTemplateName     string
@@ -163,7 +163,7 @@ type runtimeChannel struct {
 	PhoneNumberID              string `json:"phone_number_id"`
 	GraphAccessToken           string `json:"graph_access_token"`
 	GraphAPIVersion            string `json:"graph_api_version"`
-	OperatorScopeID            string `json:"operator_scope_id"`
+	OperatorAccountID          string `json:"operator_account_id"`
 	TemplateLanguage           string `json:"template_language"`
 	OTPTemplateName            string `json:"otp_template_name"`
 	OTPTemplateLanguage        string `json:"otp_template_language"`
@@ -190,9 +190,9 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		phoneNumberID := strings.TrimSpace(raw.PhoneNumberID)
 		accessToken := strings.TrimSpace(raw.GraphAccessToken)
 		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
-		operatorScopeID := strings.TrimSpace(raw.OperatorScopeID)
-		if operatorScopeID == "" || operatorScopeID == legacyOperatorScopeID {
-			operatorScopeID = defaultOperatorScopeID
+		operatorAccountID := strings.TrimSpace(raw.OperatorAccountID)
+		if operatorAccountID == "" || operatorAccountID == legacyOperatorAccountID {
+			operatorAccountID = defaultOperatorAccountID
 		}
 		if verifyToken == "" || appSecret == "" || accessToken == "" {
 			return nil, fmt.Errorf("channels[%d] requires verify_token, app_secret, and graph_access_token", index)
@@ -209,8 +209,8 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		if !graphVersionPattern.MatchString(graphAPIVersion) {
 			return nil, fmt.Errorf("channels[%d].graph_api_version must look like v21.0", index)
 		}
-		if !channelIDPattern.MatchString(operatorScopeID) {
-			return nil, fmt.Errorf("channels[%d].operator_scope_id is invalid", index)
+		if !channelIDPattern.MatchString(operatorAccountID) {
+			return nil, fmt.Errorf("channels[%d].operator_account_id is invalid", index)
 		}
 		if _, exists := seenIDs[channelID]; exists {
 			return nil, fmt.Errorf("channels contains duplicate channel_id %q", channelID)
@@ -228,7 +228,7 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 			PhoneNumberID:              phoneNumberID,
 			GraphAccessToken:           accessToken,
 			GraphAPIVersion:            graphAPIVersion,
-			OperatorScopeID:            operatorScopeID,
+			OperatorAccountID:          operatorAccountID,
 			OTPTemplateName:            strings.TrimSpace(raw.OTPTemplateName),
 			OTPTemplateLanguage:        templateLanguage(raw.OTPTemplateLanguage, raw.TemplateLanguage),
 			OnboardingTemplateName:     strings.TrimSpace(raw.OnboardingTemplateName),

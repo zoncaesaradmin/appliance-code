@@ -323,8 +323,8 @@ DELETE /api/v1/roles/{id}
 POST   /api/v1/tokens
 GET    /api/v1/tokens
 DELETE /api/v1/tokens/{id}
-POST   /api/v1/operators/{operatorId}/tokens
-DELETE /api/v1/operators/{operatorId}/tokens/{tokenId}
+POST   /api/v1/operators/{operatorUserId}/tokens
+DELETE /api/v1/operators/{operatorUserId}/tokens/{tokenId}
 ```
 
 ### Registry Authentication And Integration

@@ -87,7 +87,7 @@ test("renders center coordinates and square-foot area in the registry", async ()
     id: "5d50c6e5-2217-47e5-b3e3-02d0d9eeea52",
     name: "Brindavan Gardens",
     zone_type: "commercial",
-    operator_scope_id: "default-operator-scope",
+    operator_account_id: "default-operator-account",
     access_scope: "platform_shared",
     center_latitude: 12.9716,
     center_longitude: 77.5946,

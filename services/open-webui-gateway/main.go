@@ -18,9 +18,9 @@ import (
 const cookieName = "zon_webui_bridge"
 
 type bridgeResponse struct {
-	Bridge      string `json:"bridge"`
-	OperatorID  string `json:"operatorId"`
-	DisplayName string `json:"displayName"`
+	Bridge         string `json:"bridge"`
+	OperatorUserID string `json:"operatorUserId"`
+	DisplayName    string `json:"displayName"`
 }
 
 func main() {
@@ -124,7 +124,7 @@ func (g gateway) prepareUpstreamRequest(r *http.Request, identity bridgeResponse
 	r.Header.Del("X-Appliance-User")
 	r.Header.Del("X-Appliance-Display-Name")
 	r.Header.Del("X-Appliance-Role")
-	r.Header.Set("X-Appliance-User", identity.OperatorID)
+	r.Header.Set("X-Appliance-User", identity.OperatorUserID)
 	r.Header.Set("X-Appliance-Display-Name", identity.DisplayName)
 	r.Header.Set("X-Appliance-Role", "user")
 	r.Header.Del("Cookie")
@@ -179,7 +179,7 @@ func (g gateway) validate(ctx context.Context, bridge string) (bridgeResponse, b
 	}
 	defer resp.Body.Close()
 	var identity bridgeResponse
-	return identity, json.NewDecoder(resp.Body).Decode(&identity) == nil && identity.OperatorID != ""
+	return identity, json.NewDecoder(resp.Body).Decode(&identity) == nil && identity.OperatorUserID != ""
 }
 
 func isWebSocket(r *http.Request) bool {

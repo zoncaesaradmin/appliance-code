@@ -263,7 +263,7 @@ func (ts *testServer) bootstrapAdmin(t *testing.T, username, password string) st
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
-	return result.AdminOperatorID
+	return result.AdminOperatorUserID
 }
 
 // createUserWithRole creates a user assigned exactly roleID, for driving
@@ -677,11 +677,11 @@ func TestForwardAuthCheckAllowsAuthorizedMCPRequest(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("forward auth status = %d, want 200", resp.StatusCode)
 	}
-	if got := resp.Header.Get("X-Appliance-User-Id"); got == "" {
-		t.Error("forward auth should return X-Appliance-User-Id")
+	if got := resp.Header.Get("X-Appliance-Operator-User-ID"); got == "" {
+		t.Error("forward auth should return X-Appliance-Operator-User-ID")
 	}
-	if got := resp.Header.Get("X-Appliance-Operator-Scope-ID"); got != storage.DefaultOperatorScopeID {
-		t.Errorf("X-Appliance-Operator-Scope-ID = %q, want %q", got, storage.DefaultOperatorScopeID)
+	if got := resp.Header.Get("X-Appliance-Operator-Account-ID"); got != storage.DefaultOperatorAccountID {
+		t.Errorf("X-Appliance-Operator-Account-ID = %q, want %q", got, storage.DefaultOperatorAccountID)
 	}
 	if got := resp.Header.Get("X-Appliance-Username"); got != "admin" {
 		t.Errorf("X-Appliance-Username = %q, want admin", got)

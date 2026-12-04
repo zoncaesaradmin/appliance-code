@@ -17,11 +17,11 @@ var (
 // channel adapter. The adapter supplies its stable channel ID at startup;
 // Identity owns the durable policy used by all later channel requests.
 type ChannelRegistrationRequest struct {
-	OperatorScopeID string `json:"operator_scope_id"`
-	ChannelID       string `json:"channel_id"`
-	Audience        string `json:"audience"`
-	AutoRegister    bool   `json:"auto_register"`
-	Enabled         bool   `json:"enabled"`
+	OperatorAccountID string `json:"operator_account_id"`
+	ChannelID         string `json:"channel_id"`
+	Audience          string `json:"audience"`
+	AutoRegister      bool   `json:"auto_register"`
+	Enabled           bool   `json:"enabled"`
 }
 
 // ChannelRegistrationStore persists channel declarations. It is separate
@@ -44,13 +44,13 @@ func (s *Service) EnsureChannelRegistration(ctx context.Context, request Channel
 }
 
 func normalizeChannelRegistration(request ChannelRegistrationRequest) (ChannelRegistrationRequest, error) {
-	request.OperatorScopeID = strings.TrimSpace(request.OperatorScopeID)
-	if request.OperatorScopeID == "" {
-		request.OperatorScopeID = DefaultOperatorScopeID
+	request.OperatorAccountID = strings.TrimSpace(request.OperatorAccountID)
+	if request.OperatorAccountID == "" {
+		request.OperatorAccountID = DefaultOperatorAccountID
 	}
 	request.ChannelID = strings.TrimSpace(request.ChannelID)
 	request.Audience = strings.TrimSpace(request.Audience)
-	if !operatorScopeIDPattern.MatchString(request.OperatorScopeID) || !channelIDPattern.MatchString(request.ChannelID) || !validChannelAudience(request.Audience) {
+	if !operatorAccountIDPattern.MatchString(request.OperatorAccountID) || !channelIDPattern.MatchString(request.ChannelID) || !validChannelAudience(request.Audience) {
 		return ChannelRegistrationRequest{}, ErrInvalidChannelRegistration
 	}
 	return request, nil
@@ -68,15 +68,15 @@ func validChannelAudience(audience string) bool {
 func (s *PostgresStore) EnsureChannel(ctx context.Context, request ChannelRegistrationRequest) error {
 	var registeredID string
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO identity_channels (id, operator_scope_id, audience, auto_register, enabled, created_at, updated_at)
+		INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, clock_timestamp(), clock_timestamp())
 		ON CONFLICT (id) DO UPDATE SET
 			auto_register = EXCLUDED.auto_register,
 			enabled = EXCLUDED.enabled,
 			updated_at = clock_timestamp()
-		WHERE identity_channels.operator_scope_id = EXCLUDED.operator_scope_id
+		WHERE identity_channels.operator_account_id = EXCLUDED.operator_account_id
 		  AND identity_channels.audience = EXCLUDED.audience
-		RETURNING id`, request.ChannelID, request.OperatorScopeID, request.Audience, request.AutoRegister, request.Enabled).Scan(&registeredID)
+		RETURNING id`, request.ChannelID, request.OperatorAccountID, request.Audience, request.AutoRegister, request.Enabled).Scan(&registeredID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrChannelRegistrationConflict
 	}

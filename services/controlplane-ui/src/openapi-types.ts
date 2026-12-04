@@ -555,10 +555,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List operator users in the authenticated operator scope */
+        /** List operator users in the authenticated operator account */
         get: operations["listOperators"];
         put?: never;
-        /** Create an operator user in the authenticated operator scope */
+        /** Create an operator user in the authenticated operator account */
         post: operations["createOperator"];
         delete?: never;
         options?: never;
@@ -575,7 +575,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get an operator user in the authenticated operator scope */
+        /** Get an operator user in the authenticated operator account */
         get: operations["getOperator"];
         put?: never;
         post?: never;
@@ -689,7 +689,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operators/{operatorId}/tokens": {
+    "/api/v1/operators/{operatorUserId}/tokens": {
         parameters: {
             query?: never;
             header?: never;
@@ -698,7 +698,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an API token for another operator user in the operator scope */
+        /** Create an API token for another operator user in the operator account */
         post: operations["createOperatorToken"];
         delete?: never;
         options?: never;
@@ -706,7 +706,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operators/{operatorId}/tokens/{tokenId}": {
+    "/api/v1/operators/{operatorUserId}/tokens/{tokenId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1341,7 +1341,7 @@ export interface components {
             resetCredential: string;
         };
         Session: {
-            operatorId: string;
+            operatorUserId: string;
             username: string;
             displayName: string;
             domain: components["schemas"]["AuthDomain"];
@@ -1368,7 +1368,7 @@ export interface components {
         };
         APIToken: {
             id: string;
-            operatorId: string;
+            operatorUserId: string;
             name: string;
             scopes?: string[];
             /** Format: date-time */
@@ -1626,7 +1626,7 @@ export interface components {
     parameters: {
         InferenceModelId: string;
         TokenID: string;
-        OperatorID: string;
+        OperatorUserID: string;
         OperatorTokenID: string;
         GrantID: string;
         RepositoryPath: string;
@@ -2511,7 +2511,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Operator users in the authenticated operator scope. */
+            /** @description Operator users in the authenticated operator account. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2613,7 +2613,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["OperatorID"];
+                id: components["parameters"]["OperatorUserID"];
             };
             cookie?: never;
         };
@@ -2643,7 +2643,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["OperatorID"];
+                id: components["parameters"]["OperatorUserID"];
             };
             cookie?: never;
         };
@@ -2666,7 +2666,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["OperatorID"];
+                id: components["parameters"]["OperatorUserID"];
             };
             cookie?: never;
         };
@@ -2689,7 +2689,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["OperatorID"];
+                id: components["parameters"]["OperatorUserID"];
             };
             cookie?: never;
         };
@@ -2714,7 +2714,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["OperatorID"];
+                id: components["parameters"]["OperatorUserID"];
             };
             cookie?: never;
         };
@@ -2800,7 +2800,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                operatorId: components["parameters"]["OperatorTokenID"];
+                operatorUserId: components["parameters"]["OperatorTokenID"];
             };
             cookie?: never;
         };
@@ -2830,7 +2830,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                operatorId: components["parameters"]["OperatorTokenID"];
+                operatorUserId: components["parameters"]["OperatorTokenID"];
                 tokenId: string;
             };
             cookie?: never;
