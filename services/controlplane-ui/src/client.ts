@@ -137,7 +137,22 @@ export type AddProviderMemberRequest = {
   role: "provider-admin" | "provider-operator" | "provider-viewer";
 };
 
-export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[] };
+export type ProviderApplication = {
+  id: string;
+  applicant_user_id: string;
+  provider_id?: string;
+  business_name: string;
+  description: string;
+  contact_notes?: string;
+  status: "pending" | "needs-info" | "approved" | "rejected";
+  review_reason?: string;
+  requested_at: string;
+  updated_at: string;
+  reviewed_at?: string;
+  reviewed_by?: string;
+};
+export type CatalogOffering = { slug: string; name: string; description: string; enabled: boolean; updated_at: string };
+export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[]; application?: ProviderApplication };
 export type ProviderTool = { provider_id: string; tool_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at: string };
 export type ProviderChannel = { provider_id: string; channel_id: string; audience: "provider"; secret_ref: string; enabled: boolean; created_at: string; updated_at: string };
 export type OfferingSummary = {
@@ -166,6 +181,13 @@ export interface ControlPlaneClient {
   listOperators(): Promise<OperatorAccount[]>;
   createOperator(request: { username: string; password: string }): Promise<OperatorAccount>;
   listProviders(): Promise<ProviderSummary[]>;
+  listOperatorProviders(): Promise<ProviderSummary[]>;
+  listProviderApplications(): Promise<ProviderApplication[]>;
+  reviewProviderApplication(applicationID: string, request: { status: "approved" | "rejected" | "needs-info"; reason?: string }): Promise<ProviderApplication>;
+  getProviderApplication(): Promise<ProviderApplication | null>;
+  submitProviderApplication(request: { business_name: string; description?: string; contact_notes?: string }): Promise<ProviderApplication>;
+  listOfferingCatalog(): Promise<CatalogOffering[]>;
+  setOfferingCatalogEnabled(slug: string, enabled: boolean): Promise<CatalogOffering>;
   createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
   listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
   addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership>;
@@ -306,6 +328,42 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
   async listProviders(): Promise<ProviderSummary[]> {
     const response = await this.request<{ providers: ProviderSummary[] }>("/api/provider/v1/providers", { auth: false, credentials: "include" });
     return response.providers || [];
+  }
+
+  async listOperatorProviders(): Promise<ProviderSummary[]> {
+    const response = await this.request<{ providers: ProviderSummary[] }>("/api/v1/operator/providers");
+    return response.providers || [];
+  }
+
+  async listProviderApplications(): Promise<ProviderApplication[]> {
+    const response = await this.request<{ applications: ProviderApplication[] }>("/api/v1/operator/provider-applications");
+    return response.applications || [];
+  }
+
+  async reviewProviderApplication(applicationID: string, request: { status: "approved" | "rejected" | "needs-info"; reason?: string }): Promise<ProviderApplication> {
+    return this.request<ProviderApplication>(`/api/v1/operator/provider-applications/${encodeURIComponent(applicationID)}`, { method: "POST", body: request });
+  }
+
+  async getProviderApplication(): Promise<ProviderApplication | null> {
+    try {
+      return await this.request<ProviderApplication>("/api/provider/v1/onboarding/application", { auth: false, credentials: "include" });
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 404) return null;
+      throw reason;
+    }
+  }
+
+  async submitProviderApplication(request: { business_name: string; description?: string; contact_notes?: string }): Promise<ProviderApplication> {
+    return this.request<ProviderApplication>("/api/provider/v1/onboarding/application", { method: "POST", body: request, auth: false, credentials: "include" });
+  }
+
+  async listOfferingCatalog(): Promise<CatalogOffering[]> {
+    const response = await this.request<{ offerings: CatalogOffering[] }>("/api/v1/operator/offerings");
+    return response.offerings || [];
+  }
+
+  async setOfferingCatalogEnabled(slug: string, enabled: boolean): Promise<CatalogOffering> {
+    return this.request<CatalogOffering>(`/api/v1/operator/offerings/${encodeURIComponent(slug)}`, { method: "PATCH", body: { enabled } });
   }
 
   async createProvider(request: CreateProviderRequest): Promise<ProviderSummary> {

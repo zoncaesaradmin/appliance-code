@@ -51,8 +51,12 @@ func New(h Handler) (http.Handler, error) {
 		status(w, http.StatusOK, map[string]string{"service": "provider-svc", "public_api_version": "v1"})
 	})
 	mux.HandleFunc("/api/provider/v1/me", h.me)
+	mux.HandleFunc("/api/provider/v1/onboarding/application", h.providerApplication)
 	mux.HandleFunc("/api/provider/v1/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerResource)
+	mux.HandleFunc("/api/operator/v1/provider-applications", h.operatorApplications)
+	mux.HandleFunc("/api/operator/v1/provider-applications/", h.operatorApplication)
+	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
 	mux.HandleFunc("/internal/v1/provider-channel/events", h.providerChannelEvent)
 	return mux, nil
 }
@@ -247,6 +251,130 @@ func (h Handler) me(w http.ResponseWriter, r *http.Request) {
 	status(w, http.StatusOK, item)
 }
 
+func (h Handler) providerApplication(w http.ResponseWriter, r *http.Request) {
+	if !providerAudience(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		item, err := h.Store.GetApplication(r.Context(), actor)
+		if errors.Is(err, provider.ErrNotFound) {
+			status(w, http.StatusNotFound, map[string]string{"error": "provider application not found"})
+			return
+		}
+		if err != nil {
+			status(w, http.StatusServiceUnavailable, map[string]string{"error": "provider application unavailable"})
+			return
+		}
+		status(w, http.StatusOK, item)
+	case http.MethodPost:
+		var input provider.ApplicationInput
+		if !decodeJSON(w, r, &input) {
+			return
+		}
+		item, err := h.Store.SubmitApplication(r.Context(), actor, input)
+		if err != nil {
+			status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider application"})
+			return
+		}
+		status(w, http.StatusOK, item)
+	default:
+		w.Header().Set("Allow", "GET, POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (h Handler) operatorApplications(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	items, err := h.Store.ListApplications(r.Context(), actor, true)
+	if err != nil {
+		status(w, http.StatusServiceUnavailable, map[string]string{"error": "provider applications unavailable"})
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"applications": items})
+}
+
+func (h Handler) operatorApplication(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	applicationID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/operator/v1/provider-applications/"), "/")
+	if !idLike(applicationID) || r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		Status string `json:"status"`
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := h.Store.ReviewApplication(r.Context(), actor, strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID")), applicationID, input.Status, input.Reason)
+	if errors.Is(err, provider.ErrNotFound) {
+		status(w, http.StatusNotFound, map[string]string{"error": "provider application not found"})
+		return
+	}
+	if errors.Is(err, provider.ErrForbidden) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	if err != nil {
+		status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider application review"})
+		return
+	}
+	status(w, http.StatusOK, item)
+}
+
+func (h Handler) operatorProviders(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	items, err := h.Store.List(r.Context(), actor, true)
+	if err != nil {
+		status(w, http.StatusServiceUnavailable, map[string]string{"error": "providers unavailable"})
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"providers": items})
+}
+
 func (h Handler) members(w http.ResponseWriter, r *http.Request, actor, providerID string, operator bool) {
 	switch r.Method {
 	case http.MethodGet:
@@ -352,7 +480,8 @@ func (h Handler) channels(w http.ResponseWriter, r *http.Request, actor, provide
 }
 
 func actorID(r *http.Request) (string, bool) {
-	return strings.TrimSpace(r.Header.Get("X-Appliance-Operator-User-ID")), r.Header.Get("X-Appliance-Operator-User-ID") != ""
+	actor := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-User-ID"))
+	return actor, actor != ""
 }
 func isOperator(r *http.Request) bool {
 	return strings.Contains(","+r.Header.Get("X-Appliance-Scopes")+",", ",providers.manage,") || strings.Contains(","+r.Header.Get("X-Appliance-Roles")+",", ",administrator,")
@@ -360,6 +489,14 @@ func isOperator(r *http.Request) bool {
 
 func providerAudience(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "provider")
+}
+
+func operatorAudience(r *http.Request) bool {
+	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "operator")
+}
+
+func idLike(value string) bool {
+	return len(value) == 32 && strings.Trim(value, "0123456789abcdef") == ""
 }
 func decodeJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))

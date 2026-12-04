@@ -62,6 +62,21 @@ export const MODES: Mode[] = [
     visibleWhen: (context) => context.workspace === "provider"
   },
   {
+    id: "operator",
+    label: "Operator",
+    shortLabel: "OP",
+    icon: "admin",
+    defaultPath: "/operator",
+    features: [
+      { label: "Providers", path: "/operator/providers", description: "Review approved provider access", icon: "admin" },
+      { label: "Provider requests", path: "/operator/providers/requests", description: "Approve provider applications", icon: "admin" },
+      { label: "Offerings", path: "/operator/offerings", description: "Enable platform offerings", icon: "manage" },
+      { label: "Operator users", path: "/operator/users", description: "Create and manage operator users", icon: "admin" },
+      { label: "Outreach", path: "/operator/outreach", description: "Send audited customer outreach", icon: "status" }
+    ],
+    visibleWhen: (context) => context.workspace !== "provider" && isSystemAdministrator(context.session)
+  },
+  {
     id: "home",
     label: "Home",
     shortLabel: "HM",
@@ -151,13 +166,13 @@ export const MODES: Mode[] = [
       },
       {
         label: "Customer Outreach",
-        path: "/admin/outreach",
+        path: "/operator/outreach",
         description: "Send audited, opted-in Zonity onboarding messages",
         icon: "status"
       },
       {
         label: "Operator Users",
-        path: "/admin/users",
+        path: "/operator/users",
         description: "Create and manage users for this operator",
         icon: "admin"
       },

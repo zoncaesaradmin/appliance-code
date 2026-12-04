@@ -43,6 +43,27 @@ modules:
     securityClass: restricted
     routes:
       - {method: POST, externalPath: /api/v1/outreach/zonity-onboarding, upstreamPath: /internal/v1/channel/outreach/operator, permission: outreach.send}
+  - name: provider-svc
+    kind: platform
+    requiredCapabilities: [provider-management]
+    executionMode: cluster-service
+    entitlementKey: provider-management
+    baseURL: http://provider-svc.ace-apps.svc.cluster.local:8080
+    securityClass: restricted
+    routes:
+      - {method: GET, externalPath: "/api/v1/operator/providers", upstreamPath: "/api/operator/v1/providers", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/provider-applications", upstreamPath: "/api/operator/v1/provider-applications", permission: providers.manage}
+      - {method: POST, externalPath: "/api/v1/operator/provider-applications/{id}", upstreamPath: "/api/operator/v1/provider-applications/{id}", permission: providers.manage}
+  - name: offering-svc
+    kind: platform
+    requiredCapabilities: [commerce]
+    executionMode: cluster-service
+    entitlementKey: commerce
+    baseURL: http://offering-svc.ace-apps.svc.cluster.local:8080
+    securityClass: restricted
+    routes:
+      - {method: GET, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}
+      - {method: PATCH, externalPath: "/api/v1/operator/offerings/{id}", upstreamPath: "/api/operator/v1/offerings/{id}", permission: providers.manage}
   - name: geo-zone-editor
     kind: application
     requiredCapabilities: [geo-zone-editor]

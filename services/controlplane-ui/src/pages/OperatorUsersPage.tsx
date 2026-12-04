@@ -15,7 +15,7 @@ export function OperatorUsersPage(props: { pathname: string }): React.JSX.Elemen
 
   async function load(): Promise<void> { setUsers(await client.listOperators()); }
   useEffect(() => {
-    if (props.pathname !== "/admin/users") return;
+    if (props.pathname !== "/admin/users" && props.pathname !== "/operator/users") return;
     void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load operator users."));
   }, [props.pathname]);
 

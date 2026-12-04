@@ -23,27 +23,45 @@ clients cannot set the trusted header themselves.
 ## Provider service
 
 `provider-svc` owns `provider_providers`, `provider_memberships`,
-`provider_tools`, `provider_channel_bindings`, and `provider_audit_events`.
+`provider_applications`, `provider_tools`, `provider_channel_bindings`, and
+`provider_audit_events`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/provider/v1/me` | Resolve the signed-in provider context. |
+| GET/POST | `/api/provider/v1/onboarding/application` | Read or submit the authenticated principal's provider application. |
 | GET/POST | `/api/provider/v1/providers` | List providers or create a provider organization. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}` | Read or change provider metadata. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Read or update provider tool state. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/channels` | List or bind provider-audience channels by protected secret reference. |
 
+Operator-only provider routes are served through the control-plane proxy:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/operator/providers` | List approved providers. |
+| GET | `/api/v1/operator/provider-applications` | List provider applications. |
+| POST | `/api/v1/operator/provider-applications/{id}` | Approve, reject, or request more information. Approval creates the provider and initial membership transactionally. |
+
 Provider roles are `provider-admin`, `provider-operator`, and
-`provider-viewer`. They are not customer tenant roles. Creating a provider
-does not create a provider user implicitly; an appliance administrator
-provisions the first provider user through the operator-side provisioning
-workflow, after which that user signs in with the provider OTP flow.
+`provider-viewer`. They are not customer tenant roles. Provider-domain OTP
+creates an authenticated applicant principal, but does not create provider
+authorization. An operator approves the provider application and the service
+creates the initial `provider-admin` membership for that verified principal.
+Only then can the principal use provider-scoped data APIs.
+
+Operator provider-management APIs are exposed through the appliance API under
+`/api/v1/operator/...` and use the normal operator session. They must not reuse
+provider-domain cookies or accept provider IDs as authorization. The canonical
+operator browser routes are `/operator/providers`,
+`/operator/providers/requests`, and `/operator/offerings`; `/admin/...` is only
+a compatibility redirect.
 
 ## Offering service
 
 `offering-svc` owns offerings, provider references, Zonity coverage, orders,
-and idempotency records in a separate logical PostgreSQL database. The local
+the platform offering catalog, and idempotency records in a separate logical PostgreSQL database. The local
 `offering_provider_refs` table contains only opaque provider IDs and active
 status for relational integrity. It is not a provider master-data source.
 
@@ -56,6 +74,8 @@ status for relational integrity. It is not a provider master-data source.
 | GET/PATCH | `/api/provider/v1/providers/{providerID}/offerings/{offeringID}` | Read or update an offering. |
 | POST | `.../{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
 | GET/PUT/DELETE | `.../{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
+| GET | `/api/v1/operator/offerings` | List the platform offering catalog, including the initial `water-can` entry. |
+| PATCH | `/api/v1/operator/offerings/{slug}` | Enable or disable a platform catalog entry. |
 
 An offering can exist before it is linked to any Zonity. Coverage controls
 where customers can discover it; it does not define the provider's existence.

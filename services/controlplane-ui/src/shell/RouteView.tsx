@@ -12,6 +12,8 @@ import { HomePage } from "../pages/HomePage";
 import { navigate } from "../lib/navigate";
 import { ProviderPage } from "../pages/ProviderPage";
 import { OutreachPage } from "../pages/OutreachPage";
+import { OperatorProvidersPage } from "../pages/OperatorProvidersPage";
+import { OperatorUsersPage } from "../pages/OperatorUsersPage";
 import type { Session } from "../types";
 
 function Redirect(props: { to: string }): React.JSX.Element | null {
@@ -32,6 +34,15 @@ export function RouteView(props: {
   }
   if (props.pathname === "/provider" || props.pathname.startsWith("/provider/")) {
     return <ProviderPage pathname={props.pathname} />;
+  }
+  if (props.pathname === "/operator" || props.pathname.startsWith("/operator/providers") || props.pathname.startsWith("/operator/offerings")) {
+    return <OperatorProvidersPage pathname={props.pathname} />;
+  }
+  if (props.pathname === "/operator/users" || props.pathname.startsWith("/operator/users/")) {
+    return <OperatorUsersPage pathname={props.pathname} />;
+  }
+  if (props.pathname.startsWith("/operator/outreach")) {
+    return <OutreachPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/account")) {
     return (
@@ -63,11 +74,17 @@ export function RouteView(props: {
   if (props.pathname.startsWith("/manage/ai-chat")) {
     return <CodingChatPage capabilities={props.capabilities} />;
   }
+  if (props.pathname === "/admin/providers" || props.pathname.startsWith("/admin/providers/") || props.pathname === "/admin/offerings" || props.pathname.startsWith("/admin/offerings/")) {
+    return <Redirect to={props.pathname.startsWith("/admin/offerings") ? "/operator/offerings" : "/operator/providers"} />;
+  }
+  if (props.pathname === "/admin/users" || props.pathname.startsWith("/admin/users/")) {
+    return <Redirect to="/operator/users" />;
+  }
   if (props.pathname.startsWith("/admin/ai-services")) {
     return <AIServicePage />;
   }
   if (props.pathname.startsWith("/admin/outreach")) {
-    return <OutreachPage pathname={props.pathname} />;
+    return <Redirect to="/operator/outreach" />;
   }
   if (props.pathname.startsWith("/admin")) {
     return <AdminPage pathname={props.pathname} capabilities={props.capabilities} />;

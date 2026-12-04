@@ -55,10 +55,32 @@ type UpdateInput struct {
 }
 
 type Context struct {
-	UserID    string     `json:"user_id"`
-	Role      string     `json:"role,omitempty"`
-	Operator  bool       `json:"operator"`
-	Providers []Provider `json:"providers"`
+	UserID      string       `json:"user_id"`
+	Role        string       `json:"role,omitempty"`
+	Operator    bool         `json:"operator"`
+	Providers   []Provider   `json:"providers"`
+	Application *Application `json:"application,omitempty"`
+}
+
+type Application struct {
+	ID              string     `json:"id"`
+	ApplicantUserID string     `json:"applicant_user_id"`
+	ProviderID      string     `json:"provider_id,omitempty"`
+	BusinessName    string     `json:"business_name"`
+	Description     string     `json:"description"`
+	ContactNotes    string     `json:"contact_notes,omitempty"`
+	Status          string     `json:"status"`
+	ReviewReason    string     `json:"review_reason,omitempty"`
+	RequestedAt     time.Time  `json:"requested_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	ReviewedAt      *time.Time `json:"reviewed_at,omitempty"`
+	ReviewedBy      string     `json:"reviewed_by,omitempty"`
+}
+
+type ApplicationInput struct {
+	BusinessName string `json:"business_name"`
+	Description  string `json:"description"`
+	ContactNotes string `json:"contact_notes"`
 }
 
 type Tool struct {
@@ -109,6 +131,10 @@ type Store interface {
 	ListChannels(ctx context.Context, actorID, providerID string, operator bool) ([]ChannelBinding, error)
 	SetChannel(ctx context.Context, actorID, providerID string, input ChannelBindingInput, operator bool) (ChannelBinding, error)
 	RecordChannelEvent(ctx context.Context, channelID string, event ChannelEvent) error
+	GetApplication(ctx context.Context, applicantUserID string) (Application, error)
+	SubmitApplication(ctx context.Context, applicantUserID string, input ApplicationInput) (Application, error)
+	ListApplications(ctx context.Context, actorID string, operator bool) ([]Application, error)
+	ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error)
 }
 
 type PostgresStore struct{ db *sql.DB }

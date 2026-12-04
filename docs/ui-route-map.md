@@ -12,14 +12,21 @@ image; product APIs remain owned and authorized by the control plane.
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, operator-account-owned saved zones, residential/commercial type assignment, and GeoJSON export |
-| `/admin/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; the operator account is implicit |
+| `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; the operator account is implicit |
+| `/operator/providers` | Provider administration | Existing operator bearer session | `/api/v1/operator/providers` | Lists and manages approved providers |
+| `/operator/providers/requests` | Provider application review | Existing operator bearer session | `/api/v1/operator/provider-applications` | Reviews provider applications before membership is granted |
+| `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |
 | `/provider/login` | Provider workspace React entry | Existing authenticated appliance principal at the first provider slice | `POST /api/v1/auth/login` followed by `/api/provider/v1/providers` | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
 | `/provider` | Provider workspace | Provider-management capability and authenticated principal | `/api/provider/v1/providers`, `/api/provider/v1/providers/{providerID}/members` | Creates provider organizations for an operator and manages explicit provider memberships |
 | `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
 | `/provider/offerings` | Provider offerings tab | Provider audience session | `/api/provider/v1/providers/{providerID}/offerings` | Creates, publishes, archives, and covers offerings |
 | `/provider/tools` | Provider tools tab | Provider audience session | `/api/provider/v1/providers/{providerID}/tools` | Manages provider-owned tool state |
 | `/provider/channels` | Provider channels tab | Provider audience session | `/api/provider/v1/providers/{providerID}/channels` | Binds provider-audience channels by secret reference |
-| `/admin/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
+| `/operator/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
+
+The `/admin/...` paths are compatibility redirects to the corresponding
+`/operator/...` paths. `admin` remains an authorization role term where needed,
+but is not the canonical operator-console route prefix.
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at

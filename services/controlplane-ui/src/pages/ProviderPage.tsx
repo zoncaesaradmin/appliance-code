@@ -1,6 +1,6 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState } from "../components";
-import type { OfferingSummary, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
+import type { OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
 import { client } from "../lib/api";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
@@ -22,6 +22,10 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [offerings, setOfferings] = useState<OfferingSummary[]>([]);
   const [tools, setTools] = useState<ProviderTool[]>([]);
   const [channels, setChannels] = useState<ProviderChannel[]>([]);
+  const [application, setApplication] = useState<ProviderApplication | null>(null);
+  const [businessName, setBusinessName] = useState("");
+  const [applicationDescription, setApplicationDescription] = useState("");
+  const [contactNotes, setContactNotes] = useState("");
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<"provider-admin" | "provider-operator" | "provider-viewer">("provider-operator");
   const [offeringName, setOfferingName] = useState("");
@@ -40,6 +44,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     const context = await client.getProviderContext();
     setProviders(context.providers);
     setSelectedID(context.providers[0]?.id || "");
+    setApplication(context.application || null);
   }
 
   async function loadSelected(providerID: string): Promise<void> {
@@ -134,12 +139,33 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     });
   }
 
+  async function submitApplication(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    await run(async () => {
+      const submitted = await client.submitProviderApplication({ business_name: businessName.trim(), description: applicationDescription.trim(), contact_notes: contactNotes.trim() });
+      setApplication(submitted);
+      setMessage("Provider application submitted for operator review.");
+    });
+  }
+
   return (
     <div className="provider-workspace">
       {tab === "providers" && <section className="provider-landing" aria-labelledby="provider-landing-title">
         <p className="provider-landing__eyebrow">Provider</p>
         <h1 id="provider-landing-title">{selected?.name || "Provider workspace"}</h1>
-        {!selected ? <EmptyState message="No provider access is assigned to this account." /> : null}
+        {!selected && !application ? <Card title="Apply to join the provider network" subtitle="Submit provider details first. Offering participation and Zonity coverage are requested separately after approval.">
+          <form onSubmit={(event) => void submitApplication(event)} className="space-y-3">
+            <label className="block text-sm font-semibold text-slate-700">Business or provider name<input className={fieldClass} value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={160} /></label>
+            <label className="block text-sm font-semibold text-slate-700">Description<textarea className={fieldClass} value={applicationDescription} onChange={(event) => setApplicationDescription(event.target.value)} rows={3} maxLength={2000} /></label>
+            <label className="block text-sm font-semibold text-slate-700">Contact notes<textarea className={fieldClass} value={contactNotes} onChange={(event) => setContactNotes(event.target.value)} rows={2} maxLength={2000} placeholder="Business contact details, if different from this verified mobile number" /></label>
+            <button className="button button--primary" type="submit" disabled={working}>Submit provider application</button>
+          </form>
+        </Card> : null}
+        {!selected && application ? <Card title="Provider application" subtitle="Your verified mobile number remains the login identity. The operator reviews the provider application separately.">
+          <p className="text-sm text-slate-700">Status: <strong>{application.status}</strong></p>
+          <p className="mt-2 text-sm text-slate-600">{application.review_reason || (application.status === "approved" ? "Your provider access is ready." : "The operator will review your application.")}</p>
+          {(application.status === "pending" || application.status === "needs-info") ? <button className="button button--secondary mt-4" type="button" onClick={() => { setBusinessName(application.business_name); setApplicationDescription(application.description); setContactNotes(application.contact_notes || ""); setApplication(null); }} disabled={working}>Update application</button> : null}
+        </Card> : null}
       </section>}
 
       {selected && tab === "users" && <Card title={`${selected.name} users`} subtitle="A provider user is explicitly tied to this provider and has a provider-scoped role.">

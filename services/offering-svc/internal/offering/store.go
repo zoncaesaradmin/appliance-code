@@ -15,13 +15,14 @@ import (
 )
 
 var (
-	ErrConflict    = errors.New("idempotency key conflicts with a previous request")
-	ErrNotFound    = errors.New("order not found")
-	ErrUnavailable = errors.New("offering store unavailable")
-	idPattern      = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	geoZonePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
-	keyPattern     = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
-	contextPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{2,256}$`)
+	ErrConflict        = errors.New("idempotency key conflicts with a previous request")
+	ErrNotFound        = errors.New("order not found")
+	ErrUnavailable     = errors.New("offering store unavailable")
+	idPattern          = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	geoZonePattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
+	catalogSlugPattern = regexp.MustCompile(`^[a-z0-9-]{2,64}$`)
+	keyPattern         = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
+	contextPattern     = regexp.MustCompile(`^[A-Za-z0-9._:-]{2,256}$`)
 )
 
 type LineInput struct {
@@ -52,6 +53,14 @@ type Offering struct {
 	Availability map[string]any `json:"availability,omitempty"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+type CatalogOffering struct {
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Enabled     bool      `json:"enabled"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type OfferingInput struct {
@@ -106,6 +115,8 @@ type Store interface {
 	DeleteCoverage(context.Context, string, string, string, bool) error
 	CreateOrder(context.Context, string, CreateInput) (Order, error)
 	GetOrder(context.Context, string, string) (Order, error)
+	ListCatalog(context.Context, string, bool) ([]CatalogOffering, error)
+	SetCatalogEnabled(context.Context, string, string, bool, bool) (CatalogOffering, error)
 }
 
 type PostgresStore struct{ db *sql.DB }

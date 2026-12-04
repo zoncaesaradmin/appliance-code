@@ -82,6 +82,11 @@ func RequiredPermission(host, method, rawURI string) Decision {
 		// authenticated principal and the capability, but provider membership
 		// must not be represented as an appliance operator permission.
 		return Decision{Allowed: true, Capability: appliance.CapabilityProviderManagement, Audience: "provider"}
+	case strings.HasPrefix(path, "/api/v1/operator/"):
+		if normalizedMethod == http.MethodGet || normalizedMethod == http.MethodHead || normalizedMethod == http.MethodPost || normalizedMethod == http.MethodPatch || normalizedMethod == http.MethodPut || normalizedMethod == http.MethodDelete {
+			return Decision{Allowed: true, Capability: appliance.CapabilityProviderManagement, Permission: roles.PermProvidersManage, Audience: "operator"}
+		}
+		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
 	case path == "/api/v1/outreach/zonity-onboarding":
 		if normalizedMethod == http.MethodPost {
 			return Decision{Allowed: true, Capability: appliance.CapabilityChannelIntegrations, Permission: roles.PermOutreachSend, Audience: "customer"}
@@ -97,6 +102,9 @@ func RequiredPermission(host, method, rawURI string) Decision {
 func AudienceFor(host, rawURI string) string {
 	if strings.HasPrefix(normalizedPath(rawURI), "/api/provider/v1/") || strings.HasPrefix(strings.ToLower(strings.TrimSpace(host)), "provider.") {
 		return "provider"
+	}
+	if strings.HasPrefix(normalizedPath(rawURI), "/api/v1/operator/") {
+		return "operator"
 	}
 	return "customer"
 }

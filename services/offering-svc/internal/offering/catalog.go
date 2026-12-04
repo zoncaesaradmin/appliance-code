@@ -12,6 +12,43 @@ import (
 
 var ErrForbidden = errors.New("offering access forbidden")
 
+func (s *PostgresStore) ListCatalog(ctx context.Context, actorID string, operator bool) ([]CatalogOffering, error) {
+	if !operator || !idPattern.MatchString(actorID) {
+		return nil, ErrForbidden
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT slug,name,description,enabled,updated_at FROM offering_catalog ORDER BY slug`)
+	if err != nil {
+		return nil, fmt.Errorf("list offering catalog: %w", err)
+	}
+	defer rows.Close()
+	items := make([]CatalogOffering, 0)
+	for rows.Next() {
+		var item CatalogOffering
+		if err := rows.Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("scan offering catalog: %w", err)
+		}
+		item.UpdatedAt = item.UpdatedAt.UTC()
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (s *PostgresStore) SetCatalogEnabled(ctx context.Context, actorID, slug string, enabled, operator bool) (CatalogOffering, error) {
+	if !operator || !idPattern.MatchString(actorID) || !catalogSlugPattern.MatchString(slug) {
+		return CatalogOffering{}, ErrForbidden
+	}
+	var item CatalogOffering
+	err := s.db.QueryRowContext(ctx, `UPDATE offering_catalog SET enabled=$2,updated_at=now() WHERE slug=$1 RETURNING slug,name,description,enabled,updated_at`, slug, enabled).Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return CatalogOffering{}, ErrNotFound
+	}
+	if err != nil {
+		return CatalogOffering{}, fmt.Errorf("set offering catalog state: %w", err)
+	}
+	item.UpdatedAt = item.UpdatedAt.UTC()
+	return item, nil
+}
+
 func (s *PostgresStore) ListProviderOfferings(ctx context.Context, actorID, providerID string, operator bool) ([]Offering, error) {
 	if err := s.authorizeProvider(ctx, actorID, providerID, operator, false); err != nil {
 		return nil, err

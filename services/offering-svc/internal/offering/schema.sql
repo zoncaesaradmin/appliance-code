@@ -20,6 +20,16 @@ CREATE TABLE IF NOT EXISTS offering_offerings (
 CREATE TABLE IF NOT EXISTS offering_provider_memberships (
     provider_id text NOT NULL REFERENCES offering_providers(id) ON DELETE CASCADE, user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'), role text NOT NULL CHECK (role IN ('manager','operator')), active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (provider_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS offering_catalog (
+    slug text PRIMARY KEY CHECK (slug ~ '^[a-z0-9-]{2,64}$'),
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
+    description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
+    enabled boolean NOT NULL DEFAULT false,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO offering_catalog(slug,name,description,enabled)
+VALUES ('water-can','Water can service','Delivery of drinking water cans to a Zonity.',false)
+ON CONFLICT (slug) DO NOTHING;
 CREATE TABLE IF NOT EXISTS offering_zonity_coverage (
     offering_id text NOT NULL REFERENCES offering_offerings(id) ON DELETE CASCADE, geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'), PRIMARY KEY (offering_id, geo_zone_id)
 );

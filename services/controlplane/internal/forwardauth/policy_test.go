@@ -74,3 +74,22 @@ func TestRequiredPermissionProviderServiceDelegatesProviderAuthorization(t *test
 		t.Fatalf("permission = %q, want empty provider-service authorization", decision.Permission)
 	}
 }
+
+func TestRequiredPermissionOperatorProviderManagement(t *testing.T) {
+	decision := RequiredPermission("appliance.example.internal", http.MethodGet, "/api/v1/operator/provider-applications")
+	if !decision.Allowed {
+		t.Fatal("operator provider route should be authenticated at the ingress boundary")
+	}
+	if decision.Permission != roles.PermProvidersManage {
+		t.Fatalf("permission = %q, want %q", decision.Permission, roles.PermProvidersManage)
+	}
+	if decision.Audience != "operator" {
+		t.Fatalf("audience = %q, want operator", decision.Audience)
+	}
+}
+
+func TestAudienceForOperatorProviderRoute(t *testing.T) {
+	if got := AudienceFor("appliance.example.internal", "/api/v1/operator/offerings"); got != "operator" {
+		t.Fatalf("AudienceFor operator route = %q, want operator", got)
+	}
+}

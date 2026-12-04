@@ -63,6 +63,13 @@ func (s *PostgresStore) Context(ctx context.Context, actorID string, operator bo
 		return Context{}, err
 	}
 	result := Context{UserID: actorID, Operator: operator, Providers: items}
+	if !operator {
+		if application, err := s.GetApplication(ctx, actorID); err == nil {
+			result.Application = &application
+		} else if !errors.Is(err, ErrNotFound) {
+			return Context{}, err
+		}
+	}
 	if !operator && len(items) > 0 {
 		var role string
 		if err := s.db.QueryRowContext(ctx, `SELECT role FROM provider_memberships WHERE user_id=$1 AND provider_id=$2 AND active ORDER BY created_at LIMIT 1`, actorID, items[0].ID).Scan(&role); err != nil {
