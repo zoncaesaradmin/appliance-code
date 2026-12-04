@@ -1,0 +1,25 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.commerceEnabled" .) "true") .Values.applicationServices.offeringSvc.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "appliance-control-plane.offeringSvcName" . }}
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.applicationServices.offeringSvc.ingress.entryPoints | nindent 4 }}
+  routes:
+    - match: {{- if .Values.applicationServices.offeringSvc.ingress.host }} Host(`{{ .Values.applicationServices.offeringSvc.ingress.host }}`) &&{{ end }} PathPrefix(`/api/offering/`)
+      kind: Rule
+      middlewares:
+        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.offeringSvcName" . }}
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
+  {{- if .Values.applicationServices.offeringSvc.ingress.tls.enabled }}
+  tls:
+    secretName: {{ .Values.applicationServices.offeringSvc.ingress.tlsSecretName }}
+  {{- end }}
+{{- end }}

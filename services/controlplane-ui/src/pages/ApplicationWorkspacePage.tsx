@@ -59,10 +59,10 @@ function ApplicationLandingPage(): React.JSX.Element {
       </nav>
       {activeTab === "services" ? <section className="application-service-grid" aria-label="Services">
         <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Discover local services</h2><p>Find another zonity or explore nearby communities.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity <span aria-hidden="true">↗</span></button></article>
-        <article className="application-service-card"><div className="application-service-card__number">02</div><h2>Ordering</h2><p>Browse local offerings and send a request when ordering becomes available in your zonity.</p><span className="application-service-card__status">Coming next</span></article>
+        <article className="application-service-card"><div className="application-service-card__number">02</div><h2>Offerings</h2><p>Browse local offerings and send a request when offerings become available in your zonity.</p><span className="application-service-card__status">Coming next</span></article>
         <article className="application-service-card"><div className="application-service-card__number">03</div><h2>Payments</h2><p>Keep payment methods and receipts in one private place as services come online.</p><span className="application-service-card__status">Coming next</span></article>
       </section> : null}
-      {activeTab === "orders" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">ORDERS</p><h2>Your requests will appear here.</h2><p>When ordering is available, this is where you will see the progress of every request.</p></section> : null}
+      {activeTab === "orders" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">REQUESTS</p><h2>Your requests will appear here.</h2><p>When offerings are available, this is where you will see the progress of every request.</p></section> : null}
       {activeTab === "payments" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">PAYMENTS</p><h2>Payments will stay simple.</h2><p>Payment methods and receipts will be available here when services need them.</p></section> : null}
     </> : <section className="application-join-prompt" aria-labelledby="application-join-title">
       <div className="application-join-prompt__copy">

@@ -322,7 +322,7 @@ channel-integration
 {{- end -}}
 
 {{- define "appliance-control-plane.commerceEnabled" -}}
-{{- if and .Values.applicationServices.ordering.enabled (has "commerce" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
+{{- if and .Values.applicationServices.offeringSvc.enabled (has "commerce" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.identityName" -}}identity{{- end -}}
@@ -361,14 +361,14 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
-{{- define "appliance-control-plane.orderingName" -}}ordering{{- end -}}
-{{- define "appliance-control-plane.orderingSelectorLabels" -}}
-app.kubernetes.io/name: {{ include "appliance-control-plane.orderingName" . }}
+{{- define "appliance-control-plane.offeringSvcName" -}}offering-svc{{- end -}}
+{{- define "appliance-control-plane.offeringSvcSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "appliance-control-plane.offeringSvcName" . }}
 app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
 {{- end -}}
-{{- define "appliance-control-plane.orderingLabels" -}}
+{{- define "appliance-control-plane.offeringSvcLabels" -}}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
-{{ include "appliance-control-plane.orderingSelectorLabels" . }}
+{{ include "appliance-control-plane.offeringSvcSelectorLabels" . }}
 app.kubernetes.io/component: application-service
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}

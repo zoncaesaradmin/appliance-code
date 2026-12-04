@@ -51,7 +51,7 @@ its API services are present in the signed app-stack delivery package.
 ## API and deployment boundary
 
 UI route changes do not rename API contracts. Existing control-plane APIs stay
-under `/api/v1`, ordering stays under `/api/ordering/v1`, and the channel
+under `/api/v1`, offerings stay under `/api/offering/v1`, and the channel
 callback remains `/webhook`.
 
 The first application PWA slice is now delivered by the control-plane UI image:
@@ -59,7 +59,7 @@ it provides an installable static shell, `/app/login`, and the protected `/app`
 entry without reusing the operator authentication contract. Its
 Shared/Core and Rentals API contracts still must be delivered and routed; the
 initial application shell currently contains placeholders for those surfaces.
-The current appliance bundle contains the ordering and channel-integration
+The current appliance bundle contains the offering and channel-integration
 services, but does not yet contain every PWA backend service from `capp`.
 
 ## Implementation order

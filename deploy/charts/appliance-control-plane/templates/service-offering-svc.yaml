@@ -2,15 +2,15 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "appliance-control-plane.orderingName" . }}
+  name: {{ include "appliance-control-plane.offeringSvcName" . }}
   namespace: {{ include "appliance-control-plane.appsNamespace" . }}
   labels:
-    {{- include "appliance-control-plane.orderingLabels" . | nindent 4 }}
+    {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 4 }}
 spec:
   selector:
-    {{- include "appliance-control-plane.orderingSelectorLabels" . | nindent 4 }}
+    {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 4 }}
   ports:
     - name: http
-      port: {{ .Values.applicationServices.ordering.service.port }}
+      port: {{ .Values.applicationServices.offeringSvc.service.port }}
       targetPort: http
 {{- end }}

@@ -54,22 +54,22 @@ func RequiredPermission(host, method, rawURI string) Decision {
 		default:
 			return Decision{Allowed: false, ReasonCode: "unsupported_method"}
 		}
-	case path == "/api/ordering/v1/offerings":
+	case path == "/api/offering/v1/offerings":
 		if normalizedMethod == http.MethodGet || normalizedMethod == http.MethodHead {
 			return Decision{Allowed: true, Capability: appliance.CapabilityCommerce, Permission: roles.PermOrdersRead}
 		}
 		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
-	case path == "/api/ordering/v1/release":
+	case path == "/api/offering/v1/release":
 		if normalizedMethod == http.MethodGet || normalizedMethod == http.MethodHead {
 			return Decision{Allowed: true, Capability: appliance.CapabilityCommerce, Permission: roles.PermOrdersRead}
 		}
 		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
-	case path == "/api/ordering/v1/orders" || strings.HasPrefix(path, "/api/ordering/v1/orders/"):
+	case path == "/api/offering/v1/orders" || strings.HasPrefix(path, "/api/offering/v1/orders/"):
 		switch normalizedMethod {
 		case http.MethodGet, http.MethodHead:
 			return Decision{Allowed: true, Capability: appliance.CapabilityCommerce, Permission: roles.PermOrdersRead}
 		case http.MethodPost:
-			if path == "/api/ordering/v1/orders" {
+			if path == "/api/offering/v1/orders" {
 				return Decision{Allowed: true, Capability: appliance.CapabilityCommerce, Permission: roles.PermOrdersWrite}
 			}
 		}

@@ -5,7 +5,7 @@ packages:
     capabilities: [base, actions, lan-discovery, files, video, guest-access, focus-content, plaintext-http, application-auth]
   app-stack:
     displayName: App Stack
-    description: Channel integrations and application-facing services such as ordering.
+    description: Channel integrations and application-facing services such as offerings.
     capabilities: [channel-integrations, commerce, application-identity]
   geo-stack:
     displayName: Geo Stack

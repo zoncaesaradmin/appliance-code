@@ -10,20 +10,20 @@ import (
 	"strings"
 	"time"
 
-	"appliance-code/services/ordering/internal/order"
+	"appliance-code/services/offering-svc/internal/offering"
 )
 
 var headerIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{2,256}$`)
 
 type Handler struct {
-	Store     order.Store
+	Store     offering.Store
 	ChannelID string
 	Ready     func(context.Context) error
 }
 
 func New(h Handler) (http.Handler, error) {
 	if h.Store == nil || h.ChannelID == "" || !headerIDPattern.MatchString(h.ChannelID) {
-		return nil, errors.New("invalid ordering HTTP handler")
+		return nil, errors.New("invalid offering HTTP handler")
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health/live", func(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +40,7 @@ func New(h Handler) (http.Handler, error) {
 		}
 		status(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
-	mux.HandleFunc("/api/ordering/v1/release", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/offering/v1/release", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -50,11 +50,11 @@ func New(h Handler) (http.Handler, error) {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		status(w, http.StatusOK, map[string]string{"service": "ordering", "public_api_version": "v1"})
+		status(w, http.StatusOK, map[string]string{"service": "offering-svc", "public_api_version": "v1"})
 	})
-	mux.HandleFunc("/api/ordering/v1/offerings", h.offerings)
-	mux.HandleFunc("/api/ordering/v1/orders", h.orders)
-	mux.HandleFunc("/api/ordering/v1/orders/", h.order)
+	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
+	mux.HandleFunc("/api/offering/v1/orders", h.orders)
+	mux.HandleFunc("/api/offering/v1/orders/", h.order)
 	return mux, nil
 }
 
@@ -97,8 +97,8 @@ func (h Handler) orders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		GeoZoneID string            `json:"geo_zone_id"`
-		Lines     []order.LineInput `json:"lines"`
+		GeoZoneID string               `json:"geo_zone_id"`
+		Lines     []offering.LineInput `json:"lines"`
 	}
 	if err := decodeJSON(w, r, &input, 32<<10); err != nil {
 		return
@@ -108,12 +108,12 @@ func (h Handler) orders(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusBadRequest, map[string]string{"error": "Idempotency-Key is required"})
 		return
 	}
-	created, err := h.Store.CreateOrder(r.Context(), id, order.CreateInput{GeoZoneID: input.GeoZoneID, ChannelID: interactionHeader(r, "X-Appliance-Channel-Id", h.ChannelID), ConversationID: interactionHeader(r, "X-Appliance-Conversation-Id", ""), CorrelationID: interactionHeader(r, "X-Appliance-Correlation-Id", newCorrelation()), IdempotencyKey: key, Lines: input.Lines})
+	created, err := h.Store.CreateOrder(r.Context(), id, offering.CreateInput{GeoZoneID: input.GeoZoneID, ChannelID: interactionHeader(r, "X-Appliance-Channel-Id", h.ChannelID), ConversationID: interactionHeader(r, "X-Appliance-Conversation-Id", ""), CorrelationID: interactionHeader(r, "X-Appliance-Correlation-Id", newCorrelation()), IdempotencyKey: key, Lines: input.Lines})
 	if err != nil {
 		switch {
-		case errors.Is(err, order.ErrConflict):
+		case errors.Is(err, offering.ErrConflict):
 			status(w, http.StatusConflict, map[string]string{"error": "idempotency key was reused with different content"})
-		case errors.Is(err, order.ErrNotFound):
+		case errors.Is(err, offering.ErrNotFound):
 			status(w, http.StatusNotFound, map[string]string{"error": "offering not found"})
 		default:
 			status(w, http.StatusServiceUnavailable, map[string]string{"error": "order unavailable"})
@@ -134,13 +134,13 @@ func (h Handler) order(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	orderID := strings.TrimPrefix(r.URL.Path, "/api/ordering/v1/orders/")
+	orderID := strings.TrimPrefix(r.URL.Path, "/api/offering/v1/orders/")
 	if orderID == "" || strings.Contains(orderID, "/") {
 		status(w, http.StatusNotFound, map[string]string{"error": "order not found"})
 		return
 	}
 	item, err := h.Store.GetOrder(r.Context(), id, orderID)
-	if errors.Is(err, order.ErrNotFound) {
+	if errors.Is(err, offering.ErrNotFound) {
 		status(w, http.StatusNotFound, map[string]string{"error": "order not found"})
 		return
 	}

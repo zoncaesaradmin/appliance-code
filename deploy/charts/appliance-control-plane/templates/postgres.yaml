@@ -128,7 +128,7 @@ spec:
               kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
           podSelector:
             matchLabels:
-              {{- include "appliance-control-plane.orderingSelectorLabels" . | nindent 14 }}
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
     {{- end }}
     # The PostgreSQL policy is rendered during the ace-infra rollout slice,
     # before capability-specific app-core values are applied. Keep this

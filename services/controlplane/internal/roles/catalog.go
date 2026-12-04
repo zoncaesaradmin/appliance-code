@@ -180,7 +180,7 @@ var AllPermissions = []storage.Permission{
 	{Name: PermProfilesActivate, Description: "Validate and activate appliance profiles"},
 	{Name: PermNotificationsRead, Description: "Read system notifications"},
 	{Name: PermNotificationsAcknowledge, Description: "Acknowledge system notifications"},
-	{Name: PermOrdersRead, Description: "Read ordering offerings and submitted orders"},
+	{Name: PermOrdersRead, Description: "Read offerings and submitted orders"},
 	{Name: PermOrdersWrite, Description: "Submit orders"},
 	{Name: PermGeoRead, Description: "Read Geo-Zone boundaries and spatial query results"},
 	{Name: PermGeoWrite, Description: "Create, update, delete, and export Geo-Zone boundaries"},

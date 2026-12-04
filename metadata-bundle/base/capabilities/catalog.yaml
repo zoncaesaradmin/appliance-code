@@ -39,7 +39,7 @@ capabilities:
     license:
       requiredEntitlement: zon.capabilities.commerce
     artifacts:
-      required: [ordering-image]
+      required: [offering-svc-image]
   application-identity:
     displayName: Application Identity
     requires: [base, application-auth]

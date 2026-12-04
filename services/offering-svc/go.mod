@@ -1,4 +1,4 @@
-module appliance-code/services/ordering
+module appliance-code/services/offering-svc
 
 go 1.26.0
 

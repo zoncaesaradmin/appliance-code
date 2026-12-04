@@ -17,7 +17,7 @@ Implemented. Day-one install only. Existing databases can be wiped. There is no 
 
 | Database | Owner role | Contents |
 | --- | --- | --- |
-| `controlplane` | `controlplane` (image superuser) | control plane, `identity_*`, `ordering_*` |
+| `controlplane` | `controlplane` (image superuser) | control plane, `identity_*`, `offering_*` |
 | `geodata` | `geo` (not a superuser) | `public.zones`, schema `api`, PostGIS |
 
 `geo` must not be a superuser. A superuser ignores database permissions and could read `controlplane`. The server bootstrap, running as `controlplane`, creates the `geo` role, creates `geodata` owned by `geo`, and runs `CREATE EXTENSION postgis` and `CREATE EXTENSION pgcrypto` in `geodata`. The Geo migration then runs as `geo`. Move those two `CREATE EXTENSION` statements out of `files/geo-migrations.sql`, because PostGIS is not a trusted extension and `geo` cannot install it.

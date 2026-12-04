@@ -1,4 +1,4 @@
-CREATE TABLE ordering_providers (
+CREATE TABLE offering_providers (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
@@ -6,9 +6,9 @@ CREATE TABLE ordering_providers (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE ordering_offerings (
+CREATE TABLE offering_offerings (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
-    provider_id text NOT NULL REFERENCES ordering_providers(id),
+    provider_id text NOT NULL REFERENCES offering_providers(id),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
     price_minor bigint NOT NULL CHECK (price_minor >= 0),
@@ -17,8 +17,8 @@ CREATE TABLE ordering_offerings (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE ordering_provider_memberships (
-    provider_id text NOT NULL REFERENCES ordering_providers(id) ON DELETE CASCADE,
+CREATE TABLE offering_provider_memberships (
+    provider_id text NOT NULL REFERENCES offering_providers(id) ON DELETE CASCADE,
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
     role text NOT NULL CHECK (role IN ('manager','operator')),
     active boolean NOT NULL DEFAULT true,
@@ -26,16 +26,16 @@ CREATE TABLE ordering_provider_memberships (
     PRIMARY KEY (provider_id, user_id)
 );
 
-CREATE TABLE ordering_offering_zones (
-    offering_id text NOT NULL REFERENCES ordering_offerings(id) ON DELETE CASCADE,
+CREATE TABLE offering_zonity_coverage (
+    offering_id text NOT NULL REFERENCES offering_offerings(id) ON DELETE CASCADE,
     geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
     PRIMARY KEY (offering_id, geo_zone_id)
 );
 
-CREATE TABLE ordering_orders (
+CREATE TABLE offering_orders (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
-    provider_id text NOT NULL REFERENCES ordering_providers(id),
+    provider_id text NOT NULL REFERENCES offering_providers(id),
     geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
     channel_id text NOT NULL CHECK (channel_id ~ '^[A-Za-z0-9._:-]{2,128}$'),
     conversation_id text CHECK (conversation_id IS NULL OR conversation_id ~ '^[A-Za-z0-9._:-]{2,256}$'),
@@ -47,10 +47,10 @@ CREATE TABLE ordering_orders (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE ordering_order_lines (
-    order_id text NOT NULL REFERENCES ordering_orders(id) ON DELETE CASCADE,
+CREATE TABLE offering_order_lines (
+    order_id text NOT NULL REFERENCES offering_orders(id) ON DELETE CASCADE,
     line_number integer NOT NULL CHECK (line_number > 0),
-    offering_id text NOT NULL REFERENCES ordering_offerings(id),
+    offering_id text NOT NULL REFERENCES offering_offerings(id),
     offering_name text NOT NULL,
     unit_price_minor bigint NOT NULL CHECK (unit_price_minor >= 0),
     quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 1000),
@@ -58,22 +58,22 @@ CREATE TABLE ordering_order_lines (
     PRIMARY KEY (order_id, line_number)
 );
 
-CREATE TABLE ordering_idempotency_keys (
+CREATE TABLE offering_idempotency_keys (
     user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
     request_key text NOT NULL CHECK (request_key ~ '^[A-Za-z0-9._:-]{8,128}$'),
     request_hash bytea NOT NULL,
-    order_id text REFERENCES ordering_orders(id),
+    order_id text REFERENCES offering_orders(id),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, request_key)
 );
 
-CREATE INDEX ordering_offering_zones_geo_zone_idx
-    ON ordering_offering_zones (geo_zone_id, offering_id);
-CREATE INDEX ordering_orders_user_idx
-    ON ordering_orders (user_id, created_at DESC);
+CREATE INDEX offering_zonity_coverage_geo_zone_idx
+    ON offering_zonity_coverage (geo_zone_id, offering_id);
+CREATE INDEX offering_orders_user_idx
+    ON offering_orders (user_id, created_at DESC);
 
-GRANT USAGE ON SCHEMA public TO ordering_runtime;
-GRANT SELECT, INSERT, UPDATE ON ordering_providers, ordering_provider_memberships, ordering_offerings,
-    ordering_offering_zones, ordering_orders, ordering_order_lines,
-    ordering_idempotency_keys TO ordering_runtime;
+GRANT USAGE ON SCHEMA public TO offering_svc_runtime;
+GRANT SELECT, INSERT, UPDATE ON offering_providers, offering_provider_memberships, offering_offerings,
+    offering_zonity_coverage, offering_orders, offering_order_lines,
+    offering_idempotency_keys TO offering_svc_runtime;
 
