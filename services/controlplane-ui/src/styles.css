@@ -1812,7 +1812,10 @@ body:has(.video-player) {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(29rem, 0.88fr);
+  /* Keep the provider entry geometry aligned with the customer PWA. The
+     artwork is different, but the authentication surface should not feel
+     like a separate product at desktop or on a narrow screen. */
+  grid-template-columns: minmax(0, 1fr) minmax(28rem, 36rem);
   overflow: hidden;
   background: var(--provider-paper);
   color: var(--provider-ink);
@@ -1885,31 +1888,31 @@ body:has(.video-player) {
   min-height: 100vh;
   min-height: 100svh;
   border-left: 1px solid var(--provider-border);
-  padding: clamp(2rem, 5vw, 4.5rem) clamp(2rem, 5vw, 5.5rem);
+  padding: clamp(1.65rem, 4vw, 3rem);
   background: var(--provider-paper);
 }
 
 .provider-login__form-wrap {
-  width: min(30rem, 100%);
+  width: min(28rem, 100%);
   margin: auto;
 }
 
 .provider-login__brand {
   display: flex;
-  justify-content: flex-start;
-  margin-bottom: 1.75rem;
+  justify-content: center;
+  margin-top: -0.4rem;
+  margin-bottom: clamp(1.15rem, 3.5vh, 1.9rem);
 }
 
 .provider-login__brand-logo {
   display: inline-grid;
-  width: 4.6rem;
-  height: 4.6rem;
+  width: clamp(7rem, 19vw, 9rem);
+  height: clamp(7rem, 19vw, 9rem);
   place-items: center;
   overflow: hidden;
-  border: 1px solid rgba(16, 40, 56, 0.14);
-  border-radius: 1.35rem;
-  background: #fffdf8;
-  box-shadow: 0 0.9rem 2rem rgba(16, 40, 56, 0.12);
+  border-radius: 1.2rem;
+  background: transparent;
+  box-shadow: 0 1rem 2.2rem rgba(16, 40, 56, 0.14);
 }
 
 .provider-login__brand-logo img {
@@ -1942,7 +1945,7 @@ body:has(.video-player) {
 
 .provider-login form {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   margin-top: 1.35rem;
 }
 
@@ -1952,7 +1955,8 @@ body:has(.video-player) {
   --row-width: var(--field-track);
   display: grid;
   gap: 0.85rem;
-  width: min(100%, var(--row-width));
+  width: fit-content;
+  max-width: 100%;
 }
 
 .provider-login__controls--phone {
@@ -1964,13 +1968,13 @@ body:has(.video-player) {
   display: grid;
   grid-template-columns: var(--country-track) minmax(0, var(--field-track));
   gap: 0.65rem;
-  width: min(100%, var(--row-width));
+  width: 100%;
 }
 
 .provider-login .text-input,
 .provider-login__country select {
   box-sizing: border-box;
-  min-height: 3.35rem;
+  min-height: 3.1rem;
   border: 1px solid var(--provider-border);
   border-radius: 0.65rem;
   color: var(--provider-ink);
@@ -1986,7 +1990,12 @@ body:has(.video-player) {
 }
 
 .provider-login__controls--code .text-input {
-  width: min(100%, var(--field-track));
+  width: var(--field-track);
+  max-width: 100%;
+}
+
+.provider-login__controls--code {
+  --row-width: max(var(--field-track), 17rem);
 }
 
 .provider-login__country {
@@ -2044,8 +2053,9 @@ body:has(.video-player) {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: min(100%, var(--row-width));
-  min-height: 3.35rem;
+  width: max-content;
+  max-width: 100%;
+  min-height: 3.25rem;
   border: 1px solid var(--provider-accent);
   border-radius: 0.65rem;
   padding: 0 2.15rem 0 0.85rem;
@@ -2087,7 +2097,8 @@ body:has(.video-player) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, var(--row-width));
+  width: 100%;
+  max-width: 100%;
   min-height: 3.1rem;
   border: 1px solid var(--provider-border);
   border-radius: 0.65rem;
@@ -2111,11 +2122,12 @@ body:has(.video-player) {
 .provider-login__footer {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.35rem;
   margin-top: 2rem;
   color: var(--provider-ink-soft);
   font-size: 0.73rem;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2136,7 +2148,7 @@ body:has(.video-player) {
   .provider-login__canvas {
     grid-row: 1;
     width: 100%;
-    aspect-ratio: 16 / 8.5;
+    aspect-ratio: 16 / 9;
     min-height: 0;
   }
 
@@ -2154,7 +2166,7 @@ body:has(.video-player) {
     min-height: 0;
     border-top: 1px solid var(--provider-border);
     border-left: 0;
-    padding: 2rem 1.5rem 1.4rem;
+    padding: 1.1rem 1.35rem 1.25rem;
   }
 
   .provider-login__form-wrap {
@@ -2162,8 +2174,8 @@ body:has(.video-player) {
   }
 
   .provider-login__footer {
-    align-items: center;
-    margin-top: 1.5rem;
+    margin-top: 1.15rem;
+    padding-bottom: env(safe-area-inset-bottom);
     text-align: center;
   }
 }
@@ -2184,17 +2196,17 @@ body:has(.video-player) {
   }
 
   .provider-login__panel {
-    padding: 1.4rem 1.2rem calc(1.15rem + env(safe-area-inset-bottom));
+    padding: 1rem 1.2rem calc(1.15rem + env(safe-area-inset-bottom));
   }
 
   .provider-login__brand {
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.65rem;
   }
 
   .provider-login__brand-logo {
-    width: 3.9rem;
-    height: 3.9rem;
-    border-radius: 1.1rem;
+    width: 5.15rem;
+    height: 5.15rem;
+    border-radius: 1.05rem;
   }
 
   .provider-login__form-wrap h1 {
@@ -2206,7 +2218,7 @@ body:has(.video-player) {
   }
 
   .provider-login form {
-    margin-top: 1rem;
+    margin-top: 0.75rem;
   }
 
 }
@@ -2356,7 +2368,8 @@ body:has(.video-player) {
   --row-width: var(--field-track);
   display: grid;
   gap: 1rem;
-  width: min(100%, max-content);
+  width: fit-content;
+  max-width: 100%;
   justify-items: center;
 }
 
@@ -2366,7 +2379,7 @@ body:has(.video-player) {
 }
 
 .application-login__controls--code {
-  --row-width: var(--field-track);
+  --row-width: max(var(--field-track), 12rem);
 }
 
 .application-login form .field-label {
@@ -2393,7 +2406,7 @@ body:has(.video-player) {
   display: grid;
   grid-template-columns: var(--country-track) minmax(0, var(--field-track));
   gap: 0.65rem;
-  width: min(100%, var(--row-width));
+  width: 100%;
 }
 
 .application-login__controls .text-input {
@@ -2402,7 +2415,8 @@ body:has(.video-player) {
 }
 
 .application-login__controls--code .text-input {
-  width: min(100%, var(--field-track));
+  width: var(--field-track);
+  max-width: 100%;
 }
 
 .application-login__country {
@@ -2539,8 +2553,8 @@ body:has(.video-player) {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: min(100%, var(--row-width));
-  min-width: min(100%, max-content);
+  width: max-content;
+  max-width: 100%;
   min-height: 3.25rem;
   border: 1px solid var(--app-brand);
   border-radius: 0.8rem;
@@ -2833,6 +2847,156 @@ body:has(.video-player) {
   padding: 0 clamp(1.25rem, 4vw, 3.5rem) 1.5rem;
   color: #7b847c;
   font-size: 0.72rem;
+}
+
+/* Provider workspace: one authenticated provider, with the same calm landing
+   rhythm as the customer shell and no operator-style organization switcher. */
+.provider-shell {
+  --provider-bg: #fffaf5;
+  --provider-brand: #7f1d3d;
+  --provider-ink: #102838;
+  --provider-muted: #496d50;
+  --provider-border: rgba(127, 29, 61, 0.16);
+  min-height: 100vh;
+  background: var(--provider-bg);
+  color: var(--provider-ink);
+}
+
+.provider-shell__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.1rem clamp(1.25rem, 5vw, 4.5rem);
+  border-bottom: 1px solid var(--provider-border);
+  background: rgba(255, 250, 245, 0.94);
+}
+
+.provider-shell__brand {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--provider-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.provider-shell__signout {
+  min-height: 2.5rem;
+  margin-left: auto;
+  border: 1px solid rgba(127, 29, 61, 0.2);
+  border-radius: 0.7rem;
+  padding: 0 0.85rem;
+  background: transparent;
+  color: var(--provider-brand);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.provider-shell__signout:hover,
+.provider-shell__signout:focus-visible {
+  background: #fff3f4;
+}
+
+.provider-shell__signout:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.provider-shell__nav {
+  border-bottom: 1px solid var(--provider-border);
+  background: rgba(255, 255, 255, 0.7);
+  padding: 0 clamp(1.25rem, 5vw, 4.5rem);
+}
+
+.provider-shell__nav-inner {
+  display: flex;
+  width: min(76rem, 100%);
+  margin: 0 auto;
+  gap: 1.7rem;
+  overflow-x: auto;
+}
+
+.provider-shell__tab {
+  position: relative;
+  min-height: 2.8rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--provider-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.provider-shell__tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  content: "";
+}
+
+.provider-shell__tab:hover,
+.provider-shell__tab:focus-visible,
+.provider-shell__tab--active {
+  color: var(--provider-brand);
+}
+
+.provider-shell__tab--active::after {
+  background: var(--provider-brand);
+}
+
+.provider-shell__main {
+  width: min(76rem, 100%);
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+}
+
+.provider-shell__footer {
+  width: min(76rem, 100%);
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4vw, 3.5rem) 1.5rem;
+  color: #7b847c;
+  font-size: 0.72rem;
+}
+
+.provider-workspace {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.provider-landing {
+  padding: clamp(1rem, 3vw, 2.5rem) 0 4rem;
+}
+
+.provider-landing__eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--provider-brand);
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.provider-landing h1 {
+  max-width: 18ch;
+  margin: 0;
+  color: var(--provider-ink);
+  font-size: clamp(2.7rem, 6vw, 5.5rem);
+  font-weight: 760;
+  letter-spacing: -0.07em;
+  line-height: 0.92;
 }
 
 .application-landing {
@@ -3798,6 +3962,32 @@ body:has(.video-player) {
   .application-shell__header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .provider-shell__header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .provider-shell__signout {
+    margin-left: 0;
+  }
+
+  .provider-shell__nav {
+    padding: 0 1.2rem;
+  }
+
+  .provider-shell__nav-inner {
+    gap: 1rem;
+  }
+
+  .provider-shell__main {
+    padding: 1.25rem 1.2rem 2.5rem;
+  }
+
+  .provider-shell__footer {
+    padding: 0 1.2rem calc(1rem + env(safe-area-inset-bottom));
   }
 
   .application-shell__nav {

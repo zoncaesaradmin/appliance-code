@@ -114,6 +114,14 @@
 
 ## Changelog
 
+- 2026-12-04: Simplified the authenticated provider landing page to a single
+  provider context: removed the incorrect logo, organization selector, and
+  duplicate title/tab frame while keeping the scoped provider tabs for the
+  next workflow pass.
+- 2026-12-04: Matched provider login geometry to the customer PWA: shared
+  desktop split proportions, centered mark and form, responsive 16:9 artwork,
+  mobile spacing, and content-sized OTP actions while retaining provider-only
+  artwork, palette, and authentication copy.
 - 2026-12-04: Added a separate provider OTP entrypoint and provider-only
   session boundary; provider pages no longer use appliance operator credentials.
 - 2026-12-04: Added a dedicated provider login composition with a bundled

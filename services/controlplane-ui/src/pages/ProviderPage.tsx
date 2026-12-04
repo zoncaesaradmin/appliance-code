@@ -1,8 +1,7 @@
-import React, { FormEvent, useEffect, useMemo, useState } from "react";
-import { Card, EmptyState, PageFrame } from "../components";
+import React, { FormEvent, useEffect, useState } from "react";
+import { Card, EmptyState } from "../components";
 import type { OfferingSummary, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
 import { client } from "../lib/api";
-import { navigate } from "../lib/navigate";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 
@@ -37,10 +36,10 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [message, setMessage] = useState("");
   const tab = tabForPath(props.pathname);
 
-  async function loadProviders(): Promise<void> {
-    const items = await client.listProviders();
-    setProviders(items);
-    setSelectedID((current) => current || items[0]?.id || "");
+  async function loadProviderContext(): Promise<void> {
+    const context = await client.getProviderContext();
+    setProviders(context.providers);
+    setSelectedID(context.providers[0]?.id || "");
   }
 
   async function loadSelected(providerID: string): Promise<void> {
@@ -58,14 +57,14 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }
 
   useEffect(() => {
-    void loadProviders().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load providers."));
+    void loadProviderContext().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load provider access."));
   }, []);
 
   useEffect(() => {
     void loadSelected(selectedID).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load provider data."));
   }, [selectedID]);
 
-  const selected = useMemo(() => providers.find((item) => item.id === selectedID), [providers, selectedID]);
+  const selected = providers.find((item) => item.id === selectedID);
 
   async function run(action: () => Promise<void>): Promise<void> {
     setWorking(true);
@@ -135,29 +134,13 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     });
   }
 
-  const tabs = [
-    { label: "Providers", path: "/provider" },
-    { label: "Users", path: "/provider/users" },
-    { label: "Offerings", path: "/provider/offerings" },
-    { label: "Tools", path: "/provider/tools" },
-    { label: "Channels", path: "/provider/channels" }
-  ];
-
   return (
-    <PageFrame title="Provider workspace" eyebrow="Provider" description="Providers are independent of customers and Zonity coverage. Select a provider to manage its users, offerings, tools, and channels." pathname={props.pathname} onNavigate={navigate} tabs={tabs}>
-      <Card title="Active provider" subtitle="All provider users, offerings, tools, and channels are scoped to this provider.">
-        <select className={fieldClass} value={selectedID} onChange={(event) => setSelectedID(event.target.value)} aria-label="Select provider">
-          <option value="">Select a provider</option>
-          {providers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        {!selected && <p className="mt-3 text-sm text-slate-500">Create a provider organization first.</p>}
-      </Card>
-
-      {tab === "providers" && <div className="mt-5">
-        <Card title="Provider organizations" subtitle="Provider organizations are provisioned by the appliance administrator. This workspace is for users who have already been granted provider access.">
-          {providers.length === 0 ? <EmptyState message="No providers are available yet." /> : <div className="space-y-2">{providers.map((item) => <button key={item.id} type="button" onClick={() => setSelectedID(item.id)} className={`w-full rounded-xl border px-3 py-3 text-left ${item.id === selectedID ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}><strong className="block text-sm text-slate-900">{item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.description || "No description"}</span></button>)}</div>}
-        </Card>
-      </div>}
+    <div className="provider-workspace">
+      {tab === "providers" && <section className="provider-landing" aria-labelledby="provider-landing-title">
+        <p className="provider-landing__eyebrow">Provider</p>
+        <h1 id="provider-landing-title">{selected?.name || "Provider workspace"}</h1>
+        {!selected ? <EmptyState message="No provider access is assigned to this account." /> : null}
+      </section>}
 
       {selected && tab === "users" && <Card title={`${selected.name} users`} subtitle="A provider user is explicitly tied to this provider and has a provider-scoped role.">
         <form onSubmit={(event) => void addMember(event)} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_auto] md:items-end">
@@ -191,6 +174,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
 
       {error ? <p className="mt-5 text-sm text-red-700">{error}</p> : null}
       {message ? <p className="mt-5 text-sm text-emerald-700">{message}</p> : null}
-    </PageFrame>
+    </div>
   );
 }
