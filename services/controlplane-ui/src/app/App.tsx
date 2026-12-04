@@ -25,6 +25,8 @@ import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import { applicationAuth } from "../lib/applicationAuth";
 import { providerAuth } from "../lib/providerAuth";
 import { Shell } from "../shell/Shell";
+import { OperatorShell } from "./OperatorShell";
+import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
 
@@ -214,9 +216,18 @@ export function App(): React.JSX.Element {
     }
     if (
       shellState.session &&
-      (pathname === "/" || pathname === "/login" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/setup")
+      (pathname === "/" || pathname === "/login" || pathname === "/home" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/setup")
     ) {
-      navigate(loginDestination(pathname, location.search, shellState.profile), true);
+      const destination = loginDestination(pathname, location.search, shellState.profile);
+      navigate(!isSystemAdministrator(shellState.session) && destination === "/home" ? "/operator" : destination, true);
+      return;
+    }
+    if (
+      shellState.session &&
+      isOperatorUser(shellState.session) &&
+      (pathname === "/home" || pathname === "/manage" || pathname.startsWith("/manage/") || pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/analyze" || pathname.startsWith("/analyze/"))
+    ) {
+      navigate("/operator", true);
       return;
     }
     if (shellState.session && (pathname === "/console" || pathname.startsWith("/console/"))) {
@@ -332,6 +343,22 @@ export function App(): React.JSX.Element {
       <ProviderShell
         pathname={isProviderPath(location.pathname) ? location.pathname : "/provider"}
         onLogout={handleProviderLogout}
+      />
+    );
+  }
+
+  if (isOperatorUser(shellState.session!)) {
+    return (
+      <OperatorShell
+        pathname={location.pathname}
+        session={shellState.session!}
+        capabilities={shellState.capabilities}
+        onLogout={handleLogout}
+        onSignedOut={() => {
+          clearAuth();
+          setShellState((current) => ({ ...current, session: null }));
+          navigate("/console/login", true);
+        }}
       />
     );
   }

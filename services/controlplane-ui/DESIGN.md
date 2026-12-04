@@ -20,6 +20,18 @@
 - Provider login uses its own artwork, scoped CSS, copy, and OTP client. It does not accept appliance usernames or passwords.
 - Constraints: React/Vite, keep operator authentication separate from application identity; discovery map tiles are an onboarding-only online enhancement and the signed-in shell remains usable without them
 
+## Operator entry
+
+- Artifact type: authenticated service-network operations workspace
+- Positioning: application-facing and task-oriented; distinct from both the customer/provider surfaces and the appliance administrator console
+- Primary action: resolve provider access and keep the offering catalog ready for service
+- Adjectives: grounded, decisive, local, accountable
+- Aesthetic essence: warm operations desk / provider network ledger / quiet urgency
+- Signature move: a compact work queue and “operator moves” panel replace appliance telemetry as the landing-page focus
+- The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
+- The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
+- The operator landing page is state-based: provider applications needing review, active providers, and enabled offerings are the first-order signals. Provider coverage remains a separate workflow from provider approval.
+
 ## Aesthetic
 
 - Direction: editorial service index rather than an appliance dashboard
@@ -113,6 +125,13 @@
   authority until the generic application-principal contract is implemented.
 
 ## Changelog
+
+- 2026-12-04: Added a dedicated operator workspace for local operator-member
+  sessions. Operator users now land on a warm application-facing service desk
+  with provider-request, provider-network, and offering-catalog signals instead
+  of appliance readiness and installation details. The bootstrap administrator
+  retains the appliance console, and operator-member permissions cover provider
+  and offering operations without granting appliance administration.
 
 - 2026-12-04: Added provider-specific install metadata for `provider.zonited.com`:
   separate app name, manifest, theme metadata, and a single replaceable

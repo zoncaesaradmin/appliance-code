@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MODES,
   currentMode,
+  isOperatorUser,
   isSystemAdministrator,
   modeUsesFeatureSelector,
   visibleFeatures,
@@ -40,14 +41,14 @@ describe("navigation model", () => {
     expect(currentMode("/admin/users").id).toBe("admin");
   });
 
-  it("exposes operator user administration as one Admin feature", () => {
-    const admin = MODES.find((mode) => mode.id === "admin");
-    const userFeatures = admin?.features.filter((feature) => feature.path === "/admin/users") ?? [];
+  it("exposes operator user administration in the Operator mode", () => {
+    const operator = MODES.find((mode) => mode.id === "operator");
+    const userFeatures = operator?.features.filter((feature) => feature.path === "/operator/users") ?? [];
 
     expect(userFeatures).toHaveLength(1);
     expect(userFeatures[0]).toMatchObject({
-      label: "Operator Users",
-      path: "/admin/users"
+      label: "Operator users",
+      path: "/operator/users"
     });
   });
 
@@ -101,6 +102,12 @@ describe("navigation model", () => {
 
     expect(modes.map((mode) => mode.id)).toEqual(["home", "manage"]);
     expect(currentMode("/admin/system-status", modes).id).toBe("home");
+  });
+
+  it("shows the Operator mode for service-network operator sessions", () => {
+    const session = { username: "op1", permissions: ["providers.manage"] };
+    expect(isOperatorUser(session)).toBe(true);
+    expect(visibleModes({ session }).map((mode) => mode.id)).toEqual(["operator", "home", "manage"]);
   });
 
   it("recognizes administrator sessions from system permissions", () => {

@@ -260,9 +260,12 @@ var BuiltInRoles = []BuiltInRole{
 		},
 	},
 	{
-		ID:          OperatorMemberRoleID,
-		Name:        OperatorMember,
-		Permissions: []string{PermGeoRead, PermGeoWrite},
+		ID:   OperatorMemberRoleID,
+		Name: OperatorMember,
+		// Operator members work in the application-facing service network. They
+		// can manage provider onboarding and the offering catalog, but do not
+		// receive appliance/system administration permissions.
+		Permissions: []string{PermGeoRead, PermGeoWrite, PermOrdersRead, PermProvidersManage, PermOutreachSend},
 	},
 }
 

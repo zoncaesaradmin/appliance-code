@@ -14,6 +14,7 @@ import { ProviderPage } from "../pages/ProviderPage";
 import { OutreachPage } from "../pages/OutreachPage";
 import { OperatorProvidersPage } from "../pages/OperatorProvidersPage";
 import { OperatorUsersPage } from "../pages/OperatorUsersPage";
+import { OperatorHomePage } from "../pages/OperatorHomePage";
 import type { Session } from "../types";
 
 function Redirect(props: { to: string }): React.JSX.Element | null {
@@ -35,7 +36,10 @@ export function RouteView(props: {
   if (props.pathname === "/provider" || props.pathname.startsWith("/provider/")) {
     return <ProviderPage pathname={props.pathname} />;
   }
-  if (props.pathname === "/operator" || props.pathname.startsWith("/operator/providers") || props.pathname.startsWith("/operator/offerings")) {
+  if (props.pathname === "/operator") {
+    return <OperatorHomePage />;
+  }
+  if (props.pathname.startsWith("/operator/providers") || props.pathname.startsWith("/operator/offerings")) {
     return <OperatorProvidersPage pathname={props.pathname} />;
   }
   if (props.pathname === "/operator/users" || props.pathname.startsWith("/operator/users/")) {

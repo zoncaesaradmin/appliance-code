@@ -51,6 +51,14 @@ export function isSystemAdministrator(session: NavigationContext["session"]): bo
   );
 }
 
+/** Application-facing operator sessions are identified by their service
+ * network permission; appliance administrators are handled separately. */
+export function isOperatorUser(session: NavigationContext["session"]): boolean {
+  return !isSystemAdministrator(session) && session.permissions.some(
+    (permission) => permission.trim().toLowerCase() === "providers.manage"
+  );
+}
+
 export const MODES: Mode[] = [
   {
     id: "provider",
@@ -74,7 +82,10 @@ export const MODES: Mode[] = [
       { label: "Operator users", path: "/operator/users", description: "Create and manage operator users", icon: "admin" },
       { label: "Outreach", path: "/operator/outreach", description: "Send audited customer outreach", icon: "status" }
     ],
-    visibleWhen: (context) => context.workspace !== "provider" && isSystemAdministrator(context.session)
+    // Local sessions that are not appliance administrators belong to the
+    // operator workspace. The administrator shell remains a separate product
+    // surface for the bootstrap/system administrator.
+    visibleWhen: (context) => context.workspace !== "provider" && isOperatorUser(context.session)
   },
   {
     id: "home",

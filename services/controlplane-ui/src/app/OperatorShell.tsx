@@ -1,0 +1,120 @@
+import React, { useState } from "react";
+import { navigate } from "../lib/navigate";
+import { isSystemAdministrator } from "../navigation";
+import { RouteView } from "../shell/RouteView";
+import type { Session } from "../types";
+
+const operatorPaths = [
+  { label: "Overview", path: "/operator", exact: true },
+  { label: "Providers", path: "/operator/providers" },
+  { label: "Requests", path: "/operator/providers/requests" },
+  { label: "Offerings", path: "/operator/offerings" }
+];
+
+function hasPermission(session: Session, permission: string): boolean {
+  return session.permissions.some((item) => item.trim().toLowerCase() === permission);
+}
+
+export function OperatorShell(props: {
+  pathname: string;
+  session: Session;
+  capabilities: string[];
+  onLogout: () => Promise<void>;
+  onSignedOut: () => void;
+}): React.JSX.Element {
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const canManageUsers = isSystemAdministrator(props.session) || hasPermission(props.session, "operators.create");
+
+  async function signOut(): Promise<void> {
+    setSigningOut(true);
+    try {
+      await props.onLogout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <div className="operator-shell">
+      <header className="operator-shell__header">
+        <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")} aria-label="Operator workspace home">
+          <img className="operator-shell__logo" src="/zonited-logo-circle.png" alt="Zonited" />
+          <span>
+            <strong>Zonited</strong>
+            <small>Operator workspace</small>
+          </span>
+        </button>
+        <div className="operator-shell__header-actions">
+          <span className="operator-shell__account-label">OPERATIONS DESK</span>
+          <div className="operator-shell__user-wrap">
+            <button
+              className="operator-shell__user"
+              type="button"
+              aria-expanded={userMenuOpen}
+              onClick={() => setUserMenuOpen((open) => !open)}
+            >
+              <span className="operator-shell__avatar" aria-hidden="true">{(props.session.displayName || props.session.username).slice(0, 1).toUpperCase()}</span>
+              <span>
+                <strong>{props.session.displayName || props.session.username}</strong>
+                <small>Operator account</small>
+              </span>
+              <span className="operator-shell__chevron" aria-hidden="true">⌄</span>
+            </button>
+            {userMenuOpen ? (
+              <div className="operator-shell__user-menu" role="menu">
+                <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/profile"); }}>Profile</button>
+                <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/password"); }}>Change password</button>
+                <button type="button" disabled={signingOut} onClick={() => { setUserMenuOpen(false); void signOut(); }}>
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      <nav className="operator-shell__nav" aria-label="Operator workspace">
+        <div className="operator-shell__nav-inner">
+          {operatorPaths.map((entry) => {
+            const active = entry.exact ? props.pathname === entry.path : props.pathname === entry.path || props.pathname.startsWith(`${entry.path}/`);
+            return (
+              <button
+                key={entry.path}
+                type="button"
+                className={active ? "operator-shell__tab operator-shell__tab--active" : "operator-shell__tab"}
+                onClick={() => navigate(entry.path)}
+                aria-current={active ? "page" : undefined}
+              >
+                {entry.label}
+              </button>
+            );
+          })}
+          {canManageUsers ? (
+            <button
+              type="button"
+              className={props.pathname.startsWith("/operator/users") ? "operator-shell__tab operator-shell__tab--active" : "operator-shell__tab"}
+              onClick={() => navigate("/operator/users")}
+              aria-current={props.pathname.startsWith("/operator/users") ? "page" : undefined}
+            >
+              Team
+            </button>
+          ) : null}
+        </div>
+      </nav>
+
+      <main className="operator-shell__main">
+        <RouteView
+          pathname={props.pathname}
+          session={props.session}
+          capabilities={props.capabilities}
+          onSignedOut={props.onSignedOut}
+        />
+      </main>
+      <footer className="operator-shell__footer">
+        <span>Zonited operator workspace</span>
+        <span>Provider network operations</span>
+      </footer>
+    </div>
+  );
+}

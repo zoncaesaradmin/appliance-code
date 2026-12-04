@@ -28,7 +28,7 @@ export function OperatorUsersPage(props: { pathname: string }): React.JSX.Elemen
     finally { setWorking(false); }
   }
 
-  return <PageFrame title="Operator users" eyebrow="ADMIN" description="Manage users who can operate this appliance. All users belong to this operator account." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
+  return <PageFrame title="Operator users" eyebrow="OPERATOR ADMINISTRATION" description="Manage users who can operate this appliance. All users belong to this operator account." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
     {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
     {message ? <p className="mb-4 text-sm text-emerald-700">{message}</p> : null}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
