@@ -9,7 +9,7 @@ Current service directories include:
 ```text
 /data/zon/logs/api-server/
 /data/zon/logs/ui/
-/data/zon/logs/action-runtime/
+/data/zon/logs/automation-runtime/
 /data/zon/logs/artifactserver/
 /data/zon/logs/dns/
 ```

@@ -16,7 +16,7 @@ stable across releases.
 | LAN DNS (CoreDNS) | 10004 | 10004 | appliance-dns chart |
 | Host agent | 10005 | 10005 | In-cluster host-agent pod |
 | Inference runtime | 10006 | 10006 | appliance-inference chart |
-| Action runtime | 10007 | 10007 | Metadata bundle + DSL execution |
+| Automation runtime | 10007 | 10007 | Metadata bundle + DSL execution |
 | Shared appliance filesystem group | n/a | 20000 | Supplemental group for shared writable storage |
 
 Do not reuse a service UID as the shared filesystem GID. Shared writable mounts

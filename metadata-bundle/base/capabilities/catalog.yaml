@@ -21,7 +21,7 @@ capabilities:
     license:
       requiredEntitlement: zon.capabilities.automations
     artifacts:
-      # Action Runtime shares the control-plane image. This capability
+      # Automation Runtime shares the control-plane image. This capability
       # controls its deployment and lifecycle rather than a separate archive.
       required: []
   channel-integrations:

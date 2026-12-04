@@ -141,7 +141,7 @@
         }
       }
     },
-    "actionRuntime": {
+    "automationRuntime": {
       "type": "object",
       "required": [
         "enabled",

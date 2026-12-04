@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"appliance-code/services/controlplane/internal/actionruntimeauth"
 	"appliance-code/services/controlplane/internal/appliance"
+	"appliance-code/services/controlplane/internal/automationruntimeauth"
 	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/config"
 	"appliance-code/services/controlplane/internal/httpapi"
@@ -94,7 +94,7 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 		found := false
 		for i := range proxyRegistrations {
 			if proxyRegistrations[i].Name == appliance.ModuleNameChannelIntegration {
-				proxyRegistrations[i].InternalToken = actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper)
+				proxyRegistrations[i].InternalToken = automationruntimeauth.TokenFromPepper(services.Keys.APITokenPepper)
 				found = true
 			}
 		}
@@ -152,7 +152,7 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 			httpapi.ServiceProxyRegistration{
 				Name: appliance.ModuleNameHostAgent, Capability: appliance.CapabilityHost,
 				BaseURL:       "http://host-agent.ace-apps.svc.cluster.local:8080",
-				InternalToken: actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper),
+				InternalToken: automationruntimeauth.TokenFromPepper(services.Keys.APITokenPepper),
 				Routes: []httpapi.ServiceProxyRoute{
 					{Method: "POST", ExternalPath: "/api/v1/system-backups", UpstreamPath: "/internal/v1/system-backups", Permission: "system.operate"},
 					{Method: "GET", ExternalPath: "/api/v1/system-backups/{id}", UpstreamPath: "/internal/v1/system-backups/{id}", Permission: "system.read"},

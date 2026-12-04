@@ -1,4 +1,4 @@
-package actionruntimeauth
+package automationruntimeauth
 
 import (
 	"crypto/sha256"
