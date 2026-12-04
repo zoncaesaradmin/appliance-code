@@ -397,7 +397,9 @@ provider, tenant, or user by sending an arbitrary trusted-looking header.
 Proposed provider API operations:
 
 ```text
-POST   /api/provider/v1/auth/login                  provider login/session
+POST   /api/provider/v1/auth/otp/challenges        request provider OTP
+POST   /api/provider/v1/auth/otp/verify            establish provider session
+GET    /api/provider/v1/auth/session               check provider session
 POST   /api/provider/v1/auth/logout                 provider logout
 GET    /api/provider/v1/me                           current provider context
 

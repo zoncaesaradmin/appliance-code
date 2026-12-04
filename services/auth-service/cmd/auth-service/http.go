@@ -14,13 +14,27 @@ import (
 	"time"
 )
 
-const sessionCookieName = "__Host-app_session"
+const (
+	appSessionCookieName      = "__Host-app_session"
+	providerSessionCookieName = "__Host-provider_session"
+	appChannelID              = "customer-web"
+	providerChannelID         = "provider-web"
+)
+
+type authFlow struct {
+	PathPrefix string
+	ChannelID  string
+	Audience   string
+	CookieName string
+	Origin     string
+}
 
 type authHandler struct {
 	store            *authStore
 	sender           sender
 	otpKey           []byte
 	origin           string
+	providerOrigin   string
 	ready            *atomic.Bool
 	inbox            *localInbox
 	deliveryChannels []string
@@ -51,14 +65,21 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/app/v1/auth/capabilities":
 		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})
 		return
+	case "/api/provider/v1/auth/capabilities":
+		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})
+		return
 	case "/internal/v1/auth/principal":
 		h.principal(w, r)
 		return
 	case "/api/app/v1/auth/session":
-		h.session(w, r)
+		h.session(w, r, appFlow(h))
+		return
+	case "/api/provider/v1/auth/session":
+		h.session(w, r, providerFlow(h))
 		return
 	}
-	if !strings.HasPrefix(r.URL.Path, "/api/app/v1/auth/") {
+	flow, ok := h.flowForPath(r.URL.Path)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -67,16 +88,16 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
-	if h.origin == "" || r.Header.Get("Origin") != h.origin {
+	if flow.Origin == "" || r.Header.Get("Origin") != flow.Origin {
 		authError(w, http.StatusForbidden, "Request origin is not allowed.")
 		return
 	}
-	if r.URL.Path == "/api/app/v1/auth/logout" {
-		if err := h.store.revokeSession(r.Context(), cookieValue(r), time.Now()); err != nil {
+	if r.URL.Path == flow.PathPrefix+"logout" {
+		if err := h.store.revokeSession(r.Context(), cookieValue(r, flow.CookieName), time.Now()); err != nil {
 			authError(w, 503, "Could not sign out. Try again.")
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+		http.SetCookie(w, &http.Cookie{Name: flow.CookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 		writeJSON(w, 200, struct{}{})
 		return
 	}
@@ -84,7 +105,7 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if host, _, err := net.SplitHostPort(client); err == nil {
 		client = host
 	}
-	if r.URL.Path == "/api/app/v1/auth/otp/challenges" {
+	if r.URL.Path == flow.PathPrefix+"otp/challenges" {
 		var in struct {
 			Phone            string   `json:"phone"`
 			DeliveryChannels []string `json:"delivery_channels,omitempty"`
@@ -92,7 +113,7 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !readJSON(w, r, &in) {
 			return
 		}
-		id, err := h.begin(r.Context(), in.Phone, client, in.DeliveryChannels)
+		id, err := h.begin(r.Context(), in.Phone, client, in.DeliveryChannels, flow)
 		if errors.Is(err, errInvalidPhone) {
 			authError(w, 400, "Enter a valid mobile number with country code.")
 			return
@@ -108,7 +129,7 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 201, map[string]string{"challenge_id": id})
 		return
 	}
-	if r.URL.Path != "/api/app/v1/auth/otp/verify" {
+	if r.URL.Path != flow.PathPrefix+"otp/verify" {
 		http.NotFound(w, r)
 		return
 	}
@@ -119,7 +140,7 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	token, err := h.verify(r.Context(), in.ChallengeID, in.Code)
+	token, err := h.verify(r.Context(), in.ChallengeID, in.Code, flow)
 	if errors.Is(err, errInvalidChallenge) {
 		authError(w, 401, "The code is invalid or expired.")
 		return
@@ -128,8 +149,26 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		authError(w, 503, "Could not verify the code. Try again.")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 60 * 60})
+	http.SetCookie(w, &http.Cookie{Name: flow.CookieName, Value: token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 60 * 60})
 	writeJSON(w, 200, struct{}{})
+}
+
+func appFlow(h authHandler) authFlow {
+	return authFlow{PathPrefix: "/api/app/v1/auth/", ChannelID: appChannelID, Audience: "customer", CookieName: appSessionCookieName, Origin: h.origin}
+}
+
+func providerFlow(h authHandler) authFlow {
+	return authFlow{PathPrefix: "/api/provider/v1/auth/", ChannelID: providerChannelID, Audience: "provider", CookieName: providerSessionCookieName, Origin: h.providerOrigin}
+}
+
+func (h authHandler) flowForPath(path string) (authFlow, bool) {
+	if strings.HasPrefix(path, "/api/app/v1/auth/") {
+		return appFlow(h), true
+	}
+	if strings.HasPrefix(path, "/api/provider/v1/auth/") {
+		return providerFlow(h), true
+	}
+	return authFlow{}, false
 }
 
 func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
@@ -140,11 +179,19 @@ func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
 	}
 	const prefix = "Bearer "
 	authorization := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authorization, prefix) {
+	token := ""
+	if strings.HasPrefix(authorization, prefix) {
+		token = strings.TrimSpace(strings.TrimPrefix(authorization, prefix))
+	} else {
+		token = cookieValue(r, providerSessionCookieName)
+		if token == "" {
+			token = cookieValue(r, appSessionCookieName)
+		}
+	}
+	if token == "" {
 		authError(w, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
-	token := strings.TrimSpace(strings.TrimPrefix(authorization, prefix))
 	if token == "" || h.store.validSession(r.Context(), token, time.Now()) != nil {
 		authError(w, http.StatusUnauthorized, "Sign in first.")
 		return
@@ -161,7 +208,7 @@ func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"application_user_id": userID, "operator_account_id": operatorAccountID, "channel_id": channelID, "audience": audience, "auth_method": authMethod, "roles": []string{}, "permissions": []string{}, "zone_scopes": []string{}})
 }
-func (h authHandler) begin(ctx context.Context, phone, client string, channels []string) (string, error) {
+func (h authHandler) begin(ctx context.Context, phone, client string, channels []string, flow authFlow) (string, error) {
 	if !phonePattern.MatchString(phone) {
 		return "", errInvalidPhone
 	}
@@ -174,35 +221,35 @@ func (h authHandler) begin(ctx context.Context, phone, client string, channels [
 		return "", err
 	}
 	expires := time.Now().Add(5 * time.Minute)
-	if err := h.store.createChallenge(ctx, id, phone, createChallenge(h.otpKey, id, code), expires, client); err != nil {
+	if err := h.store.createChallenge(ctx, id, phone, createChallenge(h.otpKey, id, code), expires, client, flow.ChannelID, flow.Audience); err != nil {
 		return "", err
 	}
-	if err := h.sender.SendOTP(ctx, otpRequest{ChallengeID: id, Phone: phone, Code: code, Factor: "otp", DeliveryChannels: channels, Purpose: "login", OriginChannel: "web", Audience: "customer", OperatorAccountID: "default-operator-account", ExpiresAt: expires}); err != nil {
+	if err := h.sender.SendOTP(ctx, otpRequest{ChallengeID: id, Phone: phone, Code: code, Factor: "otp", DeliveryChannels: channels, Purpose: "login", OriginChannel: flow.ChannelID, Audience: flow.Audience, OperatorAccountID: "default-operator-account", ExpiresAt: expires}); err != nil {
 		_ = h.store.revokeChallenge(ctx, id)
 		return "", errDelivery
 	}
 	return id, nil
 }
-func (h authHandler) verify(ctx context.Context, id, code string) (string, error) {
+func (h authHandler) verify(ctx context.Context, id, code string, flow authFlow) (string, error) {
 	if !challengePattern.MatchString(id) || !codePattern.MatchString(code) {
 		return "", errInvalidChallenge
 	}
-	return h.store.verify(ctx, id, createChallenge(h.otpKey, id, code), time.Now(), time.Now().Add(30*24*time.Hour))
+	return h.store.verify(ctx, id, createChallenge(h.otpKey, id, code), time.Now(), time.Now().Add(30*24*time.Hour), flow.ChannelID, flow.Audience)
 }
-func (h authHandler) session(w http.ResponseWriter, r *http.Request) {
+func (h authHandler) session(w http.ResponseWriter, r *http.Request, flow authFlow) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
 		authError(w, 405, "Method not allowed.")
 		return
 	}
-	if cookieValue(r) == "" || h.store.validSession(r.Context(), cookieValue(r), time.Now()) != nil {
+	if cookieValue(r, flow.CookieName) == "" || h.store.validSession(r.Context(), cookieValue(r, flow.CookieName), time.Now()) != nil {
 		authError(w, 401, "Sign in first.")
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"authenticated": true})
 }
-func cookieValue(r *http.Request) string {
-	c, err := r.Cookie(sessionCookieName)
+func cookieValue(r *http.Request, name string) string {
+	c, err := r.Cookie(name)
 	if err != nil {
 		return ""
 	}

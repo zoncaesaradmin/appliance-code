@@ -23,8 +23,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [offerings, setOfferings] = useState<OfferingSummary[]>([]);
   const [tools, setTools] = useState<ProviderTool[]>([]);
   const [channels, setChannels] = useState<ProviderChannel[]>([]);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<"provider-admin" | "provider-operator" | "provider-viewer">("provider-operator");
   const [offeringName, setOfferingName] = useState("");
@@ -80,18 +78,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     } finally {
       setWorking(false);
     }
-  }
-
-  async function createProvider(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    await run(async () => {
-      const item = await client.createProvider({ name: name.trim(), description: description.trim() });
-      setName("");
-      setDescription("");
-      setSelectedID(item.id);
-      setMessage(`Provider ${item.name} created. Add a provider user before handing over access.`);
-      await loadProviders();
-    });
   }
 
   async function addMember(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -167,15 +153,8 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
         {!selected && <p className="mt-3 text-sm text-slate-500">Create a provider organization first.</p>}
       </Card>
 
-      {tab === "providers" && <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <Card title="Create provider" subtitle="This does not require a customer or Zonity.">
-          <form onSubmit={(event) => void createProvider(event)} className="space-y-3">
-            <label className="block text-sm font-semibold text-slate-700">Provider name<input className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} required maxLength={160} /></label>
-            <label className="block text-sm font-semibold text-slate-700">Description<textarea className={fieldClass} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} /></label>
-            <button className="button button--primary" type="submit" disabled={working}>Create provider</button>
-          </form>
-        </Card>
-        <Card title="Provider organizations" subtitle="Provider lifecycle is separate from operator-user administration.">
+      {tab === "providers" && <div className="mt-5">
+        <Card title="Provider organizations" subtitle="Provider organizations are provisioned by the appliance administrator. This workspace is for users who have already been granted provider access.">
           {providers.length === 0 ? <EmptyState message="No providers are available yet." /> : <div className="space-y-2">{providers.map((item) => <button key={item.id} type="button" onClick={() => setSelectedID(item.id)} className={`w-full rounded-xl border px-3 py-3 text-left ${item.id === selectedID ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}><strong className="block text-sm text-slate-900">{item.name}</strong><span className="mt-1 block text-xs text-slate-500">{item.description || "No description"}</span></button>)}</div>}
         </Card>
       </div>}

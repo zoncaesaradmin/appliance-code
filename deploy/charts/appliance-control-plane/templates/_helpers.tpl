@@ -353,6 +353,15 @@ app.kubernetes.io/part-of: appliance
 {{- define "appliance-control-plane.applicationIdentityOrigin" -}}
 {{- .Values.applicationServices.identity.origin | default (.Values.config.publicOrigin | default .Values.config.canonicalOrigin) -}}
 {{- end -}}
+{{- define "appliance-control-plane.providerIdentityOrigin" -}}
+{{- if .Values.applicationServices.identity.providerOrigin -}}
+{{- .Values.applicationServices.identity.providerOrigin -}}
+{{- else if .Values.applicationServices.providerSvc.ingress.host -}}
+{{- printf "https://%s" .Values.applicationServices.providerSvc.ingress.host -}}
+{{- else -}}
+{{- include "appliance-control-plane.applicationIdentityOrigin" . -}}
+{{- end -}}
+{{- end -}}
 {{- define "appliance-control-plane.applicationIdentitySelectorLabels" -}}
 app.kubernetes.io/name: {{ include "appliance-control-plane.identityName" . }}
 app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
@@ -416,6 +425,10 @@ ForwardAuth middleware name.
 */}}
 {{- define "appliance-control-plane.forwardAuthMiddlewareName" -}}
 {{- printf "%s-forward-auth" (include "appliance-control-plane.fullname" .) -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.providerForwardAuthMiddlewareName" -}}
+{{- printf "%s-provider-forward-auth" (include "appliance-control-plane.fullname" .) -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.ingressRouteRules" -}}

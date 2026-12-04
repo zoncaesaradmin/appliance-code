@@ -31,6 +31,8 @@ spec:
               value: :{{ .Values.applicationServices.auth.service.port }}
             - name: AUTH_SERVICE_ORIGIN
               value: {{ include "appliance-control-plane.applicationIdentityOrigin" . | quote }}
+            - name: AUTH_SERVICE_PROVIDER_ORIGIN
+              value: {{ include "appliance-control-plane.providerIdentityOrigin" . | quote }}
             - name: AUTH_SERVICE_OTP_SOCKET_PARENT
               value: {{ .Values.applicationServices.auth.socketParent | quote }}
             - name: AUTH_SERVICE_OTP_DELIVERY_MODE

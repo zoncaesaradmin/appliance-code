@@ -13,3 +13,19 @@ spec:
     authResponseHeaders:
       {{- toYaml .Values.ingress.forwardAuth.responseHeaders | nindent 6 }}
 {{- end }}
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.ingress.enabled .Values.ingress.forwardAuth.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+  labels:
+    {{- include "appliance-control-plane.labels" . | nindent 4 }}
+spec:
+  forwardAuth:
+    address: {{ printf "http://%s.%s.svc.cluster.local:%d/internal/v1/provider-auth/check" (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .) (.Values.applicationServices.identity.service.port | int) | quote }}
+    trustForwardHeader: true
+    authResponseHeaders:
+      {{- toYaml (concat .Values.ingress.forwardAuth.responseHeaders (list "X-Appliance-Auth-Audience")) | nindent 6 }}
+{{- end }}

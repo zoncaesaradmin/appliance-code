@@ -34,7 +34,10 @@ CREATE TABLE IF NOT EXISTS identity_channels (id text PRIMARY KEY CHECK (id ~ '^
 CREATE INDEX IF NOT EXISTS identity_channels_operator_account_idx ON identity_channels (operator_account_id);
 INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-web', 'default-operator-account', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
 INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('customer-whatsapp', 'default-operator-account', 'customer', true, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
-CREATE TABLE IF NOT EXISTS identity_otp_challenges (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), phone text NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'), digest bytea NOT NULL CHECK (octet_length(digest) = 32), expires_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0), consumed_at timestamptz);
+INSERT INTO identity_channels (id, operator_account_id, audience, auto_register, enabled, created_at, updated_at) VALUES ('provider-web', 'default-operator-account', 'provider', false, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS identity_otp_challenges (id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'), phone text NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'), digest bytea NOT NULL CHECK (octet_length(digest) = 32), expires_at timestamptz NOT NULL, attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0), consumed_at timestamptz, channel_id text NOT NULL DEFAULT 'customer-web' REFERENCES identity_channels (id), audience text NOT NULL DEFAULT 'customer' CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin')));
+ALTER TABLE identity_otp_challenges ADD COLUMN IF NOT EXISTS channel_id text NOT NULL DEFAULT 'customer-web' REFERENCES identity_channels (id);
+ALTER TABLE identity_otp_challenges ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'customer' CHECK (audience IN ('customer', 'provider', 'zone-admin', 'operator-admin'));
 CREATE INDEX IF NOT EXISTS identity_otp_challenges_expiry_idx ON identity_otp_challenges (expires_at);
 CREATE TABLE IF NOT EXISTS identity_otp_issuances (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, phone_key bytea NOT NULL CHECK (octet_length(phone_key) = 32), client_key bytea NOT NULL CHECK (octet_length(client_key) = 32), created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_otp_issuances_phone_time_idx ON identity_otp_issuances (phone_key, created_at);
@@ -43,9 +46,9 @@ CREATE TABLE IF NOT EXISTS identity_sessions (token_hash bytea PRIMARY KEY CHECK
 CREATE INDEX IF NOT EXISTS identity_sessions_expiry_idx ON identity_sessions (expires_at);`
 
 type config struct {
-	environment, address, databaseURL, origin, socketParent  string
-	deliveryMode, messagingURL, otpKey, rateKey, deliveryKey string
-	deliveryChannels                                         []string
+	environment, address, databaseURL, origin, providerOrigin, socketParent string
+	deliveryMode, messagingURL, otpKey, rateKey, deliveryKey                string
+	deliveryChannels                                                        []string
 }
 
 type otpRequest struct {
@@ -72,7 +75,7 @@ func (s *authStore) digest(kind, value string) []byte {
 	_, _ = mac.Write([]byte(kind + ":" + value))
 	return mac.Sum(nil)
 }
-func (s *authStore) createChallenge(ctx context.Context, id, phone string, digest [32]byte, expires time.Time, client string) error {
+func (s *authStore) createChallenge(ctx context.Context, id, phone string, digest [32]byte, expires time.Time, client, channelID, audience string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -92,7 +95,7 @@ func (s *authStore) createChallenge(ctx context.Context, id, phone string, diges
 	if n >= 20 {
 		return errRateLimited
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_otp_challenges (id,phone,digest,expires_at,attempts) VALUES ($1,$2,$3,$4,0)`, id, phone, digest[:], expires); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_otp_challenges (id,phone,digest,expires_at,attempts,channel_id,audience) VALUES ($1,$2,$3,$4,0,$5,$6)`, id, phone, digest[:], expires, channelID, audience); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_otp_issuances (phone_key,client_key,created_at) VALUES ($1,$2,$3)`, phoneKey, clientKey, s.now()); err != nil {
@@ -104,18 +107,18 @@ func (s *authStore) revokeChallenge(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM identity_otp_challenges WHERE id=$1`, id)
 	return err
 }
-func (s *authStore) verify(ctx context.Context, id string, expected [32]byte, now, sessionExpiry time.Time) (string, error) {
+func (s *authStore) verify(ctx context.Context, id string, expected [32]byte, now, sessionExpiry time.Time, channelID, audience string) (string, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var phone string
+	var phone, challengeChannelID, challengeAudience string
 	var stored []byte
 	var expires time.Time
 	var attempts int
 	var consumed sql.NullTime
-	err = tx.QueryRowContext(ctx, `SELECT phone,digest,expires_at,attempts,consumed_at FROM identity_otp_challenges WHERE id=$1 FOR UPDATE`, id).Scan(&phone, &stored, &expires, &attempts, &consumed)
+	err = tx.QueryRowContext(ctx, `SELECT phone,digest,expires_at,attempts,consumed_at,channel_id,audience FROM identity_otp_challenges WHERE id=$1 FOR UPDATE`, id).Scan(&phone, &stored, &expires, &attempts, &consumed, &challengeChannelID, &challengeAudience)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", errInvalidChallenge
 	}
@@ -123,6 +126,9 @@ func (s *authStore) verify(ctx context.Context, id string, expected [32]byte, no
 		return "", err
 	}
 	if consumed.Valid || !now.Before(expires) || attempts >= 5 {
+		return "", errInvalidChallenge
+	}
+	if challengeChannelID != channelID || challengeAudience != audience {
 		return "", errInvalidChallenge
 	}
 	if !hmac.Equal(stored, expected[:]) {
@@ -145,7 +151,7 @@ func (s *authStore) verify(ctx context.Context, id string, expected [32]byte, no
 		return "", err
 	}
 	token := base64.RawURLEncoding.EncodeToString(tokenRaw)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_sessions (token_hash,user_id,created_at,expires_at) VALUES ($1,$2,$3,$4)`, sessionTokenHash(token), userID, now, sessionExpiry); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO identity_sessions (token_hash,user_id,created_at,expires_at,channel_id,audience) VALUES ($1,$2,$3,$4,$5,$6)`, sessionTokenHash(token), userID, now, sessionExpiry, challengeChannelID, challengeAudience); err != nil {
 		return "", err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE identity_otp_challenges SET consumed_at=$2 WHERE id=$1`, id, now); err != nil {

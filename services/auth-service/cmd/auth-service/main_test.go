@@ -50,17 +50,17 @@ func TestPostgresOTPSessionLifecycle(t *testing.T) {
 	}
 	key := []byte("test-otp-key")
 	digest := createChallenge(key, id, "123456")
-	if err := store.createChallenge(ctx, id, "+919876543210", digest, time.Now().Add(time.Minute), id); err != nil {
+	if err := store.createChallenge(ctx, id, "+919876543210", digest, time.Now().Add(time.Minute), id, appChannelID, "customer"); err != nil {
 		t.Fatal(err)
 	}
-	token, err := store.verify(ctx, id, digest, time.Now(), time.Now().Add(time.Hour))
+	token, err := store.verify(ctx, id, digest, time.Now(), time.Now().Add(time.Hour), appChannelID, "customer")
 	if err != nil {
 		t.Fatalf("verify OTP and create session: %v", err)
 	}
 	if err := store.validSession(ctx, token, time.Now()); err != nil {
 		t.Fatalf("validate session: %v", err)
 	}
-	if _, err := store.verify(ctx, id, digest, time.Now(), time.Now().Add(time.Hour)); !errors.Is(err, errInvalidChallenge) {
+	if _, err := store.verify(ctx, id, digest, time.Now(), time.Now().Add(time.Hour), appChannelID, "customer"); !errors.Is(err, errInvalidChallenge) {
 		t.Fatalf("replayed OTP: %v", err)
 	}
 	if err := store.revokeSession(ctx, token, time.Now()); err != nil {

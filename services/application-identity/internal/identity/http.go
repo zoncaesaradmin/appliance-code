@@ -12,7 +12,10 @@ import (
 	"strings"
 )
 
-const SessionCookieName = "__Host-app_session"
+const (
+	SessionCookieName         = "__Host-app_session"
+	ProviderSessionCookieName = "__Host-provider_session"
+)
 
 // RequestLimiter must enforce an independent limit for each action and key.
 type RequestLimiter interface {
@@ -41,6 +44,10 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == "/internal/v1/application-principal/resolve" {
 		h.resolveChannelPrincipal(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/provider-auth/check" {
+		h.providerForwardAuth(w, r)
 		return
 	}
 	if r.URL.Path == "/internal/v1/channel/registrations" {
@@ -128,11 +135,70 @@ func (h HTTPHandler) channelRegistration(w http.ResponseWriter, r *http.Request)
 
 func isAuthProxyPath(path string) bool {
 	switch path {
-	case "/api/app/v1/auth/capabilities", "/api/app/v1/auth/otp/challenges", "/api/app/v1/auth/otp/verify", "/api/app/v1/auth/logout", "/api/app/v1/auth/session":
+	case "/api/app/v1/auth/capabilities", "/api/app/v1/auth/otp/challenges", "/api/app/v1/auth/otp/verify", "/api/app/v1/auth/logout", "/api/app/v1/auth/session", "/api/provider/v1/auth/capabilities", "/api/provider/v1/auth/otp/challenges", "/api/provider/v1/auth/otp/verify", "/api/provider/v1/auth/logout", "/api/provider/v1/auth/session":
 		return true
 	default:
 		return false
 	}
+}
+
+// providerForwardAuth is the only public-provider authentication bridge. It
+// accepts the provider-only session cookie, resolves it through Auth Service,
+// and emits the trusted identity headers consumed by provider and offering
+// services. Operator bearer sessions are deliberately not accepted here.
+func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if h.AuthServiceURL == "" {
+		authError(w, http.StatusServiceUnavailable, "Authentication service is unavailable.")
+		return
+	}
+	cookie, err := r.Cookie(ProviderSessionCookieName)
+	if err != nil || strings.TrimSpace(cookie.Value) == "" {
+		authError(w, http.StatusUnauthorized, "Sign in first.")
+		return
+	}
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, strings.TrimRight(h.AuthServiceURL, "/")+"/internal/v1/auth/principal", nil)
+	if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return
+	}
+	request.Header.Set("Cookie", (&http.Cookie{Name: ProviderSessionCookieName, Value: cookie.Value}).String())
+	client := h.AuthClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusUnauthorized {
+		authError(w, http.StatusUnauthorized, "Sign in first.")
+		return
+	}
+	if response.StatusCode/100 != 2 {
+		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return
+	}
+	var principal Principal
+	if err := json.NewDecoder(response.Body).Decode(&principal); err != nil || principal.ApplicationUserID == "" || principal.Audience != "provider" || principal.AuthMethod != "mobile_otp" {
+		authError(w, http.StatusForbidden, "Provider access is not available for this session.")
+		return
+	}
+	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
+	w.Header().Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)
+	w.Header().Set("X-Appliance-Username", principal.ApplicationUserID)
+	w.Header().Set("X-Appliance-Auth-Domain", "application")
+	w.Header().Set("X-Appliance-Auth-Method", principal.AuthMethod)
+	w.Header().Set("X-Appliance-Auth-Audience", principal.Audience)
+	w.Header().Set("X-Appliance-Scopes", strings.Join(principal.Permissions, ","))
+	w.Header().Set("X-Appliance-Roles", strings.Join(principal.Roles, ","))
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h HTTPHandler) proxyAuth(w http.ResponseWriter, r *http.Request) {

@@ -435,6 +435,9 @@ applicationServices:
       port: 8080
     environment: local
     origin: ""
+    # Provider OTP sessions are issued only on the provider host and use a
+    # separate cookie from customer application sessions.
+    providerOrigin: ""
     database:
       connectionSecretName: controlplane-database-connection
       connectionSecretKey: dsn

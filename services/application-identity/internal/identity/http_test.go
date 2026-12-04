@@ -86,3 +86,44 @@ func TestAuthCapabilitiesProxyToConfiguredService(t *testing.T) {
 		t.Fatalf("unexpected proxied response: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") != "__Host-provider_session=provider-token" {
+			t.Fatalf("provider cookie was not forwarded: %q", r.Header.Get("Cookie"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"application_user_id":"0123456789abcdef0123456789abcdef","operator_account_id":"default-operator-account","audience":"provider","auth_method":"mobile_otp"}`)
+	}))
+	defer upstream.Close()
+	h := HTTPHandler{AuthServiceURL: upstream.URL, AuthClient: upstream.Client()}
+	r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
+	r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("X-Appliance-Auth-Audience"); got != "provider" {
+		t.Fatalf("audience header = %q", got)
+	}
+	if got := w.Header().Get("X-Appliance-Operator-User-ID"); got != "0123456789abcdef0123456789abcdef" {
+		t.Fatalf("user header = %q", got)
+	}
+}
+
+func TestProviderForwardAuthRejectsCustomerSession(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"application_user_id":"0123456789abcdef0123456789abcdef","audience":"customer","auth_method":"mobile_otp"}`)
+	}))
+	defer upstream.Close()
+	h := HTTPHandler{AuthServiceURL: upstream.URL, AuthClient: upstream.Client()}
+	r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
+	r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+}

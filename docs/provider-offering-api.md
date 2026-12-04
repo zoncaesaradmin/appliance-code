@@ -13,9 +13,11 @@ and orders are owned by `offering-svc`.
 - Customer offering API: `/api/offering/v1/...`
 - Operator outreach API: `POST /api/v1/outreach/zonity-onboarding`
 
-The provider host and `/api/provider/v1` route receive the trusted
-`X-Appliance-Auth-Audience: provider` header from control-plane ForwardAuth.
-Provider services reject provider mutations without that audience. Browser
+The provider host and `/api/provider/v1` route use a provider-only OTP session
+cookie (`__Host-provider_session`) and receive the trusted
+`X-Appliance-Auth-Audience: provider` header from the provider ForwardAuth
+middleware. Provider services reject provider mutations without that audience.
+Appliance operator bearer sessions are not accepted by this route, and browser
 clients cannot set the trusted header themselves.
 
 ## Provider service
@@ -34,8 +36,9 @@ clients cannot set the trusted header themselves.
 
 Provider roles are `provider-admin`, `provider-operator`, and
 `provider-viewer`. They are not customer tenant roles. Creating a provider
-does not create a provider user implicitly; an operator explicitly provisions
-the first provider user.
+does not create a provider user implicitly; an appliance administrator
+provisions the first provider user through the operator-side provisioning
+workflow, after which that user signs in with the provider OTP flow.
 
 ## Offering service
 

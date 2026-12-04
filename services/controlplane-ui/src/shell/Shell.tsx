@@ -48,6 +48,10 @@ export function Shell(props: {
   const alertsSync = useViewSyncGeneration("shell.alerts");
 
   useEffect(() => {
+    if (isProviderPath(props.pathname)) {
+      setActiveProfile("");
+      return;
+    }
     let cancelled = false;
     void client
       .getApplianceSetupState()
@@ -67,6 +71,10 @@ export function Shell(props: {
   }, [props.pathname, props.capabilities]);
 
   useEffect(() => {
+    if (isProviderPath(props.pathname)) {
+      setNotifications([]);
+      return;
+    }
     let cancelled = false;
     void client
       .listNotifications()

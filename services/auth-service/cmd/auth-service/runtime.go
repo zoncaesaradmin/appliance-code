@@ -26,7 +26,7 @@ import (
 var buildVersion = "development"
 
 func loadConfig(get func(string) string) (config, error) {
-	c := config{environment: strings.TrimSpace(get("AUTH_SERVICE_ENV")), address: strings.TrimSpace(get("AUTH_SERVICE_LISTEN_ADDR")), databaseURL: strings.TrimSpace(get("AUTH_SERVICE_DATABASE_URL")), origin: strings.TrimSpace(get("AUTH_SERVICE_ORIGIN")), socketParent: strings.TrimSpace(get("AUTH_SERVICE_OTP_SOCKET_PARENT")), deliveryMode: strings.TrimSpace(get("AUTH_SERVICE_OTP_DELIVERY_MODE")), messagingURL: strings.TrimSpace(get("AUTH_SERVICE_MESSAGING_URL")), otpKey: strings.TrimSpace(get("AUTH_SERVICE_OTP_KEY")), rateKey: strings.TrimSpace(get("AUTH_SERVICE_RATE_KEY")), deliveryKey: strings.TrimSpace(get("AUTH_SERVICE_DELIVERY_KEY"))}
+	c := config{environment: strings.TrimSpace(get("AUTH_SERVICE_ENV")), address: strings.TrimSpace(get("AUTH_SERVICE_LISTEN_ADDR")), databaseURL: strings.TrimSpace(get("AUTH_SERVICE_DATABASE_URL")), origin: strings.TrimSpace(get("AUTH_SERVICE_ORIGIN")), providerOrigin: strings.TrimSpace(get("AUTH_SERVICE_PROVIDER_ORIGIN")), socketParent: strings.TrimSpace(get("AUTH_SERVICE_OTP_SOCKET_PARENT")), deliveryMode: strings.TrimSpace(get("AUTH_SERVICE_OTP_DELIVERY_MODE")), messagingURL: strings.TrimSpace(get("AUTH_SERVICE_MESSAGING_URL")), otpKey: strings.TrimSpace(get("AUTH_SERVICE_OTP_KEY")), rateKey: strings.TrimSpace(get("AUTH_SERVICE_RATE_KEY")), deliveryKey: strings.TrimSpace(get("AUTH_SERVICE_DELIVERY_KEY"))}
 	if c.environment == "" {
 		c.environment = "local"
 	}
@@ -54,6 +54,12 @@ func loadConfig(get func(string) string) (config, error) {
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 		return config{}, errors.New("AUTH_SERVICE_ORIGIN must be an HTTPS origin without a path")
+	}
+	if c.providerOrigin != "" {
+		providerURL, providerErr := url.Parse(c.providerOrigin)
+		if providerErr != nil || providerURL.Scheme != "https" || providerURL.Host == "" || providerURL.User != nil || providerURL.Path != "" || providerURL.RawQuery != "" || providerURL.Fragment != "" {
+			return config{}, errors.New("AUTH_SERVICE_PROVIDER_ORIGIN must be an HTTPS origin without a path")
+		}
 	}
 	for _, v := range []struct{ name, value string }{{"AUTH_SERVICE_OTP_KEY", c.otpKey}, {"AUTH_SERVICE_RATE_KEY", c.rateKey}} {
 		decoded, e := base64.StdEncoding.DecodeString(v.value)
@@ -237,7 +243,7 @@ func main() {
 		}
 		return nil
 	}
-	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, ready: ready, dependencyReady: dependencyReady, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...)}
+	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, providerOrigin: c.providerOrigin, ready: ready, dependencyReady: dependencyReady, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...)}
 	router.Set(h)
 	ready.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"auth-service\",\"event\":\"dependencies_ready\",\"message\":\"auth dependencies ready\"}")

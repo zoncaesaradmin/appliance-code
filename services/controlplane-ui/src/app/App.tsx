@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { clearAuth, loadAuth, saveAuth, setAuthPersist } from "../auth";
 import { AuthLayout } from "./AuthLayout";
 import { ApplicationLoginPage } from "./ApplicationLoginPage";
+import { ProviderLoginPage } from "./ProviderLoginPage";
 import { ApplicationShell } from "./ApplicationShell";
 import { BootScreen } from "./BootScreen";
 import { client } from "../lib/api";
@@ -19,6 +20,7 @@ import {
 } from "../lib/workspace";
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import { applicationAuth } from "../lib/applicationAuth";
+import { providerAuth } from "../lib/providerAuth";
 import { Shell } from "../shell/Shell";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
@@ -37,6 +39,7 @@ export function App(): React.JSX.Element {
   });
   const [bootError, setBootError] = useState("");
   const [applicationAuthenticated, setApplicationAuthenticated] = useState(false);
+  const [providerAuthenticated, setProviderAuthenticated] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
@@ -65,12 +68,20 @@ export function App(): React.JSX.Element {
         ]);
         let session: Session | null = null;
         const applicationRoute = isApplicationPath(window.location.pathname) || isApplicationEntryPath(window.location.pathname, capabilities.profile);
+        const providerRoute = isProviderPath(window.location.pathname);
         if (applicationRoute) {
           try {
             const status = await applicationAuth.session();
             setApplicationAuthenticated(status.authenticated);
           } catch {
             setApplicationAuthenticated(false);
+          }
+        } else if (providerRoute) {
+          try {
+            const status = await providerAuth.session();
+            setProviderAuthenticated(status.authenticated);
+          } catch {
+            setProviderAuthenticated(false);
           }
         } else if (loadAuth()) {
           try {
@@ -155,17 +166,21 @@ export function App(): React.JSX.Element {
       setApplicationAuthenticated(false);
       return;
     }
+    if (!providerPath && providerAuthenticated) {
+      setProviderAuthenticated(false);
+      return;
+    }
     if (!shellState.initialized && pathname !== "/setup") {
       navigate("/setup", true);
       return;
     }
-    if (shellState.initialized && !shellState.session && !applicationAuthenticated && pathname === "/") {
+    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && pathname === "/") {
       // The signed profile chooses the public entry. Unlisted profiles use the
       // operator console; application-core owns the application entry.
       navigate(defaultLoginPath(shellState.profile), true);
       return;
     }
-    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login") {
+    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login") {
       const next = loginDestination(pathname, location.search, shellState.profile);
       if (isApplicationPath(pathname)) {
         navigate(`/app/login?next=${encodeURIComponent(next)}`, true);
@@ -194,7 +209,10 @@ export function App(): React.JSX.Element {
     if (applicationAuthenticated && pathname === "/") {
       navigate("/app", true);
     }
-  }, [location, shellState.booting, shellState.initialized, shellState.profile, shellState.session, applicationAuthenticated]);
+    if (providerAuthenticated && pathname === "/provider/login") {
+      navigate("/provider", true);
+    }
+  }, [location, shellState.booting, shellState.initialized, shellState.profile, shellState.session, applicationAuthenticated, providerAuthenticated]);
 
   async function handleLogin(username: string, password: string, persist: boolean): Promise<void> {
     // Login omits domain in the UI; client/backend default to local.
@@ -231,6 +249,12 @@ export function App(): React.JSX.Element {
     navigate("/app/login", true);
   }
 
+  async function handleProviderLogout(): Promise<void> {
+    await providerAuth.logout().catch(() => undefined);
+    setProviderAuthenticated(false);
+    navigate("/provider/login", true);
+  }
+
   if (shellState.booting) {
     return <BootScreen message="Loading appliance control plane UI..." />;
   }
@@ -240,6 +264,7 @@ export function App(): React.JSX.Element {
   }
 
   const applicationPath = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile);
+  const providerPath = isProviderPath(location.pathname);
   const discoveryPath = location.pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
 
   if (shellState.initialized && applicationPath && !applicationAuthenticated && !discoveryPath) {
@@ -250,7 +275,15 @@ export function App(): React.JSX.Element {
     }} />;
   }
 
-  if (!shellState.initialized || (!shellState.session && !applicationAuthenticated)) {
+  if (shellState.initialized && providerPath && !providerAuthenticated) {
+    return <ProviderLoginPage onAuthenticated={() => {
+      setProviderAuthenticated(true);
+      const next = new URLSearchParams(location.search).get("next");
+      navigate(next && next.startsWith("/provider") ? next : "/provider", true);
+    }} />;
+  }
+
+  if (!shellState.initialized || (!shellState.session && !applicationAuthenticated && !providerAuthenticated)) {
     const isSetup = !shellState.initialized;
     return (
       <AuthLayout
@@ -271,6 +304,22 @@ export function App(): React.JSX.Element {
         pathname={location.pathname}
         session={applicationSession}
         onLogout={handleApplicationLogout}
+      />
+    );
+  }
+
+  if (providerPath && providerAuthenticated) {
+    const providerSession: Session = { operatorUserId: "", username: "provider", displayName: "Provider user", domain: "application", authMethod: "mobile_otp", permissions: [] };
+    return (
+      <Shell
+        pathname={location.pathname}
+        session={providerSession}
+        capabilities={shellState.capabilities}
+        onLogout={handleProviderLogout}
+        onSignedOut={() => {
+          setProviderAuthenticated(false);
+          navigate("/provider/login", true);
+        }}
       />
     );
   }

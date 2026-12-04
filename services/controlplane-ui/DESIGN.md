@@ -104,6 +104,8 @@
 
 ## Changelog
 
+- 2026-12-04: Added a separate provider OTP entrypoint and provider-only
+  session boundary; provider pages no longer use appliance operator credentials.
 - 2026-12-04: Reworked customer outreach into a digits-only batch sender with
   comma/newline input, opt-in confirmation for the full batch, sequential
   delivery, and per-number results.
