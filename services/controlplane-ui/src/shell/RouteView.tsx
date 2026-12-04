@@ -11,6 +11,7 @@ import { CodingChatPage } from "../pages/CodingChatPage";
 import { HomePage } from "../pages/HomePage";
 import { navigate } from "../lib/navigate";
 import { ProviderPage } from "../pages/ProviderPage";
+import { OutreachPage } from "../pages/OutreachPage";
 import type { Session } from "../types";
 
 function Redirect(props: { to: string }): React.JSX.Element | null {
@@ -64,6 +65,9 @@ export function RouteView(props: {
   }
   if (props.pathname.startsWith("/admin/ai-services")) {
     return <AIServicePage />;
+  }
+  if (props.pathname.startsWith("/admin/outreach")) {
+    return <OutreachPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/admin")) {
     return <AdminPage pathname={props.pathname} capabilities={props.capabilities} />;

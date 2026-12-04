@@ -150,6 +150,12 @@ export const MODES: Mode[] = [
         icon: "status"
       },
       {
+        label: "Customer Outreach",
+        path: "/admin/outreach",
+        description: "Send audited, opted-in Zonity onboarding messages",
+        icon: "status"
+      },
+      {
         label: "Tenants & Members",
         path: "/admin/tenants",
         description: "Create tenants and manage their members",
@@ -187,6 +193,7 @@ export function visibleFeatures(mode: Mode, capabilities: string[] = []): ModeFe
 export function currentMode(pathname: string, modes: Mode[] = MODES): Mode {
   return (
     modes.find((mode) => pathname === mode.defaultPath || pathname.startsWith(`/${mode.id}/`)) ??
+    modes.find((mode) => mode.id === "home") ??
     modes[0] ??
     MODES[0]
   );

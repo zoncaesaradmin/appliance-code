@@ -48,12 +48,67 @@ type AddMemberInput struct {
 	Role   string `json:"role"`
 }
 
+type UpdateInput struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Active      *bool   `json:"active"`
+}
+
+type Context struct {
+	UserID    string     `json:"user_id"`
+	Role      string     `json:"role,omitempty"`
+	Operator  bool       `json:"operator"`
+	Providers []Provider `json:"providers"`
+}
+
+type Tool struct {
+	ProviderID    string         `json:"provider_id"`
+	ToolID        string         `json:"tool_id"`
+	Enabled       bool           `json:"enabled"`
+	Configuration map[string]any `json:"configuration"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+type ToolInput struct {
+	Enabled       bool           `json:"enabled"`
+	Configuration map[string]any `json:"configuration"`
+}
+
+type ChannelBinding struct {
+	ProviderID string    `json:"provider_id"`
+	ChannelID  string    `json:"channel_id"`
+	Audience   string    `json:"audience"`
+	SecretRef  string    `json:"secret_ref"`
+	Enabled    bool      `json:"enabled"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type ChannelBindingInput struct {
+	ChannelID string `json:"channel_id"`
+	SecretRef string `json:"secret_ref"`
+	Enabled   bool   `json:"enabled"`
+}
+
+type ChannelEvent struct {
+	MessageID string         `json:"message_id"`
+	Sender    string         `json:"sender"`
+	Message   map[string]any `json:"message"`
+}
+
 type Store interface {
 	List(ctx context.Context, actorID string, operator bool) ([]Provider, error)
 	Create(ctx context.Context, actorID string, input CreateInput) (Provider, error)
 	Get(ctx context.Context, actorID, providerID string, operator bool) (Provider, error)
 	ListMembers(ctx context.Context, actorID, providerID string, operator bool) ([]Membership, error)
 	AddMember(ctx context.Context, actorID, providerID string, input AddMemberInput, operator bool) (Membership, error)
+	Update(ctx context.Context, actorID, providerID string, input UpdateInput, operator bool) (Provider, error)
+	Context(ctx context.Context, actorID string, operator bool) (Context, error)
+	ListTools(ctx context.Context, actorID, providerID string, operator bool) ([]Tool, error)
+	SetTool(ctx context.Context, actorID, providerID, toolID string, input ToolInput, operator bool) (Tool, error)
+	ListChannels(ctx context.Context, actorID, providerID string, operator bool) ([]ChannelBinding, error)
+	SetChannel(ctx context.Context, actorID, providerID string, input ChannelBindingInput, operator bool) (ChannelBinding, error)
+	RecordChannelEvent(ctx context.Context, channelID string, event ChannelEvent) error
 }
 
 type PostgresStore struct{ db *sql.DB }
@@ -122,8 +177,10 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'admin')`, item.ID, adminID); err != nil {
-		return Provider{}, fmt.Errorf("create provider membership: %w", err)
+	if strings.TrimSpace(input.AdminUserID) != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`, item.ID, adminID); err != nil {
+			return Provider{}, fmt.Errorf("create provider membership: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, fmt.Errorf("commit provider: %w", err)
@@ -170,6 +227,7 @@ func (s *PostgresStore) ListMembers(ctx context.Context, actorID, providerID str
 		if err := rows.Scan(&item.ProviderID, &item.UserID, &item.Role, &item.Active, &item.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan provider member: %w", err)
 		}
+		item.Role = canonicalRole(item.Role)
 		item.CreatedAt = item.CreatedAt.UTC()
 		items = append(items, item)
 	}
@@ -180,9 +238,10 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 	if _, err := s.authorize(ctx, actorID, providerID, operator, true); err != nil {
 		return Membership{}, err
 	}
-	if !idPattern.MatchString(input.UserID) || (input.Role != "admin" && input.Role != "operator") {
+	if !idPattern.MatchString(input.UserID) || (input.Role != "provider-admin" && input.Role != "provider-operator" && input.Role != "provider-viewer" && input.Role != "admin" && input.Role != "operator") {
 		return Membership{}, errors.New("invalid provider member")
 	}
+	input.Role = canonicalRole(input.Role)
 	var item Membership
 	err := s.db.QueryRowContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(provider_id,user_id) DO UPDATE SET role=excluded.role,active=true RETURNING provider_id,user_id,role,active,created_at`, providerID, input.UserID, input.Role).Scan(&item.ProviderID, &item.UserID, &item.Role, &item.Active, &item.CreatedAt)
 	if err != nil {
@@ -205,7 +264,7 @@ func (s *PostgresStore) authorize(ctx context.Context, actorID, providerID strin
 	} else if err != nil {
 		return "", fmt.Errorf("authorize provider member: %w", err)
 	}
-	if write && role != "admin" {
+	if write && role != "provider-admin" && role != "admin" {
 		return "", ErrForbidden
 	}
 	return role, nil

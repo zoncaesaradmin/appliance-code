@@ -47,7 +47,10 @@ capabilities:
     license:
       requiredEntitlement: zon.capabilities.provider-management
     artifacts:
-      required: [provider-svc-image]
+      # offering-svc is the shared provider-facing offering runtime. It is
+      # delivered with provider-stack as well as app-stack so a provider-only
+      # profile remains independently installable.
+      required: [provider-svc-image, offering-svc-image]
   application-identity:
     displayName: Application Identity
     requires: [base, application-auth]

@@ -137,8 +137,30 @@ export type CreateProviderRequest = {
 
 export type AddProviderMemberRequest = {
   user_id: string;
-  role: "admin" | "operator";
+  role: "provider-admin" | "provider-operator" | "provider-viewer";
 };
+
+export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[] };
+export type ProviderTool = { provider_id: string; tool_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at: string };
+export type ProviderChannel = { provider_id: string; channel_id: string; audience: "provider"; secret_ref: string; enabled: boolean; created_at: string; updated_at: string };
+export type OfferingSummary = {
+  id: string;
+  provider_id: string;
+  name: string;
+  description: string;
+  price_minor: number;
+  currency: string;
+  active: boolean;
+  status: "draft" | "published" | "archived";
+  version: number;
+  capabilities?: string[];
+  availability?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+export type OfferingInput = Pick<OfferingSummary, "name" | "description" | "price_minor" | "currency"> & { capabilities?: string[]; availability?: Record<string, unknown> };
+export type OfferingCoverage = { offering_id: string; geo_zone_id: string };
+export type OperatorOutreachRequest = { phone: string; channel_id?: string; opt_in_confirmed: boolean };
 
 export interface ControlPlaneClient {
   getSetupStatus(): Promise<SetupStatus>;
@@ -153,6 +175,20 @@ export interface ControlPlaneClient {
   createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
   listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
   addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership>;
+  getProviderContext(): Promise<ProviderContext>;
+  updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary>;
+  listProviderTools(providerID: string): Promise<ProviderTool[]>;
+  setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool>;
+  listProviderChannels(providerID: string): Promise<ProviderChannel[]>;
+  setProviderChannel(providerID: string, request: { channel_id: string; secret_ref: string; enabled: boolean }): Promise<ProviderChannel>;
+  listOfferings(providerID: string): Promise<OfferingSummary[]>;
+  createOffering(providerID: string, request: OfferingInput): Promise<OfferingSummary>;
+  updateOffering(providerID: string, offeringID: string, request: OfferingInput): Promise<OfferingSummary>;
+  setOfferingStatus(providerID: string, offeringID: string, action: "publish" | "archive" | "draft"): Promise<OfferingSummary>;
+  listOfferingCoverage(providerID: string, offeringID: string): Promise<OfferingCoverage[]>;
+  addOfferingCoverage(providerID: string, offeringID: string, geoZoneID: string): Promise<OfferingCoverage>;
+  deleteOfferingCoverage(providerID: string, offeringID: string, geoZoneID: string): Promise<void>;
+  sendOperatorOutreach(request: OperatorOutreachRequest): Promise<{ status: string; user_state?: string; reason?: string }>;
   login(username: string, password: string, domain?: string): Promise<LoginResponse>;
   loginAsGuest(name: string): Promise<LoginResponse>;
   refresh(): Promise<LoginResponse>;
@@ -301,6 +337,66 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 
   async addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership> {
     return this.request<ProviderMembership>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/members`, { method: "POST", body: request });
+  }
+
+  async getProviderContext(): Promise<ProviderContext> {
+    return this.request<ProviderContext>("/api/provider/v1/me");
+  }
+
+  async updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary> {
+    return this.request<ProviderSummary>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}`, { method: "PATCH", body: request });
+  }
+
+  async listProviderTools(providerID: string): Promise<ProviderTool[]> {
+    const response = await this.request<{ tools: ProviderTool[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/tools`);
+    return response.tools || [];
+  }
+
+  async setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool> {
+    return this.request<ProviderTool>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/tools/${encodeURIComponent(toolID)}`, { method: "PATCH", body: request });
+  }
+
+  async listProviderChannels(providerID: string): Promise<ProviderChannel[]> {
+    const response = await this.request<{ channels: ProviderChannel[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/channels`);
+    return response.channels || [];
+  }
+
+  async setProviderChannel(providerID: string, request: { channel_id: string; secret_ref: string; enabled: boolean }): Promise<ProviderChannel> {
+    return this.request<ProviderChannel>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/channels`, { method: "POST", body: request });
+  }
+
+  async listOfferings(providerID: string): Promise<OfferingSummary[]> {
+    const response = await this.request<{ offerings: OfferingSummary[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings`);
+    return response.offerings || [];
+  }
+
+  async createOffering(providerID: string, request: OfferingInput): Promise<OfferingSummary> {
+    return this.request<OfferingSummary>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings`, { method: "POST", body: request });
+  }
+
+  async updateOffering(providerID: string, offeringID: string, request: OfferingInput): Promise<OfferingSummary> {
+    return this.request<OfferingSummary>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings/${encodeURIComponent(offeringID)}`, { method: "PATCH", body: request });
+  }
+
+  async setOfferingStatus(providerID: string, offeringID: string, action: "publish" | "archive" | "draft"): Promise<OfferingSummary> {
+    return this.request<OfferingSummary>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings/${encodeURIComponent(offeringID)}/${action}`, { method: "POST" });
+  }
+
+  async listOfferingCoverage(providerID: string, offeringID: string): Promise<OfferingCoverage[]> {
+    const response = await this.request<{ coverage: OfferingCoverage[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings/${encodeURIComponent(offeringID)}/coverage`);
+    return response.coverage || [];
+  }
+
+  async addOfferingCoverage(providerID: string, offeringID: string, geoZoneID: string): Promise<OfferingCoverage> {
+    return this.request<OfferingCoverage>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings/${encodeURIComponent(offeringID)}/coverage/${encodeURIComponent(geoZoneID)}`, { method: "PUT" });
+  }
+
+  async deleteOfferingCoverage(providerID: string, offeringID: string, geoZoneID: string): Promise<void> {
+    await this.request<void>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/offerings/${encodeURIComponent(offeringID)}/coverage/${encodeURIComponent(geoZoneID)}`, { method: "DELETE" });
+  }
+
+  async sendOperatorOutreach(request: OperatorOutreachRequest): Promise<{ status: string; user_state?: string; reason?: string }> {
+    return this.request<{ status: string; user_state?: string; reason?: string }>("/api/v1/outreach/zonity-onboarding", { method: "POST", body: request });
   }
 
   async login(username: string, password: string, domain?: string): Promise<LoginResponse> {

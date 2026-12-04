@@ -154,6 +154,7 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		r.Header.Del(forwardauth.HeaderAuthMethod)
 		r.Header.Del(forwardauth.HeaderScopes)
 		r.Header.Del(forwardauth.HeaderRoles)
+		r.Header.Del(forwardauth.HeaderAuthAudience)
 		domain := principal.Domain
 		if domain == "" {
 			domain = authn.AuthDomainLocal
@@ -165,6 +166,7 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		r.Header.Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)
 		r.Header.Set(forwardauth.HeaderScopes, strings.Join(sortedPermissions(principal.Permissions), ","))
 		r.Header.Set(forwardauth.HeaderRoles, strings.Join(sortedStrings(principal.RoleNames), ","))
+		r.Header.Set(forwardauth.HeaderAuthAudience, forwardauth.AudienceFor(r.Host, r.URL.RequestURI()))
 		if requestID := requestIDFromRequest(r); requestID != "" {
 			r.Header.Set(requestIDHeader, requestID)
 		}

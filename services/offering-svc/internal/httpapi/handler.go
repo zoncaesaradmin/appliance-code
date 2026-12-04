@@ -55,6 +55,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
 	mux.HandleFunc("/api/offering/v1/orders", h.orders)
 	mux.HandleFunc("/api/offering/v1/orders/", h.order)
+	mux.HandleFunc("/api/provider/v1/providers/", h.providerRoutes)
 	return mux, nil
 }
 
@@ -83,6 +84,127 @@ func (h Handler) offerings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status(w, http.StatusOK, map[string]any{"offerings": items})
+}
+
+func (h Handler) providerRoutes(w http.ResponseWriter, r *http.Request) {
+	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "provider") {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	actor, err := userID(r)
+	if err != nil {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/providers/"), "/"), "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] != "offerings" {
+		status(w, http.StatusNotFound, map[string]string{"error": "provider offering not found"})
+		return
+	}
+	providerID := parts[0]
+	operator := isOperator(r)
+	if len(parts) == 2 {
+		switch r.Method {
+		case http.MethodGet:
+			items, err := h.Store.ListProviderOfferings(r.Context(), actor, providerID, operator)
+			if !writeOfferingError(w, err) {
+				status(w, http.StatusOK, map[string]any{"offerings": items})
+			}
+		case http.MethodPost:
+			var input offering.OfferingInput
+			if decodeJSON(w, r, &input, 64<<10) != nil {
+				return
+			}
+			input.ProviderID = providerID
+			item, err := h.Store.CreateOffering(r.Context(), actor, input, operator)
+			if !writeOfferingError(w, err) {
+				status(w, http.StatusCreated, item)
+			}
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+	offeringID := parts[2]
+	if len(parts) == 3 {
+		switch r.Method {
+		case http.MethodGet:
+			item, err := h.Store.GetOffering(r.Context(), actor, offeringID, operator)
+			if !writeOfferingError(w, err) {
+				status(w, http.StatusOK, item)
+			}
+		case http.MethodPatch:
+			var input offering.OfferingInput
+			if decodeJSON(w, r, &input, 64<<10) != nil {
+				return
+			}
+			input.ProviderID = providerID
+			item, err := h.Store.UpdateOffering(r.Context(), actor, offeringID, input, operator)
+			if !writeOfferingError(w, err) {
+				status(w, http.StatusOK, item)
+			}
+		default:
+			w.Header().Set("Allow", "GET, PATCH")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+	if len(parts) == 4 && (parts[3] == "publish" || parts[3] == "archive" || parts[3] == "draft") && r.Method == http.MethodPost {
+		item, err := h.Store.SetOfferingStatus(r.Context(), actor, offeringID, map[string]string{"publish": "published", "archive": "archived", "draft": "draft"}[parts[3]], operator)
+		if !writeOfferingError(w, err) {
+			status(w, http.StatusOK, item)
+		}
+		return
+	}
+	if len(parts) >= 4 && parts[3] == "coverage" {
+		if len(parts) == 4 && r.Method == http.MethodGet {
+			items, err := h.Store.ListCoverage(r.Context(), actor, offeringID, operator)
+			if !writeOfferingError(w, err) {
+				status(w, http.StatusOK, map[string]any{"coverage": items})
+			}
+			return
+		}
+		if len(parts) == 5 && (r.Method == http.MethodPut || r.Method == http.MethodDelete) {
+			if r.Method == http.MethodPut {
+				item, err := h.Store.SetCoverage(r.Context(), actor, offeringID, parts[4], operator)
+				if !writeOfferingError(w, err) {
+					status(w, http.StatusOK, item)
+				}
+			} else {
+				err := h.Store.DeleteCoverage(r.Context(), actor, offeringID, parts[4], operator)
+				if !writeOfferingError(w, err) {
+					w.WriteHeader(http.StatusNoContent)
+				}
+			}
+			return
+		}
+	}
+	status(w, http.StatusNotFound, map[string]string{"error": "provider offering route not found"})
+}
+
+func isOperator(r *http.Request) bool {
+	return strings.Contains(","+r.Header.Get("X-Appliance-Scopes")+",", ",providers.manage,") || strings.Contains(","+r.Header.Get("X-Appliance-Roles")+",", ",administrator,")
+}
+
+func writeOfferingError(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return false
+	}
+	code := http.StatusServiceUnavailable
+	message := "offering unavailable"
+	switch {
+	case errors.Is(err, offering.ErrForbidden):
+		code, message = http.StatusForbidden, "offering access forbidden"
+	case errors.Is(err, offering.ErrNotFound):
+		code, message = http.StatusNotFound, "offering not found"
+	default:
+		if strings.Contains(err.Error(), "invalid") {
+			code, message = http.StatusBadRequest, "invalid offering"
+		}
+	}
+	status(w, code, map[string]string{"error": message})
+	return true
 }
 
 func (h Handler) orders(w http.ResponseWriter, r *http.Request) {

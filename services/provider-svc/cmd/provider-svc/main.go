@@ -56,7 +56,7 @@ func main() {
 		}
 		return nil
 	}
-	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready})
+	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, InternalAuth: os.Getenv("PROVIDER_SVC_INTERNAL_AUTH")})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

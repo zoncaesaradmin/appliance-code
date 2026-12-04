@@ -39,13 +39,34 @@ type CreateInput struct {
 }
 
 type Offering struct {
-	ID          string    `json:"id"`
-	ProviderID  string    `json:"provider_id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	PriceMinor  int64     `json:"price_minor"`
-	Currency    string    `json:"currency"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID           string         `json:"id"`
+	ProviderID   string         `json:"provider_id"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	PriceMinor   int64          `json:"price_minor"`
+	Currency     string         `json:"currency"`
+	Active       bool           `json:"active"`
+	Status       string         `json:"status"`
+	Version      int64          `json:"version"`
+	Capabilities []string       `json:"capabilities,omitempty"`
+	Availability map[string]any `json:"availability,omitempty"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+type OfferingInput struct {
+	ProviderID   string         `json:"provider_id"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	PriceMinor   int64          `json:"price_minor"`
+	Currency     string         `json:"currency"`
+	Capabilities []string       `json:"capabilities"`
+	Availability map[string]any `json:"availability"`
+}
+
+type Coverage struct {
+	OfferingID string `json:"offering_id"`
+	GeoZoneID  string `json:"geo_zone_id"`
 }
 
 type OrderLine struct {
@@ -75,6 +96,14 @@ type Order struct {
 
 type Store interface {
 	ListOfferings(context.Context, string, int) ([]Offering, error)
+	ListProviderOfferings(context.Context, string, string, bool) ([]Offering, error)
+	CreateOffering(context.Context, string, OfferingInput, bool) (Offering, error)
+	GetOffering(context.Context, string, string, bool) (Offering, error)
+	UpdateOffering(context.Context, string, string, OfferingInput, bool) (Offering, error)
+	SetOfferingStatus(context.Context, string, string, string, bool) (Offering, error)
+	ListCoverage(context.Context, string, string, bool) ([]Coverage, error)
+	SetCoverage(context.Context, string, string, string, bool) (Coverage, error)
+	DeleteCoverage(context.Context, string, string, string, bool) error
 	CreateOrder(context.Context, string, CreateInput) (Order, error)
 	GetOrder(context.Context, string, string) (Order, error)
 }
@@ -93,11 +122,11 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, lim
 		return nil, errors.New("invalid offering query")
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT o.id, o.provider_id, o.name, o.description, o.price_minor, o.currency, o.created_at
+		SELECT o.id, o.provider_id, o.name, o.description, o.price_minor, o.currency, o.active, o.status, o.version, o.capabilities, o.availability, o.created_at, o.updated_at
 		FROM offering_offerings o
-		JOIN offering_providers p ON p.id = o.provider_id AND p.active
+		JOIN offering_provider_refs p ON p.provider_id = o.provider_id AND p.active
 		JOIN offering_zonity_coverage z ON z.offering_id = o.id AND z.geo_zone_id = $1
-		WHERE o.active ORDER BY o.created_at, o.id LIMIT $2`, geoZoneID, limit)
+		WHERE o.active AND COALESCE(o.status,'published')='published' ORDER BY o.created_at, o.id LIMIT $2`, geoZoneID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list offerings: %w", err)
 	}
@@ -105,9 +134,17 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, lim
 	items := make([]Offering, 0, limit)
 	for rows.Next() {
 		var item Offering
-		if err := rows.Scan(&item.ID, &item.ProviderID, &item.Name, &item.Description, &item.PriceMinor, &item.Currency, &item.CreatedAt); err != nil {
+		var capabilities, availability []byte
+		if err := rows.Scan(&item.ID, &item.ProviderID, &item.Name, &item.Description, &item.PriceMinor, &item.Currency, &item.Active, &item.Status, &item.Version, &capabilities, &availability, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan offering: %w", err)
 		}
+		if err := json.Unmarshal(capabilities, &item.Capabilities); err != nil {
+			return nil, fmt.Errorf("scan offering capabilities: %w", err)
+		}
+		if err := json.Unmarshal(availability, &item.Availability); err != nil {
+			return nil, fmt.Errorf("scan offering availability: %w", err)
+		}
+		normalizeOffering(&item)
 		item.CreatedAt = item.CreatedAt.UTC()
 		items = append(items, item)
 	}
@@ -171,9 +208,9 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		err := tx.QueryRowContext(ctx, `
 			SELECT o.id,o.provider_id,o.name,o.price_minor,o.currency
 			FROM offering_offerings o
-			JOIN offering_providers p ON p.id=o.provider_id AND p.active
+			JOIN offering_provider_refs p ON p.provider_id=o.provider_id AND p.active
 			JOIN offering_zonity_coverage z ON z.offering_id=o.id AND z.geo_zone_id=$2
-			WHERE o.id=$1 AND o.active`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.ProviderID, &item.Name, &item.PriceMinor, &item.Currency)
+			WHERE o.id=$1 AND o.active AND COALESCE(o.status,'published')='published'`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.ProviderID, &item.Name, &item.PriceMinor, &item.Currency)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Order{}, ErrNotFound
 		}

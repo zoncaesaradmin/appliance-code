@@ -403,6 +403,15 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.providerSvc.service.port }}
+    {{- if eq (include "appliance-control-plane.channelIntegrationsEnabled" .) "true" }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.channelIntegrationSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
+    {{- end }}
   egress:
     - to:
         - namespaceSelector:
@@ -469,6 +478,15 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
+    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
     {{- end }}
     {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
     - to:

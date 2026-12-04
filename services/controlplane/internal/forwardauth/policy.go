@@ -14,13 +14,14 @@ import (
 )
 
 const (
-	HeaderPrincipalID = "X-Appliance-User-Id"
-	HeaderTenantID    = "X-Appliance-Tenant-ID"
-	HeaderUsername    = "X-Appliance-Username"
-	HeaderAuthDomain  = "X-Appliance-Auth-Domain"
-	HeaderScopes      = "X-Appliance-Scopes"
-	HeaderRoles       = "X-Appliance-Roles"
-	HeaderAuthMethod  = "X-Appliance-Auth-Method"
+	HeaderPrincipalID  = "X-Appliance-User-Id"
+	HeaderTenantID     = "X-Appliance-Tenant-ID"
+	HeaderUsername     = "X-Appliance-Username"
+	HeaderAuthDomain   = "X-Appliance-Auth-Domain"
+	HeaderScopes       = "X-Appliance-Scopes"
+	HeaderRoles        = "X-Appliance-Roles"
+	HeaderAuthMethod   = "X-Appliance-Auth-Method"
+	HeaderAuthAudience = "X-Appliance-Auth-Audience"
 )
 
 // Decision describes the authorization requirement for one forwarded request.
@@ -29,6 +30,7 @@ type Decision struct {
 	Capability appliance.Capability
 	Permission string
 	ReasonCode string
+	Audience   string
 }
 
 // RequiredPermission determines the current phase-1 application-level
@@ -79,10 +81,24 @@ func RequiredPermission(host, method, rawURI string) Decision {
 		// the trusted identity headers. ForwardAuth still requires an
 		// authenticated principal and the capability, but provider membership
 		// must not be represented as an appliance operator permission.
-		return Decision{Allowed: true, Capability: appliance.CapabilityProviderManagement}
+		return Decision{Allowed: true, Capability: appliance.CapabilityProviderManagement, Audience: "provider"}
+	case path == "/api/v1/outreach/zonity-onboarding":
+		if normalizedMethod == http.MethodPost {
+			return Decision{Allowed: true, Capability: appliance.CapabilityChannelIntegrations, Permission: roles.PermOutreachSend, Audience: "customer"}
+		}
+		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
 	default:
 		return Decision{Allowed: false, ReasonCode: "no_matching_policy"}
 	}
+}
+
+// AudienceFor returns the trusted application audience for an authenticated
+// request. It is derived from the route, never accepted from a browser header.
+func AudienceFor(host, rawURI string) string {
+	if strings.HasPrefix(normalizedPath(rawURI), "/api/provider/v1/") || strings.HasPrefix(strings.ToLower(strings.TrimSpace(host)), "provider.") {
+		return "provider"
+	}
+	return "customer"
 }
 
 func normalizedPath(rawURI string) string {

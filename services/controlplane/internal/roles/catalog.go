@@ -105,6 +105,7 @@ const (
 	PermOrdersRead               = "orders.read"
 	PermOrdersWrite              = "orders.write"
 	PermProvidersManage          = "providers.manage"
+	PermOutreachSend             = "outreach.send"
 
 	PermGeoRead  = "geo.read"
 	PermGeoWrite = "geo.write"
@@ -184,6 +185,7 @@ var AllPermissions = []storage.Permission{
 	{Name: PermOrdersRead, Description: "Read offerings and submitted orders"},
 	{Name: PermOrdersWrite, Description: "Submit orders"},
 	{Name: PermProvidersManage, Description: "Create and manage provider organizations and members"},
+	{Name: PermOutreachSend, Description: "Send audited operator-initiated customer outreach"},
 	{Name: PermGeoRead, Description: "Read Geo-Zone boundaries and spatial query results"},
 	{Name: PermGeoWrite, Description: "Create, update, delete, and export Geo-Zone boundaries"},
 	{Name: PermTenantsRead, Description: "Read tenant records and tenant members"},

@@ -32,6 +32,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.applicationServices.providerSvc.database.connectionSecretName | quote }}
                   key: {{ .Values.applicationServices.providerSvc.database.connectionSecretKey | quote }}
+            - name: PROVIDER_SVC_INTERNAL_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: provider-channel-internal-auth
+                  key: auth
           ports:
             - name: http
               containerPort: {{ .Values.applicationServices.providerSvc.service.port }}

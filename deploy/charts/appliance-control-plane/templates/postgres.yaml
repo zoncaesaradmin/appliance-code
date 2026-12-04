@@ -52,6 +52,54 @@ data:
   bootstrap-geodata.sh: |
 {{ .Files.Get "files/postgres-geodata-bootstrap.sh" | indent 4 }}
 {{- end }}
+{{- if $local.providerDatabase.enabled }}
+
+{{- $providerSecret := $local.providerDatabase.credentialsSecretName | default "provider-database-connection" -}}
+{{- $existingProvider := lookup "v1" "Secret" $ns $providerSecret -}}
+{{- $providerPassword := "" -}}
+{{- if $existingProvider -}}
+{{- $providerPassword = required "provider database connection Secret is missing password" (index $existingProvider.data "password") -}}
+{{- else -}}
+{{- $providerPassword = randAlphaNum 40 | b64enc -}}
+{{- end -}}
+{{- $providerPlain := $providerPassword | b64dec -}}
+{{- $providerDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.providerDatabase.username $providerPlain $local.serviceName $ns $local.providerDatabase.name | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $providerSecret }}
+  namespace: {{ $ns }}
+type: Opaque
+data:
+  username: {{ $local.providerDatabase.username | b64enc }}
+  password: {{ $providerPassword }}
+  dsn: {{ $providerDSN }}
+{{- end }}
+{{- if $local.offeringDatabase.enabled }}
+
+{{- $offeringSecret := $local.offeringDatabase.credentialsSecretName | default "offering-database-connection" -}}
+{{- $existingOffering := lookup "v1" "Secret" $ns $offeringSecret -}}
+{{- $offeringPassword := "" -}}
+{{- if $existingOffering -}}
+{{- $offeringPassword = required "offering database connection Secret is missing password" (index $existingOffering.data "password") -}}
+{{- else -}}
+{{- $offeringPassword = randAlphaNum 40 | b64enc -}}
+{{- end -}}
+{{- $offeringPlain := $offeringPassword | b64dec -}}
+{{- $offeringDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.offeringDatabase.username $offeringPlain $local.serviceName $ns $local.offeringDatabase.name | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $offeringSecret }}
+  namespace: {{ $ns }}
+type: Opaque
+data:
+  username: {{ $local.offeringDatabase.username | b64enc }}
+  password: {{ $offeringPassword }}
+  dsn: {{ $offeringDSN }}
+{{- end }}
 
 ---
 apiVersion: v1
@@ -121,7 +169,7 @@ spec:
             matchLabels:
               {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 14 }}
     {{- end }}
-    {{- if eq (include "appliance-control-plane.commerceEnabled" .) "true" }}
+    {{- if or (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") }}
     - from:
         - namespaceSelector:
             matchLabels:
@@ -214,7 +262,29 @@ spec:
                   name: {{ $local.geoDatabase.credentialsSecretName | default "geo-database-connection" }}
                   key: password
             {{- end }}
-          {{- if $local.geoDatabase.enabled }}
+            {{- if $local.providerDatabase.enabled }}
+            - name: PROVIDER_DB_NAME
+              value: {{ $local.providerDatabase.name | quote }}
+            - name: PROVIDER_DB_USER
+              value: {{ $local.providerDatabase.username | quote }}
+            - name: PROVIDER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $local.providerDatabase.credentialsSecretName | default "provider-database-connection" }}
+                  key: password
+            {{- end }}
+            {{- if $local.offeringDatabase.enabled }}
+            - name: OFFERING_DB_NAME
+              value: {{ $local.offeringDatabase.name | quote }}
+            - name: OFFERING_DB_USER
+              value: {{ $local.offeringDatabase.username | quote }}
+            - name: OFFERING_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $local.offeringDatabase.credentialsSecretName | default "offering-database-connection" }}
+                  key: password
+            {{- end }}
+          {{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
           lifecycle:
             postStart:
               exec:
@@ -228,7 +298,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
             - {name: tmp, mountPath: /tmp}
-            {{- if $local.geoDatabase.enabled }}
+            {{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
             - {name: geodata-bootstrap, mountPath: /bootstrap, readOnly: true}
             {{- end }}
       volumes:
@@ -236,7 +306,7 @@ spec:
           persistentVolumeClaim: {claimName: {{ $local.persistence.claimName }}}
         - name: tmp
           emptyDir: {}
-        {{- if $local.geoDatabase.enabled }}
+        {{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
         - name: geodata-bootstrap
           configMap: {name: platform-postgres-geodata-bootstrap, defaultMode: 0555}
         {{- end }}

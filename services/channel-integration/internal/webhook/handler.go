@@ -25,6 +25,9 @@ type Logger interface {
 type MessageSender interface {
 	SendText(context.Context, string, string) (*meta.SendMessageResponse, error)
 }
+type ProviderEventSink interface {
+	Deliver(context.Context, string, meta.Message) error
+}
 type RichMessageSender interface {
 	MessageSender
 	SendLocationRequest(context.Context, string, string) (*meta.SendMessageResponse, error)
@@ -36,6 +39,7 @@ type InteractionResolver interface {
 }
 type Channel struct {
 	ID                  string
+	Audience            string
 	PhoneNumberID       string
 	Sender              MessageSender
 	InteractionResolver InteractionResolver
@@ -47,6 +51,7 @@ type Handler struct {
 	logger                 Logger
 	principalResolver      identityclient.Resolver
 	interactionResolver    InteractionResolver
+	providerSink           ProviderEventSink
 	deduplicator           *messageDeduplicator
 	now                    func() time.Time
 	ready                  atomic.Bool
@@ -58,6 +63,10 @@ func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
 
 func (h *Handler) SetInteractionResolver(resolver InteractionResolver) {
 	h.interactionResolver = resolver
+}
+
+func (h *Handler) SetProviderEventSink(sink ProviderEventSink) {
+	h.providerSink = sink
 }
 
 // SetReady controls whether the handler may receive traffic that depends on
@@ -194,6 +203,16 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 				if !channelKnown {
 					summary.otherMessages++
 					h.logger.Warnw("webhook message skipped", "event", "webhook_message_skipped", "reason", "unknown_channel")
+					continue
+				}
+				if channel.Audience == "provider" {
+					summary.otherMessages++
+					if h.providerSink == nil || h.providerSink.Deliver(ctx, channel.ID, message) != nil {
+						summary.repliesFailed++
+						h.logger.Warnw("provider channel message could not be routed", "event", "provider_channel_not_routed", "channel_id", channel.ID)
+					} else {
+						h.logger.Infow("provider channel message routed", "event", "provider_channel_message_routed", "channel_id", channel.ID)
+					}
 					continue
 				}
 				kind, text, actionID, latitude, longitude, supported := messageInput(message)

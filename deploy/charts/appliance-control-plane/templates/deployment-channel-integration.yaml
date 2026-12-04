@@ -45,6 +45,15 @@ spec:
                   name: {{ .Values.applicationServices.identity.secretName | quote }}
                   key: {{ .Values.applicationServices.identity.internalKey | quote }}
             {{- end }}
+            {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+            - name: CAPP_PROVIDER_SERVICE_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.providerSvcName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.providerSvc.service.port | int) | quote }}
+            - name: CAPP_PROVIDER_SERVICE_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: provider-channel-internal-auth
+                  key: auth
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.channelIntegration.service.port }}

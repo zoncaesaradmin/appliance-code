@@ -36,6 +36,7 @@ type Sender interface {
 
 type Channel struct {
 	ID               string
+	Audience         string
 	Resolver         Resolver
 	Sender           Sender
 	TemplateName     string
@@ -86,6 +87,7 @@ func NewMultiHandler(key []byte, defaultChannelID string, channels []Channel, lo
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /internal/v1/channel/outreach/zonity-onboarding", h.handleOnboarding)
+	mux.HandleFunc("POST /internal/v1/channel/outreach/operator", h.handleOperator)
 }
 
 func (h *Handler) handleOnboarding(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +95,21 @@ func (h *Handler) handleOnboarding(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	h.handleOutreach(w, r)
+}
+
+// handleOperator is reachable only through the control-plane's authenticated
+// service proxy. The proxy supplies a private internal-auth token, so an
+// employee does not need the channel outreach key or a CLI command.
+func (h *Handler) handleOperator(w http.ResponseWriter, r *http.Request) {
+	if len(strings.TrimSpace(r.Header.Get("X-Appliance-Internal-Auth"))) < 32 {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	h.handleOutreach(w, r)
+}
+
+func (h *Handler) handleOutreach(w http.ResponseWriter, r *http.Request) {
 	if len(h.channels) == 0 && (h.resolver == nil || h.sender == nil || h.templateName == "" || h.templateLanguage == "") {
 		http.Error(w, "outreach is unavailable", http.StatusServiceUnavailable)
 		return
@@ -117,6 +134,10 @@ func (h *Handler) handleOnboarding(w http.ResponseWriter, r *http.Request) {
 	channel, ok := h.channelFor(request.ChannelID)
 	if !ok || channel.Resolver == nil || channel.Sender == nil || channel.TemplateName == "" || channel.TemplateLanguage == "" {
 		http.Error(w, "channel is unavailable", http.StatusBadRequest)
+		return
+	}
+	if channel.Audience != "" && channel.Audience != "customer" {
+		http.Error(w, "outreach channel audience is not customer", http.StatusBadRequest)
 		return
 	}
 	decision, err := channel.Resolver.PrepareOnboarding(r.Context(), request.Phone, request.OptInConfirmed)

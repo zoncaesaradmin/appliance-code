@@ -101,3 +101,28 @@ func TestHandleOnboardingSelectsConfiguredChannel(t *testing.T) {
 		t.Fatalf("channel selection failed: status=%d main=%d support=%d template=%q", recorder.Code, mainSender.calls, supportSender.calls, supportSender.templateName)
 	}
 }
+
+func TestHandleOperatorRequiresInternalAuth(t *testing.T) {
+	key := []byte("01234567890123456789012345678901")
+	sender := &senderStub{}
+	handler := NewHandler(key, "zonity_onboarding", "en_US", resolverStub{result: identityclient.OutreachResult{Eligible: true}}, sender, loggerStub{})
+	mux := http.NewServeMux()
+	handler.Register(mux)
+
+	request := httptest.NewRequest(http.MethodPost, "/internal/v1/channel/outreach/operator", strings.NewReader(`{"phone":"+919876543210","opt_in_confirmed":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	unauthorized := httptest.NewRecorder()
+	mux.ServeHTTP(unauthorized, request)
+	if unauthorized.Code != http.StatusForbidden {
+		t.Fatalf("without internal auth status = %d, want %d", unauthorized.Code, http.StatusForbidden)
+	}
+
+	request = httptest.NewRequest(http.MethodPost, "/internal/v1/channel/outreach/operator", strings.NewReader(`{"phone":"+919876543210","opt_in_confirmed":true}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Appliance-Internal-Auth", strings.Repeat("a", 32))
+	authorized := httptest.NewRecorder()
+	mux.ServeHTTP(authorized, request)
+	if authorized.Code != http.StatusOK || sender.calls != 1 {
+		t.Fatalf("with internal auth status = %d body=%s calls=%d", authorized.Code, authorized.Body.String(), sender.calls)
+	}
+}

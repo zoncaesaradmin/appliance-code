@@ -16,6 +16,11 @@ image; product APIs remain owned and authorized by the control plane.
 | `/admin/members` | Tenant-member administration | Existing platform-administrator bearer session | `/api/v1/tenants`, `/api/v1/tenants/{tenantID}/members` | Selects a tenant, creates its username/password member accounts, and lists members for that tenant |
 | `/provider/login` | Provider workspace React entry | Existing authenticated appliance principal at the first provider slice | `POST /api/v1/auth/login` followed by `/api/provider/v1/providers` | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
 | `/provider` | Provider workspace | Provider-management capability and authenticated principal | `/api/provider/v1/providers`, `/api/provider/v1/providers/{providerID}/members` | Creates provider organizations for an operator and manages explicit provider memberships |
+| `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
+| `/provider/offerings` | Provider offerings tab | Provider audience session | `/api/provider/v1/providers/{providerID}/offerings` | Creates, publishes, archives, and covers offerings |
+| `/provider/tools` | Provider tools tab | Provider audience session | `/api/provider/v1/providers/{providerID}/tools` | Manages provider-owned tool state |
+| `/provider/channels` | Provider channels tab | Provider audience session | `/api/provider/v1/providers/{providerID}/channels` | Binds provider-audience channels by secret reference |
+| `/admin/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at

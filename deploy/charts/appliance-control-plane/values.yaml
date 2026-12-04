@@ -205,6 +205,16 @@ database:
         name: geodata
         username: geo
         credentialsSecretName: geo-database-connection
+      providerDatabase:
+        enabled: false
+        name: provider
+        username: provider
+        credentialsSecretName: provider-database-connection
+      offeringDatabase:
+        enabled: false
+        name: offering
+        username: offering
+        credentialsSecretName: offering-database-connection
       persistence:
         size: 24Gi
         # Keep these storage identifiers stable across workload renames so an
@@ -518,7 +528,7 @@ applicationServices:
     service:
       port: 8080
     database:
-      connectionSecretName: controlplane-database-connection
+      connectionSecretName: offering-database-connection
       connectionSecretKey: dsn
     channelID: offering-web
     ingress:
@@ -558,7 +568,7 @@ applicationServices:
     service:
       port: 8080
     database:
-      connectionSecretName: controlplane-database-connection
+      connectionSecretName: provider-database-connection
       connectionSecretKey: dsn
     ingress:
       enabled: true

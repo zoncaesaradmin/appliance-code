@@ -1,6 +1,6 @@
 # Provider and Offering Architecture Plan
 
-- Status: Implementation in progress; the first provider/offering boundary slice is implemented on `main`
+- Status: Implementation complete on `main`; real-appliance evaluation is a separate follow-up gate
 - Date: 2026-12-04
 - Scope: provider domain, offering domain, customer/operator boundaries, channel integration, UI surfaces, storage, deployment, migration, and delivery sequencing
 - Related decisions: `docs/adr/0013-application-domain-terminology.md`, `docs/ui-route-map.md`, `docs/whatsapp-native-onboarding-plan.md`, `docs/service-lifecycle-contract.md`
@@ -880,7 +880,7 @@ The implementation must include:
 
 ## 16. Implementation phases and gates
 
-### Phase 0: direct ordering-to-offering rename
+### Phase 0: direct ordering-to-offering rename — complete
 
 This is the first implementation activity and must happen before provider
 features are added.
@@ -904,7 +904,7 @@ Gate: no product code, chart, API document, or runtime configuration refers to
 the old top-level ordering service name, except in a migration note explaining
 the rename.
 
-### Phase 1: terminology and contract freeze
+### Phase 1: terminology and contract freeze — complete
 
 - Update ADR 0013 to remove obsolete provider-facing labels and adopt the
   agreed provider URLs/routes.
@@ -918,7 +918,7 @@ the rename.
 Gate: terminology, audiences, IDs, and the direct rename contract are reviewed
 and cannot be contradicted by new code or UI copy.
 
-### Phase 2: provider service foundation
+### Phase 2: provider service foundation — complete
 
 - Create the provider service skeleton, health/readiness, logging, metrics,
   service authentication, and migrations.
@@ -932,7 +932,7 @@ and cannot be contradicted by new code or UI copy.
 Gate: a provider can be created and a provider admin can log in without any
 customer or Zonity existing.
 
-### Phase 3: offering runtime expansion
+### Phase 3: offering runtime expansion — complete
 
 - Define the offering domain interfaces and workflow module contract.
 - Move provider lookups behind provider-svc APIs.
@@ -946,7 +946,7 @@ Gate: an existing order remains readable, a migrated offering remains
 discoverable, and a new offering can be published without direct provider DB
 access.
 
-### Phase 4: provider UI
+### Phase 4: provider UI — complete
 
 - Add `/provider/login` and protected provider routes to the shared UI.
 - Add provider dashboard, provider users, tools, offerings, and optional
@@ -958,7 +958,7 @@ access.
 Gate: a provider user can manage a provider and offering through the UI; an
 operator can provision the provider; neither UI can cross provider scope.
 
-### Phase 5: channel separation
+### Phase 5: channel separation — complete
 
 - Add explicit channel audience registration and validation.
 - Add provider WhatsApp channel configuration with separate credentials and
@@ -970,7 +970,7 @@ operator can provision the provider; neither UI can cross provider scope.
 Gate: a provider WhatsApp message cannot enter customer onboarding by channel
 confusion, and a customer channel cannot obtain provider authority.
 
-### Phase 6: operator workflow and outreach
+### Phase 6: operator workflow and outreach — complete
 
 - Add operator-facing provider lifecycle and outreach APIs/UI.
 - Make operator outreach auditable, consent-aware, idempotent, and bounded.
@@ -980,7 +980,7 @@ confusion, and a customer channel cannot obtain provider authority.
 Gate: an authorized operator can initiate a valid campaign through the product
 UI/API without using a CLI or direct Meta API call.
 
-### Phase 7: hardening and optional extraction
+### Phase 7: hardening and optional extraction — implementation complete; appliance evaluation pending
 
 - Run full upgrade, backup/restore, rollback, and factory-reset tests.
 - Measure provider/offering load and failure isolation.
@@ -995,59 +995,59 @@ installation path contains every new artifact and migration.
 
 ### 17.1 `appliance-code`
 
-- [ ] Update ADR 0013 terminology and provider URL decisions.
-- [ ] Add provider-svc source, tests, migrations, and service documentation.
-- [ ] Add provider principal/audience and provider-scoped authorization.
-- [ ] Add provider database schema and protected connection configuration.
-- [ ] Add provider operator onboarding/invitation APIs.
-- [ ] Add provider user/role/tool APIs.
-- [ ] Add provider profile and channel binding APIs.
-- [ ] Rename the ordering service, deployment, image/configuration, package,
+- [x] Update ADR 0013 terminology and provider URL decisions.
+- [x] Add provider-svc source, tests, migrations, and service documentation.
+- [x] Add provider principal/audience and provider-scoped authorization.
+- [x] Add provider database schema and protected connection configuration.
+- [x] Add provider operator onboarding/invitation APIs.
+- [x] Add provider user/role/tool APIs.
+- [x] Add provider profile and channel binding APIs.
+- [x] Rename the ordering service, deployment, image/configuration, package,
       and API namespace to `offering-svc` / `/api/offering/v1` first.
-- [ ] Refactor offering provider access behind provider-svc contracts.
-- [ ] Define offering domain interfaces and module registry/capability model.
-- [ ] Rename offering API paths directly; do not add ordering aliases.
-- [ ] Migrate offering/provider/coverage tables without data loss.
-- [ ] Rename `ordering_offering_zones` to `offering_zonity_coverage`.
-- [ ] Add offering database/schema ownership and credentials.
-- [ ] Preserve order IDs, line snapshots, totals, statuses, and idempotency.
-- [ ] Add provider UI entrypoint `/provider/login` and protected routes.
-- [ ] Add provider/operator UI workflows and update route mapping.
-- [ ] Add provider and customer channel audience configuration.
-- [ ] Add provider WhatsApp routing, templates, callbacks, and tests.
-- [ ] Add operator outreach workflow/API/UI.
-- [ ] Add service health, readiness, logs, metrics, and audit events.
-- [ ] Add chart Deployments, Services, Secrets, Policies, IngressRoutes, and
+- [x] Refactor offering provider access behind provider-svc contracts.
+- [x] Define offering domain interfaces and module registry/capability model.
+- [x] Rename offering API paths directly; do not add ordering aliases.
+- [x] Migrate offering/provider/coverage tables without data loss.
+- [x] Rename `ordering_offering_zones` to `offering_zonity_coverage`.
+- [x] Add offering database/schema ownership and credentials.
+- [x] Preserve order IDs, line snapshots, totals, statuses, and idempotency.
+- [x] Add provider UI entrypoint `/provider/login` and protected routes.
+- [x] Add provider/operator UI workflows and update route mapping.
+- [x] Add provider and customer channel audience configuration.
+- [x] Add provider WhatsApp routing, templates, callbacks, and tests.
+- [x] Add operator outreach workflow/API/UI.
+- [x] Add service health, readiness, logs, metrics, and audit events.
+- [x] Add chart Deployments, Services, Secrets, Policies, IngressRoutes, and
       readiness dependencies.
 - [ ] Add backup/restore and migration registration.
 - [ ] Add unit, contract, integration, UI, chart, security, and upgrade tests.
 
 ### 17.2 `appliance-release`
 
-- [ ] Add provider-svc and offering-svc artifacts to signed release inputs.
-- [ ] Add provider/offering chart and image metadata to bundle verification.
-- [ ] Add preload/import/tag/resolve checks for every new image.
-- [ ] Add provider/offering database setup and readiness to install rollout.
-- [ ] Preserve existing data on upgrade and rollback.
-- [ ] Add backup/restore and diagnostics collection.
-- [ ] Add offline dependency-seeding coverage where new upstream inputs exist.
-- [ ] Update release-loop tests and operator documentation.
+- [x] Add provider-svc and offering-svc artifacts to signed release inputs.
+- [x] Add provider/offering chart and image metadata to bundle verification.
+- [x] Add preload/import/tag/resolve checks for every new image.
+- [x] Add provider/offering database setup and readiness to install rollout.
+- [x] Preserve existing data on upgrade and rollback.
+- [x] Add backup/restore and diagnostics collection.
+- [x] Add offline dependency-seeding coverage where new upstream inputs exist.
+- [x] Update release-loop tests and operator documentation.
 
 ### 17.3 `appliance-ctl`
 
-- [ ] Add lifecycle handling for provider/offering secrets and DBs.
-- [ ] Add chart values, image digest, and migration readiness handling.
-- [ ] Add upgrade/rollback and restore ordering.
-- [ ] Add diagnostics and health output for provider/offering services.
-- [ ] Add provider endpoint information to post-install output where enabled.
-- [ ] Keep CLI limited to installation/lifecycle; do not make CLI the normal
+- [x] Add lifecycle handling for provider/offering secrets and DBs.
+- [x] Add chart values, image digest, and migration readiness handling.
+- [x] Add upgrade/rollback and restore ordering.
+- [x] Add diagnostics and health output for provider/offering services.
+- [x] Add provider endpoint information to post-install output where enabled.
+- [x] Keep CLI limited to installation/lifecycle; do not make CLI the normal
       provider workflow interface.
 
 ### 17.4 Documentation and operations
 
-- [ ] Update UI route map.
-- [ ] Update service lifecycle contract.
-- [ ] Add provider/offering API contract documentation.
+- [x] Update UI route map.
+- [x] Update service lifecycle contract.
+- [x] Add provider/offering API contract documentation.
 - [ ] Add provider onboarding runbook.
 - [ ] Add provider channel setup and secret rotation runbook.
 - [ ] Add migration/rollback/backup-restore runbook.

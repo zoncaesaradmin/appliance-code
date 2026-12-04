@@ -70,6 +70,7 @@ func (h *ForwardAuthHandlers) Check(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)
 	w.Header().Set(forwardauth.HeaderScopes, strings.Join(sortedPermissions(principal.Permissions), ","))
 	w.Header().Set(forwardauth.HeaderRoles, strings.Join(sortedStrings(principal.RoleNames), ","))
+	w.Header().Set(forwardauth.HeaderAuthAudience, forwardauth.AudienceFor(host, uri))
 	w.WriteHeader(http.StatusOK)
 }
 

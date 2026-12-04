@@ -1,4 +1,4 @@
-{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.commerceEnabled" .) "true") }}
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.applicationServices.offeringSvc.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

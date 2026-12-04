@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -25,6 +26,7 @@ type ChannelConfig struct {
 	VerifyToken                string
 	AppSecret                  string
 	ChannelID                  string
+	Audience                   string
 	PhoneNumberID              string
 	GraphAccessToken           string
 	GraphAPIVersion            string
@@ -47,6 +49,8 @@ type Config struct {
 	OutreachKey      []byte
 	Channels         []ChannelConfig
 	DefaultChannelID string
+	ProviderURL      string
+	ProviderAuth     string
 }
 
 func Load(get func(string) string) (Config, error) {
@@ -64,6 +68,14 @@ func Load(get func(string) string) (Config, error) {
 	c.IdentityURL = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_URL"))
 	c.IdentityKey = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_KEY"))
 	c.MessagingURL = strings.TrimSpace(get("CAPP_MESSAGING_URL"))
+	c.ProviderURL = strings.TrimSpace(get("CAPP_PROVIDER_SERVICE_URL"))
+	c.ProviderAuth = strings.TrimSpace(get("CAPP_PROVIDER_SERVICE_AUTH"))
+	if c.ProviderURL != "" {
+		parsed, parseErr := url.Parse(c.ProviderURL)
+		if parseErr != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return Config{}, errors.New("CAPP_PROVIDER_SERVICE_URL must be an absolute HTTP(S) URL")
+		}
+	}
 	if c.MessagingURL != "" {
 		encodedKey := strings.TrimSpace(get("CAPP_OTP_DELIVERY_KEY"))
 		decodedKey, decodeErr := base64.StdEncoding.DecodeString(encodedKey)
@@ -93,19 +105,34 @@ func Load(get func(string) string) (Config, error) {
 		if err != nil || len(decoded) < 32 {
 			return Config{}, errors.New("CAPP_APPLICATION_IDENTITY_KEY must be base64-encoded and at least 32 bytes")
 		}
-		outreachKey, err := base64.StdEncoding.DecodeString(strings.TrimSpace(channels[0].OutreachKey))
+		customerChannel := channels[0]
+		for _, channel := range channels {
+			if channel.Audience == "customer" {
+				customerChannel = channel
+				break
+			}
+		}
+		outreachKey, err := base64.StdEncoding.DecodeString(strings.TrimSpace(customerChannel.OutreachKey))
 		if err != nil || len(outreachKey) != 32 {
 			return Config{}, errors.New("outreach_key must be base64-encoded and 32 bytes when identity resolution is enabled")
 		}
 		c.OutreachKey = outreachKey
-		for _, channel := range channels[1:] {
-			if channel.OutreachKey != channels[0].OutreachKey {
+		for _, channel := range channels {
+			if channel.Audience == "customer" && channel.OutreachKey != customerChannel.OutreachKey {
 				return Config{}, errors.New("all WhatsApp channels must use the same outreach_key")
 			}
 		}
 	}
+	for _, channel := range channels {
+		if channel.Audience == "provider" && (c.ProviderURL == "" || len(c.ProviderAuth) < 32) {
+			return Config{}, errors.New("provider channels require CAPP_PROVIDER_SERVICE_URL and a protected CAPP_PROVIDER_SERVICE_AUTH")
+		}
+	}
 	if c.MessagingURL != "" {
 		for _, channel := range channels {
+			if channel.Audience != "customer" {
+				continue
+			}
 			if channel.OTPTemplateName == "" || channel.OTPTemplateLanguage == "" {
 				return Config{}, fmt.Errorf("WhatsApp OTP template name and language are required for channel %q when messaging is enabled", channel.ChannelID)
 			}
@@ -113,6 +140,9 @@ func Load(get func(string) string) (Config, error) {
 	}
 	if c.IdentityURL != "" {
 		for _, channel := range channels {
+			if channel.Audience != "customer" {
+				continue
+			}
 			if channel.OnboardingTemplateName == "" || channel.OnboardingTemplateLanguage == "" {
 				return Config{}, fmt.Errorf("WhatsApp onboarding template name and language are required for channel %q when identity resolution is enabled", channel.ChannelID)
 			}
@@ -129,6 +159,7 @@ type runtimeChannel struct {
 	VerifyToken                string `json:"verify_token"`
 	AppSecret                  string `json:"app_secret"`
 	ChannelID                  string `json:"channel_id"`
+	Audience                   string `json:"audience"`
 	PhoneNumberID              string `json:"phone_number_id"`
 	GraphAccessToken           string `json:"graph_access_token"`
 	GraphAPIVersion            string `json:"graph_api_version"`
@@ -152,6 +183,10 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		verifyToken := strings.TrimSpace(raw.VerifyToken)
 		appSecret := strings.TrimSpace(raw.AppSecret)
 		channelID := strings.TrimSpace(raw.ChannelID)
+		audience := strings.TrimSpace(raw.Audience)
+		if audience == "" {
+			audience = "customer"
+		}
 		phoneNumberID := strings.TrimSpace(raw.PhoneNumberID)
 		accessToken := strings.TrimSpace(raw.GraphAccessToken)
 		graphAPIVersion := strings.TrimSpace(raw.GraphAPIVersion)
@@ -164,6 +199,9 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 		}
 		if !channelIDPattern.MatchString(channelID) {
 			return nil, fmt.Errorf("channels[%d].channel_id is invalid", index)
+		}
+		if audience != "customer" && audience != "provider" {
+			return nil, fmt.Errorf("channels[%d].audience must be customer or provider", index)
 		}
 		if phoneNumberID == "" || !digitsOnly(phoneNumberID) {
 			return nil, fmt.Errorf("channels[%d].phone_number_id must contain only digits", index)
@@ -186,6 +224,7 @@ func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
 			VerifyToken:                verifyToken,
 			AppSecret:                  appSecret,
 			ChannelID:                  channelID,
+			Audience:                   audience,
 			PhoneNumberID:              phoneNumberID,
 			GraphAccessToken:           accessToken,
 			GraphAPIVersion:            graphAPIVersion,
