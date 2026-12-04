@@ -24,6 +24,29 @@ func TestResolveModulesIncludesFilesForTraining(t *testing.T) {
 	}
 }
 
+func TestResolveModulesIncludesChannelIntegrationForApplicationCore(t *testing.T) {
+	resolved, err := appliance.ResolveProfile("application-core")
+	if err != nil {
+		t.Fatalf("ResolveProfile(application-core): %v", err)
+	}
+	modules, err := appliance.DevelopmentModuleCatalog()
+	if err != nil {
+		t.Fatalf("DevelopmentModuleCatalog: %v", err)
+	}
+	modules = appliance.ResolveModules(resolved, appliance.AlwaysEntitled{}, modules)
+	module, ok := appliance.ModuleNamed(modules, appliance.ModuleNameChannelIntegration)
+	if !ok {
+		t.Fatal("application-core modules should include channel-integration")
+	}
+	if module.BaseURL != "http://channel-integration.ace-apps.svc.cluster.local:8080" || len(module.Routes) != 1 {
+		t.Fatalf("channel-integration module = %+v", module)
+	}
+	route := module.Routes[0]
+	if route.Method != "POST" || route.ExternalPath != "/api/v1/outreach/zonity-onboarding" || route.UpstreamPath != "/internal/v1/channel/outreach/operator" || route.Permission != "outreach.send" {
+		t.Fatalf("channel-integration route = %+v", route)
+	}
+}
+
 func TestResolveModulesIncludesArtifactWhenEnabled(t *testing.T) {
 	resolved, err := appliance.ResolveProfile("storage-landns")
 	if err != nil {

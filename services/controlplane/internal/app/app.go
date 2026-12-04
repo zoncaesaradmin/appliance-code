@@ -19,7 +19,6 @@ import (
 	"appliance-code/services/controlplane/internal/logging"
 	"appliance-code/services/controlplane/internal/mcp"
 	"appliance-code/services/controlplane/internal/reqauth"
-	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
 )
 
@@ -91,6 +90,19 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 			return nil, errors.New("configure geo data API proxy: geo module has no service registration")
 		}
 	}
+	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameChannelIntegration) {
+		found := false
+		for i := range proxyRegistrations {
+			if proxyRegistrations[i].Name == appliance.ModuleNameChannelIntegration {
+				proxyRegistrations[i].InternalToken = actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper)
+				found = true
+			}
+		}
+		if !found {
+			services.DB.Close()
+			return nil, errors.New("configure channel integration proxy: channel-integration module has no service registration")
+		}
+	}
 
 	startup := &httpapi.StartupState{}
 	startup.MarkStarted()
@@ -137,8 +149,17 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 		},
 		MCPHandler: mcp.NewHandler(authDeps, cfg.CanonicalOrigin),
 		ProxiedServices: append(proxyRegistrations,
-			httpapi.ServiceProxyRegistration{Name: "host-agent", Capability: appliance.CapabilityHost, BaseURL: "http://host-agent.ace-apps.svc.cluster.local:8080", InternalToken: actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper), Routes: []httpapi.ServiceProxyRoute{{Method: "POST", ExternalPath: "/api/v1/system-backups", UpstreamPath: "/internal/v1/system-backups", Permission: "system.operate"}, {Method: "GET", ExternalPath: "/api/v1/system-backups/{id}", UpstreamPath: "/internal/v1/system-backups/{id}", Permission: "system.read"}, {Method: "POST", ExternalPath: "/api/v1/system-backups/{id}/restore", UpstreamPath: "/internal/v1/system-backups/{id}/restore", Permission: "system.operate"}}},
-			httpapi.ServiceProxyRegistration{Name: "channel-integration", Capability: appliance.CapabilityChannelIntegrations, BaseURL: "http://channel-integration.ace-apps.svc.cluster.local:8080", InternalToken: actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper), Routes: []httpapi.ServiceProxyRoute{{Method: "POST", ExternalPath: "/api/v1/outreach/zonity-onboarding", UpstreamPath: "/internal/v1/channel/outreach/operator", Permission: roles.PermOutreachSend}}}),
+			httpapi.ServiceProxyRegistration{
+				Name: appliance.ModuleNameHostAgent, Capability: appliance.CapabilityHost,
+				BaseURL:       "http://host-agent.ace-apps.svc.cluster.local:8080",
+				InternalToken: actionruntimeauth.TokenFromPepper(services.Keys.APITokenPepper),
+				Routes: []httpapi.ServiceProxyRoute{
+					{Method: "POST", ExternalPath: "/api/v1/system-backups", UpstreamPath: "/internal/v1/system-backups", Permission: "system.operate"},
+					{Method: "GET", ExternalPath: "/api/v1/system-backups/{id}", UpstreamPath: "/internal/v1/system-backups/{id}", Permission: "system.read"},
+					{Method: "POST", ExternalPath: "/api/v1/system-backups/{id}/restore", UpstreamPath: "/internal/v1/system-backups/{id}/restore", Permission: "system.operate"},
+				},
+			},
+		),
 		Audit: services.Audit,
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameInferenceRuntime) {

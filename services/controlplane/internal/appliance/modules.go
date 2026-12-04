@@ -15,13 +15,14 @@ const (
 )
 
 const (
-	ModuleNameHostAgent        = "host-agent"
-	ModuleNameFiles            = "files"
-	ModuleNameArtifactRegistry = "artifact-registry"
-	ModuleNameLANDNS           = "lan-dns"
-	ModuleNameInferenceRuntime = "inference-runtime"
-	ModuleNameGeoDataAPI       = "geo-data-api"
-	ModuleNameGeoZoneEditor    = "geo-zone-editor"
+	ModuleNameHostAgent          = "host-agent"
+	ModuleNameFiles              = "files"
+	ModuleNameArtifactRegistry   = "artifact-registry"
+	ModuleNameLANDNS             = "lan-dns"
+	ModuleNameChannelIntegration = "channel-integration"
+	ModuleNameInferenceRuntime   = "inference-runtime"
+	ModuleNameGeoDataAPI         = "geo-data-api"
+	ModuleNameGeoZoneEditor      = "geo-zone-editor"
 )
 
 type ExecutionMode string

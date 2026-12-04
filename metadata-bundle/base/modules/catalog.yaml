@@ -34,6 +34,15 @@ modules:
       - {method: PUT, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: PATCH, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: DELETE, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
+  - name: channel-integration
+    kind: platform
+    requiredCapabilities: [channel-integrations]
+    executionMode: cluster-service
+    entitlementKey: channel-integration
+    baseURL: http://channel-integration.ace-apps.svc.cluster.local:8080
+    securityClass: restricted
+    routes:
+      - {method: POST, externalPath: /api/v1/outreach/zonity-onboarding, upstreamPath: /internal/v1/channel/outreach/operator, permission: outreach.send}
   - name: geo-zone-editor
     kind: application
     requiredCapabilities: [geo-zone-editor]

@@ -104,6 +104,9 @@
 
 ## Changelog
 
+- 2026-12-04: Reworked customer outreach into a digits-only batch sender with
+  comma/newline input, opt-in confirmation for the full batch, sequential
+  delivery, and per-number results.
 - 2026-11-23: Added the application-context login, protected PWA shell, and offline static-shell metadata.
 - 2026-11-23: Applied the Zonited brand palette and supplied logo assets to the application login and PWA shell.
 - 2026-11-23: Removed the operator credential fallback from application login; mobile identity is the only application-login contract.
