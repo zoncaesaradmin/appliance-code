@@ -44,17 +44,23 @@ type Channel struct {
 	Sender              MessageSender
 	InteractionResolver InteractionResolver
 }
+
+type Credential struct {
+	VerifyToken string
+	AppSecret   string
+}
+
 type Handler struct {
-	verifyToken, appSecret string
-	sender                 MessageSender
-	channels               map[string]Channel
-	logger                 Logger
-	principalResolver      identityclient.Resolver
-	interactionResolver    InteractionResolver
-	providerSink           ProviderEventSink
-	deduplicator           *messageDeduplicator
-	now                    func() time.Time
-	ready                  atomic.Bool
+	credentials         []Credential
+	sender              MessageSender
+	channels            map[string][]Channel
+	logger              Logger
+	principalResolver   identityclient.Resolver
+	interactionResolver InteractionResolver
+	providerSink        ProviderEventSink
+	deduplicator        *messageDeduplicator
+	now                 func() time.Time
+	ready               atomic.Bool
 }
 
 func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
@@ -79,15 +85,22 @@ func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logg
 	if logger == nil {
 		panic("channel integration logger is required")
 	}
-	return &Handler{verifyToken: verifyToken, appSecret: appSecret, sender: sender, logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
+	return &Handler{credentials: []Credential{{VerifyToken: verifyToken, AppSecret: appSecret}}, sender: sender, logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
 }
 
 func NewMultiHandler(verifyToken, appSecret string, channels []Channel, logger Logger) *Handler {
-	handler := NewHandler(verifyToken, appSecret, nil, logger)
-	handler.channels = make(map[string]Channel, len(channels))
+	return NewMultiHandlerWithCredentials([]Credential{{VerifyToken: verifyToken, AppSecret: appSecret}}, channels, logger)
+}
+
+func NewMultiHandlerWithCredentials(credentials []Credential, channels []Channel, logger Logger) *Handler {
+	if logger == nil {
+		panic("channel integration logger is required")
+	}
+	handler := &Handler{credentials: append([]Credential(nil), credentials...), logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
+	handler.channels = make(map[string][]Channel, len(channels))
 	for _, channel := range channels {
 		if channel.PhoneNumberID != "" {
-			handler.channels[channel.PhoneNumberID] = channel
+			handler.channels[channel.PhoneNumberID] = append(handler.channels[channel.PhoneNumberID], channel)
 		}
 	}
 	return handler
@@ -116,7 +129,7 @@ func (h *Handler) handleVerify(w http.ResponseWriter, r *http.Request) {
 	verifyToken := query.Get("hub.verify_token")
 	challenge := query.Get("hub.challenge")
 	modeValid := mode == "subscribe"
-	tokenMatches := subtle.ConstantTimeCompare([]byte(verifyToken), []byte(h.verifyToken)) == 1
+	tokenMatches := h.verifyTokenMatches(verifyToken)
 	challengePresent := challenge != ""
 	valid := modeValid && tokenMatches && challengePresent
 	if !valid || challenge == "" {
@@ -148,7 +161,7 @@ func (h *Handler) handleEvent(w http.ResponseWriter, r *http.Request) {
 		h.logger.Warnw("webhook request rejected", "event", "webhook_request_rejected", "reason", "body_read_failed")
 		return
 	}
-	if err := VerifySignature(h.appSecret, body, r.Header.Get("X-Hub-Signature-256")); err != nil {
+	if !h.appSecretMatches(body, r.Header.Get("X-Hub-Signature-256")) {
 		h.logger.Warnw("webhook signature rejected", "event", "webhook_signature_rejected", "signature_present", strings.TrimSpace(r.Header.Get("X-Hub-Signature-256")) != "")
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -167,6 +180,26 @@ func (h *Handler) handleEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (h *Handler) verifyTokenMatches(got string) bool {
+	matched := false
+	for _, credential := range h.credentials {
+		if subtle.ConstantTimeCompare([]byte(got), []byte(credential.VerifyToken)) == 1 {
+			matched = true
+		}
+	}
+	return matched
+}
+
+func (h *Handler) appSecretMatches(body []byte, signature string) bool {
+	matched := false
+	for _, credential := range h.credentials {
+		if VerifySignature(credential.AppSecret, body, signature) == nil {
+			matched = true
+		}
+	}
+	return matched
 }
 
 func readBoundedBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
@@ -342,8 +375,15 @@ func (h *Handler) channelFor(value meta.Value) (Channel, bool) {
 	if len(h.channels) == 0 {
 		return Channel{Sender: h.sender, InteractionResolver: h.interactionResolver}, true
 	}
-	channel, ok := h.channels[value.Metadata.PhoneNumberID]
-	return channel, ok
+	channels, ok := h.channels[value.Metadata.PhoneNumberID]
+	if !ok || len(channels) != 1 {
+		// A temporary customer/provider configuration may deliberately share a
+		// Meta phone number for outbound OTP testing. Inbound webhook routing is
+		// ambiguous in that state, so fail closed instead of sending customer
+		// traffic to the provider sink (or vice versa).
+		return Channel{}, false
+	}
+	return channels[0], true
 }
 
 func messageInput(message meta.Message) (kind, text, actionID string, latitude, longitude *float64, supported bool) {

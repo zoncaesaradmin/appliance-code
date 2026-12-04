@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS identity_sessions_expiry_idx ON identity_sessions (ex
 type config struct {
 	environment, address, databaseURL, origin, providerOrigin, socketParent string
 	deliveryMode, messagingURL, otpKey, rateKey, deliveryKey                string
-	deliveryChannels                                                        []string
+	deliveryChannels, providerDeliveryChannels                              []string
 }
 
 type otpRequest struct {

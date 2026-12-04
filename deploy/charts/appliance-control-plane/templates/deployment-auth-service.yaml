@@ -39,6 +39,8 @@ spec:
               value: {{ .Values.applicationServices.auth.deliveryMode | quote }}
             - name: AUTH_SERVICE_DELIVERY_CHANNELS
               value: {{ join "," .Values.applicationServices.auth.deliveryChannels | quote }}
+            - name: AUTH_SERVICE_PROVIDER_DELIVERY_CHANNELS
+              value: {{ join "," .Values.applicationServices.auth.providerDeliveryChannels | quote }}
             {{- if eq .Values.applicationServices.auth.deliveryMode "event" }}
             - name: AUTH_SERVICE_MESSAGING_URL
               value: {{ include "appliance-control-plane.messagingURL" . | quote }}

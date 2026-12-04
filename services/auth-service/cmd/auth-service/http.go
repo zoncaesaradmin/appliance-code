@@ -30,15 +30,16 @@ type authFlow struct {
 }
 
 type authHandler struct {
-	store            *authStore
-	sender           sender
-	otpKey           []byte
-	origin           string
-	providerOrigin   string
-	ready            *atomic.Bool
-	inbox            *localInbox
-	deliveryChannels []string
-	dependencyReady  func(context.Context) error
+	store                    *authStore
+	sender                   sender
+	otpKey                   []byte
+	origin                   string
+	providerOrigin           string
+	ready                    *atomic.Bool
+	inbox                    *localInbox
+	deliveryChannels         []string
+	providerDeliveryChannels []string
+	dependencyReady          func(context.Context) error
 }
 
 func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +67,7 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})
 		return
 	case "/api/provider/v1/auth/capabilities":
-		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})
+		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.providerDeliveryChannels}})
 		return
 	case "/internal/v1/auth/principal":
 		h.principal(w, r)
@@ -223,6 +224,13 @@ func (h authHandler) begin(ctx context.Context, phone, client string, channels [
 	expires := time.Now().Add(5 * time.Minute)
 	if err := h.store.createChallenge(ctx, id, phone, createChallenge(h.otpKey, id, code), expires, client, flow.ChannelID, flow.Audience); err != nil {
 		return "", err
+	}
+	if len(channels) == 0 {
+		if flow.Audience == "provider" {
+			channels = h.providerDeliveryChannels
+		} else {
+			channels = h.deliveryChannels
+		}
 	}
 	if err := h.sender.SendOTP(ctx, otpRequest{ChallengeID: id, Phone: phone, Code: code, Factor: "otp", DeliveryChannels: channels, Purpose: "login", OriginChannel: flow.ChannelID, Audience: flow.Audience, OperatorAccountID: "default-operator-account", ExpiresAt: expires}); err != nil {
 		_ = h.store.revokeChallenge(ctx, id)

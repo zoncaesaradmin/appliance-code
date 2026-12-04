@@ -155,3 +155,60 @@ func TestLoadSupportsMultipleCompleteChannelEntries(t *testing.T) {
 		t.Fatalf("unexpected channels: %+v", got.Channels)
 	}
 }
+
+func TestLoadSeparatesCustomerAndProviderWhatsAppConfiguration(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "runtime.json")
+	content := `{"customer_whatsapp":{"default_channel_id":"customer-whatsapp-main","channels":[{"verify_token":"customer-verify","app_secret":"customer-secret","graph_access_token":"customer-token","phone_number_id":"123","graph_api_version":"v27.0","channel_id":"customer-whatsapp-main","otp_template_name":"customer_login","onboarding_template_name":"customer_onboarding","outreach_key":"` + base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901")) + `"}]},"provider_whatsapp":{"default_channel_id":"provider-whatsapp-main","channels":[{"verify_token":"provider-verify","app_secret":"provider-secret","graph_access_token":"provider-token","phone_number_id":"123","graph_api_version":"v27.0","channel_id":"provider-whatsapp-main","otp_template_name":"provider_login"}]}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(func(name string) string {
+		switch name {
+		case "CAPP_WHATSAPP_CONFIG_FILE":
+			return path
+		case "CAPP_MESSAGING_URL":
+			return "http://messaging"
+		case "CAPP_PROVIDER_SERVICE_URL":
+			return "http://provider"
+		case "CAPP_PROVIDER_SERVICE_AUTH":
+			return "01234567890123456789012345678901"
+		case "CAPP_OTP_DELIVERY_KEY":
+			return base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901"))
+		default:
+			return ""
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.CustomerChannels) != 1 || len(got.ProviderChannels) != 1 {
+		t.Fatalf("customer/provider channel counts = %d/%d", len(got.CustomerChannels), len(got.ProviderChannels))
+	}
+	if got.DefaultCustomerChannelID != "customer-whatsapp-main" || got.DefaultProviderChannelID != "provider-whatsapp-main" {
+		t.Fatalf("defaults = %q/%q", got.DefaultCustomerChannelID, got.DefaultProviderChannelID)
+	}
+	if got.CustomerChannels[0].PhoneNumberID != got.ProviderChannels[0].PhoneNumberID {
+		t.Fatal("test must exercise temporary shared phone number ID")
+	}
+	if got.CustomerChannels[0].AppSecret == got.ProviderChannels[0].AppSecret || len(got.WebhookCredentials) != 2 {
+		t.Fatalf("customer/provider webhook credentials were not kept separate: %#v", got.WebhookCredentials)
+	}
+}
+
+func TestLoadRejectsProviderAudienceInCustomerWhatsAppSection(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "runtime.json")
+	content := `{"customer_whatsapp":{"channels":[{"verify_token":"verify","app_secret":"secret","graph_access_token":"token","phone_number_id":"123","graph_api_version":"v27.0","channel_id":"customer-whatsapp-main","audience":"provider"}]}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(func(name string) string {
+		if name == "CAPP_WHATSAPP_CONFIG_FILE" {
+			return path
+		}
+		return ""
+	}); err == nil {
+		t.Fatal("expected audience mismatch to be rejected")
+	}
+}

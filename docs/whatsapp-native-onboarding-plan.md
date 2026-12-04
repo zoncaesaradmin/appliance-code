@@ -118,54 +118,66 @@ Identity is called internally before delivery. It creates or resolves the
 WhatsApp channel subject, and delivery is skipped for active members, pending
 join requests, suspended users, blocked subjects, or missing opt-in.
 
-Channel Integration runtime configuration adds:
+Channel Integration runtime configuration adds an explicit customer WhatsApp
+section. Provider login OTPs use a separate section in the same protected
+runtime descriptor; they do not inherit the customer number, token, app, or
+template:
 
 ```json
 {
-  "channels": [
-    {
-      "verify_token": "<shared Meta verify token>",
-      "app_secret": "<shared Meta app secret>",
-      "graph_access_token": "<token for this number>",
-      "phone_number_id": "<Meta phone number ID>",
-      "graph_api_version": "v21.0",
-      "operator_account_id": "default-operator-account",
-      "channel_id": "customer-whatsapp-main",
-      "template_language": "en_US",
-      "otp_template_name": "zonited_login_verification_code_en",
-      "otp_template_language": "en_US",
-      "outreach_key": "<base64 32-byte key>",
-      "onboarding_template_name": "zonity_onboarding",
-      "onboarding_template_language": "en_US"
-    },
-    {
-      "verify_token": "<shared Meta verify token>",
-      "app_secret": "<shared Meta app secret>",
-      "graph_access_token": "<token for this number>",
-      "phone_number_id": "<second Meta phone number ID>",
-      "graph_api_version": "v21.0",
-      "operator_account_id": "default-operator-account",
-      "channel_id": "customer-whatsapp-support",
-      "template_language": "en_US",
-      "otp_template_name": "zonited_login_verification_code_en",
-      "otp_template_language": "en_US",
-      "outreach_key": "<base64 32-byte key>",
-      "onboarding_template_name": "zonity_onboarding",
-      "onboarding_template_language": "en_US"
-    }
-  ]
+	"customer_whatsapp": {
+		"default_channel_id": "customer-whatsapp-main",
+		"channels": [
+			{
+				"verify_token": "<customer Meta verify token>",
+				"app_secret": "<customer Meta app secret>",
+				"graph_access_token": "<customer number token>",
+				"phone_number_id": "<customer Meta phone number ID>",
+				"graph_api_version": "v27.0",
+				"operator_account_id": "default-operator-account",
+				"channel_id": "customer-whatsapp-main",
+				"otp_template_name": "zonited_login_verification_code_en",
+				"otp_template_language": "en_US",
+				"outreach_key": "<base64 32-byte key>",
+				"onboarding_template_name": "zonity_onboarding",
+				"onboarding_template_language": "en_US"
+			}
+		]
+	},
+	"provider_whatsapp": {
+		"default_channel_id": "provider-whatsapp-main",
+		"channels": [
+			{
+				"verify_token": "<provider Meta verify token>",
+				"app_secret": "<provider Meta app secret>",
+				"graph_access_token": "<provider number token>",
+				"phone_number_id": "<provider Meta phone number ID>",
+				"graph_api_version": "v27.0",
+				"operator_account_id": "default-operator-account",
+				"channel_id": "provider-whatsapp-main",
+				"otp_template_name": "zonited_provider_login_verification_code_en",
+				"otp_template_language": "en_US"
+			}
+		]
+	}
 }
 ```
 
 The `channel_id` is the identity of one configured channel sender, not a
-generic WhatsApp provider name. Each WhatsApp number must use a distinct,
-stable value, for example `customer-whatsapp-main` and
-`customer-whatsapp-support`. The complete current flat WhatsApp configuration
-is repeated inside each array entry. On startup, Channel Integration registers
-or reconciles every entry with Identity as audience `customer`, enabled, and
-`auto_register: true`. This makes the startup path safe for existing databases
-and means a new inbound WhatsApp number can create its channel subject and
-application user without a separate schema change.
+generic WhatsApp provider name. Each number must use a distinct, stable value
+within its audience, for example `customer-whatsapp-main` and
+`provider-whatsapp-main`. During a temporary migration the two sections may
+intentionally use the same `phone_number_id`, but this is an explicit shared
+Meta-number configuration: provider OTP delivery still selects the provider
+section, while inbound webhook routing cannot distinguish provider traffic
+from customer traffic until a second number is configured. The two sections
+never inherit credentials, access tokens, or templates from one another.
+
+On startup, Channel Integration registers or reconciles customer entries with
+Identity as audience `customer`, enabled, and `auto_register: true`. Provider
+entries are routed to Provider Service and are not registered as customer
+channels. The legacy flat `channels` form remains accepted for existing
+appliances, but new runtime descriptors should use the two explicit sections.
 
 The channel registration is idempotent. If the same channel ID is already
 owned by another tenant or audience, startup fails closed instead of silently

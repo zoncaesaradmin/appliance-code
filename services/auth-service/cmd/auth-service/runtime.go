@@ -84,6 +84,14 @@ func loadConfig(get func(string) string) (config, error) {
 	if len(c.deliveryChannels) == 0 {
 		c.deliveryChannels = []string{"whatsapp"}
 	}
+	for _, ch := range strings.Split(strings.TrimSpace(get("AUTH_SERVICE_PROVIDER_DELIVERY_CHANNELS")), ",") {
+		if ch = strings.TrimSpace(ch); ch != "" {
+			c.providerDeliveryChannels = append(c.providerDeliveryChannels, ch)
+		}
+	}
+	if len(c.providerDeliveryChannels) == 0 {
+		c.providerDeliveryChannels = []string{"whatsapp"}
+	}
 	return c, nil
 }
 
@@ -243,7 +251,7 @@ func main() {
 		}
 		return nil
 	}
-	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, providerOrigin: c.providerOrigin, ready: ready, dependencyReady: dependencyReady, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...)}
+	h := authHandler{store: newAuthStore(db, rateKey), sender: out, otpKey: key, origin: c.origin, providerOrigin: c.providerOrigin, ready: ready, dependencyReady: dependencyReady, inbox: inbox, deliveryChannels: append([]string(nil), c.deliveryChannels...), providerDeliveryChannels: append([]string(nil), c.providerDeliveryChannels...)}
 	router.Set(h)
 	ready.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"auth-service\",\"event\":\"dependencies_ready\",\"message\":\"auth dependencies ready\"}")

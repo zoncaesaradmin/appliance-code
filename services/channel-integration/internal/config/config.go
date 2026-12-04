@@ -38,19 +38,29 @@ type ChannelConfig struct {
 	OutreachKey                string
 }
 
+type WebhookCredential struct {
+	VerifyToken string
+	AppSecret   string
+}
+
 type Config struct {
-	ListenAddress    string
-	VerifyToken      string
-	AppSecret        string
-	IdentityURL      string
-	IdentityKey      string
-	MessagingURL     string
-	OTPDeliveryKey   []byte
-	OutreachKey      []byte
-	Channels         []ChannelConfig
-	DefaultChannelID string
-	ProviderURL      string
-	ProviderAuth     string
+	ListenAddress            string
+	VerifyToken              string
+	AppSecret                string
+	IdentityURL              string
+	IdentityKey              string
+	MessagingURL             string
+	OTPDeliveryKey           []byte
+	OutreachKey              []byte
+	Channels                 []ChannelConfig
+	CustomerChannels         []ChannelConfig
+	ProviderChannels         []ChannelConfig
+	DefaultChannelID         string
+	DefaultCustomerChannelID string
+	DefaultProviderChannelID string
+	WebhookCredentials       []WebhookCredential
+	ProviderURL              string
+	ProviderAuth             string
 }
 
 func Load(get func(string) string) (Config, error) {
@@ -84,18 +94,53 @@ func Load(get func(string) string) (Config, error) {
 		}
 		c.OTPDeliveryKey = decodedKey
 	}
-	channels, err := buildChannels(runtime)
+	customerChannels, providerChannels, err := buildConfiguredChannels(runtime)
 	if err != nil {
 		return Config{}, err
 	}
+	channels := append(append([]ChannelConfig(nil), customerChannels...), providerChannels...)
+	if len(channels) == 0 {
+		return Config{}, errors.New("WhatsApp runtime configuration must contain at least one customer or provider channel")
+	}
 	c.Channels = channels
-	c.DefaultChannelID = channels[0].ChannelID
-	c.VerifyToken = channels[0].VerifyToken
-	c.AppSecret = channels[0].AppSecret
-	for _, channel := range channels[1:] {
-		if channel.VerifyToken != c.VerifyToken || channel.AppSecret != c.AppSecret {
-			return Config{}, errors.New("all WhatsApp channels must use the same verify_token and app_secret")
+	c.CustomerChannels = customerChannels
+	c.ProviderChannels = providerChannels
+	seenChannelIDs := make(map[string]struct{}, len(channels))
+	for _, channel := range channels {
+		if _, exists := seenChannelIDs[channel.ChannelID]; exists {
+			return Config{}, fmt.Errorf("WhatsApp runtime configuration contains duplicate channel_id %q", channel.ChannelID)
 		}
+		seenChannelIDs[channel.ChannelID] = struct{}{}
+	}
+	c.DefaultCustomerChannelID = configuredDefaultChannelID(runtime.CustomerWhatsApp, customerChannels)
+	c.DefaultProviderChannelID = configuredDefaultChannelID(runtime.ProviderWhatsApp, providerChannels)
+	if runtime.CustomerWhatsApp != nil && strings.TrimSpace(runtime.CustomerWhatsApp.DefaultChannelID) != "" && c.DefaultCustomerChannelID == "" {
+		return Config{}, errors.New("customer_whatsapp.default_channel_id does not name a configured channel")
+	}
+	if runtime.ProviderWhatsApp != nil && strings.TrimSpace(runtime.ProviderWhatsApp.DefaultChannelID) != "" && c.DefaultProviderChannelID == "" {
+		return Config{}, errors.New("provider_whatsapp.default_channel_id does not name a configured channel")
+	}
+	if c.DefaultCustomerChannelID == "" {
+		c.DefaultChannelID = channels[0].ChannelID
+	} else {
+		c.DefaultChannelID = c.DefaultCustomerChannelID
+	}
+	for _, channel := range channels {
+		credential := WebhookCredential{VerifyToken: channel.VerifyToken, AppSecret: channel.AppSecret}
+		seen := false
+		for _, existing := range c.WebhookCredentials {
+			if existing == credential {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			c.WebhookCredentials = append(c.WebhookCredentials, credential)
+		}
+	}
+	if len(c.WebhookCredentials) > 0 {
+		c.VerifyToken = c.WebhookCredentials[0].VerifyToken
+		c.AppSecret = c.WebhookCredentials[0].AppSecret
 	}
 	if c.IdentityURL != "" {
 		if c.IdentityKey == "" {
@@ -105,54 +150,114 @@ func Load(get func(string) string) (Config, error) {
 		if err != nil || len(decoded) < 32 {
 			return Config{}, errors.New("CAPP_APPLICATION_IDENTITY_KEY must be base64-encoded and at least 32 bytes")
 		}
-		customerChannel := channels[0]
-		for _, channel := range channels {
-			if channel.Audience == "customer" {
-				customerChannel = channel
-				break
-			}
+		if len(customerChannels) == 0 {
+			return Config{}, errors.New("customer WhatsApp channels are required when identity resolution is enabled")
 		}
+		customerChannel := customerChannels[0]
 		outreachKey, err := base64.StdEncoding.DecodeString(strings.TrimSpace(customerChannel.OutreachKey))
 		if err != nil || len(outreachKey) != 32 {
 			return Config{}, errors.New("outreach_key must be base64-encoded and 32 bytes when identity resolution is enabled")
 		}
 		c.OutreachKey = outreachKey
-		for _, channel := range channels {
-			if channel.Audience == "customer" && channel.OutreachKey != customerChannel.OutreachKey {
+		for _, channel := range customerChannels {
+			if channel.OutreachKey != customerChannel.OutreachKey {
 				return Config{}, errors.New("all WhatsApp channels must use the same outreach_key")
 			}
 		}
 	}
-	for _, channel := range channels {
-		if channel.Audience == "provider" && (c.ProviderURL == "" || len(c.ProviderAuth) < 32) {
-			return Config{}, errors.New("provider channels require CAPP_PROVIDER_SERVICE_URL and a protected CAPP_PROVIDER_SERVICE_AUTH")
-		}
+	if len(providerChannels) > 0 && (c.ProviderURL == "" || len(c.ProviderAuth) < 32) {
+		return Config{}, errors.New("provider WhatsApp channels require CAPP_PROVIDER_SERVICE_URL and a protected CAPP_PROVIDER_SERVICE_AUTH")
+	}
+	if c.MessagingURL != "" && c.ProviderURL != "" && len(providerChannels) == 0 {
+		return Config{}, errors.New("provider WhatsApp channels are required when provider OTP delivery is enabled")
 	}
 	if c.MessagingURL != "" {
 		for _, channel := range channels {
-			if channel.Audience != "customer" {
-				continue
-			}
 			if channel.OTPTemplateName == "" || channel.OTPTemplateLanguage == "" {
 				return Config{}, fmt.Errorf("WhatsApp OTP template name and language are required for channel %q when messaging is enabled", channel.ChannelID)
 			}
 		}
 	}
 	if c.IdentityURL != "" {
-		for _, channel := range channels {
-			if channel.Audience != "customer" {
-				continue
-			}
+		for _, channel := range customerChannels {
 			if channel.OnboardingTemplateName == "" || channel.OnboardingTemplateLanguage == "" {
 				return Config{}, fmt.Errorf("WhatsApp onboarding template name and language are required for channel %q when identity resolution is enabled", channel.ChannelID)
 			}
 		}
 	}
+	if len(providerChannels) > 0 && c.DefaultProviderChannelID == "" {
+		return Config{}, errors.New("provider WhatsApp configuration must select a default channel")
+	}
 	return c, nil
 }
 
 type runtimeConfig struct {
-	Channels []runtimeChannel `json:"channels"`
+	// Channels is retained for existing appliances. New configurations should
+	// use the explicit customer_whatsapp and provider_whatsapp sections. The two
+	// sections intentionally allow the same phone_number_id for a temporary
+	// migration, but they never inherit credentials or templates from each
+	// other.
+	Channels         []runtimeChannel     `json:"channels,omitempty"`
+	CustomerWhatsApp *runtimeChannelGroup `json:"customer_whatsapp,omitempty"`
+	ProviderWhatsApp *runtimeChannelGroup `json:"provider_whatsapp,omitempty"`
+}
+
+type runtimeChannelGroup struct {
+	DefaultChannelID string           `json:"default_channel_id,omitempty"`
+	Channels         []runtimeChannel `json:"channels"`
+}
+
+func buildConfiguredChannels(runtime runtimeConfig) ([]ChannelConfig, []ChannelConfig, error) {
+	if len(runtime.Channels) > 0 && (runtime.CustomerWhatsApp != nil || runtime.ProviderWhatsApp != nil) {
+		return nil, nil, errors.New("use either legacy channels or customer_whatsapp/provider_whatsapp sections, not both")
+	}
+	if runtime.CustomerWhatsApp == nil && runtime.ProviderWhatsApp == nil {
+		channels, err := buildChannels(runtime.Channels, "")
+		if err != nil {
+			return nil, nil, err
+		}
+		var customer, provider []ChannelConfig
+		for _, channel := range channels {
+			if channel.Audience == "provider" {
+				provider = append(provider, channel)
+			} else {
+				customer = append(customer, channel)
+			}
+		}
+		return customer, provider, nil
+	}
+	var customer, provider []ChannelConfig
+	var err error
+	if runtime.CustomerWhatsApp != nil {
+		customer, err = buildChannels(runtime.CustomerWhatsApp.Channels, "customer")
+		if err != nil {
+			return nil, nil, fmt.Errorf("customer_whatsapp: %w", err)
+		}
+	}
+	if runtime.ProviderWhatsApp != nil {
+		provider, err = buildChannels(runtime.ProviderWhatsApp.Channels, "provider")
+		if err != nil {
+			return nil, nil, fmt.Errorf("provider_whatsapp: %w", err)
+		}
+	}
+	return customer, provider, nil
+}
+
+func configuredDefaultChannelID(group *runtimeChannelGroup, channels []ChannelConfig) string {
+	if group != nil {
+		if requested := strings.TrimSpace(group.DefaultChannelID); requested != "" {
+			for _, channel := range channels {
+				if channel.ChannelID == requested {
+					return requested
+				}
+			}
+			return ""
+		}
+	}
+	if len(channels) > 0 {
+		return channels[0].ChannelID
+	}
+	return ""
 }
 
 type runtimeChannel struct {
@@ -177,20 +282,27 @@ type runtimeChannel struct {
 	OnboardingTemplateLanguage string `json:"onboarding_template_language"`
 }
 
-func buildChannels(runtime runtimeConfig) ([]ChannelConfig, error) {
-	if len(runtime.Channels) == 0 {
+func buildChannels(rawChannels []runtimeChannel, expectedAudience string) ([]ChannelConfig, error) {
+	if len(rawChannels) == 0 {
 		return nil, errors.New("channels must contain at least one WhatsApp channel")
 	}
-	channels := make([]ChannelConfig, 0, len(runtime.Channels))
-	seenIDs := make(map[string]struct{}, len(runtime.Channels))
-	seenPhoneNumbers := make(map[string]struct{}, len(runtime.Channels))
-	for index, raw := range runtime.Channels {
+	channels := make([]ChannelConfig, 0, len(rawChannels))
+	seenIDs := make(map[string]struct{}, len(rawChannels))
+	seenPhoneNumbers := make(map[string]struct{}, len(rawChannels))
+	for index, raw := range rawChannels {
 		verifyToken := strings.TrimSpace(raw.VerifyToken)
 		appSecret := strings.TrimSpace(raw.AppSecret)
 		channelID := strings.TrimSpace(raw.ChannelID)
 		audience := strings.TrimSpace(raw.Audience)
 		if audience == "" {
-			audience = "customer"
+			if expectedAudience != "" {
+				audience = expectedAudience
+			} else {
+				audience = "customer"
+			}
+		}
+		if expectedAudience != "" && audience != expectedAudience {
+			return nil, fmt.Errorf("channels[%d].audience must be %s in this section", index, expectedAudience)
 		}
 		phoneNumberID := strings.TrimSpace(raw.PhoneNumberID)
 		accessToken := strings.TrimSpace(raw.GraphAccessToken)

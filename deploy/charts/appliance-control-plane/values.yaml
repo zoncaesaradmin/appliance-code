@@ -446,7 +446,14 @@ applicationServices:
     rateKey: rate-key
     deliveryKey: delivery-key
     deliveryMode: local
+    # Customer OTP transport kinds. The channel-integration runtime selects
+    # the customer WhatsApp number separately from provider OTP delivery.
     deliveryChannels:
+      - whatsapp
+    # Provider OTP transport kinds. Keep this separate even when both flows
+    # temporarily use WhatsApp; the provider number is selected from the
+    # provider_whatsapp runtime section, never from the customer section.
+    providerDeliveryChannels:
       - whatsapp
     socketParent: /var/run/zon-auth
     resources:

@@ -70,7 +70,11 @@ func main() {
 		logger.Error("default WhatsApp channel is not configured")
 		os.Exit(1)
 	}
-	handler := webhook.NewMultiHandler(c.VerifyToken, c.AppSecret, webhookChannels, logger)
+	credentials := make([]webhook.Credential, 0, len(c.WebhookCredentials))
+	for _, credential := range c.WebhookCredentials {
+		credentials = append(credentials, webhook.Credential{VerifyToken: credential.VerifyToken, AppSecret: credential.AppSecret})
+	}
+	handler := webhook.NewMultiHandlerWithCredentials(credentials, webhookChannels, logger)
 	if c.ProviderURL != "" {
 		handler.SetProviderEventSink(providerEventSink{url: strings.TrimRight(c.ProviderURL, "/") + "/internal/v1/provider-channel/events", auth: c.ProviderAuth})
 	}
@@ -97,7 +101,7 @@ func main() {
 	if len(identityResolvers) > 0 {
 		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
 		for index, resolver := range identityResolvers {
-			channelID := c.Channels[index].ChannelID
+			channelID := c.CustomerChannels[index].ChannelID
 			err := policy.Wait(ctx, func(attemptCtx context.Context) error {
 				return resolver.EnsureChannel(attemptCtx, identityclient.CustomerAudience, true, true)
 			}, func(err error, retryIn time.Duration) {
@@ -110,7 +114,7 @@ func main() {
 				cancel()
 				return
 			}
-			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", c.Channels[index].OperatorAccountID, "auto_register", true)
+			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", c.CustomerChannels[index].OperatorAccountID, "auto_register", true)
 		}
 		if c.MessagingURL == "" {
 			handler.SetReady(true)
@@ -205,9 +209,9 @@ func runOTPDelivery(ctx context.Context, c config.Config, senders map[string]*me
 		logger.Infow("OTP delivery dependencies ready", "event", "dependencies_ready", "dependency", "jetstream")
 		otpChannels := make([]otpdelivery.Channel, 0, len(c.Channels))
 		for _, configured := range c.Channels {
-			otpChannels = append(otpChannels, otpdelivery.Channel{ID: configured.ChannelID, Sender: senders[configured.ChannelID], TemplateName: configured.OTPTemplateName, TemplateLanguage: configured.OTPTemplateLanguage})
+			otpChannels = append(otpChannels, otpdelivery.Channel{ID: configured.ChannelID, Audience: configured.Audience, Sender: senders[configured.ChannelID], TemplateName: configured.OTPTemplateName, TemplateLanguage: configured.OTPTemplateLanguage})
 		}
-		err = otpdelivery.RunMulti(ctx, client, c.OTPDeliveryKey, otpChannels, c.DefaultChannelID, logger)
+		err = otpdelivery.RunMulti(ctx, client, c.OTPDeliveryKey, otpChannels, c.DefaultCustomerChannelID, c.DefaultProviderChannelID, logger)
 		client.Close()
 		handler.SetReady(false)
 		if ctx.Err() != nil {

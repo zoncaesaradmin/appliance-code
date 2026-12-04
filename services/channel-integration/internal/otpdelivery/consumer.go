@@ -26,6 +26,7 @@ type Sender interface {
 
 type Channel struct {
 	ID               string
+	Audience         string
 	Sender           Sender
 	TemplateName     string
 	TemplateLanguage string
@@ -80,10 +81,10 @@ func (d *deduper) mark(id string, now time.Time) {
 // channels are acknowledged without side effects, allowing independent
 // adapters to share the same provider-neutral event subject.
 func Run(ctx context.Context, client *messaging.Client, key []byte, templateName, templateLanguage string, sender Sender, logger Logger) error {
-	return RunMulti(ctx, client, key, []Channel{{ID: "default", Sender: sender, TemplateName: templateName, TemplateLanguage: templateLanguage}}, "default", logger)
+	return RunMulti(ctx, client, key, []Channel{{ID: "default", Sender: sender, TemplateName: templateName, TemplateLanguage: templateLanguage}}, "default", "", logger)
 }
 
-func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, defaultChannelID string, logger Logger) error {
+func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, customerDefaultChannelID, providerDefaultChannelID string, logger Logger) error {
 	if client == nil || len(key) != 32 || len(channels) == 0 || logger == nil {
 		return errors.New("invalid OTP delivery consumer configuration")
 	}
@@ -94,9 +95,13 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 		}
 		byID[channel.ID] = channel
 	}
-	defaultChannel, ok := byID[defaultChannelID]
+	defaultChannel, ok := byID[customerDefaultChannelID]
 	if !ok {
-		return errors.New("default OTP delivery channel is not configured")
+		return errors.New("default customer OTP delivery channel is not configured")
+	}
+	providerChannel, providerConfigured := byID[providerDefaultChannelID]
+	if providerDefaultChannelID != "" && !providerConfigured {
+		return errors.New("default provider OTP delivery channel is not configured")
 	}
 	delivered := newDeduper()
 	return client.Subscribe(ctx, "event.identity.otp.requested", "channel-integration-whatsapp-otp", func(ctx context.Context, message messaging.Message) error {
@@ -128,7 +133,14 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 			return errors.New("invalid OTP code")
 		}
 		channel := defaultChannel
-		if configured, exists := byID[event.GetOriginChannel()]; exists {
+		if event.GetAudience() == "provider" {
+			if !providerConfigured {
+				logger.Errorw("provider OTP event has no provider WhatsApp channel", "event", "otp_delivery_failed", "error_kind", "provider_channel_unavailable")
+				return errors.New("provider OTP delivery channel is unavailable")
+			}
+			channel = providerChannel
+		}
+		if configured, exists := byID[event.GetOriginChannel()]; exists && normalizedAudience(configured.Audience) == normalizedAudience(event.GetAudience()) {
 			channel = configured
 		}
 		response, err := channel.Sender.SendOTPTemplate(ctx, event.GetPhone(), channel.TemplateName, channel.TemplateLanguage, code)
@@ -151,6 +163,13 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 		delivered.mark(event.GetChallengeId(), time.Now())
 		return nil
 	})
+}
+
+func normalizedAudience(audience string) string {
+	if strings.EqualFold(strings.TrimSpace(audience), "provider") {
+		return "provider"
+	}
+	return "customer"
 }
 
 func contains(values []string, want string) bool {

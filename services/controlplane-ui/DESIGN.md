@@ -8,6 +8,16 @@
 - Adjectives: local, calm, human, precise
 - Aesthetic essence: neighbourhood signal, warm paper, quiet confidence
 - Mode: light | Density: balanced
+
+## Provider entry
+
+- Artifact type: provider-facing onboarding/auth flow
+- Positioning: capable, trusted, operational, and distinct from both the customer app and appliance console
+- Primary action: request and verify a provider phone OTP
+- Adjectives: capable, connected, grounded, accountable
+- Aesthetic essence: dusk operations / local service network / deliberate access
+- Signature move: a dedicated dusk workshop-and-delivery landscape with quiet negative space for the OTP panel
+- Provider login uses its own artwork, scoped CSS, copy, and OTP client. It does not accept appliance usernames or passwords.
 - Constraints: React/Vite, keep operator authentication separate from application identity; discovery map tiles are an onboarding-only online enhancement and the signed-in shell remains usable without them
 
 ## Aesthetic
@@ -106,6 +116,12 @@
 
 - 2026-12-04: Added a separate provider OTP entrypoint and provider-only
   session boundary; provider pages no longer use appliance operator credentials.
+- 2026-12-04: Added a dedicated provider login composition with a bundled
+  workshop-and-delivery landscape, operational dusk palette, separate layout
+  styles, and explicit no-admin-password guidance. The artwork is now a
+  complete 1280×720 landscape matching the customer login contract, with
+  Indian service streets and a mini goods truck; the provider OTP action has
+  no explanatory block beneath it.
 - 2026-12-04: Reworked customer outreach into a digits-only batch sender with
   comma/newline input, opt-in confirmation for the full batch, sequential
   delivery, and per-number results.

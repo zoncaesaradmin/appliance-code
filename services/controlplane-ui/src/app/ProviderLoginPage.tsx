@@ -24,19 +24,24 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
   }
 
   return (
-    <main className="application-login">
-      <div className="application-login__canvas" aria-hidden="true">
-        <img src="/zonited-login-neighborhood.jpg" alt="" />
+    <main className="provider-login">
+      <div className="provider-login__canvas" aria-hidden="true">
+        <img src="/zonited-provider-login-workshop.png" alt="" />
+        <div className="provider-login__canvas-note">
+          <span className="provider-login__canvas-kicker">Zonited provider network</span>
+          <strong>Coordinate the work behind every local service.</strong>
+        </div>
       </div>
-      <section className="application-login__panel" aria-label="Provider sign in">
-        <div className="application-login__form-wrap">
-          <header className="application-login__brand" aria-label="Zonited provider access">
-            <span className="application-login__brand-logo">
+      <section className="provider-login__panel" aria-label="Provider sign in">
+        <div className="provider-login__form-wrap">
+          <header className="provider-login__brand" aria-label="Zonited provider access">
+            <span className="provider-login__brand-logo">
               <img src="/zonited-logo-square.png" alt="Zonited" />
             </span>
           </header>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Provider workspace</p>
-          <h2>{challengeID ? "Enter your verification code." : "Sign in with your provider phone."}</h2>
+          <div className="provider-login__eyebrow">Provider workspace · secure access</div>
+          <h1>{challengeID ? "Verify your number." : "Welcome, provider."}</h1>
+          <p className="provider-login__intro">Use the phone number your appliance administrator granted to your provider account.</p>
           {!challengeID ? (
             <form onSubmit={(event) => {
               event.preventDefault();
@@ -57,10 +62,10 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
                 .catch((reason: unknown) => setRequestError(reason, "Could not send a code. Try again."))
                 .finally(() => setBusy(false));
             }}>
-              <div className="application-login__controls application-login__controls--phone" style={{ "--national-length": phoneCountry.maxDigits, "--dial-length": phoneCountry.dialCode.length } as React.CSSProperties}>
-                <div className="application-login__phone-input">
-                  <label className="application-login__country" htmlFor="provider-country">
-                    <span className="application-login__country-flag" aria-hidden="true">{phoneCountry.flag}</span>
+              <div className="provider-login__controls provider-login__controls--phone" style={{ "--national-length": phoneCountry.maxDigits, "--dial-length": phoneCountry.dialCode.length } as React.CSSProperties}>
+                <div className="provider-login__phone-input">
+                  <label className="provider-login__country" htmlFor="provider-country">
+                    <span className="provider-login__country-flag" aria-hidden="true">{phoneCountry.flag}</span>
                     <select id="provider-country" aria-label={`Country code (${phoneCountry.name})`} title={phoneCountry.name} value={phoneCountry.code} onChange={(event) => {
                       const nextCountry = PHONE_COUNTRIES.find(({ code: countryCode }) => countryCode === event.target.value) ?? DEFAULT_PHONE_COUNTRY;
                       setPhoneCountryCode(nextCountry.code);
@@ -73,7 +78,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
                   <input id="provider-phone" className="text-input" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={phoneCountry.example} value={phoneDigits} onChange={(event) => { setPhoneNumber(nationalDigits(event.target.value, phoneCountry.maxDigits)); setError(""); }} maxLength={phoneCountry.maxDigits} aria-label="Provider mobile number" required />
                 </div>
                 {error ? <p className="form-error" role="alert">{error}</p> : null}
-                <button className="application-login__submit" type="submit" disabled={busy}><span>{busy ? "Sending code…" : "Send verification code"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
+                <button className="provider-login__submit" type="submit" disabled={busy}><span>{busy ? "Sending code…" : "Send verification code"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
               </div>
             </form>
           ) : (
@@ -90,17 +95,16 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
                 .catch((reason: unknown) => setRequestError(reason, "Could not verify the code. Try again."))
                 .finally(() => setBusy(false));
             }}>
-              <div className="application-login__controls application-login__controls--code" style={{ "--national-length": VERIFICATION_CODE_LENGTH } as React.CSSProperties}>
+              <div className="provider-login__controls provider-login__controls--code" style={{ "--national-length": VERIFICATION_CODE_LENGTH } as React.CSSProperties}>
                 <input id="provider-code" className="text-input" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={VERIFICATION_CODE_LENGTH} value={codeDigits} aria-label="Six-digit code" onChange={(event) => { setCode(nationalDigits(event.target.value, VERIFICATION_CODE_LENGTH)); setError(""); }} required />
                 {error ? <p className="form-error" role="alert">{error}</p> : null}
-                <button className="application-login__submit" type="submit" disabled={busy}><span>{busy ? "Verifying…" : "Continue to provider workspace"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
-                <button className="application-login__secondary" type="button" onClick={() => { setChallengeID(""); setCode(""); setError(""); }}>Use a different number</button>
+                <button className="provider-login__submit" type="submit" disabled={busy}><span>{busy ? "Verifying…" : "Continue to provider workspace"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
+                <button className="provider-login__secondary" type="button" onClick={() => { setChallengeID(""); setCode(""); setError(""); }}>Use a different number</button>
               </div>
             </form>
           )}
-          <p className="mt-5 text-sm leading-6 text-slate-500">Provider access is separate from appliance admin and operator accounts. Your phone number must already be granted access to a provider.</p>
         </div>
-        <footer className="application-login__footer">
+        <footer className="provider-login__footer">
           <span>Zonited provider access</span>
           <span>© {new Date().getFullYear()} Zonited. All rights reserved.</span>
         </footer>
