@@ -15,8 +15,8 @@ type ReadinessChecker interface {
 	Ready(ctx context.Context) error
 }
 
-// StartupState tracks whether the process has finished migrations and
-// initialization, so the startup probe can distinguish "still starting"
+// StartupState tracks whether the process has finished initialization, so the
+// startup probe can distinguish "still starting"
 // from "started but temporarily not ready."
 type StartupState struct {
 	done atomic.Bool

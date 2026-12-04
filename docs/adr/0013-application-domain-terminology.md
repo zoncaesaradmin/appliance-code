@@ -107,8 +107,8 @@ behind the same provider boundary.
   hardware manufacturers, or signed metadata publishers.
 - Pre-release Ordering contracts use `provider` and `offering` terminology
   directly; no `merchant` compatibility names are retained. Future breaking
-  schema/API migrations must remain explicit and preserve the Geo microzone
-  identity.
+  schema/API changes are released as a new clean-install contract and must
+  preserve the Geo microzone identity.
 - GeoData's zone record owns `operator_account_id` and `zone_type` alongside the physical
   boundary and derived center. These are not capability or provider data.
   Identity's `identity_zones` row is an onboarding-policy reference and must

@@ -20,8 +20,8 @@ func openDNSTest(t *testing.T) (*dnsrecords.Service, *dnsrecords.MemoryZoneSynce
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(context.Background()); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(context.Background()); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	store := sqlstore.NewDNSRecordStore(db)
 	syncer := &dnsrecords.MemoryZoneSyncer{}

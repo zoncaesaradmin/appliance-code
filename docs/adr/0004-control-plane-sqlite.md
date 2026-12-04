@@ -15,11 +15,15 @@ The first cut needs dependency-free local development and a small control-plane 
 - Store the database on a dedicated ReadWriteOnce PVC backed by the appliance's local `ext4` data filesystem. NFS and other network filesystems are unsupported.
 - Configure `foreign_keys=ON`, WAL journal mode, `synchronous=FULL`, a 5-second busy timeout, and a bounded connection pool with one writer. All values are asserted by startup tests rather than assumed from defaults.
 - Keep the database directory mode `0700` and database/backup files `0600`.
-- Use embedded, forward-only, versioned SQL migrations applied before readiness. Startup refuses unknown, dirty, partially applied, or newer schemas.
+- Apply one embedded current SQL schema before readiness. The first appliance is
+  installed on a clean database; schema version tracking, migration history,
+  and in-place schema upgrades are intentionally out of scope.
 - Use the SQLite online backup API through the selected driver to create a transactionally consistent snapshot, followed by `integrity_check` on the backup before publication.
 - Treat disk-full, I/O, corruption, and lock timeout as explicit domain/health failures. Never recreate or truncate the database automatically.
 
-Local development and the first appliance release use this same adapter. Postgres is a later adapter plus a separately designed SQLite-to-Postgres data migration; interface compatibility alone is insufficient.
+Local development and the first appliance release use this same adapter. A
+different database backend is a separately packaged clean-install target; this
+release does not convert an existing SQLite database in place.
 
 ## Consequences
 
@@ -27,7 +31,7 @@ The control plane cannot scale horizontally in this phase. WAL, backup, restore,
 
 ## Verification
 
-- Repository contract suite and migration up/dirty/newer-schema tests
+- Repository contract suite and clean-schema initialization tests
 - Concurrent read/write and lock-timeout tests
 - Disk-full, interrupted write, and corruption-detection tests
 - Online backup and clean-instance restore tests

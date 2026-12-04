@@ -47,13 +47,6 @@ func main() {
 		if err := db.PingContext(ctx); err != nil {
 			return err
 		}
-		var version int64
-		if err := db.QueryRowContext(ctx, `SELECT version FROM public.provider_schema_migrations WHERE version=1`).Scan(&version); err != nil {
-			return err
-		}
-		if version != 1 {
-			return errors.New("provider migration is not ready")
-		}
 		return nil
 	}
 	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, InternalAuth: os.Getenv("PROVIDER_SVC_INTERNAL_AUTH")})

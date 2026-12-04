@@ -25,7 +25,7 @@ func TestReleaseServiceDoesNotReuseDevelopmentSourceRecord(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	ctx := context.Background()
-	if err := db.Migrate(ctx); err != nil {
+	if err := db.EnsureSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
 	store := sqlstore.NewMetadataBundleStore(db)

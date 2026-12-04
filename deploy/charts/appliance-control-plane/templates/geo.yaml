@@ -1,14 +1,10 @@
 {{- if eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true" }}
 {{- $ns := .Values.geo.namespace -}}
-{{- $legacyNamespace := lookup "v1" "Namespace" "" "geo" -}}
-{{- if and $legacyNamespace (ne $ns "geo") }}
-{{- fail "Geo namespace migration required: existing namespace geo must be migrated explicitly before using a different namespace" }}
-{{- end }}
 {{- $existingAuth := lookup "v1" "Secret" (include "appliance-control-plane.namespace" .) .Values.geo.internalAuthSecretName -}}
 {{- $authToken := "" -}}
 {{- if $existingAuth }}{{ $authToken = index $existingAuth.data "token" }}{{ else }}{{ $authToken = randAlphaNum 64 | b64enc }}{{ end }}
 {{- $dbSecret := .Values.geo.database.credentialsSecretName -}}
-{{- $dbImage := required "database.postgres.local.image.digest is required for Geo migrations" .Values.database.postgres.local.image.digest | printf "%s@%s" .Values.database.postgres.local.image.repository -}}
+{{- $dbImage := required "database.postgres.local.image.digest is required for Geo schema initialization" .Values.database.postgres.local.image.digest | printf "%s@%s" .Values.database.postgres.local.image.repository -}}
 {{- $snapshotEndpoint := "" -}}
 {{- $snapshotBucket := "" -}}
 {{- $snapshotCredentials := "" -}}
@@ -43,11 +39,11 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: geo-migrations
+  name: geo-schema
   namespace: {{ $ns }}
 data:
-  migrations.sql: |
-{{ .Files.Get "files/geo-migrations.sql" | indent 4 }}
+  schema.sql: |
+{{ .Files.Get "files/geo-schema.sql" | indent 4 }}
 ---
 apiVersion: v1
 kind: Service
@@ -74,16 +70,16 @@ spec:
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext: {{- toYaml .Values.geo.api.podSecurityContext | nindent 8 }}
       initContainers:
-        - name: migrate
+        - name: schema
           image: {{ $dbImage }}
           imagePullPolicy: {{ .Values.database.postgres.local.image.pullPolicy }}
           command: ["sh", "-ec"]
-          args: ["until [ \"$(psql \"$GEO_DATABASE_URL\" -tAc \"SELECT count(*) FROM pg_extension WHERE extname IN ('postgis','pgcrypto')\" | tr -d '[:space:]' || true)\" = 2 ]; do sleep 2; done; psql \"$GEO_DATABASE_URL\" -v ON_ERROR_STOP=1 -f /migrations/migrations.sql"]
+          args: ["until [ \"$(psql \"$GEO_DATABASE_URL\" -tAc \"SELECT count(*) FROM pg_extension WHERE extname IN ('postgis','pgcrypto')\" | tr -d '[:space:]' || true)\" = 2 ]; do sleep 2; done; psql \"$GEO_DATABASE_URL\" -v ON_ERROR_STOP=1 -f /schema/schema.sql"]
           env:
             - name: GEO_DATABASE_URL
               valueFrom: {secretKeyRef: {name: {{ $dbSecret }}, key: dsn}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
-          volumeMounts: [{name: migrations, mountPath: /migrations, readOnly: true}, {name: tmp, mountPath: /tmp}]
+          volumeMounts: [{name: schema, mountPath: /schema, readOnly: true}, {name: tmp, mountPath: /tmp}]
       containers:
         - name: geo-data-api
           image: {{ include "appliance-control-plane.image" . }}
@@ -129,7 +125,7 @@ spec:
         {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
         - {name: application-identity-key, secret: {secretName: {{ .Values.geo.applicationIdentitySyncSecretName }}, items: [{key: internal-key, path: internal-key}], defaultMode: 0440}}
         {{- end }}
-        - {name: migrations, configMap: {name: geo-migrations, defaultMode: 0440}}
+        - {name: schema, configMap: {name: geo-schema, defaultMode: 0440}}
         - {name: tmp, emptyDir: {}}
         - {name: logs, hostPath: {path: /data/zon/logs/geo-data-api, type: Directory}}
         {{- if .Values.geo.snapshot.enabled }}

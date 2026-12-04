@@ -20,9 +20,9 @@ Implemented. Day-one install only. Existing databases can be wiped. There is no 
 | `controlplane` | `controlplane` (image superuser) | control plane, `identity_*`, `offering_*` |
 | `geodata` | `geo` (not a superuser) | `public.zones`, schema `api`, PostGIS |
 
-`geo` must not be a superuser. A superuser ignores database permissions and could read `controlplane`. The server bootstrap, running as `controlplane`, creates the `geo` role, creates `geodata` owned by `geo`, and runs `CREATE EXTENSION postgis` and `CREATE EXTENSION pgcrypto` in `geodata`. The Geo migration then runs as `geo`. Move those two `CREATE EXTENSION` statements out of `files/geo-migrations.sql`, because PostGIS is not a trusted extension and `geo` cannot install it.
+`geo` must not be a superuser. A superuser ignores database permissions and could read `controlplane`. The server bootstrap, running as `controlplane`, creates the `geo` role, creates `geodata` owned by `geo`, and runs `CREATE EXTENSION postgis` and `CREATE EXTENSION pgcrypto` in `geodata`. The Geo schema initialization then runs as `geo`. Move those two `CREATE EXTENSION` statements out of `files/geo-schema.sql`, because PostGIS is not a trusted extension and `geo` cannot install it.
 
-`geo-data-api` and its migrate init container keep a DSN secret, now aimed at `platform-postgres.ace-infra.svc.cluster.local:5432/geodata`. Generate that password next to the control-plane password and copy the secret into `ace-app-geo`, the same way `controlplane-database-connection` is copied into the app namespaces.
+`geo-data-api` and its schema-init container keep a DSN secret, now aimed at `platform-postgres.ace-infra.svc.cluster.local:5432/geodata`. Generate that password next to the control-plane password and copy the secret into `ace-app-geo`, the same way `controlplane-database-connection` is copied into the app namespaces.
 
 Profiles that do not include the Geo capabilities still run this server, with only the `controlplane` database. They do not get a `geodata` database or a `geo` role.
 
@@ -49,8 +49,8 @@ Also fixed by this plan, not separate decisions:
 - `metadata-bundle/base/packages/catalog.yaml`: foundation notes that its database image is PostGIS. `geo-stack` keeps the four Geo capabilities and no longer owns the database server.
 - `deploy/charts/appliance-control-plane/values.yaml`: `database.postgres.local.image.repository` becomes `registry.local/postgis`. Volume 24Gi. Memory 256Mi / 1Gi. Remove `geo.postgres` server settings. Keep Geo database name `geodata`, user `geo`, and the credentials secret name.
 - `templates/postgres.yaml`: image, uid/gid 999, startup reconcile that creates `geodata` and extensions only when Geo is enabled, and a NetworkPolicy ingress from `geo-data-api` in `ace-app-geo`.
-- `templates/geo.yaml`: delete the `geo-postgres` Service, StatefulSet, PV, and PVC. Point the DSN and the migrate init container at `platform-postgres`. The init container still needs a client image with `psql`; use the same PostGIS image.
-- `files/geo-migrations.sql` and the embedded copy under `services/controlplane/internal/geodata/`: drop the two `CREATE EXTENSION` statements after the server bootstrap owns them. Keep the two files byte-identical.
+- `templates/geo.yaml`: delete the `geo-postgres` Service, StatefulSet, PV, and PVC. Point the DSN and the schema-init container at `platform-postgres`. The init container still needs a client image with `psql`; use the same PostGIS image.
+- `files/geo-schema.sql` and the embedded copy under `services/controlplane/internal/geodata/`: drop the two `CREATE EXTENSION` statements after the server bootstrap owns them. Keep the two files byte-identical.
 - `services/controlplane-ui/src/lib/workspace.ts`: delete the `geo-zone` landing policy if the profile is removed. `application-core` already lands on `/app/login`. `/geo` and `/geo/login` stay direct routes.
 - Chart tests, workspace tests, and `docs/appliance-profiles-v1.md`, `docs/geo-zone-appliance-plan.md`, `docs/ui-workspace-routing-plan.md`.
 

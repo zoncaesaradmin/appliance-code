@@ -197,7 +197,7 @@ func run() error {
 	errs := make(chan error, 1)
 	go func() { errs <- server.ListenAndServe() }()
 	log.Printf("geo data API started on %s; waiting for database readiness", addr)
-	if err := waitForSchema(ctx, db); err != nil {
+	if err := waitForSchemaInitialization(ctx, db); err != nil {
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = server.Shutdown(shutdown)
@@ -220,7 +220,7 @@ func run() error {
 	}
 }
 
-func waitForSchema(ctx context.Context, db *sql.DB) error {
+func waitForSchemaInitialization(ctx context.Context, db *sql.DB) error {
 	return (servicehealth.RetryPolicy{
 		InitialDelay:   time.Second,
 		MaxDelay:       30 * time.Second,
@@ -228,7 +228,7 @@ func waitForSchema(ctx context.Context, db *sql.DB) error {
 	}).Wait(ctx, func(ctx context.Context) error {
 		schemaCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		return geodata.ApplySchema(schemaCtx, db)
+		return geodata.EnsureSchema(schemaCtx, db)
 	}, func(err error, retryIn time.Duration) {
 		log.Printf("geo database unavailable; retrying in %s: %v", retryIn, err)
 	})

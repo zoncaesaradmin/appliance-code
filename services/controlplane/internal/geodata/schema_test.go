@@ -12,30 +12,26 @@ func TestSplitSQLKeepsFunctionBodiesIntact(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saveZone string
-	var recorded bool
 	for _, statement := range statements {
 		if strings.Contains(statement, "CREATE OR REPLACE FUNCTION api.save_zone") {
 			saveZone = statement
-		}
-		if strings.Contains(statement, "'006_zone_scope.sql'") {
-			recorded = true
 		}
 	}
 	if !strings.Contains(saveZone, "RETURN result;") {
 		t.Fatal("save_zone function was split on an interior semicolon")
 	}
-	if !recorded {
-		t.Fatal("schema script does not record 006_zone_scope.sql")
+	if strings.Contains(schemaSQL, "zone_schema_migrations") {
+		t.Fatal("schema script must not contain schema migration history")
 	}
 }
 
 func TestEmbeddedSchemaMatchesChart(t *testing.T) {
-	chart, err := os.ReadFile("../../../../deploy/charts/appliance-control-plane/files/geo-migrations.sql")
+	chart, err := os.ReadFile("../../../../deploy/charts/appliance-control-plane/files/geo-schema.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(chart) != schemaSQL {
-		t.Fatal("embedded geo schema drifted from the chart migration")
+		t.Fatal("embedded geo schema drifted from the chart schema")
 	}
 }
 

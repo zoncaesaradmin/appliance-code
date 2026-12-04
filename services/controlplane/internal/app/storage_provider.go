@@ -39,7 +39,7 @@ type StorageSet struct {
 	ConfigurationStore storage.ConfigurationRevisionStore
 }
 
-// StorageProvider opens and migrates one complete persistence backend. The
+// StorageProvider opens and initializes one complete persistence backend. The
 // returned set is intentionally all-or-nothing: mixing stores from different
 // databases would invalidate storage.DB transaction guarantees.
 type StorageProvider interface {
@@ -68,9 +68,9 @@ func (localSQLStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 	if err != nil {
 		return StorageSet{}, fmt.Errorf("opening SQLite storage: %w", err)
 	}
-	if err := db.Migrate(ctx); err != nil {
+	if err := db.EnsureSchema(ctx); err != nil {
 		_ = db.Close()
-		return StorageSet{}, fmt.Errorf("migrating SQLite storage: %w", err)
+		return StorageSet{}, fmt.Errorf("initializing SQLite schema: %w", err)
 	}
 	return StorageSet{
 		DB:                 db,
@@ -99,9 +99,9 @@ func (postgresStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 	if err != nil {
 		return StorageSet{}, fmt.Errorf("opening PostgreSQL storage: %w", err)
 	}
-	if err := waitForPostgres(ctx, "controlplane", db.Migrate); err != nil {
+	if err := waitForPostgres(ctx, "controlplane", db.EnsureSchema); err != nil {
 		_ = db.Close()
-		return StorageSet{}, fmt.Errorf("migrating PostgreSQL storage: %w", err)
+		return StorageSet{}, fmt.Errorf("initializing PostgreSQL schema: %w", err)
 	}
 	return StorageSet{
 		DB:                 db,

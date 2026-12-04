@@ -10,9 +10,8 @@ import (
 	"appliance-code/sdk/golang/geosnapshot"
 )
 
-// PostgresStore uses the Zone Studio API view and save function. ApplySchema
-// brings an existing database up to this binary's schema. The chart init
-// container applies the same script on a full install.
+// PostgresStore uses the Zone Studio API view and save function. The chart and
+// Geo process initialize the same latest schema on a clean database.
 type PostgresStore struct{ DB *sql.DB }
 
 var _ PagedStore = PostgresStore{}
@@ -21,11 +20,7 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 	if s.DB == nil {
 		return errors.New("geo database is required")
 	}
-	var version string
-	if err := s.DB.QueryRowContext(ctx, `SELECT version FROM public.zone_schema_migrations WHERE version = '006_zone_scope.sql'`).Scan(&version); err != nil {
-		return fmt.Errorf("geo schema readiness: %w", err)
-	}
-	return nil
+	return s.DB.PingContext(ctx)
 }
 
 func (s PostgresStore) List(ctx context.Context, operatorAccountID string) (json.RawMessage, error) {

@@ -54,14 +54,6 @@ func main() {
 		if err := db.PingContext(ctx); err != nil {
 			return err
 		}
-		var version int64
-		var dirty bool
-		if err := db.QueryRowContext(ctx, `SELECT version, false FROM public.offering_schema_migrations WHERE version = 1`).Scan(&version, &dirty); err != nil {
-			return err
-		}
-		if dirty || version != 1 {
-			return errors.New("offering migration is not ready")
-		}
 		return nil
 	}
 	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, ChannelID: getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")})

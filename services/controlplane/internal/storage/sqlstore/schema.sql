@@ -1,11 +1,8 @@
 -- Baseline pre-release SQLite schema for the appliance control plane.
 --
--- This repo is still before its first real release, so we keep the schema as
--- one explicit SQL source of truth instead of preserving an incremental
--- migration history. When a real compatibility boundary exists, new schema
--- changes can resume as additive migrations from this baseline.
+-- This is the complete current control-plane schema for a clean installation.
 
-CREATE TABLE operations (
+CREATE TABLE IF NOT EXISTS operations (
     id            TEXT PRIMARY KEY,
     kind          TEXT NOT NULL,
     owner_id      TEXT,
@@ -16,9 +13,9 @@ CREATE TABLE operations (
     updated_at    TEXT NOT NULL
 );
 
-CREATE INDEX idx_operations_owner ON operations (owner_id);
+CREATE INDEX IF NOT EXISTS idx_operations_owner ON operations (owner_id);
 
-CREATE TABLE idempotency_records (
+CREATE TABLE IF NOT EXISTS idempotency_records (
     scope            TEXT NOT NULL,
     key              TEXT NOT NULL,
     request_hash     TEXT NOT NULL,
@@ -29,16 +26,16 @@ CREATE TABLE idempotency_records (
     PRIMARY KEY (scope, key)
 );
 
-CREATE INDEX idx_idempotency_expires ON idempotency_records (expires_at);
+CREATE INDEX IF NOT EXISTS idx_idempotency_expires ON idempotency_records (expires_at);
 
-CREATE TABLE maintenance_checkpoints (
+CREATE TABLE IF NOT EXISTS maintenance_checkpoints (
     task_name    TEXT PRIMARY KEY,
     last_run_at  TEXT,
     cursor       TEXT,
     updated_at   TEXT NOT NULL
 );
 
-CREATE TABLE operator_accounts (
+CREATE TABLE IF NOT EXISTS operator_accounts (
     id                 TEXT PRIMARY KEY,
     username           TEXT NOT NULL UNIQUE,
     display_name       TEXT NOT NULL,
@@ -48,7 +45,7 @@ CREATE TABLE operator_accounts (
     updated_at         TEXT NOT NULL
 );
 
-CREATE TABLE password_credentials (
+CREATE TABLE IF NOT EXISTS password_credentials (
     operator_user_id    TEXT PRIMARY KEY REFERENCES operator_accounts (id),
     algorithm  TEXT NOT NULL,
     params     TEXT NOT NULL,
@@ -57,7 +54,7 @@ CREATE TABLE password_credentials (
     updated_at TEXT NOT NULL
 );
 
-CREATE TABLE password_reset_credentials (
+CREATE TABLE IF NOT EXISTS password_reset_credentials (
     id          TEXT PRIMARY KEY,
     operator_user_id     TEXT NOT NULL REFERENCES operator_accounts (id),
     lookup_id   TEXT NOT NULL UNIQUE,
@@ -67,14 +64,14 @@ CREATE TABLE password_reset_credentials (
     used_at     TEXT
 );
 
-CREATE INDEX idx_password_reset_operator ON password_reset_credentials (operator_user_id);
+CREATE INDEX IF NOT EXISTS idx_password_reset_operator ON password_reset_credentials (operator_user_id);
 
-CREATE TABLE permissions (
+CREATE TABLE IF NOT EXISTS permissions (
     name        TEXT PRIMARY KEY,
     description TEXT NOT NULL
 );
 
-CREATE TABLE roles (
+CREATE TABLE IF NOT EXISTS roles (
     id         TEXT PRIMARY KEY,
     name       TEXT NOT NULL UNIQUE,
     built_in   INTEGER NOT NULL DEFAULT 0,
@@ -82,20 +79,20 @@ CREATE TABLE roles (
     updated_at TEXT NOT NULL
 );
 
-CREATE TABLE role_permissions (
+CREATE TABLE IF NOT EXISTS role_permissions (
     role_id         TEXT NOT NULL REFERENCES roles (id),
     permission_name TEXT NOT NULL REFERENCES permissions (name),
     PRIMARY KEY (role_id, permission_name)
 );
 
-CREATE TABLE operator_roles (
+CREATE TABLE IF NOT EXISTS operator_roles (
     operator_user_id    TEXT NOT NULL REFERENCES operator_accounts (id),
     role_id    TEXT NOT NULL REFERENCES roles (id),
     created_at TEXT NOT NULL,
     PRIMARY KEY (operator_user_id, role_id)
 );
 
-CREATE TABLE api_tokens (
+CREATE TABLE IF NOT EXISTS api_tokens (
     id            TEXT PRIMARY KEY,
     operator_user_id       TEXT NOT NULL REFERENCES operator_accounts (id),
     name          TEXT NOT NULL,
@@ -108,9 +105,9 @@ CREATE TABLE api_tokens (
     revoked_at    TEXT
 );
 
-CREATE INDEX idx_api_tokens_operator ON api_tokens (operator_user_id);
+CREATE INDEX IF NOT EXISTS idx_api_tokens_operator ON api_tokens (operator_user_id);
 
-CREATE TABLE session_families (
+CREATE TABLE IF NOT EXISTS session_families (
     id                   TEXT PRIMARY KEY,
     operator_user_id              TEXT NOT NULL REFERENCES operator_accounts (id),
     auth_domain          TEXT NOT NULL DEFAULT 'local',
@@ -122,9 +119,9 @@ CREATE TABLE session_families (
     revoked_reason       TEXT
 );
 
-CREATE INDEX idx_session_families_operator ON session_families (operator_user_id);
+CREATE INDEX IF NOT EXISTS idx_session_families_operator ON session_families (operator_user_id);
 
-CREATE TABLE focus_content (
+CREATE TABLE IF NOT EXISTS focus_content (
     id            INTEGER PRIMARY KEY CHECK (id = 1),
     resource_type TEXT NOT NULL,
     resource_path TEXT NOT NULL,
@@ -134,7 +131,7 @@ CREATE TABLE focus_content (
     published_by  TEXT NOT NULL REFERENCES operator_accounts (id)
 );
 
-CREATE TABLE refresh_credentials (
+CREATE TABLE IF NOT EXISTS refresh_credentials (
     family_id        TEXT PRIMARY KEY REFERENCES session_families (id),
     current_digest   BLOB NOT NULL,
     previous_digest  BLOB,
@@ -143,7 +140,7 @@ CREATE TABLE refresh_credentials (
     rotated_at       TEXT NOT NULL
 );
 
-CREATE TABLE auth_throttle_state (
+CREATE TABLE IF NOT EXISTS auth_throttle_state (
     username         TEXT PRIMARY KEY,
     failure_count    INTEGER NOT NULL DEFAULT 0,
     first_failure_at TEXT,
@@ -151,7 +148,7 @@ CREATE TABLE auth_throttle_state (
     locked_until     TEXT
 );
 
-CREATE TABLE audit_events (
+CREATE TABLE IF NOT EXISTS audit_events (
     id             TEXT PRIMARY KEY,
     sequence       INTEGER NOT NULL,
     occurred_at    TEXT NOT NULL,
@@ -172,18 +169,18 @@ CREATE TABLE audit_events (
     hash           BLOB NOT NULL
 );
 
-CREATE UNIQUE INDEX idx_audit_events_sequence ON audit_events (sequence);
-CREATE INDEX idx_audit_events_occurred ON audit_events (occurred_at);
-CREATE INDEX idx_audit_events_actor ON audit_events (actor_operator_user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_events_sequence ON audit_events (sequence);
+CREATE INDEX IF NOT EXISTS idx_audit_events_occurred ON audit_events (occurred_at);
+CREATE INDEX IF NOT EXISTS idx_audit_events_actor ON audit_events (actor_operator_user_id);
 
-CREATE TABLE audit_checkpoints (
+CREATE TABLE IF NOT EXISTS audit_checkpoints (
     id             TEXT PRIMARY KEY,
     created_at     TEXT NOT NULL,
     last_sequence  INTEGER NOT NULL,
     chain_hash     BLOB NOT NULL
 );
 
-CREATE TABLE registry_grants (
+CREATE TABLE IF NOT EXISTS registry_grants (
     id           TEXT PRIMARY KEY,
     subject_type TEXT NOT NULL,
     subject_id   TEXT NOT NULL,
@@ -192,9 +189,9 @@ CREATE TABLE registry_grants (
     created_at   TEXT NOT NULL
 );
 
-CREATE INDEX idx_registry_grants_subject ON registry_grants (subject_type, subject_id);
+CREATE INDEX IF NOT EXISTS idx_registry_grants_subject ON registry_grants (subject_type, subject_id);
 
-CREATE TABLE builds (
+CREATE TABLE IF NOT EXISTS builds (
     id                   TEXT PRIMARY KEY,
     owner_id             TEXT NOT NULL,
     status               TEXT NOT NULL,
@@ -217,10 +214,10 @@ CREATE TABLE builds (
     registry_secret_name TEXT
 );
 
-CREATE INDEX idx_builds_owner ON builds (owner_id);
-CREATE INDEX idx_builds_status ON builds (status);
+CREATE INDEX IF NOT EXISTS idx_builds_owner ON builds (owner_id);
+CREATE INDEX IF NOT EXISTS idx_builds_status ON builds (status);
 
-CREATE TABLE workspaces (
+CREATE TABLE IF NOT EXISTS workspaces (
     id                    TEXT PRIMARY KEY,
     owner_id              TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
     name                  TEXT NOT NULL,
@@ -237,15 +234,15 @@ CREATE TABLE workspaces (
     UNIQUE(owner_id, name)
 );
 
-CREATE INDEX idx_workspaces_owner ON workspaces(owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id, created_at DESC);
 
-CREATE TABLE current_workspaces (
+CREATE TABLE IF NOT EXISTS current_workspaces (
     operator_user_id      TEXT PRIMARY KEY REFERENCES operator_accounts(id) ON DELETE CASCADE,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     updated_at   TEXT NOT NULL
 );
 
-CREATE TABLE jobs (
+CREATE TABLE IF NOT EXISTS jobs (
     id            TEXT PRIMARY KEY,
     owner_id      TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
     workspace_id  TEXT REFERENCES workspaces(id) ON DELETE SET NULL,
@@ -262,10 +259,10 @@ CREATE TABLE jobs (
     completed_at  TEXT
 );
 
-CREATE INDEX idx_jobs_owner ON jobs(owner_id, created_at DESC);
-CREATE INDEX idx_jobs_build ON jobs(build_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_owner ON jobs(owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_jobs_build ON jobs(build_id);
 
-CREATE TABLE job_steps (
+CREATE TABLE IF NOT EXISTS job_steps (
     id           TEXT PRIMARY KEY,
     job_id       TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
     name         TEXT NOT NULL,
@@ -276,9 +273,9 @@ CREATE TABLE job_steps (
     completed_at TEXT
 );
 
-CREATE INDEX idx_job_steps_job ON job_steps(job_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_job_steps_job ON job_steps(job_id, created_at ASC);
 
-CREATE TABLE dns_records (
+CREATE TABLE IF NOT EXISTS dns_records (
     name              TEXT PRIMARY KEY,
     ipv4              TEXT NOT NULL,
     ttl               INTEGER NOT NULL,
@@ -289,9 +286,9 @@ CREATE TABLE dns_records (
     lease_expires_at  TEXT
 );
 
-CREATE INDEX idx_dns_records_lease ON dns_records (lease_expires_at);
+CREATE INDEX IF NOT EXISTS idx_dns_records_lease ON dns_records (lease_expires_at);
 
-CREATE TABLE licensing_state (
+CREATE TABLE IF NOT EXISTS licensing_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     state TEXT NOT NULL,
     license_document TEXT,
@@ -302,9 +299,10 @@ CREATE TABLE licensing_state (
 );
 
 INSERT INTO licensing_state (id, state, updated_at)
-VALUES (1, 'unresolved', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+VALUES (1, 'unresolved', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+ON CONFLICT (id) DO NOTHING;
 
-CREATE TABLE appliance_custom_profiles (
+CREATE TABLE IF NOT EXISTS appliance_custom_profiles (
     id TEXT PRIMARY KEY,
     display_name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -314,7 +312,7 @@ CREATE TABLE appliance_custom_profiles (
     created_by_operator_user_id TEXT
 );
 
-CREATE TABLE appliance_profile_activation (
+CREATE TABLE IF NOT EXISTS appliance_profile_activation (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     desired_profile_id TEXT,
     status TEXT NOT NULL,
@@ -324,15 +322,16 @@ CREATE TABLE appliance_profile_activation (
 );
 
 INSERT INTO appliance_profile_activation (id, desired_profile_id, status, message, updated_at)
-VALUES (1, NULL, 'active', '', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+VALUES (1, NULL, 'active', '', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+ON CONFLICT (id) DO NOTHING;
 
-CREATE TABLE notification_acknowledgements (
+CREATE TABLE IF NOT EXISTS notification_acknowledgements (
     notification_id TEXT PRIMARY KEY,
     operator_user_id TEXT NOT NULL,
     acknowledged_at TEXT NOT NULL
 );
 
-CREATE TABLE metadata_bundle_state (
+CREATE TABLE IF NOT EXISTS metadata_bundle_state (
     slot TEXT PRIMARY KEY CHECK (slot IN ('active', 'previous')),
     metadata_version TEXT NOT NULL,
     software_version TEXT NOT NULL,
@@ -344,7 +343,7 @@ CREATE TABLE metadata_bundle_state (
     installed_by TEXT NOT NULL DEFAULT ''
 );
 
-CREATE TABLE builder_catalog (
+CREATE TABLE IF NOT EXISTS builder_catalog (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     document_text TEXT NOT NULL DEFAULT '',
     content_type TEXT NOT NULL DEFAULT 'application/json',
@@ -352,9 +351,10 @@ CREATE TABLE builder_catalog (
 );
 
 INSERT INTO builder_catalog (id, document_text, content_type, updated_at)
-VALUES (1, '', 'application/json', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+VALUES (1, '', 'application/json', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+ON CONFLICT (id) DO NOTHING;
 
-CREATE TABLE application_definitions (
+CREATE TABLE IF NOT EXISTS application_definitions (
     name TEXT NOT NULL,
     version TEXT NOT NULL,
     document BLOB NOT NULL,
@@ -363,7 +363,7 @@ CREATE TABLE application_definitions (
     PRIMARY KEY (name, version)
 );
 
-CREATE TABLE application_instances (
+CREATE TABLE IF NOT EXISTS application_instances (
     name TEXT PRIMARY KEY,
     definition_name TEXT NOT NULL,
     definition_version TEXT NOT NULL,
@@ -373,3 +373,42 @@ CREATE TABLE application_instances (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS webui_launch_grants (
+    id         TEXT PRIMARY KEY,
+    lookup_id  TEXT NOT NULL UNIQUE,
+    digest     BLOB NOT NULL,
+    operator_user_id TEXT NOT NULL REFERENCES operator_accounts (id),
+    family_id  TEXT NOT NULL REFERENCES session_families (id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_webui_launch_grants_family ON webui_launch_grants (family_id);
+
+CREATE TABLE IF NOT EXISTS webui_bridge_sessions (
+    id         TEXT PRIMARY KEY,
+    lookup_id  TEXT NOT NULL UNIQUE,
+    digest     BLOB NOT NULL,
+    operator_user_id TEXT NOT NULL REFERENCES operator_accounts (id),
+    family_id  TEXT NOT NULL REFERENCES session_families (id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_webui_bridge_sessions_family ON webui_bridge_sessions (family_id);
+
+CREATE TABLE IF NOT EXISTS configuration_revisions (
+    id             TEXT PRIMARY KEY,
+    schema_version TEXT NOT NULL,
+    payload        BLOB NOT NULL,
+    payload_digest TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    created_by     TEXT,
+    status         TEXT NOT NULL,
+    apply_message  TEXT NOT NULL DEFAULT '',
+    applied_at     TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_configuration_revisions_created
+    ON configuration_revisions (created_at DESC, id DESC);

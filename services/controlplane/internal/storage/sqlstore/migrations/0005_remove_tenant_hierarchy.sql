@@ -1,2 +1,0 @@
--- Retained as a numbered no-op for the pre-release migration sequence. The
--- clean-install baseline has no tenant hierarchy to remove.

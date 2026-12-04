@@ -18,14 +18,12 @@ var ErrNotFound = errors.New("storage: not found")
 // optimistic-concurrency constraint.
 var ErrConflict = errors.New("storage: conflict")
 
-// DB is the narrow contract every storage backend must satisfy: run
-// migrations, execute work in a transaction, produce a consistent backup, and
+// DB is the narrow contract every storage backend must satisfy: initialize the
+// current schema, execute work in a transaction, produce a consistent backup, and
 // report whether it is currently able to serve reads/writes.
 type DB interface {
-	// Migrate applies any pending schema migrations. It must refuse to start
-	// against an unknown or partially applied schema version rather than
-	// guessing a fallback.
-	Migrate(ctx context.Context) error
+	// EnsureSchema initializes the complete current schema on a clean database.
+	EnsureSchema(ctx context.Context) error
 
 	// WithTx runs fn inside a single database transaction, committing on nil
 	// error and rolling back otherwise.

@@ -23,13 +23,13 @@ func openTestDB(t *testing.T) *sqlstore.DB {
 			t.Errorf("Close: %v", err)
 		}
 	})
-	if err := db.Migrate(context.Background()); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(context.Background()); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	return db
 }
 
-func TestMigrateAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
+func TestEnsureSchemaAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "appliance.db")
 
@@ -37,8 +37,8 @@ func TestMigrateAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("first Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("first EnsureSchema: %v", err)
 	}
 
 	ops := sqlstore.NewOperationsStore(db)
@@ -53,15 +53,15 @@ func TestMigrateAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 
-	// Reopen and migrate again: this must be a no-op that neither errors nor
+	// Reopen and initialize again: this must be a no-op that neither errors nor
 	// touches previously written data, simulating a process restart.
 	db2, err := sqlstore.OpenSQLite(path)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
 	defer db2.Close()
-	if err := db2.Migrate(ctx); err != nil {
-		t.Fatalf("second Migrate: %v", err)
+	if err := db2.EnsureSchema(ctx); err != nil {
+		t.Fatalf("second EnsureSchema: %v", err)
 	}
 
 	ops2 := sqlstore.NewOperationsStore(db2)
@@ -70,7 +70,7 @@ func TestMigrateAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 		t.Fatalf("Get after restart: %v", err)
 	}
 	if got.Status != storage.OperationStatusPending {
-		t.Errorf("status after restart-migrate = %q, want %q", got.Status, storage.OperationStatusPending)
+		t.Errorf("status after restart-initialize = %q, want %q", got.Status, storage.OperationStatusPending)
 	}
 }
 

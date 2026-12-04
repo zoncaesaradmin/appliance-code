@@ -20,8 +20,11 @@ Initial service objectives are an RPO of 24 hours and RTO of 4 hours for a suppo
 - Encrypt recovery sets before transfer and authenticate their manifest. Never place the only backup-encryption recovery key inside the same encrypted set.
 - Restore targets a clean, supported host and verifies component versions before writing data. Restore runs application smoke checks, registry catalog/manifest/blob integrity checks, login, RBAC, Podman pull, and a disposable build when builds are enabled.
 - Support upgrades only from the immediately previous supported appliance release (`N-1` to `N`) in v1. Pin every image by digest and carry a machine-readable compatibility manifest.
-- Upgrade order is installer/K3s compatibility preflight, complete backup, infrastructure changes, stateful dependencies, control-plane migration, reconciliation, and smoke tests.
-- Control-plane migrations are forward-only. Rollback after state or storage-format migration means restoring the complete pre-upgrade recovery set with the previous release, not merely rolling container tags backward.
+- Any future release transition is a separately qualified clean-install or
+  restore operation; this release has no in-place database schema upgrade
+  step.
+- Rollback is restore-based: restore the complete recovery set with the
+  matching release rather than attempting to change a database schema in place.
 - Break-glass recovery is node-local, requires root/operator access, writes a high-severity audit event when the database is available, and never bypasses backup compatibility checks.
 
 ## Consequences

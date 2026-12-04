@@ -18,8 +18,8 @@ func TestAuditListCursorAndCheckpointRetention(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	store := sqlstore.NewAuditStore(db)
 

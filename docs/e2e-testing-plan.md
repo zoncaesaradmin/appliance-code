@@ -62,7 +62,7 @@ This lane validates:
 
 - config loading
 - key generation/loading
-- SQLite migrations
+- clean-database schema initialization
 - bootstrap/recovery CLI surface
 - real HTTP auth/session/token flows
 - real RBAC enforcement

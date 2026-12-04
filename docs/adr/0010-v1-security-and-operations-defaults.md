@@ -143,7 +143,9 @@ Custom roles may combine published permissions. `administrator` is not represent
 - Support the current appliance release and its immediate predecessor for upgrade. Each release receives security fixes for 12 months unless a longer commercial policy supersedes this baseline.
 - Target remediation after triage: seven days for Critical and 30 days for High severity when an upstream fix or viable mitigation exists.
 - Only N-1 to N in-place upgrade is supported. Older versions restore through documented intermediate upgrades or clean-node migration.
-- Rollback is restore-based. Schema migrations are forward-only, transactional where possible, and preceded by an automatically verified backup.
+- Rollback is restore-based. The released database schema is clean-install only;
+  a different schema requires a new release and a separately verified
+  backup/restore procedure.
 
 ### zot Profile
 

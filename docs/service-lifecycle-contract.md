@@ -8,7 +8,7 @@ failure of a runtime dependency must not become a container restart.
 - `GET /health/live` reports only that the process event loop is alive. It must
   not query PostgreSQL, the message broker, blob storage, or another service.
 - `GET /health/ready` reports whether the service can accept its owned traffic.
-  It checks the service's required dependencies and schema state. Kubernetes
+  It checks the service's required dependencies and current schema state. Kubernetes
   only routes Service traffic to a ready pod.
 - `GET /health/startup`, when a chart uses it, reports that the process has
   completed its own one-time initialization. A dependency outage belongs in
@@ -39,7 +39,7 @@ retry interval.
 | `offering-svc` | Own schema and offering/order data | Health listener starts first; schema initialization retries indefinitely. |
 | `provider-svc` | Own provider organization and membership schema | Health listener starts first; schema initialization retries indefinitely. |
 | `identity` | Own OTP, session, tenant, channel, and onboarding data | Health listener starts first; schema initialization retries indefinitely. |
-| `controlplane` | Shared platform schema and migrations | Bootstrap health listener stays live while storage opens and migrates; the full API starts only after storage is ready. |
+| `controlplane` | Shared platform schema | Bootstrap health listener stays live while storage opens and initializes the current schema; the full API starts only after storage is ready. |
 
 Services without a direct PostgreSQL dependency do not wait for PostgreSQL.
 They retain their own dependency-specific readiness checks.

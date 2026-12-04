@@ -38,9 +38,9 @@ func New(cfg actionruntimeconfig.Config, logger, processLogger logging.Logger) (
 		return nil, fmt.Errorf("action runtime: opening storage: %w", err)
 	}
 	ctx := context.Background()
-	if err := db.Migrate(ctx); err != nil {
+	if err := db.EnsureSchema(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("action runtime: migrating storage: %w", err)
+		return nil, fmt.Errorf("action runtime: initializing schema: %w", err)
 	}
 	apiTokenPepper, err := keys.LoadAPITokenPepper(cfg.DataDir + "/keys")
 	if err != nil {

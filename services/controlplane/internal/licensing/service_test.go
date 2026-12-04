@@ -19,8 +19,8 @@ func openLicensing(t *testing.T) (*licensing.Service, storage.LicensingStore) {
 		t.Fatalf("open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(context.Background()); err != nil {
-		t.Fatalf("migrate: %v", err)
+	if err := db.EnsureSchema(context.Background()); err != nil {
+		t.Fatalf("initialize schema: %v", err)
 	}
 	store := sqlstore.NewLicensingStore(db)
 	svc := licensing.NewService(db, store, audit.NewRecorder(sqlstore.NewAuditStore(db)))

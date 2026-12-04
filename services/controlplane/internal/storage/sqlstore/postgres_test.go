@@ -10,9 +10,9 @@ func TestPostgresPlaceholders(t *testing.T) {
 	}
 }
 
-func TestPostgresMigrationSQL(t *testing.T) {
-	got := postgresMigrationSQL("digest BLOB, created_at TEXT DEFAULT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
+func TestPostgresSchemaSQL(t *testing.T) {
+	got := postgresSchemaSQL("digest BLOB, created_at TEXT DEFAULT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
 	if got == "" || got == "digest BLOB, created_at TEXT DEFAULT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" {
-		t.Fatalf("postgresMigrationSQL did not translate PostgreSQL-incompatible SQL: %q", got)
+		t.Fatalf("postgresSchemaSQL did not translate PostgreSQL-incompatible SQL: %q", got)
 	}
 }

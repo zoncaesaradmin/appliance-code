@@ -672,16 +672,16 @@ on the existing PostgreSQL installation/database arrangement. The target
 boundary is logical first and physical second:
 
 1. Keep the existing control-plane and customer identity data stable.
-2. Introduce a provider database with provider-owned credentials and migrations.
+2. Introduce a provider database with provider-owned credentials and its current schema.
 3. Introduce an offering database, or a separately managed offering schema if
    the first release must share the PostgreSQL server. The database ownership,
-   credentials, backup contents, and migration stream must still be separate.
+   credentials, backup contents, and schema ownership must still be separate.
 4. Keep GeoData in its existing GeoData database.
 5. Do not create cross-database foreign keys.
 
 The initial appliance may run all logical databases on the same local
 PostgreSQL instance for operational simplicity. Separate database ownership is
-still valuable because it provides independent credentials, migrations,
+still valuable because it provides independent credentials, schema ownership,
 restore units, and future placement flexibility.
 
 ### 11.2 Provider data migration
@@ -853,7 +853,7 @@ Metrics should distinguish:
 - customer discovery and ordering failures;
 - provider-channel and customer-channel delivery outcomes;
 - offering-route traffic and migration/readiness outcomes;
-- database migration/readiness failures.
+- database schema-initialization/readiness failures.
 
 ## 15. Security requirements
 
@@ -897,7 +897,7 @@ features are added.
   names with a forward migration. Preserve any local development data if it is
   present, but do not introduce compatibility aliases.
 - Rename `ORDERING_*` configuration to `OFFERING_*`.
-- Verify a fresh install and a local database migration before starting the
+- Verify a fresh install and local database schema initialization before starting the
   provider-svc phase.
 
 Gate: no product code, chart, API document, or runtime configuration refers to
@@ -1126,7 +1126,7 @@ installation path contains every new artifact and migration.
 | UI bypasses API ownership | All provider UI calls go through authenticated provider/control-plane APIs; update route map for every call. |
 | Channel misroutes a provider message | Stable audience-specific channel IDs, startup collision checks, and explicit principal/audience validation. |
 | Operator outreach becomes an un-audited backdoor | Add operator authorization, consent checks, idempotency, rate limits, and audit before exposing campaigns. |
-| Database separation increases operational work | Keep one PostgreSQL instance initially while using separate logical databases/credentials, backup units, and migrations. |
+| Database separation increases operational work | Keep one PostgreSQL instance initially while using separate logical databases/credentials, backup units, and current schemas. |
 | Release bundle misses a new artifact | Update appliance-code, appliance-release, and appliance-ctl contracts together and run the full offline verification path. |
 
 ## 20. Definition of done

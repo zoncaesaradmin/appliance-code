@@ -19,8 +19,8 @@ func TestImportRequiresMatchingStagedMetadataBundle(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	metadata := sqlstore.NewMetadataBundleStore(db)
 	service, err := NewService(Stores{
@@ -64,8 +64,8 @@ func TestReplacePreservesPriorRevisionAndReplacesDesiredState(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	service, err := NewService(Stores{
 		DB: db, Revisions: sqlstore.NewConfigurationRevisionStore(db), Licensing: sqlstore.NewLicensingStore(db),
@@ -119,7 +119,7 @@ func TestReplaceAndReconcileReportsAppliedRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(ctx); err != nil {
+	if err := db.EnsureSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
 	service, err := NewService(Stores{DB: db, Revisions: sqlstore.NewConfigurationRevisionStore(db), Licensing: sqlstore.NewLicensingStore(db), DNS: sqlstore.NewDNSRecordStore(db), Metadata: sqlstore.NewMetadataBundleStore(db)})

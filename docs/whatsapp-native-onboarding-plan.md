@@ -165,7 +165,7 @@ is repeated inside each array entry. On startup, Channel Integration registers
 or reconciles every entry with Identity as audience `customer`, enabled, and
 `auto_register: true`. This makes the startup path safe for existing databases
 and means a new inbound WhatsApp number can create its channel subject and
-application user without a separate database migration.
+application user without a separate schema change.
 
 The channel registration is idempotent. If the same channel ID is already
 owned by another tenant or audience, startup fails closed instead of silently

@@ -15,7 +15,7 @@ The boundary is an artifact handoff, not a source-code dependency. `appliance-re
 | --- | --- | --- |
 | Go control-plane source and tests | Owns | Never contains |
 | REST, MCP, authn/authz, and audit behavior | Owns | Documents released behavior |
-| SQLite schema and migrations | Owns and embeds/packages | Invokes through supported application lifecycle only |
+| Current SQLite schema | Owns and embeds/packages | Invokes through supported application lifecycle only |
 | Artifact Server and registry integration behavior | Owns | Packages pinned validated image/config inputs |
 | Canonical Helm chart and schema | Owns | Installs the exact packaged chart; never forks it |
 | Development manifests and local Go lane | Owns | Out of scope |
@@ -57,7 +57,7 @@ Each candidate from `appliance-code` publishes one immutable input set identifie
   compatible software version, top-level directory name, and validation
   evidence
 - chart version, application version, and required values-schema version
-- database migration compatibility and minimum/maximum source version
+- current database schema identity for the clean-install release
 - required K3s/Kubernetes, Traefik, Artifact Server, Buildah, Podman, Skopeo, ORAS, Syft, Grype, and Helm compatibility identities
 - configuration and bootstrap contract versions
 - release-signing and verification identities

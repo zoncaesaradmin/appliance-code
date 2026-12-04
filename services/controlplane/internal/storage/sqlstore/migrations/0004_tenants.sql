@@ -1,2 +1,0 @@
--- Retained as a numbered no-op so the pre-release migration sequence stays
--- contiguous. Tenant storage was never part of the clean-install baseline.

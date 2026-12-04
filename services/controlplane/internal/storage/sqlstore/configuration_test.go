@@ -17,8 +17,8 @@ func TestConfigurationRevisionStorePreservesImmutablePayloadAndApplyStatus(t *te
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 	store := NewConfigurationRevisionStore(db)
 	createdAt := time.Date(2026, 10, 21, 10, 0, 0, 0, time.UTC)

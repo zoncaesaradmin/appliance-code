@@ -10,7 +10,7 @@ The appliance is intended primarily for disconnected environments. Maintaining c
 ## Decision
 
 - V1 has one production distribution: a complete signed air-gap bundle for the supported host platform.
-- The bundle contains the pinned package closure needed on the supported host baseline, K3s binaries and platform images, the control plane, zot, workflow controller/executor, Buildah and utility task images, Helm chart, CRDs, scanner database, configuration schemas, migrations, verification keys, SBOMs, provenance, notices, and offline conformance tests.
+- The bundle contains the pinned package closure needed on the supported host baseline, K3s binaries and platform images, the control plane, zot, workflow controller/executor, Buildah and utility task images, Helm chart, CRDs, scanner database, current database/configuration schemas, verification keys, SBOMs, provenance, notices, and offline conformance tests.
 - Installation, startup, normal operation, authentication, registry use, builds, backup, restore, diagnostics, and upgrade require no public internet access and must pass with public egress denied.
 - There is no connected installer. The same bundle may be installed on a network-connected host, but connectivity does not change acquisition or runtime behavior.
 - Components do not self-update, refresh from public services, phone home, perform external license checks, or dynamically fetch plugins. Updates arrive only as new signed offline bundles.

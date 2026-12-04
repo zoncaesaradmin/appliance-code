@@ -5,7 +5,7 @@ This change establishes the appliance contract for the Geo-Zone product from
 SuperTokens deployment. Geo-Zone is represented by one delivery pack and
 granular capabilities:
 
-- `geo-spatial-store` — PostGIS-backed boundary persistence and migrations.
+- `geo-spatial-store` — PostGIS-backed boundary persistence and current schema.
 - `geo-data-api` — authenticated spatial queries and GeoJSON export.
 - `geo-basemap` — map style, tiles and attribution. The current port preserves
   the connected OpenFreeMap style used by Zone Studio; an appliance-owned

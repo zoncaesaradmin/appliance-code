@@ -9,14 +9,14 @@ import (
 	"strings"
 )
 
-// schemaSQL is the same script the appliance chart applies before Geo starts.
-// The process also applies it on startup so an image refresh can move the
-// database forward when the installed chart migration is older than the image.
+// schemaSQL is the same latest script the appliance chart applies before Geo
+// starts. The process also applies it on startup so clean local/test databases
+// use the same schema as the appliance.
 //
 //go:embed schema.sql
 var schemaSQL string
 
-func ApplySchema(ctx context.Context, db *sql.DB) error {
+func EnsureSchema(ctx context.Context, db *sql.DB) error {
 	if db == nil {
 		return errors.New("geo database is required")
 	}

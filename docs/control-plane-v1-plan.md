@@ -567,7 +567,6 @@ Minimum v1 entities:
 - `idempotency_records`
 - `maintenance_checkpoints`
 - `operations`
-- `schema_migrations`
 
 Recommended design choices:
 
@@ -657,12 +656,14 @@ Required contract:
 - Exactly one control-plane replica while SQLite is active.
 - One durable ReadWriteOnce volume on a supported local filesystem; do not place the database on NFS or an unvalidated network filesystem.
 - Use WAL mode only after validating the volume semantics; configure foreign keys, busy timeout, transaction discipline, and bounded connection counts explicitly.
-- Run schema migrations under an exclusive application-level migration lock and refuse startup on unknown or partially applied versions.
+- Initialize the complete current schema on a clean database before serving traffic. V1 does not carry schema-version tracking or an upgrade migration path.
 - Use the SQLite online backup API or an equivalent transactionally consistent method; never copy a live database file casually.
 - Define corruption detection, startup recovery behavior, disk-full behavior, and restore verification.
 - Keep database, signing keys, and required configuration in the same backup compatibility contract.
 
-The future Postgres adapter does not remove the need for a separately planned data migration and rollback strategy. Interface compatibility is not data-format compatibility.
+The clean-install release does not convert an existing SQLite database to
+Postgres in place. A future backend is a separately packaged clean-install
+target; interface compatibility is not data-format compatibility.
 
 ### P0 Decision: Purpose-Separated Installer-Owned Secrets
 
@@ -748,8 +749,8 @@ Also validate `Origin` where present, reject untrusted hosts, bind local-develop
 Provide separate internal endpoints:
 
 - Liveness proves only that the process event loop is healthy; it must not restart the process because Artifact Server or another dependency is unavailable.
-- Readiness proves the server can safely accept its owned traffic, including writable storage and completed migrations.
-- Startup allows migrations and recovery without premature restart loops.
+- Readiness proves the server can safely accept its owned traffic, including writable storage and completed schema initialization.
+- Startup allows schema initialization and recovery without premature restart loops.
 
 Expose dependency status to authenticated operators, not the public health endpoint. Define degraded behavior independently for SQLite, Kubernetes API, Artifact Server, DNS, disk pressure, and clock/certificate problems. Use bounded retries with jitter and circuit breaking; never retry non-idempotent operations blindly.
 
@@ -773,7 +774,7 @@ The product needs:
 ### P2: Preserve Future Extension Boundaries
 
 - Identity providers should return a canonical subject plus attributes; external group mapping belongs in a separate mapper, not the provider or RBAC evaluator.
-- Feature modules need explicit enablement, dependency declarations, health, permissions, migrations, routes, and reconciliation hooks.
+- Feature modules need explicit enablement, dependency declarations, health, permissions, current schema declarations, routes, and reconciliation hooks.
 - Avoid a second artifact metadata source of truth. Artifact Server is authoritative for manifests, tags, digests, referrers, and blobs; the control plane owns appliance-specific metadata and reconciles events and indexes.
 - Use the accepted durable asynchronous operation model for long-running deletes, audit exports, repository maintenance, and recovery preparation; builds retain their richer domain state machine.
 
@@ -801,7 +802,7 @@ Accepted implementation:
 Execution notes:
 
 - Avoid an ORM-heavy design that leaks database semantics into handlers.
-- Keep SQL and migrations explicit and first-class.
+- Keep the current SQL schemas explicit and first-class.
 - Keep storage package boundaries narrow: operator store, token store, role store, build store, audit store.
 - Use a Go storage interface boundary with one SQLite-backed implementation first and one Postgres-backed implementation later.
 - Do not spend effort on simultaneous mixed-backend runtime support in one deployment.
@@ -975,9 +976,14 @@ Minimum auditable events:
 
 ADR 0010 sets default audit retention to 365 days, configurable from 90 to 3650 days. Security mutations and their audit records commit in one transaction; audit storage failure therefore fails the mutation closed. Daily hash-chain checkpoints are included in off-appliance export and backup.
 
-### 9. Upgrade And Schema Migration Story
+### 9. Clean-Install Schema Story
 
-ADR 0004 and ADR 0006 select explicit embedded, versioned SQL migrations. Upgrade preflight creates and verifies a coordinated backup, acquires an exclusive migration lock, and records migration state. The server migrates a known older schema once, refuses a newer or dirty/partially applied schema, and never silently downgrades. Rollback restores the pre-upgrade recovery set.
+Each database ships one embedded current schema for the release. Installation
+creates the database on a clean slate, applies that schema idempotently, and
+only then marks the service ready. There is no schema-version table, migration
+history, in-place upgrade path, downgrade path, or compatibility branch. A
+different schema requires a new clean installation or a separately defined
+backup/restore procedure outside this release contract.
 
 ## Execution-Level Workstreams
 
@@ -1064,11 +1070,11 @@ Execute tasks in ID order unless their dependency column allows parallel work. A
 | E0-02 | Record data classification, trust boundaries, abuse cases, and accepted v1 security claims | E0-01 | Reviewed threat model covering auth, builds, registry, K3s, backup, and supply chain |
 | E0-03 | Prove Artifact Server external-token flow and selected full/minimal extension set | E0-01 | ADR 0008 test report and rating at or above its acceptance threshold |
 | E0-04 | Prove the namespace-scoped workflow engine plus rootless non-privileged Buildah in the supported K3s/host configuration | E0-01, E0-02 | ADR 0003/0011 report including CRD/RBAC scope, workflow lifecycle, storage driver, isolation, cleanup, cancellation, restart, and OCI output |
-| E0-05 | Prove SQLite migration, disk-full, online backup, corruption detection, and clean restore | E0-01 | ADR 0004 test report and fixture scripts |
+| E0-05 | Prove clean-schema initialization, disk-full, online backup, corruption detection, and clean restore | E0-01 | ADR 0004 test report and fixture scripts |
 | E0-06 | Validate ADR 0010 canonical origin, listeners, TLS/network/configuration, auth/RBAC, audit, telemetry, supply-chain, support, and Artifact Server defaults | E0-02, E0-03, E0-04, E0-05 | Versioned validation evidence with no failed P0 gate |
 | E1-01 | Create Go module, command entrypoint, package boundaries, dependency policy, Makefile, and CI/local verification lane | E0-01 | `make verify` passes on the supported local development host |
 | E1-02 | Implement typed configuration, redacted logging, public/internal servers, middleware, probes, version, and shutdown | E1-01, E0-06 | Unit, race, fuzz-smoke, timeout, proxy, host-header, and shutdown tests |
-| E1-03 | Implement storage interfaces, SQLite adapter, migration runner, transaction helper, and backup hook | E1-01, E0-05 | Repository contract, migration, concurrency, and restore tests |
+| E1-03 | Implement storage interfaces, SQLite adapter, current-schema initializer, transaction helper, and backup hook | E1-01, E0-05 | Repository contract, initialization, concurrency, and restore tests |
 | E2-01 | Implement bootstrap, local password provider, sessions/refresh, API tokens, account state, and break-glass | E1-02, E1-03 | End-to-end identity lifecycle and credential-redaction tests |
 | E2-02 | Implement permission catalog, built-in/custom roles, authorization service, last-admin invariant, and audit | E2-01, E0-06 | Route/resource authorization matrix and durable audit tests |
 | E2-03 | Publish and implement OpenAPI auth/user/role/token contracts and generated or conformance-tested client fixtures | E2-01, E2-02 | OpenAPI lint, compatibility, positive, and negative HTTP suites |
@@ -1200,13 +1206,13 @@ Deliverables:
 - Go module, server entrypoint, dependency policy, config schema/validation, structured redacted logging, version metadata, and graceful shutdown.
 - Separate public and internal listeners; request IDs, panic recovery, trusted-proxy handling, host validation, limits, and timeout middleware.
 - Liveness, readiness, and startup endpoints with tested semantics.
-- Storage interfaces, SQLite adapter, explicit migrations, transaction helper, and deterministic test fixtures.
-- Local Make targets for build, test, coverage, lint, verify, run, stop, clean, migration checks, and API generation/validation.
+- Storage interfaces, SQLite adapter, explicit current schema, transaction helper, and deterministic test fixtures.
+- Local Make targets for build, test, coverage, lint, verify, run, stop, clean, schema checks, and API generation/validation.
 
 Exit gate:
 
 - `make verify` succeeds without containers or K3s.
-- Server starts locally from an empty directory, migrates once, restarts without mutation, drains cleanly, and fails safely for invalid config/schema.
+- Server starts locally from an empty directory, initializes the current schema once, restarts without mutation, drains cleanly, and fails safely for invalid config/schema.
 - Race, fuzz-smoke, migration, disk-full/error-injection, and backup/restore tests cover the foundation.
 
 ### Phase 2: Identity, Sessions, Tokens, RBAC, And Audit
@@ -1344,7 +1350,7 @@ I would keep the following here, because they are part of the product contract a
 
 - control plane server code
 - API and MCP contracts
-- database schema and migrations
+- current database schemas
 - built-in roles and permission seed data
 - Kubernetes deployment manifests or Helm chart for the control plane and directly-coupled services
 - Workflow-engine CRD/controller configuration, workflow templates, and compatibility tests for the complete topology
@@ -1414,7 +1420,7 @@ What we must be disciplined about:
 
 - auth, RBAC, token, and audit logic should live above the storage layer
 - repository contracts should be explicit enough that a later Postgres adapter can slot in cleanly
-- SQL and migrations should be kept organized even in the SQLite phase
+- Current SQL schemas should be kept organized and embedded in the owning services
 
 So my preferred sequence is:
 

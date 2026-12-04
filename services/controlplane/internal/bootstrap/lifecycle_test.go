@@ -38,8 +38,8 @@ func newHarness(t *testing.T) *harness {
 		t.Fatalf("sqlstore.Open: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatalf("EnsureSchema: %v", err)
 	}
 
 	roleStore := sqlstore.NewRoleStore(db)

@@ -1,9 +1,5 @@
 -- postgis and pgcrypto are installed by platform-postgres as the superuser.
 -- This script runs as the non-superuser geo role and cannot create those extensions.
-CREATE TABLE IF NOT EXISTS public.zone_schema_migrations (
-  version text PRIMARY KEY,
-  applied_at timestamptz NOT NULL DEFAULT now()
-);
 CREATE TABLE IF NOT EXISTS public.zones (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
@@ -12,40 +8,13 @@ CREATE TABLE IF NOT EXISTS public.zones (
   zone_type text NOT NULL DEFAULT 'residential' CHECK (zone_type IN ('residential', 'commercial')),
   access_scope text NOT NULL DEFAULT 'operator' CHECK (access_scope IN ('operator', 'platform_shared')),
   boundary geometry(MultiPolygon, 4326) NOT NULL CHECK (NOT ST_IsEmpty(boundary) AND ST_IsValid(boundary)),
-  center geometry(Point, 4326),
-  center_latitude double precision,
-  center_longitude double precision,
+  center geometry(Point, 4326) NOT NULL,
+  center_latitude double precision NOT NULL,
+  center_longitude double precision NOT NULL,
   revision integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center geometry(Point, 4326);
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center_latitude double precision;
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS center_longitude double precision;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'zones' AND column_name = 'tenant_id')
-     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'zones' AND column_name = 'operator_account_id') THEN
-    ALTER TABLE public.zones RENAME COLUMN tenant_id TO operator_account_id;
-  END IF;
-END $$;
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS operator_account_id text;
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS zone_type text;
-ALTER TABLE public.zones ADD COLUMN IF NOT EXISTS access_scope text;
-UPDATE public.zones SET operator_account_id = 'default-operator-account' WHERE operator_account_id IS NULL;
-UPDATE public.zones SET zone_type = 'residential' WHERE zone_type IS NULL;
-UPDATE public.zones SET access_scope = CASE WHEN operator_account_id = 'default-operator-account' THEN 'platform_shared' ELSE 'operator' END WHERE access_scope IS NULL;
-ALTER TABLE public.zones ALTER COLUMN operator_account_id SET DEFAULT 'default-operator-account';
-ALTER TABLE public.zones ALTER COLUMN zone_type SET DEFAULT 'residential';
-ALTER TABLE public.zones ALTER COLUMN operator_account_id SET NOT NULL;
-ALTER TABLE public.zones ALTER COLUMN zone_type SET NOT NULL;
-ALTER TABLE public.zones ALTER COLUMN access_scope SET DEFAULT 'operator';
-ALTER TABLE public.zones ALTER COLUMN access_scope SET NOT NULL;
-ALTER TABLE public.zones DROP CONSTRAINT IF EXISTS zones_tenant_id_check;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'zones_operator_account_id_check') THEN ALTER TABLE public.zones ADD CONSTRAINT zones_operator_account_id_check CHECK (operator_account_id ~ '^[a-z][a-z0-9.-]{1,62}$'); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'zones_zone_type_check') THEN ALTER TABLE public.zones ADD CONSTRAINT zones_zone_type_check CHECK (zone_type IN ('residential', 'commercial')); END IF; END $$;
-UPDATE public.zones SET access_scope = 'operator' WHERE access_scope = 'tenant';
-ALTER TABLE public.zones DROP CONSTRAINT IF EXISTS zones_access_scope_check;
-ALTER TABLE public.zones ADD CONSTRAINT zones_access_scope_check CHECK (access_scope IN ('operator', 'platform_shared'));
 CREATE INDEX IF NOT EXISTS zones_boundary_gix ON public.zones USING gist(boundary);
 CREATE INDEX IF NOT EXISTS zones_geography_gix ON public.zones USING gist((boundary::geography));
 CREATE INDEX IF NOT EXISTS zones_operator_account_idx ON public.zones (operator_account_id, name, id);
@@ -62,12 +31,6 @@ DROP TRIGGER IF EXISTS zones_enrich_derived_fields ON public.zones;
 CREATE TRIGGER zones_enrich_derived_fields
 BEFORE INSERT OR UPDATE OF boundary ON public.zones
 FOR EACH ROW EXECUTE FUNCTION api.enrich_zone_derived_fields();
-UPDATE public.zones
-SET boundary = boundary
-WHERE center IS NULL OR center_latitude IS NULL OR center_longitude IS NULL;
-ALTER TABLE public.zones ALTER COLUMN center SET NOT NULL;
-ALTER TABLE public.zones ALTER COLUMN center_latitude SET NOT NULL;
-ALTER TABLE public.zones ALTER COLUMN center_longitude SET NOT NULL;
 CREATE OR REPLACE VIEW api.zones AS
 SELECT id, name, description, revision, created_at, updated_at,
   ST_AsGeoJSON(boundary)::json AS geometry,
@@ -82,9 +45,6 @@ SELECT id, name, description, revision, created_at, updated_at,
   zone_type,
   access_scope
 FROM public.zones;
-DROP FUNCTION IF EXISTS api.save_zone(text, text, jsonb, uuid, integer);
-DROP FUNCTION IF EXISTS api.save_zone(text, text, jsonb, uuid, integer, text, text);
-DROP FUNCTION IF EXISTS api.save_zone(text, text, jsonb, uuid, integer, text, text, text);
 CREATE OR REPLACE FUNCTION api.save_zone(p_name text, p_description text, p_geometry jsonb, p_id uuid DEFAULT NULL, p_revision integer DEFAULT NULL, p_operator_account_id text DEFAULT 'default-operator-account', p_zone_type text DEFAULT 'residential', p_access_scope text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE shape geometry; result uuid;
@@ -106,7 +66,6 @@ BEGIN
   END IF;
   RETURN result;
 END $$;
-DROP FUNCTION IF EXISTS api.export_zones();
 CREATE OR REPLACE FUNCTION api.export_zones(p_operator_account_id text DEFAULT 'default-operator-account') RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object('type','FeatureCollection','features',COALESCE(jsonb_agg(jsonb_build_object('type','Feature','id',z.id,'geometry',ST_AsGeoJSON(z.boundary)::jsonb,'properties',jsonb_build_object('name',z.name,'description',z.description,'operator_account_id',z.operator_account_id,'zone_type',z.zone_type,'access_scope',z.access_scope,'revision',z.revision,'center',ST_AsGeoJSON(z.center)::jsonb,'center_latitude',z.center_latitude,'center_longitude',z.center_longitude,'area_sq_m',ST_Area(z.boundary::geography),'perimeter_m',ST_Perimeter(z.boundary::geography)) ) ORDER BY z.name,z.id),'[]'::jsonb)) FROM public.zones z WHERE z.operator_account_id = p_operator_account_id OR z.access_scope = 'platform_shared';
 $$;
@@ -167,4 +126,3 @@ GRANT USAGE ON SCHEMA api TO geo;
 GRANT SELECT ON api.zones, public.zones TO geo;
 GRANT DELETE ON public.zones TO geo;
 GRANT EXECUTE ON FUNCTION api.save_zone(text,text,jsonb,uuid,integer,text,text,text), api.export_zones(text), api.import_zones(jsonb) TO geo;
-INSERT INTO public.zone_schema_migrations(version) VALUES ('001_init.sql'), ('002_export.sql'), ('003_access.sql'), ('004_migration_history.sql'), ('005_zone_enrichment.sql'), ('006_zone_scope.sql') ON CONFLICT DO NOTHING;

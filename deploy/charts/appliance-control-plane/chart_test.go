@@ -1040,9 +1040,9 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	if findByKindAndName(appsDocs, "StatefulSet", "geo-postgres") != nil {
 		t.Fatal("Geo must use platform-postgres and must not render a second database server")
 	}
-	geoMigrate := fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "initContainers"))
-	if !strings.Contains(geoMigrate, "registry.local/postgis@sha256:"+strings.Repeat("a", 64)) || !strings.Contains(geoMigrate, "pg_extension") {
-		t.Fatal("Geo migrations must run with the shared PostGIS image after the extension exists")
+	geoSchema := fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "initContainers"))
+	if !strings.Contains(geoSchema, "registry.local/postgis@sha256:"+strings.Repeat("a", 64)) || !strings.Contains(geoSchema, "pg_extension") {
+		t.Fatal("Geo schema initialization must run with the shared PostGIS image after the extension exists")
 	}
 	if !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "geo-database-connection") {
 		t.Fatal("Geo data API must mount the shared geodata connection secret")
@@ -1054,17 +1054,17 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	if identityPolicy == nil || !strings.Contains(fmt.Sprint(identityPolicy), "geo-data-api") {
 		t.Fatal("application identity NetworkPolicy must allow Geo reads")
 	}
-	migrations := findByKindAndName(appsDocs, "ConfigMap", "geo-migrations")
-	if migrations == nil {
-		t.Fatal("Geo migrations ConfigMap is required")
+	schema := findByKindAndName(appsDocs, "ConfigMap", "geo-schema")
+	if schema == nil {
+		t.Fatal("Geo schema ConfigMap is required")
 	}
-	migrationSQL := fmt.Sprint(at(migrations, "data", "migrations.sql"))
-	if !strings.Contains(migrationSQL, "api.import_zones") {
-		t.Fatal("Geo migrations must provide the shared snapshot import function")
+	schemaSQL := fmt.Sprint(at(schema, "data", "schema.sql"))
+	if !strings.Contains(schemaSQL, "api.import_zones") {
+		t.Fatal("Geo schema must provide the shared snapshot import function")
 	}
-	for _, required := range []string{"zones_enrich_derived_fields", "center_latitude", "center_longitude", "005_zone_enrichment.sql"} {
-		if !strings.Contains(migrationSQL, required) {
-			t.Fatalf("Geo migrations must provide persisted zone enrichment field %q", required)
+	for _, required := range []string{"zones_enrich_derived_fields", "center_latitude", "center_longitude"} {
+		if !strings.Contains(schemaSQL, required) {
+			t.Fatalf("Geo schema must provide persisted zone enrichment field %q", required)
 		}
 	}
 }
