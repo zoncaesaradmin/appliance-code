@@ -114,6 +114,10 @@
 
 ## Changelog
 
+- 2026-12-04: Simplified provider navigation to service areas only by removing
+  the operator-style Providers and Users tabs, and hid the navigation scrollbar
+  so the shell stays clean while remaining horizontally scrollable on mobile.
+
 - 2026-12-04: Simplified the authenticated provider landing page to a single
   provider context: removed the incorrect logo, organization selector, and
   duplicate title/tab frame while keeping the scoped provider tabs for the

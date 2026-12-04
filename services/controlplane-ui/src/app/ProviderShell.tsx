@@ -3,8 +3,6 @@ import { navigate } from "../lib/navigate";
 import { ProviderPage } from "../pages/ProviderPage";
 
 const providerPaths = [
-  { label: "Providers", path: "/provider" },
-  { label: "Users", path: "/provider/users" },
   { label: "Offerings", path: "/provider/offerings" },
   { label: "Tools", path: "/provider/tools" },
   { label: "Channels", path: "/provider/channels" }
@@ -31,14 +29,14 @@ export function ProviderShell(props: {
         <button type="button" className="provider-shell__brand" onClick={() => navigate("/provider")} aria-label="Provider workspace home">
           Provider workspace
         </button>
-          <button
-            type="button"
-            className="provider-shell__signout"
-            onClick={() => void signOut()}
-            disabled={signingOut}
-          >
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
+        <button
+          type="button"
+          className="provider-shell__signout"
+          onClick={() => void signOut()}
+          disabled={signingOut}
+        >
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
       </header>
 
       <nav className="provider-shell__nav" aria-label="Provider workspace">

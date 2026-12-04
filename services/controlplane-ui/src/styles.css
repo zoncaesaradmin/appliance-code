@@ -1957,6 +1957,7 @@ body:has(.video-player) {
   gap: 0.85rem;
   width: fit-content;
   max-width: 100%;
+  justify-items: center;
 }
 
 .provider-login__controls--phone {
@@ -2920,6 +2921,12 @@ body:has(.video-player) {
   margin: 0 auto;
   gap: 1.7rem;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.provider-shell__nav-inner::-webkit-scrollbar {
+  display: none;
 }
 
 .provider-shell__tab {
