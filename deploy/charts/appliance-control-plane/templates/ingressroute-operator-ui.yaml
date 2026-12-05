@@ -1,0 +1,27 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.ingress.enabled .Values.ui.enabled .Values.ui.operatorHost }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-operator-ui
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+  labels:
+    {{- include "appliance-control-plane.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
+  routes:
+    - match: Host(`{{ .Values.ui.operatorHost }}`) && PathPrefix(`/api/v1`)
+      kind: Rule
+      priority: 100
+      services:
+        - name: {{ include "appliance-control-plane.fullname" . }}
+          port: {{ .Values.service.publicPort }}
+    - match: Host(`{{ .Values.ui.operatorHost }}`) && PathPrefix(`/`)
+      kind: Rule
+      priority: 1
+      services:
+        - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          port: {{ .Values.ui.service.port }}
+  tls:
+    secretName: {{ .Values.ingress.tlsSecretName }}
+{{- end }}

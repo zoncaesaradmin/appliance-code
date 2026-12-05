@@ -27,8 +27,9 @@ changing the onboarding boundary.
 | Area | Canonical browser routes | Authorization boundary |
 | --- | --- | --- |
 | Operator console | `/console/login`, `/operator/...` | Appliance operator session and operator permissions |
-| Provider workspace | `/provider/login`, `/provider/...` | Provider OTP session plus active provider membership |
+| Provider workspace | `https://provider.zonited.com/` → `/provider/login`, `/provider/...` | Provider OTP session plus active provider membership |
 | Customer application | `/app/login`, `/app/...` | Customer session or approved customer access |
+| Operator workspace | `https://operator.zonited.com/` → `/operator/login`, `/operator/...` | Appliance operator session and operator permissions |
 
 The operator console uses `/operator` as the canonical prefix. Existing
 `/admin/...` links may remain as redirects during the transition, but `admin`

@@ -34,6 +34,9 @@ identity:
 
 ui:
   enabled: true
+  # Public hostname for the application-facing operator workspace. The
+  # installer may override this without changing the shared UI image.
+  operatorHost: operator.zonited.com
   image:
     repository: appliance-ui
     tag: "" # defaults to .Chart.AppVersion

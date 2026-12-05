@@ -132,6 +132,14 @@
   of appliance readiness and installation details. The bootstrap administrator
   retains the appliance console, and operator-member permissions cover provider
   and offering operations without granting appliance administration.
+- 2026-12-05: Made the public entrypoints host-aware. The application,
+  provider, and operator host roots now select `/app/login`, `/provider/login`,
+  and `/operator/login` respectively, while the profile-based root fallback and
+  legacy path routes remain available for appliance-local access.
+- 2026-12-05: Made explicit provider paths authoritative as well as the public
+  provider host. `/provider/login` now selects provider OTP on a LAN IP, and
+  provider API ingress follows the explicit `/api/provider/...` path instead
+  of requiring the public provider hostname.
 
 - 2026-12-04: Added provider-specific install metadata for `provider.zonited.com`:
   separate app name, manifest, theme metadata, and a single replaceable

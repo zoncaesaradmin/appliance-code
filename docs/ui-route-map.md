@@ -6,6 +6,9 @@ image; product APIs remain owned and authorized by the control plane.
 
 | Browser route | UI entry | Authentication | Downstream API | Result |
 | --- | --- | --- | --- | --- |
+| `https://app.zonited.com/` | Application React entry | Redirects to `/app/login` by host | Application identity/authentication services | Customer/member login at `/app/login` |
+| `https://operator.zonited.com/` | Control-plane React entry | Redirects to `/operator/login` by host | Control-plane session and operator APIs | Operator login at `/operator/login` |
+| `https://provider.zonited.com/` | Provider React entry | Redirects to `/provider/login` by host | Provider OTP/authentication services | Provider login at `/provider/login` |
 | `/console/login` | Control-plane React entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session and operator APIs | Operator console at `/home` and its management routes |
 | `/app/login` | Application React entry | `/api/app/v1/auth/otp/*` | Application identity/authentication services | Customer/member workspace at `/app` |
 | `/app` Explore nearby dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | browser geolocation; map pin + zoom | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Auto-searches near the device, confirms the current location on the map, then allows choosing another pin → **Search from pinned location** |
@@ -16,7 +19,7 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/providers` | Provider administration | Existing operator bearer session | `/api/v1/operator/providers` | Lists and manages approved providers |
 | `/operator/providers/requests` | Provider application review | Existing operator bearer session | `/api/v1/operator/provider-applications` | Reviews provider applications before membership is granted |
 | `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |
-| `/provider/login` | Provider workspace React entry | Existing authenticated appliance principal at the first provider slice | `POST /api/v1/auth/login` followed by `/api/provider/v1/providers` | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
+| `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
 | `/provider` | Provider workspace | Provider-management capability and authenticated principal | `/api/provider/v1/providers`, `/api/provider/v1/providers/{providerID}/members` | Creates provider organizations for an operator and manages explicit provider memberships |
 | `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
 | `/provider/offerings` | Provider offerings tab | Provider audience session | `/api/provider/v1/providers/{providerID}/offerings` | Creates, publishes, archives, and covers offerings |
@@ -27,6 +30,11 @@ image; product APIs remain owned and authorized by the control plane.
 The `/admin/...` paths are compatibility redirects to the corresponding
 `/operator/...` paths. `admin` remains an authorization role term where needed,
 but is not the canonical operator-console route prefix.
+
+The three public hostnames are entrypoint selectors. Their root requests are
+served by the appropriate UI bundle/route and redirect to the canonical login
+path above; the browser does not infer the entrypoint from the appliance
+profile when one of these hostnames is present.
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at

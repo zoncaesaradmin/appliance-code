@@ -22,6 +22,10 @@ The Go host serves:
 - `/` (the signed-profile-selected public entry) and deep SPA routes such as `/admin/lan-services`
 - `/console` and `/console/login` for the appliance operations console
 - `/app` and `/app/login` for the Zonited application workspace
+- `/operator` and `/operator/login` for the operator workspace; the public
+  operator hostname redirects its root to `/operator/login`
+- the public provider hostname redirects its root to `/provider/login`, while
+  the public application hostname redirects its root to `/app/login`
 - `/geo` and `/geo/login` for the Geo-Zone employee workspace
 - immutable files under `/assets/`
 - `/manifest.webmanifest`, `/favicon-32.png`, `/favicon-16.png`, `/apple-touch-icon.png`, and the static-shell service worker
@@ -186,10 +190,16 @@ The release-input helper forwards the same values from `UI_NODE_IMAGE`,
   context; neither page presents a role chooser. The application login does
   not link to the operator console. Operators open `/console` or
   `/console/login` directly.
-- The public origin `/` follows the resolved profile: `application-core` enters
-  the Zonited application workspace, while other profiles enter the operator
-  console. Operators use `/console` or `/console/login` explicitly; existing `/home`, `/manage`, `/analyze`,
+- The public roots are host-aware: `app.zonited.com/` enters `/app/login`,
+  `provider.zonited.com/` enters `/provider/login`, and
+  `operator.zonited.com/` enters `/operator/login`. Other hostnames retain the
+  profile-based fallback, where `application-core` enters the Zonited
+  application workspace and other profiles enter the operator console.
+  Operators may still use `/console` or `/console/login` explicitly; existing `/home`, `/manage`, `/analyze`,
   `/admin`, and `/account` routes remain valid compatibility routes.
+- Explicit `/provider/login` and `/provider/...` paths select the provider OTP
+  workspace even when opened through a LAN IP. The public provider hostname is
+  still the recommended root entrypoint.
 - Manage, Analyze, and Admin use the left icon rail plus a transient feature
   selector.
 - Each feature page uses simple top tabs for views within that feature.

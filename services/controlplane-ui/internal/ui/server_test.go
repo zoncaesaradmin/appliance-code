@@ -69,6 +69,20 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 		}
 	})
 
+	t.Run("provider and operator roots serve the control-plane document", func(t *testing.T) {
+		for _, host := range []string{"provider.zonited.com", "operator.zonited.com"} {
+			req := httptest.NewRequest(http.MethodGet, "https://"+host+"/", nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s got status %d, want 200", host, rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), "controlplane-ui") {
+				t.Fatalf("%s expected control-plane document, got %q", host, rec.Body.String())
+			}
+		}
+	})
+
 	t.Run("console paths serve index", func(t *testing.T) {
 		for _, path := range []string{"/console/login", "/home"} {
 			req := httptest.NewRequest(http.MethodGet, path, nil)

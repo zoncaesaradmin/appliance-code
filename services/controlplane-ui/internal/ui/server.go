@@ -117,6 +117,13 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 	if path == "." {
 		path = ""
 	}
+	// The application bundle owns the application hostname's root. Provider
+	// and operator hostnames use the control-plane bundle at root so their
+	// host-aware React router can select the correct login surface.
+	if path == "" && (isProviderHost(r.Host) || isOperatorHost(r.Host)) {
+		s.serveIndex(w, r)
+		return
+	}
 	if path == "geo" || strings.HasPrefix(path, "geo/") {
 		s.serveGeoIndex(w, r)
 		return
@@ -130,6 +137,22 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.serveIndex(w, r)
+}
+
+func isProviderHost(host string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(host))
+	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
+		normalized = normalized[:colon]
+	}
+	return normalized == "provider.zonited.com" || strings.HasPrefix(normalized, "provider.")
+}
+
+func isOperatorHost(host string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(host))
+	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
+		normalized = normalized[:colon]
+	}
+	return normalized == "operator.zonited.com" || strings.HasPrefix(normalized, "operator.")
 }
 
 func isApplicationDocument(path string) bool {

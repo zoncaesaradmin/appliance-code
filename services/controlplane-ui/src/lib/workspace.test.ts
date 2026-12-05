@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   consolePath,
   defaultAuthenticatedPath,
+  defaultAuthenticatedPathForHost,
   defaultLoginPath,
+  defaultLoginPathForHost,
   isApplicationEntryPath,
   isApplicationPath,
   isApplicationSession,
   isGeoPath,
   isProviderHost,
+  isProviderEntryPath,
   isProviderHostPath,
+  isOperatorHost,
+  isOperatorHostPath,
   loginDestination,
   safeNextPath,
   workspaceForPath
@@ -36,10 +41,18 @@ describe("workspace routing", () => {
     expect(isProviderHost("provider.zonited.com")).toBe(true);
     expect(isProviderHost("provider.example.test:443")).toBe(true);
     expect(isProviderHost("app.zonited.com")).toBe(false);
+    expect(isOperatorHost("operator.zonited.com")).toBe(true);
+    expect(isOperatorHost("app.zonited.com")).toBe(false);
+    expect(isProviderHostPath("/", "provider.zonited.com")).toBe(true);
     expect(isProviderHostPath("/home", "provider.zonited.com")).toBe(true);
     expect(isProviderHostPath("/console/login", "provider.zonited.com")).toBe(true);
     expect(isProviderHostPath("/provider/login", "provider.zonited.com")).toBe(true);
     expect(isProviderHostPath("/home", "app.zonited.com")).toBe(false);
+    expect(isProviderEntryPath("/provider/login", "192.168.1.20")).toBe(true);
+    expect(isProviderEntryPath("/home", "192.168.1.20")).toBe(false);
+    expect(isOperatorHostPath("/", "operator.zonited.com")).toBe(true);
+    expect(isOperatorHostPath("/operator/login", "operator.zonited.com")).toBe(true);
+    expect(isOperatorHostPath("/app/login", "operator.zonited.com")).toBe(false);
   });
 
   it("maps console paths to the existing shell without changing legacy URLs", () => {
@@ -57,6 +70,10 @@ describe("workspace routing", () => {
     expect(isApplicationEntryPath("/", "application-core")).toBe(true);
     expect(defaultLoginPath("core")).toBe("/console/login");
     expect(defaultAuthenticatedPath("unknown-profile")).toBe("/home");
+    expect(defaultLoginPathForHost("app.zonited.com", "core")).toBe("/app/login");
+    expect(defaultAuthenticatedPathForHost("app.zonited.com", "core")).toBe("/app");
+    expect(defaultLoginPathForHost("provider.zonited.com", "core")).toBe("/provider/login");
+    expect(defaultLoginPathForHost("operator.zonited.com", "core")).toBe("/operator/login");
     expect(isApplicationEntryPath("/", "unknown-profile")).toBe(false);
   });
 
@@ -67,6 +84,7 @@ describe("workspace routing", () => {
     expect(safeNextPath("/console/login")).toBe("/home");
     expect(safeNextPath("/app/login")).toBe("/home");
     expect(safeNextPath("/geo/login")).toBe("/home");
+    expect(safeNextPath("/operator/login")).toBe("/home");
     expect(safeNextPath("/console")).toBe("/console");
   });
 
@@ -80,6 +98,7 @@ describe("workspace routing", () => {
     expect(loginDestination("/app/login", "")).toBe("/app");
     expect(loginDestination("/geo", "")).toBe("/geo");
     expect(loginDestination("/geo/login", "")).toBe("/geo");
+    expect(loginDestination("/operator/login", "")).toBe("/operator");
     expect(loginDestination("/console/login", "?next=%2Fconsole%2Fadmin%2Fprofiles")).toBe(
       "/console/admin/profiles"
     );

@@ -11,7 +11,7 @@ spec:
     {{- toYaml .Values.applicationServices.providerSvc.ingress.entryPoints | nindent 4 }}
   routes:
     {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
-    - match: {{- if .Values.applicationServices.providerSvc.ingress.host }} Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) &&{{ end }} PathPrefix(`/api/provider/v1/auth/`)
+    - match: PathPrefix(`/api/provider/v1/auth/`)
       kind: Rule
       priority: 110
       services:
@@ -19,7 +19,7 @@ spec:
           namespace: {{ include "appliance-control-plane.appsNamespace" . }}
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
-    - match: {{- if .Values.applicationServices.providerSvc.ingress.host }} Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) &&{{ end }} PathPrefix(`/api/provider/`)
+    - match: PathPrefix(`/api/provider/`)
       kind: Rule
       middlewares:
         - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}

@@ -19,7 +19,7 @@ spec:
         - name: {{ include "appliance-control-plane.offeringSvcName" . }}
           port: {{ .Values.applicationServices.offeringSvc.service.port }}
     {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
-    - match: {{- if .Values.applicationServices.providerSvc.ingress.host }} Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) &&{{ end }} PathPrefix(`/api/provider/v1/providers/`)
+    - match: PathPrefix(`/api/provider/v1/providers/`)
       kind: Rule
       middlewares:
         - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}

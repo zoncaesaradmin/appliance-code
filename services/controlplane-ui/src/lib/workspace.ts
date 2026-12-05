@@ -1,10 +1,10 @@
 import type { Session } from "../types";
 
-export type Workspace = "app" | "console" | "geo" | "provider";
+export type Workspace = "app" | "console" | "geo" | "provider" | "operator";
 
 type LandingPolicy = {
-  loginPath: "/app/login" | "/console/login" | "/geo/login" | "/provider/login";
-  authenticatedPath: "/app" | "/home" | "/geo" | "/provider";
+  loginPath: "/app/login" | "/console/login" | "/geo/login" | "/provider/login" | "/operator/login";
+  authenticatedPath: "/app" | "/home" | "/geo" | "/provider" | "/operator";
 };
 
 const defaultLandingPolicy: LandingPolicy = {
@@ -22,7 +22,16 @@ const profileLandingPolicies: Record<string, LandingPolicy> = {
   }
 };
 
-const INTERNAL_PATH = /^(?:\/(?:app|console|geo|provider|home|manage|analyze|admin|account)(?:\/|$)|\/$)/;
+const INTERNAL_PATH = /^(?:\/(?:app|console|geo|provider|operator|home|manage|analyze|admin|account)(?:\/|$)|\/$)/;
+
+function normalizedHostname(hostname: string): string {
+  return hostname.trim().toLowerCase().split(":", 1)[0];
+}
+
+export function isApplicationHost(hostname: string): boolean {
+  const normalized = normalizedHostname(hostname);
+  return normalized === "app.zonited.com" || normalized.startsWith("app.");
+}
 
 export function isApplicationPath(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
@@ -36,10 +45,19 @@ export function isProviderPath(pathname: string): boolean {
   return pathname === "/provider" || pathname.startsWith("/provider/");
 }
 
+export function isOperatorPath(pathname: string): boolean {
+  return pathname === "/operator" || pathname.startsWith("/operator/");
+}
+
 /** Keep legacy console URLs on provider.zonited.com in the provider flow. */
 export function isProviderHost(hostname: string): boolean {
-  const normalized = hostname.trim().toLowerCase().split(":", 1)[0];
+  const normalized = normalizedHostname(hostname);
   return normalized === "provider.zonited.com" || normalized.startsWith("provider.");
+}
+
+export function isOperatorHost(hostname: string): boolean {
+  const normalized = normalizedHostname(hostname);
+  return normalized === "operator.zonited.com" || normalized.startsWith("operator.");
 }
 
 export function isProviderHostPath(pathname: string, hostname: string): boolean {
@@ -48,11 +66,35 @@ export function isProviderHostPath(pathname: string, hostname: string): boolean 
   }
   return (
     isProviderPath(pathname) ||
+    pathname === "/" ||
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
     pathname === "/console" ||
     pathname.startsWith("/console/") ||
     pathname === "/login"
+  );
+}
+
+/** Explicit provider paths select provider authentication even on a LAN IP;
+ * the provider hostname only adds the root landing-page behavior. */
+export function isProviderEntryPath(pathname: string, hostname: string): boolean {
+  return isProviderPath(pathname) || isProviderHostPath(pathname, hostname);
+}
+
+/** Keep legacy console URLs on operator.zonited.com in the operator flow. */
+export function isOperatorHostPath(pathname: string, hostname: string): boolean {
+  if (!isOperatorHost(hostname)) {
+    return false;
+  }
+  return (
+    pathname === "/" ||
+    pathname === "/home" ||
+    pathname.startsWith("/home/") ||
+    pathname === "/console" ||
+    pathname.startsWith("/console/") ||
+    pathname === "/login" ||
+    pathname === "/operator" ||
+    pathname.startsWith("/operator/")
   );
 }
 
@@ -67,6 +109,29 @@ export function defaultLoginPath(profile: string | null | undefined): LandingPol
 
 export function defaultAuthenticatedPath(profile: string | null | undefined): LandingPolicy["authenticatedPath"] {
   return landingPolicyForProfile(profile).authenticatedPath;
+}
+
+/** Hostnames are the public product entrypoints; profiles remain the fallback
+ * for appliance-local and legacy hostnames. */
+export function landingPolicyForHost(hostname: string, profile: string | null | undefined): LandingPolicy {
+  if (isApplicationHost(hostname)) {
+    return { loginPath: "/app/login", authenticatedPath: "/app" };
+  }
+  if (isProviderHost(hostname)) {
+    return { loginPath: "/provider/login", authenticatedPath: "/provider" };
+  }
+  if (isOperatorHost(hostname)) {
+    return { loginPath: "/operator/login", authenticatedPath: "/operator" };
+  }
+  return landingPolicyForProfile(profile);
+}
+
+export function defaultLoginPathForHost(hostname: string, profile: string | null | undefined): LandingPolicy["loginPath"] {
+  return landingPolicyForHost(hostname, profile).loginPath;
+}
+
+export function defaultAuthenticatedPathForHost(hostname: string, profile: string | null | undefined): LandingPolicy["authenticatedPath"] {
+  return landingPolicyForHost(hostname, profile).authenticatedPath;
 }
 
 export function isApplicationEntryPath(pathname: string, profile: string | null | undefined): boolean {
@@ -95,6 +160,9 @@ export function workspaceForPath(pathname: string, profile?: string | null): Wor
   }
   if (isProviderPath(pathname)) {
     return "provider";
+  }
+  if (pathname === "/operator" || pathname.startsWith("/operator/")) {
+    return "operator";
   }
   return "console";
 }
@@ -138,6 +206,7 @@ export function safeNextPath(raw: string | null | undefined, fallback = "/home")
     value === "/app/login" ||
     value === "/geo/login" ||
     value === "/provider/login" ||
+    value === "/operator/login" ||
     value === "/setup"
   ) {
     return fallback;
@@ -167,6 +236,9 @@ export function loginDestination(pathname: string, search: string, profile?: str
   }
   if (isProviderPath(pathname)) {
     return pathname === "/provider/login" ? "/provider" : pathname;
+  }
+  if (pathname === "/operator/login" || pathname === "/operator" || pathname.startsWith("/operator/")) {
+    return pathname === "/operator/login" ? "/operator" : pathname;
   }
   return pathname === "/" ? defaultAuthenticatedPath(profile) : "/home";
 }

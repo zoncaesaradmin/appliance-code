@@ -10,19 +10,27 @@ spec:
   entryPoints:
     {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
   routes:
-    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/provider`)
+    - match: PathPrefix(`/provider`)
       kind: Rule
+      priority: 10
       services:
         - name: {{ include "appliance-control-plane.uiServiceName" . }}
           port: {{ .Values.ui.service.port }}
     - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/api/v1`)
       kind: Rule
+      priority: 100
       middlewares:
         - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}
           namespace: {{ include "appliance-control-plane.namespace" . }}
       services:
         - name: {{ include "appliance-control-plane.fullname" . }}
           port: {{ .Values.service.publicPort }}
+    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/`)
+      kind: Rule
+      priority: 1
+      services:
+        - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          port: {{ .Values.ui.service.port }}
   tls:
     secretName: {{ .Values.ingress.tlsSecretName }}
 {{- end }}

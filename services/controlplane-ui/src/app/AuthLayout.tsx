@@ -81,6 +81,7 @@ export function AuthLayout(props: {
   const isConsole = props.workspace === "console";
   const isGeo = props.workspace === "geo";
   const isProvider = props.workspace === "provider";
+  const isOperator = props.workspace === "operator";
 
   return (
     <div className="auth-layout">
@@ -94,6 +95,8 @@ export function AuthLayout(props: {
                 ? "Boundaries, clearly mapped."
                 : isProvider
                   ? "Provider operations, clearly separated."
+                : isOperator
+                  ? "Local services, clearly coordinated."
                 : "Your Zonited workspace, ready when you are."}
           </h1>
           <p>
@@ -103,6 +106,8 @@ export function AuthLayout(props: {
                 ? "The Geo-Zone workspace for creating and managing geographic boundaries."
                 : isProvider
                   ? "The provider workspace for managing your organization and offerings."
+                : isOperator
+                  ? "The operator workspace for coordinating providers, offerings, and local service coverage."
                 : "A single place to discover, manage, and use the Zonited application."}
           </p>
           <div className="hero-diagram" aria-hidden="true">
@@ -127,7 +132,7 @@ export function AuthLayout(props: {
         <div className="auth-form__center">
           <div className="auth-form__intro">
             <p className="auth-form__welcome">
-              {isConsole ? "Operations Console" : isGeo ? "Geo-Zone" : isProvider ? "Provider Workspace" : "Welcome to Zonited"}
+              {isConsole ? "Operations Console" : isGeo ? "Geo-Zone" : isProvider ? "Provider Workspace" : isOperator ? "Operator Workspace" : "Welcome to Zonited"}
             </p>
             <p className="auth-form__version" aria-live="polite">
               {versionLabel}

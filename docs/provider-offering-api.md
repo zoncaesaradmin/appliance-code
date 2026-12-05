@@ -7,7 +7,7 @@ and orders are owned by `offering-svc`.
 
 ## Entry points
 
-- Provider UI: `https://provider.zonited.com/provider`
+- Provider UI: `https://provider.zonited.com/` (canonical login landing)
 - Provider login: `https://provider.zonited.com/provider/login`
 - Provider API: `/api/provider/v1/...`
 - Customer offering API: `/api/offering/v1/...`

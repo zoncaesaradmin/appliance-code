@@ -36,10 +36,12 @@ function geoEntryPlugin() {
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const [path, query = ""] = (req.url || "").split("?", 2);
+        const hostname = (req.headers.host || "").split(":", 1)[0].toLowerCase();
+        const hostUsesControlPlaneRoot = hostname === "provider.zonited.com" || hostname.startsWith("provider.") || hostname === "operator.zonited.com" || hostname.startsWith("operator.");
         if (req.method === "GET" && ["/geo", "/geo/login", "/geo/zones"].includes(path)) {
           req.url = `/geo.html${query ? `?${query}` : ""}`;
         }
-        if (req.method === "GET" && (path === "/" || path === "/app" || path.startsWith("/app/"))) {
+        if (req.method === "GET" && !hostUsesControlPlaneRoot && (path === "/" || path === "/app" || path.startsWith("/app/"))) {
           req.url = `/app.html${query ? `?${query}` : ""}`;
         }
         next();

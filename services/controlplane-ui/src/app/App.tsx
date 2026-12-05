@@ -10,14 +10,18 @@ import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
 import {
   consolePath,
-  defaultLoginPath,
+  defaultLoginPathForHost,
   isApplicationEntryPath,
   isApplicationPath,
   isGeoEntryPath,
   isGeoPath,
   isProviderHost,
+  isProviderEntryPath,
   isProviderHostPath,
   isProviderPath,
+  isOperatorHost,
+  isOperatorHostPath,
+  isOperatorPath,
   loginDestination,
   workspaceForPath
 } from "../lib/workspace";
@@ -49,6 +53,7 @@ export function App(): React.JSX.Element {
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
   const providerHost = isProviderHost(window.location.hostname);
+  const operatorHost = isOperatorHost(window.location.hostname);
 
   useEffect(() => {
     const onPopState = () =>
@@ -58,17 +63,18 @@ export function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    const providerEntry = providerHost && isProviderHostPath(location.pathname, window.location.hostname);
+    const providerEntry = isProviderEntryPath(location.pathname, window.location.hostname);
+    const operatorEntry = operatorHost && isOperatorHostPath(location.pathname, window.location.hostname);
     const applicationEntry = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname);
-    document.title = providerEntry ? "Zonited provider" : applicationEntry ? "Zonited" : "Zon Appliance";
-  }, [location.pathname, shellState.profile]);
+    document.title = providerEntry ? "Zonited provider" : operatorEntry ? "Zonited operator" : applicationEntry ? "Zonited" : "Zon Appliance";
+  }, [location.pathname, shellState.profile, operatorHost, providerHost]);
 
   useEffect(() => {
     let ignore = false;
     async function boot() {
       setBootError("");
       try {
-        const providerRoute = isProviderHostPath(window.location.pathname, window.location.hostname);
+        const providerRoute = isProviderEntryPath(window.location.pathname, window.location.hostname);
         if (providerRoute) {
           try {
             const status = await providerAuth.session();
@@ -172,7 +178,8 @@ export function App(): React.JSX.Element {
     const pathname = location.pathname;
     const applicationPath = isApplicationPath(pathname) || isApplicationEntryPath(pathname, shellState.profile);
     const geoPath = isGeoPath(pathname) || isGeoEntryPath(pathname, shellState.profile);
-    const providerPath = isProviderHostPath(pathname, window.location.hostname);
+    const providerPath = isProviderEntryPath(pathname, window.location.hostname);
+    const operatorPath = isOperatorHostPath(pathname, window.location.hostname);
     const discoveryPath = pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
     if (shellState.booting) {
       return;
@@ -191,6 +198,10 @@ export function App(): React.JSX.Element {
       navigate(providerAuthenticated ? "/provider" : "/provider/login", true);
       return;
     }
+    if (operatorHost && operatorPath && !isOperatorPath(pathname)) {
+      navigate(shellState.session ? "/operator" : "/operator/login", true);
+      return;
+    }
     if (!shellState.initialized && pathname !== "/setup") {
       navigate("/setup", true);
       return;
@@ -198,10 +209,10 @@ export function App(): React.JSX.Element {
     if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && pathname === "/") {
       // The signed profile chooses the public entry. Unlisted profiles use the
       // operator console; application-core owns the application entry.
-      navigate(defaultLoginPath(shellState.profile), true);
+      navigate(defaultLoginPathForHost(window.location.hostname, shellState.profile), true);
       return;
     }
-    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login") {
+    if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login" && pathname !== "/operator/login") {
       const next = loginDestination(pathname, location.search, shellState.profile);
       if (isApplicationPath(pathname)) {
         navigate(`/app/login?next=${encodeURIComponent(next)}`, true);
@@ -216,7 +227,7 @@ export function App(): React.JSX.Element {
     }
     if (
       shellState.session &&
-      (pathname === "/" || pathname === "/login" || pathname === "/home" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/setup")
+      (pathname === "/" || pathname === "/login" || pathname === "/home" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/operator/login" || pathname === "/setup")
     ) {
       const destination = loginDestination(pathname, location.search, shellState.profile);
       navigate(!isSystemAdministrator(shellState.session) && destination === "/home" ? "/operator" : destination, true);
@@ -294,7 +305,7 @@ export function App(): React.JSX.Element {
   }
 
   const applicationPath = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile);
-  const providerPath = isProviderHostPath(location.pathname, window.location.hostname);
+  const providerPath = isProviderEntryPath(location.pathname, window.location.hostname);
   const discoveryPath = location.pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
 
   if (shellState.initialized && applicationPath && !applicationAuthenticated && !discoveryPath) {

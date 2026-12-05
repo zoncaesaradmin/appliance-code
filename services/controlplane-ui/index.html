@@ -18,16 +18,19 @@
       (() => {
         const hostname = window.location.hostname;
         const providerHost = hostname === "provider.zonited.com" || hostname.startsWith("provider.");
-        if (!providerHost) return;
+        const operatorHost = hostname === "operator.zonited.com" || hostname.startsWith("operator.");
+        if (!providerHost && !operatorHost) return;
 
-        document.title = "Zonited provider";
-        document.querySelector('meta[name="application-name"]')?.setAttribute("content", "Zonited provider");
+        document.title = providerHost ? "Zonited provider" : "Zonited operator";
+        document.querySelector('meta[name="application-name"]')?.setAttribute("content", providerHost ? "Zonited provider" : "Zonited operator");
         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#7F1D3D");
-        document.querySelector('meta[name="description"]')?.setAttribute("content", "Zonited provider workspace for local services and provider operations.");
-        document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/provider-manifest.webmanifest");
-        document.querySelector('link[rel="icon"][sizes="16x16"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
-        document.querySelector('link[rel="icon"][sizes="32x32"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
-        document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+        document.querySelector('meta[name="description"]')?.setAttribute("content", providerHost ? "Zonited provider workspace for local services and provider operations." : "Zonited operator workspace for provider network operations.");
+        if (providerHost) {
+          document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/provider-manifest.webmanifest");
+          document.querySelector('link[rel="icon"][sizes="16x16"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+          document.querySelector('link[rel="icon"][sizes="32x32"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+          document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", "/zonited-provider-logo-square.png");
+        }
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

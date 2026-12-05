@@ -522,12 +522,12 @@ func TestNetworkPolicyDefaultDenyPresent(t *testing.T) {
 
 func TestIngressRouteOnlyReferencesPublicService(t *testing.T) {
 	docs := renderChart(t, defaultRenderArgs()...)
-	routes := findByKind(docs, "IngressRoute")
-	if len(routes) != 1 {
-		t.Fatalf("expected exactly one IngressRoute, got %d", len(routes))
+	route := findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName)
+	if route == nil {
+		t.Fatal("expected primary IngressRoute")
 	}
 
-	services, _ := at(routes[0], "spec", "routes").([]any)
+	services, _ := at(route, "spec", "routes").([]any)
 	if len(services) == 0 {
 		t.Fatal("IngressRoute should declare at least one route")
 	}
@@ -662,11 +662,11 @@ func TestUIConfigMapDefaultsToRenderedControlPlaneServiceNames(t *testing.T) {
 
 func TestIngressRoutesAPIToControlPlaneAndRootToUI(t *testing.T) {
 	docs := renderChart(t, defaultRenderArgs()...)
-	routes := findByKind(docs, "IngressRoute")
-	if len(routes) != 1 {
-		t.Fatalf("expected exactly one IngressRoute, got %d", len(routes))
+	route := findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName)
+	if route == nil {
+		t.Fatal("expected primary IngressRoute")
 	}
-	routeList, _ := at(routes[0], "spec", "routes").([]any)
+	routeList, _ := at(route, "spec", "routes").([]any)
 	if len(routeList) != 2 {
 		t.Fatalf("expected API and UI routes, got %d", len(routeList))
 	}
@@ -703,22 +703,68 @@ func TestIngressRoutesAPIToControlPlaneAndRootToUI(t *testing.T) {
 	}
 }
 
+func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
+	docs := renderChart(t, defaultRenderArgs()...)
+	operatorRoute := findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName+"-operator-ui")
+	if operatorRoute == nil {
+		t.Fatal("expected operator host IngressRoute")
+	}
+	operatorRoutes, _ := at(operatorRoute, "spec", "routes").([]any)
+	if len(operatorRoutes) != 2 {
+		t.Fatalf("operator host route count = %d, want API and UI routes", len(operatorRoutes))
+	}
+	for _, raw := range operatorRoutes {
+		route := raw.(map[string]any)
+		match := route["match"].(string)
+		if !strings.HasPrefix(match, "Host(`operator.zonited.com`) && ") {
+			t.Fatalf("operator route match = %q, want operator host", match)
+		}
+	}
+
+	providerDocs := renderChart(t, append(defaultRenderArgs(),
+		"--set", "config.enabledCapabilities[0]=provider-management",
+		"--set", "applicationServices.providerSvc.enabled=true",
+	)...)
+	providerRoute := findByKindAndName(providerDocs, "IngressRoute", controlPlaneDeploymentName+"-provider-ui")
+	if providerRoute == nil {
+		t.Fatal("expected provider host IngressRoute")
+	}
+	providerRoutes, _ := at(providerRoute, "spec", "routes").([]any)
+	foundProviderRoot := false
+	foundProviderPath := false
+	for _, raw := range providerRoutes {
+		match := raw.(map[string]any)["match"]
+		if match == "Host(`provider.zonited.com`) && PathPrefix(`/`)" {
+			foundProviderRoot = true
+		}
+		if match == "PathPrefix(`/provider`)" {
+			foundProviderPath = true
+		}
+	}
+	if !foundProviderRoot {
+		t.Fatal("expected provider host root route")
+	}
+	if !foundProviderPath {
+		t.Fatal("expected host-independent provider path route")
+	}
+}
+
 func TestIngressRouteExposesWebUIOnlyWhenInstallerEnablesPair(t *testing.T) {
 	base := renderChart(t, defaultRenderArgs()...)
-	routes := findByKind(base, "IngressRoute")
-	if len(routes) != 1 {
-		t.Fatalf("expected one IngressRoute, got %d", len(routes))
+	route := findByKindAndName(base, "IngressRoute", controlPlaneDeploymentName)
+	if route == nil {
+		t.Fatal("expected primary IngressRoute")
 	}
-	for _, raw := range at(routes[0], "spec", "routes").([]any) {
+	for _, raw := range at(route, "spec", "routes").([]any) {
 		if raw.(map[string]any)["match"].(string) == "PathPrefix(`/webui`)" {
 			t.Fatal("WebUI route must be absent unless the paired delivery artifacts enable it")
 		}
 	}
 
 	docs := renderChart(t, append(defaultRenderArgs(), "--set", "ingress.webUIEnabled=true")...)
-	routes = findByKind(docs, "IngressRoute")
+	route = findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName)
 	found := false
-	for _, raw := range at(routes[0], "spec", "routes").([]any) {
+	for _, raw := range at(route, "spec", "routes").([]any) {
 		route := raw.(map[string]any)
 		if route["match"] != "PathPrefix(`/webui`)" {
 			continue
@@ -737,10 +783,6 @@ func TestIngressRouteExposesWebUIOnlyWhenInstallerEnablesPair(t *testing.T) {
 
 func TestIngressRouteOmitsPlaintextHTTPWithoutCapability(t *testing.T) {
 	docs := renderChart(t, defaultRenderArgs()...)
-	routes := findByKind(docs, "IngressRoute")
-	if len(routes) != 1 {
-		t.Fatalf("expected exactly one IngressRoute, got %d", len(routes))
-	}
 	tlsRoute := findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName)
 	if tlsRoute == nil {
 		t.Fatal("expected TLS IngressRoute")
