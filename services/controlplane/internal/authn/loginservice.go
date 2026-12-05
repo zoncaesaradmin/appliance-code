@@ -96,6 +96,18 @@ func NewSessionService(
 // and, on success, creates a new session family with an access token and
 // rotating refresh credential. V1 only accepts AuthDomainLocal.
 func (s *SessionService) Login(ctx context.Context, sourceAddr, requestID, domain, username, password string) (LoginResult, error) {
+	return s.login(ctx, sourceAddr, requestID, domain, username, password, nil)
+}
+
+// LoginWithPolicy authenticates a local password and evaluates policy after
+// the password is verified but before a session is issued. This keeps
+// audience-specific entrypoints on the same credential verifier without
+// creating a session for a user who is not eligible for that audience.
+func (s *SessionService) LoginWithPolicy(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
+	return s.login(ctx, sourceAddr, requestID, domain, username, password, policy)
+}
+
+func (s *SessionService) login(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
 	normalizedDomain, err := NormalizeAuthDomain(domain)
 	if err != nil {
 		return LoginResult{}, err
@@ -103,7 +115,7 @@ func (s *SessionService) Login(ctx context.Context, sourceAddr, requestID, domai
 
 	switch normalizedDomain {
 	case AuthDomainLocal:
-		return s.loginLocalPassword(ctx, sourceAddr, requestID, username, password)
+		return s.loginLocalPassword(ctx, sourceAddr, requestID, username, password, policy)
 	default:
 		// NormalizeAuthDomain already rejects unknowns; keep an explicit
 		// branch so new domains are added here rather than by falling through.
@@ -131,7 +143,7 @@ func (s *SessionService) Guest(ctx context.Context, sourceAddr, requestID, name 
 	return result, nil
 }
 
-func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, requestID, username, password string) (LoginResult, error) {
+func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, requestID, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
 	normalized, err := NormalizeUsername(username)
 	if err != nil {
 		return LoginResult{}, ErrInvalidCredentials
@@ -172,6 +184,12 @@ func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, req
 			return LoginResult{}, err
 		}
 		return LoginResult{}, ErrInvalidCredentials
+	}
+
+	if policy != nil {
+		if err := policy(ctx, user); err != nil {
+			return LoginResult{}, err
+		}
 	}
 
 	if err := s.throttle.Reset(ctx, normalized); err != nil {

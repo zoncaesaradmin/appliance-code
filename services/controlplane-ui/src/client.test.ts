@@ -65,6 +65,24 @@ describe("remote control-plane client", () => {
     }
   });
 
+  it("uses the operator-only login endpoint for operator credentials", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        accessToken: "access",
+        refreshToken: "refresh",
+        accessExpiresAt: "2026-08-03T02:00:00Z"
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new RemoteControlPlaneClient("https://appliance.example/");
+    await client.loginAsOperator("op1", "secret");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://appliance.example/api/v1/operator/auth/login");
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ username: "op1", password: "secret", domain: "local" });
+  });
+
   it("encodes repository path segments while preserving repository slashes", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ items: ["latest"] }));
     vi.stubGlobal("fetch", fetchMock);

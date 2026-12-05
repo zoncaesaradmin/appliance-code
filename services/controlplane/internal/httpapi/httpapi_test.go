@@ -161,7 +161,7 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 	deps := httpapi.Deps{
 		Logger: logger,
 		Auth:   authDeps,
-		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, OperatorStore: services.OperatorStore},
+		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, Roles: services.Roles, OperatorStore: services.OperatorStore},
 		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorStore: services.OperatorStore, RoleStore: services.RoleStore, Operators: services.Operators},
 		CapabilitiesH: &httpapi.CapabilitiesHandlers{
 			Profile:      services.ApplianceProfile.Name,
@@ -534,6 +534,33 @@ func TestLoginHTTPEndToEnd(t *testing.T) {
 	}
 	if session.AuthMethod != "session" {
 		t.Errorf("session.authMethod = %q, want session", session.AuthMethod)
+	}
+}
+
+func TestOperatorLoginRequiresOperatorMemberRole(t *testing.T) {
+	ts := newTestServer(t)
+	ts.bootstrapAdmin(t, "admin", testPassword)
+	ts.createUserWithRole(t, "op1", testPassword, roles.OperatorMemberRoleID)
+
+	adminResp := ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"admin","password":%q}`, testPassword))
+	if adminResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("administrator operator-login status = %d, want 401", adminResp.StatusCode)
+	}
+	adminResp.Body.Close()
+
+	operatorResp := ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"op1","password":%q}`, testPassword))
+	defer operatorResp.Body.Close()
+	if operatorResp.StatusCode != http.StatusOK {
+		t.Fatalf("operator-login status = %d, want 200", operatorResp.StatusCode)
+	}
+	var login struct {
+		AccessToken string `json:"accessToken"`
+	}
+	if err := json.NewDecoder(operatorResp.Body).Decode(&login); err != nil {
+		t.Fatalf("decode operator login: %v", err)
+	}
+	if login.AccessToken == "" {
+		t.Fatal("operator login returned an empty access token")
 	}
 }
 

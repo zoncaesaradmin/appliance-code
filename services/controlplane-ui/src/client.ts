@@ -206,6 +206,7 @@ export interface ControlPlaneClient {
   deleteOfferingCoverage(providerID: string, offeringID: string, geoZoneID: string): Promise<void>;
   sendOperatorOutreach(request: OperatorOutreachRequest): Promise<{ status: string; user_state?: string; reason?: string }>;
   login(username: string, password: string, domain?: string): Promise<LoginResponse>;
+  loginAsOperator(username: string, password: string, domain?: string): Promise<LoginResponse>;
   loginAsGuest(name: string): Promise<LoginResponse>;
   refresh(): Promise<LoginResponse>;
   logout(): Promise<void>;
@@ -443,6 +444,16 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     // Login UI omits domain; empty/omitted values become local here and on the server.
     const resolvedDomain = (domain ?? "").trim().toLowerCase() || "local";
     return this.request("/api/v1/auth/login", {
+      method: "POST",
+      body: { username, password, domain: resolvedDomain },
+      auth: false,
+      retryAuth: false
+    });
+  }
+
+  async loginAsOperator(username: string, password: string, domain?: string): Promise<LoginResponse> {
+    const resolvedDomain = (domain ?? "").trim().toLowerCase() || "local";
+    return this.request("/api/v1/operator/auth/login", {
       method: "POST",
       body: { username, password, domain: resolvedDomain },
       auth: false,

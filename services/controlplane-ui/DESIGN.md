@@ -27,10 +27,10 @@
 - Primary action: resolve provider access and keep the offering catalog ready for service
 - Adjectives: grounded, decisive, local, accountable
 - Aesthetic essence: warm operations desk / provider network ledger / quiet urgency
-- Signature move: a compact work queue and “operator moves” panel replace appliance telemetry as the landing-page focus
+- Signature move: a single dark service brief with open work, live provider count, enabled offering count, and one request-queue action replaces appliance telemetry and generic dashboard cards as the landing-page focus
 - The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
-- The operator landing page is state-based: provider applications needing review, active providers, and enabled offerings are the first-order signals. Provider coverage remains a separate workflow from provider approval.
+- The operator landing page is state-based: provider applications needing review, active providers, and enabled offerings are the first-order signals. Provider coverage remains a separate workflow from provider approval. Network-load failures stay inline and recoverable with a retry action.
 
 ## Aesthetic
 
@@ -144,6 +144,11 @@
   provider host. `/provider/login` now selects provider OTP on a LAN IP, and
   provider API ingress follows the explicit `/api/provider/...` path instead
   of requiring the public provider hostname.
+- 2026-12-05: Reworked the operator landing surface into a route-owned service
+  network desk. Operator pages no longer fall back to the appliance
+  Home/Manage/Admin shell; the landing page now uses service-network copy, a
+  single open-work brief, task-led shortcuts, and a recoverable load-error
+  state.
 
 - 2026-12-04: Added provider-specific install metadata for `provider.zonited.com`:
   separate app name, manifest, theme metadata, and a single replaceable

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"appliance-code/services/controlplane/internal/bootstrap"
 	"appliance-code/services/controlplane/internal/operators"
 	"appliance-code/services/controlplane/internal/reqauth"
+	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/storage"
 )
 
@@ -19,6 +21,7 @@ import (
 type AuthHandlers struct {
 	Sessions      *authn.SessionService
 	Operators     *operators.Service
+	Roles         *roles.Service
 	OperatorStore storage.OperatorStore
 }
 
@@ -39,6 +42,39 @@ type guestRequest struct {
 }
 
 func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
+	h.login(w, r, nil)
+}
+
+// OperatorLogin is the operator-audience entrypoint. It intentionally shares
+// the local password verifier with the appliance console but rejects
+// administrator and ordinary control-plane users before issuing a session.
+func (h *AuthHandlers) OperatorLogin(w http.ResponseWriter, r *http.Request) {
+	h.login(w, r, func(ctx context.Context, user storage.Operator) error {
+		if h.Roles == nil {
+			return errors.New("operator login roles service is unavailable")
+		}
+		assigned, err := h.Roles.ListOperatorRoles(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		operatorMember := false
+		administrator := false
+		for _, role := range assigned {
+			switch role.ID {
+			case roles.OperatorMemberRoleID:
+				operatorMember = true
+			case roles.AdministratorRoleID:
+				administrator = true
+			}
+		}
+		if !operatorMember || administrator {
+			return authn.ErrInvalidCredentials
+		}
+		return nil
+	})
+}
+
+func (h *AuthHandlers) login(w http.ResponseWriter, r *http.Request, policy func(context.Context, storage.Operator) error) {
 	var req loginRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		WriteValidationProblem(w, r, "invalid request body", nil)
@@ -55,7 +91,12 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.Sessions.Login(r.Context(), r.RemoteAddr, requestIDFromRequest(r), domain, req.Username, req.Password)
+	var result authn.LoginResult
+	if policy == nil {
+		result, err = h.Sessions.Login(r.Context(), r.RemoteAddr, requestIDFromRequest(r), domain, req.Username, req.Password)
+	} else {
+		result, err = h.Sessions.LoginWithPolicy(r.Context(), r.RemoteAddr, requestIDFromRequest(r), domain, req.Username, req.Password, policy)
+	}
 	switch {
 	case errors.Is(err, authn.ErrUnsupportedAuthDomain):
 		WriteValidationProblem(w, r, err.Error(), nil)

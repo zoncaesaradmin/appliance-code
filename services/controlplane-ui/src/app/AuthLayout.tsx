@@ -13,7 +13,7 @@ export function AuthLayout(props: {
   onGuest: (name: string, persist: boolean) => Promise<void>;
   workspace: Workspace;
 }): React.JSX.Element {
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState(() => props.workspace === "operator" ? "" : "admin");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [domain, setDomain] = useState("local");
@@ -22,6 +22,10 @@ export function AuthLayout(props: {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [productVersion, setProductVersion] = useState<string>("");
+
+  useEffect(() => {
+    setUsername(props.workspace === "operator" ? "" : "admin");
+  }, [props.workspace]);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,7 +147,7 @@ export function AuthLayout(props: {
           </div>
             <form className="stack-form auth-form__fields" method="post" onSubmit={handleSubmit}>
               <label className="field">
-                <span>Username</span>
+                <span>{isOperator ? "Operator username" : "Username"}</span>
                 <input
                   name="username"
                   value={username}
@@ -153,7 +157,7 @@ export function AuthLayout(props: {
                 />
               </label>
               <label className="field">
-                <span>Password</span>
+                <span>{isOperator ? "Operator password" : "Password"}</span>
                 <input
                   name="password"
                   type="password"
@@ -192,10 +196,10 @@ export function AuthLayout(props: {
             </label>
             {error ? <div className="message message--error">{error}</div> : null}
             <button className="button button--primary" disabled={submitting} type="submit">
-              {submitting ? "Working..." : props.mode === "setup" ? "Create administrator" : "Continue"}
+              {submitting ? "Working..." : props.mode === "setup" ? "Create administrator" : isOperator ? "Sign in to operator workspace" : "Continue"}
             </button>
           </form>
-          {props.mode === "login" && props.guestAccess ? (
+          {props.mode === "login" && props.guestAccess && !isOperator ? (
             <form className="stack-form auth-form__guest" method="post" onSubmit={handleGuest}>
               <div className="auth-form__guest-heading">
                 <span>Guest access</span>

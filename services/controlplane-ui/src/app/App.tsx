@@ -257,7 +257,9 @@ export function App(): React.JSX.Element {
 
   async function handleLogin(username: string, password: string, persist: boolean): Promise<void> {
     // Login omits domain in the UI; client/backend default to local.
-    const tokens = await client.login(username, password);
+    const tokens = isOperatorPath(location.pathname)
+      ? await client.loginAsOperator(username, password)
+      : await client.login(username, password);
     setAuthPersist(persist);
     saveAuth(tokens);
     setRefreshKey((value) => value + 1);
@@ -281,7 +283,7 @@ export function App(): React.JSX.Element {
   async function handleLogout(): Promise<void> {
     await client.logout();
     setShellState((current) => ({ ...current, session: null }));
-    navigate("/console/login", true);
+    navigate(isOperatorPath(location.pathname) ? "/operator/login" : "/console/login", true);
   }
 
   async function handleApplicationLogout(): Promise<void> {
@@ -358,7 +360,11 @@ export function App(): React.JSX.Element {
     );
   }
 
-  if (isOperatorUser(shellState.session!)) {
+  // The URL space owns the shell chrome. The backend still owns the security
+  // decision; an operator session must be audience-checked before these APIs
+  // return data. Keeping the shell route-led prevents an operator page from
+  // falling back into the appliance Home/Manage/Admin chrome.
+  if (isOperatorPath(location.pathname) || isOperatorUser(shellState.session!)) {
     return (
       <OperatorShell
         pathname={location.pathname}
@@ -368,7 +374,7 @@ export function App(): React.JSX.Element {
         onSignedOut={() => {
           clearAuth();
           setShellState((current) => ({ ...current, session: null }));
-          navigate("/console/login", true);
+          navigate("/operator/login", true);
         }}
       />
     );

@@ -42,11 +42,11 @@ export function OperatorShell(props: {
           <img className="operator-shell__logo" src="/zonited-logo-circle.png" alt="Zonited" />
           <span>
             <strong>Zonited</strong>
-            <small>Operator workspace</small>
+            <small>Service network</small>
           </span>
         </button>
         <div className="operator-shell__header-actions">
-          <span className="operator-shell__account-label">OPERATIONS DESK</span>
+          <span className="operator-shell__account-label">OPERATOR DESK</span>
           <div className="operator-shell__user-wrap">
             <button
               className="operator-shell__user"
@@ -57,7 +57,7 @@ export function OperatorShell(props: {
               <span className="operator-shell__avatar" aria-hidden="true">{(props.session.displayName || props.session.username).slice(0, 1).toUpperCase()}</span>
               <span>
                 <strong>{props.session.displayName || props.session.username}</strong>
-                <small>Operator account</small>
+                <small>Operator user</small>
               </span>
               <span className="operator-shell__chevron" aria-hidden="true">⌄</span>
             </button>
@@ -112,8 +112,8 @@ export function OperatorShell(props: {
         />
       </main>
       <footer className="operator-shell__footer">
-        <span>Zonited operator workspace</span>
-        <span>Provider network operations</span>
+        <span>Zonited service network</span>
+        <span>Provider access · offerings · coverage</span>
       </footer>
     </div>
   );

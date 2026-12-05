@@ -114,7 +114,7 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 	deps := httpapi.Deps{
 		Logger: logger,
 		Auth:   authDeps,
-		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, OperatorStore: services.OperatorStore},
+		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, Roles: services.Roles, OperatorStore: services.OperatorStore},
 		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorStore: services.OperatorStore, RoleStore: services.RoleStore, Operators: services.Operators},
 		CapabilitiesH: &httpapi.CapabilitiesHandlers{
 			Profile:      services.ApplianceProfile.Name,
