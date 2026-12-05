@@ -10,11 +10,11 @@ fail() {
   exit 1
 }
 
-for entry in index.html app.html geo.html; do
+for entry in index.html app.html geo.html provider.html; do
   [[ -f "${UI_DIR}/${entry}" ]] || fail "missing Vite entry ${entry}"
 done
 
-grep -Eq '^COPY tsconfig\.json index\.html app\.html geo\.html \./$' "${CONTAINERFILE}" \
+grep -Eq '^COPY tsconfig\.json index\.html app\.html geo\.html provider\.html \./$' "${CONTAINERFILE}" \
   || fail "web-build stage must copy all Vite HTML entrypoints"
 
 echo "test-controlplane-ui-build-context: ok"

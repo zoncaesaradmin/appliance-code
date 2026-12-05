@@ -97,9 +97,9 @@ pkg_out="$(make -n -C "${ROOT}" \
   TARGET_ARCH="${foreign_arch}" \
   OPEN_WEBUI_SOURCE_DIR=/tmp/owui-src \
   package-open-webui-image-archive 2>&1)" || true
-echo "${pkg_out}" | grep -Eq "HOST_ARCH=\"?${host_go}\"?" \
+grep -Eq "HOST_ARCH=\"?${host_go}\"?" <<<"${pkg_out}" \
   || fail "package-open-webui dry-run must keep HOST_ARCH=${host_go} under TARGET_ARCH=${foreign_arch}"
-echo "${pkg_out}" | grep -Eq "TARGET_ARCH=\"?${foreign_arch}\"?" \
+grep -Eq "TARGET_ARCH=\"?${foreign_arch}\"?" <<<"${pkg_out}" \
   || fail "package-open-webui dry-run must set TARGET_ARCH=${foreign_arch}"
 
 # Makefile must detect HOST_ARCH without host Go (bare build-host bootstrap).
@@ -108,7 +108,7 @@ no_go_host="$(PATH=/usr/bin:/bin:/usr/sbin:/sbin make -C "${ROOT}" -n \
   TARGET_ARCH="${foreign_arch}" \
   OPEN_WEBUI_SOURCE_DIR=/tmp/owui-src \
   package-open-webui-image-archive 2>&1)" || true
-echo "${no_go_host}" | grep -Eq "HOST_ARCH=\"?${host_go}\"?" \
+grep -Eq "HOST_ARCH=\"?${host_go}\"?" <<<"${no_go_host}" \
   || fail "Makefile must resolve HOST_ARCH=${host_go} when go is absent from PATH"
 
 echo "test-export-open-webui-multiarch: ok"
