@@ -44,6 +44,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 	mustWriteFile(t, filepath.Join(root, "index.html"), "<!doctype html><html><body>controlplane-ui</body></html>")
 	mustWriteFile(t, filepath.Join(root, "app.html"), "<!doctype html><html><body>zonited-app</body></html>")
 	mustWriteFile(t, filepath.Join(root, "geo.html"), "<!doctype html><html><body>geo-zone-ui</body></html>")
+	mustWriteFile(t, filepath.Join(root, "provider.html"), "<!doctype html><html><body>zonited-provider</body></html>")
 	mustWriteFile(t, filepath.Join(root, "assets", "app.js"), "console.log('ok');")
 
 	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
@@ -69,17 +70,43 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 		}
 	})
 
-	t.Run("provider and operator roots serve the control-plane document", func(t *testing.T) {
-		for _, host := range []string{"provider.zonited.com", "operator.zonited.com"} {
-			req := httptest.NewRequest(http.MethodGet, "https://"+host+"/", nil)
+	t.Run("provider roots serve the provider document", func(t *testing.T) {
+		for _, path := range []string{"/", "/provider/login", "/home"} {
+			req := httptest.NewRequest(http.MethodGet, "https://provider.zonited.com"+path, nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK {
-				t.Fatalf("%s got status %d, want 200", host, rec.Code)
+				t.Fatalf("%s got status %d, want 200", path, rec.Code)
 			}
-			if !strings.Contains(rec.Body.String(), "controlplane-ui") {
-				t.Fatalf("%s expected control-plane document, got %q", host, rec.Body.String())
+			if !strings.Contains(rec.Body.String(), "zonited-provider") {
+				t.Fatalf("%s expected provider document, got %q", path, rec.Body.String())
 			}
+		}
+	})
+
+	t.Run("explicit provider paths serve the provider document on other hosts", func(t *testing.T) {
+		for _, path := range []string{"/provider", "/provider/login"} {
+			req := httptest.NewRequest(http.MethodGet, "https://192.168.1.101"+path, nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s got status %d, want 200", path, rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), "zonited-provider") {
+				t.Fatalf("%s expected provider document, got %q", path, rec.Body.String())
+			}
+		}
+	})
+
+	t.Run("operator root serves the control-plane document", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "https://operator.zonited.com/", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("operator root got status %d, want 200", rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "controlplane-ui") {
+			t.Fatalf("operator root expected control-plane document, got %q", rec.Body.String())
 		}
 	})
 

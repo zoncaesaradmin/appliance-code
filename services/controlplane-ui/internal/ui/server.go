@@ -25,14 +25,15 @@ type controlPlane interface {
 }
 
 type Server struct {
-	cfg          Config
-	cp           controlPlane
-	logger       uilogging.Logger
-	indexPath    string
-	appIndexPath string
-	geoIndexPath string
-	assetsRoot   string
-	assets       http.Handler
+	cfg               Config
+	cp                controlPlane
+	logger            uilogging.Logger
+	indexPath         string
+	appIndexPath      string
+	geoIndexPath      string
+	providerIndexPath string
+	assetsRoot        string
+	assets            http.Handler
 }
 
 func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, error) {
@@ -47,14 +48,15 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 	}
 	staticDir := filepath.Clean(cfg.StaticDir)
 	server := &Server{
-		cfg:          cfg,
-		cp:           cp,
-		logger:       logger,
-		indexPath:    filepath.Join(staticDir, "index.html"),
-		appIndexPath: filepath.Join(staticDir, "app.html"),
-		geoIndexPath: filepath.Join(staticDir, "geo.html"),
-		assetsRoot:   staticDir,
-		assets:       http.FileServer(http.Dir(staticDir)),
+		cfg:               cfg,
+		cp:                cp,
+		logger:            logger,
+		indexPath:         filepath.Join(staticDir, "index.html"),
+		appIndexPath:      filepath.Join(staticDir, "app.html"),
+		geoIndexPath:      filepath.Join(staticDir, "geo.html"),
+		providerIndexPath: filepath.Join(staticDir, "provider.html"),
+		assetsRoot:        staticDir,
+		assets:            http.FileServer(http.Dir(staticDir)),
 	}
 
 	mux := http.NewServeMux()
@@ -120,8 +122,16 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 	// The application bundle owns the application hostname's root. Provider
 	// and operator hostnames use the control-plane bundle at root so their
 	// host-aware React router can select the correct login surface.
-	if path == "" && (isProviderHost(r.Host) || isOperatorHost(r.Host)) {
+	if isProviderHost(r.Host) && isProviderHostPath(path) {
+		s.serveProviderIndex(w, r)
+		return
+	}
+	if isOperatorHost(r.Host) && path == "" {
 		s.serveIndex(w, r)
+		return
+	}
+	if isProviderDocument(path) {
+		s.serveProviderIndex(w, r)
 		return
 	}
 	if path == "geo" || strings.HasPrefix(path, "geo/") {
@@ -159,6 +169,14 @@ func isApplicationDocument(path string) bool {
 	return path == "" || path == "app" || strings.HasPrefix(path, "app/")
 }
 
+func isProviderDocument(path string) bool {
+	return path == "provider" || strings.HasPrefix(path, "provider/")
+}
+
+func isProviderHostPath(path string) bool {
+	return path == "" || path == "login" || path == "home" || strings.HasPrefix(path, "home/") || path == "console" || strings.HasPrefix(path, "console/") || isProviderDocument(path)
+}
+
 func (s *Server) serveAppIndex(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(s.appIndexPath); err != nil {
 		s.logger.WithContext(r.Context()).Warnw("Application UI static bundle missing", "indexPath", s.appIndexPath, "error", err)
@@ -179,6 +197,16 @@ func (s *Server) serveGeoIndex(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, s.geoIndexPath)
 }
 
+func (s *Server) serveProviderIndex(w http.ResponseWriter, r *http.Request) {
+	if _, err := os.Stat(s.providerIndexPath); err != nil {
+		s.logger.WithContext(r.Context()).Warnw("Provider UI static bundle missing", "indexPath", s.providerIndexPath, "error", err)
+		http.Error(w, "provider UI bundle is not available", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, s.providerIndexPath)
+}
+
 func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	fullPath := filepath.Join(s.assetsRoot, filepath.Clean(strings.TrimPrefix(r.URL.Path, "/")))
 	info, err := os.Stat(fullPath)
@@ -188,6 +216,8 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/assets/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if r.URL.Path == "/manifest.webmanifest" || r.URL.Path == "/provider-manifest.webmanifest" || r.URL.Path == "/sw.js" {
+		w.Header().Set("Cache-Control", "no-cache")
 	}
 	s.assets.ServeHTTP(w, r)
 }

@@ -1,21 +1,26 @@
-const CACHE_NAME = "zonity-shell-v26";
+const CACHE_NAME = "zonity-shell-v27";
 const SHELL_URLS = [
   "/",
   "/app",
   "/app/login",
   "/operator/login",
   "/provider/login",
+  "/provider.html",
   "/geo",
   "/geo/zones",
   "/geo/login",
   "/manifest.webmanifest",
   "/provider-manifest.webmanifest",
+  "/host-metadata.js",
   "/favicon-32.png",
   "/favicon-16.png",
   "/apple-touch-icon.png",
   "/zonited-login-neighborhood.jpg",
   "/zonited-logo-square.png",
   "/zonited-provider-logo-square.png",
+  "/zonited-provider-favicon-16.png",
+  "/zonited-provider-favicon-32.png",
+  "/zonited-provider-apple-touch-icon.png",
   "/zonited-provider-login-workshop.png"
 ];
 

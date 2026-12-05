@@ -1,19 +1,43 @@
 {
   "id": "/provider/",
-  "name": "Zonited provider",
-  "short_name": "Zonited provider",
-  "description": "Zonited provider workspace for local services and provider operations.",
+  "name": "Zonited Provider",
+  "short_name": "Provider",
+  "description": "Zonited Provider — manage your local services and provider operations.",
   "start_url": "/provider/login",
-  "scope": "/",
+  "scope": "/provider/",
   "display": "standalone",
   "background_color": "#FFF9F1",
-  "theme_color": "#7F1D3D",
+  "theme_color": "#D9B238",
   "icons": [
+    {
+      "src": "/zonited-provider-favicon-16.png",
+      "sizes": "16x16",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/zonited-provider-favicon-32.png",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/zonited-provider-apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/zonited-provider-logo-square.png",
       "sizes": "1024x1024",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/zonited-provider-logo-square.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
