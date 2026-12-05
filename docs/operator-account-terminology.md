@@ -2,6 +2,10 @@
 
 This is the implementation checklist for the single-operator appliance model.
 
+The administrator may create ordinary control-plane users in addition to
+operator users. The identity and data ownership details for that distinction
+are recorded in [Operator identity and data-boundary plan](operator-identity-and-data-boundary-plan.md).
+
 ## Canonical model
 
 | Concept | Meaning | User-facing term |
@@ -20,8 +24,10 @@ show it.
 ## API and service changes
 
 - `/api/v1/operators` is the operator-user administration API.
+- General control-plane user administration remains available to the
+  administrator; it is not replaced by operator-user administration.
 - Operator-user creation accepts `username` and `password`; the account gets
-  the `operator-member` role.
+  the `operator-member` role and an explicit operator-user registry record.
 - Tenant routes, tenant-member routes, tenant roles, and tenant storage are
   removed.
 - Authenticated control-plane requests derive the operator account from the

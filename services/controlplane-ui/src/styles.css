@@ -2462,10 +2462,10 @@ body:has(.video-player) {
 .provider-login__country select {
   box-sizing: border-box;
   min-height: 3.1rem;
-  border: 1px solid var(--provider-border);
+  border: 1px solid color-mix(in srgb, var(--action-deep-sage) 32%, var(--surface-sage));
   border-radius: 0.65rem;
   color: var(--provider-field-ink);
-  background: #fffdf8;
+  background: var(--surface-sage);
   font: inherit;
 }
 
@@ -2522,9 +2522,10 @@ body:has(.video-player) {
 
 .provider-login__country select:focus,
 .provider-login .text-input:focus {
-  border-color: var(--provider-accent);
+  border-color: var(--action-deep-sage);
+  background: var(--surface-sage);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(155, 47, 75, 0.2);
+  box-shadow: none;
 }
 
 .provider-login .form-error {
