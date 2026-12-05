@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS maintenance_checkpoints (
     updated_at   TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS operator_accounts (
+CREATE TABLE IF NOT EXISTS control_plane_users (
     id                 TEXT PRIMARY KEY,
     username           TEXT NOT NULL UNIQUE,
     display_name       TEXT NOT NULL,
@@ -45,8 +45,33 @@ CREATE TABLE IF NOT EXISTS operator_accounts (
     updated_at         TEXT NOT NULL
 );
 
+-- A business operator account is not a login. It is the stable organization
+-- boundary shared by all of that operator's staff users and provider data.
+CREATE TABLE IF NOT EXISTS operator_accounts (
+    id                TEXT PRIMARY KEY,
+    display_name      TEXT NOT NULL,
+    state             TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'disabled')),
+    created_by_user_id TEXT REFERENCES control_plane_users (id),
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS operator_account_memberships (
+    operator_account_id TEXT NOT NULL REFERENCES operator_accounts (id) ON DELETE CASCADE,
+    operator_user_id    TEXT NOT NULL REFERENCES control_plane_users (id) ON DELETE CASCADE,
+    state               TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'disabled')),
+    created_by_user_id  TEXT REFERENCES control_plane_users (id),
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL,
+    PRIMARY KEY (operator_account_id, operator_user_id),
+    UNIQUE (operator_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_operator_memberships_user
+    ON operator_account_memberships (operator_user_id);
+
 CREATE TABLE IF NOT EXISTS password_credentials (
-    operator_user_id    TEXT PRIMARY KEY REFERENCES operator_accounts (id),
+    operator_user_id    TEXT PRIMARY KEY REFERENCES control_plane_users (id),
     algorithm  TEXT NOT NULL,
     params     TEXT NOT NULL,
     salt       BLOB NOT NULL,
@@ -56,7 +81,7 @@ CREATE TABLE IF NOT EXISTS password_credentials (
 
 CREATE TABLE IF NOT EXISTS password_reset_credentials (
     id          TEXT PRIMARY KEY,
-    operator_user_id     TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id     TEXT NOT NULL REFERENCES control_plane_users (id),
     lookup_id   TEXT NOT NULL UNIQUE,
     digest      BLOB NOT NULL,
     created_at  TEXT NOT NULL,
@@ -86,7 +111,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
 );
 
 CREATE TABLE IF NOT EXISTS operator_roles (
-    operator_user_id    TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id    TEXT NOT NULL REFERENCES control_plane_users (id),
     role_id    TEXT NOT NULL REFERENCES roles (id),
     created_at TEXT NOT NULL,
     PRIMARY KEY (operator_user_id, role_id)
@@ -94,7 +119,7 @@ CREATE TABLE IF NOT EXISTS operator_roles (
 
 CREATE TABLE IF NOT EXISTS api_tokens (
     id            TEXT PRIMARY KEY,
-    operator_user_id       TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id       TEXT NOT NULL REFERENCES control_plane_users (id),
     name          TEXT NOT NULL,
     lookup_id     TEXT NOT NULL UNIQUE,
     digest        BLOB NOT NULL,
@@ -109,7 +134,7 @@ CREATE INDEX IF NOT EXISTS idx_api_tokens_operator ON api_tokens (operator_user_
 
 CREATE TABLE IF NOT EXISTS session_families (
     id                   TEXT PRIMARY KEY,
-    operator_user_id              TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id              TEXT NOT NULL REFERENCES control_plane_users (id),
     auth_domain          TEXT NOT NULL DEFAULT 'local',
     display_name         TEXT NOT NULL DEFAULT '',
     created_at           TEXT NOT NULL,
@@ -128,7 +153,7 @@ CREATE TABLE IF NOT EXISTS focus_content (
     title         TEXT NOT NULL,
     message       TEXT NOT NULL DEFAULT '',
     published_at  TEXT NOT NULL,
-    published_by  TEXT NOT NULL REFERENCES operator_accounts (id)
+    published_by  TEXT NOT NULL REFERENCES control_plane_users (id)
 );
 
 CREATE TABLE IF NOT EXISTS refresh_credentials (
@@ -219,7 +244,7 @@ CREATE INDEX IF NOT EXISTS idx_builds_status ON builds (status);
 
 CREATE TABLE IF NOT EXISTS workspaces (
     id                    TEXT PRIMARY KEY,
-    owner_id              TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
+    owner_id              TEXT NOT NULL REFERENCES control_plane_users(id) ON DELETE CASCADE,
     name                  TEXT NOT NULL,
     work_profile          TEXT NOT NULL,
     source_repo_url       TEXT NOT NULL,
@@ -237,14 +262,14 @@ CREATE TABLE IF NOT EXISTS workspaces (
 CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS current_workspaces (
-    operator_user_id      TEXT PRIMARY KEY REFERENCES operator_accounts(id) ON DELETE CASCADE,
+    operator_user_id      TEXT PRIMARY KEY REFERENCES control_plane_users(id) ON DELETE CASCADE,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     updated_at   TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
     id            TEXT PRIMARY KEY,
-    owner_id      TEXT NOT NULL REFERENCES operator_accounts(id) ON DELETE CASCADE,
+    owner_id      TEXT NOT NULL REFERENCES control_plane_users(id) ON DELETE CASCADE,
     workspace_id  TEXT REFERENCES workspaces(id) ON DELETE SET NULL,
     build_id      TEXT REFERENCES builds(id) ON DELETE SET NULL,
     type          TEXT NOT NULL,
@@ -378,7 +403,7 @@ CREATE TABLE IF NOT EXISTS webui_launch_grants (
     id         TEXT PRIMARY KEY,
     lookup_id  TEXT NOT NULL UNIQUE,
     digest     BLOB NOT NULL,
-    operator_user_id TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id TEXT NOT NULL REFERENCES control_plane_users (id),
     family_id  TEXT NOT NULL REFERENCES session_families (id),
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
@@ -390,7 +415,7 @@ CREATE TABLE IF NOT EXISTS webui_bridge_sessions (
     id         TEXT PRIMARY KEY,
     lookup_id  TEXT NOT NULL UNIQUE,
     digest     BLOB NOT NULL,
-    operator_user_id TEXT NOT NULL REFERENCES operator_accounts (id),
+    operator_user_id TEXT NOT NULL REFERENCES control_plane_users (id),
     family_id  TEXT NOT NULL REFERENCES session_families (id),
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,

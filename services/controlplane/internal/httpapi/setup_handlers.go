@@ -12,10 +12,11 @@ import (
 )
 
 type SetupHandlers struct {
-	DB            storage.DB
-	OperatorStore storage.OperatorStore
-	RoleStore     storage.RoleStore
-	Operators     *operators.Service
+	DB                   storage.DB
+	OperatorUserStore    storage.OperatorUserStore
+	OperatorAccountStore storage.OperatorAccountStore
+	RoleStore            storage.RoleStore
+	Operators            *operators.Service
 }
 
 type setupStatusResponse struct {
@@ -33,7 +34,7 @@ type createFirstAdminResponse struct {
 }
 
 func (h *SetupHandlers) Status(w http.ResponseWriter, r *http.Request) {
-	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorStore)
+	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorUserStore)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -65,7 +66,7 @@ func (h *SetupHandlers) CreateFirstAdmin(w http.ResponseWriter, r *http.Request)
 		req.DisplayName = req.Username
 	}
 
-	created, err := bootstrap.Init(r.Context(), h.DB, h.OperatorStore, h.RoleStore, h.Operators, req.Username, req.Password, req.DisplayName)
+	created, err := bootstrap.Init(r.Context(), h.DB, h.OperatorUserStore, h.OperatorAccountStore, h.RoleStore, h.Operators, req.Username, req.Password, req.DisplayName)
 	switch {
 	case errors.Is(err, bootstrap.ErrAlreadyInitialized):
 		WriteProblem(w, r, http.StatusConflict, "already_initialized", "Appliance is already initialized", "")

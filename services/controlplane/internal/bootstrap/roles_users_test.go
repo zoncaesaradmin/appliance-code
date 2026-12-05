@@ -57,7 +57,7 @@ func TestUserEnableUpdateDisplayNameAndUnlock(t *testing.T) {
 	h := newHarness(t)
 	ctx := t.Context()
 
-	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
+	if _, err := bootstrap.Init(ctx, h.db, sqlstore.NewOperatorUserStore(h.db), sqlstore.NewOperatorAccountStore(h.db), sqlstore.NewRoleStore(h.db), h.operators, "admin", "a-very-long-bootstrap-password", "Administrator"); err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
 	dev, err := h.operators.Create(ctx, systemActor(), "developer", "Dev", "a-very-long-developer-password")
@@ -86,7 +86,7 @@ func TestUserEnableUpdateDisplayNameAndUnlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get after enable: %v", err)
 	}
-	if got.State != storage.OperatorStateActive {
+	if got.State != storage.OperatorUserStateActive {
 		t.Errorf("state after Enable = %q, want active", got.State)
 	}
 

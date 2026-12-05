@@ -1,5 +1,10 @@
 # WhatsApp-native onboarding plan
 
+> Current terminology: this plan predates ADR 0014. Where this document says
+> tenant, the active contract is the resolved `operator_account_id` carried by
+> the channel/application boundary. It must not be implemented as a tenant
+> table or browser-selectable tenant context.
+
 ## Goal
 
 Allow a WhatsApp user to become an application user and complete the same

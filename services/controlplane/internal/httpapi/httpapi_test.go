@@ -156,13 +156,13 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 
 	authDeps := httpapi.AuthDeps{
 		Sessions: services.Sessions, Tokens: services.Tokens, Authz: services.Authz,
-		Operators: services.Operators, Roles: services.Roles,
+		Operators: services.Operators, Roles: services.Roles, OperatorAccounts: services.OperatorAccountStore,
 	}
 	deps := httpapi.Deps{
 		Logger: logger,
 		Auth:   authDeps,
-		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, Roles: services.Roles, OperatorStore: services.OperatorStore},
-		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorStore: services.OperatorStore, RoleStore: services.RoleStore, Operators: services.Operators},
+		AuthH:  &httpapi.AuthHandlers{Sessions: services.Sessions, Operators: services.Operators, Roles: services.Roles, OperatorUserStore: services.OperatorUserStore, OperatorAccountStore: services.OperatorAccountStore},
+		SetupH: &httpapi.SetupHandlers{DB: services.DB, OperatorUserStore: services.OperatorUserStore, OperatorAccountStore: services.OperatorAccountStore, RoleStore: services.RoleStore, Operators: services.Operators},
 		CapabilitiesH: &httpapi.CapabilitiesHandlers{
 			Profile:      services.ApplianceProfile.Name,
 			Capabilities: services.ApplianceProfile.Capabilities,
@@ -259,11 +259,11 @@ func newTestServerWithProfileAndCatalog(t *testing.T, profile appliance.Profile)
 // bootstrap package, mirroring how the real CLI does it.
 func (ts *testServer) bootstrapAdmin(t *testing.T, username, password string) string {
 	t.Helper()
-	result, err := bootstrap.Init(t.Context(), ts.services.DB, ts.services.OperatorStore, ts.services.RoleStore, ts.services.Operators, username, password, username)
+	result, err := bootstrap.Init(t.Context(), ts.services.DB, ts.services.OperatorUserStore, ts.services.OperatorAccountStore, ts.services.RoleStore, ts.services.Operators, username, password, username)
 	if err != nil {
 		t.Fatalf("bootstrap.Init: %v", err)
 	}
-	return result.AdminOperatorUserID
+	return result.AdminUserID
 }
 
 // createUserWithRole creates a user assigned exactly roleID, for driving
@@ -548,7 +548,39 @@ func TestOperatorLoginRequiresOperatorMemberRole(t *testing.T) {
 	}
 	adminResp.Body.Close()
 
-	operatorResp := ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"op1","password":%q}`, testPassword))
+	ordinaryMemberResp := ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"op1","password":%q}`, testPassword))
+	if ordinaryMemberResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unlinked operator-member login status = %d, want 401", ordinaryMemberResp.StatusCode)
+	}
+	ordinaryMemberResp.Body.Close()
+
+	adminToken := ts.login(t, "admin", testPassword)
+	operatorResp := ts.doJSON(t, "POST", "/api/v1/operators", adminToken, fmt.Sprintf(`{"username":"op2","password":%q}`, testPassword))
+	if operatorResp.StatusCode != http.StatusCreated {
+		t.Fatalf("operator-user creation status = %d, want 201", operatorResp.StatusCode)
+	}
+	operatorResp.Body.Close()
+	listResp := ts.doJSON(t, "GET", "/api/v1/operators", adminToken, "")
+	var listed struct {
+		Items []struct {
+			Username string `json:"username"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(listResp.Body).Decode(&listed); err != nil {
+		listResp.Body.Close()
+		t.Fatalf("decode operator users: %v", err)
+	}
+	listResp.Body.Close()
+	for _, item := range listed.Items {
+		if item.Username == "op1" {
+			t.Fatal("operator user list included an unlinked control-plane user")
+		}
+	}
+	if len(listed.Items) != 1 || listed.Items[0].Username != "op2" {
+		t.Fatalf("operator user list = %#v, want only op2", listed.Items)
+	}
+
+	operatorResp = ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"op2","password":%q}`, testPassword))
 	defer operatorResp.Body.Close()
 	if operatorResp.StatusCode != http.StatusOK {
 		t.Fatalf("operator-login status = %d, want 200", operatorResp.StatusCode)
@@ -561,6 +593,42 @@ func TestOperatorLoginRequiresOperatorMemberRole(t *testing.T) {
 	}
 	if login.AccessToken == "" {
 		t.Fatal("operator login returned an empty access token")
+	}
+}
+
+func TestAdministratorCanCreateGeneralControlPlaneUser(t *testing.T) {
+	ts := newTestServer(t)
+	ts.bootstrapAdmin(t, "admin", testPassword)
+	adminToken := ts.login(t, "admin", testPassword)
+	resp := ts.doJSON(t, "POST", "/api/v1/users", adminToken, fmt.Sprintf(`{"username":"viewer","password":%q}`, testPassword))
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("general user creation status = %d, want 201", resp.StatusCode)
+	}
+	listResp := ts.doJSON(t, "GET", "/api/v1/users", adminToken, "")
+	var listed struct {
+		Items []struct {
+			Username string `json:"username"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(listResp.Body).Decode(&listed); err != nil {
+		listResp.Body.Close()
+		t.Fatalf("decode general users: %v", err)
+	}
+	listResp.Body.Close()
+	found := false
+	for _, item := range listed.Items {
+		if item.Username == "viewer" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("general user list did not include viewer: %#v", listed.Items)
+	}
+	operatorResp := ts.doJSON(t, "POST", "/api/v1/operator/auth/login", "", fmt.Sprintf(`{"username":"viewer","password":%q}`, testPassword))
+	defer operatorResp.Body.Close()
+	if operatorResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("general user operator-login status = %d, want 401", operatorResp.StatusCode)
 	}
 }
 

@@ -1,5 +1,11 @@
 # Geo-Zone appliance integration
 
+> Current terminology: this plan predates ADR 0014. References to tenant
+> records or tenant bindings below are superseded design notes. The current
+> implementation uses the persisted `operator_account_id` directly; a fresh
+> appliance has one `default-operator-account`, and it has no tenant table,
+> tenant route, or tenant-selection UI.
+
 This change establishes the appliance contract for the Geo-Zone product from
 `zone-studio` without importing its standalone installer or its private
 SuperTokens deployment. Geo-Zone is represented by one delivery pack and

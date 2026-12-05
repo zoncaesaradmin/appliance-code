@@ -10,24 +10,27 @@ are recorded in [Operator identity and data-boundary plan](operator-identity-and
 
 | Concept | Meaning | User-facing term |
 | --- | --- | --- |
-| Operator account | The single business and authorization boundary of one appliance | Operator |
-| Operator user | A human account allowed to use the control plane | Operator user |
+| Operator account | The persisted business and authorization boundary of one appliance | Operator |
+| Operator user | A human control-plane login linked to an operator account | Operator user |
 | Zone | A physical Geo microzone | Zone or microzone |
 | Provider | An independent organization that supplies offerings | Provider |
 | Offering | A provider's customer-facing catalog item | Offering |
 
-There is no tenant layer. `operator_account_id` is retained only as an internal
-stable partition key in Geo and application-identity data. The default value is
+There is no tenant layer. `operator_account_id` is the stable identity of the
+persisted operator organization and is used as the partition key in Geo,
+provider, offering, and application-identity data. The default value is
 `default-operator-account`; the console does not ask the user to choose it or
 show it.
 
 ## API and service changes
 
 - `/api/v1/operators` is the operator-user administration API.
+- `/api/v1/users` is the general control-plane user administration API.
 - General control-plane user administration remains available to the
   administrator; it is not replaced by operator-user administration.
-- Operator-user creation accepts `username` and `password`; the account gets
-  the `operator-member` role and an explicit operator-user registry record.
+- Operator-user creation accepts `username` and `password`; one transaction
+  creates the control-plane user, membership in the default operator account,
+  and the `operator-member` role.
 - Tenant routes, tenant-member routes, tenant roles, and tenant storage are
   removed.
 - Authenticated control-plane requests derive the operator account from the

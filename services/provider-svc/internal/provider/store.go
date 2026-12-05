@@ -13,12 +13,13 @@ import (
 )
 
 var (
-	ErrForbidden   = errors.New("provider access forbidden")
-	ErrNotFound    = errors.New("provider not found")
-	ErrConflict    = errors.New("provider already exists")
-	ErrUnavailable = errors.New("provider store unavailable")
-	idPattern      = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	actorIDPattern = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+	ErrForbidden             = errors.New("provider access forbidden")
+	ErrNotFound              = errors.New("provider not found")
+	ErrConflict              = errors.New("provider already exists")
+	ErrUnavailable           = errors.New("provider store unavailable")
+	idPattern                = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	actorIDPattern           = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+	operatorAccountIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
 )
 
 type Provider struct {

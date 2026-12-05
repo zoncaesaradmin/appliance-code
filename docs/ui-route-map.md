@@ -15,7 +15,8 @@ image; product APIs remain owned and authorized by the control plane.
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, operator-account-owned saved zones, residential/commercial type assignment, and GeoJSON export |
-| `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; the operator account is implicit |
+| `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; each user is linked to the persisted default operator account |
+| `/admin/users` | General control-plane user administration | Appliance administrator bearer session | `/api/v1/users` | Creates and lists ordinary control-plane users without operator-account membership |
 | `/operator/providers` | Provider administration | Existing operator bearer session | `/api/v1/operator/providers` | Lists and manages approved providers |
 | `/operator/providers/requests` | Provider application review | Existing operator bearer session | `/api/v1/operator/provider-applications` | Reviews provider applications before membership is granted |
 | `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |

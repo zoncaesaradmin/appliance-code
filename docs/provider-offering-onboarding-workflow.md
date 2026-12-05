@@ -8,10 +8,11 @@ bundle, upgrade, or reset paths.
 
 ## Account hierarchy
 
-An appliance has one hidden `default-operator-account`, created during
-initialization. The bootstrap administrator is the first user in that account;
-it is not a separate appliance or tenant. Additional operator users are also
-members of this same account and sign in through `/console/login`.
+An appliance has one persisted `default-operator-account`, created during
+initialization without a password. The bootstrap administrator is the
+appliance administrator, not an operator staff identity. The bootstrap operator
+and every operator user created later have separate login IDs and explicit
+membership rows pointing to the same operator account.
 
 The provider is a separate business principal. Provider OTP proves control of
 the mobile number and creates an authenticated provider-domain principal. OTP
@@ -80,7 +81,7 @@ An operator reviews the application and can approve, reject, or request more
 information. Approval performs one transaction in provider ownership:
 
 - create the provider master record under the appliance's default operator
-  account;
+  account, resolved from the trusted single-operator account resolver;
 - create the initial `provider-admin` membership for the verified applicant
   principal; and
 - mark the application approved with reviewer and timestamp audit data.

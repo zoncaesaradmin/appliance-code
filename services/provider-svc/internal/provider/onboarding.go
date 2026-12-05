@@ -62,7 +62,7 @@ func (s *PostgresStore) ListApplications(ctx context.Context, actorID string, op
 }
 
 func (s *PostgresStore) ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error) {
-	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(applicationID) || !actorIDPattern.MatchString(strings.TrimSpace(operatorAccountID)) {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(applicationID) || !operatorAccountIDPattern.MatchString(strings.TrimSpace(operatorAccountID)) {
 		return Application{}, ErrForbidden
 	}
 	if status != "approved" && status != "rejected" && status != "needs-info" {

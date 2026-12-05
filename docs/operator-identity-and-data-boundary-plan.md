@@ -36,13 +36,14 @@ control-plane database
 ├── control-plane users, credentials, sessions, and tokens
 ├── roles and permissions
 ├── administrator users
-└── operator_users membership registry
+├── operator accounts
+└── operator-account memberships
 ```
 
-The `operator_users` registry is separate from the general control-plane user
-record. It contains only users admitted to the operator workspace and includes
-the operator-account partition key, creator, state, and timestamps. It does not
-contain passwords or session material.
+The `operator_account_memberships` registry is separate from the general
+control-plane user record. It contains only users admitted to the operator
+workspace and includes the operator-account partition key, creator, state, and
+timestamps. It does not contain passwords or session material.
 
 The target logical shape is:
 
@@ -50,15 +51,18 @@ The target logical shape is:
 control_plane_users
   id, username, display_name, state, credential_version, ...
 
-operator_users
-  user_id -> control_plane_users.id
-  operator_account_id
+operator_accounts
+  id, display_name, state, created_by_user_id, ...
+
+operator_account_memberships
+  operator_account_id -> operator_accounts.id
+  operator_user_id -> control_plane_users.id
   created_by_user_id -> control_plane_users.id
   state, created_at, updated_at, ...
 ```
 
 The existing role assignment remains important, but the operator workspace
-requires both an operator role and an `operator_users` membership. This avoids
+requires both an operator role and an `operator_account_memberships` record. This avoids
 turning a general-purpose permission or role assignment into an accidental
 operator login.
 
@@ -66,6 +70,11 @@ The administrator console should expose separate views for:
 
 1. General control-plane users.
 2. Operator users.
+
+The general-user API is `/api/v1/users`; the operator-user API is
+`/api/v1/operators`. They must not share a list response, because an ordinary
+control-plane user must never appear to be operator staff merely because both
+records live in the central identity database.
 
 The administrator remains allowed to create and manage both according to the
 administrator authorization policy. An operator user does not automatically
@@ -119,6 +128,13 @@ may read or mutate their data through service APIs, using the trusted
 control-plane database directly or accept a caller-supplied operator-account
 identifier as authority.
 
+The `identity_operator_accounts` table used by Auth Service/Application
+Identity is a service-local reference needed by that database's foreign keys;
+it is not a second operator-account authority. Fresh initialization seeds the
+same `default-operator-account` identifier there for channel and application
+records. The control-plane `operator_accounts` row remains the authoritative
+business account and lifecycle record.
+
 We should not add an empty operator database merely to mirror the operator UI.
 Add it when the operator domain owns durable records that cannot be placed in an
 existing service without violating ownership. When added, it must use its own
@@ -130,8 +146,8 @@ or sessions.
 1. The bootstrap administrator is created during initialization.
 2. The administrator creates ordinary control-plane users when needed.
 3. The administrator creates or admits an operator user.
-4. The transaction creates the central user record, operator-user registry
-   record, and operator role assignment together.
+4. The transaction creates the central user record, operator-account
+   membership, and operator role assignment together.
 5. The operator signs in only through `/operator/login`.
 6. Operator actions use the trusted operator-account context when calling
    provider, offering, Geo, or future operator services.

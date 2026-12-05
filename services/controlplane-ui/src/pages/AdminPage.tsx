@@ -25,7 +25,7 @@ import type {
 } from "../types";
 import { DNSPage } from "./DNSPage";
 import { BackupRestorePage } from "./BackupRestorePage";
-import { OperatorUsersPage } from "./OperatorUsersPage";
+import { ControlPlaneUsersPage } from "./ControlPlaneUsersPage";
 
 export function AdminPage(props: { pathname: string; capabilities: string[] }): React.JSX.Element {
   const isProfiles = props.pathname === "/admin/profiles" || props.pathname.startsWith("/admin/profiles/");
@@ -59,7 +59,7 @@ export function AdminPage(props: { pathname: string; capabilities: string[] }): 
     return <DNSPage />;
   }
   if (isOperatorUsers) {
-    return <OperatorUsersPage pathname={props.pathname} />;
+    return <ControlPlaneUsersPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/admin/backup-restore")) {
     return <BackupRestorePage pathname={props.pathname} />;

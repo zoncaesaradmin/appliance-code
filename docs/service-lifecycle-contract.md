@@ -38,7 +38,7 @@ retry interval.
 | --- | --- | --- |
 | `offering-svc` | Own schema and offering/order data | Health listener starts first; schema initialization retries indefinitely. |
 | `provider-svc` | Own provider organization and membership schema | Health listener starts first; schema initialization retries indefinitely. |
-| `identity` | Own OTP, session, tenant, channel, and onboarding data | Health listener starts first; schema initialization retries indefinitely. |
+| `identity` | Own OTP, session, operator-account application boundary, channel, and onboarding data | Health listener starts first; schema initialization retries indefinitely. |
 | `controlplane` | Shared platform schema | Bootstrap health listener stays live while storage opens and initializes the current schema; the full API starts only after storage is ready. |
 
 Services without a direct PostgreSQL dependency do not wait for PostgreSQL.

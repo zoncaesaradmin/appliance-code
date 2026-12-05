@@ -23,14 +23,14 @@ const (
 type Service struct {
 	store     storage.WebUILaunchGrantStore
 	bridges   storage.WebUIBridgeSessionStore
-	operators storage.OperatorStore
+	operators storage.OperatorUserStore
 	sessions  storage.SessionStore
 	authz     *authz.Service
 	pepper    []byte
 	now       func() time.Time
 }
 
-func New(store storage.WebUILaunchGrantStore, bridges storage.WebUIBridgeSessionStore, operators storage.OperatorStore, sessions storage.SessionStore, authorizer *authz.Service, pepper []byte) (*Service, error) {
+func New(store storage.WebUILaunchGrantStore, bridges storage.WebUIBridgeSessionStore, operators storage.OperatorUserStore, sessions storage.SessionStore, authorizer *authz.Service, pepper []byte) (*Service, error) {
 	if store == nil || bridges == nil || operators == nil || sessions == nil || authorizer == nil || len(pepper) < 16 {
 		return nil, fmt.Errorf("webui: stores, authorizer, and grant pepper are required")
 	}
@@ -109,17 +109,17 @@ func (s *Service) Issue(ctx context.Context, operatorUserID, familyID string) (s
 // validateActor is shared by issuance, grant consumption, and bridge
 // validation so a grant can never outlive a disabled user, revoked session
 // family, or removed inference permission.
-func (s *Service) validateActor(ctx context.Context, operatorUserID, familyID string) (storage.Operator, storage.SessionFamily, error) {
+func (s *Service) validateActor(ctx context.Context, operatorUserID, familyID string) (storage.OperatorUser, storage.SessionFamily, error) {
 	user, err := s.operators.Get(ctx, operatorUserID)
-	if err != nil || user.State != storage.OperatorStateActive {
-		return storage.Operator{}, storage.SessionFamily{}, storage.ErrNotFound
+	if err != nil || user.State != storage.OperatorUserStateActive {
+		return storage.OperatorUser{}, storage.SessionFamily{}, storage.ErrNotFound
 	}
 	family, err := s.sessions.GetFamily(ctx, familyID)
 	if err != nil || family.OperatorUserID != user.ID || family.RevokedAt != nil || !family.AbsoluteExpiresAt.After(s.now()) {
-		return storage.Operator{}, storage.SessionFamily{}, storage.ErrNotFound
+		return storage.OperatorUser{}, storage.SessionFamily{}, storage.ErrNotFound
 	}
 	if err := s.authz.Check(ctx, user.ID, roles.PermInferenceUse); err != nil {
-		return storage.Operator{}, storage.SessionFamily{}, storage.ErrNotFound
+		return storage.OperatorUser{}, storage.SessionFamily{}, storage.ErrNotFound
 	}
 	return user, family, nil
 }

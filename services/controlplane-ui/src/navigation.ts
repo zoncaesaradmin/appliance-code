@@ -182,9 +182,9 @@ export const MODES: Mode[] = [
         icon: "status"
       },
       {
-        label: "Operator Users",
-        path: "/operator/users",
-        description: "Create and manage users for this operator",
+        label: "Control-plane Users",
+        path: "/admin/users",
+        description: "Create and manage appliance control-plane users",
         icon: "admin"
       },
       {

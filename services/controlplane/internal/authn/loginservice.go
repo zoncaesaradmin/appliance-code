@@ -73,7 +73,7 @@ type LoginResult struct {
 // throttle state.
 type SessionService struct {
 	db        storage.DB
-	operators storage.OperatorStore
+	operators storage.OperatorUserStore
 	sessions  storage.SessionStore
 	throttle  storage.ThrottleStore
 	audit     *audit.Recorder
@@ -86,7 +86,7 @@ type SessionService struct {
 // appliance origin and audience identifies the API audience for session
 // JWTs.
 func NewSessionService(
-	db storage.DB, operators storage.OperatorStore, sessions storage.SessionStore, throttle storage.ThrottleStore,
+	db storage.DB, operators storage.OperatorUserStore, sessions storage.SessionStore, throttle storage.ThrottleStore,
 	recorder *audit.Recorder, keyMaterial *keys.Material, issuer, audience string,
 ) *SessionService {
 	return &SessionService{db: db, operators: operators, sessions: sessions, throttle: throttle, audit: recorder, keys: keyMaterial, issuer: issuer, audience: audience}
@@ -103,11 +103,11 @@ func (s *SessionService) Login(ctx context.Context, sourceAddr, requestID, domai
 // the password is verified but before a session is issued. This keeps
 // audience-specific entrypoints on the same credential verifier without
 // creating a session for a user who is not eligible for that audience.
-func (s *SessionService) LoginWithPolicy(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
+func (s *SessionService) LoginWithPolicy(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.OperatorUser) error) (LoginResult, error) {
 	return s.login(ctx, sourceAddr, requestID, domain, username, password, policy)
 }
 
-func (s *SessionService) login(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
+func (s *SessionService) login(ctx context.Context, sourceAddr, requestID, domain, username, password string, policy func(context.Context, storage.OperatorUser) error) (LoginResult, error) {
 	normalizedDomain, err := NormalizeAuthDomain(domain)
 	if err != nil {
 		return LoginResult{}, err
@@ -127,7 +127,7 @@ func (s *SessionService) login(ctx context.Context, sourceAddr, requestID, domai
 // principal. Route registration is capability-gated by the caller.
 func (s *SessionService) Guest(ctx context.Context, sourceAddr, requestID, name string) (LoginResult, error) {
 	user, err := s.operators.GetByUsername(ctx, GuestUsername)
-	if err != nil || user.State != storage.OperatorStateActive {
+	if err != nil || user.State != storage.OperatorUserStateActive {
 		return LoginResult{}, ErrGuestUnavailable
 	}
 	result, err := s.createSessionFamily(ctx, user, AuthDomainLocal, name)
@@ -143,7 +143,7 @@ func (s *SessionService) Guest(ctx context.Context, sourceAddr, requestID, name 
 	return result, nil
 }
 
-func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, requestID, username, password string, policy func(context.Context, storage.Operator) error) (LoginResult, error) {
+func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, requestID, username, password string, policy func(context.Context, storage.OperatorUser) error) (LoginResult, error) {
 	normalized, err := NormalizeUsername(username)
 	if err != nil {
 		return LoginResult{}, ErrInvalidCredentials
@@ -165,7 +165,7 @@ func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, req
 	}
 
 	var passwordOK bool
-	if userExists && user.State == storage.OperatorStateActive {
+	if userExists && user.State == storage.OperatorUserStateActive {
 		cred, credErr := s.operators.GetPasswordCredential(ctx, user.ID)
 		if credErr == nil {
 			params, paramsErr := DecodeParams(cred.Params)
@@ -179,7 +179,7 @@ func (s *SessionService) loginLocalPassword(ctx context.Context, sourceAddr, req
 		VerifyPassword(password, dummyHashSalt, dummyHash, DefaultArgon2idParams)
 	}
 
-	if !userExists || user.State != storage.OperatorStateActive || !passwordOK {
+	if !userExists || user.State != storage.OperatorUserStateActive || !passwordOK {
 		if err := s.recordLoginFailure(ctx, AuthDomainLocal, normalized, sourceAddr, requestID); err != nil {
 			return LoginResult{}, err
 		}
@@ -233,7 +233,7 @@ func (s *SessionService) recordLoginFailure(ctx context.Context, domain, normali
 	return nil
 }
 
-func (s *SessionService) createSessionFamily(ctx context.Context, user storage.Operator, domain, displayName string) (LoginResult, error) {
+func (s *SessionService) createSessionFamily(ctx context.Context, user storage.OperatorUser, domain, displayName string) (LoginResult, error) {
 	now := time.Now().UTC()
 	if displayName == "" {
 		displayName = user.DisplayName
@@ -291,7 +291,7 @@ func (s *SessionService) createSessionFamily(ctx context.Context, user storage.O
 	return result, nil
 }
 
-func (s *SessionService) issueAccessToken(user storage.Operator, familyID, domain, displayName string) (string, error) {
+func (s *SessionService) issueAccessToken(user storage.OperatorUser, familyID, domain, displayName string) (string, error) {
 	now := time.Now().UTC()
 	if domain == "" {
 		domain = AuthDomainLocal
@@ -378,7 +378,7 @@ func (s *SessionService) Refresh(ctx context.Context, sourceAddr, requestID, ref
 	if err != nil {
 		return LoginResult{}, err
 	}
-	if user.State != storage.OperatorStateActive {
+	if user.State != storage.OperatorUserStateActive {
 		return LoginResult{}, ErrInvalidRefreshToken
 	}
 
@@ -431,27 +431,27 @@ func (s *SessionService) Logout(ctx context.Context, actor audit.Actor, familyID
 // that its embedded credential version still matches the user's current
 // one, so a password reset or disable takes effect immediately even though
 // the JWT itself hasn't expired yet.
-func (s *SessionService) ValidateAccessToken(ctx context.Context, token string) (storage.Operator, SessionClaims, error) {
+func (s *SessionService) ValidateAccessToken(ctx context.Context, token string) (storage.OperatorUser, SessionClaims, error) {
 	claims, _, err := ValidateSessionJWT(s.keys.SessionPublicKey, s.keys.SessionKeyID, s.issuer, s.audience, token)
 	if err != nil {
-		return storage.Operator{}, SessionClaims{}, ErrInvalidCredentials
+		return storage.OperatorUser{}, SessionClaims{}, ErrInvalidCredentials
 	}
 
 	domain, err := NormalizeAuthDomain(claims.AuthDomain)
 	if err != nil {
-		return storage.Operator{}, SessionClaims{}, ErrInvalidCredentials
+		return storage.OperatorUser{}, SessionClaims{}, ErrInvalidCredentials
 	}
 	claims.AuthDomain = domain
 
 	user, err := s.operators.Get(ctx, claims.Subject)
 	if errors.Is(err, storage.ErrNotFound) {
-		return storage.Operator{}, SessionClaims{}, ErrInvalidCredentials
+		return storage.OperatorUser{}, SessionClaims{}, ErrInvalidCredentials
 	}
 	if err != nil {
-		return storage.Operator{}, SessionClaims{}, err
+		return storage.OperatorUser{}, SessionClaims{}, err
 	}
-	if user.State != storage.OperatorStateActive || user.CredentialVersion != claims.CredentialVersion {
-		return storage.Operator{}, SessionClaims{}, ErrInvalidCredentials
+	if user.State != storage.OperatorUserStateActive || user.CredentialVersion != claims.CredentialVersion {
+		return storage.OperatorUser{}, SessionClaims{}, ErrInvalidCredentials
 	}
 	return user, claims, nil
 }

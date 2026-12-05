@@ -10,7 +10,7 @@ import (
 	"appliance-code/services/controlplane/internal/storage"
 )
 
-// OperatorHandlers implements the operator-account management HTTP surface.
+// OperatorHandlers implements the operator-user management HTTP surface.
 type OperatorHandlers struct {
 	Operators *operators.Service
 	Roles     *roles.Service
@@ -25,7 +25,7 @@ type operatorResponse struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-func toOperatorResponse(u storage.Operator) operatorResponse {
+func toOperatorResponse(u storage.OperatorUser) operatorResponse {
 	return operatorResponse{
 		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, State: string(u.State),
 		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
@@ -45,19 +45,53 @@ func (h *OperatorHandlers) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	principal, _ := PrincipalFromContext(r.Context())
-	user, err := h.Operators.Create(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), req.Username, req.Username, req.Password)
+	user, err := h.Operators.CreateOperatorUser(
+		r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr),
+		storage.DefaultOperatorAccountID, req.Username, req.Username, req.Password,
+	)
 	if err != nil {
 		WriteValidationProblem(w, r, err.Error(), nil)
 		return
 	}
-	if err := h.Roles.SetOperatorRoles(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), user.ID, []string{roles.OperatorMemberRoleID}); err != nil {
-		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
+	writeJSON(w, http.StatusCreated, toOperatorResponse(user))
+}
+
+// CreateUser preserves the administrator's general control-plane user
+// workflow. Unlike Create, it deliberately does not create an operator
+// account membership or grant the operator-member role.
+func (h *OperatorHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
+	var req createOperatorRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		WriteValidationProblem(w, r, "invalid request body", nil)
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	user, err := h.Operators.Create(
+		r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), req.Username, req.Username, req.Password,
+	)
+	if err != nil {
+		WriteValidationProblem(w, r, err.Error(), nil)
 		return
 	}
 	writeJSON(w, http.StatusCreated, toOperatorResponse(user))
 }
 
 func (h *OperatorHandlers) List(w http.ResponseWriter, r *http.Request) {
+	list, err := h.Operators.ListOperatorUsers(r.Context(), storage.DefaultOperatorAccountID)
+	if err != nil {
+		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
+		return
+	}
+	items := make([]operatorResponse, len(list))
+	for i, u := range list {
+		items[i] = toOperatorResponse(u)
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Items []operatorResponse `json:"items"`
+	}{Items: items})
+}
+
+func (h *OperatorHandlers) ListUsers(w http.ResponseWriter, r *http.Request) {
 	list, err := h.Operators.List(r.Context())
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")

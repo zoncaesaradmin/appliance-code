@@ -19,10 +19,11 @@ import (
 // AuthHandlers implements POST /api/v1/auth/login, logout, refresh,
 // change-password, and GET /api/v1/auth/session.
 type AuthHandlers struct {
-	Sessions      *authn.SessionService
-	Operators     *operators.Service
-	Roles         *roles.Service
-	OperatorStore storage.OperatorStore
+	Sessions             *authn.SessionService
+	Operators            *operators.Service
+	Roles                *roles.Service
+	OperatorUserStore    storage.OperatorUserStore
+	OperatorAccountStore storage.OperatorAccountStore
 }
 
 type loginRequest struct {
@@ -47,11 +48,18 @@ func (h *AuthHandlers) Login(w http.ResponseWriter, r *http.Request) {
 
 // OperatorLogin is the operator-audience entrypoint. It intentionally shares
 // the local password verifier with the appliance console but rejects
-// administrator and ordinary control-plane users before issuing a session.
+// administrator and ordinary control-plane users without an active
+// operator-account membership before issuing a session.
 func (h *AuthHandlers) OperatorLogin(w http.ResponseWriter, r *http.Request) {
-	h.login(w, r, func(ctx context.Context, user storage.Operator) error {
-		if h.Roles == nil {
-			return errors.New("operator login roles service is unavailable")
+	h.login(w, r, func(ctx context.Context, user storage.OperatorUser) error {
+		if h.Roles == nil || h.OperatorAccountStore == nil {
+			return errors.New("operator login services are unavailable")
+		}
+		if _, err := h.OperatorAccountStore.GetForUser(ctx, user.ID); err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return authn.ErrInvalidCredentials
+			}
+			return err
 		}
 		assigned, err := h.Roles.ListOperatorRoles(ctx, user.ID)
 		if err != nil {
@@ -74,7 +82,7 @@ func (h *AuthHandlers) OperatorLogin(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *AuthHandlers) login(w http.ResponseWriter, r *http.Request, policy func(context.Context, storage.Operator) error) {
+func (h *AuthHandlers) login(w http.ResponseWriter, r *http.Request, policy func(context.Context, storage.OperatorUser) error) {
 	var req loginRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		WriteValidationProblem(w, r, "invalid request body", nil)
@@ -130,7 +138,7 @@ func (h *AuthHandlers) Guest(w http.ResponseWriter, r *http.Request) {
 		WriteValidationProblem(w, r, "name is required and must be at most 128 characters", nil)
 		return
 	}
-	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorStore)
+	initialized, err := bootstrap.Initialized(r.Context(), h.OperatorUserStore)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return

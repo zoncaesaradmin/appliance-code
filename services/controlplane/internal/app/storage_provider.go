@@ -21,22 +21,23 @@ import (
 // depending on a concrete SQL backend. The PostgreSQL provider supplies this
 // complete set for appliance and cloud deployments.
 type StorageSet struct {
-	DB                 storage.DB
-	OperatorStore      storage.OperatorStore
-	RoleStore          storage.RoleStore
-	TokenStore         storage.TokenStore
-	SessionStore       storage.SessionStore
-	ThrottleStore      storage.ThrottleStore
-	AuditStore         storage.AuditStore
-	OperationsStore    storage.OperationsStore
-	RegistryGrantStore storage.RegistryGrantStore
-	DNSRecordStore     storage.DNSRecordStore
-	LicensingStore     storage.LicensingStore
-	MetadataStore      storage.MetadataBundleStore
-	FocusContentStore  storage.FocusContentStore
-	WebUIGrantStore    storage.WebUILaunchGrantStore
-	WebUIBridgeStore   storage.WebUIBridgeSessionStore
-	ConfigurationStore storage.ConfigurationRevisionStore
+	DB                   storage.DB
+	OperatorUserStore    storage.OperatorUserStore
+	OperatorAccountStore storage.OperatorAccountStore
+	RoleStore            storage.RoleStore
+	TokenStore           storage.TokenStore
+	SessionStore         storage.SessionStore
+	ThrottleStore        storage.ThrottleStore
+	AuditStore           storage.AuditStore
+	OperationsStore      storage.OperationsStore
+	RegistryGrantStore   storage.RegistryGrantStore
+	DNSRecordStore       storage.DNSRecordStore
+	LicensingStore       storage.LicensingStore
+	MetadataStore        storage.MetadataBundleStore
+	FocusContentStore    storage.FocusContentStore
+	WebUIGrantStore      storage.WebUILaunchGrantStore
+	WebUIBridgeStore     storage.WebUIBridgeSessionStore
+	ConfigurationStore   storage.ConfigurationRevisionStore
 }
 
 // StorageProvider opens and initializes one complete persistence backend. The
@@ -73,22 +74,23 @@ func (localSQLStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 		return StorageSet{}, fmt.Errorf("initializing SQLite schema: %w", err)
 	}
 	return StorageSet{
-		DB:                 db,
-		OperatorStore:      sqlstore.NewOperatorStore(db),
-		RoleStore:          sqlstore.NewRoleStore(db),
-		TokenStore:         sqlstore.NewTokenStore(db),
-		SessionStore:       sqlstore.NewSessionStore(db),
-		ThrottleStore:      sqlstore.NewThrottleStore(db),
-		AuditStore:         sqlstore.NewAuditStore(db),
-		OperationsStore:    sqlstore.NewOperationsStore(db),
-		RegistryGrantStore: sqlstore.NewRegistryGrantStore(db),
-		DNSRecordStore:     sqlstore.NewDNSRecordStore(db),
-		LicensingStore:     sqlstore.NewLicensingStore(db),
-		MetadataStore:      sqlstore.NewMetadataBundleStore(db),
-		FocusContentStore:  sqlstore.NewFocusContentStore(db),
-		WebUIGrantStore:    sqlstore.NewWebUILaunchGrantStore(db),
-		WebUIBridgeStore:   sqlstore.NewWebUIBridgeSessionStore(db),
-		ConfigurationStore: sqlstore.NewConfigurationRevisionStore(db),
+		DB:                   db,
+		OperatorUserStore:    sqlstore.NewOperatorUserStore(db),
+		OperatorAccountStore: sqlstore.NewOperatorAccountStore(db),
+		RoleStore:            sqlstore.NewRoleStore(db),
+		TokenStore:           sqlstore.NewTokenStore(db),
+		SessionStore:         sqlstore.NewSessionStore(db),
+		ThrottleStore:        sqlstore.NewThrottleStore(db),
+		AuditStore:           sqlstore.NewAuditStore(db),
+		OperationsStore:      sqlstore.NewOperationsStore(db),
+		RegistryGrantStore:   sqlstore.NewRegistryGrantStore(db),
+		DNSRecordStore:       sqlstore.NewDNSRecordStore(db),
+		LicensingStore:       sqlstore.NewLicensingStore(db),
+		MetadataStore:        sqlstore.NewMetadataBundleStore(db),
+		FocusContentStore:    sqlstore.NewFocusContentStore(db),
+		WebUIGrantStore:      sqlstore.NewWebUILaunchGrantStore(db),
+		WebUIBridgeStore:     sqlstore.NewWebUIBridgeSessionStore(db),
+		ConfigurationStore:   sqlstore.NewConfigurationRevisionStore(db),
 	}, nil
 }
 
@@ -104,22 +106,23 @@ func (postgresStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 		return StorageSet{}, fmt.Errorf("initializing PostgreSQL schema: %w", err)
 	}
 	return StorageSet{
-		DB:                 db,
-		OperatorStore:      sqlstore.NewOperatorStore(db),
-		RoleStore:          sqlstore.NewRoleStore(db),
-		TokenStore:         sqlstore.NewTokenStore(db),
-		SessionStore:       sqlstore.NewSessionStore(db),
-		ThrottleStore:      sqlstore.NewThrottleStore(db),
-		AuditStore:         sqlstore.NewAuditStore(db),
-		OperationsStore:    sqlstore.NewOperationsStore(db),
-		RegistryGrantStore: sqlstore.NewRegistryGrantStore(db),
-		DNSRecordStore:     sqlstore.NewDNSRecordStore(db),
-		LicensingStore:     sqlstore.NewLicensingStore(db),
-		MetadataStore:      sqlstore.NewMetadataBundleStore(db),
-		FocusContentStore:  sqlstore.NewFocusContentStore(db),
-		WebUIGrantStore:    sqlstore.NewWebUILaunchGrantStore(db),
-		WebUIBridgeStore:   sqlstore.NewWebUIBridgeSessionStore(db),
-		ConfigurationStore: sqlstore.NewConfigurationRevisionStore(db),
+		DB:                   db,
+		OperatorUserStore:    sqlstore.NewOperatorUserStore(db),
+		OperatorAccountStore: sqlstore.NewOperatorAccountStore(db),
+		RoleStore:            sqlstore.NewRoleStore(db),
+		TokenStore:           sqlstore.NewTokenStore(db),
+		SessionStore:         sqlstore.NewSessionStore(db),
+		ThrottleStore:        sqlstore.NewThrottleStore(db),
+		AuditStore:           sqlstore.NewAuditStore(db),
+		OperationsStore:      sqlstore.NewOperationsStore(db),
+		RegistryGrantStore:   sqlstore.NewRegistryGrantStore(db),
+		DNSRecordStore:       sqlstore.NewDNSRecordStore(db),
+		LicensingStore:       sqlstore.NewLicensingStore(db),
+		MetadataStore:        sqlstore.NewMetadataBundleStore(db),
+		FocusContentStore:    sqlstore.NewFocusContentStore(db),
+		WebUIGrantStore:      sqlstore.NewWebUILaunchGrantStore(db),
+		WebUIBridgeStore:     sqlstore.NewWebUIBridgeSessionStore(db),
+		ConfigurationStore:   sqlstore.NewConfigurationRevisionStore(db),
 	}, nil
 }
 

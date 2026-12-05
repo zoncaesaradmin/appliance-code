@@ -3,14 +3,22 @@
 - Status: Implementation complete on `main`; real-appliance evaluation is a separate follow-up gate
 - Date: 2026-12-04
 - Scope: provider domain, offering domain, customer/operator boundaries, channel integration, UI surfaces, storage, deployment, migration, and delivery sequencing
-- Related decisions: `docs/adr/0013-application-domain-terminology.md`, `docs/ui-route-map.md`, `docs/whatsapp-native-onboarding-plan.md`, `docs/service-lifecycle-contract.md`
+- Related decisions: `docs/adr/0014-single-operator-account.md`, `docs/ui-route-map.md`, `docs/whatsapp-native-onboarding-plan.md`, `docs/service-lifecycle-contract.md`
+
+> Current-contract note: this plan was started before ADR 0014 was accepted.
+> Any remaining references below to tenants, tenant membership, tenant routes,
+> or preserving tenant data are historical design material and are not an
+> implementation contract. The current fresh-install contract is one persisted
+> `operator_accounts` row (`default-operator-account`), with human control-plane
+> users linked through `operator_account_memberships`; there is no tenant table,
+> tenant API, or tenant UI.
 
 ## 1. Purpose
 
 This document defines the target architecture and the complete change inventory
 for the next product boundary:
 
-1. Operators manage the appliance, tenants, users, access policy, GeoData, and
+1. Operators manage the appliance, operator account, users, access policy, GeoData, and
    operator workflows.
 2. Providers can be onboarded and operate independently of customers and
    independently of any Zonity coverage.
@@ -27,9 +35,9 @@ pod for every offering type. Ordering, booking, and future offering workflows
 will be modules and versioned capabilities behind the offering boundary.
 
 This plan intentionally does not introduce an operator configuration database.
-Operator tenants, operator accounts, roles, and related control-plane state
-remain in the existing control-plane identity storage. Provider and offering
-state are business-domain state and have their own ownership boundaries.
+The operator account, roles, and related control-plane state remain in the
+existing control-plane identity storage. Provider and offering state are
+business-domain state and have their own ownership boundaries.
 
 ## 1.1 Implemented first slice
 
@@ -59,7 +67,7 @@ These decisions are inputs to implementation and are not open design choices:
 | Coverage | A provider or offering may serve zero, one, or many Zonities. Coverage is an explicit optional relationship. |
 | Provider surface | Use `provider.zonited.com` and `/provider/login`. |
 | Provider channel | Provider-facing channels are separate from customer channels, including separate WhatsApp number/configuration where applicable. |
-| Operator surface | Keep operator authentication, tenant management, user management, Geo management, and control workflows in the existing control-plane family unless a later scale decision requires extraction. |
+| Operator surface | Keep operator authentication, operator-account user management, Geo management, and control workflows in the existing control-plane family unless a later scale decision requires extraction. |
 | Provider runtime | Add a provider-domain application service/pod with its own storage ownership. |
 | Provider runtime | Add a provider-domain application service/pod named `provider-svc` with its own storage ownership. |
 | Offering runtime | Rename the existing ordering service to `offering-svc` now and grow it into the common offering runtime. Do not create one service/pod per offering. |
@@ -72,8 +80,9 @@ These decisions are inputs to implementation and are not open design choices:
 
 - **Operator**: the organization operating the appliance/platform. The initial
   operator is the appliance operator, not a provider.
-- **Tenant**: the existing control-plane isolation and policy boundary used for
-  operator-managed application context. It is not a provider account.
+- **Operator account**: the persisted organization boundary used for
+  operator-managed application context. It is not a provider account and has no
+  password of its own.
 - **Operator account**: a control-plane employee or administrator identity.
 - **Provider**: an independent organization that owns or delivers offerings.
 - **Provider user**: a person authorized to act for a provider in the provider

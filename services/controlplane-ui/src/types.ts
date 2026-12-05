@@ -17,7 +17,7 @@ export interface SetupStatus {
   initialized: boolean;
 }
 
-export interface OperatorAccount {
+export interface OperatorUser {
   id: string;
   username: string;
   displayName: string;
@@ -25,6 +25,8 @@ export interface OperatorAccount {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface ControlPlaneUser extends OperatorUser {}
 
 export interface CapabilitiesResponse {
   profile: string;

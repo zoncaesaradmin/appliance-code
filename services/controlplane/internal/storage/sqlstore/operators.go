@@ -11,17 +11,18 @@ import (
 	"appliance-code/services/controlplane/internal/storage"
 )
 
-// OperatorStore is the SQL-backed storage.OperatorStore.
-type OperatorStore struct {
+// OperatorUserStore is the SQL-backed storage.OperatorUserStore for central
+// control-plane logins. Business operator accounts live in operator_accounts.go.
+type OperatorUserStore struct {
 	db *DB
 }
 
-// NewOperatorStore returns a OperatorStore backed by db.
-func NewOperatorStore(db *DB) *OperatorStore {
-	return &OperatorStore{db: db}
+// NewOperatorUserStore returns a OperatorUserStore backed by db.
+func NewOperatorUserStore(db *DB) *OperatorUserStore {
+	return &OperatorUserStore{db: db}
 }
 
-func (s *OperatorStore) Create(ctx context.Context, u storage.Operator) error {
+func (s *OperatorUserStore) Create(ctx context.Context, u storage.OperatorUser) error {
 	now := time.Now().UTC()
 	if u.CreatedAt.IsZero() {
 		u.CreatedAt = now
@@ -33,7 +34,7 @@ func (s *OperatorStore) Create(ctx context.Context, u storage.Operator) error {
 		u.CredentialVersion = 1
 	}
 	_, err := s.db.q(ctx).ExecContext(ctx, `
-		INSERT INTO operator_accounts (id, username, display_name, state, credential_version, created_at, updated_at)
+		INSERT INTO control_plane_users (id, username, display_name, state, credential_version, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		u.ID, u.Username, u.DisplayName, string(u.State), u.CredentialVersion,
 		u.CreatedAt.Format(time.RFC3339Nano), u.UpdatedAt.Format(time.RFC3339Nano),
@@ -47,64 +48,64 @@ func (s *OperatorStore) Create(ctx context.Context, u storage.Operator) error {
 	return nil
 }
 
-func scanOperator(row interface {
+func scanOperatorUser(row interface {
 	Scan(dest ...any) error
-}) (storage.Operator, error) {
+}) (storage.OperatorUser, error) {
 	var (
-		u                    storage.Operator
+		u                    storage.OperatorUser
 		state                string
 		createdAt, updatedAt string
 	)
 	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &state, &u.CredentialVersion, &createdAt, &updatedAt); err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
-	u.State = storage.OperatorState(state)
+	u.State = storage.OperatorUserState(state)
 	var err error
 	if u.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt); err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 	if u.UpdatedAt, err = time.Parse(time.RFC3339Nano, updatedAt); err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 	return u, nil
 }
 
 const selectOperatorColumns = `id, username, display_name, state, credential_version, created_at, updated_at`
 
-func (s *OperatorStore) Get(ctx context.Context, id string) (storage.Operator, error) {
-	row := s.db.q(ctx).QueryRowContext(ctx, `SELECT `+selectOperatorColumns+` FROM operator_accounts WHERE id = ?`, id)
-	u, err := scanOperator(row)
+func (s *OperatorUserStore) Get(ctx context.Context, id string) (storage.OperatorUser, error) {
+	row := s.db.q(ctx).QueryRowContext(ctx, `SELECT `+selectOperatorColumns+` FROM control_plane_users WHERE id = ?`, id)
+	u, err := scanOperatorUser(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return storage.Operator{}, storage.ErrNotFound
+		return storage.OperatorUser{}, storage.ErrNotFound
 	}
 	if err != nil {
-		return storage.Operator{}, fmt.Errorf("sqlite: getting operator %s: %w", id, err)
+		return storage.OperatorUser{}, fmt.Errorf("sqlite: getting operator %s: %w", id, err)
 	}
 	return u, nil
 }
 
-func (s *OperatorStore) GetByUsername(ctx context.Context, username string) (storage.Operator, error) {
-	row := s.db.q(ctx).QueryRowContext(ctx, `SELECT `+selectOperatorColumns+` FROM operator_accounts WHERE username = ?`, username)
-	u, err := scanOperator(row)
+func (s *OperatorUserStore) GetByUsername(ctx context.Context, username string) (storage.OperatorUser, error) {
+	row := s.db.q(ctx).QueryRowContext(ctx, `SELECT `+selectOperatorColumns+` FROM control_plane_users WHERE username = ?`, username)
+	u, err := scanOperatorUser(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return storage.Operator{}, storage.ErrNotFound
+		return storage.OperatorUser{}, storage.ErrNotFound
 	}
 	if err != nil {
-		return storage.Operator{}, fmt.Errorf("sqlite: getting operator by username %s: %w", username, err)
+		return storage.OperatorUser{}, fmt.Errorf("sqlite: getting operator by username %s: %w", username, err)
 	}
 	return u, nil
 }
 
-func (s *OperatorStore) List(ctx context.Context) ([]storage.Operator, error) {
-	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT `+selectOperatorColumns+` FROM operator_accounts ORDER BY created_at ASC`)
+func (s *OperatorUserStore) List(ctx context.Context) ([]storage.OperatorUser, error) {
+	rows, err := s.db.q(ctx).QueryContext(ctx, `SELECT `+selectOperatorColumns+` FROM control_plane_users ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: listing operators: %w", err)
 	}
 	defer rows.Close()
 
-	var operators []storage.Operator
+	var operators []storage.OperatorUser
 	for rows.Next() {
-		u, err := scanOperator(rows)
+		u, err := scanOperatorUser(rows)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: scanning operator row: %w", err)
 		}
@@ -113,22 +114,22 @@ func (s *OperatorStore) List(ctx context.Context) ([]storage.Operator, error) {
 	return operators, rows.Err()
 }
 
-func (s *OperatorStore) UpdateDisplayName(ctx context.Context, id, displayName string) error {
-	return s.exec1(ctx, `UPDATE operator_accounts SET display_name = ?, updated_at = ? WHERE id = ?`,
+func (s *OperatorUserStore) UpdateDisplayName(ctx context.Context, id, displayName string) error {
+	return s.exec1(ctx, `UPDATE control_plane_users SET display_name = ?, updated_at = ? WHERE id = ?`,
 		displayName, time.Now().UTC().Format(time.RFC3339Nano), id)
 }
 
-func (s *OperatorStore) SetState(ctx context.Context, id string, state storage.OperatorState) error {
-	return s.exec1(ctx, `UPDATE operator_accounts SET state = ?, updated_at = ? WHERE id = ?`,
+func (s *OperatorUserStore) SetState(ctx context.Context, id string, state storage.OperatorUserState) error {
+	return s.exec1(ctx, `UPDATE control_plane_users SET state = ?, updated_at = ? WHERE id = ?`,
 		string(state), time.Now().UTC().Format(time.RFC3339Nano), id)
 }
 
-func (s *OperatorStore) BumpCredentialVersion(ctx context.Context, id string) error {
-	return s.exec1(ctx, `UPDATE operator_accounts SET credential_version = credential_version + 1, updated_at = ? WHERE id = ?`,
+func (s *OperatorUserStore) BumpCredentialVersion(ctx context.Context, id string) error {
+	return s.exec1(ctx, `UPDATE control_plane_users SET credential_version = credential_version + 1, updated_at = ? WHERE id = ?`,
 		time.Now().UTC().Format(time.RFC3339Nano), id)
 }
 
-func (s *OperatorStore) exec1(ctx context.Context, query string, args ...any) error {
+func (s *OperatorUserStore) exec1(ctx context.Context, query string, args ...any) error {
 	res, err := s.db.q(ctx).ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("sqlite: %w", err)
@@ -144,11 +145,11 @@ func (s *OperatorStore) exec1(ctx context.Context, query string, args ...any) er
 }
 
 // CountEnabledAdministrators counts active operator users holding adminRoleID.
-func (s *OperatorStore) CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error) {
+func (s *OperatorUserStore) CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM operator_accounts u
+		SELECT COUNT(*) FROM control_plane_users u
 		JOIN operator_roles ur ON ur.operator_user_id = u.id
-		WHERE ur.role_id = ? AND u.state = ?`, adminRoleID, string(storage.OperatorStateActive))
+		WHERE ur.role_id = ? AND u.state = ?`, adminRoleID, string(storage.OperatorUserStateActive))
 	var n int
 	if err := row.Scan(&n); err != nil {
 		return 0, fmt.Errorf("sqlite: counting enabled administrators: %w", err)
@@ -156,7 +157,7 @@ func (s *OperatorStore) CountEnabledAdministrators(ctx context.Context, adminRol
 	return n, nil
 }
 
-func (s *OperatorStore) SetPassword(ctx context.Context, cred storage.PasswordCredential) error {
+func (s *OperatorUserStore) SetPassword(ctx context.Context, cred storage.PasswordCredential) error {
 	now := time.Now().UTC()
 	if cred.UpdatedAt.IsZero() {
 		cred.UpdatedAt = now
@@ -178,7 +179,7 @@ func (s *OperatorStore) SetPassword(ctx context.Context, cred storage.PasswordCr
 	return nil
 }
 
-func (s *OperatorStore) GetPasswordCredential(ctx context.Context, operatorUserID string) (storage.PasswordCredential, error) {
+func (s *OperatorUserStore) GetPasswordCredential(ctx context.Context, operatorUserID string) (storage.PasswordCredential, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
 		SELECT operator_user_id, algorithm, params, salt, hash, updated_at
 		FROM password_credentials WHERE operator_user_id = ?`, operatorUserID)
@@ -200,7 +201,7 @@ func (s *OperatorStore) GetPasswordCredential(ctx context.Context, operatorUserI
 	return cred, nil
 }
 
-func (s *OperatorStore) CreatePasswordReset(ctx context.Context, cred storage.PasswordResetCredential) error {
+func (s *OperatorUserStore) CreatePasswordReset(ctx context.Context, cred storage.PasswordResetCredential) error {
 	_, err := s.db.q(ctx).ExecContext(ctx, `
 		INSERT INTO password_reset_credentials (id, operator_user_id, lookup_id, digest, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
@@ -213,7 +214,7 @@ func (s *OperatorStore) CreatePasswordReset(ctx context.Context, cred storage.Pa
 	return nil
 }
 
-func (s *OperatorStore) GetPasswordResetByLookupID(ctx context.Context, lookupID string) (storage.PasswordResetCredential, error) {
+func (s *OperatorUserStore) GetPasswordResetByLookupID(ctx context.Context, lookupID string) (storage.PasswordResetCredential, error) {
 	row := s.db.q(ctx).QueryRowContext(ctx, `
 		SELECT id, operator_user_id, lookup_id, digest, created_at, expires_at, used_at
 		FROM password_reset_credentials WHERE lookup_id = ?`, lookupID)
@@ -246,7 +247,7 @@ func (s *OperatorStore) GetPasswordResetByLookupID(ctx context.Context, lookupID
 	return cred, nil
 }
 
-func (s *OperatorStore) MarkPasswordResetUsed(ctx context.Context, id string) error {
+func (s *OperatorUserStore) MarkPasswordResetUsed(ctx context.Context, id string) error {
 	return s.exec1(ctx, `UPDATE password_reset_credentials SET used_at = ? WHERE id = ? AND used_at IS NULL`,
 		time.Now().UTC().Format(time.RFC3339Nano), id)
 }

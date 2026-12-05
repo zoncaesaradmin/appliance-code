@@ -5,27 +5,30 @@ import "time"
 
 const DefaultOperatorAccountID = "default-operator-account"
 
-// OperatorState is the lifecycle state of a local operator account.
-type OperatorState string
+// OperatorUserState is the lifecycle state of a local control-plane user.
+type OperatorUserState string
 
 const (
-	OperatorStateActive   OperatorState = "active"
-	OperatorStateDisabled OperatorState = "disabled"
+	OperatorUserStateActive   OperatorUserState = "active"
+	OperatorUserStateDisabled OperatorUserState = "disabled"
 )
 
-// Operator is a local appliance operator account. Usernames are immutable once created;
-// DisplayName is the only mutable presentation attribute.
-type Operator struct {
+// OperatorUser is a local appliance control-plane login. It is not an
+// operator business account; an operator user becomes staff of an operator
+// account through an OperatorAccountMembership.
+// Usernames are immutable once created; DisplayName is the only mutable
+// presentation attribute.
+type OperatorUser struct {
 	ID                string
 	Username          string
 	DisplayName       string
-	State             OperatorState
+	State             OperatorUserState
 	CredentialVersion int
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
 
-// PasswordCredential is the Argon2id-hashed local password for an operator,
+// PasswordCredential is the Argon2id-hashed local password for an operator user,
 // stored separately from the operator profile so a future external identity
 // provider can be linked without touching this table.
 type PasswordCredential struct {
@@ -51,14 +54,14 @@ type PasswordResetCredential struct {
 	UsedAt         *time.Time
 }
 
-// OperatorStore persists operator-account and credential records.
-type OperatorStore interface {
-	Create(ctx context.Context, operator Operator) error
-	Get(ctx context.Context, id string) (Operator, error)
-	GetByUsername(ctx context.Context, username string) (Operator, error)
-	List(ctx context.Context) ([]Operator, error)
+// OperatorUserStore persists control-plane users and credential records.
+type OperatorUserStore interface {
+	Create(ctx context.Context, operator OperatorUser) error
+	Get(ctx context.Context, id string) (OperatorUser, error)
+	GetByUsername(ctx context.Context, username string) (OperatorUser, error)
+	List(ctx context.Context) ([]OperatorUser, error)
 	UpdateDisplayName(ctx context.Context, id, displayName string) error
-	SetState(ctx context.Context, id string, state OperatorState) error
+	SetState(ctx context.Context, id string, state OperatorUserState) error
 	BumpCredentialVersion(ctx context.Context, id string) error
 	CountEnabledAdministrators(ctx context.Context, adminRoleID string) (int, error)
 
@@ -68,6 +71,58 @@ type OperatorStore interface {
 	CreatePasswordReset(ctx context.Context, cred PasswordResetCredential) error
 	GetPasswordResetByLookupID(ctx context.Context, lookupID string) (PasswordResetCredential, error)
 	MarkPasswordResetUsed(ctx context.Context, id string) error
+}
+
+// OperatorAccountState is the lifecycle state of a provider-facing operator
+// organization. It is deliberately separate from the state of a human login.
+type OperatorAccountState string
+
+const (
+	OperatorAccountStateActive   OperatorAccountState = "active"
+	OperatorAccountStateDisabled OperatorAccountState = "disabled"
+)
+
+// OperatorAccountMembershipState is the lifecycle state of one user's link
+// to an operator account. It is intentionally separate from the account's
+// own lifecycle state so those transitions cannot be confused later.
+type OperatorAccountMembershipState string
+
+const (
+	OperatorAccountMembershipStateActive   OperatorAccountMembershipState = "active"
+	OperatorAccountMembershipStateDisabled OperatorAccountMembershipState = "disabled"
+)
+
+// OperatorAccount is the durable business boundary used to scope providers,
+// offerings, and future operational areas. It has no password and is not a
+// login identity.
+type OperatorAccount struct {
+	ID              string
+	DisplayName     string
+	State           OperatorAccountState
+	CreatedByUserID string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// OperatorAccountMembership links one control-plane login to one operator
+// business account. Multiple users may share one account; the account ID,
+// never a user ID, is propagated to provider-facing services.
+type OperatorAccountMembership struct {
+	OperatorAccountID string
+	OperatorUserID    string
+	State             OperatorAccountMembershipState
+	CreatedByUserID   string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+// OperatorAccountStore persists operator organizations and their staff links.
+type OperatorAccountStore interface {
+	Create(ctx context.Context, account OperatorAccount) error
+	Get(ctx context.Context, id string) (OperatorAccount, error)
+	GetForUser(ctx context.Context, operatorUserID string) (OperatorAccount, error)
+	ListUsers(ctx context.Context, operatorAccountID string) ([]OperatorUser, error)
+	AddMembership(ctx context.Context, membership OperatorAccountMembership) error
 }
 
 // Permission is one entry in the fixed, published permission catalog.

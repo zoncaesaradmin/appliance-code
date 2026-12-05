@@ -15,6 +15,7 @@ import { OutreachPage } from "../pages/OutreachPage";
 import { OperatorProvidersPage } from "../pages/OperatorProvidersPage";
 import { OperatorUsersPage } from "../pages/OperatorUsersPage";
 import { OperatorHomePage } from "../pages/OperatorHomePage";
+import { ControlPlaneUsersPage } from "../pages/ControlPlaneUsersPage";
 import type { Session } from "../types";
 
 function Redirect(props: { to: string }): React.JSX.Element | null {
@@ -82,7 +83,7 @@ export function RouteView(props: {
     return <Redirect to={props.pathname.startsWith("/admin/offerings") ? "/operator/offerings" : "/operator/providers"} />;
   }
   if (props.pathname === "/admin/users" || props.pathname.startsWith("/admin/users/")) {
-    return <Redirect to="/operator/users" />;
+    return <ControlPlaneUsersPage pathname={props.pathname} />;
   }
   if (props.pathname.startsWith("/admin/ai-services")) {
     return <AIServicePage />;

@@ -1,4 +1,6 @@
-// Package operators owns operator-account business logic above storage.OperatorStore:
+// Package operators owns operator-user lifecycle business logic above
+// storage.OperatorUserStore, plus the account-membership link created for
+// operator workspace users:
 // creation, profile updates, disable/enable, self-service password change,
 // and administrator-initiated password reset, including the invariants that
 // keep the appliance from ever losing its last enabled administrator.
@@ -8,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,14 +26,49 @@ import (
 // appliance without an enabled effective administrator.
 var ErrLastAdministrator = errors.New("operators: cannot remove the last enabled administrator")
 
+// ErrOperatorAccountResolution is returned when the current account-routing
+// policy cannot resolve exactly one operator organization.
+var ErrOperatorAccountResolution = errors.New("operators: expected exactly one operator account")
+
+// ResolveSingleOperatorAccountID resolves the current appliance's operator
+// organization from its candidate account IDs. V1 has one account, so one
+// distinct non-empty ID is required. Operator user IDs are deliberately not
+// accepted here: multiple human users share this organization ID.
+//
+// The candidate-list shape keeps the routing seam explicit for the later
+// operational-area policy, where a location may produce one or more eligible
+// operator accounts before routing is applied.
+func ResolveSingleOperatorAccountID(accountIDs []string) (string, error) {
+	resolved := ""
+	for _, raw := range accountIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if resolved == "" {
+			resolved = id
+			continue
+		}
+		if id != resolved {
+			return "", ErrOperatorAccountResolution
+		}
+	}
+	if resolved == "" {
+		return "", ErrOperatorAccountResolution
+	}
+	return resolved, nil
+}
+
 // PasswordResetTTL is the fixed ADR 0010 lifetime for an
 // administrator-issued password-reset credential.
 const PasswordResetTTL = 15 * time.Minute
 
-// Service implements the operator lifecycle business logic described above.
+// Service implements operator-user lifecycle business logic and account
+// membership creation described above.
 type Service struct {
 	db        storage.DB
-	operators storage.OperatorStore
+	operators storage.OperatorUserStore
+	accounts  storage.OperatorAccountStore
 	roles     storage.RoleStore
 	tokens    storage.TokenStore
 	sessions  storage.SessionStore
@@ -43,7 +81,8 @@ type Service struct {
 // dependencies.
 func NewService(
 	db storage.DB,
-	operators storage.OperatorStore,
+	operators storage.OperatorUserStore,
+	accounts storage.OperatorAccountStore,
 	roles storage.RoleStore,
 	tokens storage.TokenStore,
 	sessions storage.SessionStore,
@@ -51,34 +90,34 @@ func NewService(
 	recorder *audit.Recorder,
 	keyMaterial *keys.Material,
 ) *Service {
-	return &Service{db: db, operators: operators, roles: roles, tokens: tokens, sessions: sessions, throttle: throttle, audit: recorder, keys: keyMaterial}
+	return &Service{db: db, operators: operators, accounts: accounts, roles: roles, tokens: tokens, sessions: sessions, throttle: throttle, audit: recorder, keys: keyMaterial}
 }
 
 // Create validates and creates a new local operator with a password credential.
 // It does not assign any role; callers assign roles separately (bootstrap
 // assigns administrator directly).
-func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displayName, password string) (storage.Operator, error) {
+func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displayName, password string) (storage.OperatorUser, error) {
 	normalized, err := authn.NormalizeUsername(username)
 	if err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 	if err := authn.ValidatePasswordPolicy(password); err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 
 	salt, hash, err := authn.HashPassword(password, authn.DefaultArgon2idParams)
 	if err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 	paramsJSON, err := authn.EncodeParams(authn.DefaultArgon2idParams)
 	if err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 
 	now := time.Now().UTC()
-	operator := storage.Operator{
+	operator := storage.OperatorUser{
 		ID: uuid.Must(uuid.NewV7()).String(), Username: normalized, DisplayName: displayName,
-		State: storage.OperatorStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
+		State: storage.OperatorUserStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
 	}
 
 	err = s.db.WithTx(ctx, func(ctx context.Context) error {
@@ -96,24 +135,105 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displ
 		})
 	})
 	if errors.Is(err, storage.ErrConflict) {
-		return storage.Operator{}, fmt.Errorf("operators: username %q is already in use", normalized)
+		return storage.OperatorUser{}, fmt.Errorf("operators: username %q is already in use", normalized)
 	}
 	if err != nil {
-		return storage.Operator{}, err
+		return storage.OperatorUser{}, err
 	}
 	return operator, nil
 }
 
-func (s *Service) Get(ctx context.Context, id string) (storage.Operator, error) {
+// CreateOperatorUser creates a login and links it to the existing operator
+// business account in the same transaction. The operator-member role is also
+// assigned here so the new credential can never exist without the staff link
+// and login audience required by the operator application.
+func (s *Service) CreateOperatorUser(ctx context.Context, actor audit.Actor, accountID, username, displayName, password string) (storage.OperatorUser, error) {
+	if s.accounts == nil {
+		return storage.OperatorUser{}, errors.New("operators: operator account store is required")
+	}
+	account, err := s.accounts.Get(ctx, accountID)
+	if err != nil {
+		return storage.OperatorUser{}, err
+	}
+	if account.State != storage.OperatorAccountStateActive {
+		return storage.OperatorUser{}, errors.New("operators: operator account is disabled")
+	}
+
+	normalized, err := authn.NormalizeUsername(username)
+	if err != nil {
+		return storage.OperatorUser{}, err
+	}
+	if err := authn.ValidatePasswordPolicy(password); err != nil {
+		return storage.OperatorUser{}, err
+	}
+	salt, hash, err := authn.HashPassword(password, authn.DefaultArgon2idParams)
+	if err != nil {
+		return storage.OperatorUser{}, err
+	}
+	paramsJSON, err := authn.EncodeParams(authn.DefaultArgon2idParams)
+	if err != nil {
+		return storage.OperatorUser{}, err
+	}
+	now := time.Now().UTC()
+	user := storage.OperatorUser{
+		ID: uuid.Must(uuid.NewV7()).String(), Username: normalized, DisplayName: displayName,
+		State: storage.OperatorUserStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
+	}
+	err = s.db.WithTx(ctx, func(ctx context.Context) error {
+		if err := s.operators.Create(ctx, user); err != nil {
+			return err
+		}
+		if err := s.operators.SetPassword(ctx, storage.PasswordCredential{
+			OperatorUserID: user.ID, Algorithm: authn.PasswordAlgorithmArgon2id, Params: paramsJSON,
+			Salt: salt, Hash: hash, UpdatedAt: now,
+		}); err != nil {
+			return err
+		}
+		if err := s.accounts.AddMembership(ctx, storage.OperatorAccountMembership{
+			OperatorAccountID: accountID, OperatorUserID: user.ID,
+			State: storage.OperatorAccountMembershipStateActive, CreatedByUserID: actor.OperatorUserID,
+			CreatedAt: now, UpdatedAt: now,
+		}); err != nil {
+			return err
+		}
+		if err := s.roles.AssignOperatorRole(ctx, user.ID, roles.OperatorMemberRoleID); err != nil {
+			return err
+		}
+		return s.audit.Record(ctx, actor, audit.Event{
+			Action: "operator_users.create", TargetType: "operator_user", TargetID: user.ID,
+			Outcome: storage.AuditOutcomeSuccess,
+			Details: map[string]any{"username": normalized, "operatorAccountID": accountID},
+		})
+	})
+	if errors.Is(err, storage.ErrConflict) {
+		return storage.OperatorUser{}, fmt.Errorf("operators: username %q is already in use", normalized)
+	}
+	if err != nil {
+		return storage.OperatorUser{}, err
+	}
+	return user, nil
+}
+
+func (s *Service) Get(ctx context.Context, id string) (storage.OperatorUser, error) {
 	return s.operators.Get(ctx, id)
 }
 
-func (s *Service) GetByUsername(ctx context.Context, username string) (storage.Operator, error) {
+func (s *Service) GetByUsername(ctx context.Context, username string) (storage.OperatorUser, error) {
 	return s.operators.GetByUsername(ctx, username)
 }
 
-func (s *Service) List(ctx context.Context) ([]storage.Operator, error) {
+func (s *Service) List(ctx context.Context) ([]storage.OperatorUser, error) {
 	return s.operators.List(ctx)
+}
+
+// ListOperatorUsers returns only users admitted to the default operator
+// account. General control-plane users remain in the central user store but
+// are not reported as operator staff.
+func (s *Service) ListOperatorUsers(ctx context.Context, accountID string) ([]storage.OperatorUser, error) {
+	if s.accounts == nil {
+		return nil, errors.New("operators: operator account store is required")
+	}
+	return s.accounts.ListUsers(ctx, accountID)
 }
 
 func (s *Service) UpdateDisplayName(ctx context.Context, actor audit.Actor, id, displayName string) error {
@@ -166,7 +286,7 @@ func (s *Service) Disable(ctx context.Context, actor audit.Actor, id string) err
 	}
 
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if err := s.operators.SetState(ctx, id, storage.OperatorStateDisabled); err != nil {
+		if err := s.operators.SetState(ctx, id, storage.OperatorUserStateDisabled); err != nil {
 			return err
 		}
 		if err := s.operators.BumpCredentialVersion(ctx, id); err != nil {
@@ -188,7 +308,7 @@ func (s *Service) Disable(ctx context.Context, actor audit.Actor, id string) err
 // revoked session or API token.
 func (s *Service) Enable(ctx context.Context, actor audit.Actor, id string) error {
 	return s.db.WithTx(ctx, func(ctx context.Context) error {
-		if err := s.operators.SetState(ctx, id, storage.OperatorStateActive); err != nil {
+		if err := s.operators.SetState(ctx, id, storage.OperatorUserStateActive); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, actor, audit.Event{

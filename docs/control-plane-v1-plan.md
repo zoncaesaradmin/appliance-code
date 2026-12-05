@@ -115,7 +115,9 @@ This repo implements API-token lifecycle, OCI scope authorization, and the OCI r
 
 ### 3. Local Operators First, Pluggable Identity Later
 
-V1 should implement only local operator accounts, but behind a layered authentication provider interface. The provider boundary must make it possible to add:
+V1 should implement local control-plane users plus persisted operator accounts and
+memberships, behind a layered authentication provider interface. The provider
+boundary must make it possible to add:
 
 - OIDC login
 - SAML login
@@ -305,6 +307,17 @@ POST   /api/v1/operators/{id}/password-reset
 PUT    /api/v1/operators/{id}/roles
 ```
 
+General appliance users remain separate from operator staff:
+
+```text
+POST   /api/v1/users
+GET    /api/v1/users
+```
+
+These routes create and list central control-plane users without creating an
+operator-account membership. Operator staff use `/api/v1/operators`, which
+returns only users linked to the persisted operator account.
+
 V1 should disable operators rather than physically delete security principals. Login usernames are immutable; `PATCH` may change presentation metadata and allowed account attributes only. Historical audit and build records must continue to resolve the original actor. The service must reject any operation that would leave the appliance without an enabled effective administrator.
 
 ### Role Management
@@ -417,14 +430,21 @@ Installer or bootstrap job provides:
 
 The system creates:
 
-- local admin operator account
-- `administrator` role binding
+- one persisted `default-operator-account` organization
+- one local appliance administrator user
+- the `administrator` role binding for that user
+
+The administrator is not inserted into operator-account memberships. An
+operator user created later receives its own login row, operator membership,
+and `operator-member` role in one transaction.
 
 ### Interactive Admin Flow
 
 1. Admin logs in with username and password.
 2. Server returns a short-lived session token.
-3. Admin creates operators and assigns roles.
+3. Admin creates ordinary control-plane users or operator users. Operator-user
+   creation links the user to the default operator account and assigns the
+   operator role atomically.
 
 ### Developer Automation Flow
 

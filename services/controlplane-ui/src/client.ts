@@ -12,7 +12,8 @@ import type {
   LicensingStatus,
   LoginResponse,
   NotificationItem,
-  OperatorAccount,
+  ControlPlaneUser,
+  OperatorUser,
   ProfileActivationResponse,
   ProfileValidationResult,
   RegistryDescriptor,
@@ -179,8 +180,10 @@ export interface ControlPlaneClient {
   getSetupStatus(): Promise<SetupStatus>;
   getCapabilities(): Promise<CapabilitiesResponse>;
   createFirstAdmin(username: string, password: string, displayName: string): Promise<void>;
-  listOperators(): Promise<OperatorAccount[]>;
-  createOperator(request: { username: string; password: string }): Promise<OperatorAccount>;
+  listOperatorUsers(): Promise<OperatorUser[]>;
+  createOperatorUser(request: { username: string; password: string }): Promise<OperatorUser>;
+  listUsers(): Promise<ControlPlaneUser[]>;
+  createUser(request: { username: string; password: string }): Promise<ControlPlaneUser>;
   listProviders(): Promise<ProviderSummary[]>;
   listOperatorProviders(): Promise<ProviderSummary[]>;
   listProviderApplications(): Promise<ProviderApplication[]>;
@@ -319,13 +322,22 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async listOperators(): Promise<OperatorAccount[]> {
-    const response = await this.request<{ items: OperatorAccount[] }>("/api/v1/operators");
+  async listOperatorUsers(): Promise<OperatorUser[]> {
+    const response = await this.request<{ items: OperatorUser[] }>("/api/v1/operators");
     return response.items || [];
   }
 
-  async createOperator(request: { username: string; password: string }): Promise<OperatorAccount> {
-    return this.request<OperatorAccount>("/api/v1/operators", { method: "POST", body: request });
+  async createOperatorUser(request: { username: string; password: string }): Promise<OperatorUser> {
+    return this.request<OperatorUser>("/api/v1/operators", { method: "POST", body: request });
+  }
+
+  async listUsers(): Promise<ControlPlaneUser[]> {
+    const response = await this.request<{ items: ControlPlaneUser[] }>("/api/v1/users");
+    return response.items || [];
+  }
+
+  async createUser(request: { username: string; password: string }): Promise<ControlPlaneUser> {
+    return this.request<ControlPlaneUser>("/api/v1/users", { method: "POST", body: request });
   }
 
   async listProviders(): Promise<ProviderSummary[]> {

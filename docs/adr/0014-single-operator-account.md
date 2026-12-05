@@ -7,19 +7,26 @@
 ## Decision
 
 An appliance represents one operator account. The product uses **operator** for
-the organization that owns and operates the appliance and **operator user** for
-a human control-plane account. There is no tenant entity, tenant membership,
-tenant administrator role, tenant creation API, or tenant UI.
+the persisted organization that owns and operates the appliance and **operator
+user** for a human control-plane login. The bootstrap administrator is an
+appliance administrator; it is not operator staff. The bootstrap operator and
+later operator staff are separate operator-user identities linked through
+`operator_account_memberships` to the same operator account. There is no tenant
+entity, tenant membership, tenant administrator role, tenant creation API, or
+tenant UI.
 
-`default-operator-account` remains a stable internal operator-account marker for Geo and
-application-identity records. It is not selected by a browser, entered by a
-user, or displayed in the console. The authenticated control-plane principal
-supplies the trusted operator-account context to downstream services.
+`default-operator-account` is created as a real account row during fresh
+initialization. It has no password and is not a login identity. It is not
+selected by a browser, entered by a user, or displayed in the console. The
+authenticated control-plane principal resolves the persisted membership (or
+the appliance-wide administrator scope) and supplies the trusted account
+context to downstream services.
 
-Operator users are created through the existing operator-account API and UI.
-The request requires only a username and password; the new account receives
-the operator-member role. The appliance bootstrap administrator remains the
-only account allowed to manage operator users and roles.
+Operator users are created through the existing operator-user API and UI. The
+request requires only a username and password; the transaction creates the
+control-plane login, its operator-account membership, and the operator-member
+role together. The appliance bootstrap administrator remains the only account
+allowed to manage operator users and roles.
 
 Geo zones, application-identity channels, memberships, onboarding records,
 and offerings use `operator_account_id` where a durable operator-account key
@@ -27,6 +34,11 @@ is needed.
 This is an internal data boundary, not a second business entity. Geo access
 scope values are `operator` and `platform_shared`; the former replaces the
 old `tenant` value.
+
+Application Identity/Auth Service may keep a service-local
+`identity_operator_accounts` reference row for its own foreign keys. That row
+must use the same stable ID and is not an independent account or bootstrap
+authority; the control-plane `operator_accounts` row is authoritative.
 
 ## Required changes
 
@@ -36,8 +48,14 @@ old `tenant` value.
   for the appliance boundary; neither is user-editable in Geo screens.
 - Forward only `X-Appliance-Operator-Account-ID` and
   `X-Application-Operator-Account-ID` in trusted service-to-service requests.
+- Rename the old human-login `operator_accounts` table to
+  `control_plane_users`; use `operator_accounts` only for persisted business
+  operator organizations.
 - Create the default operator account during fresh initialization and use its
   `operator_account_id` for default Geo/application records.
+- Resolve the provider's operator account from a candidate-account list. V1
+  requires exactly one distinct account and returns that stable account ID;
+  operator-user IDs are never used as the provider's account ID.
 - Keep provider and offering boundaries separate from operator account. Package
   capabilities decide what is shipped; operator configuration decides which
   offerings are enabled; zones may later select a subset.

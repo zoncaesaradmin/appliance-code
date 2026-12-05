@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS provider_providers (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
-    operator_account_id text NOT NULL DEFAULT '',
+    operator_account_id text NOT NULL CHECK (operator_account_id ~ '^[a-z][a-z0-9.-]{1,62}$'),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
     active boolean NOT NULL DEFAULT true,

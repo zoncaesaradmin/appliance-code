@@ -395,11 +395,23 @@ func publicRoutes() []publicRoute {
 			}
 			return w.protect(roles.PermOperatorsCreate, deps.OperatorsH.Create), nil
 		}},
+		{capability: appliance.CapabilityBase, pattern: "POST /api/v1/users", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
+			}
+			return w.protect(roles.PermOperatorsCreate, deps.OperatorsH.CreateUser), nil
+		}},
 		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/operators", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.OperatorsH == nil {
 				return nil, fmt.Errorf("missing operator handlers")
 			}
 			return w.protect(roles.PermOperatorsRead, deps.OperatorsH.List), nil
+		}},
+		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/users", build: func(deps Deps, w wrappers) (http.Handler, error) {
+			if deps.OperatorsH == nil {
+				return nil, fmt.Errorf("missing operator handlers")
+			}
+			return w.protect(roles.PermOperatorsRead, deps.OperatorsH.ListUsers), nil
 		}},
 		{capability: appliance.CapabilityBase, pattern: "GET /api/v1/operators/{id}", build: func(deps Deps, w wrappers) (http.Handler, error) {
 			if deps.OperatorsH == nil {

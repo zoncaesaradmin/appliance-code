@@ -52,14 +52,15 @@ type Services struct {
 
 	DB storage.DB
 
-	OperatorStore      storage.OperatorStore
-	RoleStore          storage.RoleStore
-	AuditStore         storage.AuditStore
-	RegistryGrantStore storage.RegistryGrantStore
-	DNSRecordStore     storage.DNSRecordStore
-	FocusContentStore  storage.FocusContentStore
-	WebUIGrantStore    storage.WebUILaunchGrantStore
-	WebUIBridgeStore   storage.WebUIBridgeSessionStore
+	OperatorUserStore    storage.OperatorUserStore
+	OperatorAccountStore storage.OperatorAccountStore
+	RoleStore            storage.RoleStore
+	AuditStore           storage.AuditStore
+	RegistryGrantStore   storage.RegistryGrantStore
+	DNSRecordStore       storage.DNSRecordStore
+	FocusContentStore    storage.FocusContentStore
+	WebUIGrantStore      storage.WebUILaunchGrantStore
+	WebUIBridgeStore     storage.WebUIBridgeSessionStore
 
 	Operators            *operators.Service
 	Roles                *roles.Service
@@ -133,7 +134,8 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		return nil, fmt.Errorf("app: loading key material: %w", err)
 	}
 
-	operatorStore := stores.OperatorStore
+	operatorStore := stores.OperatorUserStore
+	operatorAccountStore := stores.OperatorAccountStore
 	if resolved.Capabilities.Enabled(appliance.CapabilityGuestAccess) {
 		if err := ensureGuestOperator(ctx, db, operatorStore, roleStore); err != nil {
 			db.Close()
@@ -252,7 +254,7 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 			return nil, fmt.Errorf("app: wiring WebUI grants: %w", err)
 		}
 	}
-	operatorsSvc := operators.NewService(db, operatorStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
+	operatorsSvc := operators.NewService(db, operatorStore, operatorAccountStore, roleStore, tokenStore, sessionStore, throttleStore, recorder, keyMaterial)
 	rolesSvc := roles.NewService(db, roleStore, operatorStore, recorder)
 	tokensSvc := tokens.NewService(db, tokenStore, recorder, keyMaterial)
 
@@ -291,7 +293,8 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		ApplianceProfile:     resolved,
 		Modules:              resolvedModules,
 		DB:                   db,
-		OperatorStore:        operatorStore,
+		OperatorUserStore:    operatorStore,
+		OperatorAccountStore: operatorAccountStore,
 		RoleStore:            roleStore,
 		AuditStore:           auditStore,
 		RegistryGrantStore:   registryGrantStore,
@@ -321,7 +324,7 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 	}, nil
 }
 
-func ensureGuestOperator(ctx context.Context, db storage.DB, operatorStore storage.OperatorStore, roleStore storage.RoleStore) error {
+func ensureGuestOperator(ctx context.Context, db storage.DB, operatorStore storage.OperatorUserStore, roleStore storage.RoleStore) error {
 	guest, err := operatorStore.GetByUsername(ctx, authn.GuestUsername)
 	if err == nil {
 		return roleStore.AssignOperatorRole(ctx, guest.ID, roles.GuestRoleID)
@@ -331,9 +334,9 @@ func ensureGuestOperator(ctx context.Context, db storage.DB, operatorStore stora
 	}
 
 	now := time.Now().UTC()
-	guest = storage.Operator{
+	guest = storage.OperatorUser{
 		ID: uuid.Must(uuid.NewV7()).String(), Username: authn.GuestUsername, DisplayName: "Guest",
-		State: storage.OperatorStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
+		State: storage.OperatorUserStateActive, CredentialVersion: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		if err := operatorStore.Create(ctx, guest); err != nil {

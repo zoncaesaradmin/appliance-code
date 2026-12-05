@@ -1,7 +1,7 @@
 # Provider and Offering API contract
 
 This document is the product-owned contract for the provider workspace. It is
-independent of customer tenant state. Provider master data and provider
+independent of customer/application state. Provider master data and provider
 membership data are owned by `provider-svc`; offering definitions, coverage,
 and orders are owned by `offering-svc`.
 
@@ -45,7 +45,7 @@ Operator-only provider routes are served through the control-plane proxy:
 | POST | `/api/v1/operator/provider-applications/{id}` | Approve, reject, or request more information. Approval creates the provider and initial membership transactionally. |
 
 Provider roles are `provider-admin`, `provider-operator`, and
-`provider-viewer`. They are not customer tenant roles. Provider-domain OTP
+`provider-viewer`. They are not customer/application roles. Provider-domain OTP
 creates an authenticated applicant principal, but does not create provider
 authorization. An operator approves the provider application and the service
 creates the initial `provider-admin` membership for that verified principal.

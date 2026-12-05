@@ -1,28 +1,28 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState, PageFrame } from "../components";
 import { client } from "../lib/api";
-import type { OperatorAccount } from "../types";
+import type { OperatorUser } from "../types";
 
 const fieldClass = "mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2";
 
 export function OperatorUsersPage(props: { pathname: string }): React.JSX.Element {
-  const [users, setUsers] = useState<OperatorAccount[]>([]);
+  const [users, setUsers] = useState<OperatorUser[]>([]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function load(): Promise<void> { setUsers(await client.listOperators()); }
+  async function load(): Promise<void> { setUsers(await client.listOperatorUsers()); }
   useEffect(() => {
-    if (props.pathname !== "/admin/users" && props.pathname !== "/operator/users") return;
+    if (props.pathname !== "/operator/users") return;
     void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load operator users."));
   }, [props.pathname]);
 
   async function createUser(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault(); setWorking(true); setError(""); setMessage("");
     try {
-      const user = await client.createOperator({ username: username.trim(), password });
+      const user = await client.createOperatorUser({ username: username.trim(), password });
       setUsers((current) => [...current, user]); setUsername(""); setPassword(""); setMessage(`Operator user ${user.username} created.`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not create operator user."); }
     finally { setWorking(false); }

@@ -33,12 +33,12 @@ var ErrLastAdministrator = errors.New("roles: cannot remove the last enabled adm
 type Service struct {
 	db        storage.DB
 	roles     storage.RoleStore
-	operators storage.OperatorStore
+	operators storage.OperatorUserStore
 	audit     *audit.Recorder
 }
 
 // NewService wires a Service from its storage dependencies.
-func NewService(db storage.DB, roles storage.RoleStore, operators storage.OperatorStore, recorder *audit.Recorder) *Service {
+func NewService(db storage.DB, roles storage.RoleStore, operators storage.OperatorUserStore, recorder *audit.Recorder) *Service {
 	return &Service{db: db, roles: roles, operators: operators, audit: recorder}
 }
 

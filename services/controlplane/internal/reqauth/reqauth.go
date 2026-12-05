@@ -61,11 +61,12 @@ var (
 // Deps bundles the services Authenticate needs to resolve either credential
 // type in the plan's v1 identity model.
 type Deps struct {
-	Sessions  *authn.SessionService
-	Tokens    *tokens.Service
-	Authz     *authz.Service
-	Operators *operators.Service
-	Roles     *rolesvc.Service
+	Sessions         *authn.SessionService
+	Tokens           *tokens.Service
+	Authz            *authz.Service
+	Operators        *operators.Service
+	Roles            *rolesvc.Service
+	OperatorAccounts storage.OperatorAccountStore
 }
 
 // BearerToken extracts the bearer credential from an Authorization header
@@ -104,8 +105,12 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 		if err != nil {
 			return Principal{}, err
 		}
+		operatorAccountID, err := resolveOperatorAccountID(ctx, deps, tok.OperatorUserID, roleNames)
+		if err != nil {
+			return Principal{}, err
+		}
 		return Principal{
-			OperatorUserID: tok.OperatorUserID, Username: user.Username, DisplayName: user.DisplayName, OperatorAccountID: storage.DefaultOperatorAccountID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
+			OperatorUserID: tok.OperatorUserID, Username: user.Username, DisplayName: user.DisplayName, OperatorAccountID: operatorAccountID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
 			Permissions: authz.IntersectScopes(effective, tok.Scopes),
 			AuthMethod:  "api_token", TokenID: tok.ID,
 		}, nil
@@ -127,23 +132,61 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 	if domain == "" {
 		domain = authn.AuthDomainLocal
 	}
+	operatorAccountID, err := resolveOperatorAccountID(ctx, deps, user.ID, roleNames)
+	if err != nil {
+		return Principal{}, err
+	}
 	return Principal{
-		OperatorUserID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorAccountID: storage.DefaultOperatorAccountID, Domain: domain, RoleNames: roleNames, Permissions: effective,
+		OperatorUserID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorAccountID: operatorAccountID, Domain: domain, RoleNames: roleNames, Permissions: effective,
 		AuthMethod: "session", FamilyID: claims.FamilyID,
 	}, nil
 }
 
-func principalIdentity(ctx context.Context, deps Deps, operatorUserID string) (storage.Operator, []string, error) {
+func resolveOperatorAccountID(ctx context.Context, deps Deps, operatorUserID string, roleNames []string) (string, error) {
+	if deps.OperatorAccounts == nil {
+		return "", errors.New("reqauth: operator account store is required")
+	}
+	account, err := deps.OperatorAccounts.GetForUser(ctx, operatorUserID)
+	if err == nil {
+		return operators.ResolveSingleOperatorAccountID([]string{account.ID})
+	}
+	if !errors.Is(err, storage.ErrNotFound) {
+		return "", err
+	}
+	// Appliance administrators are deliberately not operator staff members,
+	// but their appliance-wide authority is scoped to the default account when
+	// they call a provider-facing route. This keeps the admin identity separate
+	// without inventing a second operator account for every request.
+	for _, roleName := range roleNames {
+		if roleName == rolesvc.Administrator {
+			account, err := deps.OperatorAccounts.Get(ctx, storage.DefaultOperatorAccountID)
+			if err != nil {
+				return "", err
+			}
+			if account.State != storage.OperatorAccountStateActive {
+				return "", errors.New("reqauth: default operator account is disabled")
+			}
+			return operators.ResolveSingleOperatorAccountID([]string{account.ID})
+		}
+	}
+	// A general appliance user may authenticate successfully without being
+	// operator staff. Such a principal simply has no provider/operator account
+	// scope; permission checks on account-scoped routes decide whether the
+	// request may proceed.
+	return "", nil
+}
+
+func principalIdentity(ctx context.Context, deps Deps, operatorUserID string) (storage.OperatorUser, []string, error) {
 	if deps.Operators == nil {
-		return storage.Operator{}, nil, errors.New("reqauth: operators service is required")
+		return storage.OperatorUser{}, nil, errors.New("reqauth: operators service is required")
 	}
 	user, err := deps.Operators.Get(ctx, operatorUserID)
 	if err != nil {
-		return storage.Operator{}, nil, err
+		return storage.OperatorUser{}, nil, err
 	}
 	roleNames, err := principalRoleNames(ctx, deps, operatorUserID)
 	if err != nil {
-		return storage.Operator{}, nil, err
+		return storage.OperatorUser{}, nil, err
 	}
 	return user, roleNames, nil
 }

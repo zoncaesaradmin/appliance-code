@@ -146,7 +146,7 @@ func TestRegistryTokenDeveloperOwnPrefixOnly(t *testing.T) {
 	ts := newTestServer(t)
 	ts.bootstrapAdmin(t, "admin", testPassword)
 	ts.createUserWithRole(t, "alice", testPassword, roles.DeveloperRoleID)
-	user, err := ts.services.OperatorStore.GetByUsername(t.Context(), "alice")
+	user, err := ts.services.OperatorUserStore.GetByUsername(t.Context(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}

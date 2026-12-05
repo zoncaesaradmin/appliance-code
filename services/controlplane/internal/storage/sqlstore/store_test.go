@@ -74,16 +74,16 @@ func TestEnsureSchemaAppliesOnceAndRestartsWithoutMutation(t *testing.T) {
 	}
 }
 
-func TestOperatorStorePersistsOperatorUser(t *testing.T) {
+func TestOperatorUserStorePersistsControlPlaneUser(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
-	store := sqlstore.NewOperatorStore(db)
+	store := sqlstore.NewOperatorUserStore(db)
 
-	if err := store.Create(ctx, storage.Operator{
+	if err := store.Create(ctx, storage.OperatorUser{
 		ID:          "user-default",
 		Username:    "default@example.test",
 		DisplayName: "Default user",
-		State:       storage.OperatorStateActive,
+		State:       storage.OperatorUserStateActive,
 	}); err != nil {
 		t.Fatalf("Create operator user: %v", err)
 	}
