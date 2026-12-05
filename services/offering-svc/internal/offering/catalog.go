@@ -13,7 +13,7 @@ import (
 var ErrForbidden = errors.New("offering access forbidden")
 
 func (s *PostgresStore) ListCatalog(ctx context.Context, actorID string, operator bool) ([]CatalogOffering, error) {
-	if !operator || !idPattern.MatchString(actorID) {
+	if !operator || !actorIDPattern.MatchString(actorID) {
 		return nil, ErrForbidden
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT slug,name,description,enabled,updated_at FROM offering_catalog ORDER BY slug`)
@@ -34,7 +34,7 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actorID string, operato
 }
 
 func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actorID string, updates []CatalogUpdate, operator bool) ([]CatalogOffering, error) {
-	if !operator || !idPattern.MatchString(actorID) || len(updates) == 0 {
+	if !operator || !actorIDPattern.MatchString(actorID) || len(updates) == 0 {
 		return nil, ErrForbidden
 	}
 	seen := make(map[string]struct{}, len(updates))
@@ -296,7 +296,7 @@ func (s *PostgresStore) DeleteCoverage(ctx context.Context, actorID, offeringID,
 }
 
 func (s *PostgresStore) authorizeProvider(ctx context.Context, actorID, providerID string, operator, write bool) error {
-	if !idPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return ErrForbidden
 	}
 	if operator {

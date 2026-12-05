@@ -32,7 +32,7 @@ export function OperatorHomePage(): React.JSX.Element {
       ]);
       setData({ providers, applications, catalog });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load the service network.");
+      setError(reason instanceof Error ? reason.message : "Could not load the operator dashboard.");
     } finally {
       setLoading(false);
     }
@@ -56,7 +56,7 @@ export function OperatorHomePage(): React.JSX.Element {
         <div className="operator-home__hero-note">
           <span className="operator-home__signal-dot" aria-hidden="true" />
           <div>
-            <strong>Service network</strong>
+            <strong>Operator Dashboard</strong>
             <span>Provider operations only</span>
           </div>
         </div>
@@ -65,14 +65,14 @@ export function OperatorHomePage(): React.JSX.Element {
       {error ? (
         <div className="operator-home__error" role="alert">
           <div>
-            <strong>We couldn’t load your service network.</strong>
+            <strong>We couldn’t load your operator dashboard.</strong>
             <span>{error}</span>
           </div>
           <button type="button" onClick={() => void loadWorkspace()}>Try again</button>
         </div>
       ) : null}
 
-      <div className="operator-home__brief" aria-label="Service network summary">
+      <div className="operator-home__brief" aria-label="Operator Dashboard summary">
         <article className="operator-home__brief-lead">
           <span className="operator-home__eyebrow">OPEN WORK</span>
           <strong>{loading ? "—" : pendingApplications.length}</strong>

@@ -18,6 +18,7 @@ var (
 	ErrConflict    = errors.New("provider already exists")
 	ErrUnavailable = errors.New("provider store unavailable")
 	idPattern      = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	actorIDPattern = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 )
 
 type Provider struct {
@@ -147,7 +148,7 @@ func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 }
 
 func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool) ([]Provider, error) {
-	if !idPattern.MatchString(actorID) {
+	if !actorIDPattern.MatchString(actorID) {
 		return nil, errors.New("invalid provider actor")
 	}
 	query := `SELECT p.id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
@@ -179,14 +180,14 @@ func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool)
 }
 
 func (s *PostgresStore) Create(ctx context.Context, actorID string, input CreateInput) (Provider, error) {
-	if !idPattern.MatchString(actorID) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 {
+	if !actorIDPattern.MatchString(actorID) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 {
 		return Provider{}, errors.New("invalid provider")
 	}
 	adminID := strings.TrimSpace(input.AdminUserID)
 	if adminID == "" {
 		adminID = actorID
 	}
-	if !idPattern.MatchString(adminID) {
+	if !actorIDPattern.MatchString(adminID) {
 		return Provider{}, errors.New("invalid provider admin")
 	}
 	id, err := newID()
@@ -217,7 +218,7 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 }
 
 func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string, operator bool) (Provider, error) {
-	if !idPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return Provider{}, ErrNotFound
 	}
 	query := `SELECT p.id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
@@ -264,7 +265,7 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 	if _, err := s.authorize(ctx, actorID, providerID, operator, true); err != nil {
 		return Membership{}, err
 	}
-	if !idPattern.MatchString(input.UserID) || (input.Role != "provider-admin" && input.Role != "provider-operator" && input.Role != "provider-viewer" && input.Role != "admin" && input.Role != "operator") {
+	if !actorIDPattern.MatchString(input.UserID) || (input.Role != "provider-admin" && input.Role != "provider-operator" && input.Role != "provider-viewer" && input.Role != "admin" && input.Role != "operator") {
 		return Membership{}, errors.New("invalid provider member")
 	}
 	input.Role = canonicalRole(input.Role)
@@ -278,7 +279,7 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 }
 
 func (s *PostgresStore) authorize(ctx context.Context, actorID, providerID string, operator, write bool) (string, error) {
-	if !idPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return "", ErrForbidden
 	}
 	if operator {

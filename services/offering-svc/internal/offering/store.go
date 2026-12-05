@@ -20,6 +20,7 @@ var (
 	ErrCatalogDisabled = errors.New("offering catalog entry is disabled")
 	ErrUnavailable     = errors.New("offering store unavailable")
 	idPattern          = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	actorIDPattern     = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 	geoZonePattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
 	catalogSlugPattern = regexp.MustCompile(`^[a-z0-9-]{2,64}$`)
 	keyPattern         = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
@@ -176,7 +177,7 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, lim
 }
 
 func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input CreateInput) (Order, error) {
-	if !idPattern.MatchString(userID) || !geoZonePattern.MatchString(input.GeoZoneID) || !contextPattern.MatchString(input.ChannelID) || (input.ConversationID != "" && !contextPattern.MatchString(input.ConversationID)) || !contextPattern.MatchString(input.CorrelationID) || !keyPattern.MatchString(input.IdempotencyKey) || len(input.Lines) == 0 || len(input.Lines) > 50 {
+	if !actorIDPattern.MatchString(userID) || !geoZonePattern.MatchString(input.GeoZoneID) || !contextPattern.MatchString(input.ChannelID) || (input.ConversationID != "" && !contextPattern.MatchString(input.ConversationID)) || !contextPattern.MatchString(input.CorrelationID) || !keyPattern.MatchString(input.IdempotencyKey) || len(input.Lines) == 0 || len(input.Lines) > 50 {
 		return Order{}, errors.New("invalid order")
 	}
 	body, err := json.Marshal(input)
@@ -271,7 +272,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 }
 
 func (s *PostgresStore) GetOrder(ctx context.Context, userID, orderID string) (Order, error) {
-	if !idPattern.MatchString(userID) || !idPattern.MatchString(orderID) {
+	if !actorIDPattern.MatchString(userID) || !idPattern.MatchString(orderID) {
 		return Order{}, errors.New("invalid order lookup")
 	}
 	return s.getOrder(ctx, userID, orderID)

@@ -42,7 +42,7 @@ export function OperatorShell(props: {
           <img className="operator-shell__logo" src="/zonited-logo-circle.png" alt="Zonited" />
           <span>
             <strong>Zonited</strong>
-            <small>Service network</small>
+            <small>Operator Dashboard</small>
           </span>
         </button>
         <div className="operator-shell__header-actions">
@@ -112,7 +112,7 @@ export function OperatorShell(props: {
         />
       </main>
       <footer className="operator-shell__footer">
-        <span>Zonited service network</span>
+        <span>Zonited Operator Dashboard</span>
         <span>Provider access · offerings · coverage</span>
       </footer>
     </div>

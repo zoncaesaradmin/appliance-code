@@ -10,14 +10,14 @@ import (
 )
 
 func (s *PostgresStore) GetApplication(ctx context.Context, applicantUserID string) (Application, error) {
-	if !idPattern.MatchString(applicantUserID) {
+	if !actorIDPattern.MatchString(applicantUserID) {
 		return Application{}, ErrNotFound
 	}
 	return scanApplication(s.db.QueryRowContext(ctx, applicationSelect+` WHERE applicant_user_id=$1`, applicantUserID))
 }
 
 func (s *PostgresStore) SubmitApplication(ctx context.Context, applicantUserID string, input ApplicationInput) (Application, error) {
-	if !idPattern.MatchString(applicantUserID) || !validApplicationInput(input) {
+	if !actorIDPattern.MatchString(applicantUserID) || !validApplicationInput(input) {
 		return Application{}, errors.New("invalid provider application")
 	}
 	id, err := newID()
@@ -42,7 +42,7 @@ func (s *PostgresStore) SubmitApplication(ctx context.Context, applicantUserID s
 }
 
 func (s *PostgresStore) ListApplications(ctx context.Context, actorID string, operator bool) ([]Application, error) {
-	if !operator || !idPattern.MatchString(actorID) {
+	if !operator || !actorIDPattern.MatchString(actorID) {
 		return nil, ErrForbidden
 	}
 	rows, err := s.db.QueryContext(ctx, applicationSelect+` ORDER BY requested_at,id`)
@@ -62,7 +62,7 @@ func (s *PostgresStore) ListApplications(ctx context.Context, actorID string, op
 }
 
 func (s *PostgresStore) ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error) {
-	if !idPattern.MatchString(actorID) || !idPattern.MatchString(applicationID) || strings.TrimSpace(operatorAccountID) == "" {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(applicationID) || !actorIDPattern.MatchString(strings.TrimSpace(operatorAccountID)) {
 		return Application{}, ErrForbidden
 	}
 	if status != "approved" && status != "rejected" && status != "needs-info" {

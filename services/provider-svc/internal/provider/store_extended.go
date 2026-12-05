@@ -55,7 +55,7 @@ func (s *PostgresStore) Update(ctx context.Context, actorID, providerID string, 
 }
 
 func (s *PostgresStore) Context(ctx context.Context, actorID string, operator bool) (Context, error) {
-	if !idPattern.MatchString(actorID) {
+	if !actorIDPattern.MatchString(actorID) {
 		return Context{}, ErrForbidden
 	}
 	items, err := s.List(ctx, actorID, operator)

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS provider_providers (
 );
 CREATE TABLE IF NOT EXISTS provider_memberships (
     provider_id text NOT NULL REFERENCES provider_providers(id) ON DELETE CASCADE,
-    user_id text NOT NULL CHECK (user_id ~ '^[0-9a-f]{32}$'),
+    user_id text NOT NULL CHECK (user_id ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
     role text NOT NULL CHECK (role IN ('provider-admin', 'provider-operator', 'provider-viewer', 'admin', 'operator')),
     active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS provider_memberships_user_idx
 
 CREATE TABLE IF NOT EXISTS provider_applications (
     id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
-    applicant_user_id text NOT NULL UNIQUE CHECK (applicant_user_id ~ '^[0-9a-f]{32}$'),
+    applicant_user_id text NOT NULL UNIQUE CHECK (applicant_user_id ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
     provider_id text REFERENCES provider_providers(id) ON DELETE SET NULL,
     business_name text NOT NULL CHECK (char_length(business_name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS provider_applications (
     requested_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     reviewed_at timestamptz,
-    reviewed_by text CHECK (reviewed_by IS NULL OR reviewed_by ~ '^[0-9a-f]{32}$')
+    reviewed_by text CHECK (reviewed_by IS NULL OR reviewed_by ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')
 );
 
 CREATE INDEX IF NOT EXISTS provider_applications_status_idx
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS provider_channel_bindings (
 
 CREATE TABLE IF NOT EXISTS provider_audit_events (
     id bigserial PRIMARY KEY,
-    actor_user_id text NOT NULL CHECK (actor_user_id ~ '^[0-9a-f]{32}$'),
+    actor_user_id text NOT NULL CHECK (actor_user_id ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
     provider_id text REFERENCES provider_providers(id) ON DELETE SET NULL,
     action text NOT NULL CHECK (action ~ '^[A-Za-z0-9._:-]{2,128}$'),
     object_type text NOT NULL CHECK (object_type ~ '^[A-Za-z0-9._:-]{2,128}$'),

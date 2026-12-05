@@ -63,7 +63,7 @@ modules:
     securityClass: restricted
     routes:
       - {method: GET, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}
-      - {method: PATCH, externalPath: "/api/v1/operator/offerings/{id}", upstreamPath: "/api/operator/v1/offerings/{id}", permission: providers.manage}
+      - {method: PUT, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}
   - name: geo-zone-editor
     kind: application
     requiredCapabilities: [geo-zone-editor]
