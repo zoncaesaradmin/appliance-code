@@ -5,6 +5,7 @@ import { ProviderPage } from "./ProviderPage";
 
 const api = vi.hoisted(() => ({
   getProviderContext: vi.fn(),
+  listProviderOfferingCatalog: vi.fn(),
   listProviderMembers: vi.fn(),
   listOfferings: vi.fn(),
   listProviderTools: vi.fn(),
@@ -32,6 +33,7 @@ beforeEach(() => {
     operator: false,
     providers: [{ id: "provider-1", name: "Local Services", description: "", active: true, created_at: "", updated_at: "" }]
   });
+  api.listProviderOfferingCatalog.mockResolvedValue([]);
   api.listProviderMembers.mockResolvedValue([]);
   api.listOfferings.mockResolvedValue([]);
   api.listProviderTools.mockResolvedValue([]);

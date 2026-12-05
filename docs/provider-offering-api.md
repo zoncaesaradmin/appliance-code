@@ -64,18 +64,28 @@ a compatibility redirect.
 the platform offering catalog, and idempotency records in a separate logical PostgreSQL database. The local
 `offering_provider_refs` table contains only opaque provider IDs and active
 status for relational integrity. It is not a provider master-data source.
+The catalog definition is owned by the service at
+`services/offering-svc/internal/offering/catalog.yaml`; the database stores
+the operator-controlled enabled state separately from appliance packaging
+capabilities.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/offering/v1/offerings?geo_zone_id=...` | List published offerings available in a geo zone. |
 | POST | `/api/offering/v1/orders` | Submit a customer order with `Idempotency-Key`. |
 | GET | `/api/offering/v1/orders/{id}` | Read the customer's order. |
-| GET/POST | `/api/provider/v1/providers/{providerID}/offerings` | List or create provider offerings. |
+| GET/POST | `/api/provider/v1/providers/{providerID}/offerings` | List or create provider offerings. A new offering must reference an enabled catalog slug. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}/offerings/{offeringID}` | Read or update an offering. |
 | POST | `.../{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
 | GET/PUT/DELETE | `.../{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
-| GET | `/api/v1/operator/offerings` | List the platform offering catalog, including the initial `water-can` entry. |
-| PATCH | `/api/v1/operator/offerings/{slug}` | Enable or disable a platform catalog entry. |
+| GET | `/api/provider/v1/catalog` | List catalog services currently enabled for provider participation. |
+| GET | `/api/v1/operator/offerings` | List the complete platform offering catalog, including `water-can`, `common-fund`, and `monthly-fee`. |
+| PUT | `/api/v1/operator/offerings` | Atomically replace enabled/disabled state for the complete catalog with `{ "offerings": [{ "slug": "common-fund", "enabled": false }, { "slug": "monthly-fee", "enabled": false }, { "slug": "water-can", "enabled": true }] }`. |
+
+All catalog entries start disabled. The operator UI stages row-level changes and
+saves them in one request. A disabled catalog entry cannot be used to create or
+publish a provider offering and is excluded from customer discovery and order
+validation. Disabling it does not delete provider offerings or coverage.
 
 An offering can exist before it is linked to any Zonity. Coverage controls
 where customers can discover it; it does not define the provider's existence.

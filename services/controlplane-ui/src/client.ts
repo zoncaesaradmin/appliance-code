@@ -158,6 +158,7 @@ export type ProviderChannel = { provider_id: string; channel_id: string; audienc
 export type OfferingSummary = {
   id: string;
   provider_id: string;
+  catalog_slug: string;
   name: string;
   description: string;
   price_minor: number;
@@ -170,7 +171,7 @@ export type OfferingSummary = {
   created_at: string;
   updated_at: string;
 };
-export type OfferingInput = Pick<OfferingSummary, "name" | "description" | "price_minor" | "currency"> & { capabilities?: string[]; availability?: Record<string, unknown> };
+export type OfferingInput = Pick<OfferingSummary, "catalog_slug" | "name" | "description" | "price_minor" | "currency"> & { capabilities?: string[]; availability?: Record<string, unknown> };
 export type OfferingCoverage = { offering_id: string; geo_zone_id: string };
 export type OperatorOutreachRequest = { phone: string; channel_id?: string; opt_in_confirmed: boolean };
 
@@ -187,11 +188,12 @@ export interface ControlPlaneClient {
   getProviderApplication(): Promise<ProviderApplication | null>;
   submitProviderApplication(request: { business_name: string; description?: string; contact_notes?: string }): Promise<ProviderApplication>;
   listOfferingCatalog(): Promise<CatalogOffering[]>;
-  setOfferingCatalogEnabled(slug: string, enabled: boolean): Promise<CatalogOffering>;
+  updateOfferingCatalog(updates: Array<Pick<CatalogOffering, "slug" | "enabled">>): Promise<CatalogOffering[]>;
   createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
   listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
   addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership>;
   getProviderContext(): Promise<ProviderContext>;
+  listProviderOfferingCatalog(): Promise<CatalogOffering[]>;
   updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary>;
   listProviderTools(providerID: string): Promise<ProviderTool[]>;
   setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool>;
@@ -363,8 +365,9 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return response.offerings || [];
   }
 
-  async setOfferingCatalogEnabled(slug: string, enabled: boolean): Promise<CatalogOffering> {
-    return this.request<CatalogOffering>(`/api/v1/operator/offerings/${encodeURIComponent(slug)}`, { method: "PATCH", body: { enabled } });
+  async updateOfferingCatalog(updates: Array<Pick<CatalogOffering, "slug" | "enabled">>): Promise<CatalogOffering[]> {
+    const response = await this.request<{ offerings: CatalogOffering[] }>("/api/v1/operator/offerings", { method: "PUT", body: { offerings: updates } });
+    return response.offerings || [];
   }
 
   async createProvider(request: CreateProviderRequest): Promise<ProviderSummary> {
@@ -382,6 +385,11 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 
   async getProviderContext(): Promise<ProviderContext> {
     return this.request<ProviderContext>("/api/provider/v1/me", { auth: false, credentials: "include" });
+  }
+
+  async listProviderOfferingCatalog(): Promise<CatalogOffering[]> {
+    const response = await this.request<{ offerings: CatalogOffering[] }>("/api/provider/v1/catalog", { auth: false, credentials: "include" });
+    return response.offerings || [];
   }
 
   async updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary> {

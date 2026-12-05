@@ -33,27 +33,109 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actorID string, operato
 	return items, rows.Err()
 }
 
-func (s *PostgresStore) SetCatalogEnabled(ctx context.Context, actorID, slug string, enabled, operator bool) (CatalogOffering, error) {
-	if !operator || !idPattern.MatchString(actorID) || !catalogSlugPattern.MatchString(slug) {
-		return CatalogOffering{}, ErrForbidden
+func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actorID string, updates []CatalogUpdate, operator bool) ([]CatalogOffering, error) {
+	if !operator || !idPattern.MatchString(actorID) || len(updates) == 0 {
+		return nil, ErrForbidden
 	}
-	var item CatalogOffering
-	err := s.db.QueryRowContext(ctx, `UPDATE offering_catalog SET enabled=$2,updated_at=now() WHERE slug=$1 RETURNING slug,name,description,enabled,updated_at`, slug, enabled).Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return CatalogOffering{}, ErrNotFound
+	seen := make(map[string]struct{}, len(updates))
+	for _, update := range updates {
+		if !catalogSlugPattern.MatchString(update.Slug) {
+			return nil, errors.New("invalid catalog slug")
+		}
+		if _, exists := seen[update.Slug]; exists {
+			return nil, errors.New("duplicate catalog slug")
+		}
+		seen[update.Slug] = struct{}{}
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return CatalogOffering{}, fmt.Errorf("set offering catalog state: %w", err)
+		return nil, fmt.Errorf("begin offering catalog update: %w", err)
 	}
-	item.UpdatedAt = item.UpdatedAt.UTC()
-	return item, nil
+	defer func() { _ = tx.Rollback() }()
+	known := make(map[string]struct{}, len(updates))
+	rows, err := tx.QueryContext(ctx, `SELECT slug FROM offering_catalog FOR UPDATE`)
+	if err != nil {
+		return nil, fmt.Errorf("read offering catalog before update: %w", err)
+	}
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("scan offering catalog before update: %w", err)
+		}
+		known[slug] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("read offering catalog before update: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close offering catalog before update: %w", err)
+	}
+	if len(known) != len(updates) {
+		return nil, errors.New("catalog update must include every offering")
+	}
+	for _, update := range updates {
+		if _, exists := known[update.Slug]; !exists {
+			return nil, ErrNotFound
+		}
+		var slug string
+		if err := tx.QueryRowContext(ctx, `UPDATE offering_catalog SET enabled=$2,updated_at=now() WHERE slug=$1 RETURNING slug`, update.Slug, update.Enabled).Scan(&slug); errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		} else if err != nil {
+			return nil, fmt.Errorf("set offering catalog state: %w", err)
+		}
+	}
+	rows, err = tx.QueryContext(ctx, `SELECT slug,name,description,enabled,updated_at FROM offering_catalog ORDER BY slug`)
+	if err != nil {
+		return nil, fmt.Errorf("read offering catalog after update: %w", err)
+	}
+	items := make([]CatalogOffering, 0)
+	for rows.Next() {
+		var item CatalogOffering
+		if err := rows.Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("scan offering catalog after update: %w", err)
+		}
+		item.UpdatedAt = item.UpdatedAt.UTC()
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("read offering catalog after update: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close offering catalog after update: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit offering catalog update: %w", err)
+	}
+	return items, nil
+}
+
+func (s *PostgresStore) ListProviderCatalog(ctx context.Context) ([]CatalogOffering, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT slug,name,description,enabled,updated_at FROM offering_catalog WHERE enabled ORDER BY slug`)
+	if err != nil {
+		return nil, fmt.Errorf("list provider offering catalog: %w", err)
+	}
+	defer rows.Close()
+	items := make([]CatalogOffering, 0)
+	for rows.Next() {
+		var item CatalogOffering
+		if err := rows.Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("scan provider offering catalog: %w", err)
+		}
+		item.UpdatedAt = item.UpdatedAt.UTC()
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 func (s *PostgresStore) ListProviderOfferings(ctx context.Context, actorID, providerID string, operator bool) ([]Offering, error) {
 	if err := s.authorizeProvider(ctx, actorID, providerID, operator, false); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,provider_id,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE provider_id=$1 ORDER BY created_at,id`, providerID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE provider_id=$1 ORDER BY created_at,id`, providerID)
 	if err != nil {
 		return nil, fmt.Errorf("list provider offerings: %w", err)
 	}
@@ -76,6 +158,9 @@ func (s *PostgresStore) CreateOffering(ctx context.Context, actorID string, inpu
 	if err := s.authorizeProvider(ctx, actorID, input.ProviderID, operator, true); err != nil {
 		return Offering{}, err
 	}
+	if err := s.requireEnabledCatalog(ctx, input.CatalogSlug); err != nil {
+		return Offering{}, err
+	}
 	id, err := newID()
 	if err != nil {
 		return Offering{}, err
@@ -88,7 +173,7 @@ func (s *PostgresStore) CreateOffering(ctx context.Context, actorID string, inpu
 		return Offering{}, fmt.Errorf("ensure offering provider reference: %w", err)
 	}
 	var item Offering
-	err = scanOfferingRow(s.db.QueryRowContext(ctx, `INSERT INTO offering_offerings(id,provider_id,name,description,price_minor,currency,status,capabilities,availability) VALUES($1,$2,$3,$4,$5,$6,'draft',$7,$8) RETURNING id,provider_id,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, id, input.ProviderID, strings.TrimSpace(input.Name), strings.TrimSpace(input.Description), input.PriceMinor, strings.ToUpper(strings.TrimSpace(input.Currency)), capabilities, availability), &item)
+	err = scanOfferingRow(s.db.QueryRowContext(ctx, `INSERT INTO offering_offerings(id,provider_id,catalog_slug,name,description,price_minor,currency,status,capabilities,availability) VALUES($1,$2,$3,$4,$5,$6,$7,'draft',$8,$9) RETURNING id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, id, input.ProviderID, input.CatalogSlug, strings.TrimSpace(input.Name), strings.TrimSpace(input.Description), input.PriceMinor, strings.ToUpper(strings.TrimSpace(input.Currency)), capabilities, availability), &item)
 	if err != nil {
 		return Offering{}, fmt.Errorf("create offering: %w", err)
 	}
@@ -109,7 +194,7 @@ func (s *PostgresStore) GetOffering(ctx context.Context, actorID, offeringID str
 	if err := s.authorizeProvider(ctx, actorID, providerID, operator, false); err != nil {
 		return Offering{}, err
 	}
-	err = scanOfferingRow(s.db.QueryRowContext(ctx, `SELECT id,provider_id,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE id=$1`, offeringID), &item)
+	err = scanOfferingRow(s.db.QueryRowContext(ctx, `SELECT id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE id=$1`, offeringID), &item)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Offering{}, ErrNotFound
 	}
@@ -127,10 +212,13 @@ func (s *PostgresStore) UpdateOffering(ctx context.Context, actorID, offeringID 
 	if _, err := s.GetOffering(ctx, actorID, offeringID, operator); err != nil {
 		return Offering{}, err
 	}
+	if err := s.requireEnabledCatalog(ctx, input.CatalogSlug); err != nil {
+		return Offering{}, err
+	}
 	capabilities, _ := json.Marshal(input.Capabilities)
 	availability, _ := json.Marshal(input.Availability)
 	var item Offering
-	err := scanOfferingRow(s.db.QueryRowContext(ctx, `UPDATE offering_offerings SET name=$2,description=$3,price_minor=$4,currency=$5,capabilities=$6,availability=$7,version=version+1,updated_at=now() WHERE id=$1 RETURNING id,provider_id,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, offeringID, strings.TrimSpace(input.Name), strings.TrimSpace(input.Description), input.PriceMinor, strings.ToUpper(strings.TrimSpace(input.Currency)), capabilities, availability), &item)
+	err := scanOfferingRow(s.db.QueryRowContext(ctx, `UPDATE offering_offerings SET catalog_slug=$2,name=$3,description=$4,price_minor=$5,currency=$6,capabilities=$7,availability=$8,version=version+1,updated_at=now() WHERE id=$1 RETURNING id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, offeringID, input.CatalogSlug, strings.TrimSpace(input.Name), strings.TrimSpace(input.Description), input.PriceMinor, strings.ToUpper(strings.TrimSpace(input.Currency)), capabilities, availability), &item)
 	if err != nil {
 		return Offering{}, fmt.Errorf("update offering: %w", err)
 	}
@@ -146,8 +234,13 @@ func (s *PostgresStore) SetOfferingStatus(ctx context.Context, actorID, offering
 	if err != nil {
 		return Offering{}, err
 	}
+	if status == "published" {
+		if err := s.requireEnabledCatalog(ctx, current.CatalogSlug); err != nil {
+			return Offering{}, err
+		}
+	}
 	var item Offering
-	err = scanOfferingRow(s.db.QueryRowContext(ctx, `UPDATE offering_offerings SET status=$2,active=($2 <> 'archived'),version=version+1,updated_at=now() WHERE id=$1 RETURNING id,provider_id,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, current.ID, status), &item)
+	err = scanOfferingRow(s.db.QueryRowContext(ctx, `UPDATE offering_offerings SET status=$2,active=($2 <> 'archived'),version=version+1,updated_at=now() WHERE id=$1 RETURNING id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at`, current.ID, status), &item)
 	if err != nil {
 		return Offering{}, fmt.Errorf("set offering status: %w", err)
 	}
@@ -223,8 +316,23 @@ func (s *PostgresStore) authorizeProvider(ctx context.Context, actorID, provider
 }
 
 func validateOfferingInput(input OfferingInput) error {
-	if !idPattern.MatchString(input.ProviderID) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 || input.PriceMinor < 0 || len(input.Currency) != 3 {
+	if !idPattern.MatchString(input.ProviderID) || !catalogSlugPattern.MatchString(input.CatalogSlug) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 || input.PriceMinor < 0 || len(input.Currency) != 3 {
 		return errors.New("invalid offering")
+	}
+	return nil
+}
+
+func (s *PostgresStore) requireEnabledCatalog(ctx context.Context, slug string) error {
+	var enabled bool
+	err := s.db.QueryRowContext(ctx, `SELECT enabled FROM offering_catalog WHERE slug=$1`, slug).Scan(&enabled)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read offering catalog state: %w", err)
+	}
+	if !enabled {
+		return ErrCatalogDisabled
 	}
 	return nil
 }
@@ -233,7 +341,7 @@ type scanner interface{ Scan(...any) error }
 
 func scanOfferingRow(row scanner, item *Offering) error {
 	var capabilities, availability []byte
-	if err := row.Scan(&item.ID, &item.ProviderID, &item.Name, &item.Description, &item.PriceMinor, &item.Currency, &item.Active, &item.Status, &item.Version, &capabilities, &availability, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := row.Scan(&item.ID, &item.ProviderID, &item.CatalogSlug, &item.Name, &item.Description, &item.PriceMinor, &item.Currency, &item.Active, &item.Status, &item.Version, &capabilities, &availability, &item.CreatedAt, &item.UpdatedAt); err != nil {
 		return err
 	}
 	if err := json.Unmarshal(capabilities, &item.Capabilities); err != nil {

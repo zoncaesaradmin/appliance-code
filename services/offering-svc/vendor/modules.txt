@@ -26,6 +26,10 @@ github.com/jackc/pgx/v5/stdlib
 ## explicit; go 1.19
 github.com/jackc/puddle/v2
 github.com/jackc/puddle/v2/internal/genstack
+# github.com/kr/text v0.2.0
+## explicit
+# github.com/rogpeppe/go-internal v1.16.0
+## explicit; go 1.25
 # golang.org/x/sync v0.22.0
 ## explicit; go 1.25.0
 golang.org/x/sync/semaphore
@@ -44,4 +48,7 @@ golang.org/x/text/transform
 golang.org/x/text/unicode/bidi
 golang.org/x/text/unicode/norm
 golang.org/x/text/width
+# gopkg.in/yaml.v3 v3.0.1
+## explicit
+gopkg.in/yaml.v3
 # appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth

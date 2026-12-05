@@ -17,6 +17,7 @@ import (
 var (
 	ErrConflict        = errors.New("idempotency key conflicts with a previous request")
 	ErrNotFound        = errors.New("order not found")
+	ErrCatalogDisabled = errors.New("offering catalog entry is disabled")
 	ErrUnavailable     = errors.New("offering store unavailable")
 	idPattern          = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	geoZonePattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
@@ -42,6 +43,7 @@ type CreateInput struct {
 type Offering struct {
 	ID           string         `json:"id"`
 	ProviderID   string         `json:"provider_id"`
+	CatalogSlug  string         `json:"catalog_slug"`
 	Name         string         `json:"name"`
 	Description  string         `json:"description"`
 	PriceMinor   int64          `json:"price_minor"`
@@ -65,6 +67,7 @@ type CatalogOffering struct {
 
 type OfferingInput struct {
 	ProviderID   string         `json:"provider_id"`
+	CatalogSlug  string         `json:"catalog_slug"`
 	Name         string         `json:"name"`
 	Description  string         `json:"description"`
 	PriceMinor   int64          `json:"price_minor"`
@@ -116,7 +119,13 @@ type Store interface {
 	CreateOrder(context.Context, string, CreateInput) (Order, error)
 	GetOrder(context.Context, string, string) (Order, error)
 	ListCatalog(context.Context, string, bool) ([]CatalogOffering, error)
-	SetCatalogEnabled(context.Context, string, string, bool, bool) (CatalogOffering, error)
+	SetCatalogEnabledBulk(context.Context, string, []CatalogUpdate, bool) ([]CatalogOffering, error)
+	ListProviderCatalog(context.Context) ([]CatalogOffering, error)
+}
+
+type CatalogUpdate struct {
+	Slug    string
+	Enabled bool
 }
 
 type PostgresStore struct{ db *sql.DB }
@@ -133,8 +142,9 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, lim
 		return nil, errors.New("invalid offering query")
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT o.id, o.provider_id, o.name, o.description, o.price_minor, o.currency, o.active, o.status, o.version, o.capabilities, o.availability, o.created_at, o.updated_at
+		SELECT o.id, o.provider_id, o.catalog_slug, o.name, o.description, o.price_minor, o.currency, o.active, o.status, o.version, o.capabilities, o.availability, o.created_at, o.updated_at
 		FROM offering_offerings o
+		JOIN offering_catalog c ON c.slug = o.catalog_slug AND c.enabled
 		JOIN offering_provider_refs p ON p.provider_id = o.provider_id AND p.active
 		JOIN offering_zonity_coverage z ON z.offering_id = o.id AND z.geo_zone_id = $1
 		WHERE o.active AND COALESCE(o.status,'published')='published' ORDER BY o.created_at, o.id LIMIT $2`, geoZoneID, limit)
@@ -219,6 +229,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		err := tx.QueryRowContext(ctx, `
 			SELECT o.id,o.provider_id,o.name,o.price_minor,o.currency
 			FROM offering_offerings o
+			JOIN offering_catalog c ON c.slug=o.catalog_slug AND c.enabled
 			JOIN offering_provider_refs p ON p.provider_id=o.provider_id AND p.active
 			JOIN offering_zonity_coverage z ON z.offering_id=o.id AND z.geo_zone_id=$2
 			WHERE o.id=$1 AND o.active AND COALESCE(o.status,'published')='published'`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.ProviderID, &item.Name, &item.PriceMinor, &item.Currency)

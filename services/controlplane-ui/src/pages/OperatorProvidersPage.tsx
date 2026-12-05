@@ -16,6 +16,7 @@ export function OperatorProvidersPage(props: { pathname: string }): React.JSX.El
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
   const [applications, setApplications] = useState<ProviderApplication[]>([]);
   const [catalog, setCatalog] = useState<CatalogOffering[]>([]);
+  const [savedCatalog, setSavedCatalog] = useState<CatalogOffering[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [workingID, setWorkingID] = useState("");
@@ -29,6 +30,7 @@ export function OperatorProvidersPage(props: { pathname: string }): React.JSX.El
     setProviders(nextProviders);
     setApplications(nextApplications);
     setCatalog(nextCatalog);
+    setSavedCatalog(nextCatalog);
   }
 
   useEffect(() => {
@@ -50,20 +52,27 @@ export function OperatorProvidersPage(props: { pathname: string }): React.JSX.El
     }
   }
 
-  async function toggleOffering(item: CatalogOffering): Promise<void> {
-    setWorkingID(item.slug);
+  function toggleOffering(item: CatalogOffering): void {
+    setCatalog((current) => current.map((entry) => entry.slug === item.slug ? { ...entry, enabled: !entry.enabled } : entry));
+  }
+
+  async function saveCatalog(): Promise<void> {
+    setWorkingID("catalog");
     setError("");
     setMessage("");
     try {
-      await client.setOfferingCatalogEnabled(item.slug, !item.enabled);
-      setMessage(`${item.name} ${item.enabled ? "disabled" : "enabled"}.`);
-      await load();
+      const updated = await client.updateOfferingCatalog(catalog.map((item) => ({ slug: item.slug, enabled: item.enabled })));
+      setCatalog(updated);
+      setSavedCatalog(updated);
+      setMessage("Service catalog saved. Provider access follows the enabled services.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update offering.");
+      setError(reason instanceof Error ? reason.message : "Could not save the service catalog.");
     } finally {
       setWorkingID("");
     }
   }
+
+  const catalogDirty = catalog.some((item, index) => item.slug !== savedCatalog[index]?.slug || item.enabled !== savedCatalog[index]?.enabled);
 
   return <PageFrame title="Operator" eyebrow="OPERATOR" description="Manage providers, provider applications, and the offering catalog for this appliance." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
     {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
@@ -74,8 +83,8 @@ export function OperatorProvidersPage(props: { pathname: string }): React.JSX.El
     {tab === "requests" ? <Card title="Provider applications" subtitle="Approve a provider before any provider-scoped data access is granted.">
       {applications.length === 0 ? <EmptyState message="No provider applications." /> : <div className="space-y-3">{applications.map((application) => <div key={application.id} className="rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div><strong className="text-sm text-slate-900">{application.business_name}</strong><p className="mt-1 text-sm text-slate-600">{application.description || "No description"}</p><p className="mt-1 text-xs text-slate-500">Applicant {application.applicant_user_id} · {application.status}</p></div><span className="text-xs font-semibold uppercase text-slate-500">{application.status}</span></div>{application.contact_notes ? <p className="mt-3 text-sm text-slate-600">{application.contact_notes}</p> : null}{application.status !== "approved" ? <div className="mt-4 flex flex-wrap gap-2"><button className="button button--primary" type="button" onClick={() => void review(application, "approved")} disabled={workingID === application.id}>Approve</button><button className="button button--secondary" type="button" onClick={() => void review(application, "needs-info")} disabled={workingID === application.id}>Request information</button><button className="button button--secondary" type="button" onClick={() => void review(application, "rejected")} disabled={workingID === application.id}>Reject</button></div> : null}</div>)}</div>}
     </Card> : null}
-    {tab === "offerings" ? <Card title="Platform offerings" subtitle="Enable a catalog offering before providers can request participation. The first catalog item is water-can service.">
-      {catalog.length === 0 ? <EmptyState message="No platform offerings are available." /> : <div className="space-y-3">{catalog.map((item) => <div key={item.slug} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="text-sm text-slate-600">{item.description}</p><p className="mt-1 font-mono text-xs text-slate-500">{item.slug}</p></div><button className={item.enabled ? "button button--secondary" : "button button--primary"} type="button" onClick={() => void toggleOffering(item)} disabled={workingID === item.slug}>{item.enabled ? "Disable" : "Enable"}</button></div>)}</div>}
+    {tab === "offerings" ? <Card title="Platform offerings" subtitle="Enable a catalog offering before providers can request participation. All changes are saved together; disabled services cannot be claimed or discovered.">
+      {catalog.length === 0 ? <EmptyState message="No platform offerings are available." /> : <><div className="space-y-3">{catalog.map((item) => <div key={item.slug} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="text-sm text-slate-600">{item.description}</p><p className="mt-1 font-mono text-xs text-slate-500">{item.slug}</p></div><button className={item.enabled ? "button button--secondary" : "button button--primary"} type="button" onClick={() => toggleOffering(item)} disabled={workingID === "catalog"} aria-label={`${item.enabled ? "Disable" : "Enable"} ${item.name}`}>{item.enabled ? "Disable" : "Enable"}</button></div>)}</div><div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-sm text-slate-500">{catalogDirty ? "Unsaved changes" : "Catalog is up to date"}</p><button className="button button--primary" type="button" onClick={() => void saveCatalog()} disabled={!catalogDirty || workingID === "catalog"}>Save service catalog</button></div></>}
     </Card> : null}
   </PageFrame>;
 }

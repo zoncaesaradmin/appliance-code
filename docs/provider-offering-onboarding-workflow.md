@@ -45,15 +45,16 @@ provider ID or provider audience.
 
 ### 1. Platform catalog
 
-Platform support owns the catalog of supported offerings. The first catalog
-entry is `water-can`. A catalog entry is not a provider and is not a customer
-listing.
+Platform support owns the catalog of supported offerings. The initial entries
+are `water-can`, `common-fund`, and `monthly-fee`; all are disabled by default.
+A catalog entry is not a provider and is not a customer listing.
 
 The operator console shows the platform catalog at `/operator/offerings`. The
-operator enables or disables catalog entries for this appliance. Disabling a
-catalog entry prevents new participation and removes its provider listings
-from customer discovery; it does not delete provider data or historical
-requests.
+operator enables or disables catalog entries for this appliance. The operator
+page stages changes and saves the complete catalog in one atomic request.
+Disabling a catalog entry prevents new participation and removes its provider
+listings from customer discovery; it does not delete provider data or
+historical requests.
 
 ### 2. Provider application
 

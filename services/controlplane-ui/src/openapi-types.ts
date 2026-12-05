@@ -1179,29 +1179,13 @@ export interface paths {
         };
         /** List platform offering catalog entries */
         get: operations["listOfferingCatalog"];
-        put?: never;
+        /** Replace enabled state for the platform offering catalog */
+        put: operations["updateOfferingCatalog"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operator/offerings/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Enable or disable a platform offering */
-        patch: operations["setOfferingCatalogEnabled"];
         trace?: never;
     };
 }
@@ -3698,36 +3682,46 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setOfferingCatalogEnabled: {
+    updateOfferingCatalog: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                slug: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
+                    offerings: {
+                        slug: string;
+                        enabled: boolean;
+                    }[];
                 };
             };
         };
         responses: {
-            /** @description Updated catalog entry. */
+            /** @description Updated offering catalog. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogOffering"];
+                    "application/json": {
+                        offerings: components["schemas"]["CatalogOffering"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Offering not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Offering catalog entry is disabled for an existing downstream operation. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

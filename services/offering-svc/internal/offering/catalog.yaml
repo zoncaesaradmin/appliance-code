@@ -1,0 +1,15 @@
+apiVersion: offering.zon/v1
+kind: OfferingCatalog
+offerings:
+  - slug: water-can
+    name: Water can service
+    description: Delivery of drinking water cans to a Zonity.
+    enabledByDefault: false
+  - slug: common-fund
+    name: Common fund
+    description: Shared community contribution managed through the service network.
+    enabledByDefault: false
+  - slug: monthly-fee
+    name: Monthly fee
+    description: Recurring community or service fee collected through the service network.
+    enabledByDefault: false

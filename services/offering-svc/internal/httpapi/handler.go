@@ -55,9 +55,9 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
 	mux.HandleFunc("/api/offering/v1/orders", h.orders)
 	mux.HandleFunc("/api/offering/v1/orders/", h.order)
+	mux.HandleFunc("/api/provider/v1/catalog", h.providerCatalog)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerRoutes)
 	mux.HandleFunc("/api/operator/v1/offerings", h.operatorOfferings)
-	mux.HandleFunc("/api/operator/v1/offerings/", h.operatorOffering)
 	return mux, nil
 }
 
@@ -185,6 +185,27 @@ func (h Handler) providerRoutes(w http.ResponseWriter, r *http.Request) {
 	status(w, http.StatusNotFound, map[string]string{"error": "provider offering route not found"})
 }
 
+func (h Handler) providerCatalog(w http.ResponseWriter, r *http.Request) {
+	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "provider") {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	if _, err := userID(r); err != nil {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	items, err := h.Store.ListProviderCatalog(r.Context())
+	if writeOfferingError(w, err) {
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"offerings": items})
+}
+
 func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 	if !operatorAudience(r) || !isOperator(r) {
 		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
@@ -195,47 +216,45 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	if r.Method == http.MethodGet {
+		items, err := h.Store.ListCatalog(r.Context(), actor, true)
+		if writeOfferingError(w, err) {
+			return
+		}
+		status(w, http.StatusOK, map[string]any{"offerings": items})
 		return
 	}
-	items, err := h.Store.ListCatalog(r.Context(), actor, true)
-	if writeOfferingError(w, err) {
-		return
-	}
-	status(w, http.StatusOK, map[string]any{"offerings": items})
-}
-
-func (h Handler) operatorOffering(w http.ResponseWriter, r *http.Request) {
-	if !operatorAudience(r) || !isOperator(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
-		return
-	}
-	actor, err := userID(r)
-	if err != nil {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
-		return
-	}
-	slug := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/operator/v1/offerings/"), "/")
-	if slug == "" || r.Method != http.MethodPatch {
-		w.Header().Set("Allow", "PATCH")
+	if r.Method != http.MethodPut {
+		w.Header().Set("Allow", "GET, PUT")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	var input struct {
-		Enabled *bool `json:"enabled"`
+		Offerings []struct {
+			Slug    string `json:"slug"`
+			Enabled *bool  `json:"enabled"`
+		} `json:"offerings"`
 	}
-	if err := decodeJSON(w, r, &input, 32<<10); err != nil || input.Enabled == nil {
-		if err == nil {
-			status(w, http.StatusBadRequest, map[string]string{"error": "enabled is required"})
-		}
+	if err := decodeJSON(w, r, &input, 64<<10); err != nil {
 		return
 	}
-	item, err := h.Store.SetCatalogEnabled(r.Context(), actor, slug, *input.Enabled, true)
-	if !writeOfferingError(w, err) {
-		status(w, http.StatusOK, item)
+	if len(input.Offerings) == 0 {
+		status(w, http.StatusBadRequest, map[string]string{"error": "offerings are required"})
+		return
 	}
+	updates := make([]offering.CatalogUpdate, 0, len(input.Offerings))
+	for _, item := range input.Offerings {
+		if item.Enabled == nil {
+			status(w, http.StatusBadRequest, map[string]string{"error": "each offering enabled state is required"})
+			return
+		}
+		updates = append(updates, offering.CatalogUpdate{Slug: strings.TrimSpace(item.Slug), Enabled: *item.Enabled})
+	}
+	items, err := h.Store.SetCatalogEnabledBulk(r.Context(), actor, updates, true)
+	if writeOfferingError(w, err) {
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"offerings": items})
 }
 
 func isOperator(r *http.Request) bool {
@@ -255,6 +274,8 @@ func writeOfferingError(w http.ResponseWriter, err error) bool {
 	switch {
 	case errors.Is(err, offering.ErrForbidden):
 		code, message = http.StatusForbidden, "offering access forbidden"
+	case errors.Is(err, offering.ErrCatalogDisabled):
+		code, message = http.StatusConflict, "offering catalog entry is disabled"
 	case errors.Is(err, offering.ErrNotFound):
 		code, message = http.StatusNotFound, "offering not found"
 	default:

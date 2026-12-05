@@ -1,6 +1,6 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState } from "../components";
-import type { OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
+import type { CatalogOffering, OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
 import { client } from "../lib/api";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
@@ -20,6 +20,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [selectedID, setSelectedID] = useState("");
   const [members, setMembers] = useState<ProviderMembership[]>([]);
   const [offerings, setOfferings] = useState<OfferingSummary[]>([]);
+  const [catalog, setCatalog] = useState<CatalogOffering[]>([]);
   const [tools, setTools] = useState<ProviderTool[]>([]);
   const [channels, setChannels] = useState<ProviderChannel[]>([]);
   const [application, setApplication] = useState<ProviderApplication | null>(null);
@@ -29,6 +30,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<"provider-admin" | "provider-operator" | "provider-viewer">("provider-operator");
   const [offeringName, setOfferingName] = useState("");
+  const [catalogSlug, setCatalogSlug] = useState("");
   const [offeringDescription, setOfferingDescription] = useState("");
   const [priceMinor, setPriceMinor] = useState("0");
   const [currency, setCurrency] = useState("INR");
@@ -41,10 +43,12 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const tab = tabForPath(props.pathname);
 
   async function loadProviderContext(): Promise<void> {
-    const context = await client.getProviderContext();
+    const [context, enabledCatalog] = await Promise.all([client.getProviderContext(), client.listProviderOfferingCatalog()]);
     setProviders(context.providers);
     setSelectedID(context.providers[0]?.id || "");
     setApplication(context.application || null);
+    setCatalog(enabledCatalog);
+    setCatalogSlug((current) => current || enabledCatalog[0]?.slug || "");
   }
 
   async function loadSelected(providerID: string): Promise<void> {
@@ -99,8 +103,9 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     event.preventDefault();
     if (!selectedID) return;
     await run(async () => {
-      await client.createOffering(selectedID, { name: offeringName.trim(), description: offeringDescription.trim(), price_minor: Number(priceMinor), currency: currency.trim().toUpperCase(), capabilities: [], availability: {} });
+      await client.createOffering(selectedID, { catalog_slug: catalogSlug, name: offeringName.trim(), description: offeringDescription.trim(), price_minor: Number(priceMinor), currency: currency.trim().toUpperCase(), capabilities: [], availability: {} });
       setOfferingName("");
+      setCatalogSlug(catalog[0]?.slug || "");
       setOfferingDescription("");
       setPriceMinor("0");
       setMessage("Offering created as a draft.");
@@ -178,14 +183,15 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
       </Card>}
 
       {selected && tab === "offerings" && <div className="space-y-5">
-        <Card title="Create offering" subtitle="New offerings start as drafts and can be published independently of coverage.">
-          <form onSubmit={(event) => void createOffering(event)} className="grid gap-3 md:grid-cols-2">
+        <Card title="Create offering" subtitle="Choose a service enabled by the operator. New offerings start as drafts and can be published independently of coverage.">
+          {catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <form onSubmit={(event) => void createOffering(event)} className="grid gap-3 md:grid-cols-2">
+            <label className="block text-sm font-semibold text-slate-700">Platform service<select className={fieldClass} value={catalogSlug} onChange={(event) => { setCatalogSlug(event.target.value); const item = catalog.find((entry) => entry.slug === event.target.value); if (item && !offeringName.trim()) setOfferingName(item.name); }} required><option value="" disabled>Select a service</option>{catalog.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
             <label className="block text-sm font-semibold text-slate-700">Name<input className={fieldClass} value={offeringName} onChange={(event) => setOfferingName(event.target.value)} required maxLength={160} /></label>
             <label className="block text-sm font-semibold text-slate-700">Currency<input className={fieldClass} value={currency} onChange={(event) => setCurrency(event.target.value)} required maxLength={3} /></label>
             <label className="block text-sm font-semibold text-slate-700">Price in minor units<input className={fieldClass} type="number" min="0" value={priceMinor} onChange={(event) => setPriceMinor(event.target.value)} required /></label>
             <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Description<textarea className={fieldClass} value={offeringDescription} onChange={(event) => setOfferingDescription(event.target.value)} rows={3} /></label>
             <button className="button button--primary md:col-span-2" type="submit" disabled={working}>Create draft offering</button>
-          </form>
+          </form>}
         </Card>
         {offerings.length === 0 ? <EmptyState message="No offerings yet." /> : offerings.map((item) => <Card key={item.id} title={item.name} subtitle={`${item.currency} ${item.price_minor} · version ${item.version} · ${item.status}`}>
           <p className="text-sm text-slate-600">{item.description || "No description"}</p>
