@@ -2289,8 +2289,9 @@ body:has(.video-player) {
    OTP-only. */
 .provider-login {
   --provider-ink: #3b2c2c;
-  --provider-ink-soft: #496d50;
-  --provider-paper: #e7f0e5;
+  --provider-ink-soft: #3b2c2c;
+  --provider-field-ink: #3b2c2c;
+  --provider-paper: #83ad8b;
   --provider-border: #ead9c6;
   --provider-accent: #7f1d3d;
   --provider-accent-dark: #7f1d3d;
@@ -2463,7 +2464,7 @@ body:has(.video-player) {
   min-height: 3.1rem;
   border: 1px solid var(--provider-border);
   border-radius: 0.65rem;
-  color: var(--provider-ink);
+  color: var(--provider-field-ink);
   background: #fffdf8;
   font: inherit;
 }
@@ -2504,8 +2505,8 @@ body:has(.video-player) {
   right: 0.65rem;
   width: 0.45rem;
   height: 0.45rem;
-  border-right: 1.5px solid var(--provider-ink-soft);
-  border-bottom: 1.5px solid var(--provider-ink-soft);
+  border-right: 1.5px solid var(--provider-field-ink);
+  border-bottom: 1.5px solid var(--provider-field-ink);
   content: "";
   pointer-events: none;
   transform: translateY(-65%) rotate(45deg);
@@ -2590,7 +2591,7 @@ body:has(.video-player) {
   border-radius: 0.65rem;
   padding: 0.55rem 1rem;
   background: transparent;
-  color: var(--provider-accent-dark);
+  color: var(--provider-ink);
   cursor: pointer;
   font: inherit;
   font-weight: 750;
@@ -2601,7 +2602,7 @@ body:has(.video-player) {
 
 .provider-login__secondary:hover {
   border-color: var(--provider-accent);
-  background: rgba(127, 29, 61, 0.06);
+  background: rgba(255, 249, 241, 0.16);
   transform: translateY(-1px);
 }
 
