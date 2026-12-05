@@ -126,6 +126,10 @@
 
 ## Changelog
 
+- 2026-12-05: Simplified the provider sign-in heading to a centered
+  “Provider Sign-In” title matching the customer sign-in scale, and removed the
+  redundant workspace eyebrow.
+
 - 2026-12-04: Added a dedicated operator workspace for local operator-member
   sessions. Operator users now land on a warm application-facing service desk
   with provider-request, provider-network, and offering-catalog signals instead

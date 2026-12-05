@@ -39,8 +39,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
               <img src="/zonited-provider-logo-square.png" alt="Zonited provider" />
             </span>
           </header>
-          <div className="provider-login__eyebrow">Provider workspace · secure access</div>
-          <h1>{challengeID ? "Verify your number." : "Welcome, provider."}</h1>
+          <h1>{challengeID ? "Verify your number." : "Provider Sign-In"}</h1>
           {!challengeID ? (
             <form onSubmit={(event) => {
               event.preventDefault();

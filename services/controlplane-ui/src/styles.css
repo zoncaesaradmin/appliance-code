@@ -2288,10 +2288,10 @@ body:has(.video-player) {
    network behind local services, while the authentication contract remains
    OTP-only. */
 .provider-login {
-  --provider-ink: #102838;
-  --provider-ink-soft: #3c5867;
-  --provider-paper: #fff9f1;
-  --provider-border: #cdd7d7;
+  --provider-ink: #3b2c2c;
+  --provider-ink-soft: #496d50;
+  --provider-paper: #e7f0e5;
+  --provider-border: #ead9c6;
   --provider-accent: #7f1d3d;
   --provider-accent-dark: #7f1d3d;
   --provider-error: #b42318;
@@ -2354,8 +2354,7 @@ body:has(.video-player) {
   text-shadow: 0 0.15rem 1rem rgba(16, 40, 56, 0.42);
 }
 
-.provider-login__canvas-kicker,
-.provider-login__eyebrow {
+.provider-login__canvas-kicker {
   font-size: 0.7rem;
   font-weight: 850;
   letter-spacing: 0.16em;
@@ -2419,25 +2418,14 @@ body:has(.video-player) {
   object-fit: contain;
 }
 
-.provider-login__eyebrow {
-  color: var(--provider-accent);
-}
-
 .provider-login__form-wrap h1 {
-  margin: 0.7rem 0 0;
+  margin: 0;
   color: var(--provider-ink);
-  font-size: clamp(2.05rem, 4vw, 3.35rem);
-  font-weight: 850;
-  letter-spacing: -0.065em;
-  line-height: 0.98;
-}
-
-.provider-login__intro {
-  max-width: 25rem;
-  margin: 1rem 0 2rem;
-  color: var(--provider-ink-soft);
   font-size: 1rem;
-  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-align: center;
 }
 
 .provider-login form {
@@ -2705,14 +2693,6 @@ body:has(.video-player) {
     width: 5.15rem;
     height: 5.15rem;
     border-radius: 1.05rem;
-  }
-
-  .provider-login__form-wrap h1 {
-    font-size: 2.35rem;
-  }
-
-  .provider-login__intro {
-    margin-bottom: 1.4rem;
   }
 
   .provider-login form {
