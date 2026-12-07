@@ -16,12 +16,13 @@ membership rows pointing to the same operator account.
 
 The provider is a separate business principal. Provider OTP proves control of
 the mobile number and creates an authenticated provider-domain principal. OTP
-does not grant access to any provider or operator account. Provider access is
-granted only by an active provider membership created after operator approval.
+does not grant access to any provider or operator account. When the provider
+completes its profile, the service creates the provider and active membership
+directly. Operator approval is reserved for access to individual offerings.
 
-The initial release models one provider administrator and one provider WhatsApp
-channel. Staff memberships and multiple channels can be added later without
-changing the onboarding boundary.
+The initial release models one provider administrator. Staff memberships can be
+added later without changing the onboarding boundary. Channel configuration is
+platform-owned and is not part of provider onboarding.
 
 ## Separate domains and routes
 
@@ -57,42 +58,31 @@ Disabling a catalog entry prevents new participation and removes its provider
 listings from customer discovery; it does not delete provider data or
 historical requests.
 
-### 2. Provider application
+### 2. Provider profile
 
 1. A new provider opens the provider domain and signs in with mobile OTP.
-2. The authenticated principal is shown a limited onboarding state when it has
-   no active provider membership.
-3. The provider submits one provider-level application containing the business
-   name, description/contact information, and the verified principal identity.
-4. The application is visible to operator users at
-   `/operator/providers/requests`.
+2. The authenticated principal is shown a profile form when it has no active
+   provider membership.
+3. The provider enters its business name and profile description. The service
+   resolves the trusted operator account from the ingress context, creates the
+   provider, and creates the initial `provider-admin` membership in one
+   transaction.
 
-The initial application does not contain a Zonity list or an offering claim.
-Those are separate workflows. A provider may submit an application without
-serving any Zonity and may remain an approved provider with zero coverage.
+No provider approval request is created. The provider can exist without an
+offering claim or Zonity coverage and can use provider account functionality
+immediately. Repeated profile creation must not create duplicate provider
+records.
 
-An applicant may update or resubmit only while the application is pending or
-when the operator requests more information. Repeated submissions must not
-create duplicate provider records.
+### 3. Provider offering access
 
-### 3. Operator approval
-
-An operator reviews the application and can approve, reject, or request more
-information. Approval performs one transaction in provider ownership:
-
-- create the provider master record under the appliance's default operator
-  account, resolved from the trusted single-operator account resolver;
-- create the initial `provider-admin` membership for the verified applicant
-  principal; and
-- mark the application approved with reviewer and timestamp audit data.
-
-Rejecting an application does not create a provider membership. The provider
-can still authenticate and see the application status, but cannot use provider
-workspace data APIs.
+The provider sees the catalog entries enabled by the operator and can request
+participation in `water-can` (or another enabled offering) independently of
+Zonity coverage. The operator reviews these requests at
+`/operator/providers/requests` and can approve or reject each one.
 
 ### 4. Provider participation in an enabled offering
 
-After approval, the provider sees the catalog entries enabled by the operator.
+After profile completion, the provider sees the catalog entries enabled by the operator.
 The provider can request participation in `water-can` (or another enabled
 offering) independently of Zonity coverage.
 
@@ -138,12 +128,12 @@ the same predicate at write time, not only at read time.
 - Provider authorization is membership-based. A provider ID in a URL is never
   sufficient authorization.
 - Provider ownership and operator account ownership are separate concepts.
-- Provider application approval, offering participation approval, and Zonity
-  coverage approval are separate audit events.
+- Provider profile creation, offering participation approval, and Zonity
+  coverage changes are separate audit events.
 - Deactivation is a state change, not a hard delete. Historical requests and
   audit records remain available.
-- Database writes that create an approved provider and its first membership are
-  transactional and idempotent for one application.
+- Database writes that create a provider and its first membership are
+  transactional and must be idempotent for the authenticated principal.
 - Customer listing and order creation use the same active-state predicate.
 - Provider login, operator login, and customer login retain separate audiences,
   cookies, and ingress boundaries.

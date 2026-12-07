@@ -7,7 +7,7 @@ tools:
     category: operations
   - id: customer-communications
     name: Customer communications
-    description: Prepare and manage service updates for customers through configured provider channels.
+    description: Prepare and manage service updates for customers through the platform communication system.
     category: communications
   - id: business-records
     name: Business records

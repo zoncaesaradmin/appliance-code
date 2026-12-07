@@ -130,7 +130,6 @@ export type ProviderMembership = {
 export type CreateProviderRequest = {
   name: string;
   description?: string;
-  admin_user_id?: string;
 };
 
 export type AddProviderMemberRequest = {
@@ -138,20 +137,6 @@ export type AddProviderMemberRequest = {
   role: "provider-admin" | "provider-operator" | "provider-viewer";
 };
 
-export type ProviderApplication = {
-  id: string;
-  applicant_user_id: string;
-  provider_id?: string;
-  business_name: string;
-  description: string;
-  contact_notes?: string;
-  status: "pending" | "needs-info" | "approved" | "rejected";
-  review_reason?: string;
-  requested_at: string;
-  updated_at: string;
-  reviewed_at?: string;
-  reviewed_by?: string;
-};
 export type CatalogOffering = { slug: string; name: string; description: string; enabled: boolean; updated_at: string };
 export type OfferingAccessRequest = {
   id: string;
@@ -167,10 +152,9 @@ export type OfferingAccessRequest = {
   reviewed_at?: string;
   reviewed_by?: string;
 };
-export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[]; application?: ProviderApplication };
+export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[] };
 export type BusinessTool = { tool_id: string; name: string; description: string; category: string };
 export type ProviderTool = BusinessTool & { provider_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at?: string };
-export type ProviderChannel = { provider_id: string; channel_id: string; audience: "provider"; secret_ref: string; enabled: boolean; created_at: string; updated_at: string };
 export type OfferingSummary = {
   id: string;
   provider_id: string;
@@ -201,10 +185,6 @@ export interface ControlPlaneClient {
   createUser(request: { username: string; password: string }): Promise<ControlPlaneUser>;
   listProviders(): Promise<ProviderSummary[]>;
   listOperatorProviders(): Promise<ProviderSummary[]>;
-  listProviderApplications(): Promise<ProviderApplication[]>;
-  reviewProviderApplication(applicationID: string, request: { status: "approved" | "rejected" | "needs-info"; reason?: string }): Promise<ProviderApplication>;
-  getProviderApplication(): Promise<ProviderApplication | null>;
-  submitProviderApplication(request: { business_name: string; description?: string; contact_notes?: string }): Promise<ProviderApplication>;
   listOfferingCatalog(): Promise<CatalogOffering[]>;
   updateOfferingCatalog(updates: Array<Pick<CatalogOffering, "slug" | "enabled">>): Promise<CatalogOffering[]>;
   createProvider(request: CreateProviderRequest): Promise<ProviderSummary>;
@@ -220,8 +200,6 @@ export interface ControlPlaneClient {
   updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary>;
   listProviderTools(providerID: string): Promise<ProviderTool[]>;
   setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool>;
-  listProviderChannels(providerID: string): Promise<ProviderChannel[]>;
-  setProviderChannel(providerID: string, request: { channel_id: string; secret_ref: string; enabled: boolean }): Promise<ProviderChannel>;
   listOfferings(providerID: string): Promise<OfferingSummary[]>;
   createOffering(providerID: string, request: OfferingInput): Promise<OfferingSummary>;
   updateOffering(providerID: string, offeringID: string, request: OfferingInput): Promise<OfferingSummary>;
@@ -370,28 +348,6 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return response.providers || [];
   }
 
-  async listProviderApplications(): Promise<ProviderApplication[]> {
-    const response = await this.request<{ applications: ProviderApplication[] }>("/api/v1/operator/provider-applications");
-    return response.applications || [];
-  }
-
-  async reviewProviderApplication(applicationID: string, request: { status: "approved" | "rejected" | "needs-info"; reason?: string }): Promise<ProviderApplication> {
-    return this.request<ProviderApplication>(`/api/v1/operator/provider-applications/${encodeURIComponent(applicationID)}`, { method: "POST", body: request });
-  }
-
-  async getProviderApplication(): Promise<ProviderApplication | null> {
-    try {
-      return await this.request<ProviderApplication>("/api/provider/v1/onboarding/application", { auth: false, credentials: "include" });
-    } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 404) return null;
-      throw reason;
-    }
-  }
-
-  async submitProviderApplication(request: { business_name: string; description?: string; contact_notes?: string }): Promise<ProviderApplication> {
-    return this.request<ProviderApplication>("/api/provider/v1/onboarding/application", { method: "POST", body: request, auth: false, credentials: "include" });
-  }
-
   async listOfferingCatalog(): Promise<CatalogOffering[]> {
     const response = await this.request<{ offerings: CatalogOffering[] }>("/api/v1/operator/offerings");
     return response.offerings || [];
@@ -459,15 +415,6 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 
   async setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool> {
     return this.request<ProviderTool>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/tools/${encodeURIComponent(toolID)}`, { method: "PATCH", body: request, auth: false, credentials: "include" });
-  }
-
-  async listProviderChannels(providerID: string): Promise<ProviderChannel[]> {
-    const response = await this.request<{ channels: ProviderChannel[] }>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/channels`, { auth: false, credentials: "include" });
-    return response.channels || [];
-  }
-
-  async setProviderChannel(providerID: string, request: { channel_id: string; secret_ref: string; enabled: boolean }): Promise<ProviderChannel> {
-    return this.request<ProviderChannel>(`/api/provider/v1/providers/${encodeURIComponent(providerID)}/channels`, { method: "POST", body: request, auth: false, credentials: "include" });
   }
 
   async listOfferings(providerID: string): Promise<OfferingSummary[]> {

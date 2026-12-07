@@ -63,13 +63,6 @@ func (s *PostgresStore) Context(ctx context.Context, actorID string, operator bo
 		return Context{}, err
 	}
 	result := Context{UserID: actorID, Operator: operator, Providers: items}
-	if !operator {
-		if application, err := s.GetApplication(ctx, actorID); err == nil {
-			result.Application = &application
-		} else if !errors.Is(err, ErrNotFound) {
-			return Context{}, err
-		}
-	}
 	if !operator && len(items) > 0 {
 		var role string
 		if err := s.db.QueryRowContext(ctx, `SELECT role FROM provider_memberships WHERE user_id=$1 AND provider_id=$2 AND active ORDER BY created_at LIMIT 1`, actorID, items[0].ID).Scan(&role); err != nil {
@@ -163,44 +156,6 @@ func (s *PostgresStore) SetTool(ctx context.Context, actorID, providerID, toolID
 	item.Description = definition.Description
 	item.Category = definition.Category
 	_ = s.audit(ctx, actorID, providerID, "provider.tool.updated", "tool", toolID, "")
-	return item, nil
-}
-
-func (s *PostgresStore) ListChannels(ctx context.Context, actorID, providerID string, operator bool) ([]ChannelBinding, error) {
-	if _, err := s.authorize(ctx, actorID, providerID, operator, false); err != nil {
-		return nil, err
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT provider_id,channel_id,audience,secret_ref,enabled,created_at,updated_at FROM provider_channel_bindings WHERE provider_id=$1 ORDER BY channel_id`, providerID)
-	if err != nil {
-		return nil, fmt.Errorf("list provider channels: %w", err)
-	}
-	defer rows.Close()
-	items := make([]ChannelBinding, 0)
-	for rows.Next() {
-		var item ChannelBinding
-		if err := rows.Scan(&item.ProviderID, &item.ChannelID, &item.Audience, &item.SecretRef, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan provider channel: %w", err)
-		}
-		item.CreatedAt, item.UpdatedAt = item.CreatedAt.UTC(), item.UpdatedAt.UTC()
-		items = append(items, item)
-	}
-	return items, rows.Err()
-}
-
-func (s *PostgresStore) SetChannel(ctx context.Context, actorID, providerID string, input ChannelBindingInput, operator bool) (ChannelBinding, error) {
-	if _, err := s.authorize(ctx, actorID, providerID, operator, true); err != nil {
-		return ChannelBinding{}, err
-	}
-	if !toolPattern.MatchString(input.ChannelID) || strings.TrimSpace(input.SecretRef) == "" || len(input.SecretRef) > 256 {
-		return ChannelBinding{}, errors.New("invalid provider channel")
-	}
-	var item ChannelBinding
-	err := s.db.QueryRowContext(ctx, `INSERT INTO provider_channel_bindings(provider_id,channel_id,audience,secret_ref,enabled,updated_at) VALUES($1,$2,'provider',$3,$4,now()) ON CONFLICT(channel_id) DO UPDATE SET provider_id=excluded.provider_id,secret_ref=excluded.secret_ref,enabled=excluded.enabled,updated_at=now() RETURNING provider_id,channel_id,audience,secret_ref,enabled,created_at,updated_at`, providerID, input.ChannelID, input.SecretRef, input.Enabled).Scan(&item.ProviderID, &item.ChannelID, &item.Audience, &item.SecretRef, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
-	if err != nil {
-		return ChannelBinding{}, fmt.Errorf("set provider channel: %w", err)
-	}
-	item.CreatedAt, item.UpdatedAt = item.CreatedAt.UTC(), item.UpdatedAt.UTC()
-	_ = s.audit(ctx, actorID, providerID, "provider.channel.updated", "channel", input.ChannelID, "")
 	return item, nil
 }
 

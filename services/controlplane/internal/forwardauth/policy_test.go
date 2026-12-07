@@ -76,7 +76,7 @@ func TestRequiredPermissionProviderServiceDelegatesProviderAuthorization(t *test
 }
 
 func TestRequiredPermissionOperatorProviderManagement(t *testing.T) {
-	decision := RequiredPermission("appliance.example.internal", http.MethodGet, "/api/v1/operator/provider-applications")
+	decision := RequiredPermission("appliance.example.internal", http.MethodGet, "/api/v1/operator/offering-access-requests")
 	if !decision.Allowed {
 		t.Fatal("operator provider route should be authenticated at the ingress boundary")
 	}

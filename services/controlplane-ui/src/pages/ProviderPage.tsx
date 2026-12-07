@@ -1,19 +1,18 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState } from "../components";
-import type { BusinessTool, CatalogOffering, OfferingAccessRequest, OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
+import type { BusinessTool, CatalogOffering, OfferingAccessRequest, OfferingSummary, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 
-type Tab = "providers" | "users" | "offerings" | "operator-offerings" | "tools" | "channels";
+type Tab = "providers" | "users" | "offerings" | "operator-offerings" | "tools";
 
 function tabForPath(pathname: string): Tab {
   if (pathname.includes("/users")) return "users";
   if (pathname.includes("/operator-offerings")) return "operator-offerings";
   if (pathname.includes("/offerings")) return "offerings";
   if (pathname.includes("/tools")) return "tools";
-  if (pathname.includes("/channels")) return "channels";
   return "providers";
 }
 
@@ -26,12 +25,9 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [catalog, setCatalog] = useState<CatalogOffering[]>([]);
   const [tools, setTools] = useState<ProviderTool[]>([]);
   const [platformTools, setPlatformTools] = useState<BusinessTool[]>([]);
-  const [channels, setChannels] = useState<ProviderChannel[]>([]);
-  const [application, setApplication] = useState<ProviderApplication | null>(null);
   const [providerRole, setProviderRole] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [applicationDescription, setApplicationDescription] = useState("");
-  const [contactNotes, setContactNotes] = useState("");
+  const [profileDescription, setProfileDescription] = useState("");
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<"provider-admin" | "provider-operator" | "provider-viewer">("provider-operator");
   const [offeringName, setOfferingName] = useState("");
@@ -40,8 +36,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [priceMinor, setPriceMinor] = useState("0");
   const [currency, setCurrency] = useState("INR");
   const [zoneID, setZoneID] = useState("");
-  const [channelID, setChannelID] = useState("");
-  const [secretRef, setSecretRef] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -53,7 +47,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     const context = await client.getProviderContext();
     setProviders(context.providers);
     setSelectedID(context.providers[0]?.id || "");
-    setApplication(context.application || null);
     setProviderRole(context.role || "");
     const [operatorOfferingsResult, businessToolsResult] = await Promise.allSettled([client.listOperatorOfferings(), client.listBusinessTools()]);
     if (operatorOfferingsResult.status === "fulfilled") {
@@ -75,16 +68,14 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
 
   async function loadSelected(providerID: string): Promise<void> {
     if (!providerID) return;
-    const [membersResult, offeringsResult, accessResult, channelsResult] = await Promise.allSettled([
+    const [membersResult, offeringsResult, accessResult] = await Promise.allSettled([
       client.listProviderMembers(providerID),
       client.listOfferings(providerID),
-      client.listProviderOfferingAccess(providerID),
-      client.listProviderChannels(providerID)
+      client.listProviderOfferingAccess(providerID)
     ]);
     setMembers(membersResult.status === "fulfilled" ? membersResult.value : []);
     setOfferings(offeringsResult.status === "fulfilled" ? offeringsResult.value : []);
     setAccessRequests(accessResult.status === "fulfilled" ? accessResult.value : []);
-    setChannels(channelsResult.status === "fulfilled" ? channelsResult.value : []);
     if (accessResult.status === "rejected") {
       setError("Provider offering access is temporarily unavailable.");
     }
@@ -186,18 +177,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     });
   }
 
-  async function addChannel(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (!selectedID) return;
-    await run(async () => {
-      await client.setProviderChannel(selectedID, { channel_id: channelID.trim(), secret_ref: secretRef.trim(), enabled: true });
-      setChannelID("");
-      setSecretRef("");
-      setMessage("Provider channel saved. The secret reference is not a secret value.");
-      await loadSelected(selectedID);
-    });
-  }
-
   async function toggleTool(tool: ProviderTool): Promise<void> {
     if (!selectedID) return;
     await run(async () => {
@@ -207,12 +186,12 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     });
   }
 
-  async function submitApplication(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function saveProfile(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     await run(async () => {
-      const submitted = await client.submitProviderApplication({ business_name: businessName.trim(), description: applicationDescription.trim(), contact_notes: contactNotes.trim() });
-      setApplication(submitted);
-      setMessage("Provider application submitted for operator review.");
+      await client.createProvider({ name: businessName.trim(), description: profileDescription.trim() });
+      setMessage("Provider profile saved. You can now configure services and tools.");
+      await loadProviderContext();
     });
   }
 
@@ -221,18 +200,12 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
       {tab === "providers" && <section className="provider-landing" aria-labelledby="provider-landing-title">
         <p className="provider-landing__eyebrow">Provider</p>
         <h1 id="provider-landing-title">{selected?.name || "Provider workspace"}</h1>
-        {!selected && !application ? <Card title="Apply to join the provider network" subtitle="Submit provider details first. Offering participation and Zonity coverage are requested separately after approval.">
-          <form onSubmit={(event) => void submitApplication(event)} className="space-y-3">
+        {!selected ? <Card title="Complete your provider profile" subtitle="Add your business details to start using the provider workspace. No approval is required.">
+          <form onSubmit={(event) => void saveProfile(event)} className="space-y-3">
             <label className="block text-sm font-semibold text-slate-700">Business or provider name<input className={fieldClass} value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={160} /></label>
-            <label className="block text-sm font-semibold text-slate-700">Description<textarea className={fieldClass} value={applicationDescription} onChange={(event) => setApplicationDescription(event.target.value)} rows={3} maxLength={2000} /></label>
-            <label className="block text-sm font-semibold text-slate-700">Contact notes<textarea className={fieldClass} value={contactNotes} onChange={(event) => setContactNotes(event.target.value)} rows={2} maxLength={2000} placeholder="Business contact details, if different from this verified mobile number" /></label>
-            <button className="button button--primary" type="submit" disabled={working}>Submit provider application</button>
+            <label className="block text-sm font-semibold text-slate-700">Description<textarea className={fieldClass} value={profileDescription} onChange={(event) => setProfileDescription(event.target.value)} rows={3} maxLength={2000} /></label>
+            <button className="button button--primary" type="submit" disabled={working}>Save provider profile</button>
           </form>
-        </Card> : null}
-        {!selected && application ? <Card title="Provider application" subtitle="Your verified mobile number remains the login identity. The operator reviews the provider application separately.">
-          <p className="text-sm text-slate-700">Status: <strong>{application.status}</strong></p>
-          <p className="mt-2 text-sm text-slate-600">{application.review_reason || (application.status === "approved" ? "Your provider access is ready." : "The operator will review your application.")}</p>
-          {(application.status === "pending" || application.status === "needs-info") ? <button className="button button--secondary mt-4" type="button" onClick={() => { setBusinessName(application.business_name); setApplicationDescription(application.description); setContactNotes(application.contact_notes || ""); setApplication(null); }} disabled={working}>Update application</button> : null}
         </Card> : null}
       </section>}
 
@@ -267,7 +240,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
       </div>}
 
       {selected && tab === "operator-offerings" && <div className="space-y-5">
-        <Card title="Operator offerings" subtitle="Browse every service enabled by the operator. Request approval before creating a provider offering for it.">
+        <Card title="Operator offerings" subtitle="Browse every service enabled by the operator. Request access before creating a provider offering for it.">
           {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <div className="space-y-3">{catalog.map((item) => {
             const request = accessRequests.find((entry) => entry.catalog_slug === item.slug);
             const approved = request?.status === "approved";
@@ -278,9 +251,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
         </Card>
       </div>}
 
-      {tab === "tools" && <Card title={selected ? `${selected.name} business tools` : "Platform business tools"} subtitle={selected ? "These tools are supported by the platform and are independent of the operator's enabled offerings. Enable only the tools this provider uses." : "These platform tools are available for provider use after approval. Review the catalog now; a provider admin can enable tools after access is granted."}>{toolCatalogError ? <p className="text-sm text-red-700">{toolCatalogError}</p> : visibleTools.length === 0 ? <EmptyState message="No platform business tools are available." /> : <div className="space-y-3">{visibleTools.map((tool) => <div key={tool.tool_id} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{tool.name}</strong><p className="mt-1 text-sm text-slate-600">{tool.description}</p><p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{selected ? `${tool.category} · ${tool.enabled ? "enabled for this provider" : "available to enable"}` : `${tool.category} · available after provider approval`}</p></div>{selected && providerRole === "provider-admin" ? <button className={tool.enabled ? "button button--secondary" : "button button--primary"} type="button" onClick={() => void toggleTool(tool)} disabled={working} aria-label={`${tool.enabled ? "Disable" : "Enable"} ${tool.name}`}>{tool.enabled ? "Disable" : "Enable"}</button> : <span className="text-xs font-semibold text-slate-500">{selected ? "Provider admin only" : "Available after approval"}</span>}</div>)}</div>}</Card>}
-
-      {selected && tab === "channels" && <Card title={`${selected.name} channels`} subtitle="Provider channels declare the provider audience and reference protected secret material by name."><form onSubmit={(event) => void addChannel(event)} className="grid gap-3 md:grid-cols-3 md:items-end"><label className="block text-sm font-semibold text-slate-700">Channel ID<input className={fieldClass} value={channelID} onChange={(event) => setChannelID(event.target.value)} placeholder="provider-whatsapp-main" required /></label><label className="block text-sm font-semibold text-slate-700">Secret reference<input className={fieldClass} value={secretRef} onChange={(event) => setSecretRef(event.target.value)} placeholder="provider-whatsapp-main-secret" required /></label><button className="button button--primary" type="submit" disabled={working}>Save channel</button></form>{channels.length === 0 ? <EmptyState message="No provider channels configured." /> : <div className="mt-4 space-y-2">{channels.map((channel) => <div key={channel.channel_id} className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3 text-sm"><span>{channel.channel_id}</span><span className="text-slate-500">{channel.audience} · {channel.enabled ? "enabled" : "disabled"}</span></div>)}</div>}</Card>}
+      {tab === "tools" && <Card title={selected ? `${selected.name} business tools` : "Platform business tools"} subtitle={selected ? "These tools are supported by the platform and are independent of the operator's enabled offerings. Enable only the tools this provider uses." : "These platform tools are available for provider use after you complete your profile."}>{toolCatalogError ? <p className="text-sm text-red-700">{toolCatalogError}</p> : visibleTools.length === 0 ? <EmptyState message="No platform business tools are available." /> : <div className="space-y-3">{visibleTools.map((tool) => <div key={tool.tool_id} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{tool.name}</strong><p className="mt-1 text-sm text-slate-600">{tool.description}</p><p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{selected ? `${tool.category} · ${tool.enabled ? "enabled for this provider" : "available to enable"}` : `${tool.category} · available after profile completion`}</p></div>{selected && providerRole === "provider-admin" ? <button className={tool.enabled ? "button button--secondary" : "button button--primary"} type="button" onClick={() => void toggleTool(tool)} disabled={working} aria-label={`${tool.enabled ? "Disable" : "Enable"} ${tool.name}`}>{tool.enabled ? "Disable" : "Enable"}</button> : <span className="text-xs font-semibold text-slate-500">{selected ? "Provider admin only" : "Complete your profile first"}</span>}</div>)}</div>}</Card>}
 
       {error ? <p className="mt-5 text-sm text-red-700">{error}</p> : null}
       {message ? <p className="mt-5 text-sm text-emerald-700">{message}</p> : null}

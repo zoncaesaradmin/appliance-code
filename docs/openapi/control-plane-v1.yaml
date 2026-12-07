@@ -1531,11 +1531,11 @@ paths:
         "502": { $ref: "#/components/responses/ValidationProblem" }
   /api/v1/operator/providers:
     get:
-      summary: List approved providers
+      summary: List active providers
       operationId: listOperatorProviders
       responses:
         "200":
-          description: Approved providers.
+          description: Providers created through direct profile completion.
           content:
             application/json:
               schema:
@@ -1547,52 +1547,6 @@ paths:
                     items: { $ref: "#/components/schemas/ProviderSummary" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-  /api/v1/operator/provider-applications:
-    get:
-      summary: List provider applications
-      operationId: listProviderApplications
-      responses:
-        "200":
-          description: Provider applications.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [applications]
-                properties:
-                  applications:
-                    type: array
-                    items: { $ref: "#/components/schemas/ProviderApplication" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-  /api/v1/operator/provider-applications/{id}:
-    post:
-      summary: Review a provider application
-      operationId: reviewProviderApplication
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, pattern: "^[0-9a-f]{32}$" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [status]
-              properties:
-                status: { type: string, enum: [approved, rejected, needs-info] }
-                reason: { type: string, maxLength: 2000 }
-      responses:
-        "200":
-          description: Reviewed application.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ProviderApplication" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { description: Application not found. }
   /api/v1/operator/offering-access-requests:
     get:
       summary: List provider offering-access requests
@@ -1788,22 +1742,6 @@ components:
         active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-    ProviderApplication:
-      type: object
-      required: [id, applicant_user_id, business_name, description, status, requested_at, updated_at]
-      properties:
-        id: { type: string, pattern: "^[0-9a-f]{32}$" }
-        applicant_user_id: { type: string, pattern: "^[0-9a-f]{32}$" }
-        provider_id: { type: string, pattern: "^[0-9a-f]{32}$" }
-        business_name: { type: string }
-        description: { type: string }
-        contact_notes: { type: string }
-        status: { type: string, enum: [pending, needs-info, approved, rejected] }
-        review_reason: { type: string }
-        requested_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
-        reviewed_at: { type: string, format: date-time }
-        reviewed_by: { type: string, pattern: "^[0-9a-f]{32}$" }
     CatalogOffering:
       type: object
       required: [slug, name, description, enabled, updated_at]

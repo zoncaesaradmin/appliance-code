@@ -4,8 +4,7 @@ import { ProviderPage } from "../pages/ProviderPage";
 
 const providerPaths = [
   { label: "Offerings", path: "/provider/offerings" },
-  { label: "Business tools", path: "/provider/tools" },
-  { label: "Channels", path: "/provider/channels" }
+  { label: "Business tools", path: "/provider/tools" }
 ];
 
 export function ProviderShell(props: {

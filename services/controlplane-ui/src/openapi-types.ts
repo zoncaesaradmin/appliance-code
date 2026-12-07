@@ -1150,44 +1150,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List approved providers */
+        /** List active providers */
         get: operations["listOperatorProviders"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operator/provider-applications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List provider applications */
-        get: operations["listProviderApplications"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operator/provider-applications/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Review a provider application */
-        post: operations["reviewProviderApplication"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1259,24 +1225,6 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
-        };
-        ProviderApplication: {
-            id: string;
-            applicant_user_id: string;
-            provider_id?: string;
-            business_name: string;
-            description: string;
-            contact_notes?: string;
-            /** @enum {string} */
-            status: "pending" | "needs-info" | "approved" | "rejected";
-            review_reason?: string;
-            /** Format: date-time */
-            requested_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /** Format: date-time */
-            reviewed_at?: string;
-            reviewed_by?: string;
         };
         CatalogOffering: {
             slug: string;
@@ -3707,7 +3655,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Approved providers. */
+            /** @description Providers created through direct profile completion. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3720,69 +3668,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    listProviderApplications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Provider applications. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        applications: components["schemas"]["ProviderApplication"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    reviewProviderApplication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    status: "approved" | "rejected" | "needs-info";
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Reviewed application. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProviderApplication"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Application not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     listOperatorOfferingAccessRequests: {

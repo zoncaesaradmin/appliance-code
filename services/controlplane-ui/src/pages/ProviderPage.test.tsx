@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   listProviderMembers: vi.fn(),
   listOfferings: vi.fn(),
   listProviderTools: vi.fn(),
-  listProviderChannels: vi.fn()
+  createProvider: vi.fn()
 }));
 
 vi.mock("../lib/api", () => ({ client: api }));
@@ -43,7 +43,7 @@ beforeEach(() => {
   api.listProviderMembers.mockResolvedValue([]);
   api.listOfferings.mockResolvedValue([]);
   api.listProviderTools.mockResolvedValue([]);
-  api.listProviderChannels.mockResolvedValue([]);
+  api.createProvider.mockResolvedValue({ id: "provider-1", name: "New Provider", description: "", active: true, created_at: "", updated_at: "" });
 });
 
 afterEach(() => {
@@ -82,13 +82,12 @@ it("renders the platform business tools for the selected provider", async () => 
   expect(element.querySelector("button")?.textContent).toBe("Enable");
 });
 
-it("shows the platform business-tool catalog before provider approval", async () => {
+it("shows the platform business-tool catalog before provider profile completion", async () => {
   api.getProviderContext.mockResolvedValue({
     user_id: "provider-applicant",
     role: undefined,
     operator: false,
     providers: [],
-    application: { status: "pending", business_name: "New Provider", description: "", contact_notes: "" }
   });
   api.listBusinessTools.mockResolvedValue([{
     tool_id: "customer-communications",
@@ -102,8 +101,30 @@ it("shows the platform business-tool catalog before provider approval", async ()
   });
 
   expect(element.textContent).toContain("Customer communications");
-  expect(element.textContent).toContain("Available after approval");
+  expect(element.textContent).toContain("available after profile completion");
   expect(element.querySelector("button")?.textContent).not.toBe("Enable");
+});
+
+it("creates a provider directly when the profile is completed", async () => {
+  api.getProviderContext
+    .mockResolvedValueOnce({ user_id: "provider-user", role: undefined, operator: false, providers: [] })
+    .mockResolvedValueOnce({ user_id: "provider-user", role: "provider-admin", operator: false, providers: [{ id: "provider-1", name: "New Provider", description: "", active: true, created_at: "", updated_at: "" }] });
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider" />);
+  });
+
+  const inputs = element.querySelectorAll("input");
+  const nameInput = inputs[0] as HTMLInputElement;
+  await act(async () => {
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    valueSetter?.call(nameInput, "New Provider");
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    element.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+
+  expect(api.createProvider).toHaveBeenCalledWith({ name: "New Provider", description: "" });
+  expect(element.textContent).toContain("Provider profile saved");
 });
 
 it("shows only approved operator offerings in the provider offerings tab", async () => {

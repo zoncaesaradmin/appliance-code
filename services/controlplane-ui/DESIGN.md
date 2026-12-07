@@ -30,10 +30,10 @@
 - Signature move: a single dark service brief with open work, live provider count, enabled offering count, and one request-queue action replaces appliance telemetry and generic dashboard cards as the landing-page focus
 - The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
-- The operator landing page is state-based: provider applications needing review, active providers, and enabled offerings are the first-order signals. Provider coverage remains a separate workflow from provider approval. Network-load failures stay inline and recoverable with a retry action.
+- The operator landing page is state-based: offering-access requests needing review, active providers, and enabled offerings are the first-order signals. Provider profile completion is self-service; offering access and coverage remain separate workflows. Network-load failures stay inline and recoverable with a retry action.
 - The provider business-tools tab shows the platform-owned business-tool catalog merged with provider-owned enabled state. It is independent of the operator offering catalog; provider admins can enable or disable supported tools while provider operators and viewers see the resulting state.
 - The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; provider administrators request access there, and the operator approves or rejects each request.
-- Authenticated provider applicants can review the read-only platform tool catalog before approval; provider access and provider-admin state changes remain blocked until the operator approves the provider application.
+- Authenticated provider users can review the read-only platform tool catalog before profile completion; completing the profile directly creates the provider-admin membership, while offering access and provider-owned state remain separate decisions.
 
 ## Aesthetic
 
@@ -130,6 +130,7 @@
 ## Changelog
 
 - 2026-12-07: Split provider offering discovery from approved provider service
+- 2026-12-07: Removed provider-profile approval; OTP users complete their profile directly and request operator approval only for offering access
   access. The main provider offerings tab now shows only approved services that
   remain enabled by the operator; `/provider/operator-offerings` lists the
   operator catalog and submits per-service approval requests.
@@ -138,6 +139,9 @@
   Provider users now see supported business tools separately from operator
   offerings, with provider-admin enable/disable state stored in the provider
   database.
+- 2026-12-07: Removed provider-specific channel setup from the provider
+  workspace. Channel configuration remains platform-owned and is no longer a
+  provider tab or provider API workflow.
 
 - 2026-12-05: Simplified the provider sign-in heading to a centered
   “Provider Sign-In” title matching the customer sign-in scale, and removed the

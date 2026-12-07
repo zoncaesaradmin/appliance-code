@@ -13,6 +13,11 @@
 > users linked through `operator_account_memberships`; there is no tenant table,
 > tenant API, or tenant UI.
 
+> Current provider-channel decision (2026-12-07): providers do not own or
+> configure communication channels. Remove provider-specific channel bindings,
+> UI, and APIs. Shared channel-integration configuration remains platform-owned
+> for audience routing and authentication/delivery workflows.
+
 ## 1. Purpose
 
 This document defines the target architecture and the complete change inventory
@@ -50,8 +55,8 @@ that capability. The unified `application-core` profile enables the provider
 capability for the current product, while `provider-core` remains available as
 an independent profile. The shared UI exposes
 `provider.zonited.com/provider/login` and `/provider`; later slices can add
-provider profile, offering, coverage, and channel workflows without changing
-the boundary or API namespace.
+provider profile, offering, and coverage workflows without changing the
+boundary or API namespace.
 
 ## 2. Decisions already agreed
 
@@ -66,7 +71,7 @@ These decisions are inputs to implementation and are not open design choices:
 | Shared geographic object | A Geo microzone is presented to users as a Zonity. GeoData remains the source of truth for geometry and stable zone identity. |
 | Coverage | A provider or offering may serve zero, one, or many Zonities. Coverage is an explicit optional relationship. |
 | Provider surface | Use `provider.zonited.com` and `/provider/login`. |
-| Provider channel | Provider-facing channels are separate from customer channels, including separate WhatsApp number/configuration where applicable. |
+| Provider communication | Channel configuration is platform-owned. Providers do not create, bind, or manage separate communication channels. |
 | Operator surface | Keep operator authentication, operator-account user management, Geo management, and control workflows in the existing control-plane family unless a later scale decision requires extraction. |
 | Provider runtime | Add a provider-domain application service/pod with its own storage ownership. |
 | Provider runtime | Add a provider-domain application service/pod named `provider-svc` with its own storage ownership. |
@@ -107,8 +112,8 @@ These decisions are inputs to implementation and are not open design choices:
    identity or provider existence.
 3. A customer-facing discovery result must be validated against the customer's
    current Zonity/membership context and the authoritative GeoData record.
-4. Provider users must receive provider-scoped authorization. A provider
-   channel ID alone must never grant provider authority.
+4. Provider users must receive provider-scoped authorization. A platform
+   channel or audience ID alone must never grant provider authority.
 5. Operator accounts must not be used as provider users merely because an
    operator created the provider.
 6. Customer members must not be granted provider management rights merely
@@ -189,7 +194,7 @@ GeoData
 Provider service
   ├─ provider organizations
   ├─ provider users and roles
-  ├─ provider-owned tools and channel bindings
+  ├─ provider-owned tools
   └─ provider lifecycle and provider authorization
 
 Offering runtime (`offering-svc`)
@@ -259,9 +264,7 @@ The new provider service should own:
   provider ID, status, invitation/activation timestamps
 - `provider_user_roles`: provider-scoped role assignments
 - `provider_tools`: tools/features enabled for a provider
-- `provider_channel_bindings`: provider channel IDs and audience metadata,
-  referring to secret names rather than storing secret material
-- provider onboarding/review state, if approval is required
+- direct provider-profile completion state and onboarding audit records
 - provider audit records for provider-domain changes
 
 The provider database must not own customer Zonity membership, Geo geometry,
@@ -522,7 +525,7 @@ The first provider onboarding path should be:
 1. An authorized operator opens the provider-management workspace.
 2. The operator creates the provider organization record.
 3. The operator creates or invites the initial provider admin user.
-4. The provider admin completes provider profile and channel/tool setup.
+4. The provider admin completes provider profile and tool setup.
 5. The provider admin creates an offering or receives one provisioned by the
    operator.
 6. The provider optionally links an offering to one or more Zonities.
@@ -615,33 +618,14 @@ It does not own:
 - offerings;
 - orders or workflow business state.
 
-### 10.2 Separate customer and provider channels
+### 10.2 Platform-owned communication channels
 
-Use explicit audience-specific channel IDs, for example:
-
-```text
-customer-whatsapp-main
-customer-whatsapp-support
-provider-whatsapp-main
-provider-whatsapp-support
-```
-
-Each configured number must have a distinct stable ID and a declared audience:
-`customer` or `provider`. Startup must fail closed if a channel ID changes
-owner, tenant scope, or audience unexpectedly.
-
-Provider WhatsApp configuration must have its own:
-
-- Meta phone number ID;
-- graph access token and app secret;
-- webhook verification token;
-- template inventory and language configuration;
-- delivery/audit policy;
-- provider audience routing;
-- secret reference and rotation lifecycle.
-
-Customer onboarding templates and provider operational templates must not be
-interchangeable by accident.
+Channel-integration may still have platform-configured customer and provider
+audiences for shared authentication, webhook, and delivery workflows. Those
+channels are deployment/configuration concerns, not provider-owned records.
+There is no provider channel-binding table, provider channel UI, or provider
+channel API. A provider is identified by its authenticated provider principal
+and provider membership, not by a channel ID.
 
 ### 10.3 Operator-triggered outreach
 
@@ -704,7 +688,7 @@ restore units, and future placement flexibility.
 Migration steps:
 
 1. Create provider-service migrations for provider organizations, provider
-   users, provider roles, tools, and channel bindings.
+   users, provider roles, and tools.
 2. Read existing `ordering_providers` and
    `ordering_provider_memberships` using a one-time migration/import path.
 3. Preserve provider IDs and existing active/inactive state.
@@ -1016,7 +1000,7 @@ installation path contains every new artifact and migration.
 - [x] Add provider database schema and protected connection configuration.
 - [x] Add provider operator onboarding/invitation APIs.
 - [x] Add provider user/role/tool APIs.
-- [x] Add provider profile and channel binding APIs.
+- [x] Add provider profile and provider tool APIs.
 - [x] Rename the ordering service, deployment, image/configuration, package,
       and API namespace to `offering-svc` / `/api/offering/v1` first.
 - [x] Refactor offering provider access behind provider-svc contracts.
@@ -1028,7 +1012,8 @@ installation path contains every new artifact and migration.
 - [x] Preserve order IDs, line snapshots, totals, statuses, and idempotency.
 - [x] Add provider UI entrypoint `/provider/login` and protected routes.
 - [x] Add provider/operator UI workflows and update route mapping.
-- [x] Add provider and customer channel audience configuration.
+- [x] Keep customer and provider channel audience configuration in the shared
+      channel-integration platform configuration.
 - [x] Add provider WhatsApp routing, templates, callbacks, and tests.
 - [x] Add operator outreach workflow/API/UI.
 - [x] Add service health, readiness, logs, metrics, and audit events.
@@ -1064,7 +1049,6 @@ installation path contains every new artifact and migration.
 - [x] Update service lifecycle contract.
 - [x] Add provider/offering API contract documentation.
 - [ ] Add provider onboarding runbook.
-- [ ] Add provider channel setup and secret rotation runbook.
 - [ ] Add migration/rollback/backup-restore runbook.
 - [ ] Add support-diagnostics fields and privacy/redaction guidance.
 - [ ] Add product terminology review to release checklist.
@@ -1107,10 +1091,10 @@ installation path contains every new artifact and migration.
 - UI logs correlate browser, control plane, provider service, and offering
   service requests.
 
-### Channel
+### Platform communication
 
 - customer WhatsApp onboarding remains unchanged;
-- provider WhatsApp uses provider channel ID and provider audience;
+- shared provider messaging uses a platform-configured provider audience;
 - channel collision fails closed;
 - inbound webhook is idempotent;
 - proactive outreach requires consent and operator authorization;
@@ -1177,8 +1161,8 @@ these implementation-level choices in the API/ADR update:
 2. physical PostgreSQL database names and Secret names after the direct
    ordering-to-offering rename;
 3. provider role names and invitation lifecycle;
-4. exact provider channel IDs, WhatsApp number ownership, and template names;
-5. whether operator provider onboarding requires a review/approval state in v1;
+4. platform channel IDs, WhatsApp number ownership, and template names;
+5. operator approval is required only for provider access to an offering in v1;
 6. exact offering API resource names under `/api/offering/v1`;
 7. whether provider UI remains shared for the first release or has a separate
    build target from the beginning.

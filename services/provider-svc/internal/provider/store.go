@@ -41,9 +41,9 @@ type Membership struct {
 }
 
 type CreateInput struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	AdminUserID string `json:"admin_user_id"`
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	OperatorAccountID string `json:"-"`
 }
 
 type AddMemberInput struct {
@@ -58,32 +58,10 @@ type UpdateInput struct {
 }
 
 type Context struct {
-	UserID      string       `json:"user_id"`
-	Role        string       `json:"role,omitempty"`
-	Operator    bool         `json:"operator"`
-	Providers   []Provider   `json:"providers"`
-	Application *Application `json:"application,omitempty"`
-}
-
-type Application struct {
-	ID              string     `json:"id"`
-	ApplicantUserID string     `json:"applicant_user_id"`
-	ProviderID      string     `json:"provider_id,omitempty"`
-	BusinessName    string     `json:"business_name"`
-	Description     string     `json:"description"`
-	ContactNotes    string     `json:"contact_notes,omitempty"`
-	Status          string     `json:"status"`
-	ReviewReason    string     `json:"review_reason,omitempty"`
-	RequestedAt     time.Time  `json:"requested_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	ReviewedAt      *time.Time `json:"reviewed_at,omitempty"`
-	ReviewedBy      string     `json:"reviewed_by,omitempty"`
-}
-
-type ApplicationInput struct {
-	BusinessName string `json:"business_name"`
-	Description  string `json:"description"`
-	ContactNotes string `json:"contact_notes"`
+	UserID    string     `json:"user_id"`
+	Role      string     `json:"role,omitempty"`
+	Operator  bool       `json:"operator"`
+	Providers []Provider `json:"providers"`
 }
 
 type OfferingAccessRequest struct {
@@ -117,22 +95,6 @@ type ToolInput struct {
 	Configuration map[string]any `json:"configuration"`
 }
 
-type ChannelBinding struct {
-	ProviderID string    `json:"provider_id"`
-	ChannelID  string    `json:"channel_id"`
-	Audience   string    `json:"audience"`
-	SecretRef  string    `json:"secret_ref"`
-	Enabled    bool      `json:"enabled"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
-}
-
-type ChannelBindingInput struct {
-	ChannelID string `json:"channel_id"`
-	SecretRef string `json:"secret_ref"`
-	Enabled   bool   `json:"enabled"`
-}
-
 type ChannelEvent struct {
 	MessageID string         `json:"message_id"`
 	Sender    string         `json:"sender"`
@@ -150,13 +112,7 @@ type Store interface {
 	ListToolCatalog(context.Context) ([]ToolDefinition, error)
 	ListTools(ctx context.Context, actorID, providerID string, operator bool) ([]Tool, error)
 	SetTool(ctx context.Context, actorID, providerID, toolID string, input ToolInput, operator bool) (Tool, error)
-	ListChannels(ctx context.Context, actorID, providerID string, operator bool) ([]ChannelBinding, error)
-	SetChannel(ctx context.Context, actorID, providerID string, input ChannelBindingInput, operator bool) (ChannelBinding, error)
 	RecordChannelEvent(ctx context.Context, channelID string, event ChannelEvent) error
-	GetApplication(ctx context.Context, applicantUserID string) (Application, error)
-	SubmitApplication(ctx context.Context, applicantUserID string, input ApplicationInput) (Application, error)
-	ListApplications(ctx context.Context, actorID string, operator bool) ([]Application, error)
-	ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error)
 	ListOfferingAccess(ctx context.Context, actorID, providerID string, operator bool) ([]OfferingAccessRequest, error)
 	RequestOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string) (OfferingAccessRequest, error)
 	ListOfferingAccessRequests(ctx context.Context, actorID, operatorAccountID, status string) ([]OfferingAccessRequest, error)
@@ -217,15 +173,8 @@ func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool)
 }
 
 func (s *PostgresStore) Create(ctx context.Context, actorID string, input CreateInput) (Provider, error) {
-	if !actorIDPattern.MatchString(actorID) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 {
+	if !actorIDPattern.MatchString(actorID) || !operatorAccountIDPattern.MatchString(strings.TrimSpace(input.OperatorAccountID)) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 {
 		return Provider{}, errors.New("invalid provider")
-	}
-	adminID := strings.TrimSpace(input.AdminUserID)
-	if adminID == "" {
-		adminID = actorID
-	}
-	if !actorIDPattern.MatchString(adminID) {
-		return Provider{}, errors.New("invalid provider admin")
 	}
 	id, err := newID()
 	if err != nil {
@@ -236,15 +185,19 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 		return Provider{}, fmt.Errorf("begin provider: %w", err)
 	}
 	defer tx.Rollback()
+	var existingID string
+	if err := tx.QueryRowContext(ctx, `SELECT provider_id FROM provider_memberships WHERE user_id=$1 AND active ORDER BY created_at,provider_id LIMIT 1`, actorID).Scan(&existingID); err == nil {
+		return Provider{}, ErrConflict
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return Provider{}, fmt.Errorf("check provider membership: %w", err)
+	}
 	var item Provider
-	err = tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,name,description) VALUES($1,$2,$3) RETURNING id,name,description,active,created_at,updated_at`, id, strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)).Scan(&item.ID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,name,description,active,created_at,updated_at`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)).Scan(&item.ID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
-	if strings.TrimSpace(input.AdminUserID) != "" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`, item.ID, adminID); err != nil {
-			return Provider{}, fmt.Errorf("create provider membership: %w", err)
-		}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`, item.ID, actorID); err != nil {
+		return Provider{}, fmt.Errorf("create provider membership: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, fmt.Errorf("commit provider: %w", err)

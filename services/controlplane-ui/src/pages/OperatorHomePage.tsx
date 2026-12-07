@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
-import type { CatalogOffering, ProviderApplication, ProviderSummary } from "../client";
+import type { CatalogOffering, OfferingAccessRequest, ProviderSummary } from "../client";
 
 type OperatorData = {
   providers: ProviderSummary[];
-  applications: ProviderApplication[];
+  offeringAccessRequests: OfferingAccessRequest[];
   catalog: CatalogOffering[];
 };
 
-const emptyData: OperatorData = { providers: [], applications: [], catalog: [] };
+const emptyData: OperatorData = { providers: [], offeringAccessRequests: [], catalog: [] };
 
 function formatRequestDate(value: string): string {
   const date = new Date(value);
@@ -25,12 +25,12 @@ export function OperatorHomePage(): React.JSX.Element {
     setLoading(true);
     setError("");
     try {
-      const [providers, applications, catalog] = await Promise.all([
+      const [providers, offeringAccessRequests, catalog] = await Promise.all([
         client.listOperatorProviders(),
-        client.listProviderApplications(),
+        client.listOperatorOfferingAccessRequests("pending"),
         client.listOfferingCatalog()
       ]);
-      setData({ providers, applications, catalog });
+      setData({ providers, offeringAccessRequests, catalog });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load the operator dashboard.");
     } finally {
@@ -42,7 +42,6 @@ export function OperatorHomePage(): React.JSX.Element {
     void loadWorkspace();
   }, []);
 
-  const pendingApplications = data.applications.filter((item) => item.status === "pending" || item.status === "needs-info");
   const enabledOfferings = data.catalog.filter((item) => item.enabled);
 
   return (
@@ -75,8 +74,8 @@ export function OperatorHomePage(): React.JSX.Element {
       <div className="operator-home__brief" aria-label="Operator Dashboard summary">
         <article className="operator-home__brief-lead">
           <span className="operator-home__eyebrow">OPEN WORK</span>
-          <strong>{loading ? "—" : pendingApplications.length}</strong>
-          <span>provider requests need a decision</span>
+          <strong>{loading ? "—" : data.offeringAccessRequests.length}</strong>
+          <span>offering access requests need a decision</span>
         </article>
         <article className="operator-home__brief-item">
           <span>Providers live</span>
@@ -98,20 +97,20 @@ export function OperatorHomePage(): React.JSX.Element {
           <div className="operator-work-panel__heading">
             <div>
               <span className="operator-home__eyebrow">NEXT UP</span>
-              <h2>Provider access</h2>
+              <h2>Offering access</h2>
             </div>
             <button type="button" className="operator-link" onClick={() => navigate("/operator/providers/requests")}>Open queue <span aria-hidden="true">→</span></button>
           </div>
           {loading ? <p className="operator-home__muted">Checking the network…</p> : null}
-          {!loading && pendingApplications.length === 0 ? <p className="operator-home__empty"><strong>Nothing is waiting.</strong><span>New provider applications will appear here when they arrive.</span></p> : null}
-          {!loading && pendingApplications.length > 0 ? (
+          {!loading && data.offeringAccessRequests.length === 0 ? <p className="operator-home__empty"><strong>Nothing is waiting.</strong><span>New offering access requests will appear here when providers ask to serve an enabled service.</span></p> : null}
+          {!loading && data.offeringAccessRequests.length > 0 ? (
             <div className="operator-request-list">
-              {pendingApplications.slice(0, 4).map((application) => (
-                <button type="button" className="operator-request-row" key={application.id} onClick={() => navigate("/operator/providers/requests")}>
+              {data.offeringAccessRequests.slice(0, 4).map((request) => (
+                <button type="button" className="operator-request-row" key={request.id} onClick={() => navigate("/operator/providers/requests")}>
                   <span className="operator-request-row__marker" aria-hidden="true" />
                   <span className="operator-request-row__body">
-                    <strong>{application.business_name}</strong>
-                    <small>{application.status === "needs-info" ? "Information requested" : "New application"} · {formatRequestDate(application.requested_at)}</small>
+                    <strong>{request.provider_name || request.provider_id}</strong>
+                    <small>{request.catalog_slug} · {formatRequestDate(request.requested_at)}</small>
                   </span>
                   <span className="operator-request-row__arrow" aria-hidden="true">→</span>
                 </button>
@@ -124,13 +123,13 @@ export function OperatorHomePage(): React.JSX.Element {
           <span className="operator-home__eyebrow">SHORTCUTS</span>
           <h2>Keep the network ready</h2>
           <button type="button" className="operator-action" onClick={() => navigate("/operator/providers/requests")}>
-            <span><strong>Review provider access</strong><small>Approve an application or ask for more information</small></span><span aria-hidden="true">↗</span>
+            <span><strong>Review offering access</strong><small>Approve or reject provider service requests</small></span><span aria-hidden="true">↗</span>
           </button>
           <button type="button" className="operator-action" onClick={() => navigate("/operator/offerings")}>
             <span><strong>Shape the service catalog</strong><small>Enable the services providers can claim</small></span><span aria-hidden="true">↗</span>
           </button>
           <button type="button" className="operator-action" onClick={() => navigate("/operator/providers")}>
-            <span><strong>Check provider network</strong><small>See approved providers and current status</small></span><span aria-hidden="true">↗</span>
+            <span><strong>Check provider network</strong><small>See active provider profiles and current status</small></span><span aria-hidden="true">↗</span>
           </button>
         </section>
       </div>

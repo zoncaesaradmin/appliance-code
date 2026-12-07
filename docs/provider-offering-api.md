@@ -23,8 +23,8 @@ clients cannot set the trusted header themselves.
 ## Provider service
 
 `provider-svc` owns `provider_providers`, `provider_memberships`,
-`provider_applications`, `provider_tools`, `provider_channel_bindings`, and
-`provider_offering_access_requests`, and `provider_audit_events`.
+`provider_tools`, `provider_offering_access_requests`,
+and `provider_audit_events`.
 The platform business-tool catalog is embedded in
 `services/provider-svc/internal/provider/tools.yaml`; it is common across
 operators. Provider-specific enabled/configured state remains in
@@ -33,8 +33,7 @@ operators. Provider-specific enabled/configured state remains in
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/provider/v1/me` | Resolve the signed-in provider context. |
-| GET/POST | `/api/provider/v1/onboarding/application` | Read or submit the authenticated principal's provider application. |
-| GET/POST | `/api/provider/v1/providers` | List providers or create a provider organization. |
+| GET/POST | `/api/provider/v1/providers` | List providers or create the authenticated principal's provider profile and initial `provider-admin` membership. Profile creation is direct; no operator approval is required. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}` | Read or change provider metadata. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
 | GET | `/api/provider/v1/tools` | List the platform business tools visible to provider users. |
@@ -42,24 +41,21 @@ operators. Provider-specific enabled/configured state remains in
 | GET | `/api/provider/v1/offering-access/{providerID}` | List this provider's offering-access decisions. |
 | GET | `/api/provider/v1/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
 | PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
-| GET/POST | `/api/provider/v1/providers/{providerID}/channels` | List or bind provider-audience channels by protected secret reference. |
-
 Operator-only provider routes are served through the control-plane proxy:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/operator/providers` | List approved providers. |
-| GET | `/api/v1/operator/provider-applications` | List provider applications. |
-| POST | `/api/v1/operator/provider-applications/{id}` | Approve, reject, or request more information. Approval creates the provider and initial membership transactionally. |
+| GET | `/api/v1/operator/providers` | List active providers. |
 | GET | `/api/v1/operator/offering-access-requests?status=pending` | List offering-access requests for the signed-in operator account, optionally filtered by status. |
 | POST | `/api/v1/operator/offering-access-requests/{id}` | Approve or reject one provider request. |
 
 Provider roles are `provider-admin`, `provider-operator`, and
 `provider-viewer`. They are not customer/application roles. Provider-domain OTP
-creates an authenticated applicant principal, but does not create provider
-authorization. An operator approves the provider application and the service
-creates the initial `provider-admin` membership for that verified principal.
-Only then can the principal use provider-scoped data APIs.
+creates an authenticated provider principal. When that principal completes the
+profile, the service creates the provider under the trusted operator account and
+creates the initial `provider-admin` membership transactionally. There is no
+provider-profile approval queue. Operator approval begins only when the provider
+requests access to a specific enabled offering.
 
 Business tools are platform capabilities rather than operator offerings. The
 platform catalog is visible to authenticated provider users and is not gated
@@ -116,8 +112,9 @@ control-plane service proxy supplies the private service token to
 `channel-integration`; an employee never calls the internal route directly.
 The request requires an international phone number and an explicit opt-in
 confirmation. The channel integration service performs identity eligibility,
-idempotency, template delivery, and structured delivery logging. Provider
-channels are never used for customer outreach.
+idempotency, template delivery, and structured delivery logging. Channel
+configuration is platform-owned; providers do not create or bind their own
+channels.
 
 ## Storage and recovery
 

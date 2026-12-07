@@ -76,8 +76,8 @@ export const MODES: Mode[] = [
     icon: "admin",
     defaultPath: "/operator",
     features: [
-      { label: "Providers", path: "/operator/providers", description: "Review approved provider access", icon: "admin" },
-      { label: "Provider requests", path: "/operator/providers/requests", description: "Approve provider applications", icon: "admin" },
+      { label: "Providers", path: "/operator/providers", description: "Review active provider profiles", icon: "admin" },
+      { label: "Offering requests", path: "/operator/providers/requests", description: "Approve provider offering access", icon: "admin" },
       { label: "Offerings", path: "/operator/offerings", description: "Enable platform offerings", icon: "manage" },
       { label: "Operator users", path: "/operator/users", description: "Create and manage operator users", icon: "admin" },
       { label: "Outreach", path: "/operator/outreach", description: "Send audited customer outreach", icon: "status" }

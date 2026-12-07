@@ -7,7 +7,7 @@ import type { Session } from "../types";
 const operatorPaths = [
   { label: "Overview", path: "/operator", exact: true },
   { label: "Providers", path: "/operator/providers" },
-  { label: "Requests", path: "/operator/providers/requests" },
+  { label: "Offering requests", path: "/operator/providers/requests" },
   { label: "Offerings", path: "/operator/offerings" }
 ];
 

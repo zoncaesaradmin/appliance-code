@@ -111,7 +111,7 @@ control-plane database
 └── identity, roles, sessions, operator-user registry, appliance administration
 
 provider database
-└── provider organizations, provider applications, provider memberships,
+└── provider organizations, provider memberships,
     provider-owned configuration and audit
 
 offering database

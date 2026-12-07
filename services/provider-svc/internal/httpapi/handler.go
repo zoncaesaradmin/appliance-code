@@ -52,13 +52,10 @@ func New(h Handler) (http.Handler, error) {
 	})
 	mux.HandleFunc("/api/provider/v1/me", h.me)
 	mux.HandleFunc("/api/provider/v1/tools", h.toolCatalog)
-	mux.HandleFunc("/api/provider/v1/onboarding/application", h.providerApplication)
 	mux.HandleFunc("/api/provider/v1/operator-offerings/", h.providerOperatorOfferingRequest)
 	mux.HandleFunc("/api/provider/v1/offering-access/", h.providerOfferingAccess)
 	mux.HandleFunc("/api/provider/v1/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerResource)
-	mux.HandleFunc("/api/operator/v1/provider-applications", h.operatorApplications)
-	mux.HandleFunc("/api/operator/v1/provider-applications/", h.operatorApplication)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests", h.operatorOfferingAccessRequests)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests/", h.operatorOfferingAccessRequest)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
@@ -104,15 +101,16 @@ func (h Handler) providers(w http.ResponseWriter, r *http.Request) {
 		}
 		status(w, http.StatusOK, map[string]any{"providers": items})
 	case http.MethodPost:
-		if !isOperator(r) {
-			status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
-			return
-		}
 		var input provider.CreateInput
 		if !decodeJSON(w, r, &input) {
 			return
 		}
+		input.OperatorAccountID = strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
 		item, err := h.Store.Create(r.Context(), actor, input)
+		if errors.Is(err, provider.ErrConflict) {
+			status(w, http.StatusConflict, map[string]string{"error": "provider profile already exists"})
+			return
+		}
 		if err != nil {
 			status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider"})
 			return
@@ -186,10 +184,6 @@ func (h Handler) providerResource(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) >= 2 && parts[1] == "tools" {
 		h.tools(w, r, actor, providerID, operator, parts[2:])
-		return
-	}
-	if len(parts) >= 2 && parts[1] == "channels" {
-		h.channels(w, r, actor, providerID, operator, parts[2:])
 		return
 	}
 	if len(parts) != 2 || parts[1] != "members" {
@@ -278,45 +272,6 @@ func (h Handler) toolCatalog(w http.ResponseWriter, r *http.Request) {
 	status(w, http.StatusOK, map[string]any{"tools": items})
 }
 
-func (h Handler) providerApplication(w http.ResponseWriter, r *http.Request) {
-	if !providerAudience(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
-		return
-	}
-	actor, ok := actorID(r)
-	if !ok {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		item, err := h.Store.GetApplication(r.Context(), actor)
-		if errors.Is(err, provider.ErrNotFound) {
-			status(w, http.StatusNotFound, map[string]string{"error": "provider application not found"})
-			return
-		}
-		if err != nil {
-			status(w, http.StatusServiceUnavailable, map[string]string{"error": "provider application unavailable"})
-			return
-		}
-		status(w, http.StatusOK, item)
-	case http.MethodPost:
-		var input provider.ApplicationInput
-		if !decodeJSON(w, r, &input) {
-			return
-		}
-		item, err := h.Store.SubmitApplication(r.Context(), actor, input)
-		if err != nil {
-			status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider application"})
-			return
-		}
-		status(w, http.StatusOK, item)
-	default:
-		w.Header().Set("Allow", "GET, POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
 func (h Handler) providerOfferingAccess(w http.ResponseWriter, r *http.Request) {
 	if !providerAudience(r) {
 		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
@@ -390,68 +345,6 @@ func (h Handler) providerOperatorOfferingRequest(w http.ResponseWriter, r *http.
 		return
 	}
 	status(w, http.StatusCreated, item)
-}
-
-func (h Handler) operatorApplications(w http.ResponseWriter, r *http.Request) {
-	if !operatorAudience(r) || !isOperator(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
-		return
-	}
-	actor, ok := actorID(r)
-	if !ok {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
-		return
-	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	items, err := h.Store.ListApplications(r.Context(), actor, true)
-	if err != nil {
-		status(w, http.StatusServiceUnavailable, map[string]string{"error": "provider applications unavailable"})
-		return
-	}
-	status(w, http.StatusOK, map[string]any{"applications": items})
-}
-
-func (h Handler) operatorApplication(w http.ResponseWriter, r *http.Request) {
-	if !operatorAudience(r) || !isOperator(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
-		return
-	}
-	actor, ok := actorID(r)
-	if !ok {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
-		return
-	}
-	applicationID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/operator/v1/provider-applications/"), "/")
-	if !idLike(applicationID) || r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var input struct {
-		Status string `json:"status"`
-		Reason string `json:"reason"`
-	}
-	if !decodeJSON(w, r, &input) {
-		return
-	}
-	item, err := h.Store.ReviewApplication(r.Context(), actor, strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID")), applicationID, input.Status, input.Reason)
-	if errors.Is(err, provider.ErrNotFound) {
-		status(w, http.StatusNotFound, map[string]string{"error": "provider application not found"})
-		return
-	}
-	if errors.Is(err, provider.ErrForbidden) {
-		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
-		return
-	}
-	if err != nil {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider application review"})
-		return
-	}
-	status(w, http.StatusOK, item)
 }
 
 func (h Handler) operatorOfferingAccessRequests(w http.ResponseWriter, r *http.Request) {
@@ -616,41 +509,6 @@ func (h Handler) tools(w http.ResponseWriter, r *http.Request, actor, providerID
 		return
 	}
 	status(w, http.StatusOK, item)
-}
-
-func (h Handler) channels(w http.ResponseWriter, r *http.Request, actor, providerID string, operator bool, parts []string) {
-	if len(parts) == 0 && r.Method == http.MethodGet {
-		items, err := h.Store.ListChannels(r.Context(), actor, providerID, operator)
-		if errors.Is(err, provider.ErrForbidden) {
-			status(w, http.StatusForbidden, map[string]string{"error": "provider access forbidden"})
-			return
-		}
-		if err != nil {
-			status(w, http.StatusServiceUnavailable, map[string]string{"error": "provider channels unavailable"})
-			return
-		}
-		status(w, http.StatusOK, map[string]any{"channels": items})
-		return
-	}
-	if len(parts) != 0 || r.Method != http.MethodPost {
-		w.Header().Set("Allow", "GET, POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var input provider.ChannelBindingInput
-	if !decodeJSON(w, r, &input) {
-		return
-	}
-	item, err := h.Store.SetChannel(r.Context(), actor, providerID, input, operator)
-	if errors.Is(err, provider.ErrForbidden) {
-		status(w, http.StatusForbidden, map[string]string{"error": "provider admin access required"})
-		return
-	}
-	if err != nil {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider channel"})
-		return
-	}
-	status(w, http.StatusCreated, item)
 }
 
 func actorID(r *http.Request) (string, bool) {
