@@ -37,6 +37,24 @@ CREATE TABLE IF NOT EXISTS provider_applications (
 CREATE INDEX IF NOT EXISTS provider_applications_status_idx
     ON provider_applications (status, requested_at, id);
 
+CREATE TABLE IF NOT EXISTS provider_offering_access_requests (
+    id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
+    provider_id text NOT NULL REFERENCES provider_providers(id) ON DELETE CASCADE,
+    operator_account_id text NOT NULL CHECK (operator_account_id ~ '^[a-z][a-z0-9.-]{1,62}$'),
+    catalog_slug text NOT NULL CHECK (catalog_slug ~ '^[a-z0-9-]{2,64}$'),
+    requested_by text NOT NULL CHECK (requested_by ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    review_reason text NOT NULL DEFAULT '' CHECK (char_length(review_reason) <= 2000),
+    requested_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    reviewed_at timestamptz,
+    reviewed_by text CHECK (reviewed_by IS NULL OR reviewed_by ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
+    UNIQUE (provider_id, catalog_slug)
+);
+
+CREATE INDEX IF NOT EXISTS provider_offering_access_operator_idx
+    ON provider_offering_access_requests (operator_account_id, status, requested_at, id);
+
 CREATE TABLE IF NOT EXISTS provider_tools (
     provider_id text NOT NULL REFERENCES provider_providers(id) ON DELETE CASCADE,
     tool_id text NOT NULL CHECK (tool_id ~ '^[A-Za-z0-9._:-]{2,128}$'),

@@ -24,7 +24,7 @@ clients cannot set the trusted header themselves.
 
 `provider-svc` owns `provider_providers`, `provider_memberships`,
 `provider_applications`, `provider_tools`, `provider_channel_bindings`, and
-`provider_audit_events`.
+`provider_offering_access_requests`, and `provider_audit_events`.
 The platform business-tool catalog is embedded in
 `services/provider-svc/internal/provider/tools.yaml`; it is common across
 operators. Provider-specific enabled/configured state remains in
@@ -38,6 +38,8 @@ operators. Provider-specific enabled/configured state remains in
 | GET/PATCH | `/api/provider/v1/providers/{providerID}` | Read or change provider metadata. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
 | GET | `/api/provider/v1/tools` | List the platform business tools visible to provider users. |
+| GET | `/api/provider/v1/offering-access/{providerID}` | List this provider's offering-access requests and approvals. |
+| GET | `/api/provider/v1/offering-access/{providerID}` | List this provider's offering-access decisions. |
 | GET | `/api/provider/v1/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
 | PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/channels` | List or bind provider-audience channels by protected secret reference. |
@@ -49,6 +51,8 @@ Operator-only provider routes are served through the control-plane proxy:
 | GET | `/api/v1/operator/providers` | List approved providers. |
 | GET | `/api/v1/operator/provider-applications` | List provider applications. |
 | POST | `/api/v1/operator/provider-applications/{id}` | Approve, reject, or request more information. Approval creates the provider and initial membership transactionally. |
+| GET | `/api/v1/operator/offering-access-requests?status=pending` | List offering-access requests for the signed-in operator account, optionally filtered by status. |
+| POST | `/api/v1/operator/offering-access-requests/{id}` | Approve or reject one provider request. |
 
 Provider roles are `provider-admin`, `provider-operator`, and
 `provider-viewer`. They are not customer/application roles. Provider-domain OTP
@@ -87,11 +91,13 @@ capabilities.
 | GET | `/api/offering/v1/offerings?geo_zone_id=...` | List published offerings available in a geo zone. |
 | POST | `/api/offering/v1/orders` | Submit a customer order with `Idempotency-Key`. |
 | GET | `/api/offering/v1/orders/{id}` | Read the customer's order. |
-| GET/POST | `/api/provider/v1/providers/{providerID}/offerings` | List or create provider offerings. A new offering must reference an enabled catalog slug. |
+| GET | `/api/provider/v1/providers/{providerID}/offerings` | List provider offerings. The provider UI shows only offerings whose catalog access is approved and still operator-enabled. |
+| POST | `/api/provider/v1/providers/{providerID}/offerings` | Create a provider offering for an approved, operator-enabled catalog service. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}/offerings/{offeringID}` | Read or update an offering. |
 | POST | `.../{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
 | GET/PUT/DELETE | `.../{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
-| GET | `/api/provider/v1/operator-offerings` | List the operator-enabled offerings available for this provider to choose from; provider-specific offerings remain under `/providers/{providerID}/offerings`. |
+| GET | `/api/provider/v1/operator-offerings` | List all operator-enabled catalog offerings for discovery; this is not provider approval. Provider-specific access decisions are under `/offering-access/{providerID}`. |
+| POST | `/api/provider/v1/operator-offerings/{catalogSlug}/request` | Request provider access to one operator-enabled catalog offering. The provider ID is supplied in the request body; provider admins only. |
 | GET | `/api/v1/operator/offerings` | List the complete platform offering catalog, including `water-can`, `common-fund`, and `monthly-fee`. |
 | PUT | `/api/v1/operator/offerings` | Atomically replace enabled/disabled state for the complete catalog with `{ "offerings": [{ "slug": "common-fund", "enabled": false }, { "slug": "monthly-fee", "enabled": false }, { "slug": "water-can", "enabled": true }] }`. |
 

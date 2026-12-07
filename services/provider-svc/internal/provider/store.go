@@ -20,6 +20,7 @@ var (
 	idPattern                = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	actorIDPattern           = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 	operatorAccountIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
+	catalogSlugPattern       = regexp.MustCompile(`^[a-z0-9-]{2,64}$`)
 )
 
 type Provider struct {
@@ -85,6 +86,21 @@ type ApplicationInput struct {
 	ContactNotes string `json:"contact_notes"`
 }
 
+type OfferingAccessRequest struct {
+	ID                string     `json:"id"`
+	ProviderID        string     `json:"provider_id"`
+	ProviderName      string     `json:"provider_name,omitempty"`
+	OperatorAccountID string     `json:"operator_account_id"`
+	CatalogSlug       string     `json:"catalog_slug"`
+	RequestedBy       string     `json:"requested_by"`
+	Status            string     `json:"status"`
+	ReviewReason      string     `json:"review_reason,omitempty"`
+	RequestedAt       time.Time  `json:"requested_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+	ReviewedAt        *time.Time `json:"reviewed_at,omitempty"`
+	ReviewedBy        string     `json:"reviewed_by,omitempty"`
+}
+
 type Tool struct {
 	ProviderID    string         `json:"provider_id"`
 	ToolID        string         `json:"tool_id"`
@@ -141,6 +157,10 @@ type Store interface {
 	SubmitApplication(ctx context.Context, applicantUserID string, input ApplicationInput) (Application, error)
 	ListApplications(ctx context.Context, actorID string, operator bool) ([]Application, error)
 	ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error)
+	ListOfferingAccess(ctx context.Context, actorID, providerID string, operator bool) ([]OfferingAccessRequest, error)
+	RequestOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string) (OfferingAccessRequest, error)
+	ListOfferingAccessRequests(ctx context.Context, actorID, operatorAccountID, status string) ([]OfferingAccessRequest, error)
+	ReviewOfferingAccess(ctx context.Context, actorID, operatorAccountID, requestID, status, reason string) (OfferingAccessRequest, error)
 }
 
 type PostgresStore struct {

@@ -32,6 +32,7 @@
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
 - The operator landing page is state-based: provider applications needing review, active providers, and enabled offerings are the first-order signals. Provider coverage remains a separate workflow from provider approval. Network-load failures stay inline and recoverable with a retry action.
 - The provider business-tools tab shows the platform-owned business-tool catalog merged with provider-owned enabled state. It is independent of the operator offering catalog; provider admins can enable or disable supported tools while provider operators and viewers see the resulting state.
+- The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; provider administrators request access there, and the operator approves or rejects each request.
 - Authenticated provider applicants can review the read-only platform tool catalog before approval; provider access and provider-admin state changes remain blocked until the operator approves the provider application.
 
 ## Aesthetic
@@ -127,6 +128,11 @@
   authority until the generic application-principal contract is implemented.
 
 ## Changelog
+
+- 2026-12-07: Split provider offering discovery from approved provider service
+  access. The main provider offerings tab now shows only approved services that
+  remain enabled by the operator; `/provider/operator-offerings` lists the
+  operator catalog and submits per-service approval requests.
 
 - 2026-12-07: Added a platform-owned business-tool catalog for providers.
   Provider users now see supported business tools separately from operator

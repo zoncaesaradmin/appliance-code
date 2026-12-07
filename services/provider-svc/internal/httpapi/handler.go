@@ -53,10 +53,14 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/me", h.me)
 	mux.HandleFunc("/api/provider/v1/tools", h.toolCatalog)
 	mux.HandleFunc("/api/provider/v1/onboarding/application", h.providerApplication)
+	mux.HandleFunc("/api/provider/v1/operator-offerings/", h.providerOperatorOfferingRequest)
+	mux.HandleFunc("/api/provider/v1/offering-access/", h.providerOfferingAccess)
 	mux.HandleFunc("/api/provider/v1/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/provider-applications", h.operatorApplications)
 	mux.HandleFunc("/api/operator/v1/provider-applications/", h.operatorApplication)
+	mux.HandleFunc("/api/operator/v1/offering-access-requests", h.operatorOfferingAccessRequests)
+	mux.HandleFunc("/api/operator/v1/offering-access-requests/", h.operatorOfferingAccessRequest)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
 	mux.HandleFunc("/internal/v1/provider-channel/events", h.providerChannelEvent)
 	return mux, nil
@@ -313,6 +317,81 @@ func (h Handler) providerApplication(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h Handler) providerOfferingAccess(w http.ResponseWriter, r *http.Request) {
+	if !providerAudience(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	providerID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/offering-access/"), "/")
+	if !idLike(providerID) {
+		status(w, http.StatusNotFound, map[string]string{"error": "provider not found"})
+		return
+	}
+	if r.Method == http.MethodGet {
+		items, err := h.Store.ListOfferingAccess(r.Context(), actor, providerID, false)
+		if errors.Is(err, provider.ErrForbidden) {
+			status(w, http.StatusForbidden, map[string]string{"error": "provider access forbidden"})
+			return
+		}
+		if err != nil {
+			status(w, http.StatusServiceUnavailable, map[string]string{"error": "offering access unavailable"})
+			return
+		}
+		status(w, http.StatusOK, map[string]any{"requests": items})
+		return
+	}
+	w.Header().Set("Allow", "GET")
+	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+}
+
+func (h Handler) providerOperatorOfferingRequest(w http.ResponseWriter, r *http.Request) {
+	if !providerAudience(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/operator-offerings/"), "/")
+	parts := strings.Split(path, "/")
+	if len(parts) != 2 || parts[1] != "request" || parts[0] == "" || r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		ProviderID string `json:"provider_id"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := h.Store.RequestOfferingAccess(r.Context(), actor, strings.TrimSpace(input.ProviderID), parts[0])
+	if errors.Is(err, provider.ErrForbidden) {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider admin access required"})
+		return
+	}
+	if errors.Is(err, provider.ErrNotFound) {
+		status(w, http.StatusNotFound, map[string]string{"error": "provider not found"})
+		return
+	}
+	if errors.Is(err, provider.ErrConflict) {
+		status(w, http.StatusConflict, map[string]string{"error": "offering access request already exists"})
+		return
+	}
+	if err != nil {
+		status(w, http.StatusBadRequest, map[string]string{"error": "invalid offering access request"})
+		return
+	}
+	status(w, http.StatusCreated, item)
+}
+
 func (h Handler) operatorApplications(w http.ResponseWriter, r *http.Request) {
 	if !operatorAudience(r) || !isOperator(r) {
 		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
@@ -370,6 +449,78 @@ func (h Handler) operatorApplication(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		status(w, http.StatusBadRequest, map[string]string{"error": "invalid provider application review"})
+		return
+	}
+	status(w, http.StatusOK, item)
+}
+
+func (h Handler) operatorOfferingAccessRequests(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	operatorAccountID := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
+	filter := strings.TrimSpace(r.URL.Query().Get("status"))
+	if filter != "" && filter != "pending" && filter != "approved" && filter != "rejected" {
+		status(w, http.StatusBadRequest, map[string]string{"error": "invalid offering access status filter"})
+		return
+	}
+	items, err := h.Store.ListOfferingAccessRequests(r.Context(), actor, operatorAccountID, filter)
+	if errors.Is(err, provider.ErrForbidden) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	if err != nil {
+		status(w, http.StatusServiceUnavailable, map[string]string{"error": "offering access requests unavailable"})
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"requests": items})
+}
+
+func (h Handler) operatorOfferingAccessRequest(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	requestID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/operator/v1/offering-access-requests/"), "/")
+	if !idLike(requestID) || r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		Status string `json:"status"`
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := h.Store.ReviewOfferingAccess(r.Context(), actor, strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID")), requestID, input.Status, input.Reason)
+	if errors.Is(err, provider.ErrNotFound) {
+		status(w, http.StatusNotFound, map[string]string{"error": "offering access request not found"})
+		return
+	}
+	if errors.Is(err, provider.ErrForbidden) {
+		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		return
+	}
+	if err != nil {
+		status(w, http.StatusBadRequest, map[string]string{"error": "invalid offering access review"})
 		return
 	}
 	status(w, http.StatusOK, item)

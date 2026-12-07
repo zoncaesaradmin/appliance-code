@@ -1,14 +1,16 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState } from "../components";
-import type { BusinessTool, CatalogOffering, OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
+import type { BusinessTool, CatalogOffering, OfferingAccessRequest, OfferingSummary, ProviderApplication, ProviderChannel, ProviderMembership, ProviderSummary, ProviderTool } from "../client";
 import { client } from "../lib/api";
+import { navigate } from "../lib/navigate";
 
 const fieldClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 
-type Tab = "providers" | "users" | "offerings" | "tools" | "channels";
+type Tab = "providers" | "users" | "offerings" | "operator-offerings" | "tools" | "channels";
 
 function tabForPath(pathname: string): Tab {
   if (pathname.includes("/users")) return "users";
+  if (pathname.includes("/operator-offerings")) return "operator-offerings";
   if (pathname.includes("/offerings")) return "offerings";
   if (pathname.includes("/tools")) return "tools";
   if (pathname.includes("/channels")) return "channels";
@@ -20,6 +22,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const [selectedID, setSelectedID] = useState("");
   const [members, setMembers] = useState<ProviderMembership[]>([]);
   const [offerings, setOfferings] = useState<OfferingSummary[]>([]);
+  const [accessRequests, setAccessRequests] = useState<OfferingAccessRequest[]>([]);
   const [catalog, setCatalog] = useState<CatalogOffering[]>([]);
   const [tools, setTools] = useState<ProviderTool[]>([]);
   const [platformTools, setPlatformTools] = useState<BusinessTool[]>([]);
@@ -72,14 +75,19 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
 
   async function loadSelected(providerID: string): Promise<void> {
     if (!providerID) return;
-    const [newMembers, newOfferings, newChannels] = await Promise.all([
+    const [membersResult, offeringsResult, accessResult, channelsResult] = await Promise.allSettled([
       client.listProviderMembers(providerID),
       client.listOfferings(providerID),
+      client.listProviderOfferingAccess(providerID),
       client.listProviderChannels(providerID)
     ]);
-    setMembers(newMembers);
-    setOfferings(newOfferings);
-    setChannels(newChannels);
+    setMembers(membersResult.status === "fulfilled" ? membersResult.value : []);
+    setOfferings(offeringsResult.status === "fulfilled" ? offeringsResult.value : []);
+    setAccessRequests(accessResult.status === "fulfilled" ? accessResult.value : []);
+    setChannels(channelsResult.status === "fulfilled" ? channelsResult.value : []);
+    if (accessResult.status === "rejected") {
+      setError("Provider offering access is temporarily unavailable.");
+    }
     try {
       setTools(await client.listProviderTools(providerID));
       setToolCatalogError("");
@@ -98,7 +106,15 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }, [selectedID]);
 
   const selected = providers.find((item) => item.id === selectedID);
+  const approvedCatalog = catalog.filter((item) => accessRequests.some((request) => request.catalog_slug === item.slug && request.status === "approved"));
+  const approvedSlugs = new Set(approvedCatalog.map((item) => item.slug));
+  const approvedOfferings = offerings.filter((item) => approvedSlugs.has(item.catalog_slug));
+  const approvedCatalogKey = approvedCatalog.map((item) => item.slug).join(",");
   const visibleTools: ProviderTool[] = selected ? tools : platformTools.map((tool) => ({ ...tool, provider_id: "", enabled: false, configuration: {} }));
+
+  useEffect(() => {
+    setCatalogSlug((current) => approvedCatalog.some((item) => item.slug === current) ? current : (approvedCatalog[0]?.slug || ""));
+  }, [approvedCatalogKey]);
 
   async function run(action: () => Promise<void>): Promise<void> {
     setWorking(true);
@@ -130,11 +146,24 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     await run(async () => {
       await client.createOffering(selectedID, { catalog_slug: catalogSlug, name: offeringName.trim(), description: offeringDescription.trim(), price_minor: Number(priceMinor), currency: currency.trim().toUpperCase(), capabilities: [], availability: {} });
       setOfferingName("");
-      setCatalogSlug(catalog[0]?.slug || "");
+      setCatalogSlug(approvedCatalog[0]?.slug || "");
       setOfferingDescription("");
       setPriceMinor("0");
       setMessage("Offering created as a draft.");
       await loadSelected(selectedID);
+    });
+  }
+
+  async function requestOfferingAccess(slug: string): Promise<void> {
+    if (!selectedID) return;
+    await run(async () => {
+      const request = await client.requestProviderOfferingAccess(selectedID, slug);
+      setAccessRequests((current) => {
+        const existing = current.findIndex((item) => item.catalog_slug === request.catalog_slug);
+        if (existing < 0) return [...current, request];
+        return current.map((item, index) => index === existing ? request : item);
+      });
+      setMessage(`${catalog.find((item) => item.slug === slug)?.name || slug} access request sent to the operator.`);
     });
   }
 
@@ -217,9 +246,9 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
       </Card>}
 
       {selected && tab === "offerings" && <div className="space-y-5">
-        <Card title="Create offering" subtitle="Choose a service enabled by the operator. New offerings start as drafts and can be published independently of coverage.">
-          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <form onSubmit={(event) => void createOffering(event)} className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm font-semibold text-slate-700">Platform service<select className={fieldClass} value={catalogSlug} onChange={(event) => { setCatalogSlug(event.target.value); const item = catalog.find((entry) => entry.slug === event.target.value); if (item && !offeringName.trim()) setOfferingName(item.name); }} required><option value="" disabled>Select a service</option>{catalog.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+        <Card title="Create offering" subtitle="Only operator-approved services are available here. New offerings start as drafts and can be published independently of coverage.">
+          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : approvedCatalog.length === 0 ? <div><EmptyState message="No operator-approved offerings are available for this provider yet." /><button className="button button--secondary" type="button" onClick={() => navigate("/provider/operator-offerings")}>Browse all operator offerings</button></div> : <form onSubmit={(event) => void createOffering(event)} className="grid gap-3 md:grid-cols-2">
+            <label className="block text-sm font-semibold text-slate-700">Approved platform service<select className={fieldClass} value={catalogSlug} onChange={(event) => { setCatalogSlug(event.target.value); const item = approvedCatalog.find((entry) => entry.slug === event.target.value); if (item && !offeringName.trim()) setOfferingName(item.name); }} required><option value="" disabled>Select a service</option>{approvedCatalog.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
             <label className="block text-sm font-semibold text-slate-700">Name<input className={fieldClass} value={offeringName} onChange={(event) => setOfferingName(event.target.value)} required maxLength={160} /></label>
             <label className="block text-sm font-semibold text-slate-700">Currency<input className={fieldClass} value={currency} onChange={(event) => setCurrency(event.target.value)} required maxLength={3} /></label>
             <label className="block text-sm font-semibold text-slate-700">Price in minor units<input className={fieldClass} type="number" min="0" value={priceMinor} onChange={(event) => setPriceMinor(event.target.value)} required /></label>
@@ -227,11 +256,26 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
             <button className="button button--primary md:col-span-2" type="submit" disabled={working}>Create draft offering</button>
           </form>}
         </Card>
-        {offerings.length === 0 ? <EmptyState message="No offerings yet." /> : offerings.map((item) => <Card key={item.id} title={item.name} subtitle={`${item.currency} ${item.price_minor} · version ${item.version} · ${item.status}`}>
+        {approvedCatalog.length > 0 ? <Card title="Approved services" subtitle="These services are approved for this provider by the operator. Configure a provider offering below when you are ready to serve one.">
+          <div className="space-y-3">{approvedCatalog.map((item) => <div key={item.slug} className="rounded-xl border border-slate-200 px-4 py-3"><div className="flex items-start justify-between gap-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="mt-1 text-sm text-slate-600">{item.description || "No description"}</p></div><span className="shrink-0 text-xs font-semibold text-emerald-700">Approved</span></div><p className="mt-2 font-mono text-xs text-slate-500">{item.slug}</p></div>)}</div>
+        </Card> : null}
+        {approvedOfferings.length === 0 ? <EmptyState message="No provider offerings have been configured for approved services." /> : approvedOfferings.map((item) => <Card key={item.id} title={item.name} subtitle={`${item.currency} ${item.price_minor} · version ${item.version} · ${item.status}`}>
           <p className="text-sm text-slate-600">{item.description || "No description"}</p>
           <div className="mt-4 flex flex-wrap gap-2"><button className="button button--secondary" type="button" onClick={() => void changeStatus(item, item.status === "published" ? "archive" : "publish")} disabled={working}>{item.status === "published" ? "Archive" : "Publish"}</button><button className="button button--secondary" type="button" onClick={() => void changeStatus(item, "draft")} disabled={working}>Return to draft</button></div>
           <form onSubmit={(event) => void addCoverage(event, item.id)} className="mt-4 flex gap-2"><input className={fieldClass} value={zoneID} onChange={(event) => setZoneID(event.target.value)} placeholder="Geo zone / Zonity ID" required /><button className="button button--secondary" type="submit" disabled={working}>Add coverage</button></form>
         </Card>)}
+      </div>}
+
+      {selected && tab === "operator-offerings" && <div className="space-y-5">
+        <Card title="Operator offerings" subtitle="Browse every service enabled by the operator. Request approval before creating a provider offering for it.">
+          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <div className="space-y-3">{catalog.map((item) => {
+            const request = accessRequests.find((entry) => entry.catalog_slug === item.slug);
+            const approved = request?.status === "approved";
+            const pending = request?.status === "pending";
+            return <div key={item.slug} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="mt-1 text-sm text-slate-600">{item.description || "No description"}</p><p className="mt-2 font-mono text-xs text-slate-500">{item.slug}</p>{request?.status === "rejected" && request.review_reason ? <p className="mt-2 text-xs text-red-700">Operator note: {request.review_reason}</p> : null}</div><div className="shrink-0 text-right">{approved ? <span className="text-xs font-semibold text-emerald-700">Approved for this provider</span> : pending ? <span className="text-xs font-semibold text-amber-700">Approval pending</span> : providerRole === "provider-admin" ? <button className="button button--primary" type="button" onClick={() => void requestOfferingAccess(item.slug)} disabled={working}>{request?.status === "rejected" ? "Request again" : "Request approval"}</button> : <span className="text-xs font-semibold text-slate-500">Provider admin only</span>}</div></div>;
+          })}</div>}
+          <button className="button button--secondary mt-5" type="button" onClick={() => navigate("/provider/offerings")}>Back to approved offerings</button>
+        </Card>
       </div>}
 
       {tab === "tools" && <Card title={selected ? `${selected.name} business tools` : "Platform business tools"} subtitle={selected ? "These tools are supported by the platform and are independent of the operator's enabled offerings. Enable only the tools this provider uses." : "These platform tools are available for provider use after approval. Review the catalog now; a provider admin can enable tools after access is granted."}>{toolCatalogError ? <p className="text-sm text-red-700">{toolCatalogError}</p> : visibleTools.length === 0 ? <EmptyState message="No platform business tools are available." /> : <div className="space-y-3">{visibleTools.map((tool) => <div key={tool.tool_id} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{tool.name}</strong><p className="mt-1 text-sm text-slate-600">{tool.description}</p><p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{selected ? `${tool.category} · ${tool.enabled ? "enabled for this provider" : "available to enable"}` : `${tool.category} · available after provider approval`}</p></div>{selected && providerRole === "provider-admin" ? <button className={tool.enabled ? "button button--secondary" : "button button--primary"} type="button" onClick={() => void toggleTool(tool)} disabled={working} aria-label={`${tool.enabled ? "Disable" : "Enable"} ${tool.name}`}>{tool.enabled ? "Disable" : "Enable"}</button> : <span className="text-xs font-semibold text-slate-500">{selected ? "Provider admin only" : "Available after approval"}</span>}</div>)}</div>}</Card>}

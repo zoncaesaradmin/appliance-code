@@ -1593,6 +1593,57 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: Application not found. }
+  /api/v1/operator/offering-access-requests:
+    get:
+      summary: List provider offering-access requests
+      operationId: listOperatorOfferingAccessRequests
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, approved, rejected] }
+      responses:
+        "200":
+          description: Offering-access requests for the operator account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests]
+                properties:
+                  requests:
+                    type: array
+                    items: { $ref: "#/components/schemas/OfferingAccessRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/operator/offering-access-requests/{id}:
+    post:
+      summary: Review a provider offering-access request
+      operationId: reviewOperatorOfferingAccessRequest
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{32}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected] }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        "200":
+          description: Reviewed offering-access request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingAccessRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Offering-access request not found. }
   /api/v1/operator/offerings:
     get:
       summary: List platform offering catalog entries
@@ -1762,6 +1813,22 @@ components:
         description: { type: string }
         enabled: { type: boolean }
         updated_at: { type: string, format: date-time }
+    OfferingAccessRequest:
+      type: object
+      required: [id, provider_id, operator_account_id, catalog_slug, requested_by, status, requested_at, updated_at]
+      properties:
+        id: { type: string, pattern: "^[0-9a-f]{32}$" }
+        provider_id: { type: string, pattern: "^[0-9a-f]{32}$" }
+        provider_name: { type: string }
+        operator_account_id: { type: string, pattern: "^[a-z][a-z0-9.-]{1,62}$" }
+        catalog_slug: { type: string, pattern: "^[a-z0-9-]{2,64}$" }
+        requested_by: { type: string, pattern: "^[0-9a-f]{32}$" }
+        status: { type: string, enum: [pending, approved, rejected] }
+        review_reason: { type: string }
+        requested_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        reviewed_at: { type: string, format: date-time }
+        reviewed_by: { type: string, pattern: "^[0-9a-f]{32}$" }
     VideoLibraryEntry:
       type: object
       required: [name, path, type, sizeBytes, modifiedAt]

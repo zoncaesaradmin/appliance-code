@@ -153,6 +153,20 @@ export type ProviderApplication = {
   reviewed_by?: string;
 };
 export type CatalogOffering = { slug: string; name: string; description: string; enabled: boolean; updated_at: string };
+export type OfferingAccessRequest = {
+  id: string;
+  provider_id: string;
+  provider_name?: string;
+  operator_account_id: string;
+  catalog_slug: string;
+  requested_by: string;
+  status: "pending" | "approved" | "rejected";
+  review_reason?: string;
+  requested_at: string;
+  updated_at: string;
+  reviewed_at?: string;
+  reviewed_by?: string;
+};
 export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[]; application?: ProviderApplication };
 export type BusinessTool = { tool_id: string; name: string; description: string; category: string };
 export type ProviderTool = BusinessTool & { provider_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at?: string };
@@ -199,6 +213,10 @@ export interface ControlPlaneClient {
   getProviderContext(): Promise<ProviderContext>;
   listBusinessTools(): Promise<BusinessTool[]>;
   listOperatorOfferings(): Promise<CatalogOffering[]>;
+  listProviderOfferingAccess(providerID: string): Promise<OfferingAccessRequest[]>;
+  requestProviderOfferingAccess(providerID: string, catalogSlug: string): Promise<OfferingAccessRequest>;
+  listOperatorOfferingAccessRequests(status?: OfferingAccessRequest["status"]): Promise<OfferingAccessRequest[]>;
+  reviewOperatorOfferingAccessRequest(requestID: string, request: { status: "approved" | "rejected"; reason?: string }): Promise<OfferingAccessRequest>;
   updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary>;
   listProviderTools(providerID: string): Promise<ProviderTool[]>;
   setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool>;
@@ -409,6 +427,25 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
   async listOperatorOfferings(): Promise<CatalogOffering[]> {
     const response = await this.request<{ offerings: CatalogOffering[] }>("/api/provider/v1/operator-offerings", { auth: false, credentials: "include" });
     return response.offerings || [];
+  }
+
+  async listProviderOfferingAccess(providerID: string): Promise<OfferingAccessRequest[]> {
+    const response = await this.request<{ requests: OfferingAccessRequest[] }>(`/api/provider/v1/offering-access/${encodeURIComponent(providerID)}`, { auth: false, credentials: "include" });
+    return response.requests || [];
+  }
+
+  async requestProviderOfferingAccess(providerID: string, catalogSlug: string): Promise<OfferingAccessRequest> {
+    return this.request<OfferingAccessRequest>(`/api/provider/v1/operator-offerings/${encodeURIComponent(catalogSlug)}/request`, { method: "POST", body: { provider_id: providerID }, auth: false, credentials: "include" });
+  }
+
+  async listOperatorOfferingAccessRequests(status?: OfferingAccessRequest["status"]): Promise<OfferingAccessRequest[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : "";
+    const response = await this.request<{ requests: OfferingAccessRequest[] }>(`/api/v1/operator/offering-access-requests${query}`);
+    return response.requests || [];
+  }
+
+  async reviewOperatorOfferingAccessRequest(requestID: string, request: { status: "approved" | "rejected"; reason?: string }): Promise<OfferingAccessRequest> {
+    return this.request<OfferingAccessRequest>(`/api/v1/operator/offering-access-requests/${encodeURIComponent(requestID)}`, { method: "POST", body: request });
   }
 
   async updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary> {

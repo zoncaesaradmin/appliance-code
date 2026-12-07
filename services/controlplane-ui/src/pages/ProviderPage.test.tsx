@@ -6,6 +6,8 @@ import { ProviderPage } from "./ProviderPage";
 const api = vi.hoisted(() => ({
   getProviderContext: vi.fn(),
   listOperatorOfferings: vi.fn(),
+  listProviderOfferingAccess: vi.fn(),
+  requestProviderOfferingAccess: vi.fn(),
   listBusinessTools: vi.fn(),
   listProviderMembers: vi.fn(),
   listOfferings: vi.fn(),
@@ -35,6 +37,8 @@ beforeEach(() => {
     providers: [{ id: "provider-1", name: "Local Services", description: "", active: true, created_at: "", updated_at: "" }]
   });
   api.listOperatorOfferings.mockResolvedValue([]);
+  api.listProviderOfferingAccess.mockResolvedValue([]);
+  api.requestProviderOfferingAccess.mockResolvedValue({});
   api.listBusinessTools.mockResolvedValue([]);
   api.listProviderMembers.mockResolvedValue([]);
   api.listOfferings.mockResolvedValue([]);
@@ -100,4 +104,44 @@ it("shows the platform business-tool catalog before provider approval", async ()
   expect(element.textContent).toContain("Customer communications");
   expect(element.textContent).toContain("Available after approval");
   expect(element.querySelector("button")?.textContent).not.toBe("Enable");
+});
+
+it("shows only approved operator offerings in the provider offerings tab", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    { slug: "water-can", name: "Water can service", description: "Water delivery", enabled: true, updated_at: "" },
+    { slug: "monthly-fee", name: "Monthly fee", description: "Monthly fee collection", enabled: true, updated_at: "" }
+  ]);
+  api.listProviderOfferingAccess.mockResolvedValue([
+    { id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "provider-user", status: "approved", requested_at: "", updated_at: "" }
+  ]);
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider/offerings" />);
+  });
+
+  expect(element.textContent).toContain("Water can service");
+  expect(element.textContent).not.toContain("Monthly fee");
+  expect(element.textContent).toContain("Approved services");
+});
+
+it("lets a provider request an unapproved operator offering from the deeper catalog", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    { slug: "water-can", name: "Water can service", description: "Water delivery", enabled: true, updated_at: "" }
+  ]);
+  api.requestProviderOfferingAccess.mockResolvedValue({
+    id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "provider-user", status: "pending", requested_at: "", updated_at: ""
+  });
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider/operator-offerings" />);
+  });
+
+  const requestButton = Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Request approval");
+  expect(requestButton).toBeDefined();
+  await act(async () => {
+    requestButton?.click();
+  });
+
+  expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith("provider-1", "water-can");
+  expect(element.textContent).toContain("access request sent to the operator");
 });
