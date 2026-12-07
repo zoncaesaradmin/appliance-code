@@ -1452,6 +1452,15 @@ button {
   color: var(--muted);
 }
 
+.workspace-page-frame__eyebrow {
+  color: var(--navy);
+}
+
+.workspace-page-frame__tab--active {
+  border-bottom-color: var(--navy);
+  color: var(--text);
+}
+
 .tab-strip {
   display: flex;
   gap: 10px;
@@ -3638,12 +3647,160 @@ body:has(.video-player) {
 .provider-shell {
   --provider-bg: #fffaf5;
   --provider-brand: #7f1d3d;
-  --provider-ink: #102838;
+  --provider-ink: #3b2c2c;
   --provider-muted: #496d50;
   --provider-border: rgba(127, 29, 61, 0.16);
   min-height: 100vh;
   background: var(--provider-bg);
   color: var(--provider-ink);
+}
+
+/* Shared Zonited workspace treatment. Provider and operator pages use the
+   same Burgundy/Sage/Cream system while remaining scoped away from the
+   appliance administrator and customer surfaces. */
+.provider-shell,
+.operator-shell {
+  --workspace-bg: var(--brand-background);
+  --workspace-surface: rgba(255, 255, 255, 0.82);
+  --workspace-surface-muted: rgba(234, 217, 198, 0.48);
+  --workspace-ink: var(--text-primary);
+  --workspace-muted: #765f58;
+  --workspace-border: rgba(127, 29, 61, 0.16);
+  --workspace-primary: var(--brand-primary);
+  --workspace-primary-hover: #63172f;
+  --workspace-secondary: var(--surface-sage);
+  --workspace-secondary-ink: var(--action-deep-sage);
+  --workspace-focus: rgba(131, 173, 139, 0.42);
+}
+
+.provider-shell .workspace-card,
+.operator-shell .workspace-card,
+.provider-shell .workspace-page-frame,
+.operator-shell .workspace-page-frame {
+  background: var(--workspace-surface);
+  border-color: var(--workspace-border);
+  box-shadow: 0 18px 40px rgba(59, 44, 44, 0.08);
+}
+
+.provider-shell .workspace-card__title,
+.operator-shell .workspace-card__title,
+.provider-shell .workspace-page-frame__title,
+.operator-shell .workspace-page-frame__title {
+  color: var(--workspace-ink);
+}
+
+.provider-shell .workspace-card__subtitle,
+.operator-shell .workspace-card__subtitle,
+.provider-shell .workspace-page-frame__description,
+.operator-shell .workspace-page-frame__description {
+  color: var(--workspace-muted);
+}
+
+.provider-shell .workspace-empty-state,
+.operator-shell .workspace-empty-state {
+  color: var(--workspace-muted);
+  background: var(--workspace-surface-muted);
+  border-color: var(--workspace-border);
+}
+
+.provider-shell .workspace-page-frame__eyebrow,
+.operator-shell .workspace-page-frame__eyebrow {
+  color: var(--workspace-primary);
+}
+
+.provider-shell .workspace-page-frame__tabs,
+.operator-shell .workspace-page-frame__tabs {
+  border-color: var(--workspace-border);
+}
+
+.provider-shell .workspace-page-frame__tab,
+.operator-shell .workspace-page-frame__tab {
+  border-bottom-color: transparent;
+  color: var(--workspace-muted);
+}
+
+.provider-shell .workspace-page-frame__tab:hover,
+.provider-shell .workspace-page-frame__tab:focus-visible,
+.provider-shell .workspace-page-frame__tab--active,
+.operator-shell .workspace-page-frame__tab:hover,
+.operator-shell .workspace-page-frame__tab:focus-visible,
+.operator-shell .workspace-page-frame__tab--active {
+  border-bottom-color: var(--workspace-primary);
+  color: var(--workspace-primary);
+}
+
+.provider-shell .button--primary,
+.operator-shell .button--primary {
+  background: var(--workspace-primary);
+  color: var(--brand-background);
+  box-shadow: 0 10px 22px rgba(127, 29, 61, 0.16);
+}
+
+.provider-shell .button--primary:hover:not(:disabled),
+.provider-shell .button--primary:focus-visible,
+.operator-shell .button--primary:hover:not(:disabled),
+.operator-shell .button--primary:focus-visible {
+  background: var(--workspace-primary-hover);
+}
+
+.provider-shell .button--secondary,
+.operator-shell .button--secondary {
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-secondary);
+  color: var(--workspace-secondary-ink);
+}
+
+.provider-shell .button--secondary:hover:not(:disabled),
+.provider-shell .button--secondary:focus-visible,
+.operator-shell .button--secondary:hover:not(:disabled),
+.operator-shell .button--secondary:focus-visible {
+  background: var(--surface-warm);
+  color: var(--workspace-primary);
+}
+
+.provider-shell .border-slate-200,
+.operator-shell .border-slate-200,
+.provider-shell .border-slate-300,
+.operator-shell .border-slate-300 {
+  border-color: var(--workspace-border);
+}
+
+.provider-shell .text-slate-950,
+.operator-shell .text-slate-950,
+.provider-shell .text-slate-900,
+.operator-shell .text-slate-900 {
+  color: var(--workspace-ink);
+}
+
+.provider-shell .text-slate-700,
+.operator-shell .text-slate-700,
+.provider-shell .text-slate-600,
+.operator-shell .text-slate-600,
+.provider-shell .text-slate-500,
+.operator-shell .text-slate-500 {
+  color: var(--workspace-muted);
+}
+
+.provider-shell input:not([type="checkbox"]):not([type="radio"]),
+.provider-shell select,
+.provider-shell textarea,
+.operator-shell input:not([type="checkbox"]):not([type="radio"]),
+.operator-shell select,
+.operator-shell textarea {
+  border-color: var(--workspace-border);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--workspace-ink);
+}
+
+.provider-shell input:focus,
+.provider-shell select:focus,
+.provider-shell textarea:focus,
+.operator-shell input:focus,
+.operator-shell select:focus,
+.operator-shell textarea:focus {
+  border-color: var(--brand-secondary);
+  outline: 3px solid var(--workspace-focus);
+  outline-offset: 1px;
 }
 
 .provider-shell__header {

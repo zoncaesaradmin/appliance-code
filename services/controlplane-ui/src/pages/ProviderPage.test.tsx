@@ -62,7 +62,23 @@ it("uses the scoped provider context without rendering an organization selector"
   expect(element.textContent).not.toContain("Select a provider");
 });
 
-it("renders the platform business tools for the selected provider", async () => {
+it("shows only enabled business tools on the provider tools tab", async () => {
+  api.listProviderTools.mockResolvedValue([
+    { provider_id: "provider-1", tool_id: "service-planning", name: "Service planning", description: "Plan service work.", category: "operations", enabled: true, configuration: {} },
+    { provider_id: "provider-1", tool_id: "business-records", name: "Business records", description: "Keep business records.", category: "operations", enabled: false, configuration: {} }
+  ]);
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider/tools" />);
+  });
+
+  expect(element.textContent).toContain("Service planning");
+  expect(element.textContent).not.toContain("Business records");
+  expect(element.querySelector("button")?.textContent).toBe("Disable");
+  expect(element.textContent).toContain("View all platform tools");
+});
+
+it("renders the complete platform business-tool catalog on the deeper page", async () => {
   api.listProviderTools.mockResolvedValue([{
     provider_id: "provider-1",
     tool_id: "service-planning",
@@ -74,12 +90,13 @@ it("renders the platform business tools for the selected provider", async () => 
   }]);
 
   await act(async () => {
-    root.render(<ProviderPage pathname="/provider/tools" />);
+    root.render(<ProviderPage pathname="/provider/tools/catalog" />);
   });
 
   expect(element.textContent).toContain("Service planning");
   expect(element.textContent).toContain("available to enable");
   expect(element.querySelector("button")?.textContent).toBe("Enable");
+  expect(element.textContent).toContain("Back to enabled tools");
 });
 
 it("shows the platform business-tool catalog before provider profile completion", async () => {
@@ -97,11 +114,11 @@ it("shows the platform business-tool catalog before provider profile completion"
   }]);
 
   await act(async () => {
-    root.render(<ProviderPage pathname="/provider/tools" />);
+    root.render(<ProviderPage pathname="/provider/tools/catalog" />);
   });
 
   expect(element.textContent).toContain("Customer communications");
-  expect(element.textContent).toContain("available after profile completion");
+  expect(element.textContent).toContain("available to enable");
   expect(element.querySelector("button")?.textContent).not.toBe("Enable");
 });
 

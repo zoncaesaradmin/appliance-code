@@ -31,7 +31,7 @@
 - The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
 - The operator landing page is state-based: offering-access requests needing review, active providers, and enabled offerings are the first-order signals. Provider profile completion is self-service; offering access and coverage remain separate workflows. Network-load failures stay inline and recoverable with a retry action.
-- The provider business-tools tab shows the platform-owned business-tool catalog merged with provider-owned enabled state. It is independent of the operator offering catalog; provider admins can enable or disable supported tools while provider operators and viewers see the resulting state.
+- The provider business-tools tab shows only the tools enabled for that provider. A deeper platform-tool catalog shows every supported tool and lets provider admins enable or disable provider-owned state. It is independent of the operator offering catalog; provider operators and viewers see the enabled result.
 - The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; provider administrators request access there, and the operator approves or rejects each request.
 - Authenticated provider users can review the read-only platform tool catalog before profile completion; completing the profile directly creates the provider-admin membership, while offering access and provider-owned state remain separate decisions.
 
@@ -47,6 +47,7 @@
 - Base: 16px with compact 1.25 headings and 1.6 body line-height
 - Palette: Burgundy `#7F1D3D`, Fresh Sage `#83AD8B`, Warm Cream `#FFF9F1`, Espresso `#3B2C2C`, White `#FFFFFF`, Warm Sand `#EAD9C6`, Pale Sage `#E7F0E5`, Deep Sage `#496D50`, Soft Amber `#E6AC49`, with semantic error `#B42318`
 - Distribution: 65–75% Cream / White surfaces, 15–20% Burgundy identity, 5–10% Sage, with small functional accents
+- Provider and operator workspaces use these same brand tokens for surfaces, controls, borders, and focus states; generic blue utility colors are not part of their visual language.
 - Brand rule: **Zonited** is the platform; **zonity** is an individual geo-mapped community. Use `microzone` in UI copy when describing the community concept.
 
 ## Layout and components
@@ -128,6 +129,11 @@
   authority until the generic application-principal contract is implemented.
 
 ## Changelog
+
+- 2026-12-07: Aligned provider and operator workspace components with the shared
+  Burgundy, Sage, Warm Cream, and Espresso palette. Scoped workspace tokens now
+  replace generic blue controls and slate/white surfaces without changing the
+  appliance administrator or customer surfaces.
 
 - 2026-12-07: Split provider offering discovery from approved provider service
 - 2026-12-07: Removed provider-profile approval; OTP users complete their profile directly and request operator approval only for offering access

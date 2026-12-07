@@ -17,28 +17,28 @@ export function PageFrame(props: {
   return (
     <section
       className={cn(
-        "min-h-[calc(100vh-112px)] rounded-[1.75rem] border border-slate-200/90 bg-white/95 p-6 shadow-xl shadow-slate-900/[0.07]",
+        "workspace-page-frame min-h-[calc(100vh-112px)] rounded-[1.75rem] border border-slate-200/90 bg-white/95 p-6 shadow-xl shadow-slate-900/[0.07]",
         props.className
       )}
     >
       <div>
         {eyebrow ? (
-          <span className="mb-2 inline-block text-xs font-bold uppercase tracking-[0.14em] text-blue-950">
+          <span className="workspace-page-frame__eyebrow mb-2 inline-block text-xs font-bold uppercase tracking-[0.14em]">
             {eyebrow}
           </span>
         ) : null}
-        <h1 className="m-0 text-3xl font-bold tracking-tight text-slate-950 md:text-4xl">
+        <h1 className="workspace-page-frame__title m-0 text-3xl font-bold tracking-tight text-slate-950 md:text-4xl">
           {props.title}
         </h1>
         {props.description ? (
-          <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-500 md:text-base">
+          <p className="workspace-page-frame__description mt-2 max-w-4xl text-sm leading-6 text-slate-500 md:text-base">
             {props.description}
           </p>
         ) : null}
       </div>
       {props.tabs.length > 0 ? (
         <nav
-          className="mb-6 mt-5 flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-200"
+          className="workspace-page-frame__tabs mb-6 mt-5 flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-200"
           aria-label="Page sections"
         >
           {props.tabs.map((tab) => {
@@ -48,9 +48,9 @@ export function PageFrame(props: {
                 key={tab.path}
                 type="button"
                 className={cn(
-                  "-mb-px border-b-2 px-0.5 pb-3 text-sm font-semibold tracking-tight transition",
+                  "workspace-page-frame__tab -mb-px border-b-2 px-0.5 pb-3 text-sm font-semibold tracking-tight transition",
                   active
-                    ? "border-blue-950 text-slate-950"
+                    ? "workspace-page-frame__tab--active text-slate-950"
                     : "border-transparent text-slate-500 hover:text-slate-950"
                 )}
                 aria-current={active ? "page" : undefined}
