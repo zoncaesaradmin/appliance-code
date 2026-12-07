@@ -36,7 +36,7 @@ func TestSendOTPTemplateUsesAuthenticationTemplatePayload(t *testing.T) {
 			t.Fatalf("unexpected copy-code button: %#v", button)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"messages":[{"id":"wamid.test"}]}`))
+		_, _ = w.Write([]byte(`{"messaging_product":"whatsapp","messages":[{"id":"wamid.test","message_status":"accepted"}]}`))
 	}))
 	defer server.Close()
 
@@ -46,7 +46,7 @@ func TestSendOTPTemplateUsesAuthenticationTemplatePayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response == nil || len(response.Messages) != 1 || response.Messages[0].ID != "wamid.test" {
+	if response == nil || len(response.Messages) != 1 || response.Messages[0].ID != "wamid.test" || response.Messages[0].MessageStatus != "accepted" {
 		t.Fatalf("unexpected response: %#v", response)
 	}
 }

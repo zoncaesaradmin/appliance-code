@@ -173,13 +173,43 @@ func (h *Handler) handleEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.logger.Infow("webhook received", "event", "webhook_received", "kind", classify(payload))
+	deliveryStatuses := h.logDeliveryStatuses(payload)
 	summary := h.replyToTextMessages(r.Context(), payload)
-	h.logger.Infow("webhook processed", "event", "webhook_processed", "kind", classify(payload), "text_messages", summary.textMessages, "location_messages", summary.locationMessages, "other_messages", summary.otherMessages, "duplicate_messages", summary.duplicateMessages, "reply_attempts", summary.replyAttempts, "replies_sent", summary.repliesSent, "replies_failed", summary.repliesFailed, "replies_skipped", summary.repliesSkipped)
+	h.logger.Infow("webhook processed", "event", "webhook_processed", "kind", classify(payload), "delivery_statuses", deliveryStatuses, "text_messages", summary.textMessages, "location_messages", summary.locationMessages, "other_messages", summary.otherMessages, "duplicate_messages", summary.duplicateMessages, "reply_attempts", summary.replyAttempts, "replies_sent", summary.repliesSent, "replies_failed", summary.repliesFailed, "replies_skipped", summary.repliesSkipped)
 	if summary.repliesFailed > 0 {
 		http.Error(w, "temporary webhook processing failure", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (h *Handler) logDeliveryStatuses(payload meta.WebhookPayload) int {
+	count := 0
+	for _, entry := range payload.Entry {
+		for _, change := range entry.Changes {
+			for _, status := range change.Value.Statuses {
+				count++
+				fields := []interface{}{
+					"event", "whatsapp_delivery_status",
+					"provider", "meta",
+					"message_id", status.ID,
+					"status", status.Status,
+				}
+				if status.Timestamp != "" {
+					fields = append(fields, "provider_timestamp", status.Timestamp)
+				}
+				if status.Status == "failed" || len(status.Errors) > 0 {
+					for _, deliveryError := range status.Errors {
+						fields = append(fields, "provider_code", deliveryError.Code, "provider_title", deliveryError.Title, "provider_message", deliveryError.Message)
+					}
+					h.logger.Errorw("WhatsApp delivery status reported failure", fields...)
+					continue
+				}
+				h.logger.Infow("WhatsApp delivery status received", fields...)
+			}
+		}
+	}
+	return count
 }
 
 func (h *Handler) verifyTokenMatches(got string) bool {

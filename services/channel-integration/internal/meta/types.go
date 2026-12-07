@@ -32,8 +32,16 @@ type Message struct {
 // Status is a provider acknowledgement/update. Statuses are separate from
 // inbound messages so they cannot trigger a customer reply.
 type Status struct {
-	ID     string `json:"id,omitempty"`
-	Status string `json:"status,omitempty"`
+	ID          string        `json:"id,omitempty"`
+	Status      string        `json:"status,omitempty"`
+	Timestamp   string        `json:"timestamp,omitempty"`
+	RecipientID string        `json:"recipient_id,omitempty"`
+	Errors      []StatusError `json:"errors,omitempty"`
+}
+type StatusError struct {
+	Code    int    `json:"code,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 type Text struct {
 	Body string `json:"body"`
@@ -136,7 +144,15 @@ type TemplateParameter struct {
 	Payload string `json:"payload,omitempty"`
 }
 type SendMessageResponse struct {
-	Messages []struct {
-		ID string `json:"id"`
-	} `json:"messages"`
+	MessagingProduct string           `json:"messaging_product,omitempty"`
+	Contacts         []MessageContact `json:"contacts,omitempty"`
+	Messages         []SentMessage    `json:"messages"`
+}
+type MessageContact struct {
+	Input string `json:"input,omitempty"`
+	WaID  string `json:"wa_id,omitempty"`
+}
+type SentMessage struct {
+	ID            string `json:"id"`
+	MessageStatus string `json:"message_status,omitempty"`
 }

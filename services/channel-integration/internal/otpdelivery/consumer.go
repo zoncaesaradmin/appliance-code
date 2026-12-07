@@ -156,10 +156,19 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 			return err
 		}
 		providerMessages := 0
+		messageID := ""
+		messageStatus := ""
 		if response != nil {
 			providerMessages = len(response.Messages)
+			if providerMessages > 0 {
+				messageID = response.Messages[0].ID
+				messageStatus = response.Messages[0].MessageStatus
+			}
 		}
-		logger.Infow("WhatsApp OTP delivered", "event", "otp_delivery_sent", "provider", "meta", "provider_messages", providerMessages)
+		// Meta's synchronous response means that it accepted the message for
+		// processing. Actual WhatsApp delivery is reported asynchronously by
+		// the status webhook and must not be described as delivered here.
+		logger.Infow("WhatsApp OTP accepted by Meta", "event", "otp_delivery_accepted", "provider", "meta", "provider_messages", providerMessages, "message_id", messageID, "message_status", messageStatus)
 		delivered.mark(event.GetChallengeId(), time.Now())
 		return nil
 	})

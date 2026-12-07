@@ -342,6 +342,25 @@ func TestHandleEventDoesNotReplyToProviderStatusAcknowledgement(t *testing.T) {
 	if !logger.hasField("kind", "status_update") {
 		t.Fatalf("status update was not classified: %#v", logger.entries)
 	}
+	if !logger.hasEvent("whatsapp_delivery_status") || !logger.hasField("message_id", "wamid.outbound") || !logger.hasField("status", "delivered") {
+		t.Fatalf("delivery status was not logged: %#v", logger.entries)
+	}
+}
+
+func TestHandleEventLogsFailedDeliveryStatusDetails(t *testing.T) {
+	logger := &captureLogger{}
+	handler := NewHandler("expected-token", "app-secret", &senderStub{}, logger)
+	body := []byte(`{"object":"whatsapp_business_account","entry":[{"changes":[{"value":{"statuses":[{"id":"wamid.failed","status":"failed","errors":[{"code":131026,"title":"Message undeliverable","message":"Recipient is not reachable"}]}]}}]}]}`)
+	request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+	request.Header.Set("X-Hub-Signature-256", signature("app-secret", body))
+	recorder := httptest.NewRecorder()
+	handler.handleEvent(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if !logger.hasEvent("whatsapp_delivery_status") || !logger.hasField("status", "failed") || !logger.hasField("provider_code", 131026) {
+		t.Fatalf("failed delivery status details missing: %#v", logger.entries)
+	}
 }
 
 func TestHandleEventLogsOtherPayload(t *testing.T) {
