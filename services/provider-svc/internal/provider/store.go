@@ -88,9 +88,12 @@ type ApplicationInput struct {
 type Tool struct {
 	ProviderID    string         `json:"provider_id"`
 	ToolID        string         `json:"tool_id"`
+	Name          string         `json:"name"`
+	Description   string         `json:"description"`
+	Category      string         `json:"category"`
 	Enabled       bool           `json:"enabled"`
 	Configuration map[string]any `json:"configuration"`
-	UpdatedAt     time.Time      `json:"updated_at"`
+	UpdatedAt     *time.Time     `json:"updated_at,omitempty"`
 }
 
 type ToolInput struct {
@@ -128,6 +131,7 @@ type Store interface {
 	AddMember(ctx context.Context, actorID, providerID string, input AddMemberInput, operator bool) (Membership, error)
 	Update(ctx context.Context, actorID, providerID string, input UpdateInput, operator bool) (Provider, error)
 	Context(ctx context.Context, actorID string, operator bool) (Context, error)
+	ListToolCatalog(context.Context) ([]ToolDefinition, error)
 	ListTools(ctx context.Context, actorID, providerID string, operator bool) ([]Tool, error)
 	SetTool(ctx context.Context, actorID, providerID, toolID string, input ToolInput, operator bool) (Tool, error)
 	ListChannels(ctx context.Context, actorID, providerID string, operator bool) ([]ChannelBinding, error)
@@ -139,13 +143,25 @@ type Store interface {
 	ReviewApplication(ctx context.Context, actorID, operatorAccountID, applicationID, status, reason string) (Application, error)
 }
 
-type PostgresStore struct{ db *sql.DB }
+type PostgresStore struct {
+	db              *sql.DB
+	toolCatalog     []ToolDefinition
+	toolDefinitions map[string]ToolDefinition
+}
 
 func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 	if db == nil {
 		return nil, errors.New("missing provider database")
 	}
-	return &PostgresStore{db: db}, nil
+	toolCatalog, err := loadToolDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	toolDefinitions := make(map[string]ToolDefinition, len(toolCatalog))
+	for _, definition := range toolCatalog {
+		toolDefinitions[definition.ToolID] = definition
+	}
+	return &PostgresStore{db: db, toolCatalog: toolCatalog, toolDefinitions: toolDefinitions}, nil
 }
 
 func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool) ([]Provider, error) {

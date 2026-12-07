@@ -154,7 +154,8 @@ export type ProviderApplication = {
 };
 export type CatalogOffering = { slug: string; name: string; description: string; enabled: boolean; updated_at: string };
 export type ProviderContext = { user_id: string; role?: string; operator: boolean; providers: ProviderSummary[]; application?: ProviderApplication };
-export type ProviderTool = { provider_id: string; tool_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at: string };
+export type BusinessTool = { tool_id: string; name: string; description: string; category: string };
+export type ProviderTool = BusinessTool & { provider_id: string; enabled: boolean; configuration: Record<string, unknown>; updated_at?: string };
 export type ProviderChannel = { provider_id: string; channel_id: string; audience: "provider"; secret_ref: string; enabled: boolean; created_at: string; updated_at: string };
 export type OfferingSummary = {
   id: string;
@@ -196,7 +197,8 @@ export interface ControlPlaneClient {
   listProviderMembers(providerID: string): Promise<ProviderMembership[]>;
   addProviderMember(providerID: string, request: AddProviderMemberRequest): Promise<ProviderMembership>;
   getProviderContext(): Promise<ProviderContext>;
-  listProviderOfferingCatalog(): Promise<CatalogOffering[]>;
+  listBusinessTools(): Promise<BusinessTool[]>;
+  listOperatorOfferings(): Promise<CatalogOffering[]>;
   updateProvider(providerID: string, request: { name?: string; description?: string; active?: boolean }): Promise<ProviderSummary>;
   listProviderTools(providerID: string): Promise<ProviderTool[]>;
   setProviderTool(providerID: string, toolID: string, request: { enabled: boolean; configuration?: Record<string, unknown> }): Promise<ProviderTool>;
@@ -399,8 +401,13 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return this.request<ProviderContext>("/api/provider/v1/me", { auth: false, credentials: "include" });
   }
 
-  async listProviderOfferingCatalog(): Promise<CatalogOffering[]> {
-    const response = await this.request<{ offerings: CatalogOffering[] }>("/api/provider/v1/catalog", { auth: false, credentials: "include" });
+  async listBusinessTools(): Promise<BusinessTool[]> {
+    const response = await this.request<{ tools: BusinessTool[] }>("/api/provider/v1/tools", { auth: false, credentials: "include" });
+    return response.tools || [];
+  }
+
+  async listOperatorOfferings(): Promise<CatalogOffering[]> {
+    const response = await this.request<{ offerings: CatalogOffering[] }>("/api/provider/v1/operator-offerings", { auth: false, credentials: "include" });
     return response.offerings || [];
   }
 

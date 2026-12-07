@@ -121,7 +121,7 @@ type Store interface {
 	GetOrder(context.Context, string, string) (Order, error)
 	ListCatalog(context.Context, string, bool) ([]CatalogOffering, error)
 	SetCatalogEnabledBulk(context.Context, string, []CatalogUpdate, bool) ([]CatalogOffering, error)
-	ListProviderCatalog(context.Context) ([]CatalogOffering, error)
+	ListOperatorOfferings(context.Context) ([]CatalogOffering, error)
 }
 
 type CatalogUpdate struct {

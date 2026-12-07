@@ -113,17 +113,17 @@ func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actorID strin
 	return items, nil
 }
 
-func (s *PostgresStore) ListProviderCatalog(ctx context.Context) ([]CatalogOffering, error) {
+func (s *PostgresStore) ListOperatorOfferings(ctx context.Context) ([]CatalogOffering, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT slug,name,description,enabled,updated_at FROM offering_catalog WHERE enabled ORDER BY slug`)
 	if err != nil {
-		return nil, fmt.Errorf("list provider offering catalog: %w", err)
+		return nil, fmt.Errorf("list operator offerings: %w", err)
 	}
 	defer rows.Close()
 	items := make([]CatalogOffering, 0)
 	for rows.Next() {
 		var item CatalogOffering
 		if err := rows.Scan(&item.Slug, &item.Name, &item.Description, &item.Enabled, &item.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan provider offering catalog: %w", err)
+			return nil, fmt.Errorf("scan operator offerings: %w", err)
 		}
 		item.UpdatedAt = item.UpdatedAt.UTC()
 		items = append(items, item)

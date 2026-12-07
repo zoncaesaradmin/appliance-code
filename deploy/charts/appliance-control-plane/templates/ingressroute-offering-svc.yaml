@@ -19,6 +19,15 @@ spec:
         - name: {{ include "appliance-control-plane.offeringSvcName" . }}
           port: {{ .Values.applicationServices.offeringSvc.service.port }}
     {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    - match: Path(`/api/provider/v1/operator-offerings`)
+      kind: Rule
+      priority: 105
+      middlewares:
+        - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.offeringSvcName" . }}
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
     - match: PathPrefix(`/api/provider/v1/providers/`)
       kind: Rule
       middlewares:

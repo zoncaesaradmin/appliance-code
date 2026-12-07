@@ -1,0 +1,15 @@
+apiVersion: provider.zon/v1
+kind: BusinessToolCatalog
+tools:
+  - id: service-planning
+    name: Service planning
+    description: Plan service availability, schedules, and daily provider work.
+    category: operations
+  - id: customer-communications
+    name: Customer communications
+    description: Prepare and manage service updates for customers through configured provider channels.
+    category: communications
+  - id: business-records
+    name: Business records
+    description: Keep provider-side service, payment, and follow-up records organized.
+    category: records

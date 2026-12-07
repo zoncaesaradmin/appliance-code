@@ -95,6 +95,28 @@ describe("remote control-plane client", () => {
     );
   });
 
+  it("lists the platform business-tool catalog through the provider API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ tools: [{ tool_id: "service-planning", name: "Service planning", description: "Plan service work.", category: "operations" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new RemoteControlPlaneClient("");
+    await expect(client.listBusinessTools()).resolves.toEqual([
+      { tool_id: "service-planning", name: "Service planning", description: "Plan service work.", category: "operations" }
+    ]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/tools");
+  });
+
+  it("lists operator-enabled offerings through the provider API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ offerings: [{ slug: "water-can", name: "Water can service", description: "", enabled: true, updated_at: "" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new RemoteControlPlaneClient("");
+    await expect(client.listOperatorOfferings()).resolves.toEqual([
+      { slug: "water-can", name: "Water can service", description: "", enabled: true, updated_at: "" }
+    ]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/operator-offerings");
+  });
+
   it("encodes referrer digest query values", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ items: [] }));
     vi.stubGlobal("fetch", fetchMock);

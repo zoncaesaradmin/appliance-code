@@ -80,6 +80,10 @@ func (s *PostgresStore) Context(ctx context.Context, actorID string, operator bo
 	return result, nil
 }
 
+func (s *PostgresStore) ListToolCatalog(context.Context) ([]ToolDefinition, error) {
+	return append([]ToolDefinition(nil), s.toolCatalog...), nil
+}
+
 func (s *PostgresStore) ListTools(ctx context.Context, actorID, providerID string, operator bool) ([]Tool, error) {
 	if _, err := s.authorize(ctx, actorID, providerID, operator, false); err != nil {
 		return nil, err
@@ -89,43 +93,75 @@ func (s *PostgresStore) ListTools(ctx context.Context, actorID, providerID strin
 		return nil, fmt.Errorf("list provider tools: %w", err)
 	}
 	defer rows.Close()
-	items := make([]Tool, 0)
+	states := make(map[string]Tool)
 	for rows.Next() {
 		var item Tool
 		var raw []byte
-		if err := rows.Scan(&item.ProviderID, &item.ToolID, &item.Enabled, &raw, &item.UpdatedAt); err != nil {
+		var updatedAt time.Time
+		if err := rows.Scan(&item.ProviderID, &item.ToolID, &item.Enabled, &raw, &updatedAt); err != nil {
 			return nil, fmt.Errorf("scan provider tool: %w", err)
 		}
 		if err := json.Unmarshal(raw, &item.Configuration); err != nil {
 			return nil, fmt.Errorf("decode provider tool: %w", err)
 		}
-		item.UpdatedAt = item.UpdatedAt.UTC()
+		updatedAt = updatedAt.UTC()
+		item.UpdatedAt = &updatedAt
+		states[item.ToolID] = item
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	items := make([]Tool, 0, len(s.toolCatalog))
+	for _, definition := range s.toolCatalog {
+		item := Tool{
+			ProviderID:    providerID,
+			ToolID:        definition.ToolID,
+			Name:          definition.Name,
+			Description:   definition.Description,
+			Category:      definition.Category,
+			Configuration: map[string]any{},
+		}
+		if state, ok := states[definition.ToolID]; ok {
+			item.Enabled = state.Enabled
+			item.Configuration = state.Configuration
+			item.UpdatedAt = state.UpdatedAt
+		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	return items, nil
 }
 
 func (s *PostgresStore) SetTool(ctx context.Context, actorID, providerID, toolID string, input ToolInput, operator bool) (Tool, error) {
 	if _, err := s.authorize(ctx, actorID, providerID, operator, true); err != nil {
 		return Tool{}, err
 	}
-	if !toolPattern.MatchString(toolID) {
-		return Tool{}, errors.New("invalid provider tool")
+	definition, ok := s.toolDefinitions[toolID]
+	if !ok {
+		return Tool{}, errors.New("unsupported provider tool")
 	}
-	configuration, err := json.Marshal(input.Configuration)
+	toolConfiguration := input.Configuration
+	if toolConfiguration == nil {
+		toolConfiguration = map[string]any{}
+	}
+	configuration, err := json.Marshal(toolConfiguration)
 	if err != nil || len(configuration) > 32<<10 {
 		return Tool{}, errors.New("invalid provider tool configuration")
 	}
 	var item Tool
 	var raw []byte
-	err = s.db.QueryRowContext(ctx, `INSERT INTO provider_tools(provider_id,tool_id,enabled,configuration,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(provider_id,tool_id) DO UPDATE SET enabled=excluded.enabled,configuration=excluded.configuration,updated_at=now() RETURNING provider_id,tool_id,enabled,configuration,updated_at`, providerID, toolID, input.Enabled, configuration).Scan(&item.ProviderID, &item.ToolID, &item.Enabled, &raw, &item.UpdatedAt)
+	var updatedAt time.Time
+	err = s.db.QueryRowContext(ctx, `INSERT INTO provider_tools(provider_id,tool_id,enabled,configuration,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(provider_id,tool_id) DO UPDATE SET enabled=excluded.enabled,configuration=excluded.configuration,updated_at=now() RETURNING provider_id,tool_id,enabled,configuration,updated_at`, providerID, toolID, input.Enabled, configuration).Scan(&item.ProviderID, &item.ToolID, &item.Enabled, &raw, &updatedAt)
 	if err != nil {
 		return Tool{}, fmt.Errorf("set provider tool: %w", err)
 	}
 	if err := json.Unmarshal(raw, &item.Configuration); err != nil {
 		return Tool{}, err
 	}
-	item.UpdatedAt = item.UpdatedAt.UTC()
+	updatedAt = updatedAt.UTC()
+	item.UpdatedAt = &updatedAt
+	item.Name = definition.Name
+	item.Description = definition.Description
+	item.Category = definition.Category
 	_ = s.audit(ctx, actorID, providerID, "provider.tool.updated", "tool", toolID, "")
 	return item, nil
 }

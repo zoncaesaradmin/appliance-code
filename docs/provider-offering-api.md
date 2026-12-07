@@ -25,6 +25,10 @@ clients cannot set the trusted header themselves.
 `provider-svc` owns `provider_providers`, `provider_memberships`,
 `provider_applications`, `provider_tools`, `provider_channel_bindings`, and
 `provider_audit_events`.
+The platform business-tool catalog is embedded in
+`services/provider-svc/internal/provider/tools.yaml`; it is common across
+operators. Provider-specific enabled/configured state remains in
+`provider_tools`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -33,7 +37,9 @@ clients cannot set the trusted header themselves.
 | GET/POST | `/api/provider/v1/providers` | List providers or create a provider organization. |
 | GET/PATCH | `/api/provider/v1/providers/{providerID}` | Read or change provider metadata. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
-| GET/PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Read or update provider tool state. |
+| GET | `/api/provider/v1/tools` | List the platform business tools visible to provider users. |
+| GET | `/api/provider/v1/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
+| PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
 | GET/POST | `/api/provider/v1/providers/{providerID}/channels` | List or bind provider-audience channels by protected secret reference. |
 
 Operator-only provider routes are served through the control-plane proxy:
@@ -50,6 +56,13 @@ creates an authenticated applicant principal, but does not create provider
 authorization. An operator approves the provider application and the service
 creates the initial `provider-admin` membership for that verified principal.
 Only then can the principal use provider-scoped data APIs.
+
+Business tools are platform capabilities rather than operator offerings. The
+platform catalog is visible to authenticated provider users and is not gated
+by an operator's offering state. A provider administrator controls the
+provider's enabled/configured state; provider operators and viewers can see
+the resulting state. Tool state does not grant provider membership or
+authority by itself.
 
 Operator provider-management APIs are exposed through the appliance API under
 `/api/v1/operator/...` and use the normal operator session. They must not reuse
@@ -78,7 +91,7 @@ capabilities.
 | GET/PATCH | `/api/provider/v1/providers/{providerID}/offerings/{offeringID}` | Read or update an offering. |
 | POST | `.../{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
 | GET/PUT/DELETE | `.../{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
-| GET | `/api/provider/v1/catalog` | List catalog services currently enabled for provider participation. |
+| GET | `/api/provider/v1/operator-offerings` | List the operator-enabled offerings available for this provider to choose from; provider-specific offerings remain under `/providers/{providerID}/offerings`. |
 | GET | `/api/v1/operator/offerings` | List the complete platform offering catalog, including `water-can`, `common-fund`, and `monthly-fee`. |
 | PUT | `/api/v1/operator/offerings` | Atomically replace enabled/disabled state for the complete catalog with `{ "offerings": [{ "slug": "common-fund", "enabled": false }, { "slug": "monthly-fee", "enabled": false }, { "slug": "water-can", "enabled": true }] }`. |
 

@@ -4,7 +4,7 @@ import { ProviderPage } from "../pages/ProviderPage";
 
 const providerPaths = [
   { label: "Offerings", path: "/provider/offerings" },
-  { label: "Tools", path: "/provider/tools" },
+  { label: "Business tools", path: "/provider/tools" },
   { label: "Channels", path: "/provider/channels" }
 ];
 

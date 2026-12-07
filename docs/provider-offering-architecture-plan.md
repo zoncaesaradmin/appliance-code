@@ -421,8 +421,10 @@ GET    /api/provider/v1/users                       list provider users
 POST   /api/provider/v1/users                       invite/create provider user
 PATCH  /api/provider/v1/users/{userID}              change status/role
 
-GET    /api/provider/v1/tools                       provider-enabled tools
-PATCH  /api/provider/v1/tools/{toolID}              enable/configure tool
+GET    /api/provider/v1/tools                       platform business-tool catalog
+GET    /api/provider/v1/providers/{providerID}/tools provider tool state merged with catalog
+PATCH  /api/provider/v1/providers/{providerID}/tools/{toolID}
+                                                   enable/configure tool
 
 GET    /api/provider/v1/offerings                   provider catalog
 POST   /api/provider/v1/offerings                   create offering
@@ -489,7 +491,7 @@ Every internal endpoint must have:
 | Surface | Route | Principal | Allowed domain |
 | --- | --- | --- | --- |
 | Operator console | `/console/login` | operator account | tenants, operator users, Geo administration, operator workflows |
-| Provider workspace | `/provider/login` | provider user | one or more explicitly assigned providers, provider tools, offerings, provider workflow records |
+| Provider workspace | `/provider/login` | provider user | one or more explicitly assigned providers, platform business tools, offerings, provider workflow records |
 | Customer application | `/app/login` | customer/member | customer onboarding, Zonity membership, discovery, customer actions |
 | Geo operator entry | `/geo/login` | operator account or explicitly allowed tenant member | tenant-scoped Geo operations already defined by the control plane |
 

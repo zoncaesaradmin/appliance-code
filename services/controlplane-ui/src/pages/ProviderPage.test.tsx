@@ -5,7 +5,8 @@ import { ProviderPage } from "./ProviderPage";
 
 const api = vi.hoisted(() => ({
   getProviderContext: vi.fn(),
-  listProviderOfferingCatalog: vi.fn(),
+  listOperatorOfferings: vi.fn(),
+  listBusinessTools: vi.fn(),
   listProviderMembers: vi.fn(),
   listOfferings: vi.fn(),
   listProviderTools: vi.fn(),
@@ -33,7 +34,8 @@ beforeEach(() => {
     operator: false,
     providers: [{ id: "provider-1", name: "Local Services", description: "", active: true, created_at: "", updated_at: "" }]
   });
-  api.listProviderOfferingCatalog.mockResolvedValue([]);
+  api.listOperatorOfferings.mockResolvedValue([]);
+  api.listBusinessTools.mockResolvedValue([]);
   api.listProviderMembers.mockResolvedValue([]);
   api.listOfferings.mockResolvedValue([]);
   api.listProviderTools.mockResolvedValue([]);
@@ -54,4 +56,48 @@ it("uses the scoped provider context without rendering an organization selector"
   expect(element.querySelector("select")).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("Local Services");
   expect(element.textContent).not.toContain("Select a provider");
+});
+
+it("renders the platform business tools for the selected provider", async () => {
+  api.listProviderTools.mockResolvedValue([{
+    provider_id: "provider-1",
+    tool_id: "service-planning",
+    name: "Service planning",
+    description: "Plan service work.",
+    category: "operations",
+    enabled: false,
+    configuration: {}
+  }]);
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider/tools" />);
+  });
+
+  expect(element.textContent).toContain("Service planning");
+  expect(element.textContent).toContain("available to enable");
+  expect(element.querySelector("button")?.textContent).toBe("Enable");
+});
+
+it("shows the platform business-tool catalog before provider approval", async () => {
+  api.getProviderContext.mockResolvedValue({
+    user_id: "provider-applicant",
+    role: undefined,
+    operator: false,
+    providers: [],
+    application: { status: "pending", business_name: "New Provider", description: "", contact_notes: "" }
+  });
+  api.listBusinessTools.mockResolvedValue([{
+    tool_id: "customer-communications",
+    name: "Customer communications",
+    description: "Manage service updates.",
+    category: "communications"
+  }]);
+
+  await act(async () => {
+    root.render(<ProviderPage pathname="/provider/tools" />);
+  });
+
+  expect(element.textContent).toContain("Customer communications");
+  expect(element.textContent).toContain("Available after approval");
+  expect(element.querySelector("button")?.textContent).not.toBe("Enable");
 });

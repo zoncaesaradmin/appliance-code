@@ -51,6 +51,7 @@ func New(h Handler) (http.Handler, error) {
 		status(w, http.StatusOK, map[string]string{"service": "provider-svc", "public_api_version": "v1"})
 	})
 	mux.HandleFunc("/api/provider/v1/me", h.me)
+	mux.HandleFunc("/api/provider/v1/tools", h.toolCatalog)
 	mux.HandleFunc("/api/provider/v1/onboarding/application", h.providerApplication)
 	mux.HandleFunc("/api/provider/v1/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerResource)
@@ -249,6 +250,28 @@ func (h Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status(w, http.StatusOK, item)
+}
+
+func (h Handler) toolCatalog(w http.ResponseWriter, r *http.Request) {
+	if !providerAudience(r) {
+		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		return
+	}
+	if _, ok := actorID(r); !ok {
+		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	items, err := h.Store.ListToolCatalog(r.Context())
+	if err != nil {
+		status(w, http.StatusServiceUnavailable, map[string]string{"error": "business tool catalog unavailable"})
+		return
+	}
+	status(w, http.StatusOK, map[string]any{"tools": items})
 }
 
 func (h Handler) providerApplication(w http.ResponseWriter, r *http.Request) {

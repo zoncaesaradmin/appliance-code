@@ -31,7 +31,7 @@ it("shows provider service navigation without operator-only tabs", async () => {
   });
 
   expect(element.textContent).toContain("Offerings");
-  expect(element.textContent).toContain("Tools");
+  expect(element.textContent).toContain("Business tools");
   expect(element.textContent).toContain("Channels");
   expect(element.textContent).not.toContain("Providers");
   expect(element.textContent).not.toContain("Users");

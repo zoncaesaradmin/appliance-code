@@ -55,7 +55,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
 	mux.HandleFunc("/api/offering/v1/orders", h.orders)
 	mux.HandleFunc("/api/offering/v1/orders/", h.order)
-	mux.HandleFunc("/api/provider/v1/catalog", h.providerCatalog)
+	mux.HandleFunc("/api/provider/v1/operator-offerings", h.providerOperatorOfferings)
 	mux.HandleFunc("/api/provider/v1/providers/", h.providerRoutes)
 	mux.HandleFunc("/api/operator/v1/offerings", h.operatorOfferings)
 	return mux, nil
@@ -185,7 +185,7 @@ func (h Handler) providerRoutes(w http.ResponseWriter, r *http.Request) {
 	status(w, http.StatusNotFound, map[string]string{"error": "provider offering route not found"})
 }
 
-func (h Handler) providerCatalog(w http.ResponseWriter, r *http.Request) {
+func (h Handler) providerOperatorOfferings(w http.ResponseWriter, r *http.Request) {
 	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "provider") {
 		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
 		return
@@ -199,7 +199,7 @@ func (h Handler) providerCatalog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	items, err := h.Store.ListProviderCatalog(r.Context())
+	items, err := h.Store.ListOperatorOfferings(r.Context())
 	if writeOfferingError(w, err) {
 		return
 	}

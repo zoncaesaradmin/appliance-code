@@ -749,6 +749,34 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	}
 }
 
+func TestProviderOperatorOfferingsRouteTargetsOfferingService(t *testing.T) {
+	docs := renderChart(t, append(defaultRenderArgs(),
+		"--set", "config.enabledCapabilities[0]=provider-management",
+		"--set", "applicationServices.offeringSvc.enabled=true",
+		"--set", "applicationServices.providerSvc.enabled=true",
+	)...)
+	route := findByKindAndName(docs, "IngressRoute", "offering-svc")
+	if route == nil {
+		t.Fatal("expected offering service IngressRoute")
+	}
+	for _, raw := range at(route, "spec", "routes").([]any) {
+		item := raw.(map[string]any)
+		if item["match"] != "Path(`/api/provider/v1/operator-offerings`)" {
+			continue
+		}
+		if item["priority"] != 105 {
+			t.Fatalf("provider operator offerings route priority = %v, want 105", item["priority"])
+		}
+		services := item["services"].([]any)
+		service := services[0].(map[string]any)
+		if service["name"] != "offering-svc" {
+			t.Fatalf("provider operator offerings route service = %v, want offering-svc", service["name"])
+		}
+		return
+	}
+	t.Fatal("expected /api/provider/v1/operator-offerings route to target offering-svc")
+}
+
 func TestIngressRouteExposesWebUIOnlyWhenInstallerEnablesPair(t *testing.T) {
 	base := renderChart(t, defaultRenderArgs()...)
 	route := findByKindAndName(base, "IngressRoute", controlPlaneDeploymentName)
