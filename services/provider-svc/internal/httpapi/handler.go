@@ -50,12 +50,12 @@ func New(h Handler) (http.Handler, error) {
 		}
 		status(w, http.StatusOK, map[string]string{"service": "provider-svc", "public_api_version": "v1"})
 	})
-	mux.HandleFunc("/api/provider/v1/me", h.me)
-	mux.HandleFunc("/api/provider/v1/tools", h.toolCatalog)
-	mux.HandleFunc("/api/provider/v1/operator-offerings/", h.providerOperatorOfferingRequest)
-	mux.HandleFunc("/api/provider/v1/offering-access/", h.providerOfferingAccess)
-	mux.HandleFunc("/api/provider/v1/providers", h.providers)
-	mux.HandleFunc("/api/provider/v1/providers/", h.providerResource)
+	mux.HandleFunc("/api/provider/v1/provider/me", h.me)
+	mux.HandleFunc("/api/provider/v1/provider/tools", h.toolCatalog)
+	mux.HandleFunc("/api/provider/v1/provider/operator-offerings/", h.providerOperatorOfferingRequest)
+	mux.HandleFunc("/api/provider/v1/provider/offering-access/", h.providerOfferingAccess)
+	mux.HandleFunc("/api/provider/v1/provider/providers", h.providers)
+	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests", h.operatorOfferingAccessRequests)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests/", h.operatorOfferingAccessRequest)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
@@ -132,7 +132,7 @@ func (h Handler) providerResource(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	path := strings.TrimPrefix(r.URL.Path, "/api/provider/v1/providers/")
+	path := strings.TrimPrefix(r.URL.Path, "/api/provider/v1/provider/providers/")
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) < 1 || parts[0] == "" {
 		status(w, http.StatusNotFound, map[string]string{"error": "provider not found"})
@@ -282,7 +282,7 @@ func (h Handler) providerOfferingAccess(w http.ResponseWriter, r *http.Request) 
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	providerID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/offering-access/"), "/")
+	providerID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/provider/offering-access/"), "/")
 	if !idLike(providerID) {
 		status(w, http.StatusNotFound, map[string]string{"error": "provider not found"})
 		return
@@ -314,7 +314,7 @@ func (h Handler) providerOperatorOfferingRequest(w http.ResponseWriter, r *http.
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/operator-offerings/"), "/")
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/provider/operator-offerings/"), "/")
 	parts := strings.Split(path, "/")
 	if len(parts) != 2 || parts[1] != "request" || parts[0] == "" || r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")

@@ -32,15 +32,14 @@ operators. Provider-specific enabled/configured state remains in
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/provider/v1/me` | Resolve the signed-in provider context. |
-| GET/POST | `/api/provider/v1/providers` | List providers or create the authenticated principal's provider profile and initial `provider-admin` membership. Profile creation is direct; no operator approval is required. |
-| GET/PATCH | `/api/provider/v1/providers/{providerID}` | Read or change provider metadata. |
-| GET/POST | `/api/provider/v1/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
-| GET | `/api/provider/v1/tools` | List the platform business tools visible to provider users. |
-| GET | `/api/provider/v1/offering-access/{providerID}` | List this provider's offering-access requests and approvals. |
-| GET | `/api/provider/v1/offering-access/{providerID}` | List this provider's offering-access decisions. |
-| GET | `/api/provider/v1/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
-| PATCH | `/api/provider/v1/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
+| GET | `/api/provider/v1/provider/me` | Resolve the signed-in provider context. All provider-svc APIs use the `/provider/` prefix. |
+| GET/POST | `/api/provider/v1/provider/providers` | List providers or create the authenticated principal's provider profile and initial `provider-admin` membership. Profile creation is direct; no operator approval is required. |
+| GET/PATCH | `/api/provider/v1/provider/providers/{providerID}` | Read or change provider metadata. |
+| GET/POST | `/api/provider/v1/provider/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
+| GET | `/api/provider/v1/provider/tools` | List the platform business tools visible to provider users. |
+| GET | `/api/provider/v1/provider/offering-access/{providerID}` | List this provider's offering-access requests and decisions. |
+| GET | `/api/provider/v1/provider/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
+| PATCH | `/api/provider/v1/provider/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
 Operator-only provider routes are served through the control-plane proxy:
 
 | Method | Path | Purpose |
@@ -87,13 +86,13 @@ capabilities.
 | GET | `/api/offering/v1/offerings?geo_zone_id=...` | List published offerings available in a geo zone. |
 | POST | `/api/offering/v1/orders` | Submit a customer order with `Idempotency-Key`. |
 | GET | `/api/offering/v1/orders/{id}` | Read the customer's order. |
-| GET | `/api/provider/v1/providers/{providerID}/offerings` | List provider offerings. The provider UI shows only offerings whose catalog access is approved and still operator-enabled. |
-| POST | `/api/provider/v1/providers/{providerID}/offerings` | Create a provider offering for an approved, operator-enabled catalog service. |
-| GET/PATCH | `/api/provider/v1/providers/{providerID}/offerings/{offeringID}` | Read or update an offering. |
-| POST | `.../{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
-| GET/PUT/DELETE | `.../{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
-| GET | `/api/provider/v1/operator-offerings` | List all operator-enabled catalog offerings for discovery; this is not provider approval. Provider-specific access decisions are under `/offering-access/{providerID}`. |
-| POST | `/api/provider/v1/operator-offerings/{catalogSlug}/request` | Request provider access to one operator-enabled catalog offering. The provider ID is supplied in the request body; provider admins only. |
+| GET | `/api/provider/v1/offering/offerings/{providerID}` | List provider offerings. The provider UI shows only offerings whose catalog access is approved and still operator-enabled. All offering-svc provider APIs use the `/offering/` prefix. |
+| POST | `/api/provider/v1/offering/offerings/{providerID}` | Create a provider offering for an approved, operator-enabled catalog service. |
+| GET/PATCH | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}` | Read or update an offering. |
+| POST | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
+| GET/PUT/DELETE | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
+| GET | `/api/provider/v1/offering/operator-offerings` | List all operator-enabled catalog offerings for discovery; this is not provider approval. Provider-specific access decisions are under the provider-svc `/provider/offering-access/{providerID}` API. |
+| POST | `/api/provider/v1/provider/operator-offerings/{catalogSlug}/request` | Request provider access to one operator-enabled catalog offering. The provider ID is supplied in the request body; provider admins only. |
 | GET | `/api/v1/operator/offerings` | List the complete platform offering catalog, including `water-can`, `common-fund`, and `monthly-fee`. |
 | PUT | `/api/v1/operator/offerings` | Atomically replace enabled/disabled state for the complete catalog with `{ "offerings": [{ "slug": "common-fund", "enabled": false }, { "slug": "monthly-fee", "enabled": false }, { "slug": "water-can", "enabled": true }] }`. |
 

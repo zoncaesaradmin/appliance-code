@@ -103,7 +103,7 @@ describe("remote control-plane client", () => {
     await expect(client.listBusinessTools()).resolves.toEqual([
       { tool_id: "service-planning", name: "Service planning", description: "Plan service work.", category: "operations" }
     ]);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/tools");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/provider/tools");
   });
 
   it("lists operator-enabled offerings through the provider API", async () => {
@@ -114,7 +114,7 @@ describe("remote control-plane client", () => {
     await expect(client.listOperatorOfferings()).resolves.toEqual([
       { slug: "water-can", name: "Water can service", description: "", enabled: true, updated_at: "" }
     ]);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/operator-offerings");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/offering/operator-offerings");
   });
 
   it("lists provider offering access through the provider boundary", async () => {
@@ -125,7 +125,7 @@ describe("remote control-plane client", () => {
     await expect(client.listProviderOfferingAccess("provider/1")).resolves.toEqual([
       { id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", requested_at: "", updated_at: "" }
     ]);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/offering-access/provider%2F1");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/provider/offering-access/provider%2F1");
   });
 
   it("requests and reviews provider offering access through their scoped APIs", async () => {
@@ -138,7 +138,7 @@ describe("remote control-plane client", () => {
     await client.requestProviderOfferingAccess("provider-1", "water-can");
     await client.reviewOperatorOfferingAccessRequest("request-1", { status: "approved" });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/operator-offerings/water-can/request");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/provider/operator-offerings/water-can/request");
     expect((fetchMock.mock.calls[0]?.[1] as RequestInit).method).toBe("POST");
     expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({ provider_id: "provider-1" });
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/operator/offering-access-requests/request-1");

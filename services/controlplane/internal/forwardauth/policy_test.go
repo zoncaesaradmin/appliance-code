@@ -63,7 +63,7 @@ func TestRequiredPermissionFailsClosedForUnknownRoute(t *testing.T) {
 }
 
 func TestRequiredPermissionProviderServiceDelegatesProviderAuthorization(t *testing.T) {
-	decision := RequiredPermission("provider.zonited.com", http.MethodPost, "/api/provider/v1/providers")
+	decision := RequiredPermission("provider.zonited.com", http.MethodPost, "/api/provider/v1/provider/providers")
 	if !decision.Allowed {
 		t.Fatal("provider route should be authenticated at the ingress boundary")
 	}

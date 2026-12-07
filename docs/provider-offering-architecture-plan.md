@@ -397,7 +397,8 @@ than direct database access.
 | Namespace | Audience | Owner | Examples |
 | --- | --- | --- | --- |
 | `/api/v1/...` | Operator/control plane | Control plane | auth, tenants, operator users, Geo administration, operator workflows |
-| `/api/provider/v1/...` | Provider users | `provider-svc` and `offering-svc` | provider profile, provider users, tools, offerings, coverage |
+| `/api/provider/v1/provider/...` | Provider users | `provider-svc` | provider context, provider profiles, users, tools, and offering-access requests |
+| `/api/provider/v1/offering/...` | Provider users | `offering-svc` | operator-enabled offering discovery, provider offerings, lifecycle, and coverage |
 | `/api/app/v1/...` | Customers/members | Application identity plus offering façade where needed | login, onboarding, memberships, discovery, customer actions |
 | `/api/offering/v1/...` | Customer/channel offering workflow | Offering service | offering discovery and workflow endpoints |
 | `/internal/v1/...` | Authenticated service-to-service callers | Owning service | principal resolution, channel interactions, provider context, workflow callbacks |
@@ -415,30 +416,30 @@ POST   /api/provider/v1/auth/otp/challenges        request provider OTP
 POST   /api/provider/v1/auth/otp/verify            establish provider session
 GET    /api/provider/v1/auth/session               check provider session
 POST   /api/provider/v1/auth/logout                 provider logout
-GET    /api/provider/v1/me                           current provider context
+GET    /api/provider/v1/provider/me                 current provider context
 
-GET    /api/provider/v1/providers/{providerID}       provider profile
-PATCH  /api/provider/v1/providers/{providerID}       provider profile update
+GET    /api/provider/v1/provider/providers/{providerID} provider profile
+PATCH  /api/provider/v1/provider/providers/{providerID} provider profile update
 
 GET    /api/provider/v1/users                       list provider users
 POST   /api/provider/v1/users                       invite/create provider user
 PATCH  /api/provider/v1/users/{userID}              change status/role
 
-GET    /api/provider/v1/tools                       platform business-tool catalog
-GET    /api/provider/v1/providers/{providerID}/tools provider tool state merged with catalog
-PATCH  /api/provider/v1/providers/{providerID}/tools/{toolID}
+GET    /api/provider/v1/provider/tools               platform business-tool catalog
+GET    /api/provider/v1/provider/providers/{providerID}/tools provider tool state merged with catalog
+PATCH  /api/provider/v1/provider/providers/{providerID}/tools/{toolID}
                                                    enable/configure tool
 
-GET    /api/provider/v1/offerings                   provider catalog
-POST   /api/provider/v1/offerings                   create offering
-GET    /api/provider/v1/offerings/{offeringID}      read offering
-PATCH  /api/provider/v1/offerings/{offeringID}      edit offering
-POST   /api/provider/v1/offerings/{offeringID}/publish
-POST   /api/provider/v1/offerings/{offeringID}/archive
+GET    /api/provider/v1/offering/offerings/{providerID} provider catalog
+POST   /api/provider/v1/offering/offerings/{providerID} create offering
+GET    /api/provider/v1/offering/offerings/{providerID}/{offeringID} read offering
+PATCH  /api/provider/v1/offering/offerings/{providerID}/{offeringID} edit offering
+POST   /api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish
+POST   /api/provider/v1/offering/offerings/{providerID}/{offeringID}/archive
 
-GET    /api/provider/v1/offerings/{offeringID}/coverage
-PUT    /api/provider/v1/offerings/{offeringID}/coverage/{geoZoneID}
-DELETE /api/provider/v1/offerings/{offeringID}/coverage/{geoZoneID}
+GET    /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage
+PUT    /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}
+DELETE /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}
 ```
 
 The initial provider API should be smaller if a screen does not need an
@@ -455,8 +456,8 @@ GET  /api/app/v1/offerings?geo_zone_id=...           customer discovery
 POST /api/app/v1/orders                              ordering workflow create
 GET  /api/app/v1/orders/{orderID}                    customer order lookup
 
-GET  /api/provider/v1/offerings                     provider catalog
-POST /api/provider/v1/offerings/{id}/workflow/...    provider workflow actions
+GET  /api/provider/v1/offering/offerings/{providerID} provider catalog
+POST /api/provider/v1/offering/offerings/{providerID}/{id}/workflow/... provider workflow actions
 ```
 
 The exact public route can be finalized with the OpenAPI contract, but the

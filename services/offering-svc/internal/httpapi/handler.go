@@ -55,8 +55,8 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
 	mux.HandleFunc("/api/offering/v1/orders", h.orders)
 	mux.HandleFunc("/api/offering/v1/orders/", h.order)
-	mux.HandleFunc("/api/provider/v1/operator-offerings", h.providerOperatorOfferings)
-	mux.HandleFunc("/api/provider/v1/providers/", h.providerRoutes)
+	mux.HandleFunc("/api/provider/v1/offering/operator-offerings", h.providerOperatorOfferings)
+	mux.HandleFunc("/api/provider/v1/offering/offerings/", h.providerRoutes)
 	mux.HandleFunc("/api/operator/v1/offerings", h.operatorOfferings)
 	return mux, nil
 }
@@ -98,7 +98,7 @@ func (h Handler) providerRoutes(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/providers/"), "/"), "/")
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/offering/offerings/"), "/"), "/")
 	if len(parts) < 2 || parts[0] == "" || parts[1] != "offerings" {
 		status(w, http.StatusNotFound, map[string]string{"error": "provider offering not found"})
 		return

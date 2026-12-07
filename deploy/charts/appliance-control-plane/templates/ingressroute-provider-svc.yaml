@@ -19,7 +19,7 @@ spec:
           namespace: {{ include "appliance-control-plane.appsNamespace" . }}
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
-    - match: PathPrefix(`/api/provider/`)
+    - match: PathPrefix(`/api/provider/v1/provider/`)
       kind: Rule
       middlewares:
         - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}

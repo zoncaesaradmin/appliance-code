@@ -749,7 +749,7 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	}
 }
 
-func TestProviderOperatorOfferingsRouteTargetsOfferingService(t *testing.T) {
+func TestProviderOfferingPrefixTargetsOfferingService(t *testing.T) {
 	docs := renderChart(t, append(defaultRenderArgs(),
 		"--set", "config.enabledCapabilities[0]=provider-management",
 		"--set", "applicationServices.offeringSvc.enabled=true",
@@ -761,20 +761,44 @@ func TestProviderOperatorOfferingsRouteTargetsOfferingService(t *testing.T) {
 	}
 	for _, raw := range at(route, "spec", "routes").([]any) {
 		item := raw.(map[string]any)
-		if item["match"] != "Path(`/api/provider/v1/operator-offerings`)" {
+		match, _ := item["match"].(string)
+		if match != "PathPrefix(`/api/provider/v1/offering/`)" {
 			continue
 		}
 		if item["priority"] != 105 {
-			t.Fatalf("provider operator offerings route priority = %v, want 105", item["priority"])
+			t.Fatalf("provider offering prefix priority = %v, want 105", item["priority"])
 		}
 		services := item["services"].([]any)
 		service := services[0].(map[string]any)
 		if service["name"] != "offering-svc" {
-			t.Fatalf("provider operator offerings route service = %v, want offering-svc", service["name"])
+			t.Fatalf("provider offering prefix service = %v, want offering-svc", service["name"])
 		}
 		return
 	}
-	t.Fatal("expected /api/provider/v1/operator-offerings route to target offering-svc")
+	t.Fatal("expected /api/provider/v1/offering/ prefix to target offering-svc")
+}
+
+func TestProviderServiceUsesItsOwnProviderPrefix(t *testing.T) {
+	docs := renderChart(t, append(defaultRenderArgs(),
+		"--set", "config.enabledCapabilities[0]=provider-management",
+		"--set", "applicationServices.offeringSvc.enabled=true",
+		"--set", "applicationServices.providerSvc.enabled=true",
+	)...)
+	route := findByKindAndName(docs, "IngressRoute", "provider-svc")
+	if route == nil {
+		t.Fatal("expected provider service IngressRoute")
+	}
+	for _, raw := range at(route, "spec", "routes").([]any) {
+		item := raw.(map[string]any)
+		match, _ := item["match"].(string)
+		if match == "PathPrefix(`/api/provider/`)" {
+			t.Fatal("provider service must not use a broad overlapping provider API prefix")
+		}
+		if match == "PathPrefix(`/api/provider/v1/provider/`)" {
+			return
+		}
+	}
+	t.Fatal("expected /api/provider/v1/provider/ prefix to target provider-svc")
 }
 
 func TestIngressRouteExposesWebUIOnlyWhenInstallerEnablesPair(t *testing.T) {
