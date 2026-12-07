@@ -92,9 +92,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }, [selectedID]);
 
   const selected = providers.find((item) => item.id === selectedID);
-  const approvedCatalog = catalog.filter((item) => accessRequests.some((request) => request.catalog_slug === item.slug && request.status === "approved"));
-  const approvedSlugs = new Set(approvedCatalog.map((item) => item.slug));
-  const approvedOfferings = offerings.filter((item) => approvedSlugs.has(item.catalog_slug));
+  const enabledCatalog = catalog.filter((item) => accessRequests.some((request) => request.catalog_slug === item.slug && request.status === "approved" && request.enabled));
   const catalogTools: ProviderTool[] = selected ? tools : platformTools.map((tool) => ({ ...tool, provider_id: "", enabled: false, configuration: {} }));
   const enabledTools = selected ? tools.filter((tool) => tool.enabled) : [];
 
@@ -132,6 +130,15 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
         return current.map((item, index) => index === existing ? request : item);
       });
       setMessage(`${catalog.find((item) => item.slug === slug)?.name || slug} access request sent to the operator.`);
+    });
+  }
+
+  async function setOfferingEnabled(slug: string, enabled: boolean): Promise<void> {
+    if (!selectedID) return;
+    await run(async () => {
+      const request = await client.setProviderOfferingAccess(selectedID, slug, enabled);
+      setAccessRequests((current) => current.map((item) => item.catalog_slug === request.catalog_slug ? request : item));
+      setMessage(`${catalog.find((item) => item.slug === slug)?.name || slug} ${enabled ? "enabled" : "disabled"}.`);
     });
   }
 
@@ -196,23 +203,47 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
       </Card>}
 
       {selected && tab === "offerings" && <div className="space-y-5">
-        <Card title="Approved services" subtitle="These services are approved for this provider by the operator.">
-          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : approvedCatalog.length === 0 ? <div><EmptyState message="No operator-approved offerings are available for this provider yet." /><button className="button button--secondary" type="button" onClick={() => navigate("/provider/operator-offerings")}>Browse all operator offerings</button></div> : <div className="space-y-3">{approvedCatalog.map((item) => <div key={item.slug} className="rounded-xl border border-slate-200 px-4 py-3"><div className="flex items-start justify-between gap-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="mt-1 text-sm text-slate-600">{item.description || "No description"}</p></div><span className="shrink-0 text-xs font-semibold text-emerald-700">Approved</span></div><p className="mt-2 font-mono text-xs text-slate-500">{item.slug}</p></div>)}</div>}
+        <Card title="Enabled offerings" subtitle="These are the operator-approved services this provider has enabled for its workspace.">
+          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : <>
+            {enabledCatalog.length === 0 ? <EmptyState message="No offerings are enabled for this provider yet." /> : <div className="grid gap-4 md:grid-cols-2">{enabledCatalog.map((item) => {
+              const access = accessRequests.find((request) => request.catalog_slug === item.slug);
+              const configured = offerings.find((offering) => offering.catalog_slug === item.slug);
+              return <article key={item.slug} className="relative rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Enabled service</p>
+                    <h3 className="mt-2 text-lg font-semibold text-slate-900">{item.name}</h3>
+                  </div>
+                  <details className="relative shrink-0">
+                    <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-lg font-bold leading-none text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" aria-label={`More options for ${item.name}`}><span aria-hidden="true">•••</span></summary>
+                    <div className="absolute right-0 z-10 mt-2 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu">
+                      <button className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-red-700 hover:bg-red-50" type="button" role="menuitem" onClick={() => void setOfferingEnabled(item.slug, false)} disabled={working}>Disable</button>
+                    </div>
+                  </details>
+                </div>
+                <p className="mt-3 text-sm leading-6 text-slate-600">{item.description || "No description"}</p>
+                <p className="mt-4 font-mono text-xs text-slate-500">{item.slug}</p>
+                {access ? <p className="mt-3 text-xs font-semibold text-emerald-700">Approved and enabled for this provider</p> : null}
+                {configured ? <>
+                  <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Provider configuration: {configured.currency} {configured.price_minor} · {configured.status}</p>
+                  <div className="mt-4 flex flex-wrap gap-2"><button className="button button--secondary" type="button" onClick={() => void changeStatus(configured, configured.status === "published" ? "archive" : "publish")} disabled={working}>{configured.status === "published" ? "Archive" : "Publish"}</button><button className="button button--secondary" type="button" onClick={() => void changeStatus(configured, "draft")} disabled={working}>Return to draft</button></div>
+                  <form onSubmit={(event) => void addCoverage(event, configured.id)} className="mt-4 flex gap-2"><input className={fieldClass} value={zoneID} onChange={(event) => setZoneID(event.target.value)} placeholder="Geo zone / Zonity ID" required /><button className="button button--secondary" type="submit" disabled={working}>Add coverage</button></form>
+                </> : null}
+              </article>;
+            })}</div>}
+            <button className="button button--secondary mt-5" type="button" onClick={() => navigate("/provider/operator-offerings")}>Enable offering <span aria-hidden="true">+</span></button>
+          </>}
         </Card>
-        {approvedOfferings.length === 0 ? <EmptyState message="No provider offerings have been configured for approved services." /> : approvedOfferings.map((item) => <Card key={item.id} title={item.name} subtitle={`${item.currency} ${item.price_minor} · version ${item.version} · ${item.status}`}>
-          <p className="text-sm text-slate-600">{item.description || "No description"}</p>
-          <div className="mt-4 flex flex-wrap gap-2"><button className="button button--secondary" type="button" onClick={() => void changeStatus(item, item.status === "published" ? "archive" : "publish")} disabled={working}>{item.status === "published" ? "Archive" : "Publish"}</button><button className="button button--secondary" type="button" onClick={() => void changeStatus(item, "draft")} disabled={working}>Return to draft</button></div>
-          <form onSubmit={(event) => void addCoverage(event, item.id)} className="mt-4 flex gap-2"><input className={fieldClass} value={zoneID} onChange={(event) => setZoneID(event.target.value)} placeholder="Geo zone / Zonity ID" required /><button className="button button--secondary" type="submit" disabled={working}>Add coverage</button></form>
-        </Card>)}
       </div>}
 
       {selected && tab === "operator-offerings" && <div className="space-y-5">
-        <Card title="Operator offerings" subtitle="Browse every service enabled by the operator. Request access before creating a provider offering for it.">
-          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <div className="space-y-3">{catalog.map((item) => {
+        <Card title="Operator offerings" subtitle="Browse every service enabled by the operator. Approved services can be enabled for this provider; other services require approval first.">
+          {operatorCatalogError ? <p className="text-sm text-red-700">{operatorCatalogError}</p> : catalog.length === 0 ? <EmptyState message="No offerings are currently enabled by the operator." /> : <div className="grid gap-4 md:grid-cols-2">{catalog.map((item) => {
             const request = accessRequests.find((entry) => entry.catalog_slug === item.slug);
             const approved = request?.status === "approved";
             const pending = request?.status === "pending";
-            return <div key={item.slug} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="mt-1 text-sm text-slate-600">{item.description || "No description"}</p><p className="mt-2 font-mono text-xs text-slate-500">{item.slug}</p>{request?.status === "rejected" && request.review_reason ? <p className="mt-2 text-xs text-red-700">Operator note: {request.review_reason}</p> : null}</div><div className="shrink-0 text-right">{approved ? <span className="text-xs font-semibold text-emerald-700">Approved for this provider</span> : pending ? <span className="text-xs font-semibold text-amber-700">Approval pending</span> : providerRole === "provider-admin" ? <button className="button button--primary" type="button" onClick={() => void requestOfferingAccess(item.slug)} disabled={working}>{request?.status === "rejected" ? "Request again" : "Request approval"}</button> : <span className="text-xs font-semibold text-slate-500">Provider admin only</span>}</div></div>;
+            const enabled = request?.status === "approved" && request.enabled;
+            return <article key={item.slug} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-4"><div><strong className="text-sm text-slate-900">{item.name}</strong><p className="mt-1 text-sm text-slate-600">{item.description || "No description"}</p><p className="mt-2 font-mono text-xs text-slate-500">{item.slug}</p>{request?.status === "rejected" && request.review_reason ? <p className="mt-2 text-xs text-red-700">Operator note: {request.review_reason}</p> : null}</div><button className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition ${enabled ? "bg-emerald-700" : "bg-slate-300"}`} type="button" role="switch" aria-checked={enabled} aria-label={`${enabled ? "Disable" : "Enable"} ${item.name}`} onClick={() => void setOfferingEnabled(item.slug, !enabled)} disabled={!approved || providerRole !== "provider-admin" || working}><span className={`h-5 w-5 rounded-full bg-white shadow-sm transition ${enabled ? "translate-x-5" : "translate-x-0"}`} /></button></div><div className="mt-4 text-xs font-semibold">{approved ? <span className={enabled ? "text-emerald-700" : "text-slate-500"}>{enabled ? "Enabled for this provider" : "Approved; not enabled"}</span> : pending ? <span className="text-amber-700">Approval pending</span> : providerRole === "provider-admin" ? <button className="button button--primary" type="button" onClick={() => void requestOfferingAccess(item.slug)} disabled={working}>{request?.status === "rejected" ? "Request again" : "Request approval"}</button> : <span className="text-slate-500">Provider admin approval required</span>}</div></article>;
           })}</div>}
           <button className="button button--secondary mt-5" type="button" onClick={() => navigate("/provider/offerings")}>Back to approved offerings</button>
         </Card>

@@ -37,7 +37,8 @@ operators. Provider-specific enabled/configured state remains in
 | GET/PATCH | `/api/provider/v1/provider/providers/{providerID}` | Read or change provider metadata. |
 | GET/POST | `/api/provider/v1/provider/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
 | GET | `/api/provider/v1/provider/tools` | List the platform business tools visible to provider users. |
-| GET | `/api/provider/v1/provider/offering-access/{providerID}` | List this provider's offering-access requests and decisions. |
+| GET | `/api/provider/v1/provider/offering-access/{providerID}` | List this provider's offering-access requests, approval decisions, and provider-enabled state. |
+| PATCH | `/api/provider/v1/provider/offering-access/{providerID}/{catalogSlug}` | Enable or disable one operator-approved offering for this provider. Provider admins only; approval status is not changed. |
 | GET | `/api/provider/v1/provider/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
 | PATCH | `/api/provider/v1/provider/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
 Operator-only provider routes are served through the control-plane proxy:
@@ -55,6 +56,13 @@ profile, the service creates the provider under the trusted operator account and
 creates the initial `provider-admin` membership transactionally. There is no
 provider-profile approval queue. Operator approval begins only when the provider
 requests access to a specific enabled offering.
+
+Offering access has two independent states: `status` is the operator's approval
+decision, while `enabled` is the provider's current choice to use that approved
+service. A request is always disabled while pending or rejected. Operator
+approval leaves the request disabled initially; a provider administrator must
+enable it explicitly and can later disable or re-enable it without creating a
+new approval request.
 
 Business tools are platform capabilities rather than operator offerings. The
 platform catalog is visible to authenticated provider users and is not gated

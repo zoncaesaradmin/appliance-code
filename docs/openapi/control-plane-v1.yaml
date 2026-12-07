@@ -1753,7 +1753,7 @@ components:
         updated_at: { type: string, format: date-time }
     OfferingAccessRequest:
       type: object
-      required: [id, provider_id, operator_account_id, catalog_slug, requested_by, status, requested_at, updated_at]
+      required: [id, provider_id, operator_account_id, catalog_slug, requested_by, status, enabled, requested_at, updated_at]
       properties:
         id: { type: string, pattern: "^[0-9a-f]{32}$" }
         provider_id: { type: string, pattern: "^[0-9a-f]{32}$" }
@@ -1762,6 +1762,7 @@ components:
         catalog_slug: { type: string, pattern: "^[a-z0-9-]{2,64}$" }
         requested_by: { type: string, pattern: "^[0-9a-f]{32}$" }
         status: { type: string, enum: [pending, approved, rejected] }
+        enabled: { type: boolean }
         review_reason: { type: string }
         requested_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

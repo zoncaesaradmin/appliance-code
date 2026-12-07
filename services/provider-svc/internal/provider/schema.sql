@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS provider_offering_access_requests (
     catalog_slug text NOT NULL CHECK (catalog_slug ~ '^[a-z0-9-]{2,64}$'),
     requested_by text NOT NULL CHECK (requested_by ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
     status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    enabled boolean NOT NULL DEFAULT false,
     review_reason text NOT NULL DEFAULT '' CHECK (char_length(review_reason) <= 2000),
     requested_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
@@ -33,6 +34,9 @@ CREATE TABLE IF NOT EXISTS provider_offering_access_requests (
     reviewed_by text CHECK (reviewed_by IS NULL OR reviewed_by ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'),
     UNIQUE (provider_id, catalog_slug)
 );
+
+ALTER TABLE provider_offering_access_requests
+    ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS provider_offering_access_operator_idx
     ON provider_offering_access_requests (operator_account_id, status, requested_at, id);

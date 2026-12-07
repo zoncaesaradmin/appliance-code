@@ -118,20 +118,20 @@ describe("remote control-plane client", () => {
   });
 
   it("lists provider offering access through the provider boundary", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ requests: [{ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", requested_at: "", updated_at: "" }] }));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ requests: [{ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", enabled: true, requested_at: "", updated_at: "" }] }));
     vi.stubGlobal("fetch", fetchMock);
 
     const client = new RemoteControlPlaneClient("");
     await expect(client.listProviderOfferingAccess("provider/1")).resolves.toEqual([
-      { id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", requested_at: "", updated_at: "" }
+      { id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", enabled: true, requested_at: "", updated_at: "" }
     ]);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/provider/offering-access/provider%2F1");
   });
 
   it("requests and reviews provider offering access through their scoped APIs", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(jsonResponse({ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "pending", requested_at: "", updated_at: "" }))
-      .mockResolvedValueOnce(jsonResponse({ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", requested_at: "", updated_at: "" }));
+      .mockResolvedValueOnce(jsonResponse({ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "pending", enabled: false, requested_at: "", updated_at: "" }))
+      .mockResolvedValueOnce(jsonResponse({ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", enabled: false, requested_at: "", updated_at: "" }));
     vi.stubGlobal("fetch", fetchMock);
 
     const client = new RemoteControlPlaneClient("");
@@ -143,6 +143,18 @@ describe("remote control-plane client", () => {
     expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({ provider_id: "provider-1" });
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/operator/offering-access-requests/request-1");
     expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body))).toEqual({ status: "approved" });
+  });
+
+  it("updates provider offering enabled state without changing approval", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "request-1", provider_id: "provider-1", operator_account_id: "default-operator-account", catalog_slug: "water-can", requested_by: "user-1", status: "approved", enabled: false, requested_at: "", updated_at: "" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new RemoteControlPlaneClient("");
+    await client.setProviderOfferingAccess("provider-1", "water-can", false);
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/provider/v1/provider/offering-access/provider-1/water-can");
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).method).toBe("PATCH");
+    expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({ enabled: false });
   });
 
   it("filters operator offering-access requests by status", async () => {

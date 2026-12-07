@@ -1243,6 +1243,7 @@ export interface components {
             requested_by: string;
             /** @enum {string} */
             status: "pending" | "approved" | "rejected";
+            enabled: boolean;
             review_reason?: string;
             /** Format: date-time */
             requested_at: string;

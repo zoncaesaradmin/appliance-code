@@ -72,6 +72,7 @@ type OfferingAccessRequest struct {
 	CatalogSlug       string     `json:"catalog_slug"`
 	RequestedBy       string     `json:"requested_by"`
 	Status            string     `json:"status"`
+	Enabled           bool       `json:"enabled"`
 	ReviewReason      string     `json:"review_reason,omitempty"`
 	RequestedAt       time.Time  `json:"requested_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
@@ -115,6 +116,7 @@ type Store interface {
 	RecordChannelEvent(ctx context.Context, channelID string, event ChannelEvent) error
 	ListOfferingAccess(ctx context.Context, actorID, providerID string, operator bool) ([]OfferingAccessRequest, error)
 	RequestOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string) (OfferingAccessRequest, error)
+	SetOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string, enabled bool) (OfferingAccessRequest, error)
 	ListOfferingAccessRequests(ctx context.Context, actorID, operatorAccountID, status string) ([]OfferingAccessRequest, error)
 	ReviewOfferingAccess(ctx context.Context, actorID, operatorAccountID, requestID, status, reason string) (OfferingAccessRequest, error)
 }

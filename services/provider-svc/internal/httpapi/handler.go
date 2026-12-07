@@ -282,12 +282,14 @@ func (h Handler) providerOfferingAccess(w http.ResponseWriter, r *http.Request) 
 		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	providerID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/provider/offering-access/"), "/")
-	if !idLike(providerID) {
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/provider/v1/provider/offering-access/"), "/")
+	parts := strings.Split(path, "/")
+	if len(parts) == 0 || !idLike(parts[0]) {
 		status(w, http.StatusNotFound, map[string]string{"error": "provider not found"})
 		return
 	}
-	if r.Method == http.MethodGet {
+	providerID := parts[0]
+	if len(parts) == 1 && r.Method == http.MethodGet {
 		items, err := h.Store.ListOfferingAccess(r.Context(), actor, providerID, false)
 		if errors.Is(err, provider.ErrForbidden) {
 			status(w, http.StatusForbidden, map[string]string{"error": "provider access forbidden"})
@@ -300,7 +302,30 @@ func (h Handler) providerOfferingAccess(w http.ResponseWriter, r *http.Request) 
 		status(w, http.StatusOK, map[string]any{"requests": items})
 		return
 	}
-	w.Header().Set("Allow", "GET")
+	if len(parts) == 2 && r.Method == http.MethodPatch {
+		var input struct {
+			Enabled bool `json:"enabled"`
+		}
+		if !decodeJSON(w, r, &input) {
+			return
+		}
+		item, err := h.Store.SetOfferingAccess(r.Context(), actor, providerID, parts[1], input.Enabled)
+		if errors.Is(err, provider.ErrForbidden) {
+			status(w, http.StatusForbidden, map[string]string{"error": "provider admin access required"})
+			return
+		}
+		if errors.Is(err, provider.ErrNotFound) {
+			status(w, http.StatusNotFound, map[string]string{"error": "offering access not found"})
+			return
+		}
+		if err != nil {
+			status(w, http.StatusBadRequest, map[string]string{"error": "invalid offering access state"})
+			return
+		}
+		status(w, http.StatusOK, item)
+		return
+	}
+	w.Header().Set("Allow", "GET, PATCH")
 	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 }
 
