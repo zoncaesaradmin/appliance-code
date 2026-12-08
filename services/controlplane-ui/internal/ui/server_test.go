@@ -72,7 +72,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 
 	t.Run("provider roots serve the provider document", func(t *testing.T) {
 		for _, path := range []string{"/", "/provider/login", "/home"} {
-			req := httptest.NewRequest(http.MethodGet, "https://provider.zonited.com"+path, nil)
+			req := httptest.NewRequest(http.MethodGet, "https://provider.tenant.example.test"+path, nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK {
@@ -99,7 +99,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 	})
 
 	t.Run("operator root serves the control-plane document", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "https://operator.zonited.com/", nil)
+		req := httptest.NewRequest(http.MethodGet, "https://operator.other.example.test/", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {

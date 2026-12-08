@@ -30,7 +30,7 @@ function normalizedHostname(hostname: string): string {
 
 export function isApplicationHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized === "app.zonited.com" || normalized.startsWith("app.");
+  return normalized.startsWith("app.");
 }
 
 export function isApplicationPath(pathname: string): boolean {
@@ -49,15 +49,15 @@ export function isOperatorPath(pathname: string): boolean {
   return pathname === "/operator" || pathname.startsWith("/operator/");
 }
 
-/** Keep legacy console URLs on provider.zonited.com in the provider flow. */
+/** Keep legacy console URLs on provider hosts in the provider flow. */
 export function isProviderHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized === "provider.zonited.com" || normalized.startsWith("provider.");
+  return normalized.startsWith("provider.");
 }
 
 export function isOperatorHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized === "operator.zonited.com" || normalized.startsWith("operator.");
+  return normalized.startsWith("operator.");
 }
 
 export function isProviderHostPath(pathname: string, hostname: string): boolean {
@@ -81,7 +81,7 @@ export function isProviderEntryPath(pathname: string, hostname: string): boolean
   return isProviderPath(pathname) || isProviderHostPath(pathname, hostname);
 }
 
-/** Keep legacy console URLs on operator.zonited.com in the operator flow. */
+/** Keep legacy console URLs on operator hosts in the operator flow. */
 export function isOperatorHostPath(pathname: string, hostname: string): boolean {
   if (!isOperatorHost(hostname)) {
     return false;

@@ -154,7 +154,7 @@ func isProviderHost(host string) bool {
 	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
 		normalized = normalized[:colon]
 	}
-	return normalized == "provider.zonited.com" || strings.HasPrefix(normalized, "provider.")
+	return strings.HasPrefix(normalized, "provider.")
 }
 
 func isOperatorHost(host string) bool {
@@ -162,7 +162,7 @@ func isOperatorHost(host string) bool {
 	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
 		normalized = normalized[:colon]
 	}
-	return normalized == "operator.zonited.com" || strings.HasPrefix(normalized, "operator.")
+	return strings.HasPrefix(normalized, "operator.")
 }
 
 func isApplicationDocument(path string) bool {

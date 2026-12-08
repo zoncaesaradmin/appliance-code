@@ -10,6 +10,9 @@ The primary ingress fallback excludes the `/api` namespace using an exact path
 and a slash-qualified prefix. `/api-contracts/...` is a UI asset namespace;
 `/api/...` remains reserved for API routing. The development proxy uses the same
 API path boundary so public contract files are not forwarded to the control plane.
+Workspace hostname helpers recognize the `app.`, `provider.` and `operator.`
+prefixes on any DNS suffix; branded hostnames have no special treatment.
+Deployment verification takes its hostname from the configured public origin.
 
 This document records browser-visible UI boundaries and the control-plane
 authentication calls behind them. UI pages remain in the control-plane UI

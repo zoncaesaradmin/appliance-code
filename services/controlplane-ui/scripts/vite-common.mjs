@@ -37,8 +37,8 @@ function geoEntryPlugin() {
       server.middlewares.use((req, _res, next) => {
         const [path, query = ""] = (req.url || "").split("?", 2);
         const hostname = (req.headers.host || "").split(":", 1)[0].toLowerCase();
-        const hostUsesProviderRoot = hostname === "provider.zonited.com" || hostname.startsWith("provider.");
-        const hostUsesControlPlaneRoot = hostUsesProviderRoot || hostname === "operator.zonited.com" || hostname.startsWith("operator.");
+        const hostUsesProviderRoot = hostname.startsWith("provider.");
+        const hostUsesControlPlaneRoot = hostUsesProviderRoot || hostname.startsWith("operator.");
         const providerPath = path === "/" || path === "/login" || path === "/home" || path.startsWith("/home/") || path === "/console" || path.startsWith("/console/") || path === "/provider" || path.startsWith("/provider/");
         if (req.method === "GET" && hostUsesProviderRoot && providerPath) {
           req.url = `/provider.html${query ? `?${query}` : ""}`;

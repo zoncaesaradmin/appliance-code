@@ -4,9 +4,40 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
+
+func TestConfigureConnectionPreservesPublicOrigin(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/offering/v1/offerings" ||
+			!strings.HasPrefix(r.Host, "application.fixture.test:") || r.TLS.ServerName != "application.fixture.test" {
+			t.Errorf("lost public origin: method=%s path=%s host=%s SNI=%s", r.Method, r.URL.Path, r.Host, r.TLS.ServerName)
+		}
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"code":"unauthorized"}`))
+	}))
+	defer server.Close()
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := New("https://application.fixture.test:" + address.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ReadOnly = true
+	client.TraceFile = ""
+	if err := client.ConfigureConnection(address.Hostname(), true); err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(t.Context(), http.MethodGet, "/api/offering/v1/offerings", nil, nil)
+	if err != nil || response.Status != http.StatusUnauthorized {
+		t.Fatalf("host-scoped API did not reject anonymous access: %+v %v", response, err)
+	}
+}
 
 func TestProductSmoke(t *testing.T) {
 	for _, tc := range []struct {
