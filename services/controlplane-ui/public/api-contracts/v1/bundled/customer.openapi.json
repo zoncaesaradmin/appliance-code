@@ -1,0 +1,1637 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zon Customer API",
+    "version": "0.1.0",
+    "description": "REST contract for platform APIs used by browser UI, CLI, SDKs, and automation clients. The React SPA calls this contract directly from the browser; UI static asset routes are intentionally not part of this API contract. When the inference capability is enabled, the authenticated `/ai/v1/*` prefix is a transparent streaming proxy to every OpenAI-compatible `/v1/*` endpoint implemented by the selected runtime; the control plane removes only the `/ai` prefix.\n"
+  },
+  "servers": [
+    {
+      "url": "https://appliance.local"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "requestBodies": {
+      "OTPChallengeInput": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "phone"
+              ],
+              "properties": {
+                "phone": {
+                  "type": "string",
+                  "pattern": "^\\+[1-9][0-9]{7,14}$",
+                  "description": "E.164 mobile number including leading plus and country code."
+                },
+                "delivery_channels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Omitted or empty uses audience-specific configured defaults."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OTPVerifyInput": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "challenge_id",
+                "code"
+              ],
+              "properties": {
+                "challenge_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{32}$",
+                  "writeOnly": true
+                },
+                "code": {
+                  "type": "string",
+                  "pattern": "^[0-9]{6}$",
+                  "writeOnly": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "customerSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-app_session"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque"
+      }
+    },
+    "parameters": {
+      "ApplicationOrigin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "description": "Must exactly equal the configured origin for this audience.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "ApplicationAuthInvalid": {
+        "description": "Malformed or invalid JSON request; unknown fields and bodies over 4096 bytes are rejected with 400.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ApplicationAuthUnauthorized": {
+        "description": "Missing, invalid, expired or revoked session/challenge.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ApplicationAuthForbidden": {
+        "description": "Origin or resource policy denied access.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ApplicationAuthMediaType": {
+        "description": "Content-Type must be application/json.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ApplicationAuthLimited": {
+        "description": "Rate limit exceeded.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ApplicationAuthUnavailable": {
+        "description": "Authentication, identity, delivery, limiter or proxy dependency unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "OTPAuthCapabilities": {
+        "description": "Audience-specific authentication methods and delivery channels.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "service",
+                "authentication"
+              ],
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "const": "auth-service"
+                },
+                "authentication": {
+                  "type": "object",
+                  "required": [
+                    "methods",
+                    "deliveryChannels"
+                  ],
+                  "properties": {
+                    "methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "const": "otp"
+                      }
+                    },
+                    "deliveryChannels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "OTPChallengeCreated": {
+        "description": "Challenge created and delivery adapter accepted submission.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "challenge_id"
+              ],
+              "properties": {
+                "challenge_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApplicationSessionValid": {
+        "description": "Cookie session is valid. Does not establish provider profile completion or zonity membership.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "authenticated"
+              ],
+              "properties": {
+                "authenticated": {
+                  "type": "boolean",
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApplicationLoggedOut": {
+        "description": "Session revoked and audience cookie expired.",
+        "headers": {
+          "Set-Cookie": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmptyAuthResult"
+            }
+          }
+        }
+      },
+      "ZoneMembershipRequested": {
+        "description": "Membership request; approval behavior is zonity policy.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "zone_id",
+                "zone_type",
+                "status",
+                "approval_mode",
+                "distance_km"
+              ],
+              "properties": {
+                "zone_id": {
+                  "type": "string"
+                },
+                "zone_type": {
+                  "$ref": "#/components/schemas/IdentityZoneType"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "approval_mode": {
+                  "type": "string"
+                },
+                "distance_km": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication required.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Permission denied.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "EmptyAuthResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "maxProperties": 0
+      },
+      "IdentityZoneType": {
+        "type": "string",
+        "enum": [
+          "residential",
+          "commercial"
+        ]
+      },
+      "OnboardingZone": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "operator_account_id",
+          "access_scope",
+          "zone_type",
+          "latitude",
+          "longitude",
+          "distance_km",
+          "inside_boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "access_scope": {
+            "type": "string"
+          },
+          "zone_type": {
+            "$ref": "#/components/schemas/IdentityZoneType"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "distance_km": {
+            "type": "number"
+          },
+          "inside_boundary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OfferingInput": {
+        "type": "object",
+        "required": [
+          "catalog_slug",
+          "name",
+          "description",
+          "price_minor",
+          "currency"
+        ],
+        "properties": {
+          "catalog_slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "price_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "availability": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "OfferingOrderLine": {
+        "type": "object",
+        "required": [
+          "line_number",
+          "offering_id",
+          "offering_name",
+          "unit_price_minor",
+          "quantity",
+          "line_total_minor"
+        ],
+        "properties": {
+          "line_number": {
+            "type": "integer"
+          },
+          "offering_id": {
+            "type": "string"
+          },
+          "offering_name": {
+            "type": "string"
+          },
+          "unit_price_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "line_total_minor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OfferingOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "provider_id",
+          "geo_zone_id",
+          "channel_id",
+          "correlation_id",
+          "status",
+          "currency",
+          "total_minor",
+          "created_at",
+          "updated_at",
+          "lines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "geo_zone_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "conversation_id": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "acknowledged",
+              "accepted",
+              "declined",
+              "fulfilled",
+              "cancelled"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingOrderLine"
+            }
+          }
+        }
+      },
+      "OfferingConfiguration": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OfferingInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "provider_id",
+              "active",
+              "status",
+              "version",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "provider_id": {
+                "type": "string"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "published",
+                  "archived"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "CapabilitiesResponse": {
+        "type": "object",
+        "required": [
+          "profile",
+          "capabilities"
+        ],
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Signed profile selected for this appliance instance."
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "instance"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/capabilities": {
+      "get": {
+        "summary": "List enabled appliance capabilities",
+        "description": "Returns the resolved profile and capability set for the running appliance instance. Browser clients should gate visible navigation and pages on these capabilities and use the profile identifier for profile-defined entry-point behavior.\n",
+        "operationId": "listCapabilities",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Active profile and enabled capabilities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/offering/v1/offerings": {
+      "get": {
+        "operationId": "discoverCustomerOfferings",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "geo_zone_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "offerings"
+                  ],
+                  "properties": {
+                    "offerings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OfferingConfiguration"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found or unavailable to this principal.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/offerings"
+          }
+        }
+      }
+    },
+    "/api/offering/v1/orders": {
+      "post": {
+        "operationId": "createCustomerOrder",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "geo_zone_id",
+                  "lines"
+                ],
+                "properties": {
+                  "geo_zone_id": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "offering_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "offering_id": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found or unavailable to this principal.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/orders"
+          }
+        }
+      }
+    },
+    "/api/offering/v1/orders/{orderID}": {
+      "get": {
+        "operationId": "getCustomerOrder",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found or unavailable to this principal.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/orders/"
+          }
+        }
+      }
+    },
+    "/api/app/v1/auth/capabilities": {
+      "get": {
+        "operationId": "getCustomerAuthCapabilities",
+        "summary": "Discover customer OTP delivery methods",
+        "x-zon-owner": "auth-service",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OTPAuthCapabilities"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "auth-service",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/auth/capabilities"
+          }
+        }
+      }
+    },
+    "/api/app/v1/auth/otp/challenges": {
+      "post": {
+        "operationId": "createCustomerOTPChallenge",
+        "summary": "Send a customer login code",
+        "x-zon-owner": "auth-service",
+        "security": [],
+        "description": "Requires the configured customer Origin. JSON body limit is 4096 bytes. Accepted delivery is not confirmation of recipient receipt. Challenge lifetime is five minutes.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/OTPChallengeInput"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/OTPChallengeCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApplicationAuthInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApplicationAuthMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApplicationAuthLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "auth-service",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/auth/otp/challenges"
+          }
+        }
+      }
+    },
+    "/api/app/v1/auth/otp/verify": {
+      "post": {
+        "operationId": "verifyCustomerOTP",
+        "summary": "Exchange a customer code for a cookie session",
+        "x-zon-owner": "auth-service",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/OTPVerifyInput"
+        },
+        "responses": {
+          "200": {
+            "description": "Empty JSON object; sets Secure, HttpOnly, SameSite=Lax __Host-app_session cookie at / with 30-day Max-Age. No bearer token is returned.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyAuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApplicationAuthInvalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApplicationAuthMediaType"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "auth-service",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/auth/otp/verify"
+          }
+        }
+      }
+    },
+    "/api/app/v1/auth/session": {
+      "get": {
+        "operationId": "getCustomerSession",
+        "summary": "Check the customer cookie session",
+        "x-zon-owner": "auth-service",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ApplicationSessionValid"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "auth-service",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/auth/session"
+          }
+        }
+      }
+    },
+    "/api/app/v1/auth/logout": {
+      "post": {
+        "operationId": "logoutCustomer",
+        "summary": "Revoke and clear the customer session",
+        "x-zon-owner": "auth-service",
+        "security": [],
+        "description": "Origin required; idempotent even when no cookie is present. Revokes the supplied customer cookie and expires it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ApplicationLoggedOut"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "auth-service",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/auth/logout"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/nearby": {
+      "post": {
+        "operationId": "findNearbyOnboardingZones",
+        "summary": "Find up to five nearby visible zonities",
+        "x-zon-owner": "application-identity",
+        "security": [
+          {
+            "customerSession": []
+          },
+          {}
+        ],
+        "description": "Discovery token in body takes precedence over cookie. Exact customer Origin and rate limiter required; strict JSON up to 4096 bytes. Radius zero or omitted defaults to 10 km; valid search radius is at most 10 km.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "discovery_token": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "radius_km": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "default": 10
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nearby physical zonities and resolved subject.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "zones",
+                    "application_user_id",
+                    "audience"
+                  ],
+                  "properties": {
+                    "zones": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "$ref": "#/components/schemas/OnboardingZone"
+                      }
+                    },
+                    "application_user_id": {
+                      "type": "string"
+                    },
+                    "audience": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApplicationAuthInvalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApplicationAuthMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApplicationAuthLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/nearby"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/memberships": {
+      "get": {
+        "operationId": "listCustomerMemberships",
+        "summary": "List active customer zonity memberships",
+        "x-zon-owner": "application-identity",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active memberships.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "memberships"
+                  ],
+                  "properties": {
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "operator_account_id",
+                          "zone_id",
+                          "zone_type",
+                          "name"
+                        ],
+                        "properties": {
+                          "operator_account_id": {
+                            "type": "string"
+                          },
+                          "zone_id": {
+                            "type": "string"
+                          },
+                          "zone_type": {
+                            "$ref": "#/components/schemas/IdentityZoneType"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/memberships"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/join": {
+      "post": {
+        "operationId": "requestCustomerZoneMembership",
+        "summary": "Request membership of a nearby zonity",
+        "x-zon-owner": "application-identity",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "description": "Discovery token alone cannot authorize joining. Uses actual location, authoritative zone visibility and join radius; existing request returns 200, new request 201.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "discovery_token": {
+                    "type": "string",
+                    "description": "Accepted but not used to authorize membership."
+                  },
+                  "zone_id": {
+                    "type": "string"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ZoneMembershipRequested"
+          },
+          "201": {
+            "$ref": "#/components/responses/ZoneMembershipRequested"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApplicationAuthInvalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApplicationAuthMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApplicationAuthLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/join"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/zone-requests": {
+      "post": {
+        "operationId": "requestCustomerZoneCreation",
+        "summary": "Request a new zonity",
+        "x-zon-owner": "application-identity",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Submitted zonity request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "status"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApplicationAuthInvalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApplicationAuthMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApplicationAuthLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/zone-requests"
+          }
+        }
+      }
+    },
+    "/api/offering/v1/release": {
+      "get": {
+        "operationId": "getOfferingAPIRelease",
+        "summary": "Identify the customer offering HTTP interface",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [
+            "orders.read"
+          ],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/release"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Offering interface identity; source revision is supplied by the appliance version endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "service",
+                    "public_api_version"
+                  ],
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "offering-svc"
+                    },
+                    "public_api_version": {
+                      "type": "string",
+                      "const": "v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        }
+      }
+    }
+  }
+}

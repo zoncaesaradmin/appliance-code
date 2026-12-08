@@ -29,6 +29,63 @@ assets. The public document excludes private operations and unreferenced private
 definitions; installation needs no external documentation server. Generated
 outputs are checked in and must match the owned sources exactly.
 
+### Categorized developer contracts and common definitions
+
+`source/shared.yaml` is the canonical source for common definitions, including
+errors, authentication, parameters and reusable models. Domain-specific
+definitions can live with their owning domain. Generation merges those owned
+definitions and produces the public `common.openapi.json`; there is no second
+manually maintained copy of a shared definition.
+
+The generated developer directory is
+`services/controlplane-ui/public/api-contracts/v1/`. It contains:
+
+| File | Client scope |
+| --- | --- |
+| `customer.openapi.json` | Customer login, onboarding and commerce |
+| `provider.openapi.json` | Provider login, profiles, staff, tools and offerings |
+| `operator.openapi.json` | Operator login, shared session lifecycle and operator APIs |
+| `console.openapi.json` | Appliance administration and shared console APIs |
+| `platform.openapi.json` | Complete public API |
+| `common.openapi.json` | Public definitions reused by all categories |
+| `bundled/<category>.openapi.json` | The same category with its definitions included |
+
+The category files reference `./common.openapi.json` by relative `$ref`; distribute
+them together. Security scheme names remain declared locally as references to
+common definitions, as required by OpenAPI's named security requirements. The
+`bundled/` variants are self-contained for tools accepting one input file. These
+are generated representations of the same contract, not separate API versions.
+Generation validates both forms offline and the contract gate rejects stale
+outputs. Changes to a common definition automatically reach every relevant bundle.
+
+Authentication endpoints with anonymous audiences are grouped by their application
+path. Other shared operations can appear in multiple declared audience bundles.
+Capability discovery is included in every client category. Operator and console
+bundles both include session, refresh, logout and password APIs; login remains
+audience-specific. This follows the existing runtime/client flows without changing
+the API's authorization policy.
+The union of customer/provider/operator/console contracts covers the complete
+public contract; private operations and unused private definitions remain excluded
+from every public export. The existing combined/private files remain internal
+development artifacts. A new public surface with an unknown category fails export
+until its client classification is defined.
+
+The UI image's existing static-asset build includes this directory, served after
+deployment at `/api-contracts/v1/`. `/api-contract-v1.json` remains the complete
+public contract at its existing address. No service endpoint or authorization
+rule is changed by categorization. To create a portable developer archive after
+generation, run from the appliance-code root:
+
+```sh
+tar -czf /tmp/zon-platform-api-0.1.0.tar.gz \
+  -C services/controlplane-ui/public/api-contracts/v1 .
+```
+
+Use the contract's `info.version` in the archive name for each release. The
+generated README explains relative references, runtime base-URL configuration,
+audiences and browser Origin/cookie requirements. This archive is documentation
+and client input; the signed appliance bundle remains the product distribution.
+
 The validator and generators reuse the existing lockfile-provisioned OpenAPI and
 JSON Schema tooling. References must resolve locally. No remote schema lookup,
 runtime code fetch, or target-specific bundle identity is introduced.

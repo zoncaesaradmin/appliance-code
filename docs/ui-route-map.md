@@ -1,5 +1,12 @@
 # Appliance UI route map
 
+Public API documentation assets are served by the existing UI static-file handler:
+`/api-contract-v1.json` contains the complete public contract, while
+`/api-contracts/v1/*.openapi.json` provides categorized contracts and reusable
+`common.openapi.json`. `/api-contracts/v1/bundled/*.openapi.json` contains the
+self-contained variants. GET/HEAD serve local files without downstream API calls
+or a login requirement. Private service contracts remain outside the public assets.
+
 This document records browser-visible UI boundaries and the control-plane
 authentication calls behind them. UI pages remain in the control-plane UI
 image; product APIs remain owned and authorized by the control plane.

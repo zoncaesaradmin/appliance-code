@@ -1,0 +1,2340 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zon Operator API",
+    "version": "0.1.0",
+    "description": "REST contract for platform APIs used by browser UI, CLI, SDKs, and automation clients. The React SPA calls this contract directly from the browser; UI static asset routes are intentionally not part of this API contract. When the inference capability is enabled, the authenticated `/ai/v1/*` prefix is a transparent streaming proxy to every OpenAI-compatible `/v1/*` endpoint implemented by the selected runtime; the control plane removes only the `/ai` prefix.\n"
+  },
+  "servers": [
+    {
+      "url": "https://appliance.local"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "requestBodies": {
+      "OutreachOnboardingInput": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "phone",
+                "opt_in_confirmed"
+              ],
+              "properties": {
+                "channel_id": {
+                  "type": "string",
+                  "description": "Required to disambiguate multiple configured channels."
+                },
+                "phone": {
+                  "type": "string",
+                  "description": "Trimmed before E.164 validation; leading plus and 8-15 digits required."
+                },
+                "opt_in_confirmed": {
+                  "type": "boolean",
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque"
+      }
+    },
+    "parameters": {
+      "FoundationLimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "FoundationCursor": {
+        "name": "cursor",
+        "in": "query",
+        "description": "Opaque position for this scope and filter; never an authorization credential.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FoundationStatus": {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        }
+      },
+      "FoundationEnabled": {
+        "name": "enabled",
+        "in": "query",
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responses": {
+      "InventoryInternalError": {
+        "description": "Internal operation failed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication required.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Permission denied.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ValidationProblem": {
+        "description": "Request validation failed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "GeoTextError": {
+        "description": "Current Geo upstream error is plain text with trailing newline, not a JSON envelope.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "GeoProxyError": {
+        "description": "Control-plane proxy dependency failed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "GeoAuthError": {
+        "description": "Browser authentication error is Problem Details; rejected upstream service credential returns plain text.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "GeoForbiddenError": {
+        "description": "Proxy permission denial or upstream platform-shared policy denial.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "GeoUpstreamOrProxyError": {
+        "description": "Snapshot-store failure is plain text; proxy connectivity failure is Problem Details.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OutreachOnboardingResult": {
+        "description": "Delivery adapter acceptance or eligibility skip.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "sent",
+                    "skipped"
+                  ]
+                },
+                "user_state": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "OutreachTextFailure": {
+        "description": "Channel adapter failure or invalid input; current response is plain text, not Problem Details.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OutreachForbidden": {
+        "description": "Control-plane permission denial or private adapter header rejection.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OutreachUpstreamOrProxyFailure": {
+        "description": "Identity/delivery adapter failure is plain text; control-plane proxy connectivity failure is Problem Details.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ProviderSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "operator_account_id",
+          "name",
+          "description",
+          "active",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OfferingCoverage": {
+        "type": "object",
+        "required": [
+          "offering_id",
+          "geo_zone_id",
+          "active",
+          "restricted",
+          "authorized_actions"
+        ],
+        "properties": {
+          "offering_id": {
+            "type": "string"
+          },
+          "geo_zone_id": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "authorized_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FoundationCatalogPage": {
+        "type": "object",
+        "required": [
+          "offerings"
+        ],
+        "properties": {
+          "offerings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogOffering"
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "FoundationRequestPage": {
+        "type": "object",
+        "required": [
+          "requests"
+        ],
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingAccessRequest"
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogOffering": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "runnable",
+          "version",
+          "updated_at",
+          "authorized_actions"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "participation": {
+            "$ref": "#/components/schemas/OfferingAccessRequest"
+          },
+          "authorized_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runnable": {
+            "type": "boolean",
+            "description": "An implementation is compiled into the runtime; independent of availability and participation."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OfferingAccessRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider_id",
+          "operator_account_id",
+          "catalog_slug",
+          "requested_by",
+          "request_reason",
+          "suspended",
+          "current",
+          "authorized_actions",
+          "status",
+          "version",
+          "enabled",
+          "requested_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "request_reason": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "authorized_actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operator_account_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9.-]{1,62}$"
+          },
+          "catalog_slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "requested_by": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "review_reason": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewed_by": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+          }
+        }
+      },
+      "CapabilitiesResponse": {
+        "type": "object",
+        "required": [
+          "profile",
+          "capabilities"
+        ],
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "Signed profile selected for this appliance instance."
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Trimmed and lowercased before validation; omitted, empty and whitespace-only values default to local. Session responses use canonical AuthDomain.",
+            "pattern": "^\\s*([lL][oO][cC][aA][lL])?\\s*$"
+          }
+        }
+      },
+      "AuthDomain": {
+        "type": "string",
+        "description": "Authentication domain (identity store / IdP). V1 supports only `local` — the appliance-local operator account store. On login request bodies, omitted and empty values are accepted and default to `local`. Session responses always return the resolved domain (never empty).\n",
+        "enum": [
+          "local"
+        ],
+        "default": "local",
+        "example": "local"
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": [
+          "refreshToken"
+        ],
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "refreshToken",
+          "accessExpiresAt"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "accessExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "format": "password",
+            "description": "The caller's existing local password."
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "description": "Replacement password. Must satisfy the appliance password policy and must differ from currentPassword.\n"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "operatorUserId",
+          "username",
+          "displayName",
+          "domain",
+          "authMethod",
+          "permissions"
+        ],
+        "properties": {
+          "operatorUserId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "domain": {
+            "$ref": "#/components/schemas/AuthDomain"
+          },
+          "authMethod": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "instance"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "GeoPosition": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          }
+        ],
+        "items": false
+      },
+      "GeoLinearRing": {
+        "type": "array",
+        "minItems": 4,
+        "items": {
+          "$ref": "#/components/schemas/GeoPosition"
+        },
+        "description": "Closed ring; first and last positions identical. Geometry validity enforced by PostGIS."
+      },
+      "GeoPolygonCoordinates": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/components/schemas/GeoLinearRing"
+        }
+      },
+      "GeoBoundary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "Polygon"
+              },
+              "coordinates": {
+                "$ref": "#/components/schemas/GeoPolygonCoordinates"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "MultiPolygon"
+              },
+              "coordinates": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/GeoPolygonCoordinates"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "GeoPoint": {
+        "type": "object",
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Point"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/GeoPosition"
+          }
+        }
+      },
+      "GeoZoneRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "revision",
+          "created_at",
+          "updated_at",
+          "geometry",
+          "centroid",
+          "representative_point",
+          "area_sq_m",
+          "perimeter_m",
+          "center",
+          "center_latitude",
+          "center_longitude",
+          "operator_account_id",
+          "zone_type",
+          "access_scope"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeoBoundary"
+          },
+          "centroid": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "representative_point": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "area_sq_m": {
+            "type": "number"
+          },
+          "perimeter_m": {
+            "type": "number"
+          },
+          "center": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "center_latitude": {
+            "type": "number"
+          },
+          "center_longitude": {
+            "type": "number"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "zone_type": {
+            "type": "string",
+            "enum": [
+              "residential",
+              "commercial"
+            ]
+          },
+          "access_scope": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "platform_shared"
+            ]
+          }
+        }
+      },
+      "GeoSnapshotManifest": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "snapshotId",
+          "exportedAt",
+          "zoneCount",
+          "contentKey",
+          "manifestKey",
+          "currentKey",
+          "contentSha256",
+          "contentBytes",
+          "compressedBytes"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "const": 1
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "zoneCount": {
+            "type": "integer"
+          },
+          "contentKey": {
+            "type": "string"
+          },
+          "manifestKey": {
+            "type": "string"
+          },
+          "currentKey": {
+            "type": "string"
+          },
+          "contentSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "contentBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "compressedBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/capabilities": {
+      "get": {
+        "summary": "List enabled appliance capabilities",
+        "description": "Returns the resolved profile and capability set for the running appliance instance. Browser clients should gate visible navigation and pages on these capabilities and use the profile identifier for profile-defined entry-point behavior.\n",
+        "operationId": "listCapabilities",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Active profile and enabled capabilities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "summary": "Refresh an interactive session",
+        "operationId": "refreshSession",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refreshed session credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "Log out the current interactive session",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Logged out."
+          },
+          "400": {
+            "description": "Presented credential is not an interactive session.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "appliance"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "summary": "Change the current operator's local password",
+        "description": "Verifies currentPassword for the authenticated interactive session operator, then sets newPassword. On success every session family and API token for that operator is revoked, so the caller must sign in again with the new password. API-token callers are rejected; only interactive sessions may change a password this way.\n",
+        "operationId": "changePassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed; existing sessions and API tokens were revoked."
+          },
+          "400": {
+            "description": "Not an interactive session, invalid body, password policy failure, or new password equals the current password.\n",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing authentication or incorrect current password.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "appliance"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "summary": "Get the current authenticated session",
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "Current session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "appliance"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/geo/zones": {
+      "get": {
+        "operationId": "listGeoZones",
+        "summary": "List visible Geo editor zones",
+        "description": "Account-scoped rows plus platform_shared zones. Control plane supplies authenticated account header; clients cannot select an account with that header.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.read"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/zones",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "GET /api/v1/geo/zones"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ordered zone rows from api.zones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GeoZoneRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/zones/search": {
+      "get": {
+        "operationId": "searchGeoZones",
+        "summary": "Search visible zones by name, identifier or description",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.read"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/zones/search",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "GET /api/v1/geo/zones/search"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Trimmed search text; at most 120 UTF-8 bytes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Name/id ordered zone page and total count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "zones",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "zones": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeoZoneRow"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/zones/{id}": {
+      "delete": {
+        "operationId": "deleteGeoZone",
+        "summary": "Delete a zone owned by the authenticated account",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/zones/{id}",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "DELETE /api/v1/geo/zones/{id}"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/snapshots": {
+      "get": {
+        "operationId": "listGeoSnapshots",
+        "summary": "List published Geo snapshot manifests",
+        "description": "Lists configured snapshot storage prefix; current implementation does not filter manifests by operator account.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.read"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/snapshots",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "GET /api/v1/geo/snapshots"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Snapshot storage prefix and manifests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "prefix",
+                    "snapshots"
+                  ],
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    },
+                    "snapshots": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeoSnapshotManifest"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoUpstreamOrProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/snapshots/export": {
+      "post": {
+        "operationId": "exportGeoSnapshot",
+        "summary": "Export visible zones into immutable object-storage snapshot",
+        "description": "No request body. Exports account-visible zones and publishes content digest metadata via the configured snapshot store; this is not an HTTP GeoJSON download.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/snapshots/export",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "POST /api/v1/geo/snapshots/export"
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published snapshot manifest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoSnapshotManifest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoUpstreamOrProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/editor/rpc/save_zone": {
+      "post": {
+        "operationId": "saveGeoZone",
+        "summary": "Create or revise a Geo editor zone",
+        "description": "Strict JSON, maximum 2 MiB. p_id and p_revision must both be provided or both omitted/null. Boundary must be valid, nonempty, two-dimensional Polygon/MultiPolygon in SRID 4326, at most 10000 points, within geographic bounds. Revision conflict currently returns 400, not 409. Empty p_zone_type defaults residential. Empty p_access_scope defaults platform_shared for default-operator-account, otherwise operator. Only the default account may create platform_shared zones. Response is the JSON string UUID.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/editor/rpc/save_zone",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "POST /api/v1/geo/editor/rpc/save_zone"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "p_name",
+                  "p_geometry"
+                ],
+                "properties": {
+                  "p_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Nonblank and at most 120 UTF-8 bytes."
+                  },
+                  "p_description": {
+                    "type": "string"
+                  },
+                  "p_geometry": {
+                    "$ref": "#/components/schemas/GeoBoundary"
+                  },
+                  "p_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "p_revision": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "p_zone_type": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "residential",
+                      "commercial"
+                    ]
+                  },
+                  "p_access_scope": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "operator",
+                      "platform_shared"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved zone identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/GeoForbiddenError"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoProxyError"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/auth/login": {
+      "post": {
+        "operationId": "operatorLogin",
+        "summary": "Sign in as operator staff",
+        "x-zon-owner": "controlplane",
+        "security": [],
+        "description": "Uses the local password verifier, but requires an active operator-account membership and operator-member role and rejects the administrator role. Ordinary console users and bootstrap appliance administrators cannot use this entrypoint. Returns the same bearer/refresh credentials as console login.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operator staff session credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "423": {
+            "description": "Account temporarily locked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InventoryInternalError"
+          }
+        },
+        "x-zon": {
+          "owner": "controlplane",
+          "visibility": "public",
+          "audiences": [
+            "anonymous"
+          ],
+          "permissions": []
+        }
+      }
+    },
+    "/api/v1/operator/providers": {
+      "get": {
+        "summary": "List active providers",
+        "operationId": "listOperatorProviders",
+        "responses": {
+          "200": {
+            "description": "Providers created through direct profile completion.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "providers"
+                  ],
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProviderSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/providers",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/offering-access-requests": {
+      "get": {
+        "summary": "List provider offering-access requests",
+        "operationId": "listOperatorOfferingAccessRequests",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FoundationLimit"
+          },
+          {
+            "$ref": "#/components/parameters/FoundationCursor"
+          },
+          {
+            "$ref": "#/components/parameters/FoundationStatus"
+          },
+          {
+            "$ref": "#/components/parameters/FoundationEnabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Offering-access requests for the operator account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationRequestPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offering-access-requests",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offering-access-requests"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/offering-access-requests/{id}": {
+      "post": {
+        "summary": "Review a provider offering-access request",
+        "operationId": "reviewOperatorOfferingAccessRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reviewed offering-access request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingAccessRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid approval decision or malformed JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Offering-access request not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Only POST is supported; Allow identifies the supported method.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version or conflicting approval decision; identical retries are idempotent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Approval storage or authoritative dependency is unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offering-access-requests/{id}",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offering-access-requests/"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/offering-coverage/{offeringID}": {
+      "get": {
+        "operationId": "listOperatorOfferingCoverage",
+        "parameters": [
+          {
+            "name": "offeringID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped retained commerce coverage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "coverage"
+                  ],
+                  "properties": {
+                    "coverage": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OfferingCoverage"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offering-coverage/"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/offering-coverage/{offeringID}/{geoZoneID}": {
+      "put": {
+        "operationId": "removeOperatorCoverageRestriction",
+        "parameters": [
+          {
+            "name": "offeringID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "geoZoneID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restriction removed without resetting provider preference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingCoverage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offering-coverage/"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "restrictOperatorOfferingCoverage",
+        "parameters": [
+          {
+            "name": "offeringID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "geoZoneID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operator coverage restriction saved."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offering-coverage/"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/offerings": {
+      "get": {
+        "summary": "List platform offering catalog entries",
+        "operationId": "listOfferingCatalog",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FoundationLimit"
+          },
+          {
+            "$ref": "#/components/parameters/FoundationCursor"
+          },
+          {
+            "$ref": "#/components/parameters/FoundationEnabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Offering catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationCatalogPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offerings",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offerings"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace enabled state for the platform offering catalog",
+        "operationId": "updateOfferingCatalog",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "offerings"
+                ],
+                "properties": {
+                  "offerings": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "slug",
+                        "enabled",
+                        "version"
+                      ],
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated offering catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationCatalogPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Offering not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Offering catalog entry is disabled for an existing downstream operation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/offerings",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/offerings"
+          }
+        }
+      }
+    },
+    "/api/v1/outreach/zonity-onboarding": {
+      "post": {
+        "operationId": "sendOperatorZonityOnboarding",
+        "summary": "Send opted-in customer zonity onboarding outreach",
+        "description": "Requires outreach.send through the authenticated control-plane proxy. Optional channel_id must select a configured customer channel; it may be omitted only when one channel is available. Strict JSON body up to 16 KiB. sent denotes acceptance by the delivery adapter, not confirmed recipient delivery. Ineligible recipients return skipped with HTTP 200. No provider-specific channel is created.",
+        "x-zon": {
+          "owner": "channel-integration",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "outreach.send"
+          ],
+          "capability": "channel-integrations",
+          "upstreamPath": "/internal/v1/channel/outreach/operator",
+          "implementation": {
+            "file": "services/channel-integration/internal/outreach/handler.go",
+            "registration": "POST /internal/v1/channel/outreach/operator"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/OutreachOnboardingInput"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OutreachOnboardingResult"
+          },
+          "400": {
+            "$ref": "#/components/responses/OutreachTextFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/OutreachForbidden"
+          },
+          "415": {
+            "$ref": "#/components/responses/OutreachTextFailure"
+          },
+          "502": {
+            "$ref": "#/components/responses/OutreachUpstreamOrProxyFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OutreachTextFailure"
+          }
+        }
+      }
+    }
+  }
+}
