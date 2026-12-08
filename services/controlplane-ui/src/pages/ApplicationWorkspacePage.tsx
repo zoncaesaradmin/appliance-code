@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Card, LocationMap, PageFrame, type MapLocation } from "../components";
+import { Card, LocationMap, PageFrame } from "../components";
 import { navigate } from "../lib/navigate";
-import { applicationAuth, presentedAuthError, requiresSignIn, type ActiveMembership, type NearbyZone } from "../lib/applicationAuth";
+import { applicationAuth, presentedAuthError, type ActiveMembership } from "../lib/applicationAuth";
 import type { Session } from "../types";
 
-type GeoLocation = MapLocation & { accuracy?: number };
+import { useNearbyDiscovery, type GeoLocation } from "../workspaces/customer/useNearbyDiscovery";
+import { offeringModules } from "../offerings/registry";
 
 function formatLocation(location: GeoLocation): string {
   const coordinates = `${location.latitude.toFixed(4)}°, ${location.longitude.toFixed(4)}°`;
@@ -16,6 +17,8 @@ function formatLocation(location: GeoLocation): string {
  * changing the operator console route tree or its API contracts.
  */
 export function ApplicationWorkspacePage(props: { pathname: string; session: Session }): React.JSX.Element {
+  const module = offeringModules.resolve(props.pathname);
+  if (module) return module.Component ? <module.Component pathname={props.pathname} /> : <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
   if (props.pathname === "/app/discover") {
     return <NearbyDiscoveryPage />;
   }
@@ -88,91 +91,7 @@ function ActiveMembershipSummary(props: { memberships: ActiveMembership[] }): Re
 }
 
 function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }): React.JSX.Element {
-  const [zones, setZones] = useState<NearbyZone[]>([]);
-  const [status, setStatus] = useState<"locating" | "loading" | "ready" | "joined">("locating");
-  const [selected, setSelected] = useState("");
-  const [joinMode, setJoinMode] = useState("");
-  const [error, setError] = useState("");
-  const [location, setLocation] = useState<GeoLocation | null>(null);
-  const [locationSource, setLocationSource] = useState<"current" | "pinned">("current");
-  const [choosingAnother, setChoosingAnother] = useState(false);
-  const [locationNeedsSearch, setLocationNeedsSearch] = useState(false);
-
-  async function findNearby(nextLocation: GeoLocation, source: "current" | "pinned" = "current"): Promise<void> {
-    setLocation(nextLocation);
-    setLocationSource(source);
-    setSelected("");
-    setError("");
-    setChoosingAnother(false);
-    setLocationNeedsSearch(false);
-    setStatus("loading");
-    try {
-      const result = await applicationAuth.nearby(nextLocation.latitude, nextLocation.longitude);
-      setZones(result.zones);
-      setStatus("ready");
-    } catch (reason: unknown) {
-      setError(presentedAuthError(reason, "Could not find nearby zonities."));
-      setStatus("ready");
-    }
-  }
-
-  async function locate(): Promise<void> {
-    setError("");
-    setChoosingAnother(false);
-    if (!navigator.geolocation) {
-      setError("Location is not available in this browser.");
-      setStatus("ready");
-      return;
-    }
-    setStatus("locating");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        void findNearby({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
-      },
-      () => { setError("We could not read your location. Allow location access and try again."); setStatus("ready"); },
-      { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 }
-    );
-  }
-
-  useEffect(() => {
-    void locate();
-  }, []);
-
-  async function join(): Promise<void> {
-    if (!selected || !location) return;
-    setError("");
-    try {
-      const result = await applicationAuth.join(selected, location.latitude, location.longitude);
-      setJoinMode(result.approval_mode);
-      setStatus("joined");
-      props.onJoined();
-    } catch (reason: unknown) {
-      setError(presentedAuthError(reason, "Could not submit the join request."));
-    }
-  }
-
-  function startMapPick(): void {
-    if (!location) {
-      void locate();
-      return;
-    }
-    setChoosingAnother(true);
-    setLocationNeedsSearch(false);
-    setError("");
-    setStatus("ready");
-  }
-
-  function selectAnother(nextLocation: MapLocation): void {
-    setChoosingAnother(true);
-    setLocation({ ...nextLocation });
-    setLocationSource("pinned");
-    setLocationNeedsSearch(true);
-    setZones([]);
-    setSelected("");
-  }
-
-  const mapInteractive = Boolean(location) && status !== "joined" && status !== "locating" && status !== "loading";
-  const showLocationActions = status !== "joined" && status !== "locating" && status !== "loading";
+  const { zones, status, selected, setSelected, joinMode, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions } = useNearbyDiscovery({ onJoined: props.onJoined });
 
   return <div className="application-modal-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose(); }}>
     <section className="application-modal" role="dialog" aria-modal="true" aria-labelledby="application-nearby-title">
@@ -188,8 +107,8 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
       </div> : null}
       {locationNeedsSearch ? <button className="button button--primary application-modal__primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
       {status === "ready" && zones.length > 0 && !locationNeedsSearch && !choosingAnother ? <>
-        <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div>
-        <button className="button button--primary application-modal__primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button>
+        <div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div>
+        <button className="button button--primary application-modal__primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button>
       </> : null}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <div className="application-modal__empty"><p>There are no zonities within 10 km of your current location yet.</p><button className="button button--primary application-modal__primary" type="button" onClick={startMapPick}>Choose another location</button></div> : null}
       {status === "joined" ? <p className="application-modal__empty">{joinMode === "auto_no_admin" ? "You joined this zonity." : "Your request was sent to the zonity admin."}</p> : null}
@@ -204,107 +123,8 @@ function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }):
 }
 
 function NearbyDiscoveryPage(): React.JSX.Element {
-  const [zones, setZones] = useState<NearbyZone[]>([]);
-  const [status, setStatus] = useState<"idle" | "locating" | "loading" | "ready" | "joined">("idle");
-  const [error, setError] = useState("");
-  const [selected, setSelected] = useState("");
-  const [joinMode, setJoinMode] = useState("");
-  const discoveryToken = new URLSearchParams(window.location.search).get("token") ?? "";
-  const locationStorageKey = `zonited-onboarding-location:${discoveryToken || "session"}`;
-  const [location, setLocation] = useState<GeoLocation | null>(() => {
-    try {
-      const value = JSON.parse(window.sessionStorage.getItem(locationStorageKey) ?? "null") as { latitude?: number; longitude?: number } | null;
-      return value && typeof value.latitude === "number" && typeof value.longitude === "number" ? { latitude: value.latitude, longitude: value.longitude } : null;
-    } catch {
-      return null;
-    }
-  });
-  const [locationSource, setLocationSource] = useState<"current" | "pinned">("current");
-  const [choosingAnother, setChoosingAnother] = useState(false);
-  const [locationNeedsSearch, setLocationNeedsSearch] = useState(false);
-
-  async function findNearby(nextLocation: GeoLocation, source: "current" | "pinned" = "current"): Promise<void> {
-    setLocation(nextLocation);
-    setLocationSource(source);
-    setError("");
-    setChoosingAnother(false);
-    setLocationNeedsSearch(false);
-    setStatus("loading");
-    window.sessionStorage.setItem(locationStorageKey, JSON.stringify(nextLocation));
-    try {
-      const result = await applicationAuth.nearby(nextLocation.latitude, nextLocation.longitude, discoveryToken);
-      setZones(result.zones);
-      setStatus("ready");
-    } catch (reason: unknown) {
-      setError(presentedAuthError(reason, "Could not find nearby zonities."));
-      setStatus("idle");
-    }
-  }
-
-  async function locate(): Promise<void> {
-    setError("");
-    setChoosingAnother(false);
-    if (!navigator.geolocation) { setError("Location is not available in this browser. Use the app from a device with location enabled."); return; }
-    setStatus("locating");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        void findNearby({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
-      },
-      () => { setError("We could not read your location. Allow location access and try again."); setStatus("idle"); },
-      { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 }
-    );
-  }
-
-  useEffect(() => {
-    // Discovery is the post-OTP landing flow. Resolve the browser's current
-    // location immediately so the user sees nearby zones without an extra
-    // A cached location is only a map fallback; it must not suppress the fresh
-    // nearby search.
-    void locate();
-  }, []);
-
-  function startMapPick(): void {
-    if (!location) {
-      void locate();
-      return;
-    }
-    setChoosingAnother(true);
-    setLocationNeedsSearch(false);
-    setError("");
-    setStatus("ready");
-  }
-
-  function selectAnother(nextLocation: MapLocation): void {
-    setChoosingAnother(true);
-    setLocation({ ...nextLocation });
-    setLocationSource("pinned");
-    setLocationNeedsSearch(true);
-    setZones([]);
-    setSelected("");
-  }
-
-  async function join(): Promise<void> {
-    if (!selected) return;
-    setError("");
-    try {
-      await applicationAuth.session();
-      if (!location) {
-        setError("Share your location before requesting access.");
-        return;
-      }
-      const result = await applicationAuth.join(selected, location.latitude, location.longitude);
-      setJoinMode(result.approval_mode);
-      setStatus("joined");
-    } catch (reason: unknown) {
-      if (requiresSignIn(reason)) {
-        navigate(`/app/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        return;
-      }
-      setError(presentedAuthError(reason, "Could not submit the join request."));
-    }
-  }
-
-  const mapInteractive = Boolean(location) && status !== "joined" && status !== "locating" && status !== "loading";
+  const discoveryToken = new URLSearchParams(window.location.search).get("token") || "";
+  const { zones, status, selected, setSelected, joinMode, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive } = useNearbyDiscovery({ discoveryToken, locationStorageKey: `zonited-onboarding-location:${discoveryToken || "session"}`, verifySession: true });
 
   return <PageFrame title="Find nearby zonities" eyebrow="Discovery" description="We’ll use your current location to find nearby zonities. Choose another location only if you need to search elsewhere." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
     <div className="application-home">
@@ -322,8 +142,9 @@ function NearbyDiscoveryPage(): React.JSX.Element {
         {locationNeedsSearch ? <button className="button button--primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </Card>
+      {status === "locating" || status === "loading" ? <p role="status">{status === "locating" ? "Getting your location…" : "Finding zonities near you…"}</p> : null}
       {status === "joined" ? <Card title={joinMode === "auto_no_admin" ? "You are in" : "Request sent"} subtitle={joinMode === "auto_no_admin" ? "This zonity does not have a zonity admin yet." : "The zonity admin can review your request."}><p>{joinMode === "auto_no_admin" ? "Your request was approved automatically because there is no active zonity admin." : "Your request is pending zonity admin approval."}</p></Card> : null}
-      {status !== "joined" && zones.length > 0 && !choosingAnother ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected} onClick={() => void join()}>Request access</button></Card> : null}
+      {status === "ready" && zones.length > 0 && !choosingAnother ? <Card title="Nearby zones" subtitle="Choose one to request access."><div className="application-zone-list">{zones.map((zone) => <label className="application-zone-option" key={zone.id}><input type="radio" name="zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => setSelected(zone.id)} /><span><strong>{zone.name}</strong><small>{zone.inside_boundary ? "You’re inside this zonity" : `${zone.distance_km.toFixed(1)} km from center`}</small></span></label>)}</div><button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button></Card> : null}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <Card title="No nearby zonities yet" subtitle="Search another location if you need to look elsewhere."><p>We did not find a public zonity within 10 km of your current location.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
     </div>
   </PageFrame>;

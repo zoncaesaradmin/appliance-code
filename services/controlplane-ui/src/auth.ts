@@ -2,6 +2,8 @@ import type { LoginResponse } from "./types";
 
 const AUTH_STORAGE_KEY = "appliance.controlplane-ui.auth";
 const AUTH_PERSIST_KEY = "appliance.controlplane-ui.auth.persist";
+let sessionGeneration = 0;
+let observedAuthRaw: string | null | undefined;
 
 function readStore(store: Storage | undefined, key: string): string | null {
   try {
@@ -39,8 +41,18 @@ export function setAuthPersist(persist: boolean): void {
   removeStore(window.localStorage, AUTH_PERSIST_KEY);
 }
 
-function readAuthRaw(): string | null {
+function storedAuthRaw(): string | null {
   return readStore(window.localStorage, AUTH_STORAGE_KEY) || readStore(window.sessionStorage, AUTH_STORAGE_KEY);
+}
+
+function readAuthRaw(): string | null {
+  const raw = storedAuthRaw();
+  // Also invalidate pending work when another tab replaces persisted credentials.
+  if (raw !== observedAuthRaw) {
+    sessionGeneration += 1;
+    observedAuthRaw = raw;
+  }
+  return raw;
 }
 
 export function loadAuth(): LoginResponse | null {
@@ -61,13 +73,38 @@ export function saveAuth(tokens: LoginResponse | null): void {
     clearAuth();
     return;
   }
+  sessionGeneration += 1;
+  writeAuth(tokens);
+}
+
+function writeAuth(tokens: LoginResponse): void {
   const serialized = JSON.stringify(tokens);
   removeStore(window.sessionStorage, AUTH_STORAGE_KEY);
   removeStore(window.localStorage, AUTH_STORAGE_KEY);
   writeStore(isAuthPersisted() ? window.localStorage : window.sessionStorage, AUTH_STORAGE_KEY, serialized);
+  observedAuthRaw = storedAuthRaw();
 }
 
 export function clearAuth(): void {
+  sessionGeneration += 1;
   removeStore(window.sessionStorage, AUTH_STORAGE_KEY);
   removeStore(window.localStorage, AUTH_STORAGE_KEY);
+  observedAuthRaw = storedAuthRaw();
+}
+
+export function captureAuthSession() {
+  const tokens = loadAuth();
+  return { generation: sessionGeneration, tokens };
+}
+
+export function isAuthSessionCurrent(generation: number): boolean {
+  readAuthRaw();
+  return generation === sessionGeneration;
+}
+
+/** Token rotation belongs to the same session; login/saveAuth starts a new one. */
+export function saveRefreshedAuth(generation: number, tokens: LoginResponse): boolean {
+  if (!isAuthSessionCurrent(generation)) return false;
+  writeAuth(tokens);
+  return true;
 }

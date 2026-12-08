@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -59,8 +58,6 @@ type Config struct {
 	DefaultCustomerChannelID string
 	DefaultProviderChannelID string
 	WebhookCredentials       []WebhookCredential
-	ProviderURL              string
-	ProviderAuth             string
 }
 
 func Load(get func(string) string) (Config, error) {
@@ -78,14 +75,6 @@ func Load(get func(string) string) (Config, error) {
 	c.IdentityURL = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_URL"))
 	c.IdentityKey = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_KEY"))
 	c.MessagingURL = strings.TrimSpace(get("CAPP_MESSAGING_URL"))
-	c.ProviderURL = strings.TrimSpace(get("CAPP_PROVIDER_SERVICE_URL"))
-	c.ProviderAuth = strings.TrimSpace(get("CAPP_PROVIDER_SERVICE_AUTH"))
-	if c.ProviderURL != "" {
-		parsed, parseErr := url.Parse(c.ProviderURL)
-		if parseErr != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Config{}, errors.New("CAPP_PROVIDER_SERVICE_URL must be an absolute HTTP(S) URL")
-		}
-	}
 	if c.MessagingURL != "" {
 		encodedKey := strings.TrimSpace(get("CAPP_OTP_DELIVERY_KEY"))
 		decodedKey, decodeErr := base64.StdEncoding.DecodeString(encodedKey)
@@ -164,12 +153,6 @@ func Load(get func(string) string) (Config, error) {
 				return Config{}, errors.New("all WhatsApp channels must use the same outreach_key")
 			}
 		}
-	}
-	if len(providerChannels) > 0 && (c.ProviderURL == "" || len(c.ProviderAuth) < 32) {
-		return Config{}, errors.New("provider WhatsApp channels require CAPP_PROVIDER_SERVICE_URL and a protected CAPP_PROVIDER_SERVICE_AUTH")
-	}
-	if c.MessagingURL != "" && c.ProviderURL != "" && len(providerChannels) == 0 {
-		return Config{}, errors.New("provider WhatsApp channels are required when provider OTP delivery is enabled")
 	}
 	if c.MessagingURL != "" {
 		for _, channel := range channels {

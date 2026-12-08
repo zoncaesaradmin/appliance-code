@@ -13,23 +13,25 @@ import (
 )
 
 var (
+	ErrInvalid               = errors.New("invalid provider input")
 	ErrForbidden             = errors.New("provider access forbidden")
 	ErrNotFound              = errors.New("provider not found")
 	ErrConflict              = errors.New("provider already exists")
+	ErrLastAdministrator     = errors.New("provider must retain an active administrator")
 	ErrUnavailable           = errors.New("provider store unavailable")
 	idPattern                = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	actorIDPattern           = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 	operatorAccountIDPattern = regexp.MustCompile(`^[a-z][a-z0-9.-]{1,62}$`)
-	catalogSlugPattern       = regexp.MustCompile(`^[a-z0-9-]{2,64}$`)
 )
 
 type Provider struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Active      bool      `json:"active"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	OperatorAccountID string    `json:"operator_account_id"`
+	Description       string    `json:"description"`
+	Active            bool      `json:"active"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 type Membership struct {
@@ -54,30 +56,13 @@ type AddMemberInput struct {
 type UpdateInput struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
-	Active      *bool   `json:"active"`
 }
 
 type Context struct {
-	UserID    string     `json:"user_id"`
-	Role      string     `json:"role,omitempty"`
-	Operator  bool       `json:"operator"`
-	Providers []Provider `json:"providers"`
-}
-
-type OfferingAccessRequest struct {
-	ID                string     `json:"id"`
-	ProviderID        string     `json:"provider_id"`
-	ProviderName      string     `json:"provider_name,omitempty"`
-	OperatorAccountID string     `json:"operator_account_id"`
-	CatalogSlug       string     `json:"catalog_slug"`
-	RequestedBy       string     `json:"requested_by"`
-	Status            string     `json:"status"`
-	Enabled           bool       `json:"enabled"`
-	ReviewReason      string     `json:"review_reason,omitempty"`
-	RequestedAt       time.Time  `json:"requested_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	ReviewedAt        *time.Time `json:"reviewed_at,omitempty"`
-	ReviewedBy        string     `json:"reviewed_by,omitempty"`
+	UserID             string     `json:"user_id"`
+	Role               string     `json:"role,omitempty"`
+	Providers          []Provider `json:"providers"`
+	SelectedProviderID string     `json:"selected_provider_id,omitempty"`
 }
 
 type Tool struct {
@@ -94,31 +79,6 @@ type Tool struct {
 type ToolInput struct {
 	Enabled       bool           `json:"enabled"`
 	Configuration map[string]any `json:"configuration"`
-}
-
-type ChannelEvent struct {
-	MessageID string         `json:"message_id"`
-	Sender    string         `json:"sender"`
-	Message   map[string]any `json:"message"`
-}
-
-type Store interface {
-	List(ctx context.Context, actorID string, operator bool) ([]Provider, error)
-	Create(ctx context.Context, actorID string, input CreateInput) (Provider, error)
-	Get(ctx context.Context, actorID, providerID string, operator bool) (Provider, error)
-	ListMembers(ctx context.Context, actorID, providerID string, operator bool) ([]Membership, error)
-	AddMember(ctx context.Context, actorID, providerID string, input AddMemberInput, operator bool) (Membership, error)
-	Update(ctx context.Context, actorID, providerID string, input UpdateInput, operator bool) (Provider, error)
-	Context(ctx context.Context, actorID string, operator bool) (Context, error)
-	ListToolCatalog(context.Context) ([]ToolDefinition, error)
-	ListTools(ctx context.Context, actorID, providerID string, operator bool) ([]Tool, error)
-	SetTool(ctx context.Context, actorID, providerID, toolID string, input ToolInput, operator bool) (Tool, error)
-	RecordChannelEvent(ctx context.Context, channelID string, event ChannelEvent) error
-	ListOfferingAccess(ctx context.Context, actorID, providerID string, operator bool) ([]OfferingAccessRequest, error)
-	RequestOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string) (OfferingAccessRequest, error)
-	SetOfferingAccess(ctx context.Context, actorID, providerID, catalogSlug string, enabled bool) (OfferingAccessRequest, error)
-	ListOfferingAccessRequests(ctx context.Context, actorID, operatorAccountID, status string) ([]OfferingAccessRequest, error)
-	ReviewOfferingAccess(ctx context.Context, actorID, operatorAccountID, requestID, status, reason string) (OfferingAccessRequest, error)
 }
 
 type PostgresStore struct {
@@ -142,16 +102,14 @@ func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 	return &PostgresStore{db: db, toolCatalog: toolCatalog, toolDefinitions: toolDefinitions}, nil
 }
 
-func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool) ([]Provider, error) {
+func (s *PostgresStore) List(ctx context.Context, actorID string) ([]Provider, error) {
 	if !actorIDPattern.MatchString(actorID) {
-		return nil, errors.New("invalid provider actor")
+		return nil, fmt.Errorf("%w: actor", ErrInvalid)
 	}
-	query := `SELECT p.id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
 	args := []any{}
-	if !operator {
-		query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$1 AND m.active`
-		args = append(args, actorID)
-	}
+	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$1 AND m.active`
+	args = append(args, actorID)
 	query += ` WHERE p.active ORDER BY p.created_at,p.id`
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -161,7 +119,7 @@ func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool)
 	providers := make([]Provider, 0)
 	for rows.Next() {
 		var item Provider
-		if err := rows.Scan(&item.ID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan provider: %w", err)
 		}
 		item.CreatedAt = item.CreatedAt.UTC()
@@ -176,7 +134,7 @@ func (s *PostgresStore) List(ctx context.Context, actorID string, operator bool)
 
 func (s *PostgresStore) Create(ctx context.Context, actorID string, input CreateInput) (Provider, error) {
 	if !actorIDPattern.MatchString(actorID) || !operatorAccountIDPattern.MatchString(strings.TrimSpace(input.OperatorAccountID)) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 160 || len(input.Description) > 2000 {
-		return Provider{}, errors.New("invalid provider")
+		return Provider{}, fmt.Errorf("%w: profile", ErrInvalid)
 	}
 	id, err := newID()
 	if err != nil {
@@ -187,6 +145,9 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 		return Provider{}, fmt.Errorf("begin provider: %w", err)
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "provider-profile:"+actorID); err != nil {
+		return Provider{}, err
+	}
 	var existingID string
 	if err := tx.QueryRowContext(ctx, `SELECT provider_id FROM provider_memberships WHERE user_id=$1 AND active ORDER BY created_at,provider_id LIMIT 1`, actorID).Scan(&existingID); err == nil {
 		return Provider{}, ErrConflict
@@ -194,12 +155,15 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 		return Provider{}, fmt.Errorf("check provider membership: %w", err)
 	}
 	var item Provider
-	err = tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,name,description,active,created_at,updated_at`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)).Scan(&item.ID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,operator_account_id,name,description,active,created_at,updated_at`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)).Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`, item.ID, actorID); err != nil {
 		return Provider{}, fmt.Errorf("create provider membership: %w", err)
+	}
+	if err := s.audit(ctx, tx, actorID, item.ID, "provider.created", "provider", item.ID); err != nil {
+		return Provider{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, fmt.Errorf("commit provider: %w", err)
@@ -209,19 +173,17 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 	return item, nil
 }
 
-func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string, operator bool) (Provider, error) {
+func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string) (Provider, error) {
 	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return Provider{}, ErrNotFound
 	}
-	query := `SELECT p.id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
 	args := []any{providerID}
-	if !operator {
-		query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$2 AND m.active`
-		args = append(args, actorID)
-	}
-	query += ` WHERE p.id=$1`
+	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$2 AND m.active`
+	args = append(args, actorID)
+	query += ` WHERE p.id=$1 AND p.active`
 	var item Provider
-	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&item.ID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, ErrNotFound
 	} else if err != nil {
 		return Provider{}, fmt.Errorf("get provider: %w", err)
@@ -231,8 +193,8 @@ func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string, ope
 	return item, nil
 }
 
-func (s *PostgresStore) ListMembers(ctx context.Context, actorID, providerID string, operator bool) ([]Membership, error) {
-	if _, err := s.authorize(ctx, actorID, providerID, operator, false); err != nil {
+func (s *PostgresStore) ListMembers(ctx context.Context, actorID, providerID string) ([]Membership, error) {
+	if _, err := s.authorize(ctx, actorID, providerID); err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT provider_id,user_id,role,active,created_at FROM provider_memberships WHERE provider_id=$1 ORDER BY created_at,user_id`, providerID)
@@ -246,47 +208,85 @@ func (s *PostgresStore) ListMembers(ctx context.Context, actorID, providerID str
 		if err := rows.Scan(&item.ProviderID, &item.UserID, &item.Role, &item.Active, &item.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan provider member: %w", err)
 		}
-		item.Role = canonicalRole(item.Role)
 		item.CreatedAt = item.CreatedAt.UTC()
 		items = append(items, item)
 	}
 	return items, rows.Err()
 }
 
-func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID string, input AddMemberInput, operator bool) (Membership, error) {
-	if _, err := s.authorize(ctx, actorID, providerID, operator, true); err != nil {
+func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID string, input AddMemberInput) (Membership, error) {
+	if !actorIDPattern.MatchString(input.UserID) || (input.Role != "provider-admin" && input.Role != "provider-operator" && input.Role != "provider-viewer") {
+		return Membership{}, fmt.Errorf("%w: member", ErrInvalid)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return Membership{}, err
 	}
-	if !actorIDPattern.MatchString(input.UserID) || (input.Role != "provider-admin" && input.Role != "provider-operator" && input.Role != "provider-viewer" && input.Role != "admin" && input.Role != "operator") {
-		return Membership{}, errors.New("invalid provider member")
+	defer tx.Rollback()
+	if err := s.authorizeMutation(ctx, tx, actorID, providerID); err != nil {
+		return Membership{}, err
 	}
-	input.Role = canonicalRole(input.Role)
+	if input.Role != "provider-admin" {
+		var anotherAdmin bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM provider_memberships WHERE provider_id=$1 AND user_id<>$2 AND active AND role='provider-admin')`, providerID, input.UserID).Scan(&anotherAdmin); err != nil {
+			return Membership{}, fmt.Errorf("check provider administrators: %w", err)
+		}
+		if !anotherAdmin {
+			return Membership{}, ErrLastAdministrator
+		}
+	}
+
 	var item Membership
-	err := s.db.QueryRowContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(provider_id,user_id) DO UPDATE SET role=excluded.role,active=true RETURNING provider_id,user_id,role,active,created_at`, providerID, input.UserID, input.Role).Scan(&item.ProviderID, &item.UserID, &item.Role, &item.Active, &item.CreatedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(provider_id,user_id) DO UPDATE SET role=excluded.role,active=true RETURNING provider_id,user_id,role,active,created_at`, providerID, input.UserID, input.Role).Scan(&item.ProviderID, &item.UserID, &item.Role, &item.Active, &item.CreatedAt)
 	if err != nil {
 		return Membership{}, fmt.Errorf("add provider member: %w", err)
+	}
+	if err = s.audit(ctx, tx, actorID, providerID, "provider.member.updated", "membership", input.UserID); err != nil {
+		return Membership{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Membership{}, err
 	}
 	item.CreatedAt = item.CreatedAt.UTC()
 	return item, nil
 }
 
-func (s *PostgresStore) authorize(ctx context.Context, actorID, providerID string, operator, write bool) (string, error) {
+func (s *PostgresStore) authorize(ctx context.Context, actorID, providerID string) (string, error) {
 	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return "", ErrForbidden
 	}
-	if operator {
-		return "operator", nil
-	}
 	var role string
-	if err := s.db.QueryRowContext(ctx, `SELECT role FROM provider_memberships WHERE provider_id=$1 AND user_id=$2 AND active`, providerID, actorID).Scan(&role); errors.Is(err, sql.ErrNoRows) {
+	if err := s.db.QueryRowContext(ctx, `SELECT m.role FROM provider_memberships m JOIN provider_providers p ON p.id=m.provider_id AND p.active WHERE m.provider_id=$1 AND m.user_id=$2 AND m.active`, providerID, actorID).Scan(&role); errors.Is(err, sql.ErrNoRows) {
 		return "", ErrForbidden
 	} else if err != nil {
 		return "", fmt.Errorf("authorize provider member: %w", err)
 	}
-	if write && role != "provider-admin" && role != "admin" {
-		return "", ErrForbidden
-	}
 	return role, nil
+}
+
+// Mutations lock the provider before memberships. This serializes role changes,
+// preserves the last-administrator invariant and avoids shared-lock upgrades
+// when profile writes update the same provider. The caller owns the transaction.
+func (s *PostgresStore) authorizeMutation(ctx context.Context, tx *sql.Tx, actorID, providerID string) error {
+	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
+		return ErrForbidden
+	}
+	var id string
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM provider_providers WHERE id=$1 AND active FOR UPDATE`, providerID).Scan(&id); errors.Is(err, sql.ErrNoRows) {
+		return ErrForbidden
+	} else if err != nil {
+		return fmt.Errorf("lock provider: %w", err)
+	}
+	var role string
+	if err := tx.QueryRowContext(ctx, `SELECT role FROM provider_memberships WHERE provider_id=$1 AND user_id=$2 AND active FOR SHARE`, providerID, actorID).Scan(&role); errors.Is(err, sql.ErrNoRows) {
+		return ErrForbidden
+	} else if err != nil {
+		return fmt.Errorf("authorize provider mutation: %w", err)
+	}
+	if role != "provider-admin" {
+		return ErrForbidden
+	}
+	return nil
 }
 
 func newID() (string, error) {

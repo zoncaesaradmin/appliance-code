@@ -325,6 +325,21 @@ channel-integration
 {{- if and .Values.applicationServices.offeringSvc.enabled (has "commerce" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
+{{/* Offering foundation is also needed by provider-only operator workflows. */}}
+{{- define "appliance-control-plane.offeringEnabled" -}}
+{{- if and .Values.applicationServices.offeringSvc.enabled (or (has "commerce" (.Values.config.enabledCapabilities | default (list))) (has "provider-management" (.Values.config.enabledCapabilities | default (list)))) -}}true{{- end -}}
+{{- end -}}
+
+{{/* Auth prerequisites are in another rollout slice, so do not gate on aceAppCore. */}}
+{{- define "appliance-control-plane.customerOfferingEnabled" -}}
+{{- if and (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
+{{- end -}}
+
+{{/* Always replace browser-supplied identity headers, even with custom lists. */}}
+{{- define "appliance-control-plane.trustedAuthResponseHeaders" -}}
+{{- toYaml (uniq (concat (.Values.ingress.forwardAuth.responseHeaders | default (list)) (list "X-Appliance-Operator-User-ID" "X-Appliance-Operator-Account-ID" "X-Appliance-Username" "X-Appliance-Auth-Domain" "X-Appliance-Auth-Method" "X-Appliance-Scopes" "X-Appliance-Roles" "X-Appliance-Auth-Audience"))) -}}
+{{- end -}}
+
 {{- define "appliance-control-plane.providerManagementEnabled" -}}
 {{- if and .Values.applicationServices.providerSvc.enabled (has "provider-management" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}

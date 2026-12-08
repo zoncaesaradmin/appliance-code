@@ -142,6 +142,11 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			WriteProblem(w, r, http.StatusForbidden, "forbidden", "Insufficient permissions", "")
 			return
 		}
+		audience := forwardauth.AudienceFor(r.Host, r.URL.RequestURI())
+		if audience == "operator" && !principal.OperatorMember {
+			WriteProblem(w, r, http.StatusForbidden, "forbidden", "Operator account membership required", "")
+			return
+		}
 		// Operator account is selected by the authenticated console user. Do not
 		// forward a browser-supplied scope header to an operator-account-owned upstream.
 		r.Header.Del("X-Appliance-Operator-Account-ID")
@@ -166,7 +171,7 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		r.Header.Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)
 		r.Header.Set(forwardauth.HeaderScopes, strings.Join(sortedPermissions(principal.Permissions), ","))
 		r.Header.Set(forwardauth.HeaderRoles, strings.Join(sortedStrings(principal.RoleNames), ","))
-		r.Header.Set(forwardauth.HeaderAuthAudience, forwardauth.AudienceFor(r.Host, r.URL.RequestURI()))
+		r.Header.Set(forwardauth.HeaderAuthAudience, audience)
 		if requestID := requestIDFromRequest(r); requestID != "" {
 			r.Header.Set(requestIDHeader, requestID)
 		}

@@ -1,9 +1,14 @@
-FROM docker.io/library/golang:1.26 AS build
+ARG GO_IMAGE=docker.io/library/golang:1.26
+ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian12:nonroot
+ARG BUILDPLATFORM
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
+ARG TARGETARCH
+ARG BUILD_VERSION=development
 WORKDIR /src
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=vendor -trimpath -ldflags="-s -w -X main.buildVersion=${IMAGE_TAG}" -o /out/provider-svc ./cmd/provider-svc
+RUN test -n "${TARGETARCH}" && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=vendor -trimpath -ldflags="-s -w -X main.buildVersion=${BUILD_VERSION}" -o /out/provider-svc ./cmd/provider-svc
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM ${RUNTIME_IMAGE}
 COPY --from=build /out/provider-svc /provider-svc
 USER 10017:10017
 ENTRYPOINT ["/provider-svc"]

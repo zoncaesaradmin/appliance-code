@@ -533,7 +533,13 @@ applicationServices:
       capabilities:
         drop: ["ALL"]
   offeringSvc:
-    # Enabled only when the signed commerce capability is active.
+    # Requires providerSvc/provider-management for authoritative provider access.
+    # Customer ingress requires commerce plus identity/auth and uses identity's
+    # customer session ForwardAuth boundary.
+    # When Geo is enabled, coverage reads reuse identity.secretName/internalKey
+    # as base64 X-Application-Identity-Key; provider-only profiles omit Geo config.
+    # Installer prepares /data/zon/logs/offering-svc (10014:10014, mode 2755),
+    # preserves it across upgrades, and includes it in storage diagnostics.
     enabled: false
     image:
       reference: registry.local/offering-svc@sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -574,6 +580,9 @@ applicationServices:
         drop: ["ALL"]
   providerSvc:
     # Provider management is independently selectable from customer commerce.
+    # provider-internal-auth is shared only with offeringSvc for provider API calls.
+    # Installer prepares /data/zon/logs/provider-svc (10017:10017, mode 2755),
+    # preserves it across upgrades, and includes it in storage diagnostics.
     enabled: false
     image:
       reference: registry.local/provider-svc@sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -25,9 +25,6 @@ type Logger interface {
 type MessageSender interface {
 	SendText(context.Context, string, string) (*meta.SendMessageResponse, error)
 }
-type ProviderEventSink interface {
-	Deliver(context.Context, string, meta.Message) error
-}
 type RichMessageSender interface {
 	MessageSender
 	SendLocationRequest(context.Context, string, string) (*meta.SendMessageResponse, error)
@@ -57,7 +54,6 @@ type Handler struct {
 	logger              Logger
 	principalResolver   identityclient.Resolver
 	interactionResolver InteractionResolver
-	providerSink        ProviderEventSink
 	deduplicator        *messageDeduplicator
 	now                 func() time.Time
 	ready               atomic.Bool
@@ -69,10 +65,6 @@ func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
 
 func (h *Handler) SetInteractionResolver(resolver InteractionResolver) {
 	h.interactionResolver = resolver
-}
-
-func (h *Handler) SetProviderEventSink(sink ProviderEventSink) {
-	h.providerSink = sink
 }
 
 // SetReady controls whether the handler may receive traffic that depends on
@@ -269,13 +261,10 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 					continue
 				}
 				if channel.Audience == "provider" {
+					// Platform provider channels deliver outbound OTPs. Inbound
+					// messages must not enter customer interaction processing.
 					summary.otherMessages++
-					if h.providerSink == nil || h.providerSink.Deliver(ctx, channel.ID, message) != nil {
-						summary.repliesFailed++
-						h.logger.Warnw("provider channel message could not be routed", "event", "provider_channel_not_routed", "channel_id", channel.ID)
-					} else {
-						h.logger.Infow("provider channel message routed", "event", "provider_channel_message_routed", "channel_id", channel.ID)
-					}
+					h.logger.Infow("webhook message skipped", "event", "webhook_message_skipped", "reason", "provider_inbound_unsupported", "channel_id", channel.ID)
 					continue
 				}
 				kind, text, actionID, latitude, longitude, supported := messageInput(message)
@@ -409,8 +398,8 @@ func (h *Handler) channelFor(value meta.Value) (Channel, bool) {
 	if !ok || len(channels) != 1 {
 		// A temporary customer/provider configuration may deliberately share a
 		// Meta phone number for outbound OTP testing. Inbound webhook routing is
-		// ambiguous in that state, so fail closed instead of sending customer
-		// traffic to the provider sink (or vice versa).
+		// ambiguous in that state, so fail closed instead of processing traffic
+		// for the wrong audience.
 		return Channel{}, false
 	}
 	return channels[0], true

@@ -1,11 +1,10 @@
 import React, { useState } from "react";
 import { navigate } from "../lib/navigate";
 import { ProviderPage } from "../pages/ProviderPage";
-
-const providerPaths = [
-  { label: "Offerings", path: "/provider/offerings" },
-  { label: "Business tools", path: "/provider/tools" }
-];
+import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
+import { providerNavigation, providerRoute } from "../workspaces/provider/routes";
+import "../platform/components/workspace.css";
+import "../workspaces/provider/shell.css";
 
 export function ProviderShell(props: {
   pathname: string;
@@ -40,8 +39,8 @@ export function ProviderShell(props: {
 
       <nav className="provider-shell__nav" aria-label="Provider workspace">
         <div className="provider-shell__nav-inner">
-          {providerPaths.map((entry) => {
-            const active = props.pathname === entry.path || (entry.path !== "/provider" && props.pathname.startsWith(`${entry.path}/`));
+          {providerNavigation.map((entry) => {
+            const active = entry.routes.includes(providerRoute(props.pathname) || "");
             return (
               <button
                 key={entry.path}
@@ -58,7 +57,7 @@ export function ProviderShell(props: {
       </nav>
 
       <main className="provider-shell__main">
-        <ProviderPage pathname={props.pathname} />
+        <ProviderContextBoundary><ProviderPage pathname={props.pathname} /></ProviderContextBoundary>
       </main>
 
       <footer className="provider-shell__footer">

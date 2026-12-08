@@ -81,6 +81,32 @@ spec:
           port: {{ .Values.service.internalPort }}
     {{- end }}
   egress:
+    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    # Provider administration remains a separate operator proxy target.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
+    {{- end }}
+    {{- if (eq (include "appliance-control-plane.offeringEnabled" .) "true") }}
+    # Operator API proxy: control plane -> offering foundation.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
+    {{- end }}
     # Artifact catalog and dependency-health calls go only to the dedicated
     # registry pod and port.
     - to:
@@ -338,7 +364,7 @@ spec:
           port: {{ .Values.hostAgent.service.port }}
   egress: []
 {{- end }}
-{{- if eq (include "appliance-control-plane.commerceEnabled" .) "true" }}
+{{- if (eq (include "appliance-control-plane.offeringEnabled" .) "true") }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -356,11 +382,52 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
               {{- toYaml .Values.networkPolicy.traefikNamespaceLabel | nindent 14 }}
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.offeringSvc.service.port }}
   egress:
+    {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
+    {{- if and (eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") }}
+    # Coverage validation uses only GeoData's authenticated internal read API.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: geo-data-api
+      ports:
+        - protocol: TCP
+          port: {{ .Values.geo.api.port }}
+    {{- end }}
+    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
+    {{- end }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -399,15 +466,25 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
               {{- toYaml .Values.networkPolicy.traefikNamespaceLabel | nindent 14 }}
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.providerSvc.service.port }}
-    {{- if eq (include "appliance-control-plane.channelIntegrationsEnabled" .) "true" }}
+    {{- if (eq (include "appliance-control-plane.offeringEnabled" .) "true") }}
     - from:
         - podSelector:
             matchLabels:
-              {{- include "appliance-control-plane.channelIntegrationSelectorLabels" . | nindent 14 }}
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.providerSvc.service.port }}
@@ -478,15 +555,6 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
-    {{- end }}
-    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
-    - to:
-        - podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
-      ports:
-        - protocol: TCP
-          port: {{ .Values.applicationServices.providerSvc.service.port }}
     {{- end }}
     {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
     - to:

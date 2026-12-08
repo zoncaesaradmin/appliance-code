@@ -30,6 +30,16 @@ spec:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
+    {{- if eq (include "appliance-control-plane.offeringEnabled" .) "true" }}
+    # Offering checks customer zone admission through the authenticated API.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
   egress:
     - to:
         - namespaceSelector:

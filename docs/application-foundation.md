@@ -1,0 +1,119 @@
+# Application foundation
+
+This contract describes the foundation implementation. The implementation and
+cleanup inventory is in [the plan](application-foundation-plan.md); public wire
+types are generated from [OpenAPI](openapi/control-plane-v1.yaml).
+
+## Ownership
+
+Provider service owns profiles, staff authorization, and business-tool preferences.
+Offering service owns a common foundation and a separate existing commerce package.
+Application modules integrate through explicit interfaces or authenticated APIs.
+They own their own schema, transactions, rules and screens. No product application,
+including water-can, is implemented in this foundation change.
+
+```text
+customer / provider / operator workspaces
+                  |
+        authenticated domain APIs
+           /                  \
+   provider-svc            offering-svc
+   profile/staff        foundation <- commerce
+   tool preferences    catalog/participation
+           ^           authorization/approvals
+           |                  |
+           +--- provider API --+
+
+shared approval mechanics <- domain-specific request adapters
+```
+
+The foundation does not import commerce or expose its SQL tables as integration
+contracts. Commerce uses the foundation's authorization/eligibility interfaces.
+Sharing the offering runtime/database is a deployment choice, not permission for
+application modules to read one another's repositories. A transaction-aware
+eligibility adapter is available for same-database admission checks; modules
+without SQL can use the regular interface.
+
+## State and approval boundaries
+
+Definitions describe supported application concepts. Operator availability is
+saved separately per operator account. Provider participation owns enabled state
+and references a distinct approval request. Decisions do not replace provider
+preferences. A request starts pending; approval permits explicit enablement.
+Rejection, resubmission, disablement and approval replay preserve request history.
+
+The approval SDK contains pure, domain-neutral decision validation and replay/
+version mechanics. Domains authorize the actor, validate current target state,
+and persist the decision, effect, and audit atomically in their own database.
+The SDK owns no provider/zonity tables, business permission policy, workflow DSL,
+runtime pod, or global approval database. The synthetic non-product consumer test
+demonstrates reuse without implementing a future zonity-admin workflow.
+
+Provider status and staff permissions are checked through uncached authoritative
+API calls at operation boundaries. Local availability and participation checks share
+the admission transaction and row locks. This is not a distributed transaction:
+a provider change concurrent with a successful remote check may complete while the
+admitted operation finishes. Subsequent checks observe the changed provider state.
+Applications needing stronger cross-service revocation guarantees must design that
+coordination explicitly; reference rows and UI state never supply that guarantee.
+
+Application state is not approval state. An application may define work items,
+contributions, bookings, or another lifecycle; it need not define an order,
+price, payment, product, provider coverage or delivery state. Optional foundation
+capabilities are consumed only where its design needs them.
+
+## Adding a future application
+
+1. Agree its requirements, domain permissions, storage ownership and lifecycle.
+2. Implement a separate package with its own typed operations, repository and UI.
+3. Consume foundation authorization/participation, identity, approvals and delivery
+   through the smallest needed interfaces. Do not import their persistence models.
+4. Register its descriptor and audience routes explicitly in the composition root
+   and UI registry. Catalog definition, implementation and eligibility are separate.
+5. Test the module and its boundary contracts, including isolation and failures.
+
+Compiled descriptors never download code. A definition-only catalog entry remains
+distinguishable from a runnable module. A new application normally uses the existing
+offering runtime and signed UI image; it does not require a pod, installer branch,
+profile/capability, or ingress rule per application. Deployment extraction requires
+a concrete operational reason and a separate cross-repository contract review.
+
+Supported profiles resolve the whole dependency chain: commerce requires provider
+management, and provider management requires application identity/authentication.
+The provider-only profile includes its provider-cookie authentication bridge and
+offering runtime and platform OTP delivery consumer without enabling customer commerce
+or Geo product workflows. Event OTP delivery requires configured platform delivery;
+the explicit local-code bootstrap mode remains available.
+
+## UI and API organization
+
+Audience shells retain separate authentication and product surfaces. Provider
+context is resolved once; active provider role is explicit. Focused pages load
+only their resources and show distinct loading, empty, failure and read-only states.
+Enabled offerings and full operator catalog remain separate views. Shared menus,
+switches, feedback and semantic styles preserve branding without embedding business
+decisions in generic controls. The customer nearby-discovery entries share their
+controller while keeping dialog/full-page layouts.
+
+Scoped clients share transport and generated wire types. Appliance administration
+remains available through its existing client/shell; provider features do not import
+that broad client. Operator requests use their account-bound bearer API. Provider
+and customer APIs use their audience sessions. Hostnames select entrypoints; they
+do not grant authority. Explicit paths continue to work over LAN/IP access.
+
+## Operations and verification
+
+Provider/offering initialization completes before readiness succeeds. Required
+loggers, bounded internal clients and request correlation are explicit dependencies.
+Durable logs redact credentials/bodies. Fixed numeric owners and mode 2755 log
+directories are prepared by lifecycle tooling, with 0644 application logs.
+
+Local PostgreSQL integration tests start private socket-only clusters in temporary
+directories. They never consume runtime configuration or connect to the real setup.
+Tests cover schema constraints, transactions, idempotency, scopes, memberships,
+approvals and replay/concurrency. Unit/handler/UI checks and import-boundary tests
+complement them; mock-only UI tests are not backend correctness evidence.
+
+Fresh installation after factory reset is the development baseline. This change
+does not introduce compatibility aliases or data-upgrade machinery. Enable/disable
+operations within a running product still preserve authorized history.

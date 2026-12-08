@@ -1,0 +1,64 @@
+import { randomUUID } from "../../lib/randomUUID";
+
+export class ApiError extends Error {
+  constructor(public status: number, public detail: string) {
+    super(detail);
+    this.name = "ApiError";
+  }
+
+  static async fromResponse(response: Response): Promise<ApiError> {
+    let detail = response.statusText || "Request failed";
+    const text = await response.text();
+    if (text.trim()) {
+      try {
+        const body = JSON.parse(text) as Record<string, unknown> | null;
+        const value = body && [body.detail, body.title, body.message, body.error].find((entry) => typeof entry === "string" && entry.trim());
+        if (typeof value === "string") detail = value;
+      } catch {
+        detail = text;
+      }
+    }
+    return new ApiError(response.status, detail);
+  }
+}
+
+export type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  rawBody?: string;
+  contentType?: string;
+  credentials?: RequestCredentials;
+  signal?: AbortSignal;
+  accessToken?: string;
+};
+
+/** Audience adapters supply credentials; this transport never reads session storage. */
+export async function requestJSON<T>(baseURL: string, path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers({ Accept: "application/json", "X-Request-ID": randomUUID() });
+  if (options.rawBody !== undefined) headers.set("Content-Type", options.contentType || "application/yaml");
+  else if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (options.accessToken) headers.set("Authorization", `Bearer ${options.accessToken}`);
+  const timeout = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(120_000) : undefined;
+  const signal = options.signal && timeout && typeof AbortSignal.any === "function"
+    ? AbortSignal.any([options.signal, timeout]) : options.signal || timeout;
+  let response: Response;
+  try {
+    response = await fetch(`${baseURL.replace(/\/$/, "")}${path}`, {
+      method: options.method || "GET", headers, credentials: options.credentials, signal,
+      body: options.rawBody !== undefined ? options.rawBody : options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new ApiError(0, "The appliance took too long to respond. Please try again.");
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    if (/networkerror|failed to fetch|load failed|aborted/i.test(message)) {
+      throw new ApiError(0, "Could not reach the appliance API. Check network connectivity and that the control plane is healthy, then try again.");
+    }
+    throw error instanceof Error ? error : new Error(message);
+  }
+  if (!response.ok) throw await ApiError.fromResponse(response);
+  const text = await response.text();
+  return text.trim() ? JSON.parse(text) as T : undefined as T;
+}

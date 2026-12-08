@@ -15,12 +15,18 @@ export function RowActionsMenu(props: {
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const focusLast = useRef(false);
   const menuId = useId();
 
   useEffect(() => {
     if (!open) {
       return;
     }
+    const items = menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    items?.[focusLast.current ? items.length - 1 : 0]?.focus();
+    focusLast.current = false;
     function onPointerDown(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false);
@@ -29,6 +35,7 @@ export function RowActionsMenu(props: {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
     document.addEventListener("mousedown", onPointerDown);
@@ -40,29 +47,44 @@ export function RowActionsMenu(props: {
   }, [open]);
 
   return (
-    <div className="row-actions" ref={rootRef}>
+    <div className="row-actions" ref={rootRef} onKeyDown={(event) => {
+      if (!open) return;
+      if (event.key === "Tab") { setOpen(false); return; }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") || []);
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    }}>
       <button
         type="button"
+        ref={triggerRef}
         className="row-actions__trigger"
         aria-label={props.label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (!open && ["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); focusLast.current = event.key === "ArrowUp"; setOpen(true); }
+        }}
       >
         <Icon name="more" className="h-5 w-5" />
       </button>
       {open ? (
-        <div className="row-actions__menu menu" id={menuId} role="menu">
+        <div className="row-actions__menu menu" id={menuId} role="menu" ref={menuRef}>
           {props.actions.map((action) => (
             <button
               key={action.id}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={action.disabled}
               className={action.danger ? "row-actions__item row-actions__item--danger" : "row-actions__item"}
               onClick={() => {
                 setOpen(false);
+                triggerRef.current?.focus();
                 action.onSelect();
               }}
             >

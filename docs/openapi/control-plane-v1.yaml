@@ -1552,22 +1552,16 @@ paths:
       summary: List provider offering-access requests
       operationId: listOperatorOfferingAccessRequests
       parameters:
-        - name: status
-          in: query
-          required: false
-          schema: { type: string, enum: [pending, approved, rejected] }
+        - { $ref: "#/components/parameters/FoundationLimit" }
+        - { $ref: "#/components/parameters/FoundationCursor" }
+        - { $ref: "#/components/parameters/FoundationStatus" }
+        - { $ref: "#/components/parameters/FoundationEnabled" }
       responses:
         "200":
           description: Offering-access requests for the operator account.
           content:
             application/json:
-              schema:
-                type: object
-                required: [requests]
-                properties:
-                  requests:
-                    type: array
-                    items: { $ref: "#/components/schemas/OfferingAccessRequest" }
+              schema: { $ref: "#/components/schemas/FoundationRequestPage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/operator/offering-access-requests/{id}:
@@ -1585,8 +1579,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [status]
+              required: [status, version]
               properties:
+                version: { type: integer, format: int64, minimum: 1 }
                 status: { type: string, enum: [approved, rejected] }
                 reason: { type: string, maxLength: 2000 }
       responses:
@@ -1598,22 +1593,65 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: Offering-access request not found. }
+  /api/v1/operator/offering-coverage/{offeringID}:
+    get:
+      operationId: listOperatorOfferingCoverage
+      parameters:
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Scoped retained commerce coverage.
+          content:
+            application/json:
+              schema: { type: object, required: [coverage], properties: { coverage: { type: array, items: { $ref: "#/components/schemas/OfferingCoverage" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/v1/operator/offering-coverage/{offeringID}/{geoZoneID}:
+    put:
+      operationId: removeOperatorCoverageRestriction
+      parameters:
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+        - { name: geoZoneID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Restriction removed without resetting provider preference.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingCoverage" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "503": { description: Authoritative dependency unavailable. }
+    delete:
+      operationId: restrictOperatorOfferingCoverage
+      parameters:
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+        - { name: geoZoneID, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Operator coverage restriction saved. }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "503": { description: Authoritative dependency unavailable. }
   /api/v1/operator/offerings:
     get:
       summary: List platform offering catalog entries
       operationId: listOfferingCatalog
+      parameters:
+        - { $ref: "#/components/parameters/FoundationLimit" }
+        - { $ref: "#/components/parameters/FoundationCursor" }
+        - { $ref: "#/components/parameters/FoundationEnabled" }
       responses:
         "200":
           description: Offering catalog.
           content:
             application/json:
-              schema:
-                type: object
-                required: [offerings]
-                properties:
-                  offerings:
-                    type: array
-                    items: { $ref: "#/components/schemas/CatalogOffering" }
+              schema: { $ref: "#/components/schemas/FoundationCatalogPage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
@@ -1632,33 +1670,639 @@ paths:
                   minItems: 1
                   items:
                     type: object
-                    required: [slug, enabled]
+                    required: [slug, enabled, version]
                     properties:
-                      slug: { type: string, pattern: "^[a-z0-9-]{2,64}$" }
+                      slug: { type: string, minLength: 2, maxLength: 64, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }
                       enabled: { type: boolean }
+                      version: { type: integer, format: int64, minimum: 0 }
       responses:
         "200":
           description: Updated offering catalog.
           content:
             application/json:
-              schema:
-                type: object
-                required: [offerings]
-                properties:
-                  offerings:
-                    type: array
-                    items: { $ref: "#/components/schemas/CatalogOffering" }
+              schema: { $ref: "#/components/schemas/FoundationCatalogPage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: Offering not found. }
         "409": { description: Offering catalog entry is disabled for an existing downstream operation. }
+  /api/provider/v1/provider/me:
+    get:
+      operationId: getProviderContext
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: provider_id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderContext" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/providers:
+    get:
+      operationId: listProviderProfiles
+      security: [{ providerSession: [] }]
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [providers], properties: { providers: { type: array, items: { $ref: "#/components/schemas/ProviderSummary" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    post:
+      operationId: createProviderProfile
+      security: [{ providerSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 160 }, description: { type: string, maxLength: 2000 } } }
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderSummary" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/providers/{providerID}:
+    get:
+      operationId: getProviderProfile
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderSummary" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    patch:
+      operationId: updateProviderProfile
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { name: { type: string }, description: { type: string } } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderSummary" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/providers/{providerID}/users:
+    get:
+      operationId: listProviderMembers
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [members], properties: { members: { type: array, items: { $ref: "#/components/schemas/ProviderMembership" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    post:
+      operationId: addProviderMember
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [user_id, role], properties: { user_id: { type: string }, role: { type: string, enum: [provider-admin, provider-operator, provider-viewer] } } }
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderMembership" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/tools:
+    get:
+      operationId: listBusinessTools
+      security: [{ providerSession: [] }]
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [tools], properties: { tools: { type: array, items: { $ref: "#/components/schemas/BusinessTool" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/providers/{providerID}/tools:
+    get:
+      operationId: listProviderTools
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [tools], properties: { tools: { type: array, items: { $ref: "#/components/schemas/ProviderTool" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/provider/providers/{providerID}/tools/{toolID}:
+    patch:
+      operationId: setProviderTool
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: toolID, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [enabled], properties: { enabled: { type: boolean }, configuration: { type: object, additionalProperties: true } } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderTool" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/operator-offerings:
+    get:
+      operationId: listProviderOperatorOfferings
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: provider_id, in: query, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/FoundationLimit" }
+        - { $ref: "#/components/parameters/FoundationCursor" }
+        - { $ref: "#/components/parameters/FoundationStatus" }
+        - { $ref: "#/components/parameters/FoundationEnabled" }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FoundationCatalogPage" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offering-access/{providerID}:
+    get:
+      operationId: listProviderOfferingAccess
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/FoundationLimit" }
+        - { $ref: "#/components/parameters/FoundationCursor" }
+        - { $ref: "#/components/parameters/FoundationStatus" }
+        - { $ref: "#/components/parameters/FoundationEnabled" }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FoundationRequestPage" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}:
+    patch:
+      operationId: setProviderOfferingAccess
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: catalogSlug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingAccessRequest" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/operator-offerings/{catalogSlug}/request:
+    post:
+      operationId: requestProviderOfferingAccess
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: catalogSlug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [provider_id], properties: { provider_id: { type: string }, reason: { type: string, maxLength: 2000 } } }
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingAccessRequest" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /internal/v1/customer-access/check:
+    post:
+      operationId: checkCustomerZoneAccess
+      summary: Verify customer membership for a decoded operation target
+      description: Private identity API. The offering service supplies the authenticated principal and account, and the geo zone from the actual query or decoded request body. Historical reads do not require this admission check.
+      security: [{ internalIdentityAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, operator_account_id, geo_zone_id]
+              properties:
+                user_id: { type: string, minLength: 1, maxLength: 256 }
+                operator_account_id: { type: string, pattern: "^[a-z][a-z0-9.-]{1,62}$" }
+                geo_zone_id: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        "204": { description: Active customer membership and authoritative zone visibility verified. }
+        "400": { description: Invalid customer access request. }
+        "403": { description: Invalid private service credential or customer access denied. }
+        "503": { description: Identity or authoritative zone verification unavailable. }
+  /internal/v1/providers/{providerID}:
+    get:
+      operationId: resolveProviderAccess
+      security: [{ internalProviderAuth: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: actor_id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderAccess" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found. }
+        "409": { description: State or version conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}:
+    get:
+      operationId: listProviderConfigurations
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [offerings], properties: { offerings: { type: array, items: { $ref: "#/components/schemas/OfferingConfiguration" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    post:
+      operationId: createProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfferingInput" }
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}:
+    get:
+      operationId: getProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    patch:
+      operationId: updateProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfferingInput" }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish:
+    post:
+      operationId: publishProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}/archive:
+    post:
+      operationId: archiveProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}/draft:
+    post:
+      operationId: draftProviderConfiguration
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingConfiguration" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage:
+    get:
+      operationId: listConfigurationCoverage
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [coverage], properties: { coverage: { type: array, items: { $ref: "#/components/schemas/OfferingCoverage" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}:
+    put:
+      operationId: addConfigurationCoverage
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+        - { name: geoZoneID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingCoverage" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+    delete:
+      operationId: deleteConfigurationCoverage
+      security: [{ providerSession: [] }]
+      parameters:
+        - { name: providerID, in: path, required: true, schema: { type: string } }
+        - { name: offeringID, in: path, required: true, schema: { type: string } }
+        - { name: geoZoneID, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Successful response.
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/offering/v1/offerings:
+    get:
+      operationId: discoverCustomerOfferings
+      security: [{ customerSession: [] }]
+      parameters:
+        - { name: geo_zone_id, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { type: object, required: [offerings], properties: { offerings: { type: array, items: { $ref: "#/components/schemas/OfferingConfiguration" } } } }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/offering/v1/orders:
+    post:
+      operationId: createCustomerOrder
+      security: [{ customerSession: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [geo_zone_id, lines], properties: { geo_zone_id: { type: string }, lines: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [offering_id, quantity], properties: { offering_id: { type: string }, quantity: { type: integer, minimum: 1, maximum: 1000 } } } } } }
+      responses:
+        "201":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingOrder" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
+  /api/offering/v1/orders/{orderID}:
+    get:
+      operationId: getCustomerOrder
+      security: [{ customerSession: [] }]
+      parameters:
+        - { name: orderID, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Successful response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferingOrder" }
+        "400": { description: Invalid request. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Resource not found or unavailable to this principal. }
+        "409": { description: State conflict. }
+        "503": { description: Authoritative dependency unavailable. }
 components:
   securitySchemes:
+    providerSession:
+      type: apiKey
+      in: cookie
+      name: __Host-provider_session
+    customerSession:
+      type: apiKey
+      in: cookie
+      name: __Host-app_session
+    internalProviderAuth:
+      type: apiKey
+      in: header
+      name: X-Appliance-Internal-Auth
+    internalIdentityAuth:
+      type: apiKey
+      in: header
+      name: X-Application-Identity-Key
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: opaque
   parameters:
+    FoundationLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    FoundationCursor:
+      name: cursor
+      in: query
+      description: Opaque position for this scope and filter; never an authorization credential.
+      schema: { type: string }
+    FoundationStatus:
+      name: status
+      in: query
+      schema: { type: string, enum: [pending, approved, rejected] }
+    FoundationEnabled:
+      name: enabled
+      in: query
+      schema: { type: boolean }
     InferenceModelId:
       name: modelId
       in: path
@@ -1734,40 +2378,166 @@ components:
   schemas:
     ProviderSummary:
       type: object
-      required: [id, name, description, active, created_at, updated_at]
+      required: [id, operator_account_id, name, description, active, created_at, updated_at]
       properties:
         id: { type: string, pattern: "^[0-9a-f]{32}$" }
+        operator_account_id: { type: string }
         name: { type: string }
         description: { type: string }
         active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    OfferingInput:
+      type: object
+      required: [catalog_slug, name, description, price_minor, currency]
+      properties:
+        catalog_slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price_minor: { type: integer, format: int64, minimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        capabilities: { type: array, items: { type: string } }
+        availability: { type: object, additionalProperties: true }
+    OfferingCoverage:
+      type: object
+      required: [offering_id, geo_zone_id, active, restricted, authorized_actions]
+      properties:
+        offering_id: { type: string }
+        geo_zone_id: { type: string }
+        active: { type: boolean }
+        restricted: { type: boolean }
+        authorized_actions: { type: array, items: { type: string } }
+    OfferingOrderLine:
+      type: object
+      required: [line_number, offering_id, offering_name, unit_price_minor, quantity, line_total_minor]
+      properties:
+        line_number: { type: integer }
+        offering_id: { type: string }
+        offering_name: { type: string }
+        unit_price_minor: { type: integer, format: int64 }
+        quantity: { type: integer }
+        line_total_minor: { type: integer, format: int64 }
+    OfferingOrder:
+      type: object
+      required: [id, user_id, provider_id, geo_zone_id, channel_id, correlation_id, status, currency, total_minor, created_at, updated_at, lines]
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        provider_id: { type: string }
+        geo_zone_id: { type: string }
+        channel_id: { type: string }
+        conversation_id: { type: string }
+        correlation_id: { type: string }
+        status: { type: string, enum: [submitted, acknowledged, accepted, declined, fulfilled, cancelled] }
+        currency: { type: string }
+        total_minor: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/OfferingOrderLine" } }
+    OfferingConfiguration:
+      allOf:
+        - { $ref: "#/components/schemas/OfferingInput" }
+        - type: object
+          required: [id, provider_id, active, status, version, created_at, updated_at]
+          properties:
+            id: { type: string }
+            provider_id: { type: string }
+            active: { type: boolean }
+            status: { type: string, enum: [draft, published, archived] }
+            version: { type: integer, format: int64 }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    ProviderContext:
+      type: object
+      required: [user_id, providers]
+      properties:
+        user_id: { type: string }
+        selected_provider_id: { type: string }
+        role: { type: string }
+        providers: { type: array, items: { $ref: "#/components/schemas/ProviderSummary" } }
+    ProviderMembership:
+      type: object
+      required: [provider_id, user_id, role, active, created_at]
+      properties:
+        provider_id: { type: string }
+        user_id: { type: string }
+        role: { type: string, enum: [provider-admin, provider-operator, provider-viewer] }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+    BusinessTool:
+      type: object
+      required: [tool_id, name, description, category]
+      properties:
+        tool_id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        category: { type: string }
+    ProviderTool:
+      allOf:
+        - { $ref: "#/components/schemas/BusinessTool" }
+        - type: object
+          required: [provider_id, enabled, configuration]
+          properties:
+            provider_id: { type: string }
+            enabled: { type: boolean }
+            configuration: { type: object, additionalProperties: true }
+            updated_at: { type: string, format: date-time }
+    ProviderAccess:
+      type: object
+      required: [provider_id, operator_account_id, name, active]
+      properties:
+        provider_id: { type: string }
+        operator_account_id: { type: string }
+        name: { type: string }
+        role: { type: string }
+        active: { type: boolean }
+    FoundationCatalogPage:
+      type: object
+      required: [offerings]
+      properties:
+        offerings: { type: array, items: { $ref: "#/components/schemas/CatalogOffering" } }
+        next_cursor: { type: string }
+    FoundationRequestPage:
+      type: object
+      required: [requests]
+      properties:
+        requests: { type: array, items: { $ref: "#/components/schemas/OfferingAccessRequest" } }
+        next_cursor: { type: string }
     CatalogOffering:
       type: object
-      required: [slug, name, description, enabled, updated_at]
+      required: [slug, name, description, enabled, runnable, version, updated_at, authorized_actions]
       properties:
-        slug: { type: string, pattern: "^[a-z0-9-]{2,64}$" }
+        slug: { type: string, minLength: 2, maxLength: 64, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }
         name: { type: string }
         description: { type: string }
         enabled: { type: boolean }
+        participation: { $ref: "#/components/schemas/OfferingAccessRequest" }
+        authorized_actions: { type: array, items: { type: string } }
+        runnable: { type: boolean, description: An implementation is compiled into the runtime; independent of availability and participation. }
+        version: { type: integer, format: int64 }
         updated_at: { type: string, format: date-time }
     OfferingAccessRequest:
       type: object
-      required: [id, provider_id, operator_account_id, catalog_slug, requested_by, status, enabled, requested_at, updated_at]
+      required: [id, provider_id, operator_account_id, catalog_slug, requested_by, request_reason, suspended, current, authorized_actions, status, version, enabled, requested_at, updated_at]
       properties:
         id: { type: string, pattern: "^[0-9a-f]{32}$" }
         provider_id: { type: string, pattern: "^[0-9a-f]{32}$" }
         provider_name: { type: string }
+        request_reason: { type: string, maxLength: 2000 }
+        suspended: { type: boolean }
+        current: { type: boolean }
+        authorized_actions: { type: array, items: { type: string } }
         operator_account_id: { type: string, pattern: "^[a-z][a-z0-9.-]{1,62}$" }
-        catalog_slug: { type: string, pattern: "^[a-z0-9-]{2,64}$" }
-        requested_by: { type: string, pattern: "^[0-9a-f]{32}$" }
+        catalog_slug: { type: string, minLength: 2, maxLength: 64, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }
+        requested_by: { type: string, pattern: "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" }
         status: { type: string, enum: [pending, approved, rejected] }
+        version: { type: integer, format: int64, minimum: 1 }
         enabled: { type: boolean }
         review_reason: { type: string }
         requested_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         reviewed_at: { type: string, format: date-time }
-        reviewed_by: { type: string, pattern: "^[0-9a-f]{32}$" }
+        reviewed_by: { type: string, pattern: "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" }
     VideoLibraryEntry:
       type: object
       required: [name, path, type, sizeBytes, modifiedAt]

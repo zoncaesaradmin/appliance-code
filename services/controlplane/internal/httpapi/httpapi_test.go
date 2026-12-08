@@ -18,6 +18,7 @@ import (
 	"appliance-code/services/controlplane/internal/httpapi"
 	"appliance-code/services/controlplane/internal/logging"
 	"appliance-code/services/controlplane/internal/mcp"
+	"appliance-code/services/controlplane/internal/reqauth"
 	"appliance-code/services/controlplane/internal/roles"
 	"appliance-code/services/controlplane/internal/serviceregistry"
 	"appliance-code/services/controlplane/internal/storage"
@@ -593,6 +594,16 @@ func TestOperatorLoginRequiresOperatorMemberRole(t *testing.T) {
 	}
 	if login.AccessToken == "" {
 		t.Fatal("operator login returned an empty access token")
+	}
+	deps := httpapi.AuthDeps{Sessions: ts.services.Sessions, Tokens: ts.services.Tokens, Authz: ts.services.Authz, Operators: ts.services.Operators, Roles: ts.services.Roles, OperatorAccounts: ts.services.OperatorAccountStore}
+	for _, tc := range []struct {
+		token  string
+		member bool
+	}{{adminToken, false}, {login.AccessToken, true}} {
+		principal, err := reqauth.Authenticate(t.Context(), deps, tc.token)
+		if err != nil || principal.OperatorMember != tc.member || principal.OperatorAccountID != storage.DefaultOperatorAccountID {
+			t.Fatalf("resolved operator identity = %+v, err=%v", principal, err)
+		}
 	}
 }
 

@@ -34,7 +34,7 @@ capabilities:
       required: [channel-integration-image]
   commerce:
     displayName: Commerce
-    requires: [base]
+    requires: [base, provider-management]
     conflicts: []
     license:
       requiredEntitlement: zon.capabilities.commerce
@@ -42,7 +42,7 @@ capabilities:
       required: [offering-svc-image]
   provider-management:
     displayName: Provider Management
-    requires: [base, application-auth]
+    requires: [base, application-auth, application-identity, channel-integrations]
     conflicts: []
     license:
       requiredEntitlement: zon.capabilities.provider-management

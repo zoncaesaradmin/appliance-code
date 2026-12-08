@@ -1,4 +1,4 @@
-{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.applicationServices.offeringSvc.enabled }}
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.offeringEnabled" .) "true") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,6 +17,7 @@ spec:
         {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- include "appliance-control-plane.podNodeName" . }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.applicationServices.offeringSvc.podSecurityContext | nindent 8 }}
@@ -25,6 +26,33 @@ spec:
           image: {{ .Values.applicationServices.offeringSvc.image.reference | quote }}
           imagePullPolicy: {{ .Values.applicationServices.offeringSvc.image.pullPolicy }}
           env:
+            - name: OFFERING_SVC_PROVIDER_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.providerSvcName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.providerSvc.service.port | int) | quote }}
+            - name: OFFERING_SVC_INTERNAL_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: provider-internal-auth
+                  key: auth
+            {{- if and (eq (include "appliance-control-plane.geoWorkloadEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") }}
+            - name: OFFERING_SVC_GEO_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list .Values.geo.api.serviceName .Values.geo.namespace)) (.Values.geo.api.port | int) | quote }}
+            - name: OFFERING_SVC_GEO_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.applicationServices.identity.secretName | quote }}
+                  key: {{ .Values.applicationServices.identity.internalKey | quote }}
+            {{- end }}
+            {{- if eq (include "appliance-control-plane.customerOfferingEnabled" .) "true" }}
+            - name: OFFERING_SVC_IDENTITY_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.identity.service.port | int) | quote }}
+            - name: OFFERING_SVC_IDENTITY_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.applicationServices.identity.secretName | quote }}
+                  key: {{ .Values.applicationServices.identity.internalKey | quote }}
+            {{- end }}
+            - name: OFFERING_SVC_APPLICATION_LOG_PATH
+              value: /data/zon/logs/offering-svc/application.log
             - name: OFFERING_SVC_LISTEN_ADDR
               value: :{{ .Values.applicationServices.offeringSvc.service.port }}
             - name: OFFERING_SVC_CHANNEL_ID
@@ -53,4 +81,13 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 3
+          volumeMounts:
+            - name: application-log
+              mountPath: /data/zon/logs/offering-svc
+      volumes:
+        # Installer-owned, preserved across upgrades: UID/GID 10014, mode 2755.
+        - name: application-log
+          hostPath:
+            path: /data/zon/logs/offering-svc
+            type: Directory
 {{- end }}

@@ -18,9 +18,10 @@ tenant UI.
 `default-operator-account` is created as a real account row during fresh
 initialization. It has no password and is not a login identity. It is not
 selected by a browser, entered by a user, or displayed in the console. The
-authenticated control-plane principal resolves the persisted membership (or
-the appliance-wide administrator scope) and supplies the trusted account
-context to downstream services.
+authenticated control-plane principal resolves the persisted membership and
+supplies the trusted account context to operator application services. An
+appliance administrator may resolve the appliance's account scope for appliance
+configuration, but that does not grant operator membership or application access.
 
 Operator users are created through the existing operator-user API and UI. The
 request requires only a username and password; the transaction creates the

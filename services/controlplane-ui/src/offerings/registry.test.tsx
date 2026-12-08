@@ -1,0 +1,37 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it } from "vitest";
+import { createOfferingModuleRegistry, offeringModules } from "./registry";
+
+it("supports a synthetic module for both audiences using only pathname", () => {
+  const Synthetic = ({ pathname }: { pathname: string }) => <p>{pathname}</p>;
+  const registry = createOfferingModuleRegistry([{ slug: "synthetic", entries: { customer: Synthetic, provider: Synthetic } }]);
+  for (const pathname of ["/app/offerings/synthetic", "/provider/offerings/synthetic/settings"]) {
+    const route = registry.resolve(pathname)!;
+    expect(route.Component).toBe(Synthetic);
+    const element = document.createElement("div");
+    const root = createRoot(element);
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    act(() => root.render(route.Component ? <route.Component pathname={pathname} /> : null));
+    expect(element.textContent).toBe(pathname);
+    act(() => root.unmount());
+  }
+});
+
+it("rejects duplicate and invalid slugs instead of replacing registrations", () => {
+  const Component = () => null;
+  const entry = { slug: "synthetic", entries: { provider: Component } };
+  expect(() => createOfferingModuleRegistry([entry, entry])).toThrow("Duplicate");
+  for (const slug of ["", "../other", "Bad-Slug", "has space", "a/b", "trailing-"]) {
+    expect(() => createOfferingModuleRegistry([{ ...entry, slug }])).toThrow("Invalid");
+  }
+});
+
+it("does not promote catalog definitions or another audience into module routes", () => {
+  const Component = () => null;
+  const registry = createOfferingModuleRegistry([{ slug: "synthetic", entries: { provider: Component } }]);
+  expect(registry.resolve("/app/offerings/synthetic")?.Component).toBeUndefined();
+  expect(offeringModules.resolve("/provider/offerings/definition-only")?.Component).toBeUndefined();
+  expect(registry.resolve("/provider/offerings")).toBeUndefined();
+  expect(registry.resolve("/provider/tools/synthetic")).toBeUndefined();
+});

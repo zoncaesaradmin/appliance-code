@@ -50,6 +50,14 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.providerForwardAuth(w, r)
 		return
 	}
+	if r.URL.Path == "/internal/v1/customer-access/check" {
+		h.customerAccess(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/customer-auth/check" {
+		h.customerForwardAuth(w, r)
+		return
+	}
 	if r.URL.Path == "/internal/v1/channel/registrations" {
 		h.channelRegistration(w, r)
 		return

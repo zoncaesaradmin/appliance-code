@@ -52,18 +52,21 @@ modules:
     securityClass: restricted
     routes:
       - {method: GET, externalPath: "/api/v1/operator/providers", upstreamPath: "/api/operator/v1/providers", permission: providers.manage}
-      - {method: GET, externalPath: "/api/v1/operator/offering-access-requests", upstreamPath: "/api/operator/v1/offering-access-requests", permission: providers.manage}
-      - {method: POST, externalPath: "/api/v1/operator/offering-access-requests/{id}", upstreamPath: "/api/operator/v1/offering-access-requests/{id}", permission: providers.manage}
   - name: offering-svc
     kind: platform
-    requiredCapabilities: [commerce]
+    requiredCapabilities: [provider-management]
     executionMode: cluster-service
-    entitlementKey: commerce
+    entitlementKey: provider-management
     baseURL: http://offering-svc.ace-apps.svc.cluster.local:8080
     securityClass: restricted
     routes:
+      - {method: GET, externalPath: "/api/v1/operator/offering-access-requests", upstreamPath: "/api/operator/v1/offering-access-requests", permission: providers.manage}
+      - {method: POST, externalPath: "/api/v1/operator/offering-access-requests/{id}", upstreamPath: "/api/operator/v1/offering-access-requests/{id}", permission: providers.manage}
       - {method: GET, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}
       - {method: PUT, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
+      - {method: PUT, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
+      - {method: DELETE, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
   - name: geo-zone-editor
     kind: application
     requiredCapabilities: [geo-zone-editor]

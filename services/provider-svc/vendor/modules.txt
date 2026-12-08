@@ -1,6 +1,9 @@
 # appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000 => ../../sdk/golang/servicehealth
 ## explicit; go 1.26.0
 appliance-code/sdk/golang/servicehealth
+# appliance-code/sdk/golang/testdb v0.0.0 => ../../sdk/golang/testdb
+## explicit; go 1.26.0
+appliance-code/sdk/golang/testdb
 # github.com/jackc/pgpassfile v1.0.0
 ## explicit; go 1.12
 github.com/jackc/pgpassfile
@@ -48,3 +51,4 @@ golang.org/x/text/width
 ## explicit
 gopkg.in/yaml.v3
 # appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
+# appliance-code/sdk/golang/testdb => ../../sdk/golang/testdb

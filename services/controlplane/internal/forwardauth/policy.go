@@ -89,7 +89,7 @@ func RequiredPermission(host, method, rawURI string) Decision {
 		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
 	case path == "/api/v1/outreach/zonity-onboarding":
 		if normalizedMethod == http.MethodPost {
-			return Decision{Allowed: true, Capability: appliance.CapabilityChannelIntegrations, Permission: roles.PermOutreachSend, Audience: "customer"}
+			return Decision{Allowed: true, Capability: appliance.CapabilityChannelIntegrations, Permission: roles.PermOutreachSend, Audience: "operator"}
 		}
 		return Decision{Allowed: false, ReasonCode: "unsupported_method"}
 	default:
@@ -100,11 +100,11 @@ func RequiredPermission(host, method, rawURI string) Decision {
 // AudienceFor returns the trusted application audience for an authenticated
 // request. It is derived from the route, never accepted from a browser header.
 func AudienceFor(host, rawURI string) string {
+	if strings.HasPrefix(normalizedPath(rawURI), "/api/v1/operator/") || normalizedPath(rawURI) == "/api/v1/outreach/zonity-onboarding" {
+		return "operator"
+	}
 	if strings.HasPrefix(normalizedPath(rawURI), "/api/provider/v1/") || strings.HasPrefix(strings.ToLower(strings.TrimSpace(host)), "provider.") {
 		return "provider"
-	}
-	if strings.HasPrefix(normalizedPath(rawURI), "/api/v1/operator/") {
-		return "operator"
 	}
 	return "customer"
 }

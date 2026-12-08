@@ -35,7 +35,130 @@
 - The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; provider administrators request access there, and the operator approves or rejects each request.
 - Authenticated provider users can review the read-only platform tool catalog before profile completion; completing the profile directly creates the provider-admin membership, while offering access and provider-owned state remain separate decisions.
 
-## Aesthetic
+## Provider foundation routes and contracts
+
+The provider workspace keeps the existing Burgundy/Sage/Warm Cream tokens and
+offline system font stack. Its operational direction is a compact service index:
+profile, staff, enabled offerings and tools each have their own route. This is a
+foundation reorganization; no application-specific products, prices, coverage,
+orders or executable module entries are inferred from catalog definitions.
+
+`ProviderShell` owns one `ProviderContextBoundary`. Context loads once per shell
+mount and refreshes after a profile save, using `GET /api/provider/v1/provider/me`.
+The client also supports `?provider_id=...`. Resolve `selected_provider_id` against
+the returned memberships, or use the sole provider when selection is absent.
+Never select the first of multiple providers or apply its role to another provider.
+Ambiguous or invalid context stops page loading with an explicit choose-provider /
+incomplete-context message. The initial experience has no organization selector.
+Provider administrators may write only in an active provider context; all other
+roles see explicit read-only guidance. Server authorization remains authoritative.
+
+| Exact browser route | Page and reads after context resolution | Writes |
+| --- | --- | --- |
+| `/provider` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
+| `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/members` | POST to the same members resource |
+| `/provider/offerings` | Enabled participation; composed GET `/api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | PATCH `/api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}` |
+| `/provider/operator-offerings` | Operator-enabled definitions; same composed catalog read | Same enablement PATCH; POST `/api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
+| `/provider/tools` | Enabled tools; GET `/api/provider/v1/provider/providers/{id}/tools` | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |
+| `/provider/tools/catalog` | Provider tool catalog from the same provider-tools GET; before profile completion only, GET `/api/provider/v1/provider/tools` | Same tool PATCH, only after profile completion |
+
+Unknown paths render a not-found state instead of substring-matching another page.
+Profile, staff and tool routes never fetch offering data; offering routes never
+fetch staff, tools or legacy commercial configuration. Each resource has its own
+loading, error, retry and successful-empty states. Aborted or superseded reads and
+late mutations cannot replace the current route's data. Catalog entries include
+current participation and authorized actions; no browser-side join with request
+history is used. Mutations reload the composed snapshot before offering controls
+become available again. Failed reads never imply disabled/unapproved participation.
+
+Operator `/operator/providers`, `/operator/providers/requests` and
+`/operator/offerings` dispatch to separate provider-network, approval-queue and
+catalog pages. Each loads only its own resource, aborts superseded reads and
+distinguishes loading/failure from successful-empty results. The overview alone
+composes all three resources because it displays all three summaries; failed
+overview reads show unavailable counts rather than an empty queue or zero counts.
+Operator navigation uses exact paths, so the provider-network tab is not also
+active on the offering-request route. Approval controls render only the returned
+`approve`/`reject` actions, retain an optional reviewer reason after errors, and show
+request/audit details and reusable status badges. The queue uses opaque next/previous
+cursors; complete catalog editing and overview counts consume all cursors so an
+atomic replacement cannot silently omit unseen entries. Intermediate-page failures
+fail the complete resource rather than displaying a partial list as complete.
+
+Both the landing-page join dialog and `/app/discover` use
+`workspaces/customer/useNearbyDiscovery.ts`. Presentation stays with each entry:
+list-first current-location search, explicitly opened map, pin selection followed
+by an explicit search, boundary-match labels and auto/manual approval messages.
+The full page retains its discovery token, optional cached-location fallback,
+session check and sign-in return path; the dialog refreshes landing memberships
+after joining. The controller ignores superseded geolocation/search/join results,
+prevents duplicate joins and treats failed searches as errors rather than no zones.
+Storage failures do not prevent discovery.
+
+The enabled-offerings view keeps one card per enabled participation and an always
+visible `Enable offering +` link, including loading, error and zero-result states.
+Authorized disable actions reuse `RowActionsMenu`, including keyboard navigation,
+Escape dismissal and focus return. The catalog uses a named semantic switch with
+saved state and explicit approval/pending/rejection guidance. Unapproved rows cannot
+be enabled. Controls follow `authorized_actions`; a saved enabled participation
+remains visible and can expose `disable` even when operator availability is off.
+The available catalog shows operator-enabled definitions. Module links additionally
+require the returned `open` action, runnable metadata and a registered audience entry;
+read-only readers may receive `open` without administrative mutation permissions.
+Tool definitions remain separate from runnable functionality.
+
+`src/offerings/registry.ts` owns the small compiled offering navigation registry.
+Registrations contain only a validated stable slug and customer/provider page
+components receiving `{pathname}`; no commerce or zonity data is required. Duplicate
+and invalid slugs fail registry construction. Registrations are currently empty.
+`/provider/offerings/{slug}/...` and `/app/offerings/{slug}/...` resolve through this
+registry before workspace fallback; unregistered entries render not found. A future
+module registers its page without adding a branch to either workspace root.
+Catalog `runnable` is independent of availability and participation: cards explain
+unavailable functionality, and link only when both runnable and a matching provider
+UI registration exist. No real application implementation is added in this slice.
+
+Provider/operator shell and responsive styles live in their owner `shell.css`
+files and are imported by their respective shells. `styles.css` no longer contains
+provider/operator workspace blocks or utility-color overrides. Shared semantic
+surfaces, fields, switches and status badges use `platform/components/workspace.css`;
+provider-specific layout remains in `workspaces/provider/provider.css`. They use existing workspace tokens,
+a one-rem spacing base, 12px resource radius, compact 1.125rem resource headings,
+visible focus, 44px controls and responsive wrapping. New controls have no animation,
+so reduced-motion users receive the same state changes. Appliance/customer styles,
+branding and host-root login selection retain their current owners.
+
+Provider profile/tools and offering participation clients live under
+`src/workspaces/provider/api`; operator catalog/review calls live under
+`src/workspaces/operator/api`. All use `platform/api/transport.ts` for JSON, errors,
+timeouts, cancellation and request correlation. Provider calls include only their
+cookie audience; the separate bearer-session adapter preserves operator/appliance
+refresh behavior. Provider pages do not import the appliance client. Moved facade
+methods and unused provider commerce facade methods/types have been removed.
+
+Approval DTOs require request reason, current/suspended state, authorized actions and `version`; operator decisions POST
+`/api/v1/operator/offering-access-requests/{id}` with
+`{status, reason?, version: request.version}`. Catalog GET returns per-entry versions;
+the atomic PUT `/api/v1/operator/offerings` preserves each known row version.
+Catalog and approval versions are required by the generated contract. Wire DTOs
+and mutation bodies alias `openapi-types.ts` rather than duplicating schemas. The
+authoritative schema/generated file is maintained by the integrating backend work;
+this UI slice does not edit backend contracts or generated schemas.
+
+Foundation audit: source and DOM tests cover scoped reads, exact routes, stale
+responses, independent failures, saved state, read-only controls and keyboard menus.
+Existing offline typography and brand choices are preserved deliberately. Browser
+visual review remains part of integration; DOM tests do not certify visual contrast.
+
+| Foundation cleanup | Old owner / removed behavior | Final owner and verification |
+| --- | --- | --- |
+| R07 | Mixed `ProviderPage`/`OperatorProvidersPage` prefetch and duplicate discovery controllers in `ApplicationWorkspacePage` | Focused workspace pages, shell provider context and one customer discovery hook; route-isolation, failure, map/join and stale-result tests |
+| R08 | Provider/operator API methods and provider wire schemas in `client.ts`; unused provider commerce facade | Audience/domain clients over `platform/api/transport` plus bearer adapter; generated schema/operation aliases and path/credential/version tests |
+| R09 | Provider-local details menu and utility-colored switch; duplicated async state handling | Owner-local provider/operator shell styles with utility-color patches deleted; shared fields/surfaces/switch/status/decision controls, keyboard-tested menu and async feedback/hooks |
+| R10 | Provider/operator substring routing and no compiled offering entry boundary | Exact route definitions, empty validated compiled registry and synthetic audience consumer tests; unregistered routes cannot become landing pages |
+| R14 / R17 | Provider tests mocked an all-purpose facade and documented mixed route behavior | Scoped client/page/controller tests and this route/API mapping; backend real-handler/database verification remains integration-owned |
+
+## Aesthetic direction
 
 - Direction: editorial service index rather than an appliance dashboard
 - Defining trait: a quiet service index with a single strong “explore nearby” action
@@ -129,6 +252,14 @@
   authority until the generic application-principal contract is implemented.
 
 ## Changelog
+
+- 2026-12-08: Split provider context/profile, staff, enabled offerings, offering
+  catalog and tools into focused routes; introduced audience/domain clients over
+  one transport, versioned operator review/catalog contracts and semantic controls.
+  Split operator route loading, consolidated nearby discovery and added the empty
+  compiled offering module registry with synthetic consumer coverage. Moved audience
+  styles out of the global stylesheet, removed utility-color patches, shared semantic
+  controls, added request reasons/details and adopted composed catalog/actions/cursors.
 
 - 2026-12-07: Aligned provider and operator workspace components with the shared
   Burgundy, Sage, Warm Cream, and Espresso palette. Scoped workspace tokens now

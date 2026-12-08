@@ -3,6 +3,8 @@ module appliance-code/services/offering-svc
 go 1.26.0
 
 require (
+	appliance-code/sdk/golang/testdb v0.0.0
+	appliance-code/sdk/golang/approval v0.0.0
 	appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000
 	github.com/jackc/pgx/v5 v5.13.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -18,4 +20,8 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 )
 
+replace appliance-code/sdk/golang/approval => ../../sdk/golang/approval
+
 replace appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
+
+replace appliance-code/sdk/golang/testdb => ../../sdk/golang/testdb

@@ -40,6 +40,12 @@ func (h *ForwardAuthHandlers) Check(w http.ResponseWriter, r *http.Request) {
 	host := firstHeader(r.Header, "X-Forwarded-Host", "X-Forwarded-Server")
 	method := firstHeader(r.Header, "X-Forwarded-Method")
 	uri := firstHeader(r.Header, "X-Forwarded-Uri")
+	audience := forwardauth.AudienceFor(host, uri)
+	if audience == "operator" && !principal.OperatorMember {
+		h.recordPrincipal(r, principal, storage.AuditOutcomeFailure, "operator_membership_required", host, method, uri, "")
+		WriteProblem(w, r, http.StatusForbidden, "forbidden", "Operator account membership required", "")
+		return
+	}
 
 	decision := forwardauth.RequiredPermission(host, method, uri)
 	if !decision.Allowed {
@@ -70,7 +76,7 @@ func (h *ForwardAuthHandlers) Check(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(forwardauth.HeaderAuthMethod, principal.AuthMethod)
 	w.Header().Set(forwardauth.HeaderScopes, strings.Join(sortedPermissions(principal.Permissions), ","))
 	w.Header().Set(forwardauth.HeaderRoles, strings.Join(sortedStrings(principal.RoleNames), ","))
-	w.Header().Set(forwardauth.HeaderAuthAudience, forwardauth.AudienceFor(host, uri))
+	w.Header().Set(forwardauth.HeaderAuthAudience, audience)
 	w.WriteHeader(http.StatusOK)
 }
 

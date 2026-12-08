@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -169,10 +170,6 @@ func TestLoadSeparatesCustomerAndProviderWhatsAppConfiguration(t *testing.T) {
 			return path
 		case "CAPP_MESSAGING_URL":
 			return "http://messaging"
-		case "CAPP_PROVIDER_SERVICE_URL":
-			return "http://provider"
-		case "CAPP_PROVIDER_SERVICE_AUTH":
-			return "01234567890123456789012345678901"
 		case "CAPP_OTP_DELIVERY_KEY":
 			return base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901"))
 		default:
@@ -193,6 +190,61 @@ func TestLoadSeparatesCustomerAndProviderWhatsAppConfiguration(t *testing.T) {
 	}
 	if got.CustomerChannels[0].AppSecret == got.ProviderChannels[0].AppSecret || len(got.WebhookCredentials) != 2 {
 		t.Fatalf("customer/provider webhook credentials were not kept separate: %#v", got.WebhookCredentials)
+	}
+	if got.CustomerChannels[0].Audience != "customer" || got.ProviderChannels[0].Audience != "provider" {
+		t.Fatal("customer/provider audiences were not kept separate")
+	}
+	if got.CustomerChannels[0].OTPTemplateName != "customer_login" || got.ProviderChannels[0].OTPTemplateName != "provider_login" || len(got.OTPDeliveryKey) != 32 {
+		t.Fatal("customer/provider OTP delivery configuration was not preserved")
+	}
+}
+
+func TestLoadValidatesPlatformProviderWhatsAppConfiguration(t *testing.T) {
+	const runtime = `{"provider_whatsapp":{"default_channel_id":"provider-whatsapp-main","channels":[{"verify_token":"provider-verify","app_secret":"provider-secret","graph_access_token":"provider-token","phone_number_id":"123","graph_api_version":"v27.0","channel_id":"provider-whatsapp-main","otp_template_name":"provider_login"}]}}`
+	key := base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901"))
+	cases := []struct {
+		name    string
+		runtime string
+		key     string
+		wantErr string
+	}{
+		{name: "no provider service dependency", runtime: runtime, key: key},
+		{name: "missing delivery key", runtime: runtime, wantErr: "CAPP_OTP_DELIVERY_KEY"},
+		{name: "missing provider OTP template", runtime: strings.Replace(runtime, `"otp_template_name":"provider_login"`, `"otp_template_name":""`, 1), key: key, wantErr: "WhatsApp OTP template"},
+		{name: "unknown provider default", runtime: strings.Replace(runtime, `"default_channel_id":"provider-whatsapp-main"`, `"default_channel_id":"provider-whatsapp-missing"`, 1), key: key, wantErr: "provider_whatsapp.default_channel_id"},
+		{name: "customer audience in provider section", runtime: strings.Replace(runtime, `"otp_template_name":"provider_login"`, `"otp_template_name":"provider_login","audience":"customer"`, 1), key: key, wantErr: "audience must be provider"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "runtime.json")
+			if err := os.WriteFile(path, []byte(tc.runtime), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Load(func(name string) string {
+				switch name {
+				case "CAPP_WHATSAPP_CONFIG_FILE":
+					return path
+				case "CAPP_MESSAGING_URL":
+					return "nats://messaging:4222"
+				case "CAPP_OTP_DELIVERY_KEY":
+					return tc.key
+				default:
+					return ""
+				}
+			})
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.ProviderChannels) != 1 || got.DefaultProviderChannelID != "provider-whatsapp-main" || got.ProviderChannels[0].Audience != "provider" {
+				t.Fatal("platform provider WhatsApp configuration was not preserved")
+			}
+		})
 	}
 }
 

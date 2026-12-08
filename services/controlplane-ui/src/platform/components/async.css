@@ -1,0 +1,2 @@
+.workspace-feedback { margin-block: 1rem; }
+.workspace-feedback--error { color: var(--state-error); }

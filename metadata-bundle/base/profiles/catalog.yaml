@@ -10,7 +10,7 @@ profiles:
   provider-core:
     displayName: provider-core
     description: "Provider workspace profile for independent provider onboarding and provider-scoped users."
-    capabilities: [base, automations, lan-discovery, files, application-auth, provider-management]
+    capabilities: [base, automations, lan-discovery, files, channel-integrations, application-auth, application-identity, provider-management]
   storage-landns:
     displayName: storage-landns
     description: "File storage, artifact registry, and LAN DNS."

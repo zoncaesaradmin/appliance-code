@@ -89,6 +89,16 @@ func TestRequiredPermissionOperatorProviderManagement(t *testing.T) {
 }
 
 func TestAudienceForOperatorProviderRoute(t *testing.T) {
+	if got := AudienceFor("provider.example.internal", "/api/v1/outreach/zonity-onboarding"); got != "operator" {
+		t.Fatalf("operator outreach audience = %q, want operator", got)
+	}
+	decision := RequiredPermission("appliance.example.internal", http.MethodPost, "/api/v1/outreach/zonity-onboarding")
+	if !decision.Allowed || decision.Audience != "operator" || decision.Permission != roles.PermOutreachSend {
+		t.Fatalf("outreach policy = %+v", decision)
+	}
+	if got := AudienceFor("provider.example.internal", "/api/v1/operator/offerings"); got != "operator" {
+		t.Fatalf("explicit operator API audience = %q, want operator", got)
+	}
 	if got := AudienceFor("appliance.example.internal", "/api/v1/operator/offerings"); got != "operator" {
 		t.Fatalf("AudienceFor operator route = %q, want operator", got)
 	}

@@ -3,13 +3,9 @@ import { navigate } from "../lib/navigate";
 import { isSystemAdministrator } from "../navigation";
 import { RouteView } from "../shell/RouteView";
 import type { Session } from "../types";
-
-const operatorPaths = [
-  { label: "Overview", path: "/operator", exact: true },
-  { label: "Providers", path: "/operator/providers" },
-  { label: "Offering requests", path: "/operator/providers/requests" },
-  { label: "Offerings", path: "/operator/offerings" }
-];
+import "../platform/components/workspace.css";
+import "../workspaces/operator/shell.css";
+import { operatorNavigation as operatorPaths } from "../workspaces/operator/routes";
 
 function hasPermission(session: Session, permission: string): boolean {
   return session.permissions.some((item) => item.trim().toLowerCase() === permission);
@@ -77,7 +73,7 @@ export function OperatorShell(props: {
       <nav className="operator-shell__nav" aria-label="Operator workspace">
         <div className="operator-shell__nav-inner">
           {operatorPaths.map((entry) => {
-            const active = entry.exact ? props.pathname === entry.path : props.pathname === entry.path || props.pathname.startsWith(`${entry.path}/`);
+            const active = props.pathname === entry.path;
             return (
               <button
                 key={entry.path}

@@ -34,7 +34,8 @@ OFFERING_SVC_DIR := services/offering-svc
 PROVIDER_SVC_DIR := services/provider-svc
 APPLICATION_IDENTITY_DIR := services/application-identity
 AUTH_SERVICE_DIR := services/auth-service
-GO_MODULE_DIRS := $(BACKEND_DIR) $(UI_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
+GO_MODULE_DIRS := $(BACKEND_DIR) $(UI_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
+
 # Product/release version for packaged images and /version. Prefer an explicit
 # CODE_VERSION/PRODUCT_VERSION/IMAGE_TAG from the release flow; otherwise use a
 # reachable git tag, not a bare commit SHA from `git describe --always`.
@@ -850,3 +851,11 @@ dev-run: dev-sudo-setup
 	@mkdir -p "$(DEV_CACHE_DIR)/go-build" "$(DEV_CACHE_DIR)/go-mod" \
 		"$(DEV_CONTAINERS_USER_DIR)" "$(DEV_CONTAINERS_SYSTEM_DIR)"
 	$(DEV_RUN) $(DEV_IMAGE) bash "$(SCRIPT)"
+
+# Real SQL constraints/transactions require a private local PostgreSQL cluster.
+# Never infer an appliance/runtime DSN for integration verification.
+.PHONY: test-foundation-integration
+test-foundation-integration:
+	@command -v initdb >/dev/null && command -v pg_ctl >/dev/null || { echo 'local PostgreSQL initdb and pg_ctl are required'; exit 1; }
+	cd $(PROVIDER_SVC_DIR) && GOWORK=off go test -race -tags=integration ./...
+	cd $(OFFERING_SVC_DIR) && GOWORK=off go test -race -tags=integration ./...

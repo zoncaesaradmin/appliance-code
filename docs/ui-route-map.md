@@ -21,10 +21,10 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/providers/requests` | Provider offering access requests | Existing operator bearer session | `/api/v1/operator/offering-access-requests` | Reviews provider requests for operator-enabled offerings |
 | `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |
 | `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
-| `/provider` | Provider workspace | Provider-management capability and authenticated principal | `/api/provider/v1/provider/me`, `/api/provider/v1/provider/tools`, `/api/provider/v1/offering/operator-offerings`, `/api/provider/v1/provider/offering-access/{providerID}`, `/api/provider/v1/provider/providers`, `/api/provider/v1/provider/providers/{providerID}/members` | Loads provider-svc APIs through the `/provider/` prefix and offering-svc APIs through the `/offering/` prefix |
+| `/provider` | `ProviderContextBoundary` and profile page | Provider session | `GET /api/provider/v1/provider/me`, profile `POST /api/provider/v1/provider/providers` | Resolves context once; renders business profile completion directly without fetching unrelated catalog/tools/staff |
 | `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
-| `/provider/offerings` | Provider enabled-offerings tab | Provider audience session | `/api/provider/v1/provider/offering-access/{providerID}`, `/api/provider/v1/provider/offering-access/{providerID}/{catalogSlug}`, `/api/provider/v1/offering/offerings/{providerID}` | Shows one card for each provider-enabled, operator-approved service; the card menu can disable it and the enable action opens the full operator catalog |
-| `/provider/operator-offerings` | Operator offering catalog | Provider audience session | `/api/provider/v1/offering/operator-offerings`, `/api/provider/v1/provider/offering-access/{providerID}`, `/api/provider/v1/provider/offering-access/{providerID}/{catalogSlug}`, `/api/provider/v1/provider/operator-offerings/{catalogSlug}/request` | Shows every operator-enabled service; approved services have a provider enable/disable switch, while other services remain off until a provider administrator requests and receives approval |
+| `/provider/offerings` | `EnabledOfferingsPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings`, `GET /api/provider/v1/offering/offering-access/{providerID}`, `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}` | Shows enabled participation cards, persistent Enable offering + entry and authorized disable menu; failures are visible |
+| `/provider/operator-offerings` | `OfferingCatalogPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings`, `GET /api/provider/v1/offering/offering-access/{providerID}`, `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}`, `POST /api/provider/v1/offering/operator-offerings/{catalogSlug}/request` | Shows available definitions, current approval/switch state, and request action; approval does not implicitly enable participation |
 | `/provider/tools` | Provider enabled-business-tools tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/tools` | Shows only the business tools enabled for the provider; provider admins can disable an enabled tool |
 | `/provider/tools/catalog` | Platform business-tool catalog | Provider audience session | `/api/provider/v1/provider/tools`, `/api/provider/v1/provider/providers/{providerID}/tools` | Shows every platform-supported business tool and lets provider admins enable or disable provider-owned tool state |
 | `/operator/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
@@ -69,3 +69,19 @@ shows the current-location marker. Users can choose another point and
 explicitly search nearby from that location; the UI does not ask them to
 search from the current location again while it is already showing that
 location.
+
+## Foundation service boundaries
+
+Operator offering catalog and approval routes are proxied to offering-svc; provider
+profile listings remain proxied to provider-svc. The internal authenticated provider
+lookup is GET /internal/v1/providers/{providerID}?actor_id=... and is never a public
+browser route. Prefix routing selects the owner before resource handler dispatch.
+
+Customer GET /api/offering/v1/offerings and POST/GET /api/offering/v1/orders use the
+customer-session authentication boundary. They cannot use appliance administrator
+or provider credentials. Applicable membership is checked for new admission; history
+remains principal/scope-authorized independently of current service enablement.
+
+Scoped UI clients use shared transport and generated API wire types. Each visible
+page handles its own loading/error state. Service request logs carry request IDs and
+status without tokens, cookies, request bodies or private query data.

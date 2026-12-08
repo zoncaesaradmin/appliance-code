@@ -75,11 +75,77 @@ func TestStripProxyPrefix(t *testing.T) {
 	}
 }
 
+func TestOperatorProxyRequiresPersistedMembership(t *testing.T) {
+	called := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		if r.Header.Get("X-Appliance-Auth-Audience") != "operator" || r.Header.Get("X-Appliance-Operator-Account-ID") != "operator-a" {
+			t.Error("untrusted operator context")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer upstream.Close()
+	logger, err := logging.New("error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := ServiceProxyRoute{Method: "GET", ExternalPath: "/api/v1/operator/offerings", UpstreamPath: "/api/operator/v1/offerings", Permission: "providers.manage"}
+	h, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{Name: "offering-svc", BaseURL: upstream.URL}, route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, member := range []bool{false, true} {
+		called = false
+		r := httptest.NewRequest("GET", route.ExternalPath, nil)
+		r.Header.Set("X-Appliance-Auth-Audience", "operator")
+		r.Header.Set("X-Appliance-Operator-Account-ID", "forged")
+		p := Principal{OperatorUserID: "staff", OperatorAccountID: "operator-a", OperatorMember: member, RoleNames: []string{"administrator"}, Permissions: map[string]bool{"providers.manage": true}}
+		r = r.WithContext(context.WithValue(r.Context(), principalCtxKey{}, p))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if member && (w.Code != 204 || !called) {
+			t.Fatal(w.Code, called)
+		}
+		if !member && (w.Code != 403 || called) {
+			t.Fatal("appliance privilege became operator authority", w.Code, called)
+		}
+	}
+}
+
 func TestProxyPattern(t *testing.T) {
 	if got := proxyPattern(ServiceProxyRoute{Method: "ANY", ExternalPath: "/inference/{path...}"}); got != "/inference/{path...}" {
 		t.Fatalf("ANY pattern = %q", got)
 	}
 	if got := proxyPattern(ServiceProxyRoute{Method: "GET", ExternalPath: "/api/v1/host/info"}); got != "GET /api/v1/host/info" {
 		t.Fatalf("GET pattern = %q", got)
+	}
+}
+
+func TestOperatorOutreachRequiresMembership(t *testing.T) {
+	called := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true; w.WriteHeader(http.StatusNoContent) }))
+	defer upstream.Close()
+	logger, err := logging.New("error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := ServiceProxyRoute{Method: "POST", ExternalPath: "/api/v1/outreach/zonity-onboarding", UpstreamPath: "/internal/v1/channel/outreach/operator", Permission: "outreach.send"}
+	h, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{Name: "channel-integration", BaseURL: upstream.URL}, route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, member := range []bool{false, true} {
+		called = false
+		r := httptest.NewRequest("POST", route.ExternalPath, nil)
+		p := Principal{OperatorUserID: "staff", OperatorAccountID: "operator-a", OperatorMember: member, Permissions: map[string]bool{"outreach.send": true}}
+		r = r.WithContext(context.WithValue(r.Context(), principalCtxKey{}, p))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if member && (w.Code != 204 || !called) {
+			t.Fatal(w.Code, called)
+		}
+		if !member && (w.Code != 403 || called) {
+			t.Fatal(w.Code, called)
+		}
 	}
 }

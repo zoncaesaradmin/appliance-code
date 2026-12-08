@@ -1,5 +1,6 @@
 import type React from "react";
 import { useEffect } from "react";
+import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
 import { AccountPage } from "../pages/AccountPage";
 import { AdminPage } from "../pages/AdminPage";
 import { ArtifactsPage } from "../pages/ArtifactsPage";
@@ -35,7 +36,7 @@ export function RouteView(props: {
     return <ApplicationWorkspacePage pathname={props.pathname} session={props.session} />;
   }
   if (props.pathname === "/provider" || props.pathname.startsWith("/provider/")) {
-    return <ProviderPage pathname={props.pathname} />;
+    return <ProviderContextBoundary><ProviderPage pathname={props.pathname} /></ProviderContextBoundary>;
   }
   if (props.pathname === "/operator") {
     return <OperatorHomePage />;

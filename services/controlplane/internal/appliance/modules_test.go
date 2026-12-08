@@ -6,6 +6,30 @@ import (
 	"appliance-code/services/controlplane/internal/appliance"
 )
 
+func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
+	for _, profile := range []string{"application-core", "provider-core"} {
+		t.Run(profile, func(t *testing.T) {
+			resolved, err := appliance.ResolveProfile(profile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			catalog, err := appliance.DevelopmentModuleCatalog()
+			if err != nil {
+				t.Fatal(err)
+			}
+			modules := appliance.ResolveModules(resolved, appliance.AlwaysEntitled{}, catalog)
+			offering, ok := appliance.ModuleNamed(modules, "offering-svc")
+			if !ok || len(offering.Routes) != 7 || offering.EntitlementKey != "provider-management" {
+				t.Fatalf("operator offering routes unavailable: %+v", offering)
+			}
+			providers, ok := appliance.ModuleNamed(modules, "provider-svc")
+			if !ok || len(providers.Routes) != 1 || providers.Routes[0].UpstreamPath != "/api/operator/v1/providers" {
+				t.Fatalf("duplicate participation owner: %+v", providers)
+			}
+		})
+	}
+}
+
 func TestResolveModulesIncludesFilesForTraining(t *testing.T) {
 	resolved, err := appliance.ResolveProfile("training")
 	if err != nil {

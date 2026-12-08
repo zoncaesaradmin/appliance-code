@@ -5,10 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
+	"io"
+	"log/slog"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -20,80 +21,70 @@ import (
 
 var buildVersion = "development"
 
-func main() {
+func main() { os.Exit(execute()) }
+
+func execute() int {
+	file, err := servicehealth.OpenApplicationLog(getenv("PROVIDER_SVC_APPLICATION_LOG_PATH", "/data/zon/logs/provider-svc/application.log"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot open provider-svc application log")
+		return 1
+	}
+	defer file.Close()
+	logger := slog.New(slog.NewJSONHandler(io.MultiWriter(file, os.Stdout), nil)).With("service", "provider-svc")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	address := getenv("PROVIDER_SVC_LISTEN_ADDR", ":8080")
+	if err := run(ctx, logger); err != nil {
+		// Database and transport errors may contain credentials; log only the
+		// startup errors we control, never raw dependency errors.
+		logger.Error("service_stopped", "reason", err.Error())
+		return 1
+	}
+	logger.Info("service_stopped")
+	return 0
+}
+
+func run(ctx context.Context, logger *slog.Logger) error {
+	if logger == nil {
+		return errors.New("missing service logger")
+	}
 	databaseURL := os.Getenv("PROVIDER_SVC_DATABASE_URL")
 	if databaseURL == "" {
-		fmt.Fprintln(os.Stderr, "PROVIDER_SVC_DATABASE_URL is required")
-		os.Exit(1)
+		return errors.New("PROVIDER_SVC_DATABASE_URL is required")
 	}
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "cannot open provider database")
-		os.Exit(1)
+		return errors.New("cannot open provider database")
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(2 * time.Minute)
+
+	internalAuth := os.Getenv("PROVIDER_SVC_INTERNAL_AUTH")
+	if len(internalAuth) < 32 {
+		return errors.New("PROVIDER_SVC_INTERNAL_AUTH must contain at least 32 characters")
+	}
 	store, err := provider.NewPostgresStore(db)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return errors.New("cannot initialize provider store")
 	}
-	ready := func(ctx context.Context) error {
-		if err := db.PingContext(ctx); err != nil {
-			return err
-		}
-		return nil
-	}
-	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, InternalAuth: os.Getenv("PROVIDER_SVC_INTERNAL_AUTH")})
+	initialized := new(atomic.Bool)
+	ready := servicehealth.SchemaReadiness(initialized, db.PingContext)
+	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, InternalAuth: internalAuth})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return errors.New("cannot initialize provider HTTP handler")
 	}
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "cannot bind HTTP listener")
-		os.Exit(1)
-	}
-	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
-	go func() {
-		err := (servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}).Wait(ctx, func(ctx context.Context) error {
+	initialize := func(ctx context.Context) error {
+		return (servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}).Wait(ctx, func(ctx context.Context) error {
 			if err := db.PingContext(ctx); err != nil {
 				return err
 			}
 			return provider.EnsureSchema(ctx, db)
-		}, func(err error, retryIn time.Duration) {
-			fmt.Fprintf(os.Stderr, "{\"level\":\"warn\",\"service\":\"provider-svc\",\"event\":\"database_unavailable\",\"retry_in\":%q,\"error\":%q}\n", retryIn.String(), err.Error())
+		}, func(_ error, retryIn time.Duration) {
+			logger.Warn("database_initialization_retry", "retry_in", retryIn.String())
 		})
-		if err != nil && !errors.Is(err, context.Canceled) {
-			fmt.Fprintf(os.Stderr, "provider database initialization stopped: %v\n", err)
-		}
-	}()
-	errs := make(chan error, 1)
-	go func() {
-		err := server.Serve(listener)
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		}
-		errs <- err
-	}()
-	fmt.Fprintf(os.Stdout, "{\"level\":\"info\",\"service\":\"provider-svc\",\"event\":\"service_started\",\"version\":%q,\"address\":%q}\n", buildVersion, address)
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			os.Exit(1)
-		}
-	case err := <-errs:
-		if err != nil {
-			os.Exit(1)
-		}
 	}
+	return servicehealth.Serve(ctx, getenv("PROVIDER_SVC_LISTEN_ADDR", ":8080"), buildVersion, handler, initialized, initialize, logger)
 }
 
 func getenv(name, fallback string) string {

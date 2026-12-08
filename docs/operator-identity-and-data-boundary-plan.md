@@ -115,7 +115,8 @@ provider database
     provider-owned configuration and audit
 
 offering database
-└── platform offering catalog, provider offerings, zonity coverage, orders
+├── foundation: definitions, operator availability, participation and approval history
+└── commerce: existing configurations, coverage and orders
 
 future operator database, only when needed
 └── operator-owned settings, workflows, preferences, or records that do not
@@ -127,6 +128,11 @@ may read or mutate their data through service APIs, using the trusted
 `operator_account_id` context. Provider and offering services must not read the
 control-plane database directly or accept a caller-supplied operator-account
 identifier as authority.
+
+Appliance-wide administrator scope remains usable for appliance configuration.
+It is not operator membership. Operator application proxies and ForwardAuth
+require an active persisted operator-account membership even when the caller
+holds appliance administrator permissions.
 
 The `identity_operator_accounts` table used by Auth Service/Application
 Identity is a service-local reference needed by that database's foreign keys;

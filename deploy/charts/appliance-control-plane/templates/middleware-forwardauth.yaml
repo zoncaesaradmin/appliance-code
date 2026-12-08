@@ -11,7 +11,31 @@ spec:
     address: {{ printf "http://%s.%s.svc.cluster.local:%d/internal/auth/check" (include "appliance-control-plane.fullname" .) (include "appliance-control-plane.namespace" .) (.Values.service.publicPort | int) | quote }}
     trustForwardHeader: true
     authResponseHeaders:
-      {{- toYaml .Values.ingress.forwardAuth.responseHeaders | nindent 6 }}
+      {{- include "appliance-control-plane.trustedAuthResponseHeaders" . | nindent 6 }}
+{{- end }}
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.customerOfferingEnabled" .) "true") .Values.ingress.enabled .Values.ingress.forwardAuth.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-customer-forward-auth
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+spec:
+  forwardAuth:
+    address: {{ printf "http://%s.%s.svc.cluster.local:%d/internal/v1/customer-auth/check" (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .) (.Values.applicationServices.identity.service.port | int) | quote }}
+    trustForwardHeader: false
+    # Pinned Traefik sends a bodyless GET; offering-svc admits the decoded zone.
+    # Only the customer cookie and original request metadata enter this check;
+    # appliance/provider bearer credentials cannot select another audience.
+    authRequestHeaders:
+      - Cookie
+      - Origin
+      - Content-Type
+      - X-Forwarded-Method
+      - X-Forwarded-Uri
+    authResponseHeaders:
+      {{- include "appliance-control-plane.trustedAuthResponseHeaders" . | nindent 6 }}
+      - X-Appliance-Channel-Id
 {{- end }}
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.ingress.enabled .Values.ingress.forwardAuth.enabled }}
 ---
@@ -27,5 +51,5 @@ spec:
     address: {{ printf "http://%s.%s.svc.cluster.local:%d/internal/v1/provider-auth/check" (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .) (.Values.applicationServices.identity.service.port | int) | quote }}
     trustForwardHeader: true
     authResponseHeaders:
-      {{- toYaml (concat .Values.ingress.forwardAuth.responseHeaders (list "X-Appliance-Auth-Audience")) | nindent 6 }}
+      {{- include "appliance-control-plane.trustedAuthResponseHeaders" . | nindent 6 }}
 {{- end }}

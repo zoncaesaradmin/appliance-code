@@ -1,0 +1,2 @@
+.provider-workspace { --provider-space: 1rem; --provider-radius: 0.75rem; color: var(--workspace-ink, var(--text-primary)); }
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--provider-space, 1rem); margin-block: 1rem; }

@@ -1,17 +1,13 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -75,9 +71,6 @@ func main() {
 		credentials = append(credentials, webhook.Credential{VerifyToken: credential.VerifyToken, AppSecret: credential.AppSecret})
 	}
 	handler := webhook.NewMultiHandlerWithCredentials(credentials, webhookChannels, logger)
-	if c.ProviderURL != "" {
-		handler.SetProviderEventSink(providerEventSink{url: strings.TrimRight(c.ProviderURL, "/") + "/internal/v1/provider-channel/events", auth: c.ProviderAuth})
-	}
 	handler.SetReady(c.MessagingURL == "" && c.IdentityURL == "")
 	handler.Register(mux)
 	if c.IdentityURL != "" {
@@ -137,49 +130,6 @@ func main() {
 			os.Exit(1)
 		}
 	}
-}
-
-type providerEventSink struct {
-	url  string
-	auth string
-}
-
-func (s providerEventSink) Deliver(ctx context.Context, channelID string, message meta.Message) error {
-	raw, err := json.Marshal(message)
-	if err != nil {
-		return err
-	}
-	var messageMap map[string]any
-	if err := json.Unmarshal(raw, &messageMap); err != nil {
-		return err
-	}
-	body, err := json.Marshal(map[string]any{
-		"channel_id": channelID,
-		"event": map[string]any{
-			"message_id": message.ID,
-			"sender":     message.From,
-			"message":    messageMap,
-		},
-	})
-	if err != nil {
-		return err
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Appliance-Internal-Auth", s.auth)
-	response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, response.Body)
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("provider service returned HTTP %d", response.StatusCode)
-	}
-	return nil
 }
 
 func runOTPDelivery(ctx context.Context, c config.Config, senders map[string]*meta.Client, logger logging.Logger, handler *webhook.Handler) {

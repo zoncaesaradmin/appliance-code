@@ -1,148 +1,25 @@
-# Provider and Offering Onboarding Workflow
+# Provider and offering onboarding
 
-This is the application contract for the first provider workflow: a provider
-offering water-can service to one or more Zonities. It applies across the
-operator console, provider workspace, offering service, provider service, and
-customer discovery. It does not change the appliance installer, release
-bundle, upgrade, or reset paths.
+This workflow uses the [foundation architecture](application-foundation.md) and
+[current API contract](provider-offering-api.md). The complete implementation and
+cleanup plan is [Application foundation and reusable approvals](application-foundation-plan.md).
 
-## Account hierarchy
+1. Initialization creates the operator account; bootstrap operator staff are separate
+   from the appliance administrator and share normal operator-membership operations.
+2. A provider signs in using provider OTP and completes its business profile directly.
+   The provider and initial administrator membership are created atomically.
+3. Operator-enabled offering definitions are visible in the provider catalog.
+4. The provider administrator requests participation independently of coverage.
+5. Authorized operator staff approve/reject the versioned request. Decisions and
+   request history are distinct from the provider's participation preferences.
+6. Approval leaves participation disabled. The provider explicitly enables it.
+7. Enabled participation appears on the provider offerings tab. The full catalog
+   remains reachable with Enable offering +, including after approvals.
+8. Provider disablement preserves approval/configuration/history; it does not delete
+   the provider. Application-specific readiness and coverage requirements belong to
+   that application's separately agreed design.
 
-An appliance has one persisted `default-operator-account`, created during
-initialization without a password. The bootstrap administrator is the
-appliance administrator, not an operator staff identity. The bootstrap operator
-and every operator user created later have separate login IDs and explicit
-membership rows pointing to the same operator account.
-
-The provider is a separate business principal. Provider OTP proves control of
-the mobile number and creates an authenticated provider-domain principal. OTP
-does not grant access to any provider or operator account. When the provider
-completes its profile, the service creates the provider and active membership
-directly. Operator approval is reserved for access to individual offerings.
-
-The initial release models one provider administrator. Staff memberships can be
-added later without changing the onboarding boundary. Channel configuration is
-platform-owned and is not part of provider onboarding.
-
-## Separate domains and routes
-
-| Area | Canonical browser routes | Authorization boundary |
-| --- | --- | --- |
-| Operator console | `/console/login`, `/operator/...` | Appliance operator session and operator permissions |
-| Provider workspace | `https://provider.zonited.com/` → `/provider/login`, `/provider/...` | Provider OTP session plus active provider membership |
-| Customer application | `/app/login`, `/app/...` | Customer session or approved customer access |
-| Operator workspace | `https://operator.zonited.com/` → `/operator/login`, `/operator/...` | Appliance operator session and operator permissions |
-
-The operator console uses `/operator` as the canonical prefix. Existing
-`/admin/...` links may remain as redirects during the transition, but `admin`
-is not used as the product-wide URL vocabulary. `administrator` remains a role
-name where the authorization model needs it.
-
-Provider APIs remain provider-domain APIs under `/api/provider/v1`. Operator
-provider-management APIs are exposed through the appliance API under
-`/api/v1/operator/...`; they are never authorized by a browser-supplied
-provider ID or provider audience.
-
-## Workflow
-
-### 1. Platform catalog
-
-Platform support owns the catalog of supported offerings. The initial entries
-are `water-can`, `common-fund`, and `monthly-fee`; all are disabled by default.
-A catalog entry is not a provider and is not a customer listing.
-
-The operator console shows the platform catalog at `/operator/offerings`. The
-operator enables or disables catalog entries for this appliance. The operator
-page stages changes and saves the complete catalog in one atomic request.
-Disabling a catalog entry prevents new participation and removes its provider
-listings from customer discovery; it does not delete provider data or
-historical requests.
-
-### 2. Provider profile
-
-1. A new provider opens the provider domain and signs in with mobile OTP.
-2. The authenticated principal is shown a profile form when it has no active
-   provider membership.
-3. The provider enters its business name and profile description. The service
-   resolves the trusted operator account from the ingress context, creates the
-   provider, and creates the initial `provider-admin` membership in one
-   transaction.
-
-No provider approval request is created. The provider can exist without an
-offering claim or Zonity coverage and can use provider account functionality
-immediately. Repeated profile creation must not create duplicate provider
-records.
-
-### 3. Provider offering access
-
-The provider sees the catalog entries enabled by the operator and can request
-participation in `water-can` (or another enabled offering) independently of
-Zonity coverage. The operator reviews these requests at
-`/operator/providers/requests` and can approve or reject each one.
-
-### 4. Provider participation in an enabled offering
-
-After profile completion, the provider sees the catalog entries enabled by the operator.
-The provider can request participation in `water-can` (or another enabled
-offering) independently of Zonity coverage.
-
-Participation has its own lifecycle: `requested -> active`. An operator may
-reject a request or deactivate an active participation. A provider with no
-active participation remains a valid provider and can use provider account
-functions that do not require a service listing.
-
-### 5. Zonity coverage
-
-For an active provider participation, the provider requests coverage for one or
-more Zonities. Each provider/offering/Zonity relationship is independent, so a
-provider can add or remove one Zonity without changing its provider account or
-other coverage.
-
-Coverage uses these states: `requested -> active -> inactive`.
-
-The provider may deactivate its own active coverage. An operator may also
-deactivate coverage and must record the actor, reason, and timestamp. The
-provider remains active when coverage is deactivated. Reactivation after an
-operator deactivation is a new request; it is not an implicit undo.
-
-Multiple providers may have active coverage for the same offering and Zonity.
-
-### 6. Customer discovery
-
-Customer discovery returns a provider listing only when all of these are true:
-
-- the platform catalog entry is enabled;
-- the provider is active;
-- provider participation is active;
-- the provider's concrete offering is published and active; and
-- the provider/offering/Zonity coverage is active.
-
-An inactive provider, disabled catalog entry, rejected/inactive participation,
-or inactive coverage must not appear in customer discovery. Orders must apply
-the same predicate at write time, not only at read time.
-
-## Integrity requirements
-
-- The verified OTP principal is the source of applicant identity. The browser
-  must not be trusted to supply a phone number or operator account ID.
-- Provider authorization is membership-based. A provider ID in a URL is never
-  sufficient authorization.
-- Provider ownership and operator account ownership are separate concepts.
-- Provider profile creation, offering participation approval, and Zonity
-  coverage changes are separate audit events.
-- Deactivation is a state change, not a hard delete. Historical requests and
-  audit records remain available.
-- Database writes that create a provider and its first membership are
-  transactional and must be idempotent for the authenticated principal.
-- Customer listing and order creation use the same active-state predicate.
-- Provider login, operator login, and customer login retain separate audiences,
-  cookies, and ingress boundaries.
-
-## Implementation scope
-
-The current change is application code and fresh-install schema initialization
-only. No installer, release-input, bundle, image preload, upgrade, or factory
-reset behavior is changed. The three repositories remain one release unit, but
-this workflow is implemented in `appliance-code`; `appliance-ctl` and
-`appliance-release` are unchanged unless a later contract review proves that a
-runtime route or packaged artifact must be adjusted.
+Business tools are platform-owned and independent of operator availability. Provider
+staff, customer members and operator staff have distinct scoped authority. Providers
+can exist without enabled participation or coverage. No provider-profile approval,
+provider-owned channel setup, water-can ordering or delivery workflow is added here.

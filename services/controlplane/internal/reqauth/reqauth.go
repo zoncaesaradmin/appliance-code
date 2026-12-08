@@ -27,6 +27,7 @@ type Principal struct {
 	Username          string
 	DisplayName       string
 	OperatorAccountID string
+	OperatorMember    bool   // true only for an active persisted operator-account membership
 	Domain            string // authentication domain (e.g. authn.AuthDomainLocal); never assume empty means local at call sites — Authenticate always sets it
 	RoleNames         []string
 	Permissions       map[string]bool
@@ -105,11 +106,12 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 		if err != nil {
 			return Principal{}, err
 		}
-		operatorAccountID, err := resolveOperatorAccountID(ctx, deps, tok.OperatorUserID, roleNames)
+		operatorAccountID, operatorMember, err := resolveOperatorAccountID(ctx, deps, tok.OperatorUserID, roleNames)
 		if err != nil {
 			return Principal{}, err
 		}
 		return Principal{
+			OperatorMember: operatorMember,
 			OperatorUserID: tok.OperatorUserID, Username: user.Username, DisplayName: user.DisplayName, OperatorAccountID: operatorAccountID, Domain: authn.AuthDomainLocal, RoleNames: roleNames,
 			Permissions: authz.IntersectScopes(effective, tok.Scopes),
 			AuthMethod:  "api_token", TokenID: tok.ID,
@@ -132,48 +134,51 @@ func Authenticate(ctx context.Context, deps Deps, raw string) (Principal, error)
 	if domain == "" {
 		domain = authn.AuthDomainLocal
 	}
-	operatorAccountID, err := resolveOperatorAccountID(ctx, deps, user.ID, roleNames)
+	operatorAccountID, operatorMember, err := resolveOperatorAccountID(ctx, deps, user.ID, roleNames)
 	if err != nil {
 		return Principal{}, err
 	}
 	return Principal{
+		OperatorMember: operatorMember,
 		OperatorUserID: user.ID, Username: user.Username, DisplayName: claims.DisplayName, OperatorAccountID: operatorAccountID, Domain: domain, RoleNames: roleNames, Permissions: effective,
 		AuthMethod: "session", FamilyID: claims.FamilyID,
 	}, nil
 }
 
-func resolveOperatorAccountID(ctx context.Context, deps Deps, operatorUserID string, roleNames []string) (string, error) {
+func resolveOperatorAccountID(ctx context.Context, deps Deps, operatorUserID string, roleNames []string) (string, bool, error) {
 	if deps.OperatorAccounts == nil {
-		return "", errors.New("reqauth: operator account store is required")
+		return "", false, errors.New("reqauth: operator account store is required")
 	}
 	account, err := deps.OperatorAccounts.GetForUser(ctx, operatorUserID)
 	if err == nil {
-		return operators.ResolveSingleOperatorAccountID([]string{account.ID})
+		id, err := operators.ResolveSingleOperatorAccountID([]string{account.ID})
+		return id, err == nil, err
 	}
 	if !errors.Is(err, storage.ErrNotFound) {
-		return "", err
+		return "", false, err
 	}
 	// Appliance administrators are deliberately not operator staff members,
-	// but their appliance-wide authority is scoped to the default account when
-	// they call a provider-facing route. This keeps the admin identity separate
-	// without inventing a second operator account for every request.
+	// but appliance configuration still uses its default account scope. This
+	// projection never grants operator membership: application boundaries must
+	// require OperatorMember independently of appliance administrator permissions.
 	for _, roleName := range roleNames {
 		if roleName == rolesvc.Administrator {
 			account, err := deps.OperatorAccounts.Get(ctx, storage.DefaultOperatorAccountID)
 			if err != nil {
-				return "", err
+				return "", false, err
 			}
 			if account.State != storage.OperatorAccountStateActive {
-				return "", errors.New("reqauth: default operator account is disabled")
+				return "", false, errors.New("reqauth: default operator account is disabled")
 			}
-			return operators.ResolveSingleOperatorAccountID([]string{account.ID})
+			id, err := operators.ResolveSingleOperatorAccountID([]string{account.ID})
+			return id, false, err
 		}
 	}
 	// A general appliance user may authenticate successfully without being
 	// operator staff. Such a principal simply has no provider/operator account
 	// scope; permission checks on account-scoped routes decide whether the
 	// request may proceed.
-	return "", nil
+	return "", false, nil
 }
 
 func principalIdentity(ctx context.Context, deps Deps, operatorUserID string) (storage.OperatorUser, []string, error) {

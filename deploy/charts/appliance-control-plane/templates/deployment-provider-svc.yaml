@@ -17,6 +17,7 @@ spec:
         {{- include "appliance-control-plane.providerSvcLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- include "appliance-control-plane.podNodeName" . }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.applicationServices.providerSvc.podSecurityContext | nindent 8 }}
@@ -35,8 +36,10 @@ spec:
             - name: PROVIDER_SVC_INTERNAL_AUTH
               valueFrom:
                 secretKeyRef:
-                  name: provider-channel-internal-auth
+                  name: provider-internal-auth
                   key: auth
+            - name: PROVIDER_SVC_APPLICATION_LOG_PATH
+              value: /data/zon/logs/provider-svc/application.log
           ports:
             - name: http
               containerPort: {{ .Values.applicationServices.providerSvc.service.port }}
@@ -56,4 +59,13 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 3
+          volumeMounts:
+            - name: application-log
+              mountPath: /data/zon/logs/provider-svc
+      volumes:
+        # Installer-owned, preserved across upgrades: UID/GID 10017, mode 2755.
+        - name: application-log
+          hostPath:
+            path: /data/zon/logs/provider-svc
+            type: Directory
 {{- end }}

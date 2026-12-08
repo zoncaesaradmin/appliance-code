@@ -327,6 +327,59 @@ func TestHandleEventSkipsDuplicateMessageDelivery(t *testing.T) {
 	}
 }
 
+func TestMultiHandlerPreservesAudienceIsolation(t *testing.T) {
+	cases := []struct {
+		name          string
+		phoneNumberID string
+		providerPhone string
+		wantCalls     int
+		wantSkip      string
+	}{
+		{name: "customer interaction", phoneNumberID: "111", providerPhone: "222", wantCalls: 1},
+		{name: "provider inbound acknowledged", phoneNumberID: "222", providerPhone: "222", wantSkip: "provider_inbound_unsupported"},
+		{name: "shared phone is ambiguous", phoneNumberID: "111", providerPhone: "111", wantSkip: "unknown_channel"},
+		{name: "unknown phone", phoneNumberID: "333", providerPhone: "222", wantSkip: "unknown_channel"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			logger := &captureLogger{}
+			customerSender := &senderStub{}
+			providerSender := &senderStub{}
+			interaction := &interactionStub{result: identityclient.InteractionResult{Actions: []identityclient.Action{{Kind: "text", Text: "Customer reply"}}}}
+			handler := NewMultiHandlerWithCredentials([]Credential{
+				{VerifyToken: "customer-verify", AppSecret: "customer-secret"},
+				{VerifyToken: "provider-verify", AppSecret: "provider-secret"},
+			}, []Channel{
+				{ID: "customer-whatsapp-main", Audience: "customer", PhoneNumberID: "111", Sender: customerSender, InteractionResolver: interaction},
+				{ID: "provider-whatsapp-main", Audience: "provider", PhoneNumberID: tc.providerPhone, Sender: providerSender},
+			}, logger)
+			// Even a shared fallback resolver must not receive provider traffic.
+			handler.SetInteractionResolver(interaction)
+			body := []byte(fmt.Sprintf(`{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":%q},"messages":[{"id":"wamid.audience","from":"919999999999","type":"text","text":{"body":"hello"}}]}}]}]}`, tc.phoneNumberID))
+			secret := "customer-secret"
+			if tc.phoneNumberID == tc.providerPhone {
+				secret = "provider-secret"
+			}
+			request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(string(body)))
+			request.Header.Set("X-Hub-Signature-256", signature(secret, body))
+			recorder := httptest.NewRecorder()
+			handler.handleEvent(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+			if customerSender.calls != tc.wantCalls || providerSender.calls != 0 {
+				t.Fatalf("customer/provider sends = %d/%d, want %d/0", customerSender.calls, providerSender.calls, tc.wantCalls)
+			}
+			if (interaction.input.EventID != "") != (tc.wantCalls > 0) {
+				t.Fatalf("unexpected customer interaction: %#v", interaction.input)
+			}
+			if tc.wantSkip != "" && !logger.hasField("reason", tc.wantSkip) {
+				t.Fatalf("missing skip reason %q: %#v", tc.wantSkip, logger.entries)
+			}
+		})
+	}
+}
+
 func TestHandleEventDoesNotReplyToProviderStatusAcknowledgement(t *testing.T) {
 	logger := &captureLogger{}
 	sender := &senderStub{response: &meta.SendMessageResponse{}}

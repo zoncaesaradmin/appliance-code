@@ -1,132 +1,153 @@
-# Provider and Offering API contract
+# Provider and offering API contract
 
-This document is the product-owned contract for the provider workspace. It is
-independent of customer/application state. Provider master data and provider
-membership data are owned by `provider-svc`; offering definitions, coverage,
-and orders are owned by `offering-svc`.
+The complete wire contract is [OpenAPI](openapi/control-plane-v1.yaml).
+The [foundation architecture](application-foundation.md) describes code ownership.
+This is a fresh-install contract; superseded provider offering-access paths and
+provider-specific channel event APIs are removed.
 
-## Entry points
+## Authentication and entrypoints
 
-- Provider UI: `https://provider.zonited.com/` (canonical login landing)
-- Provider login: `https://provider.zonited.com/provider/login`
-- Provider API: `/api/provider/v1/...`
-- Customer offering API: `/api/offering/v1/...`
-- Operator outreach API: `POST /api/v1/outreach/zonity-onboarding`
+The public host root selects its audience login. Explicit /provider/login,
+/operator/login, and /app/login remain usable on LAN/IP entrypoints. Appliance
+administration uses /console/login.
 
-The provider host and `/api/provider/v1` route use a provider-only OTP session
-cookie (`__Host-provider_session`) and receive the trusted
-`X-Appliance-Auth-Audience: provider` header from the provider ForwardAuth
-middleware. Provider services reject provider mutations without that audience.
-Appliance operator bearer sessions are not accepted by this route, and browser
-clients cannot set the trusted header themselves.
-
-## Provider service
-
-`provider-svc` owns `provider_providers`, `provider_memberships`,
-`provider_tools`, `provider_offering_access_requests`,
-and `provider_audit_events`.
-The platform business-tool catalog is embedded in
-`services/provider-svc/internal/provider/tools.yaml`; it is common across
-operators. Provider-specific enabled/configured state remains in
-`provider_tools`.
-
-| Method | Path | Purpose |
+| Caller | Credential | Required authorization |
 | --- | --- | --- |
-| GET | `/api/provider/v1/provider/me` | Resolve the signed-in provider context. All provider-svc APIs use the `/provider/` prefix. |
-| GET/POST | `/api/provider/v1/provider/providers` | List providers or create the authenticated principal's provider profile and initial `provider-admin` membership. Profile creation is direct; no operator approval is required. |
-| GET/PATCH | `/api/provider/v1/provider/providers/{providerID}` | Read or change provider metadata. |
-| GET/POST | `/api/provider/v1/provider/providers/{providerID}/users` | List or add provider users. `members` remains an accepted compatibility alias. |
-| GET | `/api/provider/v1/provider/tools` | List the platform business tools visible to provider users. |
-| GET | `/api/provider/v1/provider/offering-access/{providerID}` | List this provider's offering-access requests, approval decisions, and provider-enabled state. |
-| PATCH | `/api/provider/v1/provider/offering-access/{providerID}/{catalogSlug}` | Enable or disable one operator-approved offering for this provider. Provider admins only; approval status is not changed. |
-| GET | `/api/provider/v1/provider/providers/{providerID}/tools` | List every platform business tool with that provider's enabled/configured state. |
-| PATCH | `/api/provider/v1/provider/providers/{providerID}/tools/{toolID}` | Enable, disable, or configure one supported provider tool. Unknown tool IDs are rejected. |
-Operator-only provider routes are served through the control-plane proxy:
+| Provider | __Host-provider_session OTP cookie | Provider audience, active provider, provider-specific staff membership and action permission |
+| Customer | __Host-app_session OTP cookie | Customer audience and application-specific resource/membership eligibility |
+| Operator staff | Operator bearer session | Active operator-account membership and operation permission |
+| Service-to-provider lookup | Target-generated internal credential | Private network/API boundary, never a browser-supplied provider role |
 
-| Method | Path | Purpose |
+Trusted identity headers come from authentication middleware or the control-plane
+proxy, which replace incoming scope headers. IDs in URLs do not grant permission.
+Appliance administrator credentials do not substitute for operator membership or
+provider/customer login. Console proxies require active persisted operator membership
+before stamping operator authority, independently of appliance administrator scope.
+
+## Provider ownership and APIs
+
+provider-svc owns provider profiles, staff memberships, platform tool definitions,
+provider tool preferences, and provider audit records. It owns no offering catalog,
+participation requests, offering approvals, or provider-specific channels.
+
+| Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/v1/operator/providers` | List active providers. |
-| GET | `/api/v1/operator/offering-access-requests?status=pending` | List offering-access requests for the signed-in operator account, optionally filtered by status. |
-| POST | `/api/v1/operator/offering-access-requests/{id}` | Approve or reject one provider request. |
+| GET | /api/provider/v1/provider/me?provider_id=... | Resolve memberships and explicit selected provider/role. A sole provider is selected automatically; ambiguous context has no implicit role. |
+| GET/POST | /api/provider/v1/provider/providers | List authorized providers or complete the provider profile and initial administrator membership atomically. No approval queue. |
+| GET/PATCH | /api/provider/v1/provider/providers/{providerID} | Read or change the authorized provider profile. |
+| GET/POST | /api/provider/v1/provider/providers/{providerID}/users | Read or add provider staff; no members compatibility alias. |
+| GET | /api/provider/v1/provider/tools | Read platform business-tool definitions. |
+| GET | /api/provider/v1/provider/providers/{providerID}/tools | Read tool definitions combined with saved provider preferences. |
+| PATCH | /api/provider/v1/provider/providers/{providerID}/tools/{toolID} | Save enabled/configured state; administrators only. |
+| GET | /internal/v1/providers/{providerID}?actor_id=... | Authoritative provider status/operator ownership and, when an actor is supplied, active staff role. Requires internal service authentication. |
+| GET | /api/v1/operator/providers | List providers belonging to the authenticated operator account. |
 
-Provider roles are `provider-admin`, `provider-operator`, and
-`provider-viewer`. They are not customer/application roles. Provider-domain OTP
-creates an authenticated provider principal. When that principal completes the
-profile, the service creates the provider under the trusted operator account and
-creates the initial `provider-admin` membership transactionally. There is no
-provider-profile approval queue. Operator approval begins only when the provider
-requests access to a specific enabled offering.
+Provider roles are provider-admin, provider-operator, and provider-viewer.
+Staff changes must retain at least one active provider administrator. A conflicting
+last-administrator demotion returns 409; mutations serialize within that provider.
+Profile edits change business name and description. Provider lifecycle status is
+read-only through this API; offering/coverage preferences are separate operations.
+Business tools are platform-owned and do not depend on operator offering
+availability. A provider may have no participation or coverage.
 
-Offering access has two independent states: `status` is the operator's approval
-decision, while `enabled` is the provider's current choice to use that approved
-service. A request is always disabled while pending or rejected. Operator
-approval leaves the request disabled initially; a provider administrator must
-enable it explicitly and can later disable or re-enable it without creating a
-new approval request.
+## Offering foundation APIs
 
-Business tools are platform capabilities rather than operator offerings. The
-platform catalog is visible to authenticated provider users and is not gated
-by an operator's offering state. A provider administrator controls the
-provider's enabled/configured state; provider operators and viewers can see
-the resulting state. Tool state does not grant provider membership or
-authority by itself.
+offering-svc owns definition metadata, operator-specific availability, provider
+participation, approval request history, and their audit records. Provider staff
+authorization is resolved through provider-svc, never a copied membership table.
 
-Operator provider-management APIs are exposed through the appliance API under
-`/api/v1/operator/...` and use the normal operator session. They must not reuse
-provider-domain cookies or accept provider IDs as authorization. The canonical
-operator browser routes are `/operator/providers`,
-`/operator/providers/requests`, and `/operator/offerings`; `/admin/...` is only
-a compatibility redirect.
-
-## Offering service
-
-`offering-svc` owns offerings, provider references, Zonity coverage, orders,
-the platform offering catalog, and idempotency records in a separate logical PostgreSQL database. The local
-`offering_provider_refs` table contains only opaque provider IDs and active
-status for relational integrity. It is not a provider master-data source.
-The catalog definition is owned by the service at
-`services/offering-svc/internal/offering/catalog.yaml`; the database stores
-the operator-controlled enabled state separately from appliance packaging
-capabilities.
-
-| Method | Path | Purpose |
+| Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/offering/v1/offerings?geo_zone_id=...` | List published offerings available in a geo zone. |
-| POST | `/api/offering/v1/orders` | Submit a customer order with `Idempotency-Key`. |
-| GET | `/api/offering/v1/orders/{id}` | Read the customer's order. |
-| GET | `/api/provider/v1/offering/offerings/{providerID}` | List provider offerings. The provider UI shows only offerings whose catalog access is approved and still operator-enabled. All offering-svc provider APIs use the `/offering/` prefix. |
-| POST | `/api/provider/v1/offering/offerings/{providerID}` | Create a provider offering for an approved, operator-enabled catalog service. |
-| GET/PATCH | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}` | Read or update an offering. |
-| POST | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish`, `/archive`, `/draft` | Change lifecycle status. |
-| GET/PUT/DELETE | `/api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}` | Manage optional Zonity coverage. |
-| GET | `/api/provider/v1/offering/operator-offerings` | List all operator-enabled catalog offerings for discovery; this is not provider approval. Provider-specific access decisions are under the provider-svc `/provider/offering-access/{providerID}` API. |
-| POST | `/api/provider/v1/provider/operator-offerings/{catalogSlug}/request` | Request provider access to one operator-enabled catalog offering. The provider ID is supplied in the request body; provider admins only. |
-| GET | `/api/v1/operator/offerings` | List the complete platform offering catalog, including `water-can`, `common-fund`, and `monthly-fee`. |
-| PUT | `/api/v1/operator/offerings` | Atomically replace enabled/disabled state for the complete catalog with `{ "offerings": [{ "slug": "common-fund", "enabled": false }, { "slug": "monthly-fee", "enabled": false }, { "slug": "water-can", "enabled": true }] }`. |
+| GET | /api/provider/v1/offering/operator-offerings?provider_id=... | Read catalog definitions with authoritative current participation/actions; scope is resolved from the persisted provider. Availability does not imply approval or executable application implementation. |
+| GET | /api/provider/v1/offering/offering-access/{providerID} | Read authorized approval attempts, including history and a current-attempt marker. |
+| POST | /api/provider/v1/offering/operator-offerings/{catalogSlug}/request | Request participation using provider_id and optional reason in JSON; provider administrator only. |
+| PATCH | /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug} | Save explicit enabled state with JSON enabled; approval remains independent. |
+| GET | /api/v1/operator/offering-access-requests?status=pending | Read the scoped request queue, optionally filtered by decision status. |
+| POST | /api/v1/operator/offering-access-requests/{id} | Decide using status, version, and optional reason; actor/scope come from authentication. |
+| GET | /api/v1/operator/offerings | Read all platform definitions with this operator's availability/version. |
+| PUT | /api/v1/operator/offerings | Replace the complete availability catalog atomically, supplying each row's slug, enabled and version. |
 
-All catalog entries start disabled. The operator UI stages row-level changes and
-saves them in one request. A disabled catalog entry cannot be used to create or
-publish a provider offering and is excluded from customer discovery and order
-validation. Disabling it does not delete provider offerings or coverage.
+The catalog is embedded at
+services/offering-svc/internal/foundation/catalog.yaml. Definitions are distinct
+from operator availability and compiled application registration. A definition
+without an implementation is not advertised as a runnable application.
 
-An offering can exist before it is linked to any Zonity. Coverage controls
-where customers can discover it; it does not define the provider's existence.
+One participation exists per provider/definition. Its current approval request is
+a separate record. Requests start pending. Approval leaves participation disabled;
+the provider explicitly enables it. Rejected resubmission creates a new request
+linked to the preceding attempt, preserving decision history. Identical pending
+submissions or decision retries are idempotent. Conflicting/stale decisions return
+409; repeated approval cannot reset provider enablement. Audit and decision/domain
+writes share a transaction.
 
-## Operator outreach
+Catalog/request list responses include optional `next_cursor`; queries accept
+`limit` (1–100, default 50), `cursor`, and relevant `status`/`enabled` filters.
+Operator catalog queries support availability (`enabled`), not approval status.
+Catalog `enabled` filters operator availability; request `enabled` filters provider
+participation. Provider catalogs can also filter their current approval status.
+Cursors are scoped
+to their resource, account/provider and filters. They never grant authorization.
+Operator full replacement must include the whole catalog, including all pages.
+Responses return `authorized_actions`; UI controls consume these values while each
+mutation independently rechecks current permission and domain preconditions.
 
-The operator console calls the control-plane outreach endpoint. The
-control-plane service proxy supplies the private service token to
-`channel-integration`; an employee never calls the internal route directly.
-The request requires an international phone number and an explicit opt-in
-confirmation. The channel integration service performs identity eligibility,
-idempotency, template delivery, and structured delivery logging. Channel
-configuration is platform-owned; providers do not create or bind their own
-channels.
+Unknown/disabled definitions cannot be requested. Provider enablement checks current
+membership, ownership, approval, availability and restrictions. Operator availability
+and provider disablement preserve history and configuration. Historic reads remain
+subject to their original principal and scope, rather than current service admission.
 
-## Storage and recovery
+## Existing commerce APIs
 
-The chart creates separate logical databases and connection Secrets for
-`controlplane`, `geodata`, `provider`, and `offering` on the appliance-owned
-PostgreSQL instance. Provider and offering databases are included in the
-logical recovery archive when present and are restored independently during
-recovery. Existing secrets are preserved across upgrade and Helm reruns.
+The isolated commerce package retains existing generic configuration/order behavior;
+it is not a required schema or workflow for future applications. No water-can
+application is implemented by these APIs.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET/POST | /api/provider/v1/offering/offerings/{providerID} | Read/create authorized provider configurations. Creation requires eligible participation. |
+| GET/PATCH | /api/provider/v1/offering/offerings/{providerID}/{offeringID} | Read/update the actual owner's configuration; parent IDs must match. |
+| POST | /api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish, /archive, /draft | Change lifecycle with explicit write authorization. |
+| GET | /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage | Read existing optional coverage. |
+| PUT/DELETE | /api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID} | Manage the existing configuration's coverage; explicit write authorization. |
+| GET | /api/v1/operator/offering-coverage/{offeringID} | Read scoped coverage and authorized actions. |
+| PUT/DELETE | /api/v1/operator/offering-coverage/{offeringID}/{geoZoneID} | Remove/reapply the operator restriction independently of the provider's active preference. |
+| GET | /api/offering/v1/offerings?geo_zone_id=... | Discover configurations for eligible customer context. |
+| POST | /api/offering/v1/orders | Submit an existing generic order with Idempotency-Key. |
+| GET | /api/offering/v1/orders/{orderID} | Read the authenticated customer's historical record. |
+
+New admission applies the same authoritative eligibility rules used by discovery.
+Coverage activation validates the authoritative Geo owner over an authenticated
+API. Provider deactivation retains its record; an operator restriction cannot be
+undone by provider activation. Removing a restriction preserves the provider's
+own preference. An installation without Geo can run the offering foundation;
+coverage activation fails closed until its optional Geo dependency is configured.
+Customer session and applicable membership are enforced at the customer API boundary.
+ForwardAuth authenticates the session without reading a body. After decoding the
+actual target, the offering service calls identity's private
+`POST /internal/v1/customer-access/check` with the authenticated user/account and
+the target geo zone. This checks active membership and authoritative zone visibility.
+The API requires the existing identity service credential and has no public ingress.
+It is used for new discovery/order admission; historical order reads remain owner-scoped.
+The idempotency hash contains normalized business input; channel/conversation/trace
+metadata cannot turn an identical retry into a conflicting order. Parent/line/key
+writes are atomic; failed writes reserve neither an order nor an idempotency key.
+
+## Routing, failure behavior, and delivery
+
+Ingress routes by /api/provider/v1/provider/ and /api/provider/v1/offering/ prefixes.
+Operator proxy routes resolve the owning service from metadata; offering approvals
+are forwarded to offering-svc. Customer offering traffic uses the customer session
+boundary. Internal provider lookups are not publicly routed.
+
+Authorization denials return 403, missing resources 404, invalid input 400, state or
+version conflicts 409, and unavailable authoritative dependencies 503 (or the proxy's
+502). The browser never substitutes an empty list for an unavailable resource.
+
+Platform channel integration retains OTP and shared communication delivery.
+Providers do not configure individual channels; inbound provider events are not
+persisted in a separate provider event database.
+
+Provider/offering logical databases remain separately backed up and restored.
+The provider and offering images remain signed bundle inputs, not an image per
+application. Runtime logs use /data/zon/logs/{service}/application.log with fixed
+service ownership and operator-readable files.
