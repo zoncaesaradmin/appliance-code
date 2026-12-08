@@ -125,7 +125,14 @@ func TestProductSmoke(t *testing.T) {
 						w.WriteHeader(http.StatusUnauthorized)
 					}
 					_, _ = w.Write([]byte(`{"username":"admin"}`))
-				case "/api/provider/v1/provider/me", "/api/offering/v1/offerings":
+				case "/api/provider/v1/provider/me":
+					code := http.StatusNotFound
+					if tc.broken == "disabled" {
+						code = http.StatusOK
+					}
+					w.WriteHeader(code)
+					_, _ = w.Write([]byte(`{}`))
+				case "/api/offering/v1/offerings":
 					code := 404
 					if tc.management {
 						code = 401

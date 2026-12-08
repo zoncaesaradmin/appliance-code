@@ -125,14 +125,16 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 	} else {
 		report.UnrunChecks = append(report.UnrunChecks, "console-session")
 	}
-	providerStatus, commerceStatus := 404, 404
-	if enabled["provider-management"] {
-		providerStatus = 401
-	}
+	// ProductSmoke runs against the configured application origin. Provider
+	// APIs are deliberately host-scoped to the provider origin, so the
+	// application audience must not see the provider route at all. A 404 here
+	// verifies that audience boundary; provider-host authentication is a
+	// separate provider-origin check, not an application-origin check.
+	commerceStatus := 404
 	if enabled["commerce"] {
 		commerceStatus = 401
 	}
-	checks = append(checks, Check{Name: "provider-audience-required", Path: "/api/provider/v1/provider/me", Status: providerStatus},
+	checks = append(checks, Check{Name: "provider-route-isolated", Path: "/api/provider/v1/provider/me", Status: http.StatusNotFound},
 		Check{Name: "commerce-auth-required", Path: "/api/offering/v1/offerings", Status: commerceStatus})
 	if enabled["provider-management"] {
 		if operatorToken == "" {
