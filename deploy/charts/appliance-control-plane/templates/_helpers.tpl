@@ -478,7 +478,7 @@ ForwardAuth middleware name.
       port: 8081
 {{- end }}
 {{- if .Values.ui.enabled }}
-- match: {{ printf "%sPathPrefix(`/`) && !PathPrefix(`/api`) && !PathPrefix(`/mcp`) && !PathPrefix(`/ai`) && !PathPrefix(`/inference`) && !PathPrefix(`/video`) && !PathPrefix(`/webui`) && !PathPrefix(`/v2`)" $hostMatch }}
+- match: {{ printf "%sPathPrefix(`/`) && !Path(`/api`) && !PathPrefix(`/api/`) && !PathPrefix(`/mcp`) && !PathPrefix(`/ai`) && !PathPrefix(`/inference`) && !PathPrefix(`/video`) && !PathPrefix(`/webui`) && !PathPrefix(`/v2`)" $hostMatch }}
   kind: Rule
   priority: 1
   services:

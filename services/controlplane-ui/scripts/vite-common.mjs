@@ -150,7 +150,7 @@ export function createViteConfig(mode) {
       port: devPort,
       proxy: !mockEnabled && proxyTarget
         ? {
-            "/api": proxyTarget,
+            "^/api(?:[/?]|$)": proxyTarget,
             "/health": proxyTarget,
             "/version": proxyTarget
           }

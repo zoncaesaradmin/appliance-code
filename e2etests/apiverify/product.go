@@ -21,6 +21,8 @@ type ProductReport struct {
 	ContractSHA256 string   `json:"contractSHA256"`
 	RuntimeCommit  string   `json:"runtimeCommit"`
 	Checks         []Result `json:"checks"`
+	FailureCode    string   `json:"failureCode,omitempty"`
+	UnrunChecks    []string `json:"unrunChecks,omitempty"`
 }
 
 // ConfigureConnection preserves the public hostname while optionally dialing a
@@ -50,40 +52,56 @@ func (c *Client) ConfigureConnection(connectIP string, insecure bool) error {
 // with a freeform list. It accepts existing sessions and performs GETs only.
 func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, revision, consoleToken, operatorToken string) (ProductReport, error) {
 	report := ProductReport{Status: "failed", Profile: profile, Checks: []Result{}}
-	if !c.ReadOnly || consoleToken == "" || profile == "" || len(revision) != 40 || !json.Valid(contract) {
-		return report, fmt.Errorf("product smoke requires read-only mode, console credentials, profile and contract")
+	fail := func(check, code string, status int, err error) (ProductReport, error) {
+		report.FailureCode = code
+		report.Checks = append(report.Checks, Result{check, status, false})
+		return report, err
+	}
+	if !c.ReadOnly || profile == "" || len(revision) != 40 || !json.Valid(contract) {
+		return fail("product-inputs", "invalid_inputs", 0, fmt.Errorf("product smoke requires read-only mode, profile, revision and contract"))
 	}
 	served, err := c.Do(ctx, http.MethodGet, "/api-contract-v1.json", nil, nil)
 	if err != nil {
-		return report, err
+		return fail("public-contract", "request_failed", 0, err)
 	}
 	localDigest, servedDigest := sha256.Sum256(contract), sha256.Sum256(served.Body)
 	media, _, mediaErr := mime.ParseMediaType(served.Headers.Get("Content-Type"))
-	if served.Status != 200 || mediaErr != nil || media != "application/json" || localDigest != servedDigest {
-		return report, fmt.Errorf("served public contract does not match tested contract")
+	if served.Status != 200 {
+		return fail("public-contract", "unexpected_status", served.Status, fmt.Errorf("public contract returned HTTP %d; want 200", served.Status))
+	}
+	if mediaErr != nil || media != "application/json" {
+		return fail("public-contract", "unexpected_media_type", served.Status, fmt.Errorf("public contract must be application/json"))
+	}
+	if localDigest != servedDigest {
+		return fail("public-contract", "contract_mismatch", served.Status, fmt.Errorf("served public contract does not match tested contract"))
 	}
 	report.ContractSHA256 = hex.EncodeToString(localDigest[:])
 	report.Checks = append(report.Checks, Result{"public-contract", served.Status, true})
-	auth := func(token string) http.Header { return http.Header{"Authorization": []string{"Bearer " + token}} }
+	auth := func(token string) http.Header {
+		if token == "" {
+			return nil
+		}
+		return http.Header{"Authorization": []string{"Bearer " + token}}
+	}
 	versionResponse, err := c.Do(ctx, http.MethodGet, "/version", nil, nil)
 	if err != nil {
-		return report, err
+		return fail("runtime-revision", "request_failed", 0, err)
 	}
 	var version struct {
 		Commit string `json:"commit"`
 	}
 	versionMedia, _, versionMediaErr := mime.ParseMediaType(versionResponse.Headers.Get("Content-Type"))
 	if versionResponse.Status != 200 || versionMediaErr != nil || versionMedia != "application/json" || json.Unmarshal(versionResponse.Body, &version) != nil || len(version.Commit) < 7 || len(version.Commit) > 40 || !strings.HasPrefix(revision, version.Commit) {
-		return report, fmt.Errorf("runtime commit does not match tested source revision")
+		return fail("runtime-revision", "revision_mismatch", versionResponse.Status, fmt.Errorf("runtime commit does not match tested source revision"))
 	}
 	if _, err := hex.DecodeString(version.Commit + strings.Repeat("0", len(version.Commit)%2)); err != nil {
-		return report, fmt.Errorf("invalid runtime commit")
+		return fail("runtime-revision", "revision_mismatch", versionResponse.Status, fmt.Errorf("invalid runtime commit"))
 	}
 	report.RuntimeCommit = version.Commit
 	report.Checks = append(report.Checks, Result{"runtime-revision", versionResponse.Status, true})
 	response, err := c.Do(ctx, http.MethodGet, "/api/v1/capabilities", auth(consoleToken), nil)
 	if err != nil {
-		return report, err
+		return fail("installed-capabilities", "request_failed", 0, err)
 	}
 	var capabilities struct {
 		Profile      string   `json:"profile"`
@@ -91,7 +109,7 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 	}
 	capMedia, _, capMediaErr := mime.ParseMediaType(response.Headers.Get("Content-Type"))
 	if response.Status != 200 || capMediaErr != nil || capMedia != "application/json" || json.Unmarshal(response.Body, &capabilities) != nil || capabilities.Profile != profile || len(capabilities.Capabilities) == 0 {
-		return report, fmt.Errorf("installed capability/profile response is invalid")
+		return fail("installed-capabilities", "invalid_response", response.Status, fmt.Errorf("installed capability/profile response is invalid"))
 	}
 	report.Checks = append(report.Checks, Result{"installed-capabilities", response.Status, true})
 	enabled := map[string]bool{}
@@ -99,9 +117,14 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		enabled[capability] = true
 	}
 	if !enabled["base"] {
-		return report, fmt.Errorf("installed capability response omits required base capability")
+		return fail("installed-base-capability", "missing_capability", response.Status, fmt.Errorf("installed capability response omits required base capability"))
 	}
-	checks := []Check{{Name: "console-session", Path: "/api/v1/auth/session", Status: 200, Headers: auth(consoleToken)}}
+	var checks []Check
+	if consoleToken != "" {
+		checks = append(checks, Check{Name: "console-session", Path: "/api/v1/auth/session", Status: 200, Headers: auth(consoleToken)})
+	} else {
+		report.UnrunChecks = append(report.UnrunChecks, "console-session")
+	}
 	providerStatus, commerceStatus := 404, 404
 	if enabled["provider-management"] {
 		providerStatus = 401
@@ -113,16 +136,21 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		Check{Name: "commerce-auth-required", Path: "/api/offering/v1/offerings", Status: commerceStatus})
 	if enabled["provider-management"] {
 		if operatorToken == "" {
-			return report, fmt.Errorf("enabled provider management requires operator credentials")
+			report.UnrunChecks = append(report.UnrunChecks, "operator-providers", "operator-offerings")
+		} else {
+			checks = append(checks, Check{Name: "operator-providers", Path: "/api/v1/operator/providers", Status: 200, Headers: auth(operatorToken)},
+				Check{Name: "operator-offerings", Path: "/api/v1/operator/offerings", Status: 200, Headers: auth(operatorToken)})
 		}
-		checks = append(checks, Check{Name: "operator-providers", Path: "/api/v1/operator/providers", Status: 200, Headers: auth(operatorToken)},
-			Check{Name: "console-cannot-act-as-operator", Path: "/api/v1/operator/providers", Status: 403, Headers: auth(consoleToken)})
-		checks = append(checks, Check{Name: "operator-offerings", Path: "/api/v1/operator/offerings", Status: 200, Headers: auth(operatorToken)})
+		if consoleToken == "" {
+			report.UnrunChecks = append(report.UnrunChecks, "console-cannot-act-as-operator")
+		} else {
+			checks = append(checks, Check{Name: "console-cannot-act-as-operator", Path: "/api/v1/operator/providers", Status: 403, Headers: auth(consoleToken)})
+		}
 	}
 	for _, check := range checks {
 		response, err := c.Do(ctx, http.MethodGet, check.Path, check.Headers, nil)
 		if err != nil {
-			return report, err
+			return fail(check.Name, "request_failed", 0, err)
 		}
 		ok := response.Status == check.Status
 		if check.Status == http.StatusOK {
@@ -146,11 +174,18 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 				ok = ok && json.Unmarshal(response.Body, &catalog) == nil && catalog.Offerings != nil
 			}
 		}
-		report.Checks = append(report.Checks, Result{check.Name, response.Status, ok})
 		if !ok {
-			return report, fmt.Errorf("product check %s: unexpected response", check.Name)
+			code := "invalid_response"
+			if response.Status != check.Status {
+				code = "unexpected_status"
+			}
+			return fail(check.Name, code, response.Status, fmt.Errorf("product check %s: unexpected response", check.Name))
 		}
+		report.Checks = append(report.Checks, Result{check.Name, response.Status, true})
 	}
 	report.Status = "passed"
+	if len(report.UnrunChecks) != 0 {
+		report.Status = "warning"
+	}
 	return report, nil
 }

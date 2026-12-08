@@ -6,6 +6,10 @@ Public API documentation assets are served by the existing UI static-file handle
 `common.openapi.json`. `/api-contracts/v1/bundled/*.openapi.json` contains the
 self-contained variants. GET/HEAD serve local files without downstream API calls
 or a login requirement. Private service contracts remain outside the public assets.
+The primary ingress fallback excludes the `/api` namespace using an exact path
+and a slash-qualified prefix. `/api-contracts/...` is a UI asset namespace;
+`/api/...` remains reserved for API routing. The development proxy uses the same
+API path boundary so public contract files are not forwarded to the control plane.
 
 This document records browser-visible UI boundaries and the control-plane
 authentication calls behind them. UI pages remain in the control-plane UI

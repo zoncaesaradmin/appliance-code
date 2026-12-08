@@ -73,7 +73,12 @@ until its client classification is defined.
 The UI image's existing static-asset build includes this directory, served after
 deployment at `/api-contracts/v1/`. `/api-contract-v1.json` remains the complete
 public contract at its existing address. No service endpoint or authorization
-rule is changed by categorization. To create a portable developer archive after
+rule is changed by categorization. Ingress and the development proxy reserve the
+`/api` namespace at path boundaries (`/api` and `/api/...`); documentation paths
+such as `/api-contract-v1.json` and `/api-contracts/...` reach the UI static host.
+The chart tests cover LAN-IP/host routes, HTTPS, plaintext HTTP and Cloudflare
+origin HTTP without allowing reserved API/protocol paths into the SPA.
+To create a portable developer archive after
 generation, run from the appliance-code root:
 
 ```sh
@@ -150,3 +155,7 @@ statement counts. React coverage is separate from the Go UI server. Missing tool
 skipped mandatory tests, missing profiles and stale evidence cannot satisfy the
 required full gate. Installed checks are capability-aware and run through the
 public boundary only during an explicitly authorized appliance verification run.
+Bootstrap accounts remain optional: without credentials the installed verifier
+runs public contract, version/profile and anonymous authorization checks, and
+reports authenticated checks as unrun with warning status. Supplied credentials
+must pass their applicable checks. Local full API coverage remains mandatory.

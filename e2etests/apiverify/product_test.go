@@ -13,12 +13,20 @@ func TestProductSmoke(t *testing.T) {
 		name       string
 		management bool
 		operator   string
+		anonymous  bool
 		broken     string
 		wantErr    bool
 	}{
 		{name: "core"}, {name: "enabled", management: true, operator: "operator"},
-		{name: "missing operator", management: true, wantErr: true},
+		{name: "optional operator", management: true},
+		{name: "no bootstrap core", anonymous: true},
+		{name: "no bootstrap application", management: true, anonymous: true},
+		{name: "operator token only", management: true, anonymous: true, operator: "operator"},
+		{name: "anonymous contract still required", anonymous: true, broken: "missing-contract", wantErr: true},
+		{name: "supplied invalid operator", management: true, operator: "operator", broken: "invalid-operator", wantErr: true},
+		{name: "supplied invalid console", broken: "invalid-console", wantErr: true},
 		{name: "contract mismatch", broken: "contract", wantErr: true},
+		{name: "contract missing at ingress", broken: "missing-contract", wantErr: true},
 		{name: "wrong profile", broken: "profile", wantErr: true},
 		{name: "enabled route missing", management: true, operator: "operator", broken: "route", wantErr: true},
 		{name: "wrong audience accepted", management: true, operator: "operator", broken: "audience", wantErr: true},
@@ -41,6 +49,10 @@ func TestProductSmoke(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				switch r.URL.Path {
 				case "/api-contract-v1.json":
+					if tc.broken == "missing-contract" {
+						w.WriteHeader(http.StatusNotFound)
+						return
+					}
 					if tc.broken == "mime" {
 						w.Header().Set("Content-Type", "text/html")
 					}
@@ -75,6 +87,12 @@ func TestProductSmoke(t *testing.T) {
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"profile": profile, "capabilities": capabilities})
 				case "/api/v1/auth/session":
+					if tc.anonymous {
+						t.Error("attempted console check without credentials")
+					}
+					if tc.broken == "invalid-console" {
+						w.WriteHeader(http.StatusUnauthorized)
+					}
 					_, _ = w.Write([]byte(`{"username":"admin"}`))
 				case "/api/provider/v1/provider/me", "/api/offering/v1/offerings":
 					code := 404
@@ -87,6 +105,12 @@ func TestProductSmoke(t *testing.T) {
 					w.WriteHeader(code)
 					_, _ = w.Write([]byte(`{}`))
 				case "/api/v1/operator/providers", "/api/v1/operator/offerings":
+					if r.Header.Get("Authorization") == "" {
+						t.Error("attempted operator check without credentials")
+					}
+					if tc.broken == "invalid-operator" {
+						w.WriteHeader(http.StatusUnauthorized)
+					}
 					if tc.broken == "route" {
 						w.WriteHeader(404)
 					} else if r.Header.Get("Authorization") == "Bearer console" && tc.broken != "audience" {
@@ -117,13 +141,72 @@ func TestProductSmoke(t *testing.T) {
 			if err := client.ConfigureConnection("", false); err != nil {
 				t.Fatal(err)
 			}
-			report, err := client.ProductSmoke(t.Context(), contract, "fixture", strings.Repeat("a", 40), "console", tc.operator)
+			console := "console"
+			if tc.anonymous {
+				console = ""
+			}
+			report, err := client.ProductSmoke(t.Context(), contract, "fixture", strings.Repeat("a", 40), console, tc.operator)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("error=%v report=%+v", err, report)
 			}
-			if !tc.wantErr && (report.Status != "passed" || report.ContractSHA256 == "" || len(report.Checks) < 5) {
-				t.Fatalf("incomplete report %+v", report)
+			if tc.wantErr && (len(report.Checks) == 0 || report.Checks[len(report.Checks)-1].OK) {
+				t.Fatalf("failure did not retain a failed check: %+v", report)
+			}
+			if tc.wantErr && report.FailureCode == "" {
+				t.Fatal("failure code missing")
+			}
+			if tc.broken == "missing-contract" {
+				failed := report.Checks[len(report.Checks)-1]
+				if report.FailureCode != "unexpected_status" || failed.Name != "public-contract" || failed.Status != 404 {
+					t.Fatalf("missing contract lost its exact failure evidence: %+v", report)
+				}
+			}
+			if !tc.wantErr {
+				wantUnrun := 0
+				if tc.anonymous {
+					wantUnrun++
+					if tc.management {
+						wantUnrun++
+					}
+				}
+				if tc.management && tc.operator == "" {
+					wantUnrun += 2
+				}
+				wantStatus := "passed"
+				if wantUnrun > 0 {
+					wantStatus = "warning"
+				}
+				if report.Status != wantStatus || len(report.UnrunChecks) != wantUnrun || report.ContractSHA256 == "" || len(report.Checks) < 5 {
+					t.Fatalf("incomplete report %+v", report)
+				}
 			}
 		})
+	}
+}
+
+func TestProductSmokeFailureEvidenceExcludesRawResponses(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("upstream-body-secret"))
+	}))
+	defer server.Close()
+	client, err := New(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ReadOnly = true
+	client.TraceFile = ""
+	report, err := client.ProductSmoke(t.Context(), []byte(`{"openapi":"3.1.0"}`), "fixture", strings.Repeat("a", 40), "console-secret", "operator-secret")
+	if err == nil || report.FailureCode != "unexpected_status" || len(report.Checks) != 1 || report.Checks[0].Status != 502 || report.Checks[0].OK {
+		t.Fatalf("missing failed HTTP evidence: %+v %v", report, err)
+	}
+	data, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"upstream-body-secret", "console-secret", "operator-secret"} {
+		if strings.Contains(string(data), secret) {
+			t.Fatal("verification report contains sensitive input or response data")
+		}
 	}
 }
