@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/offering-svc/internal/foundation"
 	"context"
 	"net/http"
@@ -16,22 +17,22 @@ type CatalogStore interface {
 
 func (h Handler) providerOperatorOfferings(w http.ResponseWriter, r *http.Request) {
 	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "provider") {
-		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "provider audience required")
 		return
 	}
 	actor, err := userID(r)
 	if err != nil {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
 		return
 	}
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	provider := strings.TrimSpace(r.URL.Query().Get("provider_id"))
 	if provider == "" {
-		status(w, 400, map[string]string{"error": "provider_id is required"})
+		servicehealth.WriteHTTPProblem(w, r, 400, "provider_id is required")
 		return
 	}
 	q, ok := pageQuery(w, r)
@@ -39,7 +40,7 @@ func (h Handler) providerOperatorOfferings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	items, err := h.Catalog.ListProviderCatalog(r.Context(), actor, provider, q)
-	if writeOfferingError(w, err) {
+	if writeOfferingError(w, r, err) {
 		return
 	}
 	status(w, http.StatusOK, items)
@@ -47,12 +48,12 @@ func (h Handler) providerOperatorOfferings(w http.ResponseWriter, r *http.Reques
 
 func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 	if !operatorAudience(r) || !isOperator(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "operator access required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "operator access required")
 		return
 	}
 	actor, err := userID(r)
 	if err != nil {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -61,7 +62,7 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		items, err := h.Catalog.ListCatalogPage(r.Context(), actor, true, q)
-		if writeOfferingError(w, err) {
+		if writeOfferingError(w, r, err) {
 			return
 		}
 		status(w, http.StatusOK, items)
@@ -69,7 +70,7 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != http.MethodPut {
 		w.Header().Set("Allow", "GET, PUT")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var input struct {
@@ -83,19 +84,19 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(input.Offerings) == 0 {
-		status(w, http.StatusBadRequest, map[string]string{"error": "offerings are required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "offerings are required")
 		return
 	}
 	updates := make([]foundation.CatalogUpdate, 0, len(input.Offerings))
 	for _, item := range input.Offerings {
 		if item.Enabled == nil || item.Version == nil {
-			status(w, http.StatusBadRequest, map[string]string{"error": "each offering enabled state and version are required"})
+			servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "each offering enabled state and version are required")
 			return
 		}
 		updates = append(updates, foundation.CatalogUpdate{Slug: strings.TrimSpace(item.Slug), Enabled: *item.Enabled, Version: *item.Version})
 	}
 	items, err := h.Catalog.SetCatalogEnabledBulk(r.Context(), actor, updates, true)
-	if writeOfferingError(w, err) {
+	if writeOfferingError(w, r, err) {
 		return
 	}
 	status(w, http.StatusOK, map[string]any{"offerings": items})

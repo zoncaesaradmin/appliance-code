@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+
+	"appliance-code/sdk/golang/testdb"
 
 	"appliance-code/services/controlplane/internal/app"
 	"appliance-code/services/controlplane/internal/appliance"
@@ -319,6 +323,18 @@ func (ts *testServer) doJSONWithHeaders(t *testing.T, method, path, bearer, body
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	// The host/inference dependencies above are partial adapter fixtures; their
+	// payloads are not evidence for the real owning service's wire contract.
+	if os.Getenv("API_CONTRACT_TRACE_FILE") != "" && strings.HasPrefix(path, "/api/v1/") &&
+		!strings.HasPrefix(path, "/api/v1/host/") && !strings.HasPrefix(path, "/api/v1/inference/") {
+		data, readErr := io.ReadAll(resp.Body)
+		closeErr := resp.Body.Close()
+		if readErr != nil || closeErr != nil {
+			t.Fatalf("record HTTP response: read=%v close=%v", readErr, closeErr)
+		}
+		resp.Body = io.NopCloser(bytes.NewReader(data))
+		testdb.RecordHTTP(t, req, []byte(body), resp.StatusCode, resp.Header, data)
 	}
 	return resp
 }

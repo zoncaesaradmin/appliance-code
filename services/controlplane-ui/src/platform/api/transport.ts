@@ -1,24 +1,28 @@
 import { randomUUID } from "../../lib/randomUUID";
 
 export class ApiError extends Error {
-  constructor(public status: number, public detail: string) {
+  constructor(public status: number, public detail: string, public code?: string, public requestId?: string) {
     super(detail);
     this.name = "ApiError";
   }
 
   static async fromResponse(response: Response): Promise<ApiError> {
     let detail = response.statusText || "Request failed";
+    let code: string | undefined;
+    let requestId = response.headers.get("X-Request-ID") || undefined;
     const text = await response.text();
     if (text.trim()) {
       try {
         const body = JSON.parse(text) as Record<string, unknown> | null;
+        if (body && typeof body.code === "string") code = body.code;
+        if (body && typeof body.requestId === "string" && body.requestId.trim()) requestId = body.requestId;
         const value = body && [body.detail, body.title, body.message, body.error].find((entry) => typeof entry === "string" && entry.trim());
         if (typeof value === "string") detail = value;
       } catch {
         detail = text;
       }
     }
-    return new ApiError(response.status, detail);
+    return new ApiError(response.status, detail, code, requestId);
   }
 }
 

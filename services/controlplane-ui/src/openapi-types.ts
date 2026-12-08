@@ -4,6 +4,413 @@
  */
 
 export interface paths {
+    "/api/v1/registry/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exchange an appliance API token for a registry access token
+         * @description OCI Distribution token-service exchange. Basic password is an appliance API token, never an interactive password. Requested repository scopes are intersected with RBAC and prefix grants; empty granted actions may still return 200. JWT lifetime is five minutes and audience artifact-server.
+         */
+        get: operations["issueRegistryAccessToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture current portable desired configuration */
+        post: operations["captureConfigurationRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/revisions/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get latest desired configuration revision */
+        get: operations["getLatestConfigurationRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/revisions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate and replace desired state from a decrypted snapshot
+         * @description Requires replace=true and a clean compatible destination. Does not restore a PostgreSQL recovery set. No merge behavior.
+         */
+        post: operations["importConfigurationRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/archives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cryptographically verified archive manifests */
+        get: operations["listConfigurationArchives"];
+        put?: never;
+        /** Seal a desired-state revision into the configured archive target */
+        post: operations["createConfigurationArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/archives/{archiveID}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Authenticate and decrypt an archive without applying it */
+        get: operations["verifyConfigurationArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/archives/{archiveID}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a verified encrypted configuration archive */
+        get: operations["downloadConfigurationArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration/archives/{archiveID}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore an archive from this appliance's configured target */
+        post: operations["importConfigurationArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webui/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a single-use workspace launch grant
+         * @description Interactive session and inference.use required, with open-webui capability, healthy workspace and ready loaded model. API tokens cannot launch.
+         */
+        post: operations["launchWebUI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webui/bridge/consume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange single-use grant through the private workspace bridge
+         * @description Gateway-only network policy; possession of the grant in JSON authorizes this call. Not an unauthenticated general login API. Body limit 4096 bytes.
+         */
+        post: operations["consumeWebUIGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webui/bridge/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a private workspace bridge credential
+         * @description Gateway-only network policy; credential is carried in body, not bearer header. Body limit 4096 bytes.
+         */
+        post: operations["validateWebUIBridge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List appliance roles */
+        get: operations["listRoles"];
+        put?: never;
+        /** Create a custom appliance role */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a custom role's permissions */
+        put: operations["replaceRolePermissions"];
+        post?: never;
+        /** Delete a custom role */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List known appliance permission names */
+        get: operations["listPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appliance/automations/{automationId}/invoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invoke an automation from the signed metadata bundle
+         * @description Input/output objects are validated against the selected automation's signed metadata schemas. Their properties depend on automationId, not on a universal request model.
+         */
+        post: operations["invokeApplianceAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audit events with a signed scope-bound cursor */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an asynchronous audit export */
+        post: operations["createAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get audit export progress */
+        get: operations["getAuditExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/exports/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download completed audit export as NDJSON */
+        get: operations["downloadAuditExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the virtual file root */
+        get: operations["listRootFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slash-containing relative object path corresponding to Go {rest...}; traversal and noncanonical paths are rejected. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        /** Download a file or list a virtual directory */
+        get: operations["getFileOrDirectory"];
+        put?: never;
+        /**
+         * Upload or replace raw file bytes
+         * @description Body is raw bytes, not multipart; configured upload limit applies. File media type is inferred from extension. New object returns 201; replacement 200.
+         */
+        post: operations["uploadFile"];
+        /** Delete a file or every object in a virtual directory */
+        delete: operations["deleteFileOrDirectory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get currently published focus content */
+        get: operations["getFocusContent"];
+        /** Publish focus content */
+        put: operations["putFocusContent"];
+        post?: never;
+        /** Clear published focus content */
+        delete: operations["deleteFocusContent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup/status": {
         parameters: {
             query?: never;
@@ -1143,6 +1550,719 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offering/v1/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["discoverCustomerOfferings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offering/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCustomerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offering/v1/orders/{orderID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCustomerOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/auth/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover customer OTP delivery methods */
+        get: operations["getCustomerAuthCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/auth/otp/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a customer login code
+         * @description Requires the configured customer Origin. JSON body limit is 4096 bytes. Accepted delivery is not confirmation of recipient receipt. Challenge lifetime is five minutes.
+         */
+        post: operations["createCustomerOTPChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/auth/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a customer code for a cookie session */
+        post: operations["verifyCustomerOTP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check the customer cookie session */
+        get: operations["getCustomerSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke and clear the customer session
+         * @description Origin required; idempotent even when no cookie is present. Revokes the supplied customer cookie and expires it.
+         */
+        post: operations["logoutCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/onboarding/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find up to five nearby visible zonities
+         * @description Discovery token in body takes precedence over cookie. Exact customer Origin and rate limiter required; strict JSON up to 4096 bytes. Radius zero or omitted defaults to 10 km; valid search radius is at most 10 km.
+         */
+        post: operations["findNearbyOnboardingZones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/onboarding/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active customer zonity memberships */
+        get: operations["listCustomerMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/onboarding/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request membership of a nearby zonity
+         * @description Discovery token alone cannot authorize joining. Uses actual location, authoritative zone visibility and join radius; existing request returns 200, new request 201.
+         */
+        post: operations["requestCustomerZoneMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/v1/onboarding/zone-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a new zonity */
+        post: operations["requestCustomerZoneCreation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible Geo editor zones
+         * @description Account-scoped rows plus platform_shared zones. Control plane supplies authenticated account header; clients cannot select an account with that header.
+         */
+        get: operations["listGeoZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/zones/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search visible zones by name, identifier or description */
+        get: operations["searchGeoZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a zone owned by the authenticated account */
+        delete: operations["deleteGeoZone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published Geo snapshot manifests
+         * @description Lists configured snapshot storage prefix; current implementation does not filter manifests by operator account.
+         */
+        get: operations["listGeoSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/snapshots/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export visible zones into immutable object-storage snapshot
+         * @description No request body. Exports account-visible zones and publishes content digest metadata via the configured snapshot store; this is not an HTTP GeoJSON download.
+         */
+        post: operations["exportGeoSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/editor/rpc/save_zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or revise a Geo editor zone
+         * @description Strict JSON, maximum 2 MiB. p_id and p_revision must both be provided or both omitted/null. Boundary must be valid, nonempty, two-dimensional Polygon/MultiPolygon in SRID 4326, at most 10000 points, within geographic bounds. Revision conflict currently returns 400, not 409. Empty p_zone_type defaults residential. Empty p_access_scope defaults platform_shared for default-operator-account, otherwise operator. Only the default account may create platform_shared zones. Response is the JSON string UUID.
+         */
+        post: operations["saveGeoZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/geodata/zones/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find visible nearby zones for identity onboarding */
+        get: operations["findIdentityNearbyGeoZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/geodata/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve an account-visible physical zone */
+        get: operations["getIdentityGeoZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect host identity and network links */
+        get: operations["getHostInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect host resource usage */
+        get: operations["getHostStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect host access health */
+        get: operations["getHostHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/wifi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect client Wi-Fi state */
+        get: operations["getHostWifi"];
+        /**
+         * Apply client Wi-Fi desired state
+         * @description Radio conflicts and connection/configuration failures can return 200 with reason/message and actual state; inspect the DTO. Unknown JSON fields are not rejected by this handler. No PSK is returned.
+         */
+        put: operations["applyHostWifi"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/wifi/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable the client Wi-Fi radio
+         * @description No request body required. AP conflict returns current Wi-Fi state with radio_in_use_by_ap reason and HTTP 200.
+         */
+        put: operations["enableHostWifi"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/wifi/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan client Wi-Fi networks */
+        get: operations["scanHostWifi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/wifi-ap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect management Wi-Fi access point */
+        get: operations["getHostWifiAP"];
+        /**
+         * Apply management Wi-Fi AP desired state
+         * @description Client-radio conflict returns 200 and radio_in_use in state. No PSK is returned.
+         */
+        put: operations["applyHostWifiAP"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/host/mdns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect mDNS advertisement state */
+        get: operations["getHostMDNS"];
+        /**
+         * Apply mDNS desired state
+         * @description Public calls must omit applianceName or send empty; nonempty name is installer-only and rejected with 400.
+         */
+        put: operations["applyHostMDNS"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/system-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create host system backup from a supplied archive
+         * @description Private host transport; control-plane internal credential or trusted Unix socket. Request archive is base64 encoded bytes, not a filesystem path. JSON body is limited to 64 MiB; invalid or oversized body returns 400.
+         */
+        post: operations["createHostSystemBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/system-backups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect host backup operation */
+        get: operations["getHostSystemBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/system-backups/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start host backup restoration */
+        post: operations["restoreHostSystemBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/application-principal/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve channel subject and issue discovery session
+         * @description Private identity listener; base64 target-generated key, JSON media type, strict 4096-byte body. This is the channel principal API, distinct from OTP session introspection.
+         */
+        post: operations["resolveChannelApplicationPrincipal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/channel/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a platform channel for an account and audience */
+        post: operations["registerIdentityChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/channel/outreach/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check outreach eligibility with explicit opt-in */
+        post: operations["prepareIdentityChannelOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/channel/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Process a channel interaction and return presentation actions */
+        post: operations["handleIdentityChannelInteraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/auth/principal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an application session for trusted services
+         * @description Private auth-service listener only. Bearer session token takes precedence, then provider cookie, then customer cookie. No console bearer or internal identity key is accepted as a substitute. Network isolation is required.
+         */
+        get: operations["resolveAuthSessionPrincipal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/customer-access/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify customer membership for a decoded operation target
+         * @description Private identity API. The offering service supplies the authenticated principal and account, and the geo zone from the actual query or decoded request body. Historical reads do not require this admission check.
+         */
+        post: operations["checkCustomerZoneAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/providers/{providerID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resolveProviderAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as operator staff
+         * @description Uses the local password verifier, but requires an active operator-account membership and operator-member role and rejects the administrator role. Ordinary console users and bootstrap appliance administrators cannot use this entrypoint. Returns the same bearer/refresh credentials as console login.
+         */
+        post: operations["operatorLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/providers": {
         parameters: {
             query?: never;
@@ -1238,6 +2358,157 @@ export interface paths {
         /** Replace enabled state for the platform offering catalog */
         put: operations["updateOfferingCatalog"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outreach/zonity-onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send opted-in customer zonity onboarding outreach
+         * @description Requires outreach.send through the authenticated control-plane proxy. Optional channel_id must select a configured customer channel; it may be omitted only when one channel is available. Strict JSON body up to 16 KiB. sent denotes acceptance by the delivery adapter, not confirmed recipient delivery. Ineligible recipients return skipped with HTTP 200. No provider-specific channel is created.
+         */
+        post: operations["sendOperatorZonityOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/channel/outreach/operator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Private operator outreach adapter used by the control-plane proxy
+         * @description Private network boundary; the current handler checks only that the trimmed X-Appliance-Internal-Auth value has at least 32 characters. It does not compare against a configured secret. Do not expose this listener publicly or infer a cryptographically verified service identity from this check. Public callers use the separately authenticated control-plane route.
+         */
+        post: operations["sendProxiedOperatorOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/channel/outreach/zonity-onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send zonity onboarding using the private outreach key
+         * @description Requires base64 encoding of the configured 32-byte outreach key, constant-time comparison. Uses the same opt-in, channel selection and delivery flow as operator outreach.
+         */
+        post: operations["sendPrivateZonityOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/auth/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover provider OTP delivery methods */
+        get: operations["getProviderAuthCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/auth/otp/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a provider login code
+         * @description Requires configured provider Origin; 4096-byte JSON limit and five-minute challenge lifetime. Delivery acceptance does not prove receipt.
+         */
+        post: operations["createProviderOTPChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/auth/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a provider code for a cookie session */
+        post: operations["verifyProviderOTP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check the provider cookie session */
+        get: operations["getProviderSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke and clear the provider session
+         * @description Origin required; idempotent even when no cookie is present. Revokes the supplied provider cookie and expires it.
+         */
+        post: operations["logoutProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1420,42 +2691,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/customer-access/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify customer membership for a decoded operation target
-         * @description Private identity API. The offering service supplies the authenticated principal and account, and the geo zone from the actual query or decoded request body. Historical reads do not require this admission check.
-         */
-        post: operations["checkCustomerZoneAccess"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/providers/{providerID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["resolveProviderAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/provider/v1/offering/offerings/{providerID}": {
         parameters: {
             query?: never;
@@ -1568,14 +2803,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/offering/v1/offerings": {
+    "/api/provider/v1/release": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["discoverCustomerOfferings"];
+        /** Identify the provider HTTP interface */
+        get: operations["getProviderAPIRelease"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1584,30 +2820,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/offering/v1/orders": {
+    "/api/offering/v1/release": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: operations["createCustomerOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/offering/v1/orders/{orderID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getCustomerOrder"];
+        /** Identify the customer offering HTTP interface */
+        get: operations["getOfferingAPIRelease"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1620,6 +2841,145 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        IdentityChannelSubject: {
+            operator_account_id: string;
+            channel_id: string;
+            subject_id: string;
+            phone?: string;
+        };
+        IdentityChannelRegistration: {
+            operator_account_id: string;
+            channel_id: string;
+            audience: string;
+            auto_register?: boolean;
+            enabled?: boolean;
+        };
+        EmptyAuthResult: Record<string, never>;
+        AuthSessionPrincipal: {
+            application_user_id: string;
+            operator_account_id: string;
+            channel_id: string;
+            audience: string;
+            auth_method: string;
+            roles: string[];
+            permissions: string[];
+            zone_scopes: string[];
+        };
+        /** @enum {string} */
+        IdentityZoneType: "residential" | "commercial";
+        OnboardingZone: {
+            id: string;
+            name: string;
+            operator_account_id: string;
+            access_scope: string;
+            zone_type: components["schemas"]["IdentityZoneType"];
+            latitude: number;
+            longitude: number;
+            distance_km: number;
+            inside_boundary: boolean;
+        };
+        InventoryRole: {
+            id: string;
+            name: string;
+            builtIn: boolean;
+        };
+        InventoryAuditEvent: {
+            id: string;
+            /** Format: int64 */
+            sequence: number;
+            /** Format: date-time */
+            occurredAt: string;
+            actorOperatorUserId?: string;
+            actorType: string;
+            authMethod?: string;
+            credentialId?: string;
+            action: string;
+            targetType?: string;
+            targetId?: string;
+            outcome: string;
+            reasonCode?: string;
+            requestId?: string;
+            sourceAddr?: string;
+            severity: string;
+            /** @description Action-specific redacted audit details; arbitrary JSON supplied by the owning event producer. */
+            details?: unknown;
+        };
+        InventoryAuditExport: {
+            id: string;
+            kind: string;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            result?: {
+                path?: string;
+            };
+            /** @description Persisted operation failure, not the enclosing HTTP status. */
+            problem?: {
+                [key: string]: unknown;
+            };
+        };
+        InventoryFileList: {
+            path: string;
+            items: {
+                name: string;
+                path: string;
+                /** @enum {string} */
+                type: "file" | "directory";
+                /** Format: int64 */
+                sizeBytes: number;
+                /** @description RFC3339 for files; empty for virtual directories. */
+                modifiedAt: string;
+                status?: string;
+            }[];
+        };
+        InventoryConfigurationRevision: {
+            id: string;
+            schemaVersion: string;
+            payload: components["schemas"]["InventoryConfigurationSnapshot"];
+            payloadDigest: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy?: string;
+            status: string;
+            applyMessage?: string;
+        };
+        InventoryArchiveManifest: {
+            format: string;
+            archiveId: string;
+            /** Format: date-time */
+            createdAt: string;
+            revisionId: string;
+            schemaVersion: string;
+            payloadDigest: string;
+            keyId: string;
+        };
+        InventoryConfigurationSnapshot: {
+            apiVersion: string;
+            customProfiles: {
+                id: string;
+                displayName: string;
+                description?: string;
+                capabilities: string[];
+            }[] | null;
+            profileActivation: {
+                desiredProfileId?: string;
+            };
+            dnsRecords: {
+                name: string;
+                ipv4: string;
+                ttl: number;
+                source: string;
+                owner?: string;
+            }[] | null;
+            metadataBundle?: {
+                version: string;
+                softwareVersion: string;
+                digest: string;
+                signature?: string;
+            };
+        };
         ProviderSummary: {
             id: string;
             operator_account_id: string;
@@ -1811,7 +3171,8 @@ export interface components {
             state: "unresolved" | "base_free" | "licensed";
             resolved: boolean;
             profileActivationAvailable: boolean;
-            entitledCapabilities: string[];
+            /** @description Null while licensing is unresolved; resolved states return the entitlement list. */
+            entitledCapabilities: string[] | null;
             /** Format: date-time */
             acceptedAt?: string;
             summary?: {
@@ -1819,7 +3180,8 @@ export interface components {
             };
         };
         LicensingEntitlements: {
-            capabilities: string[];
+            /** @description Same entitlement list as licensing status; null while unresolved. */
+            capabilities: string[] | null;
         };
         ImportLicenseRequest: {
             document: string;
@@ -1935,7 +3297,8 @@ export interface components {
         LoginRequest: {
             username: string;
             password: string;
-            domain?: components["schemas"]["AuthDomain"];
+            /** @description Trimmed and lowercased before validation; omitted, empty and whitespace-only values default to local. Session responses use canonical AuthDomain. */
+            domain?: string;
         };
         /**
          * @description Authentication domain (identity store / IdP). V1 supports only `local` — the appliance-local operator account store. On login request bodies, omitted and empty values are accepted and default to `local`. Session responses always return the resolved domain (never empty).
@@ -2228,8 +3591,370 @@ export interface components {
                 message: string;
             }[];
         };
+        GeoPosition: [
+            number,
+            number
+        ];
+        /** @description Closed ring; first and last positions identical. Geometry validity enforced by PostGIS. */
+        GeoLinearRing: components["schemas"]["GeoPosition"][];
+        GeoPolygonCoordinates: components["schemas"]["GeoLinearRing"][];
+        GeoBoundary: {
+            /** @constant */
+            type: "Polygon";
+            coordinates: components["schemas"]["GeoPolygonCoordinates"];
+        } | {
+            /** @constant */
+            type: "MultiPolygon";
+            coordinates: components["schemas"]["GeoPolygonCoordinates"][];
+        };
+        GeoPoint: {
+            /** @constant */
+            type: "Point";
+            coordinates: components["schemas"]["GeoPosition"];
+        };
+        GeoZoneRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            revision: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            geometry: components["schemas"]["GeoBoundary"];
+            centroid: components["schemas"]["GeoPoint"];
+            representative_point: components["schemas"]["GeoPoint"];
+            area_sq_m: number;
+            perimeter_m: number;
+            center: components["schemas"]["GeoPoint"];
+            center_latitude: number;
+            center_longitude: number;
+            operator_account_id: string;
+            /** @enum {string} */
+            zone_type: "residential" | "commercial";
+            /** @enum {string} */
+            access_scope: "operator" | "platform_shared";
+        };
+        GeoNearbyZone: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            operator_account_id: string;
+            /** @enum {string} */
+            zone_type: "residential" | "commercial";
+            /** @enum {string} */
+            access_scope: "operator" | "platform_shared";
+            latitude: number;
+            longitude: number;
+            distance_km: number;
+            inside_boundary: boolean;
+        };
+        GeoSnapshotManifest: {
+            /** @constant */
+            schemaVersion: 1;
+            snapshotId: string;
+            /** Format: date-time */
+            exportedAt: string;
+            zoneCount: number;
+            contentKey: string;
+            manifestKey: string;
+            currentKey: string;
+            contentSha256: string;
+            /** Format: int64 */
+            contentBytes: number;
+            /** Format: int64 */
+            compressedBytes: number;
+        };
+        HostInfo: {
+            hostname: string;
+            operatingSystem: string;
+            kernelVersion?: string;
+            architecture: string;
+            containerHostname?: string;
+            network: {
+                primaryLANIPv4?: string;
+                primaryLANSource?: string;
+                ethernet: components["schemas"]["HostNetworkMedia"];
+                wifi: components["schemas"]["HostNetworkMedia"];
+                wifiAP: components["schemas"]["HostNetworkMedia"];
+                links?: {
+                    name: string;
+                    kind: string;
+                    state: string;
+                    role: string;
+                    ipv4Addresses?: string[];
+                }[];
+            };
+        };
+        HostNetworkMedia: {
+            present: boolean;
+            enabled: boolean;
+            interfaces?: string[];
+            ipv4Addresses?: string[];
+        };
+        HostStats: {
+            uptimeSeconds: number;
+            load1: number;
+            load5: number;
+            load15: number;
+            memoryTotalBytes: number;
+            memoryAvailableBytes: number;
+            filesystemTotalBytes: number;
+            filesystemFreeBytes: number;
+            filesystemAvailableBytes: number;
+            logicalCpuCount: number;
+        };
+        HostHealth: {
+            status: string;
+            hostRootAccessible: boolean;
+            procMounted: boolean;
+            hostnameReadable: boolean;
+            osReleaseReadable: boolean;
+        };
+        HostWifiCapabilities: {
+            supportedCapable: boolean;
+            capabilityState: string;
+            capabilityDetail?: string;
+            supportsConcurrentAP: boolean;
+            concurrentAPState: string;
+            concurrentAPDetail?: string;
+            reason?: string;
+            message?: string;
+            iface?: string;
+        };
+        HostWifiStatus: components["schemas"]["HostWifiCapabilities"] & {
+            desired: boolean;
+            actual: string;
+            radioEnabled: boolean;
+            ssid?: string;
+            security: string;
+            ipv4Addresses?: string[];
+        };
+        HostWifiScan: components["schemas"]["HostWifiCapabilities"] & {
+            networks?: {
+                ssid: string;
+                security: string;
+                requiresPassword: boolean;
+                connectable: boolean;
+                unsupportedDetail?: string;
+                signalDBM: number;
+            }[];
+        };
+        HostWifiAPStatus: {
+            desired: boolean;
+            actual: string;
+            reason?: string;
+            ssid?: string;
+            iface?: string;
+            managementAddress: string;
+            managementHostname: string;
+            managementURL: string;
+            localDNSServing?: boolean;
+            security: string;
+            supportedCapable: boolean;
+            capabilityState: string;
+            capabilityDetail?: string;
+            message?: string;
+        };
+        HostMDNSStatus: {
+            desired: boolean;
+            actual: string;
+            reason?: string;
+            service: string;
+            supportedCapable: boolean;
+            advertisedName?: string;
+            message?: string;
+        };
     };
     responses: {
+        /** @description Private identity request rejected; status distinguishes invalid input, credential, policy, media type, conflict or dependency failure. */
+        IdentityPrivateError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Portable desired-state revision. */
+        InventoryConfigurationRevision: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["InventoryConfigurationRevision"];
+            };
+        };
+        /** @description Non-secret verified archive manifest. */
+        InventoryArchiveManifest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["InventoryArchiveManifest"];
+            };
+        };
+        /** @description File persisted. */
+        InventoryFileWritten: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    path: string;
+                    /** Format: int64 */
+                    size: number;
+                    overwritten: boolean;
+                    status?: string;
+                };
+            };
+        };
+        /** @description Published focus content. */
+        InventoryFocusContent: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    resourceType: "video" | "file";
+                    resourcePath: string;
+                    title: string;
+                    message?: string;
+                    /** Format: date-time */
+                    publishedAt: string;
+                    publishedBy: string;
+                };
+            };
+        };
+        /** @description Internal operation failed. */
+        InventoryInternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Malformed or invalid JSON request; unknown fields and bodies over 4096 bytes are rejected with 400. */
+        ApplicationAuthInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Missing, invalid, expired or revoked session/challenge. */
+        ApplicationAuthUnauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Origin or resource policy denied access. */
+        ApplicationAuthForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Content-Type must be application/json. */
+        ApplicationAuthMediaType: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Rate limit exceeded. */
+        ApplicationAuthLimited: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Authentication, identity, delivery, limiter or proxy dependency unavailable. */
+        ApplicationAuthUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Audience-specific authentication methods and delivery channels. */
+        OTPAuthCapabilities: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    service: "auth-service";
+                    authentication: {
+                        methods: "otp"[];
+                        deliveryChannels: string[];
+                    };
+                };
+            };
+        };
+        /** @description Challenge created and delivery adapter accepted submission. */
+        OTPChallengeCreated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    challenge_id: string;
+                };
+            };
+        };
+        /** @description Cookie session is valid. Does not establish provider profile completion or zonity membership. */
+        ApplicationSessionValid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @constant */
+                    authenticated: true;
+                };
+            };
+        };
+        /** @description Session revoked and audience cookie expired. */
+        ApplicationLoggedOut: {
+            headers: {
+                "Set-Cookie"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["EmptyAuthResult"];
+            };
+        };
+        /** @description Membership request; approval behavior is zonity policy. */
+        ZoneMembershipRequested: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    zone_id: string;
+                    zone_type: components["schemas"]["IdentityZoneType"];
+                    status: string;
+                    approval_mode: string;
+                    distance_km: number;
+                };
+            };
+        };
         /** @description Authentication required. */
         Unauthorized: {
             headers: {
@@ -2275,8 +4000,166 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Current Geo upstream error is plain text with trailing newline, not a JSON envelope. */
+        GeoTextError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Control-plane proxy dependency failed. */
+        GeoProxyError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Browser authentication error is Problem Details; rejected upstream service credential returns plain text. */
+        GeoAuthError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+                "text/plain": string;
+            };
+        };
+        /** @description Proxy permission denial or upstream platform-shared policy denial. */
+        GeoForbiddenError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+                "text/plain": string;
+            };
+        };
+        /** @description Snapshot-store failure is plain text; proxy connectivity failure is Problem Details. */
+        GeoUpstreamOrProxyError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+                "text/plain": string;
+            };
+        };
+        /** @description Host-agent error envelope; these upstream errors currently are not Problem Details. */
+        HostAgentFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: string;
+                };
+            };
+        };
+        /** @description Control-plane proxy could not reach host agent. */
+        HostProxyFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Client Wi-Fi desired/actual state and capability assessment. */
+        HostWifiState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["HostWifiStatus"];
+            };
+        };
+        /** @description AP desired/actual state and capability assessment. */
+        HostWifiAPState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["HostWifiAPStatus"];
+            };
+        };
+        /** @description mDNS desired/actual state. */
+        HostMDNSState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["HostMDNSStatus"];
+            };
+        };
+        /** @description Host backup operation state. */
+        HostSystemBackupState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    id: string;
+                    status: string;
+                    message?: string;
+                    recoverySetPath?: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                    /** Format: date-time */
+                    updatedAt: string;
+                };
+            };
+        };
+        /** @description Delivery adapter acceptance or eligibility skip. */
+        OutreachOnboardingResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "sent" | "skipped";
+                    user_state?: string;
+                    reason?: string;
+                };
+            };
+        };
+        /** @description Channel adapter failure or invalid input; current response is plain text, not Problem Details. */
+        OutreachTextFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "text/plain": string;
+            };
+        };
+        /** @description Control-plane permission denial or private adapter header rejection. */
+        OutreachForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+                "text/plain": string;
+            };
+        };
+        /** @description Identity/delivery adapter failure is plain text; control-plane proxy connectivity failure is Problem Details. */
+        OutreachUpstreamOrProxyFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+                "text/plain": string;
+            };
+        };
     };
     parameters: {
+        /** @description Must exactly equal the configured origin for this audience. */
+        ApplicationOrigin: string;
         FoundationLimit: number;
         /** @description Opaque position for this scope and filter; never an authorization credential. */
         FoundationCursor: string;
@@ -2289,13 +4172,852 @@ export interface components {
         GrantID: string;
         RepositoryPath: string;
         ProfileId: string;
+        /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
+        GeoIdentityAccount: string;
     };
-    requestBodies: never;
+    requestBodies: {
+        OTPChallengeInput: {
+            content: {
+                "application/json": {
+                    /** @description E.164 mobile number including leading plus and country code. */
+                    phone: string;
+                    /** @description Omitted or empty uses audience-specific configured defaults. */
+                    delivery_channels?: string[];
+                };
+            };
+        };
+        OTPVerifyInput: {
+            content: {
+                "application/json": {
+                    challenge_id: string;
+                    code: string;
+                };
+            };
+        };
+        OutreachOnboardingInput: {
+            content: {
+                "application/json": {
+                    /** @description Required to disambiguate multiple configured channels. */
+                    channel_id?: string;
+                    /** @description Trimmed before E.164 validation; leading plus and 8-15 digits required. */
+                    phone: string;
+                    /** @constant */
+                    opt_in_confirmed: true;
+                };
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    issueRegistryAccessToken: {
+        parameters: {
+            query?: {
+                scope?: string[];
+                /** @description Accepted by the HTTP boundary; signed audience remains artifact-server. */
+                service?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registry bearer credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        expires_in: number;
+                        /** Format: date-time */
+                        issued_at: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description Missing or invalid API token; Basic challenge supplied when credentials absent. */
+            401: {
+                headers: {
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    captureConfigurationRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: components["responses"]["InventoryConfigurationRevision"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    getLatestConfigurationRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["InventoryConfigurationRevision"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    importConfigurationRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payload: components["schemas"]["InventoryConfigurationSnapshot"];
+                    /** @default false */
+                    replace?: boolean;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["InventoryConfigurationRevision"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    listConfigurationArchives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified archives only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        archives: components["schemas"]["InventoryArchiveManifest"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createConfigurationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Omitted captures current desired state. */
+                    revisionId?: string;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["InventoryArchiveManifest"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    verifyConfigurationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archiveID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["InventoryArchiveManifest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    downloadConfigurationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archiveID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sealed archive attachment; no plaintext configuration secrets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.zon.configuration-archive+json": {
+                        manifest: components["schemas"]["InventoryArchiveManifest"];
+                        nonce: string;
+                        ciphertext: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    importConfigurationArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archiveID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    replace?: boolean;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["InventoryConfigurationRevision"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    launchWebUI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Opaque launch capability; do not log or persist in URLs. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grant: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+            /** @description Workspace unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    consumeWebUIGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    grant: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Private workspace bridge credential and identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bridge: string;
+                        operatorUserId: string;
+                        displayName: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    validateWebUIBridge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bridge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Workspace identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        operatorUserId: string;
+                        displayName: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Built-in and custom roles; permission assignments are not included. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["InventoryRole"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    permissions?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created role. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryRole"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    replaceRolePermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    permissions?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Permissions replaced. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    listPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    invokeApplianceAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Automation-specific signed input schema applies. */
+                    input?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Validated automation output envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        automationId: string;
+                        documentVersion: string;
+                        metadataVersion: string;
+                        /** @description Automation-specific signed output schema applies. */
+                        output: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                actorOperatorUserId?: string;
+                action?: string;
+                since?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit page. nextCursor is omitted at end; expired/invalid cursors produce 400. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["InventoryAuditEvent"][];
+                        nextCursor?: string;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    createAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Export operation accepted; poll Location. */
+            202: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryAuditExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    getAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Export operation with optional result or problem. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryAuditExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    downloadAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description NDJSON metadata header followed by audit event records; not a JSON array. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    listRootFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Immediate files and virtual directories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryFileList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    getFileOrDirectory: {
+        parameters: {
+            query?: never;
+            header?: {
+                Range?: string;
+            };
+            path: {
+                /** @description Slash-containing relative object path corresponding to Go {rest...}; traversal and noncanonical paths are rejected. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Directory JSON or file bytes with stored/inferred media type. JSON files are bytes, not directory envelopes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryFileList"] | string;
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Partial file bytes; Content-Range and Accept-Ranges forwarded from object store. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    uploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slash-containing relative object path corresponding to Go {rest...}; traversal and noncanonical paths are rejected. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            200: components["responses"]["InventoryFileWritten"];
+            201: components["responses"]["InventoryFileWritten"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Configured upload limit exceeded. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    deleteFileOrDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slash-containing relative object path corresponding to Go {rest...}; traversal and noncanonical paths are rejected. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    getFocusContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["InventoryFocusContent"];
+            /** @description No focus content is published. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    putFocusContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default video
+                     * @enum {string}
+                     */
+                    resourceType?: "video" | "file";
+                    /** @description Relative canonical path; video must end in .mp4. */
+                    resourcePath: string;
+                    title: string;
+                    message?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["InventoryFocusContent"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    deleteFocusContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
     getSetupStatus: {
         parameters: {
             query?: never;
@@ -2792,6 +5514,7 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
+            400: components["responses"]["ValidationProblem"];
             /** @description Guest access is not enabled. */
             404: {
                 headers: {
@@ -3603,6 +6326,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /** @description Artifact capability or artifact-registry module is disabled; router does not register this operation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     createRegistryGrant: {
@@ -3676,6 +6408,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description Artifact capability or artifact-registry module is disabled; router does not register this operation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listRegistryTags: {
@@ -4175,6 +6916,1305 @@ export interface operations {
             502: components["responses"]["ValidationProblem"];
         };
     };
+    discoverCustomerOfferings: {
+        parameters: {
+            query: {
+                geo_zone_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        offerings: components["schemas"]["OfferingConfiguration"][];
+                    };
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Resource not found or unavailable to this principal. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createCustomerOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    geo_zone_id: string;
+                    lines: {
+                        offering_id: string;
+                        quantity: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful response. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingOrder"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Resource not found or unavailable to this principal. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingOrder"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Resource not found or unavailable to this principal. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCustomerAuthCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["OTPAuthCapabilities"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    createCustomerOTPChallenge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OTPChallengeInput"];
+        responses: {
+            201: components["responses"]["OTPChallengeCreated"];
+            400: components["responses"]["ApplicationAuthInvalid"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            429: components["responses"]["ApplicationAuthLimited"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    verifyCustomerOTP: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OTPVerifyInput"];
+        responses: {
+            /** @description Empty JSON object; sets Secure, HttpOnly, SameSite=Lax __Host-app_session cookie at / with 30-day Max-Age. No bearer token is returned. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyAuthResult"];
+                };
+            };
+            400: components["responses"]["ApplicationAuthInvalid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    getCustomerSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApplicationSessionValid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    logoutCustomer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApplicationLoggedOut"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    findNearbyOnboardingZones: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    discovery_token?: string;
+                    latitude?: number;
+                    longitude?: number;
+                    /** @default 10 */
+                    radius_km?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Nearby physical zonities and resolved subject. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        zones: components["schemas"]["OnboardingZone"][];
+                        application_user_id: string;
+                        audience: string;
+                    };
+                };
+            };
+            400: components["responses"]["ApplicationAuthInvalid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            429: components["responses"]["ApplicationAuthLimited"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    listCustomerMemberships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active memberships. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        memberships: {
+                            operator_account_id: string;
+                            zone_id: string;
+                            zone_type: components["schemas"]["IdentityZoneType"];
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    requestCustomerZoneMembership: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Accepted but not used to authorize membership. */
+                    discovery_token?: string;
+                    zone_id?: string;
+                    latitude?: number;
+                    longitude?: number;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["ZoneMembershipRequested"];
+            201: components["responses"]["ZoneMembershipRequested"];
+            400: components["responses"]["ApplicationAuthInvalid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            429: components["responses"]["ApplicationAuthLimited"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    requestCustomerZoneCreation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Submitted zonity request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        status: string;
+                    };
+                };
+            };
+            400: components["responses"]["ApplicationAuthInvalid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            429: components["responses"]["ApplicationAuthLimited"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    listGeoZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered zone rows from api.zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoZoneRow"][];
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    searchGeoZones: {
+        parameters: {
+            query?: {
+                /** @description Trimmed search text; at most 120 UTF-8 bytes. */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Name/id ordered zone page and total count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        zones: components["schemas"]["GeoZoneRow"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    deleteGeoZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GeoTextError"];
+            502: components["responses"]["GeoProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    listGeoSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Snapshot storage prefix and manifests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        prefix: string;
+                        snapshots: components["schemas"]["GeoSnapshotManifest"][];
+                    };
+                };
+            };
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoUpstreamOrProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    exportGeoSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published snapshot manifest. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoSnapshotManifest"];
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoUpstreamOrProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    saveGeoZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Nonblank and at most 120 UTF-8 bytes. */
+                    p_name: string;
+                    p_description?: string;
+                    p_geometry: components["schemas"]["GeoBoundary"];
+                    /** Format: uuid */
+                    p_id?: string | null;
+                    p_revision?: number | null;
+                    /** @enum {string} */
+                    p_zone_type?: "" | "residential" | "commercial";
+                    /** @enum {string} */
+                    p_access_scope?: "" | "operator" | "platform_shared";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved zone identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["GeoForbiddenError"];
+            502: components["responses"]["GeoProxyError"];
+        };
+    };
+    findIdentityNearbyGeoZones: {
+        parameters: {
+            query: {
+                latitude: number;
+                longitude: number;
+                radius_km: number;
+                limit?: number;
+            };
+            header?: {
+                /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
+                "X-Application-Operator-Account-ID"?: components["parameters"]["GeoIdentityAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Distance-ordered visible nearby zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoNearbyZone"][];
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoTextError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    getIdentityGeoZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
+                "X-Application-Operator-Account-ID"?: components["parameters"]["GeoIdentityAccount"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible zone; distance is zero and inside_boundary false for this direct lookup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoNearbyZone"];
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoTextError"];
+            404: components["responses"]["GeoTextError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    getHostInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Host facts collected through the host execution bridge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    getHostStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Host resource counters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostStats"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    getHostHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Healthy host access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostHealth"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+            /** @description Non-ok health retains the health DTO. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostHealth"];
+                };
+            };
+        };
+    };
+    getHostWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HostWifiState"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    applyHostWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    desired?: boolean;
+                    ssid?: string;
+                    psk?: string;
+                    security?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["HostWifiState"];
+            400: components["responses"]["HostAgentFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    enableHostWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HostWifiState"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    scanHostWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capability assessment and visible networks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostWifiScan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    getHostWifiAP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HostWifiAPState"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    applyHostWifiAP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    desired?: boolean;
+                    psk?: string;
+                    ssidBase?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["HostWifiAPState"];
+            400: components["responses"]["HostAgentFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    getHostMDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HostMDNSState"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    applyHostMDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    desired?: boolean;
+                    /** @description Nonempty value rejected on HTTP transport. */
+                    applianceName?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["HostMDNSState"];
+            400: components["responses"]["HostAgentFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["HostAgentFailure"];
+            502: components["responses"]["HostProxyFailure"];
+        };
+    };
+    createHostSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    archive?: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["HostSystemBackupState"];
+            400: components["responses"]["HostAgentFailure"];
+            401: components["responses"]["HostAgentFailure"];
+        };
+    };
+    getHostSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HostSystemBackupState"];
+            401: components["responses"]["HostAgentFailure"];
+            404: components["responses"]["HostAgentFailure"];
+        };
+    };
+    restoreHostSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["HostSystemBackupState"];
+            400: components["responses"]["HostAgentFailure"];
+            401: components["responses"]["HostAgentFailure"];
+        };
+    };
+    resolveChannelApplicationPrincipal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityChannelSubject"];
+            };
+        };
+        responses: {
+            /** @description Discovery session and channel principal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        session_token: string;
+                        discovery_url?: string;
+                        principal: components["schemas"]["AuthSessionPrincipal"] & {
+                            /** Format: date-time */
+                            expires_at: string;
+                            subject_id?: string;
+                            session_id?: string;
+                            discovery_url?: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["IdentityPrivateError"];
+            401: components["responses"]["IdentityPrivateError"];
+            403: components["responses"]["IdentityPrivateError"];
+            415: components["responses"]["IdentityPrivateError"];
+            503: components["responses"]["IdentityPrivateError"];
+        };
+    };
+    registerIdentityChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityChannelRegistration"];
+            };
+        };
+        responses: {
+            /** @description Normalized registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityChannelRegistration"];
+                };
+            };
+            400: components["responses"]["IdentityPrivateError"];
+            401: components["responses"]["IdentityPrivateError"];
+            409: components["responses"]["IdentityPrivateError"];
+            415: components["responses"]["IdentityPrivateError"];
+            503: components["responses"]["IdentityPrivateError"];
+        };
+    };
+    prepareIdentityChannelOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operator_account_id: string;
+                    channel_id: string;
+                    phone: string;
+                    opt_in_confirmed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Eligibility decision; this call itself does not send a message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        eligible: boolean;
+                        user_state: string;
+                        reason?: string;
+                    };
+                };
+            };
+            400: components["responses"]["IdentityPrivateError"];
+            401: components["responses"]["IdentityPrivateError"];
+            403: components["responses"]["IdentityPrivateError"];
+            415: components["responses"]["IdentityPrivateError"];
+            503: components["responses"]["IdentityPrivateError"];
+        };
+    };
+    handleIdentityChannelInteraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityChannelSubject"] & {
+                    event_id?: string;
+                    kind?: string;
+                    text?: string;
+                    action_id?: string;
+                    latitude?: number | null;
+                    longitude?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Channel state and adapter-neutral actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user_state: string;
+                        context_state: string;
+                        actions: {
+                            kind: string;
+                            text?: string;
+                            buttons?: {
+                                id: string;
+                                title: string;
+                            }[];
+                            rows?: {
+                                id: string;
+                                title: string;
+                                description?: string;
+                            }[];
+                        }[] | null;
+                    };
+                };
+            };
+            400: components["responses"]["IdentityPrivateError"];
+            401: components["responses"]["IdentityPrivateError"];
+            403: components["responses"]["IdentityPrivateError"];
+            415: components["responses"]["IdentityPrivateError"];
+            503: components["responses"]["IdentityPrivateError"];
+        };
+    };
+    resolveAuthSessionPrincipal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved principal; auth-service does not populate identity expires_at, subject_id or session_id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionPrincipal"];
+                };
+            };
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    checkCustomerZoneAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    user_id: string;
+                    operator_account_id: string;
+                    geo_zone_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Active customer membership and authoritative zone visibility verified. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid customer access request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid private service credential or customer access denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identity or authoritative zone verification unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveProviderAccess: {
+        parameters: {
+            query?: {
+                actor_id?: string;
+            };
+            header?: never;
+            path: {
+                providerID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderAccess"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Resource not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State or version conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    operatorLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Operator staff session credentials. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Account temporarily locked. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
     listOperatorProviders: {
         parameters: {
             query?: never;
@@ -4257,6 +8297,15 @@ export interface operations {
                     "application/json": components["schemas"]["OfferingAccessRequest"];
                 };
             };
+            /** @description Invalid approval decision or malformed JSON. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Offering-access request not found. */
@@ -4264,7 +8313,45 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Only POST is supported; Allow identifies the supported method. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Stale version or conflicting approval decision; identical retries are idempotent. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Approval storage or authoritative dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4295,7 +8382,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4304,14 +8393,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4341,7 +8434,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4350,14 +8445,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4385,7 +8484,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4394,14 +8495,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4468,15 +8573,173 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Offering catalog entry is disabled for an existing downstream operation. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sendOperatorZonityOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OutreachOnboardingInput"];
+        responses: {
+            200: components["responses"]["OutreachOnboardingResult"];
+            400: components["responses"]["OutreachTextFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["OutreachForbidden"];
+            415: components["responses"]["OutreachTextFailure"];
+            502: components["responses"]["OutreachUpstreamOrProxyFailure"];
+            503: components["responses"]["OutreachTextFailure"];
+        };
+    };
+    sendProxiedOperatorOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OutreachOnboardingInput"];
+        responses: {
+            200: components["responses"]["OutreachOnboardingResult"];
+            400: components["responses"]["OutreachTextFailure"];
+            403: components["responses"]["OutreachTextFailure"];
+            415: components["responses"]["OutreachTextFailure"];
+            502: components["responses"]["OutreachTextFailure"];
+            503: components["responses"]["OutreachTextFailure"];
+        };
+    };
+    sendPrivateZonityOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OutreachOnboardingInput"];
+        responses: {
+            200: components["responses"]["OutreachOnboardingResult"];
+            400: components["responses"]["OutreachTextFailure"];
+            403: components["responses"]["OutreachTextFailure"];
+            415: components["responses"]["OutreachTextFailure"];
+            502: components["responses"]["OutreachTextFailure"];
+            503: components["responses"]["OutreachTextFailure"];
+        };
+    };
+    getProviderAuthCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["OTPAuthCapabilities"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    createProviderOTPChallenge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OTPChallengeInput"];
+        responses: {
+            201: components["responses"]["OTPChallengeCreated"];
+            400: components["responses"]["ApplicationAuthInvalid"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            429: components["responses"]["ApplicationAuthLimited"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    verifyProviderOTP: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["OTPVerifyInput"];
+        responses: {
+            /** @description Empty JSON object; sets Secure, HttpOnly, SameSite=Lax __Host-provider_session cookie at / with 30-day Max-Age. Challenge audience and channel must match provider login. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyAuthResult"];
+                };
+            };
+            400: components["responses"]["ApplicationAuthInvalid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            415: components["responses"]["ApplicationAuthMediaType"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    getProviderSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApplicationSessionValid"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    logoutProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ApplicationLoggedOut"];
+            403: components["responses"]["ApplicationAuthForbidden"];
+            503: components["responses"]["ApplicationAuthUnavailable"];
         };
     };
     getProviderContext: {
@@ -4504,7 +8767,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4513,21 +8778,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4556,7 +8827,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4565,21 +8838,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4613,7 +8892,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4622,21 +8903,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4665,7 +8961,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4674,21 +8972,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4724,7 +9028,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4733,21 +9039,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4778,7 +9099,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4787,21 +9110,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4838,7 +9167,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4847,21 +9178,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4890,7 +9236,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4899,21 +9247,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -4944,7 +9298,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -4953,21 +9309,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5006,7 +9368,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5015,21 +9379,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5063,7 +9442,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5072,21 +9453,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5121,7 +9508,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5130,21 +9519,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5180,7 +9575,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5189,21 +9586,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5239,131 +9651,47 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Resource not found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State or version conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authoritative dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    checkCustomerZoneAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    user_id: string;
-                    operator_account_id: string;
-                    geo_zone_id: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Active customer membership and authoritative zone visibility verified. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid customer access request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid private service credential or customer access denied. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Identity or authoritative zone verification unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    resolveProviderAccess: {
-        parameters: {
-            query?: {
-                actor_id?: string;
-            };
-            header?: never;
-            path: {
-                providerID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful response. */
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProviderAccess"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Resource not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description State or version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5394,7 +9722,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5403,21 +9733,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5450,7 +9786,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5459,21 +9797,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5503,7 +9856,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5512,21 +9867,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5560,7 +9921,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5569,21 +9932,36 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5613,7 +9991,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5622,21 +10002,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5666,7 +10052,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5675,21 +10063,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5719,7 +10113,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5728,21 +10124,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5774,7 +10176,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5783,21 +10187,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5828,7 +10238,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5837,21 +10249,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -5880,7 +10298,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5889,190 +10309,84 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description State conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
-    discoverCustomerOfferings: {
+    getProviderAPIRelease: {
         parameters: {
-            query: {
-                geo_zone_id: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response. */
+            /** @description Provider interface identity; source revision is supplied by the appliance version endpoint. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        offerings: components["schemas"]["OfferingConfiguration"][];
+                        /** @constant */
+                        service: "provider-svc";
+                        /** @constant */
+                        public_api_version: "v1";
                     };
                 };
             };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Resource not found or unavailable to this principal. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authoritative dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            503: components["responses"]["ApplicationAuthUnavailable"];
         };
     };
-    createCustomerOrder: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    geo_zone_id: string;
-                    lines: {
-                        offering_id: string;
-                        quantity: number;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description Successful response. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OfferingOrder"];
-                };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Resource not found or unavailable to this principal. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authoritative dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getCustomerOrder: {
+    getOfferingAPIRelease: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                orderID: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful response. */
+            /** @description Offering interface identity; source revision is supplied by the appliance version endpoint. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OfferingOrder"];
+                    "application/json": {
+                        /** @constant */
+                        service: "offering-svc";
+                        /** @constant */
+                        public_api_version: "v1";
+                    };
                 };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Resource not found or unavailable to this principal. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description State conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authoritative dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            503: components["responses"]["ApplicationAuthUnavailable"];
         };
     };
 }

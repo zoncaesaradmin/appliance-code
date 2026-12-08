@@ -4,6 +4,10 @@ This contract describes the foundation implementation. The implementation and
 cleanup inventory is in [the plan](application-foundation-plan.md); public wire
 types are generated from [OpenAPI](openapi/control-plane-v1.yaml).
 
+The follow-on [API product and verification plan](api-product-and-verification-plan.md)
+defines the planned contract enforcement, regression suites, coverage evidence,
+and cross-repository release gates.
+
 ## Ownership
 
 Provider service owns profiles, staff authorization, and business-tool preferences.

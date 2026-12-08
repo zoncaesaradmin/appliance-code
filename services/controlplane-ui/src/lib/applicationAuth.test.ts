@@ -47,6 +47,33 @@ describe("application auth errors", () => {
     });
   });
 
+  it("retains Problem Details text, code and request ID with authoritative HTTP status", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: 400, title: "Unauthorized", detail: "The code is invalid or expired.", code: "unauthorized", requestId: "auth-request"
+    }), { status: 401, headers: { "Content-Type": "application/problem+json" } })));
+    await expect(applicationAuth.verify("challenge", "000000")).rejects.toMatchObject({
+      status: 401, message: "The code is invalid or expired.", code: "unauthorized", requestId: "auth-request"
+    });
+  });
+
+  it("hides unsafe Problem detail while retaining diagnostics", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      detail: "sql: connection refused", code: "service_unavailable", requestId: 42
+    }), { status: 503, headers: { "Content-Type": "application/problem+json", "X-Request-ID": "header-request" } })));
+    await expect(applicationAuth.nearby(12.72, 77.71)).rejects.toMatchObject({
+      status: 503, message: "Could not find nearby zonities.", code: "service_unavailable", requestId: "header-request"
+    });
+  });
+
+  it("preserves useful onboarding detail from Problem responses", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(403, {
+      detail: "You are outside this zonity's join radius.", code: "forbidden"
+    })));
+    await expect(applicationAuth.join("zone-a", 12.72, 77.71)).rejects.toMatchObject({
+      message: "You are outside this zonity's join radius.", code: "forbidden"
+    });
+  });
+
   it("uses the retry sentence when the browser cannot reach the service", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 

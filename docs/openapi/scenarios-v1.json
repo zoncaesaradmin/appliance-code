@@ -1,0 +1,1685 @@
+{
+  "schemaVersion": 1,
+  "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
+  "operations": {
+    "issueRegistryAccessToken": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "captureConfigurationRevision": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "getLatestConfigurationRevision": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "importConfigurationRevision": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "listConfigurationArchives": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "createConfigurationArchive": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "verifyConfigurationArchive": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "downloadConfigurationArchive": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "importConfigurationArchive": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "launchWebUI": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "consumeWebUIGrant": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "validateWebUIBridge": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listRoles": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401,
+        403
+      ]
+    },
+    "createRole": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "replaceRolePermissions": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteRole": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listPermissions": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401,
+        403
+      ]
+    },
+    "invokeApplianceAutomation": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "listAuditEvents": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "createAuditExport": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getAuditExport": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "downloadAuditExport": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listRootFiles": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "getFileOrDirectory": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    "uploadFile": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteFileOrDirectory": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getFocusContent": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "putFocusContent": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteFocusContent": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getSetupStatus": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "listCapabilities": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "getLicensingStatus": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "getLicensingEntitlements": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "importLicense": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "acceptBaseEntitlement": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listNotifications": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "acknowledgeNotification": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getApplianceSetupState": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listApplianceCapabilities": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listApplianceProfiles": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "getApplianceProfile": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "validateApplianceProfile": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "activateApplianceProfile": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "getApplianceMetadataBundle": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "validateApplianceMetadataBundle": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "installApplianceMetadataBundle": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "rollbackApplianceMetadataBundle": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "createFirstAdmin": {
+      "owner": "controlplane",
+      "statuses": [
+        201,
+        409
+      ]
+    },
+    "login": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "loginAsGuest": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        400,
+        404
+      ]
+    },
+    "refreshSession": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "logout": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "changePassword": {
+      "owner": "controlplane",
+      "statuses": [
+        204,
+        401
+      ]
+    },
+    "getSession": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "getApplianceIdentity": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "downloadApplianceTLSCA": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "publishDNSRecord": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listDNSRecords": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "upsertDNSRecord": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteDNSRecord": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listOperators": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401,
+        403
+      ]
+    },
+    "createOperator": {
+      "owner": "controlplane",
+      "statuses": [
+        201,
+        401,
+        403
+      ]
+    },
+    "listUsers": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "createUser": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "getOperator": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "updateOperator": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "disableOperator": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "enableOperator": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "unlockOperator": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "resetOperatorPassword": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "setOperatorRoles": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listSelfTokens": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401,
+        403
+      ]
+    },
+    "createSelfToken": {
+      "owner": "controlplane",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "createOperatorToken": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "revokeOperatorToken": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "revokeSelfToken": {
+      "owner": "controlplane",
+      "statuses": [
+        204
+      ]
+    },
+    "listRegistryGrants": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        403,
+        404
+      ]
+    },
+    "createRegistryGrant": {
+      "owner": "controlplane",
+      "statuses": [
+        201
+      ]
+    },
+    "deleteRegistryGrant": {
+      "owner": "controlplane",
+      "statuses": [
+        204
+      ]
+    },
+    "listRegistryRepositories": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    "listRegistryTags": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    "listRegistryReferrers": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        400
+      ]
+    },
+    "listVideoLibraryRoot": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        404
+      ]
+    },
+    "prepareVideoPlayback": {
+      "owner": "controlplane",
+      "statuses": [
+        204
+      ]
+    },
+    "streamVideoLibraryFile": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getVideoLibraryPath": {
+      "owner": "controlplane",
+      "statuses": [
+        200
+      ]
+    },
+    "uploadVideoLibraryFile": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteVideoLibraryPath": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getInferenceRuntimeCapabilities": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getInferenceStatus": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listInferenceModels": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getInferenceCatalog": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "listInferenceNodes": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "importInferenceModel": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getInferenceImportProgress": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "loadInferenceModel": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "getInferenceLoadProgress": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "deleteInferenceModel": {
+      "owner": "controlplane",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/httpapi/httpapi_test.go",
+            "name": "TestAuthorizationMatrix"
+          }
+        ]
+      }
+    },
+    "discoverCustomerOfferings": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "createCustomerOrder": {
+      "owner": "offering-svc",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "getCustomerOrder": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "getCustomerAuthCapabilities": {
+      "owner": "auth-service",
+      "statuses": [
+        200
+      ]
+    },
+    "createCustomerOTPChallenge": {
+      "owner": "auth-service",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "verifyCustomerOTP": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "getCustomerSession": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "logoutCustomer": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "findNearbyOnboardingZones": {
+      "owner": "application-identity",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/application-identity/internal/identity/http_test.go",
+            "name": "TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders"
+          }
+        ]
+      }
+    },
+    "listCustomerMemberships": {
+      "owner": "application-identity",
+      "statuses": [
+        200
+      ]
+    },
+    "requestCustomerZoneMembership": {
+      "owner": "application-identity",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "requestCustomerZoneCreation": {
+      "owner": "application-identity",
+      "statuses": [
+        201
+      ]
+    },
+    "listGeoZones": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "searchGeoZones": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "deleteGeoZone": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "listGeoSnapshots": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "exportGeoSnapshot": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "saveGeoZone": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "findIdentityNearbyGeoZones": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "getIdentityGeoZone": {
+      "owner": "geo-data-api",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/controlplane/internal/geodata/handler_test.go",
+            "name": "TestEditorEndpointsRequireInternalAuthentication"
+          }
+        ]
+      }
+    },
+    "getHostInfo": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostStats": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostHealth": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostWifi": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "applyHostWifi": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "enableHostWifi": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "scanHostWifi": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostWifiAP": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "applyHostWifiAP": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostMDNS": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "applyHostMDNS": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "createHostSystemBackup": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "getHostSystemBackup": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "restoreHostSystemBackup": {
+      "owner": "host-agent",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/hostagent/internal/httpapi/handler_test.go",
+            "name": "TestHandlerServesHostEndpoints"
+          }
+        ]
+      }
+    },
+    "resolveChannelApplicationPrincipal": {
+      "owner": "application-identity",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/application-identity/internal/identity/http_test.go",
+            "name": "TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders"
+          }
+        ]
+      }
+    },
+    "registerIdentityChannel": {
+      "owner": "application-identity",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/application-identity/internal/identity/http_test.go",
+            "name": "TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders"
+          }
+        ]
+      }
+    },
+    "prepareIdentityChannelOnboarding": {
+      "owner": "application-identity",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/application-identity/internal/identity/http_test.go",
+            "name": "TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders"
+          }
+        ]
+      }
+    },
+    "handleIdentityChannelInteraction": {
+      "owner": "application-identity",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/application-identity/internal/identity/http_test.go",
+            "name": "TestProviderForwardAuthRequiresProviderSessionAndEmitsTrustedHeaders"
+          }
+        ]
+      }
+    },
+    "resolveAuthSessionPrincipal": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "checkCustomerZoneAccess": {
+      "owner": "application-identity",
+      "statuses": [
+        204,
+        403,
+        503
+      ]
+    },
+    "resolveProviderAccess": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "operatorLogin": {
+      "owner": "controlplane",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "listOperatorProviders": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listOperatorOfferingAccessRequests": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "reviewOperatorOfferingAccessRequest": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403,
+        409
+      ]
+    },
+    "listOperatorOfferingCoverage": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "removeOperatorCoverageRestriction": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "restrictOperatorOfferingCoverage": {
+      "owner": "offering-svc",
+      "statuses": [
+        204,
+        403
+      ]
+    },
+    "listOfferingCatalog": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "updateOfferingCatalog": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "sendOperatorZonityOnboarding": {
+      "owner": "channel-integration",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/channel-integration/internal/outreach/handler_test.go",
+            "name": "TestHandleOperatorRequiresInternalAuth"
+          }
+        ]
+      }
+    },
+    "sendProxiedOperatorOnboarding": {
+      "owner": "channel-integration",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/channel-integration/internal/outreach/handler_test.go",
+            "name": "TestHandleOperatorRequiresInternalAuth"
+          }
+        ]
+      }
+    },
+    "sendPrivateZonityOnboarding": {
+      "owner": "channel-integration",
+      "exclusion": {
+        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
+        "tests": [
+          {
+            "file": "services/channel-integration/internal/outreach/handler_test.go",
+            "name": "TestHandleOperatorRequiresInternalAuth"
+          }
+        ]
+      }
+    },
+    "getProviderAuthCapabilities": {
+      "owner": "auth-service",
+      "statuses": [
+        200
+      ]
+    },
+    "createProviderOTPChallenge": {
+      "owner": "auth-service",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "verifyProviderOTP": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "getProviderSession": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        401
+      ]
+    },
+    "logoutProvider": {
+      "owner": "auth-service",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "getProviderContext": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listProviderProfiles": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "createProviderProfile": {
+      "owner": "provider-svc",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "getProviderProfile": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "updateProviderProfile": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listProviderMembers": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "addProviderMember": {
+      "owner": "provider-svc",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "listBusinessTools": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listProviderTools": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "setProviderTool": {
+      "owner": "provider-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listProviderOperatorOfferings": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listProviderOfferingAccess": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "setProviderOfferingAccess": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "requestProviderOfferingAccess": {
+      "owner": "offering-svc",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "listProviderConfigurations": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "createProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        201,
+        403
+      ]
+    },
+    "getProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "updateProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "publishProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "archiveProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "draftProviderConfiguration": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "listConfigurationCoverage": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "addConfigurationCoverage": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
+    "deleteConfigurationCoverage": {
+      "owner": "offering-svc",
+      "statuses": [
+        204,
+        403
+      ]
+    },
+    "getProviderAPIRelease": {
+      "owner": "provider-svc",
+      "statuses": [
+        200
+      ]
+    },
+    "getOfferingAPIRelease": {
+      "owner": "offering-svc",
+      "statuses": [
+        200
+      ]
+    }
+  }
+}

@@ -1,0 +1,394 @@
+paths:
+  /api/app/v1/auth/capabilities:
+    get:
+      operationId: getCustomerAuthCapabilities
+      summary: Discover customer OTP delivery methods
+      x-zon-owner: auth-service
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/OTPAuthCapabilities'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/auth/capabilities
+  /api/app/v1/auth/otp/challenges:
+    post:
+      operationId: createCustomerOTPChallenge
+      summary: Send a customer login code
+      x-zon-owner: auth-service
+      security: []
+      description: >-
+        Requires the configured customer Origin. JSON body limit is 4096 bytes. Accepted delivery is not
+        confirmation of recipient receipt. Challenge lifetime is five minutes.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        $ref: '#/components/requestBodies/OTPChallengeInput'
+      responses:
+        '201':
+          $ref: '#/components/responses/OTPChallengeCreated'
+        '400':
+          $ref: '#/components/responses/ApplicationAuthInvalid'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '415':
+          $ref: '#/components/responses/ApplicationAuthMediaType'
+        '429':
+          $ref: '#/components/responses/ApplicationAuthLimited'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/auth/otp/challenges
+  /api/app/v1/auth/otp/verify:
+    post:
+      operationId: verifyCustomerOTP
+      summary: Exchange a customer code for a cookie session
+      x-zon-owner: auth-service
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        $ref: '#/components/requestBodies/OTPVerifyInput'
+      responses:
+        '200':
+          description: >-
+            Empty JSON object; sets Secure, HttpOnly, SameSite=Lax __Host-app_session cookie at / with 30-day
+            Max-Age. No bearer token is returned.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyAuthResult'
+        '400':
+          $ref: '#/components/responses/ApplicationAuthInvalid'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '415':
+          $ref: '#/components/responses/ApplicationAuthMediaType'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/auth/otp/verify
+  /api/app/v1/auth/session:
+    get:
+      operationId: getCustomerSession
+      summary: Check the customer cookie session
+      x-zon-owner: auth-service
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApplicationSessionValid'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/auth/session
+  /api/app/v1/auth/logout:
+    post:
+      operationId: logoutCustomer
+      summary: Revoke and clear the customer session
+      x-zon-owner: auth-service
+      security: []
+      description: >-
+        Origin required; idempotent even when no cookie is present. Revokes the supplied customer cookie and
+        expires it.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApplicationLoggedOut'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/auth/logout
+  /api/app/v1/onboarding/nearby:
+    post:
+      operationId: findNearbyOnboardingZones
+      summary: Find up to five nearby visible zonities
+      x-zon-owner: application-identity
+      security:
+        - customerSession: []
+        - {}
+      description: >-
+        Discovery token in body takes precedence over cookie. Exact customer Origin and rate limiter required;
+        strict JSON up to 4096 bytes. Radius zero or omitted defaults to 10 km; valid search radius is at most
+        10 km.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                discovery_token:
+                  type: string
+                  writeOnly: true
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                radius_km:
+                  type: number
+                  minimum: 0
+                  maximum: 10
+                  default: 10
+      responses:
+        '200':
+          description: Nearby physical zonities and resolved subject.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - zones
+                  - application_user_id
+                  - audience
+                properties:
+                  zones:
+                    type: array
+                    maxItems: 5
+                    items:
+                      $ref: '#/components/schemas/OnboardingZone'
+                  application_user_id:
+                    type: string
+                  audience:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ApplicationAuthInvalid'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '415':
+          $ref: '#/components/responses/ApplicationAuthMediaType'
+        '429':
+          $ref: '#/components/responses/ApplicationAuthLimited'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/onboarding/nearby
+  /api/app/v1/onboarding/memberships:
+    get:
+      operationId: listCustomerMemberships
+      summary: List active customer zonity memberships
+      x-zon-owner: application-identity
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          description: Active memberships.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - memberships
+                properties:
+                  memberships:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - operator_account_id
+                        - zone_id
+                        - zone_type
+                        - name
+                      properties:
+                        operator_account_id:
+                          type: string
+                        zone_id:
+                          type: string
+                        zone_type:
+                          $ref: '#/components/schemas/IdentityZoneType'
+                        name:
+                          type: string
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/onboarding/memberships
+  /api/app/v1/onboarding/join:
+    post:
+      operationId: requestCustomerZoneMembership
+      summary: Request membership of a nearby zonity
+      x-zon-owner: application-identity
+      security:
+        - customerSession: []
+      description: >-
+        Discovery token alone cannot authorize joining. Uses actual location, authoritative zone visibility
+        and join radius; existing request returns 200, new request 201.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                discovery_token:
+                  type: string
+                  description: Accepted but not used to authorize membership.
+                zone_id:
+                  type: string
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+      responses:
+        '200':
+          $ref: '#/components/responses/ZoneMembershipRequested'
+        '201':
+          $ref: '#/components/responses/ZoneMembershipRequested'
+        '400':
+          $ref: '#/components/responses/ApplicationAuthInvalid'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '415':
+          $ref: '#/components/responses/ApplicationAuthMediaType'
+        '429':
+          $ref: '#/components/responses/ApplicationAuthLimited'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/onboarding/join
+  /api/app/v1/onboarding/zone-requests:
+    post:
+      operationId: requestCustomerZoneCreation
+      summary: Request a new zonity
+      x-zon-owner: application-identity
+      security:
+        - customerSession: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+      responses:
+        '201':
+          description: Submitted zonity request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - name
+                  - status
+                properties:
+                  name:
+                    type: string
+                  status:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ApplicationAuthInvalid'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
+        '415':
+          $ref: '#/components/responses/ApplicationAuthMediaType'
+        '429':
+          $ref: '#/components/responses/ApplicationAuthLimited'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/app/v1/onboarding/zone-requests

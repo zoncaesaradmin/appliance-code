@@ -229,6 +229,17 @@ verify:
 		exit 1; \
 	fi; \
 	echo "verify stage: unit/module tests passed"; \
+	if ! $(MAKE) --no-print-directory test-coverage-tools >"$(VERIFY_LOG_DIR)/verify-coverage-tools.log" 2>&1; then \
+		echo "verify: coverage tooling failed; inspect $(VERIFY_LOG_DIR)/verify-coverage-tools.log"; exit 1; \
+	fi; \
+	echo "verify stage: React coverage and generated API types"; \
+	if ! $(MAKE) --no-print-directory test-ui >"$(VERIFY_LOG_DIR)/verify-react.log" 2>&1; then \
+		echo "verify: React/generated API checks failed; inspect $(VERIFY_LOG_DIR)/verify-react.log"; exit 1; \
+	fi; \
+	echo "verify stage: API contract"; \
+	if ! $(MAKE) --no-print-directory api-contract >"$(VERIFY_LOG_DIR)/verify-api-contract.log" 2>&1; then \
+		echo "verify: API contract failed; inspect $(VERIFY_LOG_DIR)/verify-api-contract.log"; exit 1; \
+	fi; \
 	echo "verify stage: catalog pack→artifact resolver"; \
 	if ! python3 ./scripts/lib/resolve_pack_artifacts_test.py >"$(VERIFY_LOG_DIR)/verify-pack-artifacts.log" 2>&1; then \
 		echo "verify: catalog pack→artifact resolver failed"; \
@@ -857,5 +868,26 @@ dev-run: dev-sudo-setup
 .PHONY: test-foundation-integration
 test-foundation-integration:
 	@command -v initdb >/dev/null && command -v pg_ctl >/dev/null || { echo 'local PostgreSQL initdb and pg_ctl are required'; exit 1; }
-	cd $(PROVIDER_SVC_DIR) && GOWORK=off go test -race -tags=integration ./...
-	cd $(OFFERING_SVC_DIR) && GOWORK=off go test -race -tags=integration ./...
+	$(MAKE) -C $(PROVIDER_SVC_DIR) coverage-integration
+	$(MAKE) -C $(OFFERING_SVC_DIR) coverage-integration
+
+# Build has already installed the locked UI dependencies. Do not run npm ci
+# concurrently with consumers of node_modules.
+.PHONY: test-ui api-contract verify-api test-api-workflows test-coverage-tools
+test-ui:
+	cd $(UI_DIR) && npm run openapi:check
+	bash scripts/coverage-ui.sh
+
+api-contract:
+	node --test scripts/api-contract/*.test.mjs
+	node scripts/api-contract.mjs check
+
+test-api-workflows:
+	$(MAKE) -C $(E2E_DIR) test-local
+
+## verify-api: required full local API lane; no K3s/containers or real hosts.
+verify-api:
+	bash scripts/verify-api.sh
+
+test-coverage-tools:
+	python3 scripts/coverage-tools-test.py

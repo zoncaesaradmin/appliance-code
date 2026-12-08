@@ -1,0 +1,2800 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "operations": [
+    {
+      "operationId": "acceptBaseEntitlement",
+      "method": "POST",
+      "path": "/api/v1/licensing/base-entitlement/accept",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "licensing.manage"
+      ],
+      "wireSha256": "4d8f9fe03257e8cd3044a786044611928b62ffa2454c4bee284a377b13b96d5f"
+    },
+    {
+      "operationId": "acknowledgeNotification",
+      "method": "POST",
+      "path": "/api/v1/notifications/{id}/acknowledge",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "notifications.acknowledge"
+      ],
+      "wireSha256": "4cfb3dc0486ffe453d95590175d486dcad6cbe8b7aedbd19a228e6ad58aa1045"
+    },
+    {
+      "operationId": "activateApplianceProfile",
+      "method": "POST",
+      "path": "/api/v1/appliance/profiles/{profileId}/activate",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "profiles.activate"
+      ],
+      "wireSha256": "faf3c507534cd70428ae61fb00c6afc2ebf3a71f27558264735a3e7ba6952216"
+    },
+    {
+      "operationId": "addConfigurationCoverage",
+      "method": "PUT",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "ef82afd2bfc33ec5d14532969ba06c31ce9e4484c91a7b3104754e74b038b310"
+    },
+    {
+      "operationId": "addProviderMember",
+      "method": "POST",
+      "path": "/api/provider/v1/provider/providers/{providerID}/users",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "173b7e9909f7fb2be58a8bb4dbae0f117d08e5b3306a60d3cfbfea45c88181ae"
+    },
+    {
+      "operationId": "applyHostMDNS",
+      "method": "PUT",
+      "path": "/api/v1/host/mdns",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.write"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/mdns",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "PUT /internal/v1/host/mdns"
+      },
+      "wireSha256": "7f1eab0e6213a7deb3c81651b97055c4dfe6eb1482ec9d8a6ccf17aafebff29d"
+    },
+    {
+      "operationId": "applyHostWifi",
+      "method": "PUT",
+      "path": "/api/v1/host/wifi",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.write"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "PUT /internal/v1/host/wifi"
+      },
+      "wireSha256": "f829c70c96017a0784ee362d6c2887ae3144047427c0ca609606a5fade50429d"
+    },
+    {
+      "operationId": "applyHostWifiAP",
+      "method": "PUT",
+      "path": "/api/v1/host/wifi-ap",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.write"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi-ap",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "PUT /internal/v1/host/wifi-ap"
+      },
+      "wireSha256": "473692e2f93f34d6fd0d5dec8c8439e63c8fe55c4cc17a047876772e443b22b5"
+    },
+    {
+      "operationId": "archiveProviderConfiguration",
+      "method": "POST",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/archive",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "fd05b26a0240dc1cff372aa1346f6a4357fe72377133afa4d9b9c4ea166ae24d"
+    },
+    {
+      "operationId": "captureConfigurationRevision",
+      "method": "POST",
+      "path": "/api/v1/configuration/revisions",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.operate"
+      ],
+      "wireSha256": "3c7947bde58469fe593b26ecdc499a233c06c6e7b184ffd73b631f1016534d9f"
+    },
+    {
+      "operationId": "changePassword",
+      "method": "POST",
+      "path": "/api/v1/auth/password",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "705d3f6ca42156adac275d04c31cdbd1858b54abcc218196b799dde5eab49c9a"
+    },
+    {
+      "operationId": "checkCustomerZoneAccess",
+      "method": "POST",
+      "path": "/internal/v1/customer-access/check",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/customer-access/check"
+      },
+      "wireSha256": "ff35a2669cdc79a64018d0abd518449cd649fb5949adc86f9d153ce46b5575a4"
+    },
+    {
+      "operationId": "consumeWebUIGrant",
+      "method": "POST",
+      "path": "/api/v1/webui/bridge/consume",
+      "owner": "controlplane",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "wireSha256": "cee3fa1b7a76c53989ee0e9f061e10023321c23e9d39dc3228a58569621038d0"
+    },
+    {
+      "operationId": "createAuditExport",
+      "method": "POST",
+      "path": "/api/v1/audit/exports",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "audit.export"
+      ],
+      "wireSha256": "30ca3045f1621b653c3c87a030ec5d64ef9d1696f7e680b0ae8a2878df917b26"
+    },
+    {
+      "operationId": "createConfigurationArchive",
+      "method": "POST",
+      "path": "/api/v1/configuration/archives",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.operate"
+      ],
+      "wireSha256": "954440645862c6647cfc0a1aded7c67b43a0e536248bda2b9e69206be9a33cda"
+    },
+    {
+      "operationId": "createCustomerOrder",
+      "method": "POST",
+      "path": "/api/offering/v1/orders",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/offering/v1/orders"
+      },
+      "wireSha256": "7bee3b90292880f9d5d6338c3b0d006f983e6c21c78937f240d45d33e9935ec1"
+    },
+    {
+      "operationId": "createCustomerOTPChallenge",
+      "method": "POST",
+      "path": "/api/app/v1/auth/otp/challenges",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/auth/otp/challenges"
+      },
+      "wireSha256": "267623fae06db74012d0ded726fc289820890f1c41f7ac5a31ec0c57a7269ff8"
+    },
+    {
+      "operationId": "createFirstAdmin",
+      "method": "POST",
+      "path": "/api/v1/setup/first-admin",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "a1be198c703206a20b9a92345772bc32f090ec761f8e12c6d297b9a73ef2057c"
+    },
+    {
+      "operationId": "createHostSystemBackup",
+      "method": "POST",
+      "path": "/internal/v1/system-backups",
+      "owner": "host-agent",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "host",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "POST /internal/v1/system-backups"
+      },
+      "wireSha256": "ede9061da644649eafb26239028d6ff74d22a888dd576dd80f1f3e488a1db127"
+    },
+    {
+      "operationId": "createOperator",
+      "method": "POST",
+      "path": "/api/v1/operators",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.create"
+      ],
+      "wireSha256": "71577bd0acad865ac6433570dab00fe9695ce5e3758eb8902d75d0f3df070e78"
+    },
+    {
+      "operationId": "createOperatorToken",
+      "method": "POST",
+      "path": "/api/v1/operators/{operatorUserId}/tokens",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "tokens.create.any"
+      ],
+      "wireSha256": "eb53fc39d99666a512bf99d0bd9d3e63accc29c129abc32ed9e5c3ee0ec12a5c"
+    },
+    {
+      "operationId": "createProviderConfiguration",
+      "method": "POST",
+      "path": "/api/provider/v1/offering/offerings/{providerID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "4a8fde8c9feca2d24fb47de66f60603b0903d81e58b4c3552da153ec86be31bd"
+    },
+    {
+      "operationId": "createProviderOTPChallenge",
+      "method": "POST",
+      "path": "/api/provider/v1/auth/otp/challenges",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/auth/otp/challenges"
+      },
+      "wireSha256": "4d6bab674cbf87ee01fa5cc551393b2d5cd5600b44c781083c9fa4bf8f88d309"
+    },
+    {
+      "operationId": "createProviderProfile",
+      "method": "POST",
+      "path": "/api/provider/v1/provider/providers",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers"
+      },
+      "wireSha256": "61d499a53270538724e9c7ab4eb2a9daa1c22dadc789ad44928561ca88556930"
+    },
+    {
+      "operationId": "createRegistryGrant",
+      "method": "POST",
+      "path": "/api/v1/registry/grants",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "artifacts.grants.write"
+      ],
+      "wireSha256": "e489154ed91fb3fd3cc57e37f34a30161842c3b03df94263bafee4901dde53c1"
+    },
+    {
+      "operationId": "createRole",
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "roles.create"
+      ],
+      "wireSha256": "122cb6d61156db15b0071010b8e06a0563f7b7082f9b9a03f754ae03753dcca4"
+    },
+    {
+      "operationId": "createSelfToken",
+      "method": "POST",
+      "path": "/api/v1/tokens",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "tokens.create.self"
+      ],
+      "wireSha256": "2117d61c0e1fb3fc46ef545897bab0b4d5797af6c7aed89e2984ecb637e0d768"
+    },
+    {
+      "operationId": "createUser",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.create"
+      ],
+      "wireSha256": "5e486a5ed3d09b818e26fcf9c49ecbac5ec847c3c21e1b33fb9635b3ba1c85e8"
+    },
+    {
+      "operationId": "deleteConfigurationCoverage",
+      "method": "DELETE",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage/{geoZoneID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "438de8540cb94e070762f341c2421eac26dc51da6d66884374c4c08315120177"
+    },
+    {
+      "operationId": "deleteDNSRecord",
+      "method": "DELETE",
+      "path": "/api/v1/dns/records/{name}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "dns.records.write"
+      ],
+      "wireSha256": "3ead234e0aabcbab4b11a83514844152db64d07d3dfb7dc7ffcdcac2520da15e"
+    },
+    {
+      "operationId": "deleteFileOrDirectory",
+      "method": "DELETE",
+      "path": "/api/v1/files/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "e2f7ef476ad8112952e6a8b2757eaf46f8e6b085e9bc3659034afc5a672cff4b"
+    },
+    {
+      "operationId": "deleteFocusContent",
+      "method": "DELETE",
+      "path": "/api/v1/focus-content",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "focus.content.manage"
+      ],
+      "wireSha256": "27d23005ed652cb8fa99fca258e9ea5dc7beb2516456427d3d72eff890a62c59"
+    },
+    {
+      "operationId": "deleteGeoZone",
+      "method": "DELETE",
+      "path": "/api/v1/geo/zones/{id}",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/zones/{id}",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "DELETE /api/v1/geo/zones/{id}"
+      },
+      "wireSha256": "8ba4f5203c5b7ce929c05254afb7b0110985394cdefab83911452aa1143b073b"
+    },
+    {
+      "operationId": "deleteInferenceModel",
+      "method": "POST",
+      "path": "/api/v1/inference/models/delete",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.admin"
+      ],
+      "wireSha256": "34114f6b1c6dfe1c5847d0a2d67deeab9d770d6821b39f5679730f9bee386e23"
+    },
+    {
+      "operationId": "deleteRegistryGrant",
+      "method": "DELETE",
+      "path": "/api/v1/registry/grants/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "artifacts.grants.write"
+      ],
+      "wireSha256": "45c481fbef8106b8a30cd8039a7439d44ddd73d569cb7bef51ee1a0ea547a99d"
+    },
+    {
+      "operationId": "deleteRole",
+      "method": "DELETE",
+      "path": "/api/v1/roles/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "roles.delete"
+      ],
+      "wireSha256": "08b5b78f1b1a97cedc75b1bd754f3eebf8676c2a52719845d0cfefba49cbcbf4"
+    },
+    {
+      "operationId": "deleteVideoLibraryPath",
+      "method": "DELETE",
+      "path": "/api/v1/video/library/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "67ab3f5e90d840f9227e68a04f63bce87d5d8294cdc737f6fbd49850ea80a72b"
+    },
+    {
+      "operationId": "disableOperator",
+      "method": "POST",
+      "path": "/api/v1/operators/{id}/disable",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.disable"
+      ],
+      "wireSha256": "f0eb2178dc0dfa2d45fc7c2c74ec28543d246f912bc66b554e8ae36b8a17014b"
+    },
+    {
+      "operationId": "discoverCustomerOfferings",
+      "method": "GET",
+      "path": "/api/offering/v1/offerings",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/offering/v1/offerings"
+      },
+      "wireSha256": "78d64c8f094ffa4ff52020b74cb706a907af85d6842dae66098737723ed6d091"
+    },
+    {
+      "operationId": "downloadApplianceTLSCA",
+      "method": "GET",
+      "path": "/api/v1/appliance/tls/ca",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "a3f4143f5df4447b3e673508fbefff2abff83f9e3d20643ae572b7875bc80ba0"
+    },
+    {
+      "operationId": "downloadAuditExport",
+      "method": "GET",
+      "path": "/api/v1/audit/exports/{id}/content",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "audit.export"
+      ],
+      "wireSha256": "fe1249ec29b2ba7916641785ef58a13702e0b57b9153c3439a300b90dd0d2743"
+    },
+    {
+      "operationId": "downloadConfigurationArchive",
+      "method": "GET",
+      "path": "/api/v1/configuration/archives/{archiveID}/download",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.read"
+      ],
+      "wireSha256": "c6926579a940ed99a8c60a9e01a5a62bdca8ac3b2d6d722c21bd0965efc14cde"
+    },
+    {
+      "operationId": "draftProviderConfiguration",
+      "method": "POST",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/draft",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "f6e7adb6189327609691ad4ec1d7a85124986d7bef7c575407893cd05bc267ea"
+    },
+    {
+      "operationId": "enableHostWifi",
+      "method": "PUT",
+      "path": "/api/v1/host/wifi/enable",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.write"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi/enable",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "PUT /internal/v1/host/wifi/enable"
+      },
+      "wireSha256": "bf7110b312364afdc78a75f2790d212b5b8e8eda573e1336bc38d98bdaf96f9b"
+    },
+    {
+      "operationId": "enableOperator",
+      "method": "POST",
+      "path": "/api/v1/operators/{id}/enable",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.disable"
+      ],
+      "wireSha256": "079829501569eea10ca2f0169e9b24f4a5abe7524b3267c96efd16f5dee006b7"
+    },
+    {
+      "operationId": "exportGeoSnapshot",
+      "method": "POST",
+      "path": "/api/v1/geo/snapshots/export",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/snapshots/export",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "POST /api/v1/geo/snapshots/export"
+      },
+      "wireSha256": "8e6a004546df6b1e70ca532c7dbaa11784c461bc194ddddbd0fd806937877f55"
+    },
+    {
+      "operationId": "findIdentityNearbyGeoZones",
+      "method": "GET",
+      "path": "/internal/v1/geodata/zones/nearby",
+      "owner": "geo-data-api",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /internal/v1/geodata/zones/nearby"
+      },
+      "wireSha256": "470a4f706b7bb7891c882172e4062b6a8e57330ff4e67776eb678f3214977a10"
+    },
+    {
+      "operationId": "findNearbyOnboardingZones",
+      "method": "POST",
+      "path": "/api/app/v1/onboarding/nearby",
+      "owner": "application-identity",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/onboarding/nearby"
+      },
+      "wireSha256": "28b6e3c9b7e80141f3803d1ee48b5434de5a732a6bdf353dc323b255b0730ffd"
+    },
+    {
+      "operationId": "getApplianceIdentity",
+      "method": "GET",
+      "path": "/api/v1/appliance/identity",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "6e16d8fdcbd30613c71e756216b5d9975f81825db513eb8a44d165f8d1a621a1"
+    },
+    {
+      "operationId": "getApplianceMetadataBundle",
+      "method": "GET",
+      "path": "/api/v1/appliance/metadata-bundle",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "metadata.read"
+      ],
+      "wireSha256": "6173db6afa7a86dc9d44bc97d0cc9f9f15048c60597785e742f9f3a414af67d6"
+    },
+    {
+      "operationId": "getApplianceProfile",
+      "method": "GET",
+      "path": "/api/v1/appliance/profiles/{profileId}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "profiles.read"
+      ],
+      "wireSha256": "554be8521b9cac3b0a1283c0e800a70338d1aa2cc7b85d03fa0e7c79c847d8d8"
+    },
+    {
+      "operationId": "getApplianceSetupState",
+      "method": "GET",
+      "path": "/api/v1/appliance/setup-state",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "52d7e84d9c445ee686c58c65ac91d21b5c376cd056ace5ebdb6d8402a3c61c94"
+    },
+    {
+      "operationId": "getAuditExport",
+      "method": "GET",
+      "path": "/api/v1/audit/exports/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "audit.export"
+      ],
+      "wireSha256": "71c023448206b7297662239fe34451dc3fc593870b70a1661d7b4a862c8ef813"
+    },
+    {
+      "operationId": "getCustomerAuthCapabilities",
+      "method": "GET",
+      "path": "/api/app/v1/auth/capabilities",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/auth/capabilities"
+      },
+      "wireSha256": "381b2a0f4999a0e4a0d8ea77703ab48e216f1304d45b17343c5a7b1946943fb6"
+    },
+    {
+      "operationId": "getCustomerOrder",
+      "method": "GET",
+      "path": "/api/offering/v1/orders/{orderID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/offering/v1/orders/"
+      },
+      "wireSha256": "ec65efca6f4951128214f18053eb382f015266f2a7de20df5c40faeb0d0a493c"
+    },
+    {
+      "operationId": "getCustomerSession",
+      "method": "GET",
+      "path": "/api/app/v1/auth/session",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/auth/session"
+      },
+      "wireSha256": "b444ddb5ee78ea98d16c14c6220859dfeccc66227686a5caa85ac743bd92dc55"
+    },
+    {
+      "operationId": "getFileOrDirectory",
+      "method": "GET",
+      "path": "/api/v1/files/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "4fb218b0fee0b9ac1ff2b29e1fdf7aeeb7bb5d413ceb9bd524ca25f63affb8f2"
+    },
+    {
+      "operationId": "getFocusContent",
+      "method": "GET",
+      "path": "/api/v1/focus-content",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "57a7a1b0ff81eabddf310c45473bbcaf3ea0dd295d51ccd697ea317b9760e655"
+    },
+    {
+      "operationId": "getHostHealth",
+      "method": "GET",
+      "path": "/api/v1/host/health",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/health",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/health"
+      },
+      "wireSha256": "6c43b3cfd7dc2434fc0008773045aa8c8d8aeae9ce9acf1560842b532965a67b"
+    },
+    {
+      "operationId": "getHostInfo",
+      "method": "GET",
+      "path": "/api/v1/host/info",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/info",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/info"
+      },
+      "wireSha256": "4f475c41fcc18e8fc01fe67e7109b27cf244f9388886404def09f2ee58c8f0e7"
+    },
+    {
+      "operationId": "getHostMDNS",
+      "method": "GET",
+      "path": "/api/v1/host/mdns",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/mdns",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/mdns"
+      },
+      "wireSha256": "9c47742949a4c92696822eb642c9ae0731f0c892410e8be5d740988c37ac6976"
+    },
+    {
+      "operationId": "getHostStats",
+      "method": "GET",
+      "path": "/api/v1/host/stats",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/stats",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/stats"
+      },
+      "wireSha256": "d097ca034834a958fbe71f5f0742c893174d60236eb9dfeaeb7fef4d73314805"
+    },
+    {
+      "operationId": "getHostSystemBackup",
+      "method": "GET",
+      "path": "/internal/v1/system-backups/{id}",
+      "owner": "host-agent",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "host",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/system-backups/{id}"
+      },
+      "wireSha256": "871dcc510f7f5cb4cea6645483cc23342325b3b7e343381d67d102e5ed6d4b86"
+    },
+    {
+      "operationId": "getHostWifi",
+      "method": "GET",
+      "path": "/api/v1/host/wifi",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/wifi"
+      },
+      "wireSha256": "8ac04e31097fbaf53582685c9cbfba52c53bd8dd44ee78cfab47346dcdb4bdc0"
+    },
+    {
+      "operationId": "getHostWifiAP",
+      "method": "GET",
+      "path": "/api/v1/host/wifi-ap",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi-ap",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/wifi-ap"
+      },
+      "wireSha256": "2e4009ab54bc5edfda2d190fb1dced76f93e6bb73d12a7b74077e8c8a52ce26d"
+    },
+    {
+      "operationId": "getIdentityGeoZone",
+      "method": "GET",
+      "path": "/internal/v1/geodata/zones/{id}",
+      "owner": "geo-data-api",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /internal/v1/geodata/zones/{id}"
+      },
+      "wireSha256": "dcbb67d00af3365e519326b20be17f8f8b145591a6b5952b10ca0a17364f75ba"
+    },
+    {
+      "operationId": "getInferenceCatalog",
+      "method": "GET",
+      "path": "/api/v1/inference/models/catalog",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "44fa24a024da73567d0eeca14a1443c404983f6350642903a9778cc115ccae1b"
+    },
+    {
+      "operationId": "getInferenceImportProgress",
+      "method": "GET",
+      "path": "/api/v1/inference/models/imports/progress",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "14e72830e6ca9c5188dd1982e13f3445f434bb2b29673b039c5ef8b26a7edc01"
+    },
+    {
+      "operationId": "getInferenceLoadProgress",
+      "method": "GET",
+      "path": "/api/v1/inference/models/load/progress",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "7268d9407e45bdde77f0f8efd772af671d839e98b62b4f9c777103b8e6233487"
+    },
+    {
+      "operationId": "getInferenceRuntimeCapabilities",
+      "method": "GET",
+      "path": "/api/v1/inference/runtime-capabilities",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "6578422fc9e30b2e7aa17a997ea2df54dd26564978b2c2cf95744419121a66ca"
+    },
+    {
+      "operationId": "getInferenceStatus",
+      "method": "GET",
+      "path": "/api/v1/inference/status",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "9f0006de4ffbfad39da4955d07f98c5415f4a3db8113c2ec9faba994daebc15f"
+    },
+    {
+      "operationId": "getLatestConfigurationRevision",
+      "method": "GET",
+      "path": "/api/v1/configuration/revisions/latest",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.read"
+      ],
+      "wireSha256": "d561df62cdd792f6ec93806315feb9857913f7dbf572280b2f20460052ba9065"
+    },
+    {
+      "operationId": "getLicensingEntitlements",
+      "method": "GET",
+      "path": "/api/v1/licensing/entitlements",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "licensing.read"
+      ],
+      "wireSha256": "8fb7e13a65ae7096df4fbd8acc3b1bed4d50bd6bc5001447ec89cee8d0d89b55"
+    },
+    {
+      "operationId": "getLicensingStatus",
+      "method": "GET",
+      "path": "/api/v1/licensing/status",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "licensing.read"
+      ],
+      "wireSha256": "9a256443cab88f14410ff94ace3c84baf7a7a7a60d8681555e79cd017dcce664"
+    },
+    {
+      "operationId": "getOfferingAPIRelease",
+      "method": "GET",
+      "path": "/api/offering/v1/release",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [
+        "orders.read"
+      ],
+      "capabilities": [
+        "commerce"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/offering/v1/release"
+      },
+      "wireSha256": "f3681d2391caec032e8ad10a608331e21615e3031bbcf2bc773bf3bef5fe1704"
+    },
+    {
+      "operationId": "getOperator",
+      "method": "GET",
+      "path": "/api/v1/operators/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.read"
+      ],
+      "wireSha256": "9ab8cb9190f73bb7b28ba5dff1b9c6b08dd93ef9ea89af3c79d60c6ec4ddb2f6"
+    },
+    {
+      "operationId": "getProviderAPIRelease",
+      "method": "GET",
+      "path": "/api/provider/v1/release",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/release"
+      },
+      "wireSha256": "554480e98cdc7c588849187d67f1e8cf284534eca0f91331f6e222b272c81f9b"
+    },
+    {
+      "operationId": "getProviderAuthCapabilities",
+      "method": "GET",
+      "path": "/api/provider/v1/auth/capabilities",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/auth/capabilities"
+      },
+      "wireSha256": "cf4f7bb8d6ba5f83984064923808d4fc30fc3a7cd7f8f596bc4fdf7785dd5c53"
+    },
+    {
+      "operationId": "getProviderConfiguration",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "097b8a7c820137112a5961609c71287f80dd3c4c6f533e46e6384ec5c2b99b37"
+    },
+    {
+      "operationId": "getProviderContext",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/me",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/me"
+      },
+      "wireSha256": "1074281753095c57d4f9fff8bd26facca433a162e9676b2e975c532e98ce90ad"
+    },
+    {
+      "operationId": "getProviderProfile",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/providers/{providerID}",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "1ff4e2303fe0473bd96b687dc3ded0844bcecdb0101a7c78a9ba427bd0208950"
+    },
+    {
+      "operationId": "getProviderSession",
+      "method": "GET",
+      "path": "/api/provider/v1/auth/session",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/auth/session"
+      },
+      "wireSha256": "0229a44fb9f17ad9aadf41aadde178f8be143c3a1b618a1c8943d8ccc4dbbce7"
+    },
+    {
+      "operationId": "getSession",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "a827f4fda9fe5acfe45996864109e098bbbba21e12cccc6c4ecbd667aac1b9f2"
+    },
+    {
+      "operationId": "getSetupStatus",
+      "method": "GET",
+      "path": "/api/v1/setup/status",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "8bb955a744525b22deb6a4545a1fd7b20b67f9f31b8600ced8e6a0a893b21aca"
+    },
+    {
+      "operationId": "getVideoLibraryPath",
+      "method": "GET",
+      "path": "/api/v1/video/library/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "af2220fa43910fb878e3c29f09306f001eaedc7b0230d9fff7d7ec1fb822241c"
+    },
+    {
+      "operationId": "handleIdentityChannelInteraction",
+      "method": "POST",
+      "path": "/internal/v1/channel/interactions",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/channel/interactions"
+      },
+      "wireSha256": "164b70e85587f18fb3f23811bacc1fa3b70d06ecae57326ccbd269a191d0caf0"
+    },
+    {
+      "operationId": "importConfigurationArchive",
+      "method": "POST",
+      "path": "/api/v1/configuration/archives/{archiveID}/import",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.operate"
+      ],
+      "wireSha256": "5c7820e116f56d70e9830c6aaae44786476838d809f55740835773b4833fe14e"
+    },
+    {
+      "operationId": "importConfigurationRevision",
+      "method": "POST",
+      "path": "/api/v1/configuration/revisions/import",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.operate"
+      ],
+      "wireSha256": "c709f08e4e5d03d3a883b3ea52b42f5edd4f0b47d9cc95e30e694fc0f13bed0b"
+    },
+    {
+      "operationId": "importInferenceModel",
+      "method": "POST",
+      "path": "/api/v1/inference/models/imports",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.admin"
+      ],
+      "wireSha256": "138edc6eb01c348ef0c39f9d3ee9b8ebd93352e3019910d29afc6a26e67bd844"
+    },
+    {
+      "operationId": "importLicense",
+      "method": "PUT",
+      "path": "/api/v1/licensing/license",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "licensing.manage"
+      ],
+      "wireSha256": "0c22526e48a94d44681a0fce13dd38d386c478f9dad118a2051bea56874598dd"
+    },
+    {
+      "operationId": "installApplianceMetadataBundle",
+      "method": "POST",
+      "path": "/api/v1/appliance/metadata-bundle/install",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "metadata.manage"
+      ],
+      "wireSha256": "c889020b1d5ab84164e034d8d1fb9965927b235be01256d2ea59dfa62941cfdb"
+    },
+    {
+      "operationId": "invokeApplianceAutomation",
+      "method": "POST",
+      "path": "/api/v1/appliance/automations/{automationId}/invoke",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "metadata.manage"
+      ],
+      "wireSha256": "b0a22ed29e75a60c041e2cc77799e85511b1182ede651c6990e4f81c33d5e1c0"
+    },
+    {
+      "operationId": "issueRegistryAccessToken",
+      "method": "GET",
+      "path": "/api/v1/registry/token",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "615c31d01faebd1af27706de7bd455e76ca7519e619d94edcd19661790951836"
+    },
+    {
+      "operationId": "launchWebUI",
+      "method": "POST",
+      "path": "/api/v1/webui/launch",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.use"
+      ],
+      "wireSha256": "8218f39c2c4634a0cbc1880e114269068d968fc27bbee08b40754d2f6cb5f153"
+    },
+    {
+      "operationId": "listApplianceCapabilities",
+      "method": "GET",
+      "path": "/api/v1/appliance/capabilities",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "profiles.read"
+      ],
+      "wireSha256": "af5066c15c762c3108510f281f409aaa2d637db3be03ca9c688b83ddb257f35c"
+    },
+    {
+      "operationId": "listApplianceProfiles",
+      "method": "GET",
+      "path": "/api/v1/appliance/profiles",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "profiles.read"
+      ],
+      "wireSha256": "92ef9078f6da11f882d448ad163051fe4cac1049cd0c06d53e0a72edf5784614"
+    },
+    {
+      "operationId": "listAuditEvents",
+      "method": "GET",
+      "path": "/api/v1/audit/events",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "audit.read"
+      ],
+      "wireSha256": "61debb7c01e7e5aab994fedcca9b75f93ae3e659a74e6249d4a6e851f390b26a"
+    },
+    {
+      "operationId": "listBusinessTools",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/tools",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/tools"
+      },
+      "wireSha256": "e3120ac8eb2baa8c7b5681e53aaf022fa1051f9ba0485f1a24e8f06b76c2e93d"
+    },
+    {
+      "operationId": "listCapabilities",
+      "method": "GET",
+      "path": "/api/v1/capabilities",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "029c6e201193484878c36d95f17f91c495c8956bf3d80e9a7c00bf5be6bbec24"
+    },
+    {
+      "operationId": "listConfigurationArchives",
+      "method": "GET",
+      "path": "/api/v1/configuration/archives",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.read"
+      ],
+      "wireSha256": "c1f5b3e5a9c14edfc7c7f235613a6031668413836ff61c4ecdaa494b84622f55"
+    },
+    {
+      "operationId": "listConfigurationCoverage",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/coverage",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "62a108589e46ddbfc3795a7ed0d259474354547560542691cf2fb2af5d32d5fa"
+    },
+    {
+      "operationId": "listCustomerMemberships",
+      "method": "GET",
+      "path": "/api/app/v1/onboarding/memberships",
+      "owner": "application-identity",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/onboarding/memberships"
+      },
+      "wireSha256": "a3544daee0e4e3b44af449995f3a8292296eab77cfd6eee7595146571bf342a5"
+    },
+    {
+      "operationId": "listDNSRecords",
+      "method": "GET",
+      "path": "/api/v1/dns/records",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "dns.records.read"
+      ],
+      "wireSha256": "ea3f9d39c8cb408c441613a3f579647e1bc78a98f45a9644ae28740fbfe7a3dd"
+    },
+    {
+      "operationId": "listGeoSnapshots",
+      "method": "GET",
+      "path": "/api/v1/geo/snapshots",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.read"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/snapshots",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /api/v1/geo/snapshots"
+      },
+      "wireSha256": "825fc2dd681b0b191ba9217e6bde9e4cb2edaaafcfa345b1caea09f45b9ff9da"
+    },
+    {
+      "operationId": "listGeoZones",
+      "method": "GET",
+      "path": "/api/v1/geo/zones",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.read"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/zones",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /api/v1/geo/zones"
+      },
+      "wireSha256": "00fd08c842a089e6173650c24745a51cddd54db6e8045241323deb7ba489cfe8"
+    },
+    {
+      "operationId": "listInferenceModels",
+      "method": "GET",
+      "path": "/api/v1/inference/models",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.models.read"
+      ],
+      "wireSha256": "d4c56d48779ae2fb449981ea2b2e1d47c0988d0fcb35897eabb229aa02e4fc8c"
+    },
+    {
+      "operationId": "listInferenceNodes",
+      "method": "GET",
+      "path": "/api/v1/inference/nodes",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.admin"
+      ],
+      "wireSha256": "994cf81f4c33f8e4543618699e2b2f74ca5b6812aaeed2da0b9bc41035e84dc8"
+    },
+    {
+      "operationId": "listNotifications",
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "notifications.read"
+      ],
+      "wireSha256": "4fdd2ba1dffe9d23d1edf6273387c4076dc27149657e6cd706dff3c1c9996564"
+    },
+    {
+      "operationId": "listOfferingCatalog",
+      "method": "GET",
+      "path": "/api/v1/operator/offerings",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offerings",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offerings"
+      },
+      "wireSha256": "cd2305c455632f075c62a8cad93b42ace446beed996c0f23527edf10d67def73"
+    },
+    {
+      "operationId": "listOperatorOfferingAccessRequests",
+      "method": "GET",
+      "path": "/api/v1/operator/offering-access-requests",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offering-access-requests",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offering-access-requests"
+      },
+      "wireSha256": "ab3031b4d0c5e4f6079e2db3a7f3179691d86494cb38d6a0309c1f9d6f3da923"
+    },
+    {
+      "operationId": "listOperatorOfferingCoverage",
+      "method": "GET",
+      "path": "/api/v1/operator/offering-coverage/{offeringID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offering-coverage/"
+      },
+      "wireSha256": "ab27217d2f9c4d99bf4d501626d85bfe5dc55afb0f008e26bf7149f17a0f21b0"
+    },
+    {
+      "operationId": "listOperatorProviders",
+      "method": "GET",
+      "path": "/api/v1/operator/providers",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/providers",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/providers"
+      },
+      "wireSha256": "4ccca89c7df1fce4b204e90c478de3e0663f01b2b434168bdaa0a1e46e732fd8"
+    },
+    {
+      "operationId": "listOperators",
+      "method": "GET",
+      "path": "/api/v1/operators",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.read"
+      ],
+      "wireSha256": "491edc21604839b082fa4a12d3bf6ef6b19df6094a03f37020aa3a785baf4477"
+    },
+    {
+      "operationId": "listPermissions",
+      "method": "GET",
+      "path": "/api/v1/permissions",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "roles.read"
+      ],
+      "wireSha256": "57ffdace002caf74eb5c0e608f9faf7e0db45fe0f7d32d4f3bfb4a626c22d274"
+    },
+    {
+      "operationId": "listProviderConfigurations",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/offerings/{providerID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "143d0e3462ead507d09ecf504b05fbc426ba40bfc99cd7bbd9a4b3eaccd9ef61"
+    },
+    {
+      "operationId": "listProviderMembers",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/providers/{providerID}/users",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "5ed77038b1724df54ed57554bdc0c319a41dfd7b1e0502579eeeb71d82e7e66d"
+    },
+    {
+      "operationId": "listProviderOfferingAccess",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/offering-access/{providerID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offering-access/"
+      },
+      "wireSha256": "c9904b954d07be14ad74850c74b1753b19c1edc1bbc70468881ce44a63ffb051"
+    },
+    {
+      "operationId": "listProviderOperatorOfferings",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/operator-offerings",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/operator-offerings"
+      },
+      "wireSha256": "744f9fecb63e73d6a9e07ef724e660ba05dc244e5c62c15ffaa606278dc5f667"
+    },
+    {
+      "operationId": "listProviderProfiles",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/providers",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers"
+      },
+      "wireSha256": "dff696e2e6afed8f5c79d3f44b47c5950bef36c04cea90dbbc6ac386465aeecb"
+    },
+    {
+      "operationId": "listProviderTools",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/providers/{providerID}/tools",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "54d5fe6dbc5e08a65e3894e05c7be10211d6aaf0d3fbe954b4efa08bf0c4dc2f"
+    },
+    {
+      "operationId": "listRegistryGrants",
+      "method": "GET",
+      "path": "/api/v1/registry/grants",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "artifacts.grants.read"
+      ],
+      "wireSha256": "e533972c44b2124ff08c041b9db67de3714f5c4e403268784695314d786a87ea"
+    },
+    {
+      "operationId": "listRegistryReferrers",
+      "method": "GET",
+      "path": "/api/v1/registry/repositories/{repositoryPath}/referrers",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "6bb6dd419571c6a00e83a4fde66f3055f0fbb00b3b652e3d44dc63e3e26e6c62"
+    },
+    {
+      "operationId": "listRegistryRepositories",
+      "method": "GET",
+      "path": "/api/v1/registry/repositories",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "c6e74a341f05c17d946263841930dc3be517326e650136adfea3c6510b594293"
+    },
+    {
+      "operationId": "listRegistryTags",
+      "method": "GET",
+      "path": "/api/v1/registry/repositories/{repositoryPath}/tags",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "4360cab3a3e04b53789111ea076b3fc8dfcb4d1224d998901d91e63532dc70cf"
+    },
+    {
+      "operationId": "listRoles",
+      "method": "GET",
+      "path": "/api/v1/roles",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "roles.read"
+      ],
+      "wireSha256": "bde9e9e48ad649044e45f9c911f7297ae8d221224ac7320041fa5cf34ba3db08"
+    },
+    {
+      "operationId": "listRootFiles",
+      "method": "GET",
+      "path": "/api/v1/files",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "files.read"
+      ],
+      "wireSha256": "70849d88605b022125b76ab3a86b11a0e38df16b38ae5d3fc29ff0e08c6264f2"
+    },
+    {
+      "operationId": "listSelfTokens",
+      "method": "GET",
+      "path": "/api/v1/tokens",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "tokens.read.self"
+      ],
+      "wireSha256": "345bc833d9f98a79d02b9e78b56c87127927b628cf61dd00d8c6181f765fe9b8"
+    },
+    {
+      "operationId": "listUsers",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.read"
+      ],
+      "wireSha256": "be96f72ea9812f340e1899441686838ac3f72e4c8cfd31ad66bbb0d20075e079"
+    },
+    {
+      "operationId": "listVideoLibraryRoot",
+      "method": "GET",
+      "path": "/api/v1/video/library",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "b3f6e7dbf2a6aa82e5c58639077c5f4dd2d4547e2fa5ea58ef019f59fdd81c88"
+    },
+    {
+      "operationId": "loadInferenceModel",
+      "method": "POST",
+      "path": "/api/v1/inference/models/load",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "inference.admin"
+      ],
+      "wireSha256": "2b4c06eed5bc9cb9e19a59fabf994ae53c98c4cb1525d7bf4a4eaaec6e4fdbfb"
+    },
+    {
+      "operationId": "login",
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "0607a59a218267d589f21c51923fc51f64f8981a417b735d4a7a3e1a42787f95"
+    },
+    {
+      "operationId": "loginAsGuest",
+      "method": "POST",
+      "path": "/api/v1/auth/guest",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "cc82c2c3f6c388b4a0c45ccee1359811e8924987faaa140964797f21d2aee686"
+    },
+    {
+      "operationId": "logout",
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "9e678c2395a6346a50f9f1a5e1afc1e3862e8ce76df9fd22ea4cedb956179c9e"
+    },
+    {
+      "operationId": "logoutCustomer",
+      "method": "POST",
+      "path": "/api/app/v1/auth/logout",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/auth/logout"
+      },
+      "wireSha256": "209a921a9c5d94b354e503bdb4dcaf75dc45c21b7f63977fea1be617e291a86c"
+    },
+    {
+      "operationId": "logoutProvider",
+      "method": "POST",
+      "path": "/api/provider/v1/auth/logout",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/auth/logout"
+      },
+      "wireSha256": "a4c1f07ede190a9ba5349b7114f8c1f5bb729d5f7fb793bdeb6b013a5e557c7b"
+    },
+    {
+      "operationId": "operatorLogin",
+      "method": "POST",
+      "path": "/api/v1/operator/auth/login",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "7a5963531211f0987d6f9f56ffd25234eb39b88e23cd1f48cd2255cfdb615798"
+    },
+    {
+      "operationId": "prepareIdentityChannelOnboarding",
+      "method": "POST",
+      "path": "/internal/v1/channel/outreach/onboarding",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/channel/outreach/onboarding"
+      },
+      "wireSha256": "7e7bf3e2a554ad33f99508d36f7bfef5bacf84b390fbb2909106812f0dbb0a6b"
+    },
+    {
+      "operationId": "prepareVideoPlayback",
+      "method": "POST",
+      "path": "/api/v1/video/playback-session",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "0d454ab3106c67f18e475116fa6a7fca2c7f22c707b968d65730c7144ded6b83"
+    },
+    {
+      "operationId": "publishDNSRecord",
+      "method": "POST",
+      "path": "/api/v1/dns/publish",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "dns.publish"
+      ],
+      "wireSha256": "8058b9deb3c4bf1a806327b42a6ef143eb4efcb1f8d96225993ef0da511e57bf"
+    },
+    {
+      "operationId": "publishProviderConfiguration",
+      "method": "POST",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "70ddb189196396a53a7cf0b89b544b2bf5f1bcfc662abc46d72724e3f63d5773"
+    },
+    {
+      "operationId": "putFocusContent",
+      "method": "PUT",
+      "path": "/api/v1/focus-content",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "focus.content.manage"
+      ],
+      "wireSha256": "526f3ac96db355ba8e82b635b6b5ed5cad9fa0e92f276c1173d78bdb6764b98c"
+    },
+    {
+      "operationId": "refreshSession",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "wireSha256": "a4d6300fcc98fc76e1089d57bd693d823558a6e1d58870e11a18455de6ec48c8"
+    },
+    {
+      "operationId": "registerIdentityChannel",
+      "method": "POST",
+      "path": "/internal/v1/channel/registrations",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/channel/registrations"
+      },
+      "wireSha256": "9598d998b68ad1c437ab758a30affc3492689159cfcccec765027c99f075ccef"
+    },
+    {
+      "operationId": "removeOperatorCoverageRestriction",
+      "method": "PUT",
+      "path": "/api/v1/operator/offering-coverage/{offeringID}/{geoZoneID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offering-coverage/"
+      },
+      "wireSha256": "167a0da9a1646a4ec1e47fc8d625e13c5188944a03a579b5011f8dff6df7a34d"
+    },
+    {
+      "operationId": "replaceRolePermissions",
+      "method": "PUT",
+      "path": "/api/v1/roles/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "roles.update"
+      ],
+      "wireSha256": "a8a4a06d04ca448d64e8d25a2465ebf3e106edd512272cfdecdd4635a2b9d3aa"
+    },
+    {
+      "operationId": "requestCustomerZoneCreation",
+      "method": "POST",
+      "path": "/api/app/v1/onboarding/zone-requests",
+      "owner": "application-identity",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/onboarding/zone-requests"
+      },
+      "wireSha256": "1605b38693e85f590495ba8af37d754e4e9ac240cdf19aa90c11f63c5b17e084"
+    },
+    {
+      "operationId": "requestCustomerZoneMembership",
+      "method": "POST",
+      "path": "/api/app/v1/onboarding/join",
+      "owner": "application-identity",
+      "visibility": "public",
+      "audiences": [
+        "customer"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/onboarding/join"
+      },
+      "wireSha256": "d5c23c0a3c61616dbd5d51c0be6c913934a1fc0d4dce65f2518f6eb8109bde29"
+    },
+    {
+      "operationId": "requestProviderOfferingAccess",
+      "method": "POST",
+      "path": "/api/provider/v1/offering/operator-offerings/{catalogSlug}/request",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/operator-offerings/"
+      },
+      "wireSha256": "fa2a054b32bf553b2cb09073219394cb9e122691d5d9964d64337df6fe9ed784"
+    },
+    {
+      "operationId": "resetOperatorPassword",
+      "method": "POST",
+      "path": "/api/v1/operators/{id}/password-reset",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.update"
+      ],
+      "wireSha256": "246485de8a5404eaead3ed0026d33538136365bb00e548b312297afb32fda9b6"
+    },
+    {
+      "operationId": "resolveAuthSessionPrincipal",
+      "method": "GET",
+      "path": "/internal/v1/auth/principal",
+      "owner": "auth-service",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/auth-service/cmd/auth-service/http.go",
+        "registration": "/internal/v1/auth/principal"
+      },
+      "wireSha256": "3ab0aa0079375ef2d2d28704c1c82a7b109e24c1833e26a618fc9719096ec1a6"
+    },
+    {
+      "operationId": "resolveChannelApplicationPrincipal",
+      "method": "POST",
+      "path": "/internal/v1/application-principal/resolve",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/application-principal/resolve"
+      },
+      "wireSha256": "cd4d872c927e1f0c1609369274be13b6abebac5472e1b1436971f203a9107eee"
+    },
+    {
+      "operationId": "resolveProviderAccess",
+      "method": "GET",
+      "path": "/internal/v1/providers/{providerID}",
+      "owner": "provider-svc",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/internal/v1/providers/"
+      },
+      "wireSha256": "45c97ebdc84e758662f3263608624f5ccaf2a12bfada2eed38fcf0324bd67786"
+    },
+    {
+      "operationId": "restoreHostSystemBackup",
+      "method": "POST",
+      "path": "/internal/v1/system-backups/{id}/restore",
+      "owner": "host-agent",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "host",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "POST /internal/v1/system-backups/{id}/restore"
+      },
+      "wireSha256": "79b6eea54ba1446d67e46ce5c3438ed1582ea6d320ca23dcc609c7f4a5ade2ba"
+    },
+    {
+      "operationId": "restrictOperatorOfferingCoverage",
+      "method": "DELETE",
+      "path": "/api/v1/operator/offering-coverage/{offeringID}/{geoZoneID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offering-coverage/"
+      },
+      "wireSha256": "d9da61bd60b741902fd0ecee3e3069257a6186140d4ef298fe156883baaaf0ae"
+    },
+    {
+      "operationId": "reviewOperatorOfferingAccessRequest",
+      "method": "POST",
+      "path": "/api/v1/operator/offering-access-requests/{id}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offering-access-requests/{id}",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offering-access-requests/"
+      },
+      "wireSha256": "1061ec43e1b6cec13c731b07098a3d2d61d461c6381e45aec9125da3fe002b7d"
+    },
+    {
+      "operationId": "revokeOperatorToken",
+      "method": "DELETE",
+      "path": "/api/v1/operators/{operatorUserId}/tokens/{tokenId}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "tokens.revoke.any"
+      ],
+      "wireSha256": "148b53d7fc5a18a8a732696e49a9a9fd252bf37a716c4fb4ffcbfdb3f7d80e19"
+    },
+    {
+      "operationId": "revokeSelfToken",
+      "method": "DELETE",
+      "path": "/api/v1/tokens/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "e4bc6d938a00fbf6eadf24afa923bcf430e2a0cb93e4473fb9c1beabcd9e1505"
+    },
+    {
+      "operationId": "rollbackApplianceMetadataBundle",
+      "method": "POST",
+      "path": "/api/v1/appliance/metadata-bundle/rollback",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "metadata.manage"
+      ],
+      "wireSha256": "2c9c1076d7b9a559d95492c8a1e7436d795dd933d40ed01c8d28b9aee7a6c8b0"
+    },
+    {
+      "operationId": "saveGeoZone",
+      "method": "POST",
+      "path": "/api/v1/geo/editor/rpc/save_zone",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/editor/rpc/save_zone",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "POST /api/v1/geo/editor/rpc/save_zone"
+      },
+      "wireSha256": "e2ed2cae0dc7299cab6d3f687c9d0bed011a0be9ad8bccf49321e4abff48e29f"
+    },
+    {
+      "operationId": "scanHostWifi",
+      "method": "GET",
+      "path": "/api/v1/host/wifi/scan",
+      "owner": "host-agent",
+      "visibility": "public",
+      "audiences": [
+        "console"
+      ],
+      "permissions": [
+        "host.read"
+      ],
+      "capability": "host",
+      "upstreamPath": "/internal/v1/host/wifi/scan",
+      "implementation": {
+        "file": "services/hostagent/internal/httpapi/handler.go",
+        "registration": "GET /internal/v1/host/wifi/scan"
+      },
+      "wireSha256": "1281c689d93f658660e742e08c2ecc76db09873bb879b2b9ee74ebf42698b159"
+    },
+    {
+      "operationId": "searchGeoZones",
+      "method": "GET",
+      "path": "/api/v1/geo/zones/search",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "geo.read"
+      ],
+      "capability": "geo-data-api",
+      "upstreamPath": "/api/v1/geo/zones/search",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /api/v1/geo/zones/search"
+      },
+      "wireSha256": "af79bca91f26f005046e0d0fe09774d6b8f8b3fd264bce758009f6ff070709e7"
+    },
+    {
+      "operationId": "sendOperatorZonityOnboarding",
+      "method": "POST",
+      "path": "/api/v1/outreach/zonity-onboarding",
+      "owner": "channel-integration",
+      "visibility": "public",
+      "audiences": [
+        "console",
+        "operator"
+      ],
+      "permissions": [
+        "outreach.send"
+      ],
+      "capability": "channel-integrations",
+      "upstreamPath": "/internal/v1/channel/outreach/operator",
+      "implementation": {
+        "file": "services/channel-integration/internal/outreach/handler.go",
+        "registration": "POST /internal/v1/channel/outreach/operator"
+      },
+      "wireSha256": "b4dded560737b1337da532b87c6477fae5263ac3639689c64c1150035db30985"
+    },
+    {
+      "operationId": "sendPrivateZonityOnboarding",
+      "method": "POST",
+      "path": "/internal/v1/channel/outreach/zonity-onboarding",
+      "owner": "channel-integration",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "channel-integrations",
+      "implementation": {
+        "file": "services/channel-integration/internal/outreach/handler.go",
+        "registration": "POST /internal/v1/channel/outreach/zonity-onboarding"
+      },
+      "wireSha256": "e0c5468a2827c242c25578e8b2bc1c9658056d05103bfe1fb3c476424456fc1a"
+    },
+    {
+      "operationId": "sendProxiedOperatorOnboarding",
+      "method": "POST",
+      "path": "/internal/v1/channel/outreach/operator",
+      "owner": "channel-integration",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "channel-integrations",
+      "implementation": {
+        "file": "services/channel-integration/internal/outreach/handler.go",
+        "registration": "POST /internal/v1/channel/outreach/operator"
+      },
+      "wireSha256": "227ac0dd67b73081d78a84305d0de7a396dd8e1c521c79c40e7721d480ce6c94"
+    },
+    {
+      "operationId": "setOperatorRoles",
+      "method": "PUT",
+      "path": "/api/v1/operators/{id}/roles",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.update"
+      ],
+      "wireSha256": "d6539850f25c2dbc8bd9cd0312aceaf1705ff5515d681e017ea571ac42e36cb5"
+    },
+    {
+      "operationId": "setProviderOfferingAccess",
+      "method": "PATCH",
+      "path": "/api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offering-access/"
+      },
+      "wireSha256": "744f3662b520fd09d3c554227c15af92d23695b61b90e9465108959a44e7b813"
+    },
+    {
+      "operationId": "setProviderTool",
+      "method": "PATCH",
+      "path": "/api/provider/v1/provider/providers/{providerID}/tools/{toolID}",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "e0f729cb574788981724436ae8ac0bf194bb7db06f436c57b5c93aa5d51ba499"
+    },
+    {
+      "operationId": "streamVideoLibraryFile",
+      "method": "GET",
+      "path": "/api/v1/video/stream/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "e12b7a006db60e061a15d230399b7d3cb12f33625560e4b8ff58409a978d87e7"
+    },
+    {
+      "operationId": "unlockOperator",
+      "method": "POST",
+      "path": "/api/v1/operators/{id}/unlock",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.disable"
+      ],
+      "wireSha256": "277910dff04adfdadcef5e5f847446fef48549e488586e6744906b182bae2639"
+    },
+    {
+      "operationId": "updateOfferingCatalog",
+      "method": "PUT",
+      "path": "/api/v1/operator/offerings",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "upstreamPath": "/api/operator/v1/offerings",
+      "capabilities": [
+        "provider-management"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/offerings"
+      },
+      "wireSha256": "a7edc50ce377ddb6e9283319eacf2520789ad54700b7afec168fab1c4705980e"
+    },
+    {
+      "operationId": "updateOperator",
+      "method": "PATCH",
+      "path": "/api/v1/operators/{id}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "operators.update"
+      ],
+      "wireSha256": "11887e72f8d34e5b26f56233db6d1de19caf620af1b97eb1df82786dc901edf7"
+    },
+    {
+      "operationId": "updateProviderConfiguration",
+      "method": "PATCH",
+      "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/offerings/"
+      },
+      "wireSha256": "9822ae8dc85e692d0302c3d8a5bad945e89410db9254479358e09fce501025d3"
+    },
+    {
+      "operationId": "updateProviderProfile",
+      "method": "PATCH",
+      "path": "/api/provider/v1/provider/providers/{providerID}",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "202f09af8be7313a7cfe656197d8b22b4e0b6622803ff600acda1c1f30abc945"
+    },
+    {
+      "operationId": "uploadFile",
+      "method": "POST",
+      "path": "/api/v1/files/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "80b1627cf054537d1c3d9d48aef99440c210b157de6a8920fc9e86100321e478"
+    },
+    {
+      "operationId": "uploadVideoLibraryFile",
+      "method": "POST",
+      "path": "/api/v1/video/library/{path}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "a87a0b920f7d4b92c53d712d2f7bfbd91c753af32cf41e1863b7a40173916ae5"
+    },
+    {
+      "operationId": "upsertDNSRecord",
+      "method": "PUT",
+      "path": "/api/v1/dns/records/{name}",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [],
+      "wireSha256": "d5fcb1728d8650535c8b080a6c33eff844697d5534d5c00bae12a7da9040566c"
+    },
+    {
+      "operationId": "validateApplianceMetadataBundle",
+      "method": "POST",
+      "path": "/api/v1/appliance/metadata-bundle/validate",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "metadata.manage"
+      ],
+      "wireSha256": "83044405485db0ed6943134fb1eff999d00b67232352f3de12063cbb0d91edda"
+    },
+    {
+      "operationId": "validateApplianceProfile",
+      "method": "POST",
+      "path": "/api/v1/appliance/profiles/{profileId}/validate",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "profiles.activate"
+      ],
+      "wireSha256": "4afe06c41031d774bcfcddd02fdc31f8dd48c8d35450ebd1b0dbe499ddebd5de"
+    },
+    {
+      "operationId": "validateWebUIBridge",
+      "method": "POST",
+      "path": "/api/v1/webui/bridge/validate",
+      "owner": "controlplane",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "wireSha256": "ef4b6b811d7e6c260465414e0582bf7194f94bd621f406e236ba4ff7e79f28a4"
+    },
+    {
+      "operationId": "verifyConfigurationArchive",
+      "method": "GET",
+      "path": "/api/v1/configuration/archives/{archiveID}/verify",
+      "owner": "controlplane",
+      "visibility": "public",
+      "audiences": [
+        "appliance"
+      ],
+      "permissions": [
+        "system.read"
+      ],
+      "wireSha256": "9c938e1925d3f4437afd6622e290482603623fd4ca889ca922219ccf5e39650f"
+    },
+    {
+      "operationId": "verifyCustomerOTP",
+      "method": "POST",
+      "path": "/api/app/v1/auth/otp/verify",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/app/v1/auth/otp/verify"
+      },
+      "wireSha256": "3e1663566e739aeb4ad93d4dba3b668aa310220e3acc8d1557361f5a60a7e2aa"
+    },
+    {
+      "operationId": "verifyProviderOTP",
+      "method": "POST",
+      "path": "/api/provider/v1/auth/otp/verify",
+      "owner": "auth-service",
+      "visibility": "public",
+      "audiences": [
+        "anonymous"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/auth/otp/verify"
+      },
+      "wireSha256": "44bae5aefef84eab39a0fa9291eb13a357977f4c3bf610f7856b305e3d29af0b"
+    }
+  ]
+}

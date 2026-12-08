@@ -1,0 +1,209 @@
+paths:
+  /api/offering/v1/offerings:
+    get:
+      operationId: discoverCustomerOfferings
+      security:
+        - customerSession: []
+      parameters:
+        - name: geo_zone_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - offerings
+                properties:
+                  offerings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfferingConfiguration'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Resource not found or unavailable to this principal.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/offering/v1/offerings
+  /api/offering/v1/orders:
+    post:
+      operationId: createCustomerOrder
+      security:
+        - customerSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - geo_zone_id
+                - lines
+              properties:
+                geo_zone_id:
+                  type: string
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required:
+                      - offering_id
+                      - quantity
+                    properties:
+                      offering_id:
+                        type: string
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 1000
+      responses:
+        '201':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferingOrder'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Resource not found or unavailable to this principal.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Content-Type must be application/json.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/offering/v1/orders
+  /api/offering/v1/orders/{orderID}:
+    get:
+      operationId: getCustomerOrder
+      security:
+        - customerSession: []
+      parameters:
+        - name: orderID
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferingOrder'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Resource not found or unavailable to this principal.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - customer
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/offering/v1/orders/

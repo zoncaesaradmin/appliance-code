@@ -29,6 +29,7 @@ func TestProviderRoutesWithPersistence(t *testing.T) {
 	const actor = "11111111111111111111111111111111"
 	request := func(method, path, body, audience string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Appliance-Operator-User-ID", actor)
 		r.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
 		r.Header.Set("X-Appliance-Auth-Audience", audience)

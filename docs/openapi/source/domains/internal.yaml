@@ -1,0 +1,428 @@
+paths:
+  /internal/v1/application-principal/resolve:
+    post:
+      operationId: resolveChannelApplicationPrincipal
+      summary: Resolve channel subject and issue discovery session
+      x-zon-owner: application-identity
+      x-zon-exposure: private
+      security:
+        - internalIdentityAuth: []
+      description: >-
+        Private identity listener; base64 target-generated key, JSON media type, strict 4096-byte body. This
+        is the channel principal API, distinct from OTP session introspection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/IdentityChannelSubject'
+              unevaluatedProperties: false
+      responses:
+        '201':
+          description: Discovery session and channel principal.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - session_token
+                  - principal
+                properties:
+                  session_token:
+                    type: string
+                  discovery_url:
+                    type: string
+                  principal:
+                    allOf:
+                      - $ref: '#/components/schemas/AuthSessionPrincipal'
+                      - type: object
+                        required:
+                          - expires_at
+                        properties:
+                          expires_at:
+                            type: string
+                            format: date-time
+                          subject_id:
+                            type: string
+                          session_id:
+                            type: string
+                          discovery_url:
+                            type: string
+        '400':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '401':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '403':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '415':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '503':
+          $ref: '#/components/responses/IdentityPrivateError'
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/application-principal/resolve
+  /internal/v1/channel/registrations:
+    post:
+      operationId: registerIdentityChannel
+      summary: Register a platform channel for an account and audience
+      x-zon-owner: application-identity
+      x-zon-exposure: private
+      security:
+        - internalIdentityAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityChannelRegistration'
+      responses:
+        '200':
+          description: Normalized registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityChannelRegistration'
+        '400':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '401':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '409':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '415':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '503':
+          $ref: '#/components/responses/IdentityPrivateError'
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/channel/registrations
+  /internal/v1/channel/outreach/onboarding:
+    post:
+      operationId: prepareIdentityChannelOnboarding
+      summary: Check outreach eligibility with explicit opt-in
+      x-zon-owner: application-identity
+      x-zon-exposure: private
+      security:
+        - internalIdentityAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - operator_account_id
+                - channel_id
+                - phone
+                - opt_in_confirmed
+              properties:
+                operator_account_id:
+                  type: string
+                channel_id:
+                  type: string
+                phone:
+                  type: string
+                opt_in_confirmed:
+                  type: boolean
+      responses:
+        '200':
+          description: Eligibility decision; this call itself does not send a message.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - eligible
+                  - user_state
+                properties:
+                  eligible:
+                    type: boolean
+                  user_state:
+                    type: string
+                  reason:
+                    type: string
+        '400':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '401':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '403':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '415':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '503':
+          $ref: '#/components/responses/IdentityPrivateError'
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/channel/outreach/onboarding
+  /internal/v1/channel/interactions:
+    post:
+      operationId: handleIdentityChannelInteraction
+      summary: Process a channel interaction and return presentation actions
+      x-zon-owner: application-identity
+      x-zon-exposure: private
+      security:
+        - internalIdentityAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/IdentityChannelSubject'
+                - type: object
+                  properties:
+                    event_id:
+                      type: string
+                    kind:
+                      type: string
+                    text:
+                      type: string
+                    action_id:
+                      type: string
+                    latitude:
+                      type:
+                        - number
+                        - 'null'
+                    longitude:
+                      type:
+                        - number
+                        - 'null'
+              unevaluatedProperties: false
+      responses:
+        '200':
+          description: Channel state and adapter-neutral actions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - user_state
+                  - context_state
+                  - actions
+                properties:
+                  user_state:
+                    type: string
+                  context_state:
+                    type: string
+                  actions:
+                    type:
+                      - array
+                      - 'null'
+                    items:
+                      type: object
+                      required:
+                        - kind
+                      properties:
+                        kind:
+                          type: string
+                        text:
+                          type: string
+                        buttons:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - id
+                              - title
+                            properties:
+                              id:
+                                type: string
+                              title:
+                                type: string
+                        rows:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - id
+                              - title
+                            properties:
+                              id:
+                                type: string
+                              title:
+                                type: string
+                              description:
+                                type: string
+        '400':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '401':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '403':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '415':
+          $ref: '#/components/responses/IdentityPrivateError'
+        '503':
+          $ref: '#/components/responses/IdentityPrivateError'
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/channel/interactions
+  /internal/v1/auth/principal:
+    get:
+      operationId: resolveAuthSessionPrincipal
+      summary: Resolve an application session for trusted services
+      x-zon-owner: auth-service
+      x-zon-exposure: private
+      security:
+        - applicationSessionBearer: []
+        - providerSession: []
+        - customerSession: []
+      description: >-
+        Private auth-service listener only. Bearer session token takes precedence, then provider cookie, then
+        customer cookie. No console bearer or internal identity key is accepted as a substitute. Network
+        isolation is required.
+      responses:
+        '200':
+          description: Resolved principal; auth-service does not populate identity expires_at, subject_id or session_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionPrincipal'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '503':
+          $ref: '#/components/responses/ApplicationAuthUnavailable'
+      x-zon:
+        owner: auth-service
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/auth-service/cmd/auth-service/http.go
+          registration: /internal/v1/auth/principal
+  /internal/v1/customer-access/check:
+    post:
+      operationId: checkCustomerZoneAccess
+      summary: Verify customer membership for a decoded operation target
+      description: >-
+        Private identity API. The offering service supplies the authenticated principal and account, and the
+        geo zone from the actual query or decoded request body. Historical reads do not require this admission
+        check.
+      security:
+        - internalIdentityAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - user_id
+                - operator_account_id
+                - geo_zone_id
+              properties:
+                user_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                operator_account_id:
+                  type: string
+                  pattern: ^[a-z][a-z0-9.-]{1,62}$
+                geo_zone_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+      responses:
+        '204':
+          description: Active customer membership and authoritative zone visibility verified.
+        '400':
+          description: Invalid customer access request.
+        '403':
+          description: Invalid private service credential or customer access denied.
+        '503':
+          description: Identity or authoritative zone verification unavailable.
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/customer-access/check
+  /internal/v1/providers/{providerID}:
+    get:
+      operationId: resolveProviderAccess
+      security:
+        - internalProviderAuth: []
+      parameters:
+        - name: providerID
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccess'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Resource not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: State or version conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: provider-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/provider-svc/internal/httpapi/handler.go
+          registration: /internal/v1/providers/

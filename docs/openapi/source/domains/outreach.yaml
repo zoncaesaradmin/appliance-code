@@ -1,0 +1,131 @@
+paths:
+  /api/v1/outreach/zonity-onboarding:
+    post:
+      operationId: sendOperatorZonityOnboarding
+      summary: Send opted-in customer zonity onboarding outreach
+      description: >-
+        Requires outreach.send through the authenticated control-plane proxy. Optional
+        channel_id must select a configured customer channel; it may be omitted only
+        when one channel is available. Strict JSON body up to 16 KiB. sent denotes
+        acceptance by the delivery adapter, not confirmed recipient delivery. Ineligible
+        recipients return skipped with HTTP 200. No provider-specific channel is created.
+      x-zon:
+        owner: channel-integration
+        visibility: public
+        audiences: [console, operator]
+        permissions: [outreach.send]
+        capability: channel-integrations
+        upstreamPath: /internal/v1/channel/outreach/operator
+        implementation: {file: services/channel-integration/internal/outreach/handler.go, registration: 'POST /internal/v1/channel/outreach/operator'}
+      requestBody: {$ref: '#/components/requestBodies/OutreachOnboardingInput'}
+      responses:
+        '200': {$ref: '#/components/responses/OutreachOnboardingResult'}
+        '400': {$ref: '#/components/responses/OutreachTextFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OutreachForbidden'}
+        '415': {$ref: '#/components/responses/OutreachTextFailure'}
+        '502': {$ref: '#/components/responses/OutreachUpstreamOrProxyFailure'}
+        '503': {$ref: '#/components/responses/OutreachTextFailure'}
+  /internal/v1/channel/outreach/operator:
+    post:
+      operationId: sendProxiedOperatorOnboarding
+      summary: Private operator outreach adapter used by the control-plane proxy
+      description: >-
+        Private network boundary; the current handler checks only that the trimmed
+        X-Appliance-Internal-Auth value has at least 32 characters. It does not compare
+        against a configured secret. Do not expose this listener publicly or infer a
+        cryptographically verified service identity from this check. Public callers use
+        the separately authenticated control-plane route.
+      security: [{outreachProxyCredential: []}]
+      x-zon:
+        owner: channel-integration
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: channel-integrations
+        implementation: {file: services/channel-integration/internal/outreach/handler.go, registration: 'POST /internal/v1/channel/outreach/operator'}
+      requestBody: {$ref: '#/components/requestBodies/OutreachOnboardingInput'}
+      responses:
+        '200': {$ref: '#/components/responses/OutreachOnboardingResult'}
+        '400': {$ref: '#/components/responses/OutreachTextFailure'}
+        '403': {$ref: '#/components/responses/OutreachTextFailure'}
+        '415': {$ref: '#/components/responses/OutreachTextFailure'}
+        '502': {$ref: '#/components/responses/OutreachTextFailure'}
+        '503': {$ref: '#/components/responses/OutreachTextFailure'}
+  /internal/v1/channel/outreach/zonity-onboarding:
+    post:
+      operationId: sendPrivateZonityOnboarding
+      summary: Send zonity onboarding using the private outreach key
+      description: Requires base64 encoding of the configured 32-byte outreach key, constant-time comparison. Uses the same opt-in, channel selection and delivery flow as operator outreach.
+      security: [{outreachKey: []}]
+      x-zon:
+        owner: channel-integration
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: channel-integrations
+        implementation: {file: services/channel-integration/internal/outreach/handler.go, registration: 'POST /internal/v1/channel/outreach/zonity-onboarding'}
+      requestBody: {$ref: '#/components/requestBodies/OutreachOnboardingInput'}
+      responses:
+        '200': {$ref: '#/components/responses/OutreachOnboardingResult'}
+        '400': {$ref: '#/components/responses/OutreachTextFailure'}
+        '403': {$ref: '#/components/responses/OutreachTextFailure'}
+        '415': {$ref: '#/components/responses/OutreachTextFailure'}
+        '502': {$ref: '#/components/responses/OutreachTextFailure'}
+        '503': {$ref: '#/components/responses/OutreachTextFailure'}
+components:
+  securitySchemes:
+    outreachKey:
+      type: apiKey
+      in: header
+      name: X-Channel-Outreach-Key
+      description: Base64 encoding of the target-configured 32-byte outreach secret.
+    outreachProxyCredential:
+      type: apiKey
+      in: header
+      name: X-Appliance-Internal-Auth
+      description: Supplied by control-plane proxy; current upstream enforces minimum trimmed length only. Private network isolation remains required.
+  requestBodies:
+    OutreachOnboardingInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [phone, opt_in_confirmed]
+            properties:
+              channel_id: {type: string, description: Required to disambiguate multiple configured channels.}
+              phone: {type: string, description: Trimmed before E.164 validation; leading plus and 8-15 digits required.}
+              opt_in_confirmed: {type: boolean, const: true}
+  responses:
+    OutreachOnboardingResult:
+      description: Delivery adapter acceptance or eligibility skip.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: {type: string, enum: [sent, skipped]}
+              user_state: {type: string}
+              reason: {type: string}
+    OutreachTextFailure:
+      description: Channel adapter failure or invalid input; current response is plain text, not Problem Details.
+      content:
+        text/plain:
+          schema: {type: string}
+    OutreachForbidden:
+      description: Control-plane permission denial or private adapter header rejection.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+        text/plain:
+          schema: {type: string}
+    OutreachUpstreamOrProxyFailure:
+      description: Identity/delivery adapter failure is plain text; control-plane proxy connectivity failure is Problem Details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+        text/plain:
+          schema: {type: string}

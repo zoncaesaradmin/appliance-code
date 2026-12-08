@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/provider-svc/internal/provider"
 	"context"
 	"net/http"
@@ -15,22 +16,25 @@ func (h Handler) members(w http.ResponseWriter, r *http.Request, actor, provider
 	switch r.Method {
 	case http.MethodGet:
 		items, err := h.Store.ListMembers(r.Context(), actor, providerID)
-		if writeProviderError(w, err) {
+		if writeProviderError(w, r, err) {
 			return
 		}
 		status(w, http.StatusOK, map[string]any{"members": items})
 	case http.MethodPost:
-		var input provider.AddMemberInput
+		var input struct {
+			UserID string `json:"user_id"`
+			Role   string `json:"role"`
+		}
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		item, err := h.Store.AddMember(r.Context(), actor, providerID, input)
-		if writeProviderError(w, err) {
+		item, err := h.Store.AddMember(r.Context(), actor, providerID, provider.AddMemberInput{UserID: input.UserID, Role: input.Role})
+		if writeProviderError(w, r, err) {
 			return
 		}
 		status(w, http.StatusCreated, item)
 	default:
 		w.Header().Set("Allow", "GET, POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }

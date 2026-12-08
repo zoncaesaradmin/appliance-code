@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/provider-svc/internal/provider"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -46,7 +48,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/release", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		if r.Method == http.MethodHead {
@@ -61,6 +63,9 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
 	mux.HandleFunc("/internal/v1/providers/", h.providerAccess)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "provider route not found")
+	})
 	return mux, nil
 }
 
@@ -84,14 +89,23 @@ func idLike(value string) bool {
 	return len(value) == 32 && strings.Trim(value, "0123456789abcdef") == ""
 }
 func decodeJSON(w http.ResponseWriter, r *http.Request, out any) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return false
+	}
+	if r.Body == nil {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "JSON body is required")
+		return false
+	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(out); err != nil {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "invalid JSON")
 		return false
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "invalid JSON")
 		return false
 	}
 	return true
@@ -103,23 +117,29 @@ func status(w http.ResponseWriter, code int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-func writeProviderError(w http.ResponseWriter, err error) bool {
+func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool {
 	if err == nil {
 		return false
 	}
 	code, message := http.StatusServiceUnavailable, "provider service unavailable"
+	problemCode := "service_unavailable"
 	switch {
 	case errors.Is(err, provider.ErrInvalid):
 		code, message = http.StatusBadRequest, "invalid provider input"
+		problemCode = "validation_error"
 	case errors.Is(err, provider.ErrForbidden):
 		code, message = http.StatusForbidden, "provider access forbidden"
+		problemCode = "forbidden"
 	case errors.Is(err, provider.ErrNotFound):
 		code, message = http.StatusNotFound, "provider not found"
+		problemCode = "not_found"
 	case errors.Is(err, provider.ErrConflict):
 		code, message = http.StatusConflict, "provider profile already exists"
+		problemCode = "provider_exists"
 	case errors.Is(err, provider.ErrLastAdministrator):
 		code, message = http.StatusConflict, "provider must retain an active administrator"
+		problemCode = "last_administrator"
 	}
-	status(w, code, map[string]string{"error": message})
+	servicehealth.WriteProblem(w, r, code, problemCode, http.StatusText(code), message)
 	return true
 }

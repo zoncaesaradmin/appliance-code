@@ -81,6 +81,7 @@ func TestCustomerAdmissionFromActualDecodedRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("X-Appliance-Operator-User-ID", "customer-1")
 			r.Header.Set("X-Appliance-Operator-Account-ID", "operator-1")
 			r.Header.Set("X-Appliance-Auth-Audience", "customer")

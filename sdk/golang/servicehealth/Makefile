@@ -3,14 +3,11 @@
 build:
 	GOWORK=off go test -run '^$$' ./...
 
-test:
-	GOWORK=off go test ./...
+COVERAGE_SCRIPT := ../../../scripts/coverage-go.sh
+include ../../../build/test.mk
 
 lint:
 	GOWORK=off go vet ./...
-
-coverage:
-	GOWORK=off go test ./...
 
 clean:
 	rm -f coverage.out

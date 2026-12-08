@@ -3,6 +3,7 @@ module appliance-code/services/controlplane
 go 1.26.0
 
 require (
+	appliance-code/sdk/golang/testdb v0.0.0
 	appliance-code/sdk/golang/geosnapshot v0.0.0-00010101000000-000000000000
 	appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000
 	github.com/google/uuid v1.6.0
@@ -15,6 +16,8 @@ require (
 )
 
 replace appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
+
+replace appliance-code/sdk/golang/testdb => ../../sdk/golang/testdb
 
 replace appliance-code/sdk/golang/geosnapshot => ../../sdk/golang/geosnapshot
 

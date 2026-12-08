@@ -162,24 +162,43 @@ func (s *authStore) verify(ctx context.Context, id string, expected [32]byte, no
 	}
 	return token, nil
 }
-func (s *authStore) validSession(ctx context.Context, token string, now time.Time) error {
+
+type sessionPrincipal struct {
+	UserID, OperatorAccountID, ChannelID, Audience, AuthMethod string
+}
+
+func (p sessionPrincipal) matches(channelID, audience string) bool {
+	return p.ChannelID == channelID && p.Audience == audience
+}
+
+// resolveSession is the authoritative token boundary for both browser status
+// and private principal resolution. All identity/scope comes from one persisted
+// record and its active channel/account registration, never from cookie names.
+func (s *authStore) resolveSession(ctx context.Context, token string, now time.Time) (sessionPrincipal, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil || len(raw) != 32 {
-		return errInvalidChallenge
+		return sessionPrincipal{}, errInvalidChallenge
 	}
-	var id string
-	err = s.db.QueryRowContext(ctx, `SELECT user_id FROM identity_sessions WHERE token_hash=$1 AND expires_at>$2 AND revoked_at IS NULL`, sessionTokenHash(token), now).Scan(&id)
+	var principal sessionPrincipal
+	err = s.db.QueryRowContext(ctx, `SELECT s.user_id,s.operator_account_id,s.channel_id,s.audience,s.auth_method
+		FROM identity_sessions s
+		JOIN identity_channels c ON c.id=s.channel_id AND c.audience=s.audience AND c.operator_account_id=s.operator_account_id AND c.enabled
+		JOIN identity_operator_accounts a ON a.id=s.operator_account_id AND a.status='active'
+		WHERE s.token_hash=$1 AND s.expires_at>$2 AND s.revoked_at IS NULL`, sessionTokenHash(token), now).
+		Scan(&principal.UserID, &principal.OperatorAccountID, &principal.ChannelID, &principal.Audience, &principal.AuthMethod)
 	if errors.Is(err, sql.ErrNoRows) {
-		return errInvalidChallenge
+		return sessionPrincipal{}, errInvalidChallenge
 	}
-	return err
+	return principal, err
 }
-func (s *authStore) revokeSession(ctx context.Context, token string, now time.Time) error {
+func (s *authStore) revokeSession(ctx context.Context, token, channelID, audience string, now time.Time) error {
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil || len(raw) != 32 {
 		return nil
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE identity_sessions SET revoked_at=$2 WHERE token_hash=$1 AND revoked_at IS NULL`, sessionTokenHash(token), now)
+	// Logout remains idempotent, but a token relabeled into another browser flow
+	// must not revoke that other flow's valid session.
+	_, err = s.db.ExecContext(ctx, `UPDATE identity_sessions SET revoked_at=$2 WHERE token_hash=$1 AND revoked_at IS NULL AND channel_id=$3 AND audience=$4`, sessionTokenHash(token), now, channelID, audience)
 	return err
 }
 

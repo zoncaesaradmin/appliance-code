@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/provider-svc/internal/provider"
 	"context"
 	"crypto/subtle"
@@ -15,23 +16,23 @@ type directoryStore interface {
 
 func (h Handler) providerAccess(w http.ResponseWriter, r *http.Request) {
 	if len(h.InternalAuth) < 32 || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Appliance-Internal-Auth")), []byte(h.InternalAuth)) != 1 {
-		status(w, 403, map[string]string{"error": "forbidden"})
+		servicehealth.WriteHTTPProblem(w, r, 403, "forbidden")
 		return
 	}
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		status(w, 405, map[string]string{"error": "method not allowed"})
+		servicehealth.WriteHTTPProblem(w, r, 405, "method not allowed")
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/internal/v1/providers/")
 	item, err := h.Store.ResolveAccess(r.Context(), id, r.URL.Query().Get("actor_id"))
 	switch {
 	case errors.Is(err, provider.ErrForbidden):
-		status(w, 403, map[string]string{"error": "provider access forbidden"})
+		servicehealth.WriteHTTPProblem(w, r, 403, "provider access forbidden")
 	case errors.Is(err, provider.ErrNotFound):
-		status(w, 404, map[string]string{"error": "provider not found"})
+		servicehealth.WriteHTTPProblem(w, r, 404, "provider not found")
 	case err != nil:
-		status(w, 503, map[string]string{"error": "provider unavailable"})
+		servicehealth.WriteHTTPProblem(w, r, 503, "provider unavailable")
 	default:
 		status(w, 200, item)
 	}

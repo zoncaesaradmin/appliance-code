@@ -1,3 +1,5 @@
+import { ApiError } from "../platform/api/transport";
+
 export interface ApplicationSessionStatus {
   authenticated: boolean;
 }
@@ -81,7 +83,7 @@ const memberMessages = new Set([
 export class ApplicationAuthError extends Error {
   readonly status: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, public readonly code?: string, public readonly requestId?: string) {
     super(message);
     this.name = "ApplicationAuthError";
     this.status = status;
@@ -112,16 +114,14 @@ async function request<T>(path: string, fallback: string, init: RequestInit = {}
     throw new ApplicationAuthError(0, fallback);
   }
   if (!response.ok) {
-    let candidate = "";
+    let error: ApiError | undefined;
     try {
-      const body = (await response.json()) as { message?: unknown };
-      if (typeof body.message === "string") {
-        candidate = body.message;
-      }
+      error = await ApiError.fromResponse(response);
     } catch {
-      candidate = "";
+      // An unreadable response still uses the member-safe fallback below.
     }
-    throw new ApplicationAuthError(response.status, memberMessage(candidate, fallback));
+    throw new ApplicationAuthError(response.status, memberMessage(error?.detail || "", fallback), error?.code,
+      error?.requestId || response.headers.get("X-Request-ID") || undefined);
   }
   try {
     return (await response.json()) as T;

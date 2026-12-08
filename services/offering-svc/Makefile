@@ -21,14 +21,8 @@ endif
 build:
 	@mkdir -p bin
 	GOWORK=off GOTOOLCHAIN=$${GOTOOLCHAIN:-auto} CGO_ENABLED=0 GOOS=linux GOARCH=$(if $(GOARCH),$(GOARCH),$(shell go env GOARCH)) go build -mod=vendor -trimpath -ldflags="-s -w -X main.buildVersion=$${IMAGE_TAG:-development}" -o bin/offering-svc ./cmd/offering-svc
-test:
-	GOWORK=off go test ./...
+include ../../build/test.mk
 lint:
 	GOWORK=off go vet ./...
-coverage:
-	# Go 1.26's downloaded macOS toolchain in the appliance build image does
-	# not ship cmd/covdata; keep the verifier's coverage stage meaningful by
-	# running the complete offering-svc test suite without a profile here.
-	GOWORK=off go test ./...
 clean:
 	rm -rf bin coverage.out

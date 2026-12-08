@@ -1,13 +1,9 @@
 .PHONY: build test lint coverage clean
 build:
 	GOWORK=off go build ./...
-test:
-	GOWORK=off go test ./...
+COVERAGE_SCRIPT := ../../../scripts/coverage-go.sh
+include ../../../build/test.mk
 lint:
 	GOWORK=off go vet ./...
-coverage:
-	# The harness is exercised by the service integration suites. This module
-	# has no standalone tests; downloaded toolchains may omit covdata.
-	GOWORK=off go test ./...
 clean:
 	rm -f coverage.out

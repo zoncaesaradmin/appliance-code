@@ -3,6 +3,7 @@ module appliance-code/services/auth-service
 go 1.26.0
 
 require (
+	appliance-code/sdk/golang/testdb v0.0.0
 	appliance-code/sdk/golang/gen/messaging v0.0.0-00010101000000-000000000000
 	appliance-code/sdk/golang/messaging v0.0.0-00010101000000-000000000000
 	appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000
@@ -29,3 +30,5 @@ replace appliance-code/sdk/golang/gen/messaging => ../../sdk/golang/gen/messagin
 replace appliance-code/sdk/golang/messaging => ../../sdk/golang/messaging
 
 replace appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
+
+replace appliance-code/sdk/golang/testdb => ../../sdk/golang/testdb

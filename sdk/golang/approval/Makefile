@@ -1,11 +1,9 @@
 .PHONY: build test lint coverage clean
 build:
 	GOWORK=off go build ./...
-test:
-	GOWORK=off go test ./...
+COVERAGE_SCRIPT := ../../../scripts/coverage-go.sh
+include ../../../build/test.mk
 lint:
 	GOWORK=off go vet ./...
-coverage:
-	GOWORK=off go test -cover ./...
 clean:
 	rm -f coverage.out

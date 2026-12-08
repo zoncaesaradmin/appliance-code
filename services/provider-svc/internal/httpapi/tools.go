@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/provider-svc/internal/provider"
 	"context"
 	"net/http"
@@ -14,20 +15,20 @@ type toolStore interface {
 
 func (h Handler) toolCatalog(w http.ResponseWriter, r *http.Request) {
 	if !providerAudience(r) {
-		status(w, http.StatusForbidden, map[string]string{"error": "provider audience required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "provider audience required")
 		return
 	}
 	if _, ok := actorID(r); !ok {
-		status(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
 		return
 	}
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	items, err := h.Store.ListToolCatalog(r.Context())
-	if writeProviderError(w, err) {
+	if writeProviderError(w, r, err) {
 		return
 	}
 	status(w, http.StatusOK, map[string]any{"tools": items})
@@ -36,7 +37,7 @@ func (h Handler) toolCatalog(w http.ResponseWriter, r *http.Request) {
 func (h Handler) tools(w http.ResponseWriter, r *http.Request, actor, providerID string, parts []string) {
 	if len(parts) == 0 && r.Method == http.MethodGet {
 		items, err := h.Store.ListTools(r.Context(), actor, providerID)
-		if writeProviderError(w, err) {
+		if writeProviderError(w, r, err) {
 			return
 		}
 		status(w, http.StatusOK, map[string]any{"tools": items})
@@ -44,7 +45,7 @@ func (h Handler) tools(w http.ResponseWriter, r *http.Request, actor, providerID
 	}
 	if len(parts) != 1 || r.Method != http.MethodPatch {
 		w.Header().Set("Allow", "GET, PATCH")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var input struct {
@@ -55,11 +56,11 @@ func (h Handler) tools(w http.ResponseWriter, r *http.Request, actor, providerID
 		return
 	}
 	if input.Enabled == nil {
-		status(w, 400, map[string]string{"error": "enabled is required"})
+		servicehealth.WriteHTTPProblem(w, r, 400, "enabled is required")
 		return
 	}
 	item, err := h.Store.SetTool(r.Context(), actor, providerID, parts[0], provider.ToolInput{Enabled: *input.Enabled, Configuration: input.Configuration})
-	if writeProviderError(w, err) {
+	if writeProviderError(w, r, err) {
 		return
 	}
 	status(w, http.StatusOK, item)

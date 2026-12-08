@@ -1,3 +1,5 @@
+import { ApiError } from "../platform/api/transport";
+
 export interface ProviderSessionStatus {
   authenticated: boolean;
 }
@@ -15,7 +17,7 @@ const providerMessages = new Set([
 export class ProviderAuthError extends Error {
   readonly status: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, public readonly code?: string, public readonly requestId?: string) {
     super(message);
     this.name = "ProviderAuthError";
     this.status = status;
@@ -37,14 +39,15 @@ async function request<T>(path: string, fallback: string, init: RequestInit = {}
     throw new ProviderAuthError(0, fallback);
   }
   if (!response.ok) {
-    let message = "";
+    let error: ApiError | undefined;
     try {
-      const body = (await response.json()) as { message?: unknown };
-      if (typeof body.message === "string") message = body.message.trim();
+      error = await ApiError.fromResponse(response);
     } catch {
-      message = "";
+      // An unreadable response still uses the member-safe fallback below.
     }
-    throw new ProviderAuthError(response.status, providerMessages.has(message) ? message : fallback);
+    const message = error?.detail.trim() || "";
+    throw new ProviderAuthError(response.status, providerMessages.has(message) ? message : fallback, error?.code,
+      error?.requestId || response.headers.get("X-Request-ID") || undefined);
   }
   try {
     return (await response.json()) as T;

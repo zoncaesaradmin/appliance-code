@@ -1,0 +1,349 @@
+paths:
+  /api/v1/host/info:
+    get:
+      operationId: getHostInfo
+      summary: Inspect host identity and network links
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/info, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/info'}}
+      responses:
+        '200': {description: Host facts collected through the host execution bridge., content: {application/json: {schema: {$ref: '#/components/schemas/HostInfo'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/stats:
+    get:
+      operationId: getHostStats
+      summary: Inspect host resource usage
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/stats, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/stats'}}
+      responses:
+        '200': {description: Host resource counters., content: {application/json: {schema: {$ref: '#/components/schemas/HostStats'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/health:
+    get:
+      operationId: getHostHealth
+      summary: Inspect host access health
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/health, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/health'}}
+      responses:
+        '200': {description: Healthy host access., content: {application/json: {schema: {$ref: '#/components/schemas/HostHealth'}}}}
+        '503': {description: Non-ok health retains the health DTO., content: {application/json: {schema: {$ref: '#/components/schemas/HostHealth'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/wifi:
+    get:
+      operationId: getHostWifi
+      summary: Inspect client Wi-Fi state
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi'}}
+      responses:
+        '200': {$ref: '#/components/responses/HostWifiState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+    put:
+      operationId: applyHostWifi
+      summary: Apply client Wi-Fi desired state
+      description: Radio conflicts and connection/configuration failures can return 200 with reason/message and actual state; inspect the DTO. Unknown JSON fields are not rejected by this handler. No PSK is returned.
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.write], capability: host, upstreamPath: /internal/v1/host/wifi, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'PUT /internal/v1/host/wifi'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                desired: {type: boolean, default: false}
+                ssid: {type: string}
+                psk: {type: string, writeOnly: true}
+                security: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/HostWifiState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/wifi/enable:
+    put:
+      operationId: enableHostWifi
+      summary: Enable the client Wi-Fi radio
+      description: No request body required. AP conflict returns current Wi-Fi state with radio_in_use_by_ap reason and HTTP 200.
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.write], capability: host, upstreamPath: /internal/v1/host/wifi/enable, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'PUT /internal/v1/host/wifi/enable'}}
+      responses:
+        '200': {$ref: '#/components/responses/HostWifiState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/wifi/scan:
+    get:
+      operationId: scanHostWifi
+      summary: Scan client Wi-Fi networks
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi/scan, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi/scan'}}
+      responses:
+        '200': {description: Capability assessment and visible networks., content: {application/json: {schema: {$ref: '#/components/schemas/HostWifiScan'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/wifi-ap:
+    get:
+      operationId: getHostWifiAP
+      summary: Inspect management Wi-Fi access point
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi-ap, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi-ap'}}
+      responses:
+        '200': {$ref: '#/components/responses/HostWifiAPState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+    put:
+      operationId: applyHostWifiAP
+      summary: Apply management Wi-Fi AP desired state
+      description: Client-radio conflict returns 200 and radio_in_use in state. No PSK is returned.
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.write], capability: host, upstreamPath: /internal/v1/host/wifi-ap, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'PUT /internal/v1/host/wifi-ap'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {desired: {type: boolean, default: false}, psk: {type: string, writeOnly: true}, ssidBase: {type: string}}}
+      responses:
+        '200': {$ref: '#/components/responses/HostWifiAPState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /api/v1/host/mdns:
+    get:
+      operationId: getHostMDNS
+      summary: Inspect mDNS advertisement state
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/mdns, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/mdns'}}
+      responses:
+        '200': {$ref: '#/components/responses/HostMDNSState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+    put:
+      operationId: applyHostMDNS
+      summary: Apply mDNS desired state
+      description: Public calls must omit applianceName or send empty; nonempty name is installer-only and rejected with 400.
+      x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.write], capability: host, upstreamPath: /internal/v1/host/mdns, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'PUT /internal/v1/host/mdns'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {desired: {type: boolean, default: false}, applianceName: {type: string, description: Nonempty value rejected on HTTP transport.}}}
+      responses:
+        '200': {$ref: '#/components/responses/HostMDNSState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '500': {$ref: '#/components/responses/HostAgentFailure'}
+        '502': {$ref: '#/components/responses/HostProxyFailure'}
+  /internal/v1/system-backups:
+    post:
+      operationId: createHostSystemBackup
+      summary: Create host system backup from a supplied archive
+      security: [{hostAgentInternalAuth: []}]
+      x-zon: {owner: host-agent, visibility: private, audiences: [service], permissions: [], capability: host, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'POST /internal/v1/system-backups'}}
+      description: Private host transport; control-plane internal credential or trusted Unix socket. Request archive is base64 encoded bytes, not a filesystem path. JSON body is limited to 64 MiB; invalid or oversized body returns 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {archive: {type: string, contentEncoding: base64, writeOnly: true}}}
+      responses:
+        '202': {$ref: '#/components/responses/HostSystemBackupState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
+        '401': {$ref: '#/components/responses/HostAgentFailure'}
+  /internal/v1/system-backups/{id}:
+    get:
+      operationId: getHostSystemBackup
+      summary: Inspect host backup operation
+      security: [{hostAgentInternalAuth: []}]
+      x-zon: {owner: host-agent, visibility: private, audiences: [service], permissions: [], capability: host, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/system-backups/{id}'}}
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {$ref: '#/components/responses/HostSystemBackupState'}
+        '401': {$ref: '#/components/responses/HostAgentFailure'}
+        '404': {$ref: '#/components/responses/HostAgentFailure'}
+  /internal/v1/system-backups/{id}/restore:
+    post:
+      operationId: restoreHostSystemBackup
+      summary: Start host backup restoration
+      security: [{hostAgentInternalAuth: []}]
+      x-zon: {owner: host-agent, visibility: private, audiences: [service], permissions: [], capability: host, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'POST /internal/v1/system-backups/{id}/restore'}}
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '202': {$ref: '#/components/responses/HostSystemBackupState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
+        '401': {$ref: '#/components/responses/HostAgentFailure'}
+components:
+  securitySchemes:
+    hostAgentInternalAuth: {type: apiKey, in: header, name: X-Appliance-Internal-Auth, description: Control-plane-only host backup credential; trusted Unix socket callers instead rely on socket access permissions.}
+  responses:
+    HostAgentFailure:
+      description: Host-agent error envelope; these upstream errors currently are not Problem Details.
+      content:
+        application/json:
+          schema: {type: object, required: [error], properties: {error: {type: string}}}
+    HostProxyFailure:
+      description: Control-plane proxy could not reach host agent.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    HostWifiState: {description: Client Wi-Fi desired/actual state and capability assessment., content: {application/json: {schema: {$ref: '#/components/schemas/HostWifiStatus'}}}}
+    HostWifiAPState: {description: AP desired/actual state and capability assessment., content: {application/json: {schema: {$ref: '#/components/schemas/HostWifiAPStatus'}}}}
+    HostMDNSState: {description: mDNS desired/actual state., content: {application/json: {schema: {$ref: '#/components/schemas/HostMDNSStatus'}}}}
+    HostSystemBackupState:
+      description: Host backup operation state.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, status, createdAt, updatedAt]
+            properties:
+              id: {type: string}
+              status: {type: string}
+              message: {type: string}
+              recoverySetPath: {type: string}
+              createdAt: {type: string, format: date-time}
+              updatedAt: {type: string, format: date-time}
+  schemas:
+    HostInfo:
+      type: object
+      required: [hostname, operatingSystem, architecture, network]
+      properties:
+        hostname: {type: string}
+        operatingSystem: {type: string}
+        kernelVersion: {type: string}
+        architecture: {type: string}
+        containerHostname: {type: string}
+        network:
+          type: object
+          required: [ethernet, wifi, wifiAP]
+          properties:
+            primaryLANIPv4: {type: string}
+            primaryLANSource: {type: string}
+            ethernet: {$ref: '#/components/schemas/HostNetworkMedia'}
+            wifi: {$ref: '#/components/schemas/HostNetworkMedia'}
+            wifiAP: {$ref: '#/components/schemas/HostNetworkMedia'}
+            links:
+              type: array
+              items:
+                type: object
+                required: [name, kind, state, role]
+                properties:
+                  name: {type: string}
+                  kind: {type: string}
+                  state: {type: string}
+                  role: {type: string}
+                  ipv4Addresses: {type: array, items: {type: string}}
+    HostNetworkMedia:
+      type: object
+      required: [present, enabled]
+      properties:
+        present: {type: boolean}
+        enabled: {type: boolean}
+        interfaces: {type: array, items: {type: string}}
+        ipv4Addresses: {type: array, items: {type: string}}
+    HostStats:
+      type: object
+      required: [uptimeSeconds, load1, load5, load15, memoryTotalBytes, memoryAvailableBytes, filesystemTotalBytes, filesystemFreeBytes, filesystemAvailableBytes, logicalCpuCount]
+      properties:
+        uptimeSeconds: {type: number}
+        load1: {type: number}
+        load5: {type: number}
+        load15: {type: number}
+        memoryTotalBytes: {type: integer, minimum: 0}
+        memoryAvailableBytes: {type: integer, minimum: 0}
+        filesystemTotalBytes: {type: integer, minimum: 0}
+        filesystemFreeBytes: {type: integer, minimum: 0}
+        filesystemAvailableBytes: {type: integer, minimum: 0}
+        logicalCpuCount: {type: integer}
+    HostHealth:
+      type: object
+      required: [status, hostRootAccessible, procMounted, hostnameReadable, osReleaseReadable]
+      properties:
+        status: {type: string}
+        hostRootAccessible: {type: boolean}
+        procMounted: {type: boolean}
+        hostnameReadable: {type: boolean}
+        osReleaseReadable: {type: boolean}
+    HostWifiCapabilities:
+      type: object
+      required: [supportedCapable, capabilityState, supportsConcurrentAP, concurrentAPState]
+      properties:
+        supportedCapable: {type: boolean}
+        capabilityState: {type: string}
+        capabilityDetail: {type: string}
+        supportsConcurrentAP: {type: boolean}
+        concurrentAPState: {type: string}
+        concurrentAPDetail: {type: string}
+        reason: {type: string}
+        message: {type: string}
+        iface: {type: string}
+    HostWifiStatus:
+      allOf:
+        - {$ref: '#/components/schemas/HostWifiCapabilities'}
+        - type: object
+          required: [desired, actual, radioEnabled, security]
+          properties:
+            desired: {type: boolean}
+            actual: {type: string}
+            radioEnabled: {type: boolean}
+            ssid: {type: string}
+            security: {type: string}
+            ipv4Addresses: {type: array, items: {type: string}}
+    HostWifiScan:
+      allOf:
+        - {$ref: '#/components/schemas/HostWifiCapabilities'}
+        - type: object
+          properties:
+            networks:
+              type: array
+              items:
+                type: object
+                required: [ssid, security, requiresPassword, connectable, signalDBM]
+                properties:
+                  ssid: {type: string}
+                  security: {type: string}
+                  requiresPassword: {type: boolean}
+                  connectable: {type: boolean}
+                  unsupportedDetail: {type: string}
+                  signalDBM: {type: integer}
+    HostWifiAPStatus:
+      type: object
+      required: [desired, actual, managementAddress, managementHostname, managementURL, security, supportedCapable, capabilityState]
+      properties:
+        desired: {type: boolean}
+        actual: {type: string}
+        reason: {type: string}
+        ssid: {type: string}
+        iface: {type: string}
+        managementAddress: {type: string}
+        managementHostname: {type: string}
+        managementURL: {type: string}
+        localDNSServing: {type: boolean}
+        security: {type: string}
+        supportedCapable: {type: boolean}
+        capabilityState: {type: string}
+        capabilityDetail: {type: string}
+        message: {type: string}
+    HostMDNSStatus:
+      type: object
+      required: [desired, actual, service, supportedCapable]
+      properties:
+        desired: {type: boolean}
+        actual: {type: string}
+        reason: {type: string}
+        service: {type: string}
+        supportedCapable: {type: boolean}
+        advertisedName: {type: string}
+        message: {type: string}

@@ -66,6 +66,7 @@ func TestCustomerAudienceAndTypedOrderErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := httptest.NewRequest("POST", "/api/offering/v1/orders", strings.NewReader(`{"geo_zone_id":"zone","lines":[]}`))
+			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("X-Appliance-Auth-Audience", "customer")
 			r.Header.Set("X-Appliance-Operator-User-ID", "actor")
 			r.Header.Set("Idempotency-Key", "test-order-key")
@@ -137,6 +138,7 @@ func TestEnabledStateIsRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := httptest.NewRequest(http.MethodPatch, "/api/provider/v1/offering/offering-access/11111111111111111111111111111111/test", strings.NewReader(`{}`))
+	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Appliance-Auth-Audience", "provider")
 	r.Header.Set("X-Appliance-Operator-User-ID", "actor")
 	w := httptest.NewRecorder()
@@ -166,6 +168,7 @@ func TestCatalogVersionPresenceAndConflict(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := httptest.NewRequest(http.MethodPut, "/api/operator/v1/offerings", strings.NewReader(tc.body))
+			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("X-Appliance-Auth-Audience", "operator")
 			r.Header.Set("X-Appliance-Operator-User-ID", "actor")
 			r.Header.Set("X-Appliance-Scopes", "providers.manage")

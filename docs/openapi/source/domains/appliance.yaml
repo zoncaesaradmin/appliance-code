@@ -1,0 +1,3183 @@
+paths:
+  /api/v1/registry/token:
+    get:
+      operationId: issueRegistryAccessToken
+      summary: Exchange an appliance API token for a registry access token
+      x-zon-owner: controlplane
+      security:
+        - registryBasic: []
+      description: >-
+        OCI Distribution token-service exchange. Basic password is an appliance API token, never an
+        interactive password. Requested repository scopes are intersected with RBAC and prefix grants; empty
+        granted actions may still return 200. JWT lifetime is five minutes and audience artifact-server.
+      parameters:
+        - name: scope
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: service
+          in: query
+          schema:
+            type: string
+          description: Accepted by the HTTP boundary; signed audience remains artifact-server.
+      responses:
+        '200':
+          description: Registry bearer credential.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - expires_in
+                  - issued_at
+                properties:
+                  token:
+                    type: string
+                  expires_in:
+                    type: integer
+                  issued_at:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          description: Missing or invalid API token; Basic challenge supplied when credentials absent.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/configuration/revisions:
+    post:
+      operationId: captureConfigurationRevision
+      summary: Capture current portable desired configuration
+      x-zon-owner: controlplane
+      responses:
+        '201':
+          $ref: '#/components/responses/InventoryConfigurationRevision'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.operate
+  /api/v1/configuration/revisions/latest:
+    get:
+      operationId: getLatestConfigurationRevision
+      summary: Get latest desired configuration revision
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryConfigurationRevision'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.read
+  /api/v1/configuration/revisions/import:
+    post:
+      operationId: importConfigurationRevision
+      summary: Validate and replace desired state from a decrypted snapshot
+      x-zon-owner: controlplane
+      description: >-
+        Requires replace=true and a clean compatible destination. Does not restore a PostgreSQL recovery set.
+        No merge behavior.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - payload
+              properties:
+                payload:
+                  $ref: '#/components/schemas/InventoryConfigurationSnapshot'
+                replace:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          $ref: '#/components/responses/InventoryConfigurationRevision'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.operate
+  /api/v1/configuration/archives:
+    get:
+      operationId: listConfigurationArchives
+      summary: List cryptographically verified archive manifests
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          description: Verified archives only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - archives
+                properties:
+                  archives:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryArchiveManifest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.read
+    post:
+      operationId: createConfigurationArchive
+      summary: Seal a desired-state revision into the configured archive target
+      x-zon-owner: controlplane
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revisionId:
+                  type: string
+                  description: Omitted captures current desired state.
+      responses:
+        '201':
+          $ref: '#/components/responses/InventoryArchiveManifest'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.operate
+  /api/v1/configuration/archives/{archiveID}/verify:
+    get:
+      operationId: verifyConfigurationArchive
+      summary: Authenticate and decrypt an archive without applying it
+      x-zon-owner: controlplane
+      parameters:
+        - name: archiveID
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryArchiveManifest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.read
+  /api/v1/configuration/archives/{archiveID}/download:
+    get:
+      operationId: downloadConfigurationArchive
+      summary: Download a verified encrypted configuration archive
+      x-zon-owner: controlplane
+      parameters:
+        - name: archiveID
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sealed archive attachment; no plaintext configuration secrets.
+          content:
+            application/vnd.zon.configuration-archive+json:
+              schema:
+                type: object
+                required:
+                  - manifest
+                  - nonce
+                  - ciphertext
+                properties:
+                  manifest:
+                    $ref: '#/components/schemas/InventoryArchiveManifest'
+                  nonce:
+                    type: string
+                    contentEncoding: base64
+                  ciphertext:
+                    type: string
+                    contentEncoding: base64
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.read
+  /api/v1/configuration/archives/{archiveID}/import:
+    post:
+      operationId: importConfigurationArchive
+      summary: Restore an archive from this appliance's configured target
+      x-zon-owner: controlplane
+      parameters:
+        - name: archiveID
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replace:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          $ref: '#/components/responses/InventoryConfigurationRevision'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - system.operate
+  /api/v1/webui/launch:
+    post:
+      operationId: launchWebUI
+      summary: Issue a single-use workspace launch grant
+      x-zon-owner: controlplane
+      description: >-
+        Interactive session and inference.use required, with open-webui capability, healthy workspace and
+        ready loaded model. API tokens cannot launch.
+      responses:
+        '201':
+          description: Opaque launch capability; do not log or persist in URLs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - grant
+                properties:
+                  grant:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+        '503':
+          description: Workspace unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.use
+  /api/v1/webui/bridge/consume:
+    post:
+      operationId: consumeWebUIGrant
+      summary: Exchange single-use grant through the private workspace bridge
+      x-zon-owner: controlplane
+      x-zon-exposure: private
+      security: []
+      description: >-
+        Gateway-only network policy; possession of the grant in JSON authorizes this call. Not an
+        unauthenticated general login API. Body limit 4096 bytes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - grant
+              properties:
+                grant:
+                  type: string
+                  writeOnly: true
+      responses:
+        '200':
+          description: Private workspace bridge credential and identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bridge
+                  - operatorUserId
+                  - displayName
+                properties:
+                  bridge:
+                    type: string
+                  operatorUserId:
+                    type: string
+                  displayName:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+  /api/v1/webui/bridge/validate:
+    post:
+      operationId: validateWebUIBridge
+      summary: Validate a private workspace bridge credential
+      x-zon-owner: controlplane
+      x-zon-exposure: private
+      security: []
+      description: Gateway-only network policy; credential is carried in body, not bearer header. Body limit 4096 bytes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - bridge
+              properties:
+                bridge:
+                  type: string
+                  writeOnly: true
+      responses:
+        '200':
+          description: Workspace identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - operatorUserId
+                  - displayName
+                properties:
+                  operatorUserId:
+                    type: string
+                  displayName:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+  /api/v1/roles:
+    get:
+      operationId: listRoles
+      summary: List appliance roles
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          description: Built-in and custom roles; permission assignments are not included.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryRole'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - roles.read
+    post:
+      operationId: createRole
+      summary: Create a custom appliance role
+      x-zon-owner: controlplane
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                permissions:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Created role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryRole'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - roles.create
+  /api/v1/roles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: replaceRolePermissions
+      summary: Replace a custom role's permissions
+      x-zon-owner: controlplane
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permissions:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '204':
+          description: Permissions replaced.
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - roles.update
+    delete:
+      operationId: deleteRole
+      summary: Delete a custom role
+      x-zon-owner: controlplane
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - roles.delete
+  /api/v1/permissions:
+    get:
+      operationId: listPermissions
+      summary: List known appliance permission names
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          description: Permission registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - description
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - roles.read
+  /api/v1/appliance/automations/{automationId}/invoke:
+    post:
+      operationId: invokeApplianceAutomation
+      summary: Invoke an automation from the signed metadata bundle
+      x-zon-owner: controlplane
+      description: >-
+        Input/output objects are validated against the selected automation's signed metadata schemas. Their
+        properties depend on automationId, not on a universal request model.
+      parameters:
+        - name: automationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                input:
+                  type: object
+                  additionalProperties: true
+                  description: Automation-specific signed input schema applies.
+      responses:
+        '200':
+          description: Validated automation output envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - automationId
+                  - documentVersion
+                  - metadataVersion
+                  - output
+                properties:
+                  automationId:
+                    type: string
+                  documentVersion:
+                    type: string
+                  metadataVersion:
+                    type: string
+                  output:
+                    type: object
+                    additionalProperties: true
+                    description: Automation-specific signed output schema applies.
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - metadata.manage
+  /api/v1/audit/events:
+    get:
+      operationId: listAuditEvents
+      summary: List audit events with a signed scope-bound cursor
+      x-zon-owner: controlplane
+      parameters:
+        - name: actorOperatorUserId
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 50
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Audit page. nextCursor is omitted at end; expired/invalid cursors produce 400.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryAuditEvent'
+                  nextCursor:
+                    type: string
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - audit.read
+  /api/v1/audit/exports:
+    post:
+      operationId: createAuditExport
+      summary: Start an asynchronous audit export
+      x-zon-owner: controlplane
+      responses:
+        '202':
+          description: Export operation accepted; poll Location.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryAuditExport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - audit.export
+  /api/v1/audit/exports/{id}:
+    get:
+      operationId: getAuditExport
+      summary: Get audit export progress
+      x-zon-owner: controlplane
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Export operation with optional result or problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryAuditExport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - audit.export
+  /api/v1/audit/exports/{id}/content:
+    get:
+      operationId: downloadAuditExport
+      summary: Download completed audit export as NDJSON
+      x-zon-owner: controlplane
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: NDJSON metadata header followed by audit event records; not a JSON array.
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - audit.export
+  /api/v1/files:
+    get:
+      operationId: listRootFiles
+      summary: List the virtual file root
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          description: Immediate files and virtual directories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryFileList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - files.read
+  /api/v1/files/{path}:
+    parameters:
+      - name: path
+        x-zon-greedy: true
+        in: path
+        required: true
+        description: >-
+          Slash-containing relative object path corresponding to Go {rest...}; traversal and noncanonical
+          paths are rejected.
+        schema:
+          type: string
+    get:
+      operationId: getFileOrDirectory
+      summary: Download a file or list a virtual directory
+      x-zon-owner: controlplane
+      parameters:
+        - name: Range
+          in: header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Directory JSON or file bytes with stored/inferred media type. JSON files are bytes, not directory
+            envelopes.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/InventoryFileList'
+                  - type: string
+                    format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Partial file bytes; Content-Range and Accept-Ranges forwarded from object store.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    post:
+      operationId: uploadFile
+      summary: Upload or replace raw file bytes
+      x-zon-owner: controlplane
+      description: >-
+        Body is raw bytes, not multipart; configured upload limit applies. File media type is inferred from
+        extension. New object returns 201; replacement 200.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryFileWritten'
+        '201':
+          $ref: '#/components/responses/InventoryFileWritten'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: Configured upload limit exceeded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    delete:
+      operationId: deleteFileOrDirectory
+      summary: Delete a file or every object in a virtual directory
+      x-zon-owner: controlplane
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/focus-content:
+    get:
+      operationId: getFocusContent
+      summary: Get currently published focus content
+      x-zon-owner: controlplane
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryFocusContent'
+        '204':
+          description: No focus content is published.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    put:
+      operationId: putFocusContent
+      summary: Publish focus content
+      x-zon-owner: controlplane
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - resourcePath
+                - title
+              properties:
+                resourceType:
+                  type: string
+                  enum:
+                    - video
+                    - file
+                  default: video
+                resourcePath:
+                  type: string
+                  description: Relative canonical path; video must end in .mp4.
+                title:
+                  type: string
+                  minLength: 1
+                message:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/InventoryFocusContent'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - focus.content.manage
+    delete:
+      operationId: deleteFocusContent
+      summary: Clear published focus content
+      x-zon-owner: controlplane
+      responses:
+        '204':
+          description: Cleared.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - focus.content.manage
+  /api/v1/setup/status:
+    get:
+      summary: Get appliance setup status
+      description: >
+        Returns whether the appliance has already been initialized with a first administrator account.
+        Available on every profile and does not require authentication.
+      operationId: getSetupStatus
+      security: []
+      responses:
+        '200':
+          description: Setup status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/capabilities:
+    get:
+      summary: List enabled appliance capabilities
+      description: >
+        Returns the resolved profile and capability set for the running appliance instance. Browser clients
+        should gate visible navigation and pages on these capabilities and use the profile identifier for
+        profile-defined entry-point behavior.
+      operationId: listCapabilities
+      security: []
+      responses:
+        '200':
+          description: Active profile and enabled capabilities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilitiesResponse'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/licensing/status:
+    get:
+      summary: Get appliance licensing status
+      operationId: getLicensingStatus
+      responses:
+        '200':
+          description: Licensing status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicensingStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - licensing.read
+  /api/v1/licensing/entitlements:
+    get:
+      summary: List entitled capabilities
+      operationId: getLicensingEntitlements
+      responses:
+        '200':
+          description: Entitled capabilities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicensingEntitlements'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - licensing.read
+  /api/v1/licensing/license:
+    put:
+      summary: Import an offline license document
+      operationId: importLicense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportLicenseRequest'
+      responses:
+        '200':
+          description: Updated licensing status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicensingStatus'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - licensing.manage
+  /api/v1/licensing/base-entitlement/accept:
+    post:
+      summary: Accept the base/free entitlement
+      operationId: acceptBaseEntitlement
+      responses:
+        '200':
+          description: Updated licensing status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicensingStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - licensing.manage
+  /api/v1/notifications:
+    get:
+      summary: List system notifications
+      operationId: listNotifications
+      responses:
+        '200':
+          description: Notifications.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - notifications.read
+  /api/v1/notifications/{id}/acknowledge:
+    post:
+      summary: Acknowledge a notification
+      operationId: acknowledgeNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Acknowledged.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - notifications.acknowledge
+  /api/v1/appliance/setup-state:
+    get:
+      summary: Get post-install setup state
+      operationId: getApplianceSetupState
+      responses:
+        '200':
+          description: Setup state for UI shell.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceSetupState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/appliance/capabilities:
+    get:
+      summary: List known appliance capabilities
+      operationId: listApplianceCapabilities
+      responses:
+        '200':
+          description: Capability catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceCapabilityCatalog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - profiles.read
+  /api/v1/appliance/profiles:
+    get:
+      summary: List appliance profiles from the active metadata bundle
+      operationId: listApplianceProfiles
+      responses:
+        '200':
+          description: Profile catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceProfileList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - profiles.read
+  /api/v1/appliance/profiles/{profileId}:
+    get:
+      summary: Get an appliance profile
+      operationId: getApplianceProfile
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+      responses:
+        '200':
+          description: Profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceProfile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - profiles.read
+  /api/v1/appliance/profiles/{profileId}/validate:
+    post:
+      summary: Validate profile activation
+      operationId: validateApplianceProfile
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+      responses:
+        '200':
+          description: Validation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileValidationResult'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - profiles.activate
+  /api/v1/appliance/profiles/{profileId}/activate:
+    post:
+      summary: Activate an appliance profile
+      operationId: activateApplianceProfile
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+      responses:
+        '200':
+          description: Activation accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileActivationResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - profiles.activate
+  /api/v1/appliance/metadata-bundle:
+    get:
+      summary: Get active appliance metadata bundle status
+      operationId: getApplianceMetadataBundle
+      responses:
+        '200':
+          description: Metadata bundle status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceMetadataBundleStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - metadata.read
+  /api/v1/appliance/metadata-bundle/validate:
+    post:
+      summary: Validate a metadata bundle archive before install
+      operationId: validateApplianceMetadataBundle
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - archive
+              properties:
+                archive:
+                  type: string
+                  format: binary
+                signature:
+                  type: string
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataBundleArchiveRequest'
+      responses:
+        '200':
+          description: Validation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataBundleValidationResult'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - metadata.manage
+  /api/v1/appliance/metadata-bundle/install:
+    post:
+      summary: Install a signed appliance metadata bundle
+      operationId: installApplianceMetadataBundle
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - archive
+              properties:
+                archive:
+                  type: string
+                  format: binary
+                signature:
+                  type: string
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataBundleArchiveRequest'
+      responses:
+        '200':
+          description: Install accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataBundleInstallResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - metadata.manage
+  /api/v1/appliance/metadata-bundle/rollback:
+    post:
+      summary: Roll back to the previous appliance metadata bundle
+      operationId: rollbackApplianceMetadataBundle
+      responses:
+        '200':
+          description: Rollback completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplianceMetadataBundleStatus'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - metadata.manage
+  /api/v1/setup/first-admin:
+    post:
+      summary: Create the first administrator
+      description: >
+        Creates the first local administrator when the appliance is not yet initialized. Available without
+        authentication until initialization is complete.
+      operationId: createFirstAdmin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFirstAdminRequest'
+      responses:
+        '201':
+          description: First administrator created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateFirstAdminResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/auth/login:
+    post:
+      summary: Log in with appliance credentials
+      description: >
+        Authenticates against an authentication domain. V1 supports only `local` (the appliance-local operator
+        account store). The `domain` field may be omitted or sent as an empty string; both are treated as
+        `local`.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Session credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '423':
+          description: Account temporarily locked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/auth/guest:
+    post:
+      summary: Start a guest session
+      description: Available only when the running appliance enables the `guest-access` capability.
+      operationId: loginAsGuest
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestLoginRequest'
+      responses:
+        '200':
+          description: Guest session credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '404':
+          description: Guest access is not enabled.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Appliance setup is not complete.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Guest access is temporarily unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/auth/refresh:
+    post:
+      summary: Refresh an interactive session
+      operationId: refreshSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Refreshed session credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/auth/logout:
+    post:
+      summary: Log out the current interactive session
+      operationId: logout
+      responses:
+        '204':
+          description: Logged out.
+        '400':
+          description: Presented credential is not an interactive session.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/auth/password:
+    post:
+      summary: Change the current operator's local password
+      description: >
+        Verifies currentPassword for the authenticated interactive session operator, then sets newPassword. On
+        success every session family and API token for that operator is revoked, so the caller must sign in
+        again with the new password. API-token callers are rejected; only interactive sessions may change a
+        password this way.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password changed; existing sessions and API tokens were revoked.
+        '400':
+          description: >
+            Not an interactive session, invalid body, password policy failure, or new password equals the
+            current password.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing authentication or incorrect current password.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/auth/session:
+    get:
+      summary: Get the current authenticated session
+      operationId: getSession
+      responses:
+        '200':
+          description: Current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/appliance/identity:
+    get:
+      summary: Get appliance LAN identity
+      description: >
+        Returns the product LAN identity for this appliance instance: applianceName, dnsZone, derived FQDN,
+        node IPv4, and canonicalOrigin. Available on every profile (base capability). Install does not publish
+        DNS; operators use this response to register an A record on landns.
+      operationId: getApplianceIdentity
+      security: []
+      responses:
+        '200':
+          description: Appliance identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - applianceName
+                  - dnsZone
+                  - fqdn
+                properties:
+                  applianceName:
+                    type: string
+                    example: registry1
+                  dnsZone:
+                    type: string
+                    example: appliance.internal
+                  fqdn:
+                    type: string
+                    example: registry1.appliance.internal
+                  nodeIPv4:
+                    type: string
+                    example: 192.168.1.102
+                  canonicalOrigin:
+                    type: string
+                    example: https://registry1.appliance.internal
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - anonymous
+        permissions: []
+  /api/v1/appliance/tls/ca:
+    get:
+      summary: Download the appliance TLS CA certificate
+      description: >
+        Returns the public installer-managed appliance CA certificate as a PEM download (`appliance-ca.pem`).
+        Authenticated operators use this file to trust HTTPS from CLI clients (curl, Codex, Podman, and
+        similar). The private CA key is never exposed.
+      operationId: downloadApplianceTLSCA
+      responses:
+        '200':
+          description: Appliance CA certificate PEM.
+          content:
+            application/x-pem-file:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: CA certificate is not mounted or not readable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/dns/publish:
+    post:
+      summary: Publish a DNS name to a remote DNS appliance
+      description: >
+        Base-capability helper available on every appliance profile. The local control plane calls PUT
+        /api/v1/dns/records/{name} on the remote DNS-bearing appliance using the supplied API token.
+        Installers never write DNS records; use this API or call the DNS appliance records API directly.
+        Requires dns.publish.
+      operationId: publishDNSRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - dnsApplianceURL
+                - apiToken
+                - name
+                - ipv4
+              properties:
+                dnsApplianceURL:
+                  type: string
+                  example: https://192.168.1.101
+                apiToken:
+                  type: string
+                  description: Bearer token with dns.records.register (or write) on the remote DNS appliance.
+                name:
+                  type: string
+                  example: registry1
+                  description: Single left-hand label under appliance.internal.
+                ipv4:
+                  type: string
+                  example: 192.168.1.102
+                ttl:
+                  type: integer
+                  example: 60
+                owner:
+                  type: string
+                  description: Defaults to the authenticated principal operator ID.
+      responses:
+        '200':
+          description: Remote DNS appliance accepted the record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - name
+                  - ipv4
+                properties:
+                  name:
+                    type: string
+                  ipv4:
+                    type: string
+        '400':
+          description: Invalid request body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          description: Remote DNS appliance rejected or was unreachable.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - dns.publish
+  /api/v1/dns/records:
+    get:
+      summary: List LAN DNS A records
+      description: >
+        Lists A records in the appliance.internal zone. Requires the dns capability and dns.records.read.
+        Available on DNS-bearing profiles only.
+      operationId: listDNSRecords
+      responses:
+        '200':
+          description: DNS records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - zone
+                  - items
+                properties:
+                  zone:
+                    type: string
+                    example: appliance.internal
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DNSRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: dns capability disabled on this appliance.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - dns.records.read
+  /api/v1/dns/records/{name}:
+    put:
+      summary: Create or update a LAN DNS A record
+      description: >
+        Upserts one left-hand label under appliance.internal. Administrators use dns.records.write; peer
+        appliances use dns.records.register and may only renew names they own (lease-based).
+      operationId: upsertDNSRecord
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            example: registry1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ipv4
+              properties:
+                ipv4:
+                  type: string
+                  example: 192.168.1.102
+                ttl:
+                  type: integer
+                  example: 300
+                owner:
+                  type: string
+                  description: Required for peer registration; must match the authenticated principal.
+      responses:
+        '200':
+          description: Upserted record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DNSRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Ownership conflict.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    delete:
+      summary: Delete a LAN DNS A record
+      operationId: deleteDNSRecord
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Record not found or dns capability disabled.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - dns.records.write
+  /api/v1/operators:
+    get:
+      summary: List operator users in the authenticated operator account
+      operationId: listOperators
+      responses:
+        '200':
+          description: Operator users in the authenticated operator account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.read
+    post:
+      summary: Create an operator user in the authenticated operator account
+      operationId: createOperator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOperatorRequest'
+      responses:
+        '201':
+          description: Operator created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operator'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.create
+  /api/v1/users:
+    get:
+      summary: List general control-plane users
+      operationId: listUsers
+      description: >-
+        Lists control-plane users without changing their operator-account membership. Operator staff are
+        listed separately at /api/v1/operators.
+      responses:
+        '200':
+          description: General control-plane users.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.read
+    post:
+      summary: Create a general control-plane user
+      operationId: createUser
+      description: Creates a central control-plane login without operator-account membership or the operator-member role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOperatorRequest'
+      responses:
+        '201':
+          description: Control-plane user created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operator'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.create
+  /api/v1/operators/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get an operator user in the authenticated operator account
+      operationId: getOperator
+      responses:
+        '200':
+          description: Operator account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.read
+    patch:
+      summary: Update an operator display name
+      operationId: updateOperator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchOperatorRequest'
+      responses:
+        '200':
+          description: Updated operator account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operator'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.update
+  /api/v1/operators/{id}/disable:
+    post:
+      summary: Disable an operator
+      operationId: disableOperator
+      parameters:
+        - $ref: '#/components/parameters/OperatorUserID'
+      responses:
+        '204':
+          description: Operator disabled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The last enabled administrator cannot be disabled.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.disable
+  /api/v1/operators/{id}/enable:
+    post:
+      summary: Enable an operator
+      operationId: enableOperator
+      parameters:
+        - $ref: '#/components/parameters/OperatorUserID'
+      responses:
+        '204':
+          description: Operator enabled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.disable
+  /api/v1/operators/{id}/unlock:
+    post:
+      summary: Unlock an operator
+      operationId: unlockOperator
+      parameters:
+        - $ref: '#/components/parameters/OperatorUserID'
+      responses:
+        '204':
+          description: Operator unlocked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.disable
+  /api/v1/operators/{id}/password-reset:
+    post:
+      summary: Issue a password reset credential
+      operationId: resetOperatorPassword
+      parameters:
+        - $ref: '#/components/parameters/OperatorUserID'
+      responses:
+        '200':
+          description: Single-use reset credential.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.update
+  /api/v1/operators/{id}/roles:
+    put:
+      summary: Replace an operator's role assignments
+      operationId: setOperatorRoles
+      parameters:
+        - $ref: '#/components/parameters/OperatorUserID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetOperatorRolesRequest'
+      responses:
+        '204':
+          description: Roles updated.
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The last enabled administrator cannot be demoted.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - operators.update
+  /api/v1/tokens:
+    get:
+      summary: List the caller's API tokens
+      operationId: listSelfTokens
+      responses:
+        '200':
+          description: Tokens owned by the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/APIToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - tokens.read.self
+    post:
+      summary: Create an API token for the caller
+      operationId: createSelfToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTokenRequest'
+      responses:
+        '201':
+          description: Token created. The raw token value is returned only once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTokenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - tokens.create.self
+  /api/v1/operators/{operatorUserId}/tokens:
+    post:
+      summary: Create an API token for another operator user in the operator account
+      operationId: createOperatorToken
+      parameters:
+        - $ref: '#/components/parameters/OperatorTokenID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTokenRequest'
+      responses:
+        '201':
+          description: Token created. The raw token value is returned only once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTokenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - tokens.create.any
+  /api/v1/operators/{operatorUserId}/tokens/{tokenId}:
+    delete:
+      summary: Revoke another operator's API token
+      operationId: revokeOperatorToken
+      parameters:
+        - $ref: '#/components/parameters/OperatorTokenID'
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Token revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - tokens.revoke.any
+  /api/v1/tokens/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TokenID'
+    delete:
+      summary: Revoke an API token
+      operationId: revokeSelfToken
+      responses:
+        '204':
+          description: Token revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/registry/grants:
+    get:
+      summary: List registry grants
+      operationId: listRegistryGrants
+      responses:
+        '200':
+          description: Explicit registry grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RegistryGrant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            Artifact capability or artifact-registry module is disabled; router does not register this
+            operation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - artifacts.grants.read
+    post:
+      summary: Create a registry grant
+      operationId: createRegistryGrant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRegistryGrantRequest'
+      responses:
+        '201':
+          description: Created registry grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistryGrant'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - artifacts.grants.write
+  /api/v1/registry/grants/{id}:
+    parameters:
+      - $ref: '#/components/parameters/GrantID'
+    delete:
+      summary: Delete a registry grant
+      operationId: deleteRegistryGrant
+      responses:
+        '204':
+          description: Grant deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - artifacts.grants.write
+  /api/v1/registry/repositories:
+    get:
+      summary: List visible registry repositories
+      operationId: listRegistryRepositories
+      responses:
+        '200':
+          description: Repositories visible to the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: >-
+            Artifact capability or artifact-registry module is disabled; router does not register this
+            operation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/registry/repositories/{repositoryPath}/tags:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryPath'
+    get:
+      summary: List tags for a repository
+      description: >
+        Repository paths are multi-segment names as returned by the repository list. Clients should preserve
+        the repository path exactly when building this request path.
+      operationId: listRegistryTags
+      responses:
+        '200':
+          description: Repository tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/registry/repositories/{repositoryPath}/referrers:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryPath'
+    get:
+      summary: List referrers for a repository manifest
+      operationId: listRegistryReferrers
+      parameters:
+        - in: query
+          name: digest
+          required: true
+          schema:
+            type: string
+          description: Subject manifest digest.
+      responses:
+        '200':
+          description: Repository referrers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RegistryDescriptor'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/video/library:
+    get:
+      summary: List video library root
+      description: >
+        Lists entries under the appliance video library. Requires the video capability and
+        `video.library.read` or `video.play`.
+      operationId: listVideoLibraryRoot
+      responses:
+        '200':
+          description: Directory listing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoLibraryListResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/video/playback-session:
+    post:
+      summary: Prepare browser video playback
+      description: >
+        Establishes a short-lived, HttpOnly, same-site cookie scoped only to the video stream route. The
+        caller must use an interactive session bearer token with video playback permission. The cookie is
+        never used for general API requests or mutations.
+      operationId: prepareVideoPlayback
+      responses:
+        '204':
+          description: Playback cookie established.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/video/stream/{path}:
+    parameters:
+      - name: path
+        x-zon-greedy: true
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Relative MP4 path within the video library.
+    get:
+      summary: Stream a video with byte-range support
+      description: >
+        Streams a ready-to-play video/mp4 using the HttpOnly playback cookie. Native browser video controls
+        use Range requests to start playback before the full file is downloaded and to seek without
+        conversion.
+      operationId: streamVideoLibraryFile
+      responses:
+        '200':
+          description: Whole file when no Range header is supplied.
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Requested byte range.
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/video/library/{path}:
+    parameters:
+      - name: path
+        x-zon-greedy: true
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Relative path within the video library (may include slashes).
+    get:
+      summary: List or stream a video library path
+      description: >
+        When the path is a directory, returns a listing. When it is a file, streams a ready-to-play
+        `video/mp4` with Range support for HTML5 playback.
+      operationId: getVideoLibraryPath
+      responses:
+        '200':
+          description: Directory listing or file bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoLibraryListResult'
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    post:
+      summary: Upload a video library file
+      description: >
+        Synchronously validates and writes an H.264 MP4, with optional AAC audio, to the given relative path
+        under the shared host library. No conversion is performed. Requires `video.library.write`.
+      operationId: uploadVideoLibraryFile
+      requestBody:
+        required: true
+        content:
+          video/mp4:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Existing file overwritten.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoLibraryUploadResult'
+        '201':
+          description: File created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoLibraryUploadResult'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: Payload too large.
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+    delete:
+      summary: Delete a video library path
+      operationId: deleteVideoLibraryPath
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions: []
+  /api/v1/inference/runtime-capabilities:
+    get:
+      summary: Inspect inference runtime capabilities
+      description: >-
+        Reports package-declared modes and runtime-detected active mode without a vendor or model-specific
+        hardware catalog.
+      operationId: getInferenceRuntimeCapabilities
+      responses:
+        '200':
+          description: Runtime capabilities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceRuntimeStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/status:
+    get:
+      summary: Get inference runtime status
+      operationId: getInferenceStatus
+      responses:
+        '200':
+          description: Runtime status and OpenAI API readiness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceRuntimeStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/models:
+    get:
+      summary: List locally available inference models
+      operationId: listInferenceModels
+      responses:
+        '200':
+          description: Models reported by the active runtime.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InferenceModel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/models/catalog:
+    get:
+      summary: Read cached upstream candidates with current hardware eligibility
+      operationId: getInferenceCatalog
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          description: Sort key for catalog items. Default parameters (estimated model scale / parameter count).
+          schema:
+            type: string
+            enum:
+              - parameters
+              - memory
+              - name
+            default: parameters
+        - name: order
+          in: query
+          required: false
+          description: Sort order. Default desc for parameters/memory, asc for name.
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: >-
+            Persistent catalog refreshed at startup when due and every 24 hours. Does not list downloaded
+            state; join with locally available models by id. Items are ordered by the requested sort.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceCatalog'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/nodes:
+    get:
+      summary: List configured inference nodes
+      description: >-
+        Returns control-plane scheduled node identities. The ref is a Kubernetes node UID and is the only
+        accepted target for model lifecycle requests.
+      operationId: listInferenceNodes
+      responses:
+        '200':
+          description: Registered inference nodes with a deployed manager service.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InferenceNode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.admin
+  /api/v1/inference/models/imports:
+    post:
+      summary: Start a model download
+      description: >-
+        Accepts an administrator-directed import and runs it asynchronously on the inference manager. Poll GET
+        /api/v1/inference/models/imports/progress for status. Model weights are not part of the appliance
+        bundle.
+      operationId: importInferenceModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InferenceModelImportRequest'
+      responses:
+        '202':
+          description: Import accepted and running asynchronously.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceModelImportProgress'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ValidationProblem'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.admin
+  /api/v1/inference/models/imports/progress:
+    get:
+      summary: Read in-flight or recent model import progress
+      description: >-
+        Returns idle when no import has run. During download the manager updates bytes from the on-disk
+        staging directory under the inference models volume.
+      operationId: getInferenceImportProgress
+      parameters:
+        - name: nodeRef
+          in: query
+          required: false
+          description: Kubernetes node UID returned by listInferenceNodes.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current import progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceModelImportProgress'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/models/load:
+    post:
+      summary: Start loading an installed model
+      description: >-
+        Accepts a load request and runs it asynchronously on the inference manager. Poll GET
+        /api/v1/inference/models/load/progress for status. Uses a JSON body so Hugging Face-style ids that
+        contain "/" are not split by path routing.
+      operationId: loadInferenceModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modelId
+              properties:
+                modelId:
+                  type: string
+                  minLength: 1
+                nodeRef:
+                  type: string
+                  description: Kubernetes node UID returned by listInferenceNodes.
+      responses:
+        '202':
+          description: Load accepted and running asynchronously.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceModelLoadProgress'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ValidationProblem'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.admin
+  /api/v1/inference/models/load/progress:
+    get:
+      summary: Read in-flight or recent model load progress
+      description: Returns idle when no load has run. Ready means the selected model is serving and ready for use.
+      operationId: getInferenceLoadProgress
+      parameters:
+        - name: nodeRef
+          in: query
+          required: false
+          description: Kubernetes node UID returned by listInferenceNodes.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current load progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceModelLoadProgress'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.models.read
+  /api/v1/inference/models/delete:
+    post:
+      summary: Remove an installed model
+      description: Uses a JSON body so Hugging Face-style ids that contain "/" are not split by path routing.
+      operationId: deleteInferenceModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modelId
+              properties:
+                modelId:
+                  type: string
+                  minLength: 1
+                nodeRef:
+                  type: string
+                  description: Kubernetes node UID returned by listInferenceNodes.
+      responses:
+        '204':
+          description: Model removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/ValidationProblem'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences:
+          - appliance
+        permissions:
+          - inference.admin

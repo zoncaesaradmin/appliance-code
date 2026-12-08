@@ -1,8 +1,8 @@
 package main
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -63,11 +63,17 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusOK)
 		return
-	case "/api/app/v1/auth/capabilities":
-		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.deliveryChannels}})
-		return
-	case "/api/provider/v1/auth/capabilities":
-		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": h.providerDeliveryChannels}})
+	case "/api/app/v1/auth/capabilities", "/api/provider/v1/auth/capabilities":
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
+			return
+		}
+		channels := h.deliveryChannels
+		if r.URL.Path == "/api/provider/v1/auth/capabilities" {
+			channels = h.providerDeliveryChannels
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"service": "auth-service", "authentication": map[string]any{"methods": []string{"otp"}, "deliveryChannels": channels}})
 		return
 	case "/internal/v1/auth/principal":
 		h.principal(w, r)
@@ -81,21 +87,21 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	flow, ok := h.flowForPath(r.URL.Path)
 	if !ok {
-		http.NotFound(w, r)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "Authentication route not found.")
 		return
 	}
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if flow.Origin == "" || r.Header.Get("Origin") != flow.Origin {
-		authError(w, http.StatusForbidden, "Request origin is not allowed.")
+		authError(w, r, http.StatusForbidden, "Request origin is not allowed.")
 		return
 	}
 	if r.URL.Path == flow.PathPrefix+"logout" {
-		if err := h.store.revokeSession(r.Context(), cookieValue(r, flow.CookieName), time.Now()); err != nil {
-			authError(w, 503, "Could not sign out. Try again.")
+		if err := h.store.revokeSession(r.Context(), cookieValue(r, flow.CookieName), flow.ChannelID, flow.Audience, time.Now()); err != nil {
+			authError(w, r, 503, "Could not sign out. Try again.")
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: flow.CookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
@@ -116,22 +122,22 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		id, err := h.begin(r.Context(), in.Phone, client, in.DeliveryChannels, flow)
 		if errors.Is(err, errInvalidPhone) {
-			authError(w, 400, "Enter a valid mobile number with country code.")
+			authError(w, r, 400, "Enter a valid mobile number with country code.")
 			return
 		}
 		if errors.Is(err, errRateLimited) {
-			authError(w, 429, "Too many attempts. Try again later.")
+			authError(w, r, 429, "Too many attempts. Try again later.")
 			return
 		}
 		if err != nil {
-			authError(w, 503, "Could not send a code. Try again.")
+			authError(w, r, 503, "Could not send a code. Try again.")
 			return
 		}
 		writeJSON(w, 201, map[string]string{"challenge_id": id})
 		return
 	}
 	if r.URL.Path != flow.PathPrefix+"otp/verify" {
-		http.NotFound(w, r)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "Authentication route not found.")
 		return
 	}
 	var in struct {
@@ -143,11 +149,11 @@ func (h authHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := h.verify(r.Context(), in.ChallengeID, in.Code, flow)
 	if errors.Is(err, errInvalidChallenge) {
-		authError(w, 401, "The code is invalid or expired.")
+		authError(w, r, 401, "The code is invalid or expired.")
 		return
 	}
 	if err != nil {
-		authError(w, 503, "Could not verify the code. Try again.")
+		authError(w, r, 503, "Could not verify the code. Try again.")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: flow.CookieName, Value: token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 60 * 60})
@@ -175,39 +181,38 @@ func (h authHandler) flowForPath(path string) (authFlow, bool) {
 func (h authHandler) principal(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	const prefix = "Bearer "
 	authorization := r.Header.Get("Authorization")
 	token := ""
+	var cookieFlow *authFlow
 	if strings.HasPrefix(authorization, prefix) {
 		token = strings.TrimSpace(strings.TrimPrefix(authorization, prefix))
 	} else {
+		flow := providerFlow(h)
 		token = cookieValue(r, providerSessionCookieName)
 		if token == "" {
+			flow = appFlow(h)
 			token = cookieValue(r, appSessionCookieName)
 		}
+		cookieFlow = &flow
 	}
 	if token == "" {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
-	if token == "" || h.store.validSession(r.Context(), token, time.Now()) != nil {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
-		return
-	}
-	var userID, operatorAccountID, channelID, audience, authMethod string
-	err := h.store.db.QueryRowContext(r.Context(), `SELECT s.user_id, COALESCE(s.operator_account_id, 'default-operator-account'), COALESCE(s.channel_id, 'customer-web'), COALESCE(s.audience, 'customer'), COALESCE(s.auth_method, 'mobile_otp') FROM identity_sessions s WHERE s.token_hash=$1 AND s.expires_at>$2 AND s.revoked_at IS NULL`, sessionTokenHash(token), time.Now()).Scan(&userID, &operatorAccountID, &channelID, &audience, &authMethod)
-	if errors.Is(err, sql.ErrNoRows) {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+	principal, err := h.store.resolveSession(r.Context(), token, time.Now())
+	if errors.Is(err, errInvalidChallenge) || (err == nil && cookieFlow != nil && !principal.matches(cookieFlow.ChannelID, cookieFlow.Audience)) {
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"application_user_id": userID, "operator_account_id": operatorAccountID, "channel_id": channelID, "audience": audience, "auth_method": authMethod, "roles": []string{}, "permissions": []string{}, "zone_scopes": []string{}})
+	writeJSON(w, http.StatusOK, map[string]any{"application_user_id": principal.UserID, "operator_account_id": principal.OperatorAccountID, "channel_id": principal.ChannelID, "audience": principal.Audience, "auth_method": principal.AuthMethod, "roles": []string{}, "permissions": []string{}, "zone_scopes": []string{}})
 }
 func (h authHandler) begin(ctx context.Context, phone, client string, channels []string, flow authFlow) (string, error) {
 	if !phonePattern.MatchString(phone) {
@@ -247,11 +252,16 @@ func (h authHandler) verify(ctx context.Context, id, code string, flow authFlow)
 func (h authHandler) session(w http.ResponseWriter, r *http.Request, flow authFlow) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		authError(w, 405, "Method not allowed.")
+		authError(w, r, 405, "Method not allowed.")
 		return
 	}
-	if cookieValue(r, flow.CookieName) == "" || h.store.validSession(r.Context(), cookieValue(r, flow.CookieName), time.Now()) != nil {
-		authError(w, 401, "Sign in first.")
+	principal, err := h.store.resolveSession(r.Context(), cookieValue(r, flow.CookieName), time.Now())
+	if errors.Is(err, errInvalidChallenge) || (err == nil && !principal.matches(flow.ChannelID, flow.Audience)) {
+		authError(w, r, 401, "Sign in first.")
+		return
+	}
+	if err != nil {
+		authError(w, r, 503, "Sign-in is unavailable.")
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"authenticated": true})
@@ -266,24 +276,24 @@ func cookieValue(r *http.Request, name string) string {
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || ct != "application/json" {
-		authError(w, 415, "Send JSON content.")
+		authError(w, r, 415, "Send JSON content.")
 		return false
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(target); err != nil {
-		authError(w, 400, "Invalid sign-in request.")
+		authError(w, r, 400, "Invalid sign-in request.")
 		return false
 	}
 	var trailing any
 	if err := dec.Decode(&trailing); err != io.EOF {
-		authError(w, 400, "Invalid sign-in request.")
+		authError(w, r, 400, "Invalid sign-in request.")
 		return false
 	}
 	return true
 }
-func authError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"message": message})
+func authError(w http.ResponseWriter, r *http.Request, status int, message string) {
+	servicehealth.WriteHTTPProblem(w, r, status, message)
 }
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")

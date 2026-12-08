@@ -1,0 +1,150 @@
+//go:build integration
+
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"appliance-code/sdk/golang/testdb"
+	"appliance-code/services/application-identity/internal/identity"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+// Auth owns the prerequisite tables; read its production DDL constant instead
+// of creating a reduced test-only identity schema or importing its internals.
+func authProductionDDL(t *testing.T) string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "../../../auth-service/cmd/auth-service/auth.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, decl := range file.Decls {
+		g, ok := decl.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range g.Specs {
+			v := spec.(*ast.ValueSpec)
+			for i, name := range v.Names {
+				if name.Name == "authSchemaSQL" {
+					literal, ok := v.Values[i].(*ast.BasicLit)
+					if !ok {
+						t.Fatal("auth schema must remain a string constant")
+					}
+					value, err := strconv.Unquote(literal.Value)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return value
+				}
+			}
+		}
+	}
+	t.Fatal("production auth schema constant not found")
+	return ""
+}
+
+func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
+	db := testdb.Start(t).Open(t, authProductionDDL(t))
+	if err := ensureSchema(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	const user = "11111111111111111111111111111111"
+	const account = identity.DefaultOperatorAccountID
+	if _, err := db.Exec(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,'+19999990001',CURRENT_TIMESTAMP)`, user); err != nil {
+		t.Fatal(err)
+	}
+	key := []byte(strings.Repeat("k", 32))
+	store, err := identity.NewPostgresStore(db, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Auth and Geo are explicit local protocol fixtures. Identity's schema,
+	// store, onboarding policy and HTTP handlers are the production ones.
+	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-session" {
+			w.WriteHeader(401)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(identity.Principal{ApplicationUserID: user, OperatorAccountID: account, ChannelID: identity.CustomerWebChannelID, Audience: identity.CustomerAudience, AuthMethod: "mobile_otp"})
+	}))
+	defer auth.Close()
+	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "zone-fixture", "name": "Fixture zone", "operator_account_id": account, "zone_type": "residential", "latitude": 12.9, "longitude": 77.6})
+	}))
+	defer geo.Close()
+	reader, err := identity.NewHTTPGeoZoneReader(geo.URL, key, geo.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := identity.NewOnboardingService(store, "https://app.fixture", identity.HTTPPrincipalResolver{URL: auth.URL, Client: auth.Client()})
+	service.SetGeoZoneReader(reader)
+	limiter, err := identity.NewPostgresRequestLimiter(db, key, time.Minute, map[string]int{"/api/app/v1/onboarding/join": 10, "/api/app/v1/onboarding/zone-requests": 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientKey, err := identity.TrustedClientKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := identity.HTTPHandler{Service: service, InternalKey: key, AllowedOrigin: "https://app.fixture", Limiter: limiter, ClientKey: clientKey}
+	call := func(method, path, body string, internal bool, want int) []byte {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body)).WithContext(t.Context())
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", "https://app.fixture")
+		req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: "fixture-session"})
+		if internal {
+			req.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(key))
+		}
+		res := testdb.TraceHTTP(t, h, req).Result()
+		defer res.Body.Close()
+		data, _ := io.ReadAll(res.Body)
+		if res.StatusCode != want {
+			t.Fatalf("%s %s status=%d want=%d body=%s", method, path, res.StatusCode, want, data)
+		}
+		return data
+	}
+	input := `{"user_id":"` + user + `","operator_account_id":"` + account + `","geo_zone_id":"zone-fixture"}`
+	call("POST", "/internal/v1/customer-access/check", input, false, 403)
+	call("POST", "/internal/v1/customer-access/check", input, true, 403)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":0,"longitude":0}`, false, 403)
+	joined := call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.9,"longitude":77.6}`, false, 201)
+	var request identity.JoinRequest
+	if err := json.Unmarshal(joined, &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.Status != "approved" {
+		t.Fatalf("no-admin policy status=%s", request.Status)
+	}
+	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
+	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM identity_zone_creation_requests`).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("request retry created duplicates: count=%d error=%v", count, err)
+	}
+	call("GET", "/api/app/v1/onboarding/memberships", "", false, 200)
+	call("POST", "/internal/v1/customer-access/check", input, true, 204)
+	call("POST", "/internal/v1/customer-access/check", strings.Replace(input, account, "other-account", 1), true, 403)
+	if _, err := db.Exec(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, user); err != nil {
+		t.Fatal(err)
+	}
+	call("POST", "/internal/v1/customer-access/check", input, true, 403)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	call("POST", "/internal/v1/customer-access/check", input, true, 503)
+}

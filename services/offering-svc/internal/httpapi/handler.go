@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -53,7 +55,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/offering/v1/release", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		if r.Method == http.MethodHead {
@@ -73,6 +75,9 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/offering/operator-offerings/", h.participationRequest)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests", h.operatorAccessRequests)
 	mux.HandleFunc("/api/operator/v1/offering-access-requests/", h.operatorAccessDecision)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "offering route not found")
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := foundation.WithOperatorAccount(r.Context(), strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID")))
 		mux.ServeHTTP(w, r.WithContext(ctx))
@@ -100,28 +105,34 @@ func operatorAudience(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Appliance-Auth-Audience")), "operator")
 }
 
-func writeOfferingError(w http.ResponseWriter, err error) bool {
+func writeOfferingError(w http.ResponseWriter, r *http.Request, err error) bool {
 	if err == nil {
 		return false
 	}
 	code := http.StatusServiceUnavailable
 	message := "offering unavailable"
+	problemCode := "service_unavailable"
 	switch {
 	case errors.Is(err, foundation.ErrInvalid):
 		code, message = http.StatusBadRequest, "invalid offering input"
+		problemCode = "validation_error"
 	case errors.Is(err, foundation.ErrForbidden):
 		code, message = http.StatusForbidden, "offering access forbidden"
+		problemCode = "forbidden"
 	case errors.Is(err, foundation.ErrUnavailable):
 		code, message = http.StatusServiceUnavailable, "offering unavailable"
 	case errors.Is(err, foundation.ErrConflict):
 		code, message = http.StatusConflict, "conflicting resource version"
+		problemCode = "version_conflict"
 	case errors.Is(err, foundation.ErrCatalogDisabled):
 		code, message = http.StatusConflict, "offering catalog entry is disabled"
+		problemCode = "catalog_disabled"
 	case errors.Is(err, foundation.ErrNotFound):
 		code, message = http.StatusNotFound, "offering not found"
+		problemCode = "not_found"
 
 	}
-	status(w, code, map[string]string{"error": message})
+	servicehealth.WriteProblem(w, r, code, problemCode, http.StatusText(code), message)
 	return true
 }
 
@@ -134,18 +145,23 @@ func interactionHeader(r *http.Request, name, fallback string) string {
 }
 func newCorrelation() string { return time.Now().UTC().Format("20060102T150405.000000000Z") }
 func decodeJSON(w http.ResponseWriter, r *http.Request, out any, limit int64) error {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return errors.New("unsupported JSON media type")
+	}
 	if r.Body == nil {
-		status(w, http.StatusBadRequest, map[string]string{"error": "JSON body is required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "JSON body is required")
 		return errors.New("missing body")
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(out); err != nil {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "invalid JSON")
 		return err
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		status(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "invalid JSON")
 		return errors.New("trailing JSON")
 	}
 	return nil
@@ -163,7 +179,7 @@ func pageQuery(w http.ResponseWriter, r *http.Request) (foundation.PageQuery, bo
 	if values.Has("limit") {
 		value, err := strconv.Atoi(values.Get("limit"))
 		if err != nil || value < 1 || value > 100 {
-			writeOfferingError(w, foundation.ErrInvalid)
+			writeOfferingError(w, r, foundation.ErrInvalid)
 			return q, false
 		}
 		q.Limit = value
@@ -171,7 +187,7 @@ func pageQuery(w http.ResponseWriter, r *http.Request) (foundation.PageQuery, bo
 	if values.Has("enabled") {
 		value, err := strconv.ParseBool(values.Get("enabled"))
 		if err != nil {
-			writeOfferingError(w, foundation.ErrInvalid)
+			writeOfferingError(w, r, foundation.ErrInvalid)
 			return q, false
 		}
 		q.Enabled = &value
@@ -188,7 +204,7 @@ func (h Handler) admitCustomerZone(w http.ResponseWriter, r *http.Request, zoneI
 	}
 	account := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
 	if !headerIDPattern.MatchString(account) {
-		status(w, http.StatusForbidden, map[string]string{"error": "customer account scope required"})
+		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "customer account scope required")
 		return false
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -198,11 +214,11 @@ func (h Handler) admitCustomerZone(w http.ResponseWriter, r *http.Request, zoneI
 	case err == nil:
 		return true
 	case errors.Is(err, identityclient.ErrInvalid):
-		status(w, 400, map[string]string{"error": "invalid geo zone"})
+		servicehealth.WriteHTTPProblem(w, r, 400, "invalid geo zone")
 	case errors.Is(err, identityclient.ErrForbidden):
-		status(w, 403, map[string]string{"error": "customer zone access denied"})
+		servicehealth.WriteHTTPProblem(w, r, 403, "customer zone access denied")
 	default:
-		status(w, 503, map[string]string{"error": "membership verification unavailable"})
+		servicehealth.WriteHTTPProblem(w, r, 503, "membership verification unavailable")
 	}
 	return false
 }

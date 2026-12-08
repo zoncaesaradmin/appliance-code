@@ -17,42 +17,42 @@ import (
 func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	cookie, err := r.Cookie(SessionCookieName)
 	if err != nil || cookie.Value == "" {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	principal, err := h.Service.Principal(ctx, cookie.Value)
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	if principal.ApplicationUserID == "" || !operatorAccountIDPattern.MatchString(principal.OperatorAccountID) || principal.Audience != CustomerAudience || principal.ChannelID != CustomerWebChannelID || principal.AuthMethod != "mobile_otp" {
-		authError(w, http.StatusForbidden, "Customer access is required.")
+		authError(w, r, http.StatusForbidden, "Customer access is required.")
 		return
 	}
 	method := r.Header.Get("X-Forwarded-Method")
 	uri, err := url.ParseRequestURI(r.Header.Get("X-Forwarded-Uri"))
 	if err != nil || uri.IsAbs() || uri.Host != "" {
-		authError(w, http.StatusBadRequest, "Invalid request target.")
+		authError(w, r, http.StatusBadRequest, "Invalid request target.")
 		return
 	}
 	if method != http.MethodGet && method != http.MethodHead {
 		if h.AllowedOrigin == "" || r.Header.Get("Origin") != h.AllowedOrigin {
-			authError(w, http.StatusForbidden, "Request origin is not allowed.")
+			authError(w, r, http.StatusForbidden, "Request origin is not allowed.")
 			return
 		}
 	}
@@ -63,7 +63,7 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 		// Historical reads do not depend on current membership.
 	case uri.Path == "/api/offering/v1/release" && (method == http.MethodGet || method == http.MethodHead):
 	default:
-		authError(w, http.StatusForbidden, "Customer route is not available.")
+		authError(w, r, http.StatusForbidden, "Customer route is not available.")
 		return
 	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
@@ -121,11 +121,11 @@ func (s *Service) CheckCustomerAccess(ctx context.Context, userID, accountID, zo
 func (h HTTPHandler) customerAccess(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
-		authError(w, http.StatusForbidden, "Internal identity authentication required.")
+		authError(w, r, http.StatusForbidden, "Internal identity authentication required.")
 		return
 	}
 	var input struct {
@@ -136,11 +136,11 @@ func (h HTTPHandler) customerAccess(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
-		authError(w, http.StatusBadRequest, "Invalid customer access request.")
+		authError(w, r, http.StatusBadRequest, "Invalid customer access request.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Membership verification is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Membership verification is unavailable.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -148,11 +148,11 @@ func (h HTTPHandler) customerAccess(w http.ResponseWriter, r *http.Request) {
 	err := h.Service.CheckCustomerAccess(ctx, strings.TrimSpace(input.UserID), strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.GeoZoneID))
 	switch {
 	case errors.Is(err, ErrInvalidZone):
-		authError(w, http.StatusBadRequest, "Invalid customer access request.")
+		authError(w, r, http.StatusBadRequest, "Invalid customer access request.")
 	case errors.Is(err, ErrCustomerAccessDenied):
-		authError(w, http.StatusForbidden, "Active membership in this geo zone is required.")
+		authError(w, r, http.StatusForbidden, "Active membership in this geo zone is required.")
 	case err != nil:
-		authError(w, http.StatusServiceUnavailable, "Membership verification is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Membership verification is unavailable.")
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

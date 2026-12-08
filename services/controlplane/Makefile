@@ -72,8 +72,7 @@ build:
 	go build -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/appliance-server
 
 ## test: run local unit tests with the race detector
-test:
-	go test -race ./...
+include ../../build/test.mk
 
 ## vendor: refresh the vendored dependency tree (needed after bumping any
 ## require, e.g. github.com/zoncaesaradmin/platformkit); commit the result
@@ -172,11 +171,6 @@ lint:
 	if [ -n "$$fmt_files" ]; then \
 		echo "gofmt found unformatted files:"; echo "$$fmt_files"; exit 1; \
 	fi
-
-## coverage: run tests with coverage and print a per-function summary
-coverage:
-	go test -race -count=1 -coverprofile=$(COVER_FILE) ./...
-	go tool cover -func=$(COVER_FILE)
 
 ## verify: the local pre-push gate for this module; must pass without containers or K3s
 verify: lint test test-curl

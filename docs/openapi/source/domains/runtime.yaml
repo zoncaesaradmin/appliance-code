@@ -1,0 +1,57 @@
+paths:
+  /api/provider/v1/release:
+    get:
+      operationId: getProviderAPIRelease
+      summary: Identify the provider HTTP interface
+      security: [{providerSession: []}]
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [provider-management]
+        implementation:
+          file: services/provider-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/release
+      responses:
+        '200':
+          description: Provider interface identity; source revision is supplied by the appliance version endpoint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, public_api_version]
+                properties:
+                  service: {type: string, const: provider-svc}
+                  public_api_version: {type: string, const: v1}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ApplicationAuthUnavailable'}
+  /api/offering/v1/release:
+    get:
+      operationId: getOfferingAPIRelease
+      summary: Identify the customer offering HTTP interface
+      security: [{customerSession: []}]
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [customer]
+        permissions: [orders.read]
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/offering/v1/release
+      responses:
+        '200':
+          description: Offering interface identity; source revision is supplied by the appliance version endpoint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, public_api_version]
+                properties:
+                  service: {type: string, const: offering-svc}
+                  public_api_version: {type: string, const: v1}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ApplicationAuthUnavailable'}

@@ -17,11 +17,8 @@ SERVICE_IMAGE_EXTRA_BUILD_ARGS += --build-arg BUILD_VERSION=$(SERVICE_IMAGE_TAG)
 build:
 	@mkdir -p bin
 	GOWORK=off GOTOOLCHAIN=$${GOTOOLCHAIN:-auto} CGO_ENABLED=0 GOOS=linux GOARCH=$(if $(GOARCH),$(GOARCH),$(shell go env GOARCH)) go build -trimpath -ldflags="-s -w -X main.buildVersion=$${IMAGE_TAG:-development}" -o bin/auth-service ./cmd/auth-service
-test:
-	GOWORK=off go test ./...
+include ../../build/test.mk
 lint:
 	GOWORK=off go vet ./...
-coverage:
-	GOWORK=off go test ./...
 clean:
 	rm -rf bin coverage.out

@@ -5,6 +5,37 @@ The [foundation architecture](application-foundation.md) describes code ownershi
 This is a fresh-install contract; superseded provider offering-access paths and
 provider-specific channel event APIs are removed.
 
+## Wire boundary policy
+
+The named provider, catalog, participation, configuration, coverage, and order
+resource projections are intentional API resources. They may be returned directly
+when their fields and JSON behavior match OpenAPI; do not create redundant mirrors
+of every resource. Changes to these projections are API changes and require the
+same contract review and conformance checks as handler changes. Never serialize
+database rows, SQL driver values, persistence bookkeeping, or arbitrary database
+maps. Configuration and availability objects are allowed only in the specific
+extension fields documented by the contract.
+
+HTTP request DTOs define accepted fields separately from store commands. Trusted
+actor, account, and provider scope comes from authentication or the authorized
+path, never body fields. Mutations retain domain authorization and transaction
+ownership in their service modules.
+
+Operations that decode a JSON body require `Content-Type: application/json`.
+Valid media parameters such as `charset=utf-8` are accepted. A missing, malformed,
+or unsupported media type returns a 415 `unsupported_media_type` Problem before
+body decoding. JSON suffix types such as `application/problem+json` and vendor
+media types are not request aliases. With supported media, invalid JSON remains
+a 400 validation error. Operations with no decoded body do not require this header.
+
+Owner HTTP contract tests run the real handler and production stores against
+isolated PostgreSQL. `API_CONTRACT_TRACE_FILE` enables NDJSON exchanges through
+`sdk/golang/testdb.TraceHTTP`; headers are arrays, credentials are omitted, and
+fixture secrets are redacted. Traces include actual successful responses and
+negative responses. Operator owner traces use actual upstream paths; validators
+resolve these through the declared public-to-upstream mapping. External deployed
+HTTP traces remain owned by `e2etests/apiverify`, which tests a separate boundary.
+
 ## Authentication and entrypoints
 
 The public host root selects its audience login. Explicit /provider/login,

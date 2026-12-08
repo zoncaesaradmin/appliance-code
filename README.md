@@ -16,7 +16,7 @@ their client SDKs, not as a single-service codebase:
 - `services/controlplane/` — the control-plane service (its own Go module and Makefile)
 - `services/controlplane-ui/` — the appliance browser SPA and static UI host (its own module and build wiring)
 - `sdk/golang/applianceclient/` — a Go client SDK for the control-plane REST API
-- `e2etests/` — reserved for external live-server end-to-end test harnesses that use the SDK as a client
+- `e2etests/` — external HTTP verification client and private PostgreSQL/live-service workflow tests
 - `deploy/charts/appliance-control-plane/` — the appliance chart that now deploys both the control plane and the UI service (its own Go module, for chart policy tests)
 - `scripts/package/` — release-input producer helpers for handoff into `appliance-release`
 
@@ -48,6 +48,13 @@ Phase 0 starts from the dated [compatibility candidates](docs/compatibility-cand
 The production pod and storage layout is shown in the [K3s deployment topology](docs/deployment-topology.md).
 
 The local-first end-to-end testing strategy is captured in [docs/e2e-testing-plan.md](docs/e2e-testing-plan.md).
+
+The API contract and evolution rules are in [docs/api-product.md](docs/api-product.md).
+Run `make verify-api` for the full local contract, PostgreSQL, workflow, race and
+coverage gate; it requires local PostgreSQL tools and a non-root user. Reports
+remain under `.run/verification`. The [implementation ledger](docs/api-product-and-verification-plan.md)
+and [coverage policy](scripts/coverage-policy.md) distinguish enforced checks from
+remaining operation-level coverage exclusions.
 
 The accepted ownership and artifact handoff between this private product repo and the public release repo is defined in the [repository boundary](docs/repository-boundary.md).
 

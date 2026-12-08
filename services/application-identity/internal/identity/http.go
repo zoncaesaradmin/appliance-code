@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/servicehealth"
 	"context"
 	"crypto/subtle"
 	"encoding/base64"
@@ -87,11 +88,11 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isAuthProxyPath(r.URL.Path) {
-		http.NotFound(w, r)
+		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "Identity route not found.")
 		return
 	}
 	if h.AuthServiceURL == "" {
-		authError(w, http.StatusServiceUnavailable, "Authentication service is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Authentication service is unavailable.")
 		return
 	}
 	h.proxyAuth(w, r)
@@ -100,20 +101,20 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h HTTPHandler) channelRegistration(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
-		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		authError(w, r, http.StatusUnauthorized, "Internal identity authentication required.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Channel registration is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel registration is unavailable.")
 		return
 	}
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
-		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
 		return
 	}
 	var input ChannelRegistrationRequest
@@ -122,14 +123,14 @@ func (h HTTPHandler) channelRegistration(w http.ResponseWriter, r *http.Request)
 	}
 	normalized, err := normalizeChannelRegistration(input)
 	if errors.Is(err, ErrInvalidChannelRegistration) {
-		authError(w, http.StatusBadRequest, "The channel registration is invalid.")
+		authError(w, r, http.StatusBadRequest, "The channel registration is invalid.")
 		return
 	}
 	if err := h.Service.EnsureChannelRegistration(r.Context(), normalized); errors.Is(err, ErrChannelRegistrationConflict) {
-		authError(w, http.StatusConflict, "The channel is already registered to another operator account or audience.")
+		authError(w, r, http.StatusConflict, "The channel is already registered to another operator account or audience.")
 		return
 	} else if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Channel registration is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel registration is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, struct {
@@ -157,21 +158,21 @@ func isAuthProxyPath(path string) bool {
 func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if h.AuthServiceURL == "" {
-		authError(w, http.StatusServiceUnavailable, "Authentication service is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Authentication service is unavailable.")
 		return
 	}
 	cookie, err := r.Cookie(ProviderSessionCookieName)
 	if err != nil || strings.TrimSpace(cookie.Value) == "" {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, strings.TrimRight(h.AuthServiceURL, "/")+"/internal/v1/auth/principal", nil)
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	request.Header.Set("Cookie", (&http.Cookie{Name: ProviderSessionCookieName, Value: cookie.Value}).String())
@@ -181,21 +182,21 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusUnauthorized {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	if response.StatusCode/100 != 2 {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	var principal Principal
 	if err := json.NewDecoder(response.Body).Decode(&principal); err != nil || principal.ApplicationUserID == "" || principal.Audience != "provider" || principal.AuthMethod != "mobile_otp" {
-		authError(w, http.StatusForbidden, "Provider access is not available for this session.")
+		authError(w, r, http.StatusForbidden, "Provider access is not available for this session.")
 		return
 	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
@@ -217,7 +218,7 @@ func (h HTTPHandler) proxyAuth(w http.ResponseWriter, r *http.Request) {
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, requestURL, r.Body)
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	request.Header = r.Header.Clone()
@@ -228,7 +229,7 @@ func (h HTTPHandler) proxyAuth(w http.ResponseWriter, r *http.Request) {
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
 		return
 	}
 	defer response.Body.Close()
@@ -247,20 +248,20 @@ func (h HTTPHandler) proxyAuth(w http.ResponseWriter, r *http.Request) {
 func (h HTTPHandler) resolveChannelPrincipal(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
-		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		authError(w, r, http.StatusUnauthorized, "Internal identity authentication required.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Identity resolution is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Identity resolution is unavailable.")
 		return
 	}
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
-		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
 		return
 	}
 	var input ChannelSessionRequest
@@ -269,19 +270,19 @@ func (h HTTPHandler) resolveChannelPrincipal(w http.ResponseWriter, r *http.Requ
 	}
 	token, principal, discoveryURL, err := h.Service.ResolveChannelDiscovery(r.Context(), input)
 	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectNotLinked) {
-		authError(w, http.StatusForbidden, "The channel subject is not eligible.")
+		authError(w, r, http.StatusForbidden, "The channel subject is not eligible.")
 		return
 	}
 	if errors.Is(err, ErrSubjectBlocked) {
-		authError(w, http.StatusForbidden, "The channel subject is blocked.")
+		authError(w, r, http.StatusForbidden, "The channel subject is blocked.")
 		return
 	}
 	if errors.Is(err, ErrInvalidPhone) {
-		authError(w, http.StatusBadRequest, "The identity phone is invalid.")
+		authError(w, r, http.StatusBadRequest, "The identity phone is invalid.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Identity resolution is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Identity resolution is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusCreated, struct {
@@ -294,20 +295,20 @@ func (h HTTPHandler) resolveChannelPrincipal(w http.ResponseWriter, r *http.Requ
 func (h HTTPHandler) channelInteraction(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
-		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		authError(w, r, http.StatusUnauthorized, "Internal identity authentication required.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
 		return
 	}
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
-		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
 		return
 	}
 	var input ChannelInteractionRequest
@@ -316,19 +317,19 @@ func (h HTTPHandler) channelInteraction(w http.ResponseWriter, r *http.Request) 
 	}
 	result, err := h.Service.HandleChannelInteraction(r.Context(), input)
 	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectNotLinked) || errors.Is(err, ErrSubjectBlocked) {
-		authError(w, http.StatusForbidden, "The channel subject is not eligible.")
+		authError(w, r, http.StatusForbidden, "The channel subject is not eligible.")
 		return
 	}
 	if errors.Is(err, ErrInvalidLocation) {
-		authError(w, http.StatusBadRequest, "Send a valid location.")
+		authError(w, r, http.StatusBadRequest, "Send a valid location.")
 		return
 	}
 	if errors.Is(err, ErrInvalidChannelInteraction) {
-		authError(w, http.StatusBadRequest, "Send a supported channel interaction.")
+		authError(w, r, http.StatusBadRequest, "Send a supported channel interaction.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel interaction is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, result)
@@ -337,20 +338,20 @@ func (h HTTPHandler) channelInteraction(w http.ResponseWriter, r *http.Request) 
 func (h HTTPHandler) channelOutreach(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if len(h.InternalKey) < 32 || !validInternalKey(r.Header.Get("X-Application-Identity-Key"), h.InternalKey) {
-		authError(w, http.StatusUnauthorized, "Internal identity authentication required.")
+		authError(w, r, http.StatusUnauthorized, "Internal identity authentication required.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
 		return
 	}
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
-		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
 		return
 	}
 	var input ChannelOutreachRequest
@@ -359,15 +360,15 @@ func (h HTTPHandler) channelOutreach(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.Service.PrepareChannelOnboarding(r.Context(), input)
 	if errors.Is(err, ErrChannelOutreachOptInRequired) || errors.Is(err, ErrInvalidPhone) {
-		authError(w, http.StatusBadRequest, "A valid outreach opt-in and phone number are required.")
+		authError(w, r, http.StatusBadRequest, "A valid outreach opt-in and phone number are required.")
 		return
 	}
 	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectBlocked) {
-		authError(w, http.StatusForbidden, "The channel subject is not eligible.")
+		authError(w, r, http.StatusForbidden, "The channel subject is not eligible.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Channel outreach is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, result)
@@ -376,34 +377,34 @@ func (h HTTPHandler) channelOutreach(w http.ResponseWriter, r *http.Request) {
 func (h HTTPHandler) onboardingRequest(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return false
 	}
 	if h.Service == nil || h.AllowedOrigin == "" || r.Header.Get("Origin") != h.AllowedOrigin {
-		authError(w, http.StatusForbidden, "Request origin is not allowed.")
+		authError(w, r, http.StatusForbidden, "Request origin is not allowed.")
 		return false
 	}
 	if h.Limiter == nil || h.ClientKey == nil {
-		authError(w, http.StatusServiceUnavailable, "Onboarding is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Onboarding is unavailable.")
 		return false
 	}
 	key, err := h.ClientKey(r)
 	if err != nil || key == "" {
-		authError(w, http.StatusServiceUnavailable, "Onboarding is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Onboarding is unavailable.")
 		return false
 	}
 	allowed, err := h.Limiter.Allow(r.Context(), key, r.URL.Path)
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Onboarding is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Onboarding is unavailable.")
 		return false
 	}
 	if !allowed {
-		authError(w, http.StatusTooManyRequests, "Too many requests. Try again later.")
+		authError(w, r, http.StatusTooManyRequests, "Too many requests. Try again later.")
 		return false
 	}
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
-		authError(w, http.StatusUnsupportedMediaType, "Send JSON content.")
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
 		return false
 	}
 	return true
@@ -442,15 +443,15 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 		DiscoveryToken string `json:"discovery_token"`
 	}{input.DiscoveryToken}), input.DiscoveryToken, input.Latitude, input.Longitude, input.RadiusKM)
 	if errors.Is(err, ErrInvalidLocation) {
-		authError(w, http.StatusBadRequest, "Send a valid location within the search radius.")
+		authError(w, r, http.StatusBadRequest, "Send a valid location within the search radius.")
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "This link has expired. Start again from your channel.")
+		authError(w, r, http.StatusUnauthorized, "This link has expired. Start again from your channel.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Nearby zone discovery is unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Nearby zone discovery is unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, struct {
@@ -463,20 +464,20 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 func (h HTTPHandler) activeMemberships(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		authError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 	if h.Service == nil {
-		authError(w, http.StatusServiceUnavailable, "Memberships are unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Memberships are unavailable.")
 		return
 	}
 	memberships, _, err := h.Service.ActiveMemberships(r.Context(), h.sessionCookie(r))
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "Sign in first.")
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Memberships are unavailable.")
+		authError(w, r, http.StatusServiceUnavailable, "Memberships are unavailable.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, struct {
@@ -502,15 +503,15 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 	// authenticated membership requests separate.
 	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, input.Latitude, input.Longitude)
 	if errors.Is(err, ErrInvalidZone) {
-		authError(w, http.StatusBadRequest, "Choose a valid zone and share your location.")
+		authError(w, r, http.StatusBadRequest, "Choose a valid zone and share your location.")
 		return
 	}
 	if errors.Is(err, ErrJoinTooFar) {
-		authError(w, http.StatusForbidden, "You are outside this zonity's join radius.")
+		authError(w, r, http.StatusForbidden, "You are outside this zonity's join radius.")
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "This link has expired. Start again from your channel.")
+		authError(w, r, http.StatusUnauthorized, "This link has expired. Start again from your channel.")
 		return
 	}
 	if errors.Is(err, ErrJoinExists) {
@@ -518,7 +519,7 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Could not submit the zone request.")
+		authError(w, r, http.StatusServiceUnavailable, "Could not submit the zone request.")
 		return
 	}
 	writeAuthJSON(w, http.StatusCreated, request)
@@ -536,15 +537,15 @@ func (h HTTPHandler) requestZoneCreation(w http.ResponseWriter, r *http.Request)
 	}
 	request, _, err := h.Service.RequestZoneCreation(r.Context(), h.sessionCookie(r), input.Name)
 	if errors.Is(err, ErrInvalidZoneName) {
-		authError(w, http.StatusBadRequest, "Enter a zone name between 2 and 100 characters.")
+		authError(w, r, http.StatusBadRequest, "Enter a zone name between 2 and 100 characters.")
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		authError(w, http.StatusUnauthorized, "Sign in before requesting a new zonity.")
+		authError(w, r, http.StatusUnauthorized, "Sign in before requesting a new zonity.")
 		return
 	}
 	if err != nil {
-		authError(w, http.StatusServiceUnavailable, "Could not submit the zonity request.")
+		authError(w, r, http.StatusServiceUnavailable, "Could not submit the zonity request.")
 		return
 	}
 	writeAuthJSON(w, http.StatusCreated, request)
@@ -567,21 +568,19 @@ func readAuthJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		authError(w, http.StatusBadRequest, "Invalid sign-in request.")
+		authError(w, r, http.StatusBadRequest, "Invalid sign-in request.")
 		return false
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		authError(w, http.StatusBadRequest, "Invalid sign-in request.")
+		authError(w, r, http.StatusBadRequest, "Invalid sign-in request.")
 		return false
 	}
 	return true
 }
 
-func authError(w http.ResponseWriter, status int, message string) {
-	writeAuthJSON(w, status, struct {
-		Message string `json:"message"`
-	}{Message: message})
+func authError(w http.ResponseWriter, r *http.Request, status int, message string) {
+	servicehealth.WriteHTTPProblem(w, r, status, message)
 }
 
 func writeAuthJSON(w http.ResponseWriter, status int, value any) {
