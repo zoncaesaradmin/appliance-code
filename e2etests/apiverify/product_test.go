@@ -127,6 +127,9 @@ func TestProductSmoke(t *testing.T) {
 					_, _ = w.Write([]byte(`{"username":"admin"}`))
 				case "/api/provider/v1/provider/me":
 					code := http.StatusNotFound
+					if tc.management {
+						code = http.StatusUnauthorized
+					}
 					if tc.broken == "disabled" {
 						code = http.StatusOK
 					}

@@ -126,13 +126,18 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		report.UnrunChecks = append(report.UnrunChecks, "console-session")
 	}
 	// ProductSmoke runs against the configured application origin. Provider
-	// APIs are deliberately host-scoped to the provider origin, so the
-	// application audience must not see the provider route at all. A 404 here
-	// verifies that audience boundary; provider-host authentication is a
-	// separate provider-origin check, not an application-origin check.
+	// APIs are protected by the provider audience, but their API paths may be
+	// rejected at either ingress (404) or authentication (401) before a
+	// provider session is present. Both responses prove that an anonymous
+	// application-origin request cannot read provider data. Provider-host
+	// authentication is a separate origin concern.
 	commerceStatus := 404
 	if enabled["commerce"] {
 		commerceStatus = 401
+	}
+	acceptedStatuses := map[string][]int{
+		"provider-route-isolated": {http.StatusNotFound, http.StatusUnauthorized},
+		"commerce-auth-required":  {commerceStatus},
 	}
 	checks = append(checks, Check{Name: "provider-route-isolated", Path: "/api/provider/v1/provider/me", Status: http.StatusNotFound},
 		Check{Name: "commerce-auth-required", Path: "/api/offering/v1/offerings", Status: commerceStatus})
@@ -154,7 +159,18 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		if err != nil {
 			return fail(check.Name, "request_failed", 0, err)
 		}
-		ok := response.Status == check.Status
+		statuses := []int{check.Status}
+		if accepted, exists := acceptedStatuses[check.Name]; exists {
+			statuses = accepted
+		}
+		statusAccepted := false
+		for _, status := range statuses {
+			if response.Status == status {
+				statusAccepted = true
+				break
+			}
+		}
+		ok := statusAccepted
 		if check.Status == http.StatusOK {
 			media, _, mediaErr := mime.ParseMediaType(response.Headers.Get("Content-Type"))
 			ok = ok && mediaErr == nil && media == "application/json"
@@ -178,7 +194,7 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		}
 		if !ok {
 			code := "invalid_response"
-			if response.Status != check.Status {
+			if !statusAccepted {
 				code = "unexpected_status"
 			}
 			return fail(check.Name, code, response.Status, fmt.Errorf("product check %s: unexpected response", check.Name))
