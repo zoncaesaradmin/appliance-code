@@ -232,12 +232,31 @@ func TestFoundationAPISecretsAndDurableLogs(t *testing.T) {
 			t.Fatal("host log path not pinned to prime")
 		}
 		volumes := pod["volumes"].([]any)
-		if len(volumes) != 1 || at(volumes[0].(map[string]any), "hostPath", "path") != path || at(volumes[0].(map[string]any), "hostPath", "type") != "Directory" {
+		if tt.name == "provider-svc" && (len(volumes) != 1 || at(volumes[0].(map[string]any), "hostPath", "path") != path || at(volumes[0].(map[string]any), "hostPath", "type") != "Directory") {
 			t.Fatal("service log must mount prepared service-only host directory")
 		}
 		mounts := foundationContainer(t, docs, tt.name)["volumeMounts"].([]any)
-		if len(mounts) != 1 || mounts[0].(map[string]any)["mountPath"] != path {
+		if tt.name == "provider-svc" && (len(mounts) != 1 || mounts[0].(map[string]any)["mountPath"] != path) {
 			t.Fatal("service may mount only its own log directory")
+		}
+		if tt.name == "offering-svc" {
+			if len(volumes) != 2 || at(volumes[0].(map[string]any), "configMap", "name") != "approval-policy" || at(volumes[1].(map[string]any), "hostPath", "path") != path {
+				t.Fatal("offering service must mount approval policy and its prepared log directory")
+			}
+			if len(mounts) != 2 || mounts[0].(map[string]any)["mountPath"] != "/etc/zon/approval-policy" || mounts[1].(map[string]any)["mountPath"] != path {
+				t.Fatal("offering service must mount approval policy read-only and its own log directory")
+			}
+		}
+	}
+	policy := findByKindAndName(docs, "ConfigMap", "approval-policy")
+	if policy == nil || !strings.Contains(fmt.Sprint(at(policy, "data", "approval-policy.json")), "offering-participation") || !strings.Contains(fmt.Sprint(at(policy, "data", "approval-policy.json")), "zone-membership") {
+		t.Fatal("approval policy ConfigMap is missing workflow defaults")
+	}
+	for _, name := range []string{"identity", "offering-svc"} {
+		env := foundationEnv(foundationContainer(t, docs, name))
+		key := "ZON_APPROVAL_POLICY_PATH"
+		if env[key] == nil || env[key]["value"] != "/etc/zon/approval-policy/approval-policy.json" {
+			t.Fatalf("%s approval policy path=%v", name, env[key])
 		}
 	}
 	if offering["OFFERING_SVC_PROVIDER_URL"]["value"] != "http://provider-svc.ace-apps.svc.cluster.local:8080" {

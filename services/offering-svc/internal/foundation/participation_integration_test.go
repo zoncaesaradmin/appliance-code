@@ -121,6 +121,32 @@ func TestPostgresFoundation(t *testing.T) {
 			t.Fatalf("stale version: %v", err)
 		}
 	})
+	t.Run("auto approval policy", func(t *testing.T) {
+		db := cluster.Open(t, schemaSQL)
+		d := &foundationDirectory{role: "provider-admin"}
+		policy := approval.Policy{Workflows: map[string]approval.Mode{offeringParticipationKind: approval.ModeAuto}}
+		s, err := NewPostgresStoreWithPolicy(db, d, nil, policy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := WithOperatorAccount(t.Context(), fixtureAccount)
+		foundationExec(t, db, `INSERT INTO offering_catalog(slug,name) VALUES('auto-app','Automatic fixture')`)
+		foundationExec(t, db, `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled) VALUES($1,'auto-app',true)`, fixtureAccount)
+		item, err := s.RequestOfferingAccess(ctx, fixtureActor, fixtureProvider, "auto-app", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.Status != approval.Approved || item.Version != 2 || item.ReviewedBy != autoApprovalActor || item.Enabled {
+			t.Fatalf("automatic decision: %+v", item)
+		}
+		var decisions int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM offering_audit_events WHERE action='participation.decided'`).Scan(&decisions); err != nil {
+			t.Fatal(err)
+		}
+		if decisions != 1 {
+			t.Fatalf("automatic decision audit count=%d", decisions)
+		}
+	})
 	t.Run("rejection resubmission preserves history", func(t *testing.T) {
 		s, _, ctx := fixture(t)
 		pending := request(t, s, ctx)

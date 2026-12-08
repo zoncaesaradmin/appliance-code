@@ -1,3 +1,6 @@
+# appliance-code/sdk/golang/approval v0.0.0 => ../../sdk/golang/approval
+## explicit; go 1.26.0
+appliance-code/sdk/golang/approval
 # appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000 => ../../sdk/golang/servicehealth
 ## explicit; go 1.26.0
 appliance-code/sdk/golang/servicehealth
@@ -44,6 +47,7 @@ golang.org/x/text/transform
 golang.org/x/text/unicode/bidi
 golang.org/x/text/unicode/norm
 golang.org/x/text/width
+# appliance-code/sdk/golang/approval => ../../sdk/golang/approval
 # appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
 # appliance-code/sdk/golang/messaging => ../../sdk/golang/messaging
 # appliance-code/sdk/golang/gen/messaging => ../../sdk/golang/gen/messaging

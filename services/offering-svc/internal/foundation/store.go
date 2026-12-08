@@ -1,10 +1,12 @@
 package foundation
 
 import (
+	"appliance-code/sdk/golang/approval"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"regexp"
 	"time"
 )
@@ -21,12 +23,17 @@ var (
 )
 
 type PostgresStore struct {
-	db        *sql.DB
-	providers ProviderDirectory
-	modules   *ModuleRegistry
+	db           *sql.DB
+	providers    ProviderDirectory
+	modules      *ModuleRegistry
+	approvalMode approval.Mode
 }
 
 func NewPostgresStore(db *sql.DB, providers ProviderDirectory, modules *ModuleRegistry) (*PostgresStore, error) {
+	return NewPostgresStoreWithPolicy(db, providers, modules, approval.Policy{})
+}
+
+func NewPostgresStoreWithPolicy(db *sql.DB, providers ProviderDirectory, modules *ModuleRegistry, policy approval.Policy) (*PostgresStore, error) {
 	if db == nil {
 		return nil, errors.New("missing foundation database")
 	}
@@ -36,7 +43,14 @@ func NewPostgresStore(db *sql.DB, providers ProviderDirectory, modules *ModuleRe
 	if err := modules.validateCatalog(); err != nil {
 		return nil, err
 	}
-	return &PostgresStore{db: db, providers: providers, modules: modules}, nil
+	mode := policy.ModeFor(offeringParticipationKind)
+	if mode == approval.ModeUnknown {
+		mode = approval.ModeManual
+	}
+	if mode != approval.ModeManual && mode != approval.ModeAuto {
+		return nil, fmt.Errorf("unsupported offering approval mode %q", mode)
+	}
+	return &PostgresStore{db: db, providers: providers, modules: modules, approvalMode: mode}, nil
 }
 
 type CatalogOffering struct {

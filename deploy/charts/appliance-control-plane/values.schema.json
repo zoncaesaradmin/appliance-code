@@ -56,6 +56,19 @@
         }
       }
     },
+    "approvalPolicy": {
+      "type": "object",
+      "required": ["workflows"],
+      "properties": {
+        "workflows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["manual", "auto", "auto-if-no-admin"]
+          }
+        }
+      }
+    },
     "ui": {
       "type": "object",
       "required": [

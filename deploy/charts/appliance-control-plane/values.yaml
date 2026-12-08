@@ -29,6 +29,13 @@ rollout:
   dnsSupport:
     enabled: true
 
+# Product behavior switches for approval workflows. The file is loaded once by
+# approval-using services at boot. Keep modes deterministic and domain-owned.
+approvalPolicy:
+  workflows:
+    offering-participation: manual
+    zone-membership: auto-if-no-admin
+
 identity:
   instance: appliance
 

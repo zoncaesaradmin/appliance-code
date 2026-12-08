@@ -1,0 +1,11 @@
+{{- if eq (include "appliance-control-plane.aceAppsEnabled" .) "true" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: approval-policy
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.labels" . | nindent 4 }}
+data:
+  approval-policy.json: {{ dict "workflows" .Values.approvalPolicy.workflows | toJson | quote }}
+{{- end }}

@@ -42,6 +42,8 @@ spec:
             {{- end }}
             - name: APPLICATION_IDENTITY_TRUSTED_PROXIES
               value: {{ .Values.applicationServices.identity.trustedProxies | quote }}
+            - name: ZON_APPROVAL_POLICY_PATH
+              value: /etc/zon/approval-policy/approval-policy.json
             - name: APPLICATION_IDENTITY_DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -82,4 +84,13 @@ spec:
             httpGet:
               path: /health/ready
               port: http
+          volumeMounts:
+            - name: approval-policy
+              mountPath: /etc/zon/approval-policy
+              readOnly: true
+      volumes:
+        - name: approval-policy
+          configMap:
+            name: approval-policy
+            defaultMode: 0440
 {{- end }}

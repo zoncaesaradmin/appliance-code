@@ -57,6 +57,8 @@ spec:
               value: :{{ .Values.applicationServices.offeringSvc.service.port }}
             - name: OFFERING_SVC_CHANNEL_ID
               value: {{ .Values.applicationServices.offeringSvc.channelID | quote }}
+            - name: ZON_APPROVAL_POLICY_PATH
+              value: /etc/zon/approval-policy/approval-policy.json
             - name: OFFERING_SVC_DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -82,9 +84,16 @@ spec:
             periodSeconds: 10
             failureThreshold: 3
           volumeMounts:
+            - name: approval-policy
+              mountPath: /etc/zon/approval-policy
+              readOnly: true
             - name: application-log
               mountPath: /data/zon/logs/offering-svc
       volumes:
+        - name: approval-policy
+          configMap:
+            name: approval-policy
+            defaultMode: 0440
         # Installer-owned, preserved across upgrades: UID/GID 10014, mode 2755.
         - name: application-log
           hostPath:

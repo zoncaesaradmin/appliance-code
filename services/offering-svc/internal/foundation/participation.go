@@ -11,6 +11,12 @@ import (
 	"time"
 )
 
+const (
+	offeringParticipationKind = "offering-participation"
+	autoApprovalActor         = "system:approval-policy"
+	autoApprovalReason        = "auto-approved by policy"
+)
+
 // AccessRequest is the offering-owned current participation projection. Decision
 // history remains in separate requests; provider preferences never live on them.
 type AccessRequest struct {
@@ -119,6 +125,26 @@ func (s *PostgresStore) RequestOfferingAccess(ctx context.Context, actor, provid
 	if err != nil {
 		return item, err
 	}
+	if s.approvalMode == approval.ModeAuto {
+		next, changed, err := approval.Decide(toApprovalRequest(item), autoApprovalActor, approval.Decision{Status: approval.Approved, Reason: autoApprovalReason, Version: item.Version}, time.Now())
+		if err != nil {
+			return AccessRequest{}, err
+		}
+		if !changed {
+			return AccessRequest{}, errors.New("auto approval did not change pending request")
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE offering_access_requests SET status=$2,version=$3,review_reason=$4,reviewed_at=$5,reviewed_by=$6,updated_at=now() WHERE id=$1`, id, next.Status, next.Version, next.Reason, next.ReviewedAt, autoApprovalActor); err != nil {
+			return AccessRequest{}, err
+		}
+		if err = auditAccess(ctx, tx, autoApprovalActor, item.OperatorAccountID, "participation.decided", id, map[string]string{"mode": string(s.approvalMode), "reason": next.Reason}); err != nil {
+			return AccessRequest{}, err
+		}
+		item.Status = next.Status
+		item.Version = next.Version
+		item.ReviewReason = next.Reason
+		item.ReviewedAt = next.ReviewedAt
+		item.ReviewedBy = autoApprovalActor
+	}
 	if err := tx.Commit(); err != nil {
 		return item, err
 	}
@@ -191,9 +217,7 @@ func (s *PostgresStore) ReviewOfferingAccess(ctx context.Context, actor, id stri
 	if err != nil {
 		return item, err
 	}
-	intent := func(i AccessRequest) approval.Request {
-		return approval.Request{ID: i.ID, Kind: "offering-participation", TargetID: i.ProviderID + ":" + i.CatalogSlug, ScopeID: i.OperatorAccountID, RequestedBy: i.RequestedBy, Status: i.Status, Version: i.Version, ReviewedBy: i.ReviewedBy, Reason: i.ReviewReason, ReviewedAt: i.ReviewedAt}
-	}
+	intent := toApprovalRequest
 	_, changed, err := approval.Decide(intent(item), actor, d, time.Now())
 	if err != nil {
 		return item, err
@@ -242,6 +266,10 @@ func (s *PostgresStore) ReviewOfferingAccess(ctx context.Context, actor, id stri
 		return item, err
 	}
 	return s.accessResult(ctx, actor, true, item)
+}
+
+func toApprovalRequest(i AccessRequest) approval.Request {
+	return approval.Request{ID: i.ID, Kind: offeringParticipationKind, TargetID: i.ProviderID + ":" + i.CatalogSlug, ScopeID: i.OperatorAccountID, RequestedBy: i.RequestedBy, Status: i.Status, Version: i.Version, ReviewedBy: i.ReviewedBy, Reason: i.ReviewReason, ReviewedAt: i.ReviewedAt}
 }
 
 func auditAccess(ctx context.Context, tx *sql.Tx, actor, account, action, id string, value any) error {

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
@@ -63,12 +64,16 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxIdleTime(2 * time.Minute)
+	policy, err := approval.LoadFile(os.Getenv("ZON_APPROVAL_POLICY_PATH"))
+	if err != nil {
+		return errors.New("invalid approval policy configuration")
+	}
 
 	directory, err := providerclient.New(os.Getenv("OFFERING_SVC_PROVIDER_URL"), os.Getenv("OFFERING_SVC_INTERNAL_AUTH"))
 	if err != nil {
 		return errors.New("invalid provider API configuration")
 	}
-	base, err := foundation.NewPostgresStore(db, directory, nil)
+	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, nil, policy)
 	if err != nil {
 		return errors.New("cannot initialize offering store")
 	}

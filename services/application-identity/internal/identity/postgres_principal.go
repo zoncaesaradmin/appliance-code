@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/approval"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -72,6 +73,8 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 	return memberships, nil
 }
 
+const zoneMembershipKind = "zone-membership"
+
 func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -91,18 +94,26 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	if distance > float64(joinRadiusM)/1000 {
 		return JoinRequest{}, ErrJoinTooFar
 	}
-	var hasAdmin bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identity_zone_admins WHERE zone_id = $1 AND operator_account_id = $2 AND status = 'active')`, zoneID, operatorAccountID).Scan(&hasAdmin); err != nil {
-		return JoinRequest{}, fmt.Errorf("check zonity admins: %w", err)
-	}
+	const (
+		adminReviewMode = "admin_review"
+		noAdminMode     = "auto_no_admin"
+	)
 	status := "pending"
-	approvalMode := "admin_review"
-	if !hasAdmin {
-		status = "approved"
-		approvalMode = "auto_no_admin"
+	approvalMode := adminReviewMode
+	autoApproved := false
+	switch s.approvalMode {
+	case approval.ModeAutoIfNoAdmin:
+		var hasAdmin bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identity_zone_admins WHERE zone_id = $1 AND operator_account_id = $2 AND status = 'active')`, zoneID, operatorAccountID).Scan(&hasAdmin); err != nil {
+			return JoinRequest{}, fmt.Errorf("check zonity admins: %w", err)
+		}
+		if !hasAdmin {
+			status = "approved"
+			approvalMode = noAdminMode
+			autoApproved = true
+		}
 	}
 	var request JoinRequest
-	autoApproved := status == "approved"
 	var storedApprovedAt sql.NullTime
 	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, operator_account_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
 	if err != nil {

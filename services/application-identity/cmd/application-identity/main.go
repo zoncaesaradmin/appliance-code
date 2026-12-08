@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/application-identity/internal/identity"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -122,6 +123,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	policy, err := approval.LoadFile(os.Getenv("ZON_APPROVAL_POLICY_PATH"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "invalid approval policy configuration")
+		os.Exit(1)
+	}
 	db, err := sql.Open("pgx", c.databaseURL)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot open identity database")
@@ -173,7 +179,7 @@ func main() {
 		_ = server.Shutdown(context.Background())
 		return
 	}
-	store, err := identity.NewPostgresStore(db, c.rateKey)
+	store, err := identity.NewPostgresStoreWithPolicy(db, c.rateKey, policy)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
