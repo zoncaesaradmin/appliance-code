@@ -27,14 +27,15 @@ The public API is:
   authoritative Geo catalog through protected internal Geo APIs. Identity does
   not copy microzone names, coordinates, or geometry. The small
   `identity_zones` table remains only as an Identity-owned reference and
-  onboarding-policy anchor for join requests, memberships, and zonity
+  membership anchor for join requests, memberships, and zonity
   administrators. Its current `zone_id`/`id` values are the Geo-created
   microzone IDs; they are not a separate application-generated Zonity ID.
   `identity_zones.zone_type` is a synchronized onboarding reference to the
   authoritative Geo zone classification. The Geo zone record owns the
   constrained values `residential` and `commercial`; Identity mirrors the
   value for join and membership responses and never derives it from geometry
-  or coordinates.
+  or coordinates. The legacy `join_radius_m` column is retained for schema
+  compatibility. The shared onboarding policy supplies the active distance limit.
 
 The public auth paths remain available through this service as a routing
 boundary, but are always forwarded to the deployment-configured Auth Service
@@ -68,9 +69,13 @@ technical microzone ID is not a user-facing identity.
 Joining and requesting a new zonity require the application session;
 the channel discovery link alone is read-only. Join requests are accepted only
 when the coordinates submitted for the join (browser GPS or a user-selected
-map point) are within each microzone's join radius (1 km by default), and are
-auto-approved only when that microzone has no active zonity admin; otherwise
-they remain pending for zonity admin review. There is no end-user zonity
+map point) are within 10 km of the authoritative microzone center, the same
+maximum distance used by nearby discovery. The identity database records those
+coordinates with the server's original request time. Retries preserve the
+record. An active membership records its activation time separately. Join
+coordinates stay internal to the identity service. Requests are auto-approved
+only when that microzone has no active zonity admin; otherwise they remain
+pending for zonity admin review. There is no end-user zonity
 creation API; creation is reserved for authorized operator staff in
 the Geo workspace. Zone creation assigns the trusted operator-account context and
 the zone type. Staff must explicitly classify a new zonity as `commercial`

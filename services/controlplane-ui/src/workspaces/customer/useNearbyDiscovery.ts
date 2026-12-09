@@ -6,6 +6,11 @@ import { useResourceClient } from "../../platform/ResourceBoundary";
 import { customerResources } from "./resources";
 
 export type GeoLocation = MapLocation & { accuracy?: number };
+export type ZonityJoinResult = {
+  zoneID: string;
+  name: string;
+  status: "approved" | "pending" | "rejected";
+};
 type Source = "current" | "pinned";
 type Status = "idle" | "locating" | "loading" | "ready" | "joined";
 
@@ -18,7 +23,12 @@ function cachedLocation(key?: string): GeoLocation | null {
 }
 
 /** Both customer discovery surfaces share location, search and join behavior. */
-export function useNearbyDiscovery(options: { discoveryToken?: string; locationStorageKey?: string; verifySession?: boolean; onJoined?: () => void } = {}) {
+export function useNearbyDiscovery(options: {
+  discoveryToken?: string;
+  locationStorageKey?: string;
+  verifySession?: boolean;
+  onJoined: (result: ZonityJoinResult) => void;
+}) {
   const cache = useResourceClient();
   const { discoveryToken = "", locationStorageKey, verifySession = false } = options;
   const onJoined = useRef(options.onJoined);
@@ -29,7 +39,6 @@ export function useNearbyDiscovery(options: { discoveryToken?: string; locationS
   const [zones, setZones] = useState<NearbyZone[]>([]);
   const [status, setStatus] = useState<Status>("locating");
   const [selected, setSelected] = useState("");
-  const [joinMode, setJoinMode] = useState("");
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
   const [location, setLocation] = useState<GeoLocation | null>(() => cachedLocation(locationStorageKey));
@@ -75,7 +84,7 @@ export function useNearbyDiscovery(options: { discoveryToken?: string; locationS
     joinBusy.current = null;
     setJoining(false);
     setLocation(cachedLocation(locationStorageKey));
-    setJoinMode(""); setLocationNeedsSearch(false);
+    setLocationNeedsSearch(false);
     locate();
     return () => { active.current = false; revision.current += 1; };
   }, [locate, locationStorageKey]);
@@ -93,16 +102,22 @@ export function useNearbyDiscovery(options: { discoveryToken?: string; locationS
     setLocationNeedsSearch(true); setZones([]); setSelected("");
   }
   async function join() {
-    if (!selected || !location || joinBusy.current !== null || status !== "ready" || choosingAnother) return;
+    const zone = zones.find((candidate) => candidate.id === selected);
+    if (!zone || !location || joinBusy.current !== null || status !== "ready" || choosingAnother) return;
     const current = revision.current;
     joinBusy.current = current; setJoining(true); setError("");
     try {
       if (verifySession) await applicationAuth.session();
       if (!active.current || current !== revision.current) return;
-      const result = await applicationAuth.join(selected, location.latitude, location.longitude);
-      if (cache?.current()) void cache.invalidate([customerResources.memberships]);
+      const result = await applicationAuth.join(zone.id, location.latitude, location.longitude);
+      if (result.zone_id !== zone.id || (result.status !== "approved" && result.status !== "pending" && result.status !== "rejected")) {
+        if (active.current && current === revision.current) setError("Could not confirm the status of your join request.");
+        return;
+      }
+      if (result.status === "approved" && cache?.current()) void cache.invalidate([customerResources.memberships]);
       if (!active.current || current !== revision.current) return;
-      setJoinMode(result.approval_mode); setStatus("joined"); onJoined.current?.();
+      setStatus("joined");
+      onJoined.current({ zoneID: zone.id, name: zone.name, status: result.status });
     } catch (reason) {
       if (!active.current || current !== revision.current) return;
       if (verifySession && requiresSignIn(reason)) navigate(`/app/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -114,5 +129,5 @@ export function useNearbyDiscovery(options: { discoveryToken?: string; locationS
   }
   const mapInteractive = Boolean(location) && !joining && !["joined", "locating", "loading"].includes(status);
   const showLocationActions = !joining && !["joined", "locating", "loading"].includes(status);
-  return { zones, status, selected, setSelected, joinMode, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions };
+  return { zones, status, selected, setSelected, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions };
 }

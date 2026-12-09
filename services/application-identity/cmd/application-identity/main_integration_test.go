@@ -121,14 +121,51 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	input := `{"user_id":"` + user + `","operator_account_id":"` + account + `","geo_zone_id":"zone-fixture"}`
 	call("POST", "/internal/v1/customer-access/check", input, false, 403)
 	call("POST", "/internal/v1/customer-access/check", input, true, 403)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","longitude":77.6}`, false, 400)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":null}`, false, 400)
 	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":0,"longitude":0}`, false, 403)
-	joined := call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.9,"longitude":77.6}`, false, 201)
+	// Existing zone references with the old 1 km column still use the shared
+	// discovery and join limit.
+	if err := store.EnsureZoneReference(t.Context(), account, "zone-fixture", "residential"); err != nil {
+		t.Fatal(err)
+	}
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.991,"longitude":77.6}`, false, 403)
+	joined := call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6}`, false, 201)
 	var request identity.JoinRequest
 	if err := json.Unmarshal(joined, &request); err != nil {
 		t.Fatal(err)
 	}
-	if request.Status != "approved" {
-		t.Fatalf("no-admin policy status=%s", request.Status)
+	if request.Status != "approved" || request.DistanceKM < 3.1 || request.DistanceKM > 3.2 {
+		t.Fatalf("expected approved request about 3.1 km away, got %+v", request)
+	}
+	type joinRecord struct {
+		latitude, longitude   float64
+		requestedAt, joinedAt time.Time
+	}
+	readJoinRecord := func() joinRecord {
+		t.Helper()
+		var record joinRecord
+		err := db.QueryRowContext(t.Context(), `
+			SELECT r.join_latitude, r.join_longitude, r.requested_at, m.joined_at
+			FROM identity_zone_join_requests r
+			JOIN identity_zone_memberships m USING (user_id, operator_account_id, zone_id)
+			WHERE r.user_id = $1 AND r.operator_account_id = $2 AND r.zone_id = 'zone-fixture'`, user, account,
+		).Scan(&record.latitude, &record.longitude, &record.requestedAt, &record.joinedAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return record
+	}
+	original := readJoinRecord()
+	if original.latitude != 12.928 || original.longitude != 77.6 || original.requestedAt.IsZero() || !original.joinedAt.Equal(original.requestedAt) {
+		t.Fatalf("unexpected stored join record: %+v", original)
+	}
+	if err := ensureSchema(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.931,"longitude":77.61}`, false, 200)
+	if retried := readJoinRecord(); retried != original {
+		t.Fatalf("retry changed the original join record: got %+v, want %+v", retried, original)
 	}
 	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
 	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
@@ -142,6 +179,7 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	if _, err := db.Exec(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, user); err != nil {
 		t.Fatal(err)
 	}
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6}`, false, 403)
 	call("POST", "/internal/v1/customer-access/check", input, true, 403)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)

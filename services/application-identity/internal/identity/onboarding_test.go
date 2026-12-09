@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -31,10 +32,8 @@ type capturedJoinStore struct {
 	zoneID                string
 	zoneOperatorAccountID string
 	zoneType              string
-	zoneLatitude          float64
-	zoneLongitude         float64
-	submittedLatitude     float64
-	submittedLongitude    float64
+	latitude, longitude   float64
+	requestedAt           time.Time
 }
 
 func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneOperatorAccountID, zoneID, zoneType string) error {
@@ -44,12 +43,10 @@ func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneOperatorA
 	return nil
 }
 
-func (s *capturedJoinStore) CreateZoneJoinRequest(_ context.Context, _, _, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, _ time.Time) (JoinRequest, error) {
+func (s *capturedJoinStore) CreateZoneJoinRequest(_ context.Context, _, _, zoneID string, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error) {
 	s.zoneID = zoneID
-	s.zoneLatitude = zoneLatitude
-	s.zoneLongitude = zoneLongitude
-	s.submittedLatitude = latitude
-	s.submittedLongitude = longitude
+	s.latitude, s.longitude = latitude, longitude
+	s.requestedAt = requestedAt
 	return JoinRequest{ZoneID: zoneID, Status: "approved", ApprovalMode: "auto_no_admin"}, nil
 }
 
@@ -59,6 +56,8 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 		ApplicationUserID: "user-1",
 		OperatorAccountID: "operator-1",
 	}})
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	service.now = func() time.Time { return now }
 	service.SetGeoZoneReader(fixedGeoZoneReader{zone: Zone{
 		ID:                "zone-1",
 		Name:              "Local",
@@ -68,24 +67,25 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 		Longitude:         77.7000,
 	}})
 
-	const selectedLatitude = 12.705
-	const selectedLongitude = 77.706
-	if _, _, err := service.RequestJoin(context.Background(), "session", "zone-1", selectedLatitude, selectedLongitude); err != nil {
+	// Use the submitted point near the authoritative Geo center, including a
+	// location that previously appeared in discovery but failed the 1 km check.
+	request, _, err := service.RequestJoin(t.Context(), "session", "zone-1", 12.728, 77.7000)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if store.zoneID != "zone-1" {
-		t.Fatalf("zone ID = %q", store.zoneID)
+	if request.DistanceKM < 3.1 || request.DistanceKM > 3.2 {
+		t.Fatalf("join distance = %f km, want about 3.1 km", request.DistanceKM)
 	}
-	if store.zoneOperatorAccountID != "default-operator-account" {
-		t.Fatalf("zone owner operator account ID = %q", store.zoneOperatorAccountID)
+	if store.zoneID != "zone-1" || store.zoneOperatorAccountID != DefaultOperatorAccountID || store.zoneType != string(ZoneTypeCommercial) {
+		t.Fatalf("wrong zone reference: %q %q %q", store.zoneID, store.zoneOperatorAccountID, store.zoneType)
 	}
-	if store.zoneType != string(ZoneTypeCommercial) {
-		t.Fatalf("zone type = %q", store.zoneType)
+	if store.latitude != 12.728 || store.longitude != 77.7000 || !store.requestedAt.Equal(now) {
+		t.Fatalf("wrong join record: point=(%f, %f) requested_at=%v", store.latitude, store.longitude, store.requestedAt)
 	}
-	if store.zoneLatitude != 12.7000 || store.zoneLongitude != 77.7000 {
-		t.Fatalf("GeoData center = %f, %f", store.zoneLatitude, store.zoneLongitude)
-	}
-	if store.submittedLatitude != selectedLatitude || store.submittedLongitude != selectedLongitude {
-		t.Fatalf("submitted join location = %f, %f", store.submittedLatitude, store.submittedLongitude)
+
+	store.zoneID = ""
+	_, _, err = service.RequestJoin(t.Context(), "session", "zone-1", 12.791, 77.7000)
+	if !errors.Is(err, ErrJoinTooFar) || store.zoneID != "" {
+		t.Fatalf("outside-radius request: err=%v, wrote zone reference=%q", err, store.zoneID)
 	}
 }

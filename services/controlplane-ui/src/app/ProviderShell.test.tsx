@@ -4,10 +4,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProviderShell } from "./ProviderShell";
 
 const navigate = vi.hoisted(() => vi.fn());
+const getProviderContext = vi.hoisted(() => vi.fn());
+const admin = { id: "admin-business", name: "Admin business", active: true };
+const staff = { id: "staff-business", name: "Staff business", active: true };
 
 vi.mock("../lib/navigate", () => ({ navigate }));
-vi.mock("../workspaces/provider/ProviderContext", () => ({
-  ProviderContextBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>
+vi.mock("../workspaces/provider/api/provider", () => ({
+  providerClient: { getProviderContext }
 }));
 vi.mock("../pages/ProviderPage", () => ({
   ProviderPage: () => <div data-testid="provider-page" />
@@ -18,6 +21,7 @@ let root: Root;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getProviderContext.mockResolvedValue({ providers: [admin], selected_provider_id: admin.id, role: "provider-admin" });
   element = document.createElement("div");
   document.body.append(element);
   root = createRoot(element);
@@ -28,30 +32,66 @@ afterEach(() => {
   element.remove();
 });
 
-it("shows the provider destinations and keeps the current offering highlighted", async () => {
+it("keeps operational offering pages highlighted under Dashboard", async () => {
   await act(async () => {
     root.render(<ProviderShell pathname="/provider/offerings/example" onLogout={vi.fn(async () => undefined)} />);
   });
 
   const nav = element.querySelector('nav[aria-label="Provider workspace"]');
-  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Offerings", "Tools"]);
-  expect(nav?.querySelector('[aria-current="page"]')?.textContent).toBe("Offerings");
+  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Tools"]);
+  expect(nav?.querySelector('[aria-current="page"]')?.textContent).toBe("Dashboard");
 });
 
-it("keeps profile and sign out in the predictable account menu", async () => {
+it("puts Offerings in Account only while the selected business grants admin access", async () => {
+  getProviderContext.mockImplementation(async (id?: string) => ({
+    providers: [admin, staff],
+    selected_provider_id: id,
+    role: id === admin.id ? "provider-admin" : id ? "provider-operator" : undefined
+  }));
+  await act(async () => root.render(<ProviderShell pathname="/provider" onLogout={vi.fn()} />));
+  const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
+  const menuOffering = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/offerings"]');
+  const choose = async (id: string) => {
+    await act(async () => {
+      const select = element.querySelector("select")!;
+      select.value = id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  await act(async () => trigger.click());
+  expect(menuOffering()).toBeNull();
+  await choose(admin.id);
+  expect(trigger.textContent).toContain(admin.name);
+  await act(async () => menuOffering()!.click());
+  expect(navigate).toHaveBeenCalledWith("/provider/offerings");
+  await act(async () => trigger.click());
+  await choose(staff.id);
+  expect(trigger.textContent).toContain(staff.name);
+  expect(menuOffering()).toBeNull();
+});
+
+it("links home and notifications from the header and puts Settings in the account dropdown", async () => {
   const onLogout = vi.fn(async () => undefined);
   await act(async () => {
     root.render(<ProviderShell pathname="/provider" onLogout={onLogout} />);
   });
 
-  await act(async () => (element.querySelector(".provider-shell__user") as HTMLButtonElement).click());
-  expect(element.querySelector('[role="menu"]')?.textContent).toContain("Profile");
-  expect(element.querySelector('[role="menu"]')?.textContent).toContain("Staff");
-  expect(element.querySelector('[role="menu"]')?.textContent).toContain("Sign out");
-  await act(async () => (element.querySelector('[role="menuitem"]') as HTMLButtonElement).click());
-  expect(navigate).toHaveBeenCalledWith("/provider/profile");
+  const brand = element.querySelector('a[aria-label="Provider workspace home"]')!;
+  expect(brand.getAttribute("href")).toBe("/provider");
+  expect(brand.querySelector("img")?.getAttribute("src")).toBe("/provider-logo-square.png");
+  expect(element.querySelector('a[aria-label="Notifications"]')?.getAttribute("href")).toBe("/provider/notifications");
 
-  await act(async () => (element.querySelector(".provider-shell__user") as HTMLButtonElement).click());
-  await act(async () => Array.from(element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((item) => item.textContent === "Sign out")?.click());
+  const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
+  await act(async () => trigger.click());
+  const choices = () => Array.from(element.querySelectorAll<HTMLElement>(".workspace-header__menu a, .workspace-header__menu button"));
+  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Staff", "Settings", "Sign out"]);
+  await act(async () => element.querySelector("main")!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  expect(choices()).toEqual([]);
+  await act(async () => trigger.click());
+  await act(async () => choices().find((item) => item.textContent === "Settings")!.click());
+  expect(navigate).toHaveBeenCalledWith("/provider/settings");
+
+  await act(async () => trigger.click());
+  await act(async () => choices().find((item) => item.textContent === "Sign out")!.click());
   expect(onLogout).toHaveBeenCalledTimes(1);
 });

@@ -191,6 +191,26 @@ visual review remains part of integration; DOM tests do not certify visual contr
 | R10 | Provider/operator substring routing and no compiled offering entry boundary | Exact route definitions, empty validated compiled registry and synthetic audience consumer tests; unregistered routes cannot become landing pages |
 | R14 / R17 | Provider tests mocked an all-purpose facade and documented mixed route behavior | Scoped client/page/controller tests and this route/API mapping; backend real-handler/database verification remains integration-owned |
 
+## Workspace spacing and typography
+
+- Use the `--workspace-space-*` scale in `workspace.css`. It is based on
+  quarter-rem steps. Pair a label and its supporting text with
+  `--workspace-space-1`, separate related rows or actions with
+  `--workspace-space-2`, and use `--workspace-space-4` to
+  `--workspace-space-6` between sections. Let a layout's `gap` own the
+  spacing between groups so child margins do not stack.
+- Use `--workspace-type-dialog` for dialog titles, `--workspace-type-body`
+  for row labels and content, and `--workspace-type-caption` for supporting
+  text. Keep page-wide heading defaults at low specificity so a component
+  can set its own role without depending on stylesheet import order.
+- Reuse `workspace-dialog.css` for selection dialogs. Put the title and close
+  control in `workspace-dialog__header`, then the list or other content, then
+  `workspace-dialog__actions` with the primary action first. The dialog sets
+  a responsive gap between those three groups. Use a compact width for a
+  short choice list and the wide variant for maps. Keep controls at least
+  2.75rem tall and let labels wrap. Verify both narrow mobile and desktop
+  layouts with realistic content lengths.
+
 ## Aesthetic direction
 
 - Direction: editorial service index rather than an appliance dashboard
@@ -221,7 +241,7 @@ visual review remains part of integration; DOM tests do not certify visual contr
   card or wordmark overlay so the artwork stays fully visible.
 - The application shell has customer-only destinations. Its Offerings page
   shows a nearby-discovery action and resolves the current zonity from the
-  authorized memberships. Activity and Account are available from the same bar.
+  authorized memberships. Activity shares the tab bar and Account is in the header.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
@@ -240,9 +260,11 @@ visual review remains part of integration; DOM tests do not certify visual contr
   Keep the desktop map compact enough that the action buttons remain visible
   without unnecessary scrolling. Do not add a second competing search entry on
   the landing page; keep “Find a zonity” as the single opener. The nearby
-  dialog keeps only **Choose another location** after a successful
-  current-location search; closing uses the standard close control or the
-  surrounding scrim.
+  dialog keeps only **Choose another location** as the alternate action after
+  a successful current-location search. After a join request, return to the
+  Offerings home and show the outcome there. Select the newly joined zonity
+  once it appears in the membership list. Keep **Find a zonity** in Settings
+  for customers who want to join another zonity later.
 - The Geo microzone registry is a compact data tool, not a landing page. It
   uses one full-width bordered ledger surface: title and refresh in the header,
   one name/ID search row, a tenant-scoped table (name, type, tenant context,
@@ -303,8 +325,14 @@ Keep the first viewport for a decision or task. Use quiet surfaces, compact
 headers, descriptive titles, and Burgundy for the main action. Use readable
 text with status colors. Provider rows can be denser than customer offering tiles.
 
-Use labeled bottom navigation for stable destinations, with the active tab
-visible through ordinary detail views. Use a page title and Back in detail
+Use the same header structure in both workspaces. The logo links home and the
+notification bell sits beside the Account dropdown. Profile, Settings and
+Sign out belong in the dropdown. The provider's dropdown displays the selected
+business name and truncates long names visually on narrow screens.
+
+Use labeled navigation for stable destinations. Place it at the bottom on
+narrow screens and directly below the header on wider screens. Keep the active
+tab visible through ordinary detail views. Use a page title and Back in detail
 views, including browser and device Back. Return to the previous list with its
 filters and scroll position. A focused review flow may temporarily replace
 the bar with a reachable primary action. Use sheets for short choices like
@@ -327,7 +355,7 @@ Your offerings                            Available here
   Laundry                        ›          Laundry                        ›
   1 to review · 4 pickups                   Schedule a pickup
 
-Dashboard   Work   Offerings   Tools      Offerings     Activity      Account
+Dashboard      Work      Tools                  Offerings     Activity
 ```
 
 ### Provider
@@ -336,22 +364,26 @@ Dashboard   Work   Offerings   Tools      Offerings     Activity      Account
 | --- | --- |
 | Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
 | Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
-| Offerings | Open enabled offerings, see participation status, and use Browse offerings to request or enable another offering. |
+| Account → Offerings | Provider admins manage enabled offerings and use Browse offerings to request or enable another offering for the selected provider. |
 | Tools | Use and manage business tools for the active provider account. The page title is Business tools. |
 
 1. After OTP and provider context resolution, show Dashboard. An incomplete
    profile has one completion action. With several providers, show the
    selected business explicitly and prompt for a choice when the context
    cannot resolve one. Keep profile, staff and sign-out in the provider account
-   menu. Never mix counts or work from separate providers.
-2. Use one linked card per enabled offering. The card shows the name, a
-   meaningful availability state and up to two operational facts supplied by
-   the module. Put work requiring attention first with stable ordering within
+   menu. Show Offerings there only to admins of the selected provider. Never
+   mix counts or work from separate providers.
+2. Use one card per enabled offering and link its name to the statistics page.
+   The card shows the name, availability and a short summary from its module.
+   An order-based module may show received today, pending and completed. The
+   detail page can add total and monthly volume, status breakdown and reporting
+   time zone. Modules can supply their own card metrics and detail layout.
+   Put work requiring attention first with stable ordering within
    each group. The aggregate attention row opens Work, filtered to actionable
    items across this provider's offerings. A real zero appears only after a
    successful read. Use an unavailable state with retry when a summary fails.
-3. From Dashboard or Offerings, a card opens the selected offering's operational
-   view directly. Put its actionable list first. From a list, one tap opens
+3. From Dashboard, a card opens the selected offering's operational view
+   directly for authorized staff. Put its actionable list first. From a list, one tap opens
    the item, showing the request, fulfillment details and allowed actions.
    A water delivery might call for confirming a request. Laundry might call
    for confirming a pickup. Put offering configuration behind a labeled
@@ -375,7 +407,7 @@ Dashboard   Work   Offerings   Tools      Offerings     Activity      Account
 | --- | --- |
 | Offerings | See the selected zonity, resume an active request, and open an available offering in one tap. |
 | Activity | Follow current and completed items across offerings without remembering which one created them. |
-| Account | Manage the customer profile and zonity memberships, and sign out. |
+| Account dropdown | Open Profile or Settings, manage zonity membership, and sign out. |
 
 1. Show Offerings after sign-in. Customers with one active zonity go straight
    to the offerings there. With several, show the current zonity and let the

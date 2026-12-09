@@ -44,14 +44,27 @@ it("lets a customer choose a later provider, submit, and track the provider's co
   await click("Provider view");
   await act(async () => { const select = element.querySelector("select")!; select.value = "lake"; select.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(element.textContent).toContain("1 to review");
-  await click("Work"); await click("Open request"); await click("Confirm request");
+  const summary = (title: string) => {
+    const card = Array.from(element.querySelectorAll("section.card")).find((row) => row.querySelector("h2")?.textContent === title);
+    return Array.from(card?.querySelectorAll("dd") ?? [], (count) => count.textContent);
+  };
+  expect(summary("Water cans")).toEqual(["1", "1", "0"]);
+  expect(summary("Laundry")).toEqual(["0", "0", "0"]);
+  await click("View Water cans statistics");
+  expect(element.textContent).toContain("Received this month");
+  expect(element.textContent).toContain("By status");
+  await click("View work"); await click("Open request"); await click("Confirm request");
   expect(element.textContent).toContain("Status: Confirmed");
+  await click("Mark completed");
+  expect(element.textContent).toContain("Status: Completed");
+  await click("Dashboard");
+  expect(summary("Water cans")).toEqual(["1", "0", "1"]);
   await click("Customer view"); await click("Activity");
-  expect(element.textContent).toContain("DEMO-1 · Confirmed");
+  expect(element.textContent).toContain("DEMO-1 · Completed");
   expect(element.textContent).not.toContain("DEMO-2");
   await click("Open request");
   expect(element.textContent).toContain("42 Lake Road");
-  expect(element.textContent).toContain("Status: Confirmed");
+  expect(element.textContent).toContain("Status: Completed");
   await act(async () => root.unmount()); element.remove();
 });
 

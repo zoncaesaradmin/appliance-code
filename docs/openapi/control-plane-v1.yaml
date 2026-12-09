@@ -6648,8 +6648,11 @@ paths:
       security:
         - customerSession: []
       description: >-
-        Discovery token alone cannot authorize joining. Uses actual location, authoritative zone visibility
-        and join radius; existing request returns 200, new request 201.
+        Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the
+        authoritative center of a zonity visible to the customer, matching the maximum nearby search radius.
+        The service records the submitted point and time of the first request for this zonity. Retries
+        preserve that record. Approval rules still apply. An existing request is returned with its original
+        decision. An approved request can be reused only while its membership is active.
       parameters:
         - $ref: '#/components/parameters/ApplicationOrigin'
       requestBody:
@@ -6659,6 +6662,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
+              required:
+                - zone_id
+                - latitude
+                - longitude
               properties:
                 discovery_token:
                   type: string

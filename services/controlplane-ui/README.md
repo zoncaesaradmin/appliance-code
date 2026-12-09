@@ -223,6 +223,10 @@ Start `npm run dev:mock` and open `/prototype/` on the local development
 server. This isolated, in-memory fixture lets a reviewer choose a lower-ranked
 water provider, submit a sample request, switch to the provider view, confirm it,
 and follow the status in Activity. Laundry exercises a different input flow.
+In the provider view, select Lake Services to compare the Water cans and
+Laundry statistics. The counts start at zero and update from sample requests
+for that provider and offering. Open an offering’s statistics to see the
+reporting periods and the breakdown by status.
 Data is lost on reload; no appliance API, real provider, or order is involved.
 The prototype is not registered as an offering or included in the production
 Vite inputs.

@@ -477,7 +477,7 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.RadiusKM == 0 {
-		input.RadiusKM = maxNearbyRadiusKM
+		input.RadiusKM = onboardingRadiusKM
 	}
 	zones, principal, err := h.Service.Nearby(r.Context(), h.onboardingCredentials(r, struct {
 		DiscoveryToken string `json:"discovery_token"`
@@ -530,24 +530,32 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		DiscoveryToken string  `json:"discovery_token"`
-		ZoneID         string  `json:"zone_id"`
-		Latitude       float64 `json:"latitude"`
-		Longitude      float64 `json:"longitude"`
+		DiscoveryToken string   `json:"discovery_token"`
+		ZoneID         string   `json:"zone_id"`
+		Latitude       *float64 `json:"latitude"`
+		Longitude      *float64 `json:"longitude"`
 	}
 	if !readAuthJSON(w, r, &input) {
+		return
+	}
+	if input.Latitude == nil || input.Longitude == nil {
+		authError(w, r, http.StatusBadRequest, "Choose a valid zone and share your location.")
 		return
 	}
 	// A discovery link is enough to inspect nearby public zones, but joining
 	// requires an application login session. This keeps channel identity and
 	// authenticated membership requests separate.
-	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, input.Latitude, input.Longitude)
+	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, *input.Latitude, *input.Longitude)
 	if errors.Is(err, ErrInvalidZone) {
 		authError(w, r, http.StatusBadRequest, "Choose a valid zone and share your location.")
 		return
 	}
 	if errors.Is(err, ErrJoinTooFar) {
 		authError(w, r, http.StatusForbidden, "You are outside this zonity's join radius.")
+		return
+	}
+	if errors.Is(err, ErrJoinInactive) {
+		authError(w, r, http.StatusForbidden, "Your membership in this zonity is no longer active.")
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {

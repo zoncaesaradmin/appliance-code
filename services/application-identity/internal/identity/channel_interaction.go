@@ -169,7 +169,7 @@ func (s *Service) handleChannelInput(ctx context.Context, token string, input Ch
 		return ChannelInteractionResult{Actions: serviceMenuActions()}, current
 	}
 	if input.Kind == channelInputLocation {
-		zones, _, err := s.Nearby(ctx, token, "", *input.Latitude, *input.Longitude, maxNearbyRadiusKM)
+		zones, _, err := s.Nearby(ctx, token, "", *input.Latitude, *input.Longitude, onboardingRadiusKM)
 		if err != nil {
 			current.State = channelStateAwaitingLocation
 			current.Latitude, current.Longitude = input.Latitude, input.Longitude
@@ -203,14 +203,20 @@ func (s *Service) handleChannelInput(ctx context.Context, token string, input Ch
 		request, _, err := s.RequestJoin(ctx, token, input.ActionID, *current.Latitude, *current.Longitude)
 		if errors.Is(err, ErrJoinTooFar) {
 			current.State = channelStateAwaitingLocation
-			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "That location is outside this zonity's 1 km join area."}, locationRequestAction()}}, current
+			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: fmt.Sprintf("That location is more than %g km from the zonity center.", onboardingRadiusKM)}, locationRequestAction()}}, current
 		}
-		if err != nil {
+		if errors.Is(err, ErrJoinInactive) {
+			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your membership in this zonity is no longer active."}}}, current
+		}
+		if err != nil && !errors.Is(err, ErrJoinExists) {
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "I couldn't submit that join request. Please try again."}}}, current
 		}
 		if request.Status == "approved" {
 			current.State = channelStateMember
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "You're in! Your zonity membership is active."}, serviceMenuActions()[0]}}, current
+		}
+		if request.Status == "rejected" {
+			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your request to join this zonity was declined."}}}, current
 		}
 		current.State = channelStateJoinPending
 		return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your request was sent to the zonity admin."}}}, current

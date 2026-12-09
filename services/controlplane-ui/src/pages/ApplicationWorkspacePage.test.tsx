@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApplicationWorkspacePage } from "./ApplicationWorkspacePage";
 import { ApplicationAuthError } from "../lib/applicationAuth";
+import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { resetDomStorage } from "../test/domStorage";
 import type { Session } from "../types";
 
@@ -20,6 +21,7 @@ let element: HTMLDivElement;
 let root: Root;
 const getCurrentPosition = vi.fn();
 const zone = { id: "zone-1", name: "Nearby community", latitude: 12, longitude: 77, distance_km: 1, inside_boundary: true };
+const approved = { zone_id: zone.id, status: "approved", approval_mode: "auto_no_admin" };
 beforeEach(() => {
   vi.resetAllMocks(); resetDomStorage();
   window.history.replaceState(null, "", "/app");
@@ -29,13 +31,17 @@ beforeEach(() => {
   getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 12, longitude: 77, accuracy: 10 } }));
   api.memberships.mockResolvedValue({ memberships: [] });
   api.nearby.mockResolvedValue({ zones: [zone] });
-  api.join.mockResolvedValue({ approval_mode: "auto_no_admin" });
+  api.join.mockResolvedValue(approved);
   api.session.mockResolvedValue({ authenticated: true });
 });
 afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 
+async function open(pathname: string) {
+  await act(async () => root.render(<ResourceBoundary audience="customer"><ApplicationWorkspacePage pathname={pathname} session={{} as Session} /></ResourceBoundary>));
+}
+
 async function render(surface: "dialog" | "page") {
-  await act(async () => root.render(<ApplicationWorkspacePage pathname={surface === "page" ? "/app/discover" : "/app"} session={{} as Session} />));
+  await open(surface === "page" ? "/app/discover" : "/app");
   if (surface === "dialog") await click("Find a zonity");
 }
 async function click(label: string) {
@@ -110,7 +116,7 @@ it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches
   expect(element.querySelector('[data-testid="map"]')).toBeNull();
 });
 
-it.each(["dialog", "page"] as const)("joins from the %s with the selected point and blocks duplicate submission", async (surface) => {
+it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offerings with the new zonity selected", async (surface) => {
   await render(surface);
   await act(async () => (element.querySelector('input[type="radio"]') as HTMLInputElement).click());
   let finish!: (result: unknown) => void;
@@ -121,9 +127,71 @@ it.each(["dialog", "page"] as const)("joins from the %s with the selected point 
   });
   expect(api.join).toHaveBeenCalledTimes(1);
   expect(api.join).toHaveBeenCalledWith("zone-1", 12, 77);
-  await act(async () => finish({ approval_mode: "auto_no_admin" }));
-  expect(element.textContent).toContain(surface === "dialog" ? "You joined this zonity" : "You are in");
-  expect(api.memberships).toHaveBeenCalledTimes(surface === "dialog" ? 2 : 0);
+  api.memberships.mockResolvedValue({ memberships: [
+    { zone_id: "other", name: "Another community" },
+    { zone_id: zone.id, name: zone.name }
+  ] });
+  await act(async () => finish(approved));
+  if (surface === "page") {
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/app", true);
+    await open("/app");
+  }
+  const heading = element.querySelector("h1");
+  expect(heading?.textContent).toBe("Offerings");
+  expect(document.activeElement).toBe(heading);
+  expect(element.querySelector('[role="dialog"], input[type="radio"]')).toBeNull();
+  expect(element.textContent).toContain(`You joined ${zone.name}.`);
+  expect(element.textContent).not.toContain("Choose a zonity");
+  expect(element.textContent).not.toContain("Find a zonity");
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
+  expect(Array.from(element.querySelectorAll("option"), (option) => option.label)).toEqual(["Another community", zone.name]);
+  expect(api.memberships).toHaveBeenCalledTimes(surface === "dialog" ? 2 : 1);
+});
+
+it("closes the picker and shows the pending decision on Offerings", async () => {
+  api.join.mockResolvedValue({ zone_id: zone.id, status: "pending", approval_mode: "manual" });
+  await render("dialog");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await click("Request access");
+  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  expect(element.querySelector("h1")?.textContent).toBe("Offerings");
+  expect(element.querySelector('[role="status"]')?.textContent).toBe(`Your request to join ${zone.name} is awaiting approval.`);
+  expect(element.textContent).not.toContain("Find a zonity");
+  expect(api.memberships).toHaveBeenCalledOnce();
+});
+
+it("keeps the picker open when the join request fails", async () => {
+  api.join.mockRejectedValue(new ApplicationAuthError(409, "This request could not be submitted."));
+  await render("dialog");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await click("Request access");
+  const dialog = element.querySelector('[role="dialog"]');
+  expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe("This request could not be submitted.");
+  expect(dialog?.querySelector('input[type="radio"]:checked')).not.toBeNull();
+});
+
+it("keeps other memberships usable while a new membership refresh is incomplete", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }] });
+  await render("page");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await click("Request access");
+  await open("/app");
+  expect(element.querySelector("h2")?.textContent).toBe("Another community");
+  expect(element.textContent).toContain("Refresh zonity memberships");
+
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }, { zone_id: zone.id, name: zone.name }] });
+  await click("Refresh zonity memberships");
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
+
+  const nextZone = { ...zone, id: "next", name: "Next community" };
+  api.nearby.mockResolvedValue({ zones: [nextZone] });
+  api.join.mockResolvedValue({ zone_id: nextZone.id, status: "pending", approval_mode: "admin_review" });
+  await render("page");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await click("Request access");
+  await open("/app");
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
+  expect(element.textContent).toContain("Your request to join Next community is awaiting approval.");
 });
 
 it("preserves tokenized full-page discovery, cached fallback and fresh geolocation", async () => {

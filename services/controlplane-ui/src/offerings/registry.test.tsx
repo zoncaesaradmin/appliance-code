@@ -40,3 +40,19 @@ it("does not promote catalog definitions or another audience into module routes"
   expect(registry.resolve("/provider/offerings")).toBeUndefined();
   expect(registry.resolve("/provider/tools/synthetic")).toBeUndefined();
 });
+
+it("advertises dashboard statistics only for offerings with a provider entry", () => {
+  const Component = () => null;
+  const dashboard = { loadStatistics: async () => ({ summary: [], groups: [] }) };
+  expect(() => createOfferingModuleRegistry([{ slug: "no-audience", entries: {} }])).toThrow("Invalid offering audiences");
+  expect(() => createOfferingModuleRegistry([{
+    slug: "customer-only", entries: { customer: Component }, providerDashboard: dashboard
+  }])).toThrow("Provider dashboard requires a provider entry");
+
+  const registry = createOfferingModuleRegistry([{
+    slug: "provider-dashboard", entries: { provider: Component }, providerDashboard: dashboard
+  }]);
+  expect(registry.describe()).toEqual([{ slug: "provider-dashboard", audiences: ["provider"] }]);
+  expect(registry.providerDashboard("provider-dashboard")).toBe(dashboard);
+  expect(registry.providerDashboard("customer-only")).toBeUndefined();
+});

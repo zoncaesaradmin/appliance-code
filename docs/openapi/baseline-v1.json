@@ -2274,7 +2274,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/join"
       },
-      "wireSha256": "d5c23c0a3c61616dbd5d51c0be6c913934a1fc0d4dce65f2518f6eb8109bde29"
+      "wireSha256": "9cb838ce2ae540fabb9f7df5c5b1377eec7d10fa6fa866bd38168cf41c8a3254"
     },
     {
       "operationId": "requestProviderOfferingAccess",

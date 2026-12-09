@@ -2,8 +2,7 @@ import type { WorkspaceDestination } from "../../platform/components/WorkspaceNa
 
 export const customerNavigation = [
   { label: "Offerings", path: "/app", icon: "catalog" },
-  { label: "Activity", path: "/app/activity", icon: "files" },
-  { label: "Account", path: "/app/account", icon: "user" }
+  { label: "Activity", path: "/app/activity", icon: "files" }
 ] satisfies readonly WorkspaceDestination[];
 
 export function customerNavigationPath(pathname: string): string {

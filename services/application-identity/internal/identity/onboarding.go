@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	maxNearbyRadiusKM  = 10.0
+	onboardingRadiusKM = 10.0
 	maxNearbyResults   = 5
-	defaultJoinRadiusM = 1000
 )
 
 var (
@@ -24,6 +23,7 @@ var (
 	ErrInvalidZoneName = errors.New("invalid zone name")
 	ErrJoinTooFar      = errors.New("join location is outside zone radius")
 	ErrJoinExists      = errors.New("join request already exists")
+	ErrJoinInactive    = errors.New("zonity membership is no longer active")
 )
 
 type Zone struct {
@@ -63,7 +63,7 @@ type OnboardingStore interface {
 	LookupDiscoveryPrincipal(context.Context, [32]byte, time.Time) (Principal, error)
 	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
 	EnsureZoneReference(context.Context, string, string, string) error
-	CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error)
+	CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error)
 	CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error)
 }
 
@@ -125,7 +125,7 @@ func (s *Service) ResolveChannelDiscovery(ctx context.Context, request ChannelSe
 }
 
 func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken string, latitude, longitude, radiusKM float64) ([]Zone, Principal, error) {
-	if !validCoordinates(latitude, longitude) || radiusKM <= 0 || radiusKM > maxNearbyRadiusKM {
+	if !validCoordinates(latitude, longitude) || radiusKM <= 0 || radiusKM > onboardingRadiusKM {
 		return nil, Principal{}, ErrInvalidLocation
 	}
 	principal, err := s.principalForOnboarding(ctx, sessionToken, discoveryToken)
@@ -155,7 +155,6 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	if s.geoZoneReader == nil {
 		return JoinRequest{}, Principal{}, errors.New("Geo zone catalog is unavailable")
 	}
-	zoneLatitude, zoneLongitude := 0.0, 0.0
 	zone, zoneErr := s.geoZoneReader.GetZone(ctx, principal.OperatorAccountID, zoneID)
 	if errors.Is(zoneErr, ErrGeoZoneNotFound) {
 		return JoinRequest{}, Principal{}, ErrInvalidZone
@@ -163,14 +162,20 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	if zoneErr != nil {
 		return JoinRequest{}, Principal{}, zoneErr
 	}
-	zoneLatitude, zoneLongitude = zone.Latitude, zone.Longitude
+	// Match Geo discovery's center-distance calculation at the same location.
+	// The Geo lookup above independently rechecks visibility and the current center.
+	distance := haversineKM(latitude, longitude, zone.Latitude, zone.Longitude)
+	if distance > onboardingRadiusKM {
+		return JoinRequest{}, Principal{}, ErrJoinTooFar
+	}
 	if err := store.EnsureZoneReference(ctx, zone.OperatorAccountID, zoneID, string(zone.ZoneType)); err != nil {
 		return JoinRequest{}, Principal{}, err
 	}
 	// latitude/longitude are the user's selected join location. They may come
 	// from browser GPS or from a custom map pin; joining does not require a
 	// second current-location lookup.
-	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, zoneLatitude, zoneLongitude, latitude, longitude, s.now())
+	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, latitude, longitude, s.now())
+	request.DistanceKM = distance
 	return request, principal, err
 }
 
@@ -212,4 +217,15 @@ func (s *Service) principalForOnboarding(ctx context.Context, sessionToken, disc
 
 func validCoordinates(latitude, longitude float64) bool {
 	return !math.IsNaN(latitude) && !math.IsInf(latitude, 0) && !math.IsNaN(longitude) && !math.IsInf(longitude, 0) && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+}
+
+func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusKM = 6371.0088
+	lat1 *= math.Pi / 180
+	lat2 *= math.Pi / 180
+	dLat := lat2 - lat1
+	dLon := (lon2 - lon1) * math.Pi / 180
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	a = math.Min(a, 1)
+	return earthRadiusKM * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }

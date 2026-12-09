@@ -43,6 +43,10 @@ bounded collection. Avoid full-page reloads and redundant fetches. Preserve
 the appliance palette for console UI and the Zonited brand palette for
 operator/provider/customer application UI.
 
+For workspace UI, follow the typography and spacing rules in
+`services/controlplane-ui/DESIGN.md`. Reuse the existing workspace tokens and
+component styles for titles, rows and action groups.
+
 ## Collections and selection
 
 - Model repeatable domain entities as collections even when the first deployment

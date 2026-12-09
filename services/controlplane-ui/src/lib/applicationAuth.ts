@@ -74,6 +74,7 @@ const memberMessages = new Set([
   "Memberships are unavailable.",
   "Choose a valid zone and share your location.",
   "You are outside this zonity's join radius.",
+  "Your membership in this zonity is no longer active.",
   "Could not submit the zone request.",
   "Enter a zone name between 2 and 100 characters.",
   "Sign in before requesting a new zonity.",

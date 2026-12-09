@@ -26,7 +26,7 @@ func (proxyStore) ListActiveMemberships(context.Context, string, string) ([]Acti
 
 func (proxyStore) EnsureZoneReference(context.Context, string, string, string) error { return nil }
 
-func (proxyStore) CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error) {
+func (proxyStore) CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, time.Time) (JoinRequest, error) {
 	return JoinRequest{}, nil
 }
 

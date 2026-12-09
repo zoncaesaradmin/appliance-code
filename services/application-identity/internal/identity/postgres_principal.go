@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math"
 	"time"
 )
 
@@ -38,10 +37,10 @@ func (s *PostgresStore) LookupDiscoveryPrincipal(ctx context.Context, tokenHash 
 
 func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneOperatorAccountID, zoneID, zoneType string) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO identity_zones (id, operator_account_id, zone_type, join_radius_m, created_at)
-		VALUES ($1, $2, $3, $4, now())
+		INSERT INTO identity_zones (id, operator_account_id, zone_type, created_at)
+		VALUES ($1, $2, $3, now())
 		ON CONFLICT (id) DO UPDATE SET zone_type = EXCLUDED.zone_type`,
-		zoneID, zoneOperatorAccountID, zoneType, defaultJoinRadiusM)
+		zoneID, zoneOperatorAccountID, zoneType)
 	if err != nil {
 		return fmt.Errorf("ensure zone reference: %w", err)
 	}
@@ -75,24 +74,19 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 
 const zoneMembershipKind = "zone-membership"
 
-func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, zoneLatitude, zoneLongitude, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("begin zone join request: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var joinRadiusM int
 	var zoneType ZoneType
-	err = tx.QueryRowContext(ctx, `SELECT join_radius_m, zone_type FROM identity_zones WHERE id = $1 FOR SHARE`, zoneID).Scan(&joinRadiusM, &zoneType)
+	err = tx.QueryRowContext(ctx, `SELECT zone_type FROM identity_zones WHERE id = $1 FOR SHARE`, zoneID).Scan(&zoneType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return JoinRequest{}, ErrInvalidZone
 	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("load join zone: %w", err)
-	}
-	distance := haversineKM(latitude, longitude, zoneLatitude, zoneLongitude)
-	if distance > float64(joinRadiusM)/1000 {
-		return JoinRequest{}, ErrJoinTooFar
 	}
 	const (
 		adminReviewMode = "admin_review"
@@ -114,16 +108,38 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 		}
 	}
 	var request JoinRequest
-	var storedApprovedAt sql.NullTime
-	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_join_requests (user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7::timestamptz) ON CONFLICT (user_id, operator_account_id, zone_id) DO UPDATE SET requested_at = identity_zone_join_requests.requested_at RETURNING zone_id, status, approval_mode, approved_at`, userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &storedApprovedAt)
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO identity_zone_join_requests
+			(user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at, join_latitude, join_longitude)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7, $8, $9)
+		ON CONFLICT (user_id, operator_account_id, zone_id) DO NOTHING
+		RETURNING zone_id, status, approval_mode`,
+		userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now, latitude, longitude,
+	).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode)
+	request.ZoneType = zoneType
+	if errors.Is(err, sql.ErrNoRows) {
+		// A retry reads the original decision without granting membership again.
+		var activeMembership bool
+		err = tx.QueryRowContext(ctx, `
+			SELECT r.zone_id, r.status, r.approval_mode, COALESCE(m.status = 'active', false)
+			FROM identity_zone_join_requests r
+			LEFT JOIN identity_zone_memberships m USING (user_id, operator_account_id, zone_id)
+			WHERE r.user_id = $1 AND r.operator_account_id = $2 AND r.zone_id = $3`,
+			userID, operatorAccountID, zoneID,
+		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &activeMembership)
+		if err != nil {
+			return JoinRequest{}, fmt.Errorf("read existing zone join request: %w", err)
+		}
+		if request.Status == "approved" && !activeMembership {
+			return JoinRequest{}, ErrJoinInactive
+		}
+		return request, ErrJoinExists
+	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
 	}
-	request.ApprovalMode = approvalMode
-	request.ZoneType = zoneType
-	request.DistanceKM = distance
 	if request.Status == "approved" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4) ON CONFLICT (user_id, operator_account_id, zone_id) DO UPDATE SET status = 'active'`, userID, operatorAccountID, zoneID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4)`, userID, operatorAccountID, zoneID, now); err != nil {
 			return JoinRequest{}, fmt.Errorf("create zone membership: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = 'onboarded' WHERE id = $1`, userID); err != nil {
@@ -145,16 +161,6 @@ func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, o
 		return ZoneCreationRequest{}, fmt.Errorf("create zone creation request: %w", err)
 	}
 	return request, nil
-}
-
-func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadiusKM = 6371.0088
-	lat1 *= math.Pi / 180
-	lat2 *= math.Pi / 180
-	dLat := lat2 - lat1
-	dLon := (lon2 - lon1) * math.Pi / 180
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2)
-	return earthRadiusKM * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
 func (s *PostgresStore) ResolveChannelSession(ctx context.Context, request ChannelSessionRequest, tokenHash [32]byte, sessionID string, now, expires time.Time) (Principal, error) {

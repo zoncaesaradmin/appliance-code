@@ -82,7 +82,7 @@ and the last processed provider event ID.
    message immediately; no separate welcome text is sent.
 4. GeoData returns nearby zones within 10 km.
 5. WhatsApp receives a native list of zones.
-6. Identity re-fetches the selected zone and enforces the 1 km join-radius rule.
+6. Identity re-fetches the selected zone and checks the same 10 km center distance as discovery.
 7. The result is automatically approved when no active zonity admin exists;
    otherwise it is pending admin review.
 
@@ -96,8 +96,8 @@ number. The application flow is:
    state used by all other channels.
 3. Send the native WhatsApp location-request message.
 4. The user taps WhatsApp's `Send location` control.
-5. Continue with GeoData discovery, zonity selection, and the existing 1 km
-   join validation.
+5. Continue with GeoData discovery, zonity selection, and the shared 10 km
+   join limit.
 
 Do not create separate first-time and resume templates for this milestone.
 `zonity_onboarding` is the reusable invitation for a user who has not yet

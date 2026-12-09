@@ -10,7 +10,10 @@ import { useResourceClient } from "../../platform/ResourceBoundary";
 type ActiveProvider = { provider?: ProviderSummary; role?: string; canManage: boolean; refresh: () => Promise<unknown>; updateProfile: (profile: ProviderSummary) => void };
 const Context = createContext<ActiveProvider | undefined>(undefined);
 
-export function ProviderContextBoundary(props: { children: React.ReactNode }) {
+export function ProviderContextBoundary(props: {
+  children: React.ReactNode;
+  layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; canManage: boolean }) => React.ReactNode;
+}) {
   // Selection is scoped to this mounted, authenticated shell, never browser storage.
   const [selection, setSelection] = useState<string>();
   const [choices, setChoices] = useState<ProviderSummary[]>([]);
@@ -24,13 +27,14 @@ export function ProviderContextBoundary(props: { children: React.ReactNode }) {
   const provider = selectedID ? providers.find((item) => item.id === selectedID) : providers.length === 1 ? providers[0] : undefined;
   const unresolved = !!resource.data && (!!(selectedID && !provider) || !!(selection && selectedID !== selection) || (providers.length > 1 && !provider));
   const role = provider ? resource.data?.role : undefined;
+  const canManage = !unresolved && !!provider?.active && role === "provider-admin" && !resource.refreshing && !resource.error;
   function updateProfile(saved: ProviderSummary) {
     // Other cached selections contain profile summaries too. Keep them lazy,
     // but do not allow a warm selection to revive an older business name.
     void resource.invalidate([providerResources.contexts], false, false);
     resource.update((current) => ({ ...current, providers: current.providers.map((item) => item.id === saved.id ? saved : item) }));
   }
-  return <>
+  const content = <>
     {(providers.length > 1 || unresolved || selection !== undefined) && <label className="workspace-field">Provider
       <select className="workspace-input" value={providers.some((item) => item.id === (selection ?? selectedID)) ? selection ?? selectedID : ""} onChange={(event) => setSelection(event.target.value || undefined)}>
         <option value="">Choose a provider</option>
@@ -40,8 +44,9 @@ export function ProviderContextBoundary(props: { children: React.ReactNode }) {
     <ResourceState {...resource} label="provider context" />
     {unresolved && <p role="alert">Provider context is ambiguous or incomplete. Choose a provider to resolve its scoped role before continuing.</p>}
     {(unresolved || (resource.error && selection !== undefined)) && <button type="button" className="button button--secondary" onClick={() => { if (selection === undefined) void resource.retry(); else { void resource.invalidate([providerResources.contexts], false); setSelection(undefined); } }}>Reload providers</button>}
-    {resource.data && !unresolved && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, role, canManage: !!provider?.active && role === "provider-admin" && !resource.refreshing && !resource.error, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile }}>{props.children}</Context.Provider>}
+    {resource.data && !unresolved && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, role, canManage, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile }}>{props.children}</Context.Provider>}
   </>;
+  return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, canManage }) : content;
 }
 
 export function useProviderContext(): ActiveProvider {

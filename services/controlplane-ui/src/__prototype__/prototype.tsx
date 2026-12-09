@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ProviderList } from "../offerings/ProviderList";
+import { OfferingMetrics, OfferingStatisticsDetail, type ProviderOfferingStatistics } from "../offerings/ProviderStatistics";
 
 type Kind = "water" | "laundry";
 type Provider = { id: string; name: string; kind: Kind; available: boolean; price: number };
 type Draft = { address: string; slot: string; quantity: number };
-type Request = Draft & { id: string; provider: Provider; status: "Requested" | "Confirmed" | "Completed" };
-type Screen = "offerings" | "providers" | "form" | "review" | "confirmation" | "activity" | "tracking" | "dashboard" | "work" | "detail";
+type Request = Draft & { id: string; provider: Provider; status: Stage; receivedAt: number };
+type Screen = "offerings" | "providers" | "form" | "review" | "confirmation" | "activity" | "tracking" | "dashboard" | "statistics" | "work" | "detail";
 type Stage = "Requested" | "Confirmed" | "Completed";
 type Route = {
   screen: Screen;
@@ -39,6 +40,32 @@ const businesses = new Map(providers.map(({ id, name }) => [id, name]));
 const initial: Route = { screen: "offerings" };
 const pageSize = 2;
 
+function sampleStatistics(kind: Kind, requests: Request[], now = new Date()): ProviderOfferingStatistics {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const countStatus = (status: Stage) => requests.filter((request) => request.status === status).length;
+  const completed = countStatus("Completed");
+  const metrics = {
+    today: { id: "today", label: "Received today", value: requests.filter((request) => request.receivedAt >= today).length },
+    month: { id: "month", label: "Received this month", value: requests.filter((request) => request.receivedAt >= month).length },
+    total: { id: "total", label: "Total received", value: requests.length },
+    pending: { id: "pending", label: "Pending", value: requests.length - completed },
+    completed: { id: "completed", label: "Completed", value: completed }
+  };
+  return {
+    reportingTimeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    summary: [metrics.today, metrics.pending, metrics.completed],
+    groups: [
+      { id: "volume", title: kind === "water" ? "Delivery orders" : "Pickup requests", metrics: [metrics.today, metrics.month, metrics.total, metrics.pending] },
+      { id: "statuses", title: "By status", metrics: [
+        { id: "requested", label: "Awaiting confirmation", value: countStatus("Requested") },
+        { id: "confirmed", label: kind === "water" ? "Delivery confirmed" : "Pickup confirmed", value: countStatus("Confirmed") },
+        metrics.completed
+      ] }
+    ]
+  };
+}
+
 export function Prototype() {
   const [route, setRoute] = useState<Route>(initial);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
@@ -55,7 +82,7 @@ export function Prototype() {
   const businessRequests = requests.filter((request) => request.provider.id === business);
   const relevant = businessRequests.filter((request) => request.status === stage && (!filter || request.provider.kind === filter));
   const matched = providers.filter((candidate) => candidate.kind === kind);
-  const providerMode = screen === "dashboard" || screen === "work" || screen === "detail";
+  const providerMode = screen === "dashboard" || screen === "statistics" || screen === "work" || screen === "detail";
 
   useEffect(() => {
     // Only indexes enter browser history. Drafts and request data stay in memory.
@@ -113,7 +140,7 @@ export function Prototype() {
     if (!navigator.onLine) { setError("Reconnect before submitting."); return; }
     const id = `DEMO-${submitted.current.size + 1}`;
     submitted.current.set(draftID, id);
-    const request: Request = { ...draft, id, provider, status: "Requested" };
+    const request: Request = { ...draft, id, provider, status: "Requested", receivedAt: Date.now() };
     setRequests((current) => [...current, request]);
     go({ screen: "confirmation", requestID: id }, true);
   }
@@ -217,13 +244,26 @@ export function Prototype() {
           <button onClick={() => showWork()}>{businessRequests.filter((request) => request.status === "Requested").length} to review</button>
           <div className="cards">{providers.filter((candidate) => candidate.id === business).map((candidate) => {
             const orders = businessRequests.filter((request) => request.provider.kind === candidate.kind);
-            return <button className="card" key={candidate.kind} onClick={() => showWork(candidate.kind)}>
-              <strong>{names[candidate.kind]}</strong>
-              <span>{orders.filter((request) => request.status === "Requested").length} to review · {orders.filter((request) => request.status === "Confirmed").length} in progress</span>
-            </button>;
+            return <section className="card" key={candidate.kind}>
+              <h2>{names[candidate.kind]}</h2>
+              <OfferingMetrics metrics={sampleStatistics(candidate.kind, orders).summary} />
+              <button onClick={() => go({ screen: "statistics", business, kind: candidate.kind })}>
+                View {names[candidate.kind]} statistics
+              </button>
+            </section>;
           })}</div>
         </> : <p>Choose a provider to view its work.</p>}
       </>;
+      break;
+    case "statistics":
+      if (kind && providers.some((candidate) => candidate.id === business && candidate.kind === kind)) {
+        content = <>
+          <button onClick={() => window.history.back()}>‹ Dashboard</button>
+          <h1>{names[kind]} statistics</h1>
+          <OfferingStatisticsDetail statistics={sampleStatistics(kind, businessRequests.filter((request) => request.provider.kind === kind))} />
+          <button onClick={() => showWork(kind)}>View work</button>
+        </>;
+      }
       break;
     case "work":
       content = <>

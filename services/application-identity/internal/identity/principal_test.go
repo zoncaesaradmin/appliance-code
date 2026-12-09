@@ -28,7 +28,7 @@ func (s *principalTestStore) ListActiveMemberships(context.Context, string, stri
 func (s *principalTestStore) EnsureZoneReference(context.Context, string, string, string) error {
 	return nil
 }
-func (s *principalTestStore) CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, float64, float64, time.Time) (JoinRequest, error) {
+func (s *principalTestStore) CreateZoneJoinRequest(context.Context, string, string, string, float64, float64, time.Time) (JoinRequest, error) {
 	return JoinRequest{}, nil
 }
 func (s *principalTestStore) CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error) {

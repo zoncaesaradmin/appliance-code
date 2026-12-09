@@ -1737,7 +1737,7 @@ export interface paths {
         put?: never;
         /**
          * Request membership of a nearby zonity
-         * @description Discovery token alone cannot authorize joining. Uses actual location, authoritative zone visibility and join radius; existing request returns 200, new request 201.
+         * @description Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active.
          */
         post: operations["requestCustomerZoneMembership"];
         delete?: never;
@@ -7339,9 +7339,9 @@ export interface operations {
                 "application/json": {
                     /** @description Accepted but not used to authorize membership. */
                     discovery_token?: string;
-                    zone_id?: string;
-                    latitude?: number;
-                    longitude?: number;
+                    zone_id: string;
+                    latitude: number;
+                    longitude: number;
                 };
             };
         };
