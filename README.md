@@ -8,6 +8,9 @@ These three repositories form the Zon appliance platform:
 
 The normal flow is: `appliance-code` produces product artifacts → `appliance-release` packages and signs them → `appliance-ctl` installs and operates them. Cross-repository changes must keep the signed manifest, image digests, chart values, namespaces, service endpoints, installer behavior, and tests aligned.
 
+See [PROJECT.md](PROJECT.md) for the shared functional model and working
+guidelines across all three repositories.
+
 Product repo for the appliance. V1 now ships two always-running product-facing
 services: the control plane and a separate React/TypeScript control-plane UI
 service. The repo is laid out for multiple independently versioned services and

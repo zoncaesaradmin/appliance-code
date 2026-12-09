@@ -54,3 +54,71 @@ The bundled application brand assets are the symbol marks, without the wordmark:
 `services/controlplane-ui/public/zonited-logo-circle.png` for compact UI
 identity and `services/controlplane-ui/public/zonited-logo-square.png` for
 PWA/icon contexts. Do not substitute the operator mark on application pages.
+
+## Three-repository project contract
+
+This repository is the product source in a single project:
+
+- `appliance-code` owns product services, UI, OpenAPI, catalogs and Helm charts.
+- `appliance-ctl` owns `zonctl`, signed-bundle validation and target lifecycle.
+- `appliance-release` builds/publishes the signed offline bundle and coordinates
+  release verification.
+
+The producer/consumer path is:
+
+```text
+product source → release-input → signed bundle → zonctl preload/Helm → running product
+```
+
+Every cross-repository contract change must update all affected producers,
+consumers, tests and documentation. Run `make verify` in every edited repo.
+
+## Identity and domain boundaries
+
+- The bootstrap appliance administrator is a console administrator, not an
+  operator staff member.
+- Fresh initialization creates one persisted `default-operator-account`.
+- Bootstrap operator credentials create a human operator user linked to that
+  account. Multiple operator staff users share the account.
+- General appliance users remain supported separately.
+- `provider-svc` owns provider profiles, provider staff, provider roles and
+  platform business-tool preferences.
+- `offering-svc` owns platform offering definitions, operator availability,
+  provider participation, approval history and existing generic commerce.
+- Provider profile completion needs no approval. Offering participation is
+  auto-approved and enabled by default for now; manual approval and history
+  remain supported.
+- Business tools are platform-wide and independent of operator offerings.
+- The foundation has no water-can business logic. Future applications must be
+  isolated modules or API consumers with their own data, rules and UI.
+- Console, operator, provider and customer sessions are separate audiences.
+  Hostnames select entrypoints but do not grant authorization.
+
+## API, UI and application rules
+
+- OpenAPI is the stable product boundary for UI, clients and services.
+- Domain contracts live under `docs/openapi/source/domains/` and common
+  definitions live in `docs/openapi/source/shared.yaml`.
+- Regenerate categorized and bundled public contracts after API changes.
+- Route APIs by stable service/domain prefixes rather than endpoint suffixes or
+  per-offering routing exceptions.
+- Do not expose SQL rows or copied membership tables as API contracts.
+- Keep approval, operator availability, provider participation, provider
+  enablement and application-specific business state distinct.
+- After mutations, invalidate/refresh only the affected card, resource or
+  bounded collection. Avoid full-page reloads and redundant fetches.
+- Keep appliance/console colors separate from Zonited application colors for
+  operator, provider and customer UI.
+
+## Development and release workflow
+
+- The production package is signed, pinned and air-gapped; runtime must not
+  require public internet access.
+- Local API tests and coverage are separate from deployment. Run them with
+  `make verify-api` or the release runner's explicit `--verify-local` option.
+- The normal release loop performs signed artifact, target health, UI and
+  installed API checks, but does not run local coverage automatically.
+- Fresh factory-reset installation is the current development data baseline;
+  do not add historical application-data migration work unless requested.
+- Do not run a real target/build-host release unless the user authorizes the
+  exact command in the current chat.

@@ -2,6 +2,47 @@
 
 These rules apply to all implementation and documentation in this repository.
 
+## Project Context
+
+This repository is the product source for the three-repository Zon Appliance /
+Zonited platform. Read `PROJECT.md` before changing product behavior. The
+release repository packages this repository's signed inputs, and `appliance-ctl`
+installs them; a change is incomplete until its cross-repository consumers are
+checked.
+
+Current functional boundaries:
+
+- Appliance administrator and general console users are distinct from the
+  operator domain. One persisted `default-operator-account` is created during
+  initialization; bootstrap operator credentials create a human operator user
+  linked to it, and multiple operator staff users may share it.
+- `provider-svc` owns provider profiles, provider staff, provider roles and
+  platform business-tool preferences. `offering-svc` owns catalog definitions,
+  operator availability, provider participation, approval history and existing
+  generic commerce. Do not duplicate membership or offering ownership across
+  services.
+- Provider profile completion is direct and needs no approval. Provider
+  offering requests are auto-approved/enabled by default for now; manual policy
+  and approval history remain reusable capabilities. Business tools are
+  platform-wide and independent of operator offering availability.
+- The foundation contains no water-can implementation. New applications must
+  use explicit APIs or isolated modules, own their own schemas/rules/screens,
+  and must not read another domain's SQL tables or impose universal commerce
+  semantics.
+- Console, operator, provider and customer sessions are separate audiences.
+  Host-based entrypoints are convenient routing only; API authorization remains
+  authoritative. Use clean API/service prefixes rather than suffix-based route
+  exceptions.
+- OpenAPI is the stable product boundary for UI, clients and services. Use
+  categorized domain sources plus `source/shared.yaml`, regenerate the public
+  artifacts, and update handlers, route metadata, clients and conformance tests
+  together.
+
+UI mutations should invalidate and refresh only the affected resource/card or
+bounded collection. Avoid full-page reloads and redundant fetches. Preserve
+the appliance palette for console UI and the Zonited brand palette for
+operator/provider/customer application UI.
+
 ## Offline-First Product
 
 - V1 has one production package: the complete air-gapped appliance bundle produced by `appliance-release`.
