@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -55,6 +56,68 @@ func authProductionDDL(t *testing.T) string {
 	return ""
 }
 
+func TestPrivatePostgresSerializesMembershipLimitsAcrossAccounts(t *testing.T) {
+	db := testdb.Start(t).Open(t, authProductionDDL(t))
+	if err := ensureSchema(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	const user = "22222222222222222222222222222222"
+	const account = identity.DefaultOperatorAccountID
+	const otherAccount = "another-operator-account"
+	if _, err := db.Exec(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,'+19999990002',CURRENT_TIMESTAMP)`, user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity_operator_accounts(id,display_name,status,created_at) VALUES ($1,'Another account','active',CURRENT_TIMESTAMP)`, otherAccount); err != nil {
+		t.Fatal(err)
+	}
+	store, err := identity.NewPostgresStore(db, []byte(strings.Repeat("k", 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zones := []struct{ account, id string }{{account, "zone-one"}, {otherAccount, "zone-two"}}
+	for _, zone := range zones {
+		if err := store.EnsureZoneReference(t.Context(), zone.account, zone.id, "residential"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := make(chan struct{})
+	results := make(chan error, len(zones))
+	for _, zone := range zones {
+		go func() {
+			<-start
+			_, err := store.CreateZoneJoinRequest(t.Context(), user, zone.account, zone.id, identity.MembershipTypeResident, 12.9, 77.6, time.Now())
+			results <- err
+		}()
+	}
+	close(start)
+	var created, limited int
+	for range zones {
+		switch err := <-results; {
+		case err == nil:
+			created++
+		case errors.Is(err, identity.ErrMembershipLimit):
+			limited++
+		default:
+			t.Errorf("unexpected join error: %v", err)
+		}
+	}
+	if created != 1 || limited != 1 {
+		t.Fatalf("resident results: %d created, %d limited", created, limited)
+	}
+	var activeZone, activeAccount string
+	if err := db.QueryRow(`SELECT zone_id, operator_account_id FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active'`, user).Scan(&activeZone, &activeAccount); err != nil {
+		t.Fatal(err)
+	}
+	secondAccount := account
+	if activeAccount == account {
+		secondAccount = otherAccount
+	}
+	_, err = store.CreateZoneJoinRequest(t.Context(), user, secondAccount, activeZone, identity.MembershipTypeNonResident, 12.9, 77.6, time.Now())
+	if !errors.Is(err, identity.ErrMembershipLinked) {
+		t.Fatalf("second active type for the same zonity: %v", err)
+	}
+}
+
 func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	db := testdb.Start(t).Open(t, authProductionDDL(t))
 	if err := ensureSchema(t.Context(), db); err != nil {
@@ -83,7 +146,8 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	defer auth.Close()
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": "zone-fixture", "name": "Fixture zone", "operator_account_id": account, "zone_type": "residential", "latitude": 12.9, "longitude": 77.6})
+		zoneID := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": zoneID, "name": "Fixture zone", "operator_account_id": account, "zone_type": "residential", "latitude": 12.9, "longitude": 77.6})
 	}))
 	defer geo.Close()
 	reader, err := identity.NewHTTPGeoZoneReader(geo.URL, key, geo.Client())
@@ -92,7 +156,7 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	}
 	service := identity.NewOnboardingService(store, "https://app.fixture", identity.HTTPPrincipalResolver{URL: auth.URL, Client: auth.Client()})
 	service.SetGeoZoneReader(reader)
-	limiter, err := identity.NewPostgresRequestLimiter(db, key, time.Minute, map[string]int{"/api/app/v1/onboarding/join": 10, "/api/app/v1/onboarding/zone-requests": 10})
+	limiter, err := identity.NewPostgresRequestLimiter(db, key, time.Minute, map[string]int{"/api/app/v1/onboarding/join": 20, "/api/app/v1/onboarding/zone-requests": 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,19 +187,21 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	call("POST", "/internal/v1/customer-access/check", input, true, 403)
 	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","longitude":77.6}`, false, 400)
 	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":null}`, false, 400)
-	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":0,"longitude":0}`, false, 403)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6}`, false, 400)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6,"membership_type":"other"}`, false, 400)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":0,"longitude":0,"membership_type":"resident"}`, false, 403)
 	// Existing zone references with the old 1 km column still use the shared
 	// discovery and join limit.
 	if err := store.EnsureZoneReference(t.Context(), account, "zone-fixture", "residential"); err != nil {
 		t.Fatal(err)
 	}
-	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.991,"longitude":77.6}`, false, 403)
-	joined := call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6}`, false, 201)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.991,"longitude":77.6,"membership_type":"resident"}`, false, 403)
+	joined := call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6,"membership_type":"resident"}`, false, 201)
 	var request identity.JoinRequest
 	if err := json.Unmarshal(joined, &request); err != nil {
 		t.Fatal(err)
 	}
-	if request.Status != "approved" || request.DistanceKM < 3.1 || request.DistanceKM > 3.2 {
+	if request.Status != "approved" || request.DistanceKM < 3.1 || request.DistanceKM > 3.2 || request.MembershipType != identity.MembershipTypeResident {
 		t.Fatalf("expected approved request about 3.1 km away, got %+v", request)
 	}
 	type joinRecord struct {
@@ -163,9 +229,19 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	if err := ensureSchema(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
-	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.931,"longitude":77.61}`, false, 200)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.931,"longitude":77.61,"membership_type":"resident"}`, false, 200)
 	if retried := readJoinRecord(); retried != original {
 		t.Fatalf("retry changed the original join record: got %+v, want %+v", retried, original)
+	}
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6,"membership_type":"non_resident"}`, false, 409)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-two","latitude":12.928,"longitude":77.6,"membership_type":"resident"}`, false, 409)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-two","latitude":12.928,"longitude":77.6,"membership_type":"non_resident"}`, false, 201)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-three","latitude":12.928,"longitude":77.6,"membership_type":"non_resident"}`, false, 409)
+	if err := store.EnsureZoneReference(t.Context(), account, "legacy-zone", "residential"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at) VALUES ($1,$2,'legacy-zone','active',CURRENT_TIMESTAMP)`, user, account); err != nil {
+		t.Fatal(err)
 	}
 	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
 	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)
@@ -173,13 +249,25 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM identity_zone_creation_requests`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("request retry created duplicates: count=%d error=%v", count, err)
 	}
-	call("GET", "/api/app/v1/onboarding/memberships", "", false, 200)
+	result := call("GET", "/api/app/v1/onboarding/memberships", "", false, 200)
+	var listed struct{ Memberships []identity.ActiveMembership }
+	if err := json.Unmarshal(result, &listed); err != nil {
+		t.Fatal(err)
+	}
+	gotTypes := make(map[string]identity.MembershipType)
+	for _, membership := range listed.Memberships {
+		gotTypes[membership.ZoneID] = membership.MembershipType
+	}
+	legacyType, hasLegacy := gotTypes["legacy-zone"]
+	if len(gotTypes) != 3 || !hasLegacy || legacyType != "" || gotTypes["zone-fixture"] != identity.MembershipTypeResident || gotTypes["zone-two"] != identity.MembershipTypeNonResident {
+		t.Fatalf("unexpected memberships: %v", gotTypes)
+	}
 	call("POST", "/internal/v1/customer-access/check", input, true, 204)
 	call("POST", "/internal/v1/customer-access/check", strings.Replace(input, account, "other-account", 1), true, 403)
 	if _, err := db.Exec(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, user); err != nil {
 		t.Fatal(err)
 	}
-	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6}`, false, 403)
+	call("POST", "/api/app/v1/onboarding/join", `{"zone_id":"zone-fixture","latitude":12.928,"longitude":77.6,"membership_type":"resident"}`, false, 403)
 	call("POST", "/internal/v1/customer-access/check", input, true, 403)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)

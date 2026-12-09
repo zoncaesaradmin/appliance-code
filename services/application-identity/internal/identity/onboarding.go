@@ -18,12 +18,15 @@ const (
 )
 
 var (
-	ErrInvalidLocation = errors.New("invalid location")
-	ErrInvalidZone     = errors.New("invalid zone")
-	ErrInvalidZoneName = errors.New("invalid zone name")
-	ErrJoinTooFar      = errors.New("join location is outside zone radius")
-	ErrJoinExists      = errors.New("join request already exists")
-	ErrJoinInactive    = errors.New("zonity membership is no longer active")
+	ErrInvalidLocation  = errors.New("invalid location")
+	ErrInvalidZone      = errors.New("invalid zone")
+	ErrInvalidZoneName  = errors.New("invalid zone name")
+	ErrJoinTooFar       = errors.New("join location is outside zone radius")
+	ErrJoinExists       = errors.New("join request already exists")
+	ErrJoinInactive     = errors.New("zonity membership is no longer active")
+	ErrMembershipType   = errors.New("invalid membership type")
+	ErrMembershipLimit  = errors.New("active membership type limit reached")
+	ErrMembershipLinked = errors.New("a membership already links this user to the zonity")
 )
 
 type Zone struct {
@@ -39,18 +42,20 @@ type Zone struct {
 }
 
 type ActiveMembership struct {
-	OperatorAccountID string   `json:"operator_account_id"`
-	ZoneID            string   `json:"zone_id"`
-	ZoneType          ZoneType `json:"zone_type"`
-	Name              string   `json:"name"`
+	OperatorAccountID string         `json:"operator_account_id"`
+	ZoneID            string         `json:"zone_id"`
+	ZoneType          ZoneType       `json:"zone_type"`
+	Name              string         `json:"name"`
+	MembershipType    MembershipType `json:"membership_type,omitempty"`
 }
 
 type JoinRequest struct {
-	ZoneID       string   `json:"zone_id"`
-	ZoneType     ZoneType `json:"zone_type"`
-	Status       string   `json:"status"`
-	ApprovalMode string   `json:"approval_mode"`
-	DistanceKM   float64  `json:"distance_km"`
+	ZoneID         string         `json:"zone_id"`
+	ZoneType       ZoneType       `json:"zone_type"`
+	Status         string         `json:"status"`
+	ApprovalMode   string         `json:"approval_mode"`
+	DistanceKM     float64        `json:"distance_km"`
+	MembershipType MembershipType `json:"membership_type,omitempty"`
 }
 
 type ZoneCreationRequest struct {
@@ -63,7 +68,7 @@ type OnboardingStore interface {
 	LookupDiscoveryPrincipal(context.Context, [32]byte, time.Time) (Principal, error)
 	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
 	EnsureZoneReference(context.Context, string, string, string) error
-	CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error)
+	CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error)
 	CreateZoneCreationRequest(context.Context, string, string, string, time.Time) (ZoneCreationRequest, error)
 }
 
@@ -139,10 +144,13 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	return zones, principal, err
 }
 
-func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, latitude, longitude float64) (JoinRequest, Principal, error) {
+func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, membershipType MembershipType, latitude, longitude float64) (JoinRequest, Principal, error) {
 	zoneID = strings.TrimSpace(zoneID)
 	if zoneID == "" || len(zoneID) > 128 || !validCoordinates(latitude, longitude) {
 		return JoinRequest{}, Principal{}, ErrInvalidZone
+	}
+	if !membershipType.Valid() {
+		return JoinRequest{}, Principal{}, ErrMembershipType
 	}
 	principal, err := s.Principal(ctx, sessionToken)
 	if err != nil {
@@ -174,7 +182,7 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	// latitude/longitude are the user's selected join location. They may come
 	// from browser GPS or from a custom map pin; joining does not require a
 	// second current-location lookup.
-	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, latitude, longitude, s.now())
+	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, membershipType, latitude, longitude, s.now())
 	request.DistanceKM = distance
 	return request, principal, err
 }

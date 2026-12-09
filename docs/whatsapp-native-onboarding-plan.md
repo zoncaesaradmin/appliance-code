@@ -27,7 +27,8 @@ evaluates both durable user state and expiring conversation context.
 | Pending join request | Show pending status and offer another location only when useful |
 | Active membership | Show the service menu |
 | Awaiting location | Treat the next location as the requested search location |
-| Awaiting zonity selection | Treat the next list selection as the join choice |
+| Awaiting zonity selection | Ask for the membership type after a zonity is selected |
+| Awaiting membership type | Submit the join with the selected zonity, location and Resident or Non-resident choice |
 | Expired context | Start a fresh interaction |
 | Blocked subject | Return the blocked-channel response |
 

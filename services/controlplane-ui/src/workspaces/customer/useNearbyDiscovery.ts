@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapLocation } from "../../components/LocationMap";
-import { applicationAuth, presentedAuthError, requiresSignIn, type NearbyZone } from "../../lib/applicationAuth";
+import { applicationAuth, presentedAuthError, requiresSignIn, type MembershipType, type NearbyZone } from "../../lib/applicationAuth";
 import { navigate } from "../../lib/navigate";
 import { useResourceClient } from "../../platform/ResourceBoundary";
 import { customerResources } from "./resources";
@@ -10,6 +10,7 @@ export type ZonityJoinResult = {
   zoneID: string;
   name: string;
   status: "approved" | "pending" | "rejected";
+  membershipType?: MembershipType;
 };
 type Source = "current" | "pinned";
 type Status = "idle" | "locating" | "loading" | "ready" | "joined";
@@ -39,6 +40,7 @@ export function useNearbyDiscovery(options: {
   const [zones, setZones] = useState<NearbyZone[]>([]);
   const [status, setStatus] = useState<Status>("locating");
   const [selected, setSelected] = useState("");
+  const [membershipType, setMembershipType] = useState<MembershipType | "">("");
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
   const [location, setLocation] = useState<GeoLocation | null>(() => cachedLocation(locationStorageKey));
@@ -49,7 +51,7 @@ export function useNearbyDiscovery(options: {
   const findNearby = useCallback(async (nextLocation: GeoLocation, source: Source = "current") => {
     if (joinBusy.current !== null) return;
     const current = ++revision.current;
-    setLocation(nextLocation); setLocationSource(source); setSelected(""); setZones([]); setError("");
+    setLocation(nextLocation); setLocationSource(source); setSelected(""); setMembershipType(""); setZones([]); setError("");
     setChoosingAnother(false); setLocationNeedsSearch(false); setStatus("loading");
     if (locationStorageKey) {
       try { window.sessionStorage.setItem(locationStorageKey, JSON.stringify(nextLocation)); } catch { /* Storage is an optional map fallback. */ }
@@ -67,7 +69,7 @@ export function useNearbyDiscovery(options: {
   const locate = useCallback(() => {
     if (joinBusy.current !== null) return;
     const current = ++revision.current;
-    setError(""); setSelected(""); setZones([]); setChoosingAnother(false); setStatus("locating");
+    setError(""); setSelected(""); setMembershipType(""); setZones([]); setChoosingAnother(false); setStatus("locating");
     if (!navigator.geolocation) {
       setError("Location is not available in this browser."); setStatus("idle"); return;
     }
@@ -99,17 +101,26 @@ export function useNearbyDiscovery(options: {
     if (joinBusy.current !== null) return;
     revision.current += 1;
     setChoosingAnother(true); setLocation({ ...nextLocation }); setLocationSource("pinned");
-    setLocationNeedsSearch(true); setZones([]); setSelected("");
+    setLocationNeedsSearch(true); setZones([]); setSelected(""); setMembershipType("");
+  }
+  function selectZone(zoneID: string) {
+    setSelected(zoneID);
+    setMembershipType("");
+    setError("");
+  }
+  function selectMembershipType(type: MembershipType | "") {
+    setMembershipType(type);
+    setError("");
   }
   async function join() {
     const zone = zones.find((candidate) => candidate.id === selected);
-    if (!zone || !location || joinBusy.current !== null || status !== "ready" || choosingAnother) return;
+    if (!zone || !membershipType || !location || joinBusy.current !== null || status !== "ready" || choosingAnother) return;
     const current = revision.current;
     joinBusy.current = current; setJoining(true); setError("");
     try {
       if (verifySession) await applicationAuth.session();
       if (!active.current || current !== revision.current) return;
-      const result = await applicationAuth.join(zone.id, location.latitude, location.longitude);
+      const result = await applicationAuth.join(zone.id, location.latitude, location.longitude, membershipType);
       if (result.zone_id !== zone.id || (result.status !== "approved" && result.status !== "pending" && result.status !== "rejected")) {
         if (active.current && current === revision.current) setError("Could not confirm the status of your join request.");
         return;
@@ -117,7 +128,7 @@ export function useNearbyDiscovery(options: {
       if (result.status === "approved" && cache?.current()) void cache.invalidate([customerResources.memberships]);
       if (!active.current || current !== revision.current) return;
       setStatus("joined");
-      onJoined.current({ zoneID: zone.id, name: zone.name, status: result.status });
+      onJoined.current({ zoneID: zone.id, name: zone.name, status: result.status, membershipType: result.membership_type });
     } catch (reason) {
       if (!active.current || current !== revision.current) return;
       if (verifySession && requiresSignIn(reason)) navigate(`/app/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -129,5 +140,5 @@ export function useNearbyDiscovery(options: {
   }
   const mapInteractive = Boolean(location) && !joining && !["joined", "locating", "loading"].includes(status);
   const showLocationActions = !joining && !["joined", "locating", "loading"].includes(status);
-  return { zones, status, selected, setSelected, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions };
+  return { zones, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions };
 }

@@ -1025,8 +1025,10 @@
     "requestCustomerZoneMembership": {
       "owner": "application-identity",
       "statuses": [
+        200,
         201,
-        403
+        403,
+        409
       ]
     },
     "requestCustomerZoneCreation": {

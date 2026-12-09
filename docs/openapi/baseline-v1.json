@@ -1576,7 +1576,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/memberships"
       },
-      "wireSha256": "a3544daee0e4e3b44af449995f3a8292296eab77cfd6eee7595146571bf342a5"
+      "wireSha256": "a68b43e5561d23997277e8afff5ac8b1ef9ea859880c3da28e2a21d5424e2a00"
     },
     {
       "operationId": "listDNSRecords",
@@ -2274,7 +2274,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/join"
       },
-      "wireSha256": "9cb838ce2ae540fabb9f7df5c5b1377eec7d10fa6fa866bd38168cf41c8a3254"
+      "wireSha256": "e2afe90832e1b239baa43b1f9384830051ed417e4d001d05e2648a8242a4840c"
     },
     {
       "operationId": "requestProviderOfferingAccess",

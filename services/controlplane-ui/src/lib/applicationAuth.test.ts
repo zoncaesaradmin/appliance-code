@@ -69,7 +69,7 @@ describe("application auth errors", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(403, {
       detail: "You are outside this zonity's join radius.", code: "forbidden"
     })));
-    await expect(applicationAuth.join("zone-a", 12.72, 77.71)).rejects.toMatchObject({
+    await expect(applicationAuth.join("zone-a", 12.72, 77.71, "resident")).rejects.toMatchObject({
       message: "You are outside this zonity's join radius.", code: "forbidden"
     });
   });

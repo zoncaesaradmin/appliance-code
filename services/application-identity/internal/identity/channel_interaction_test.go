@@ -13,6 +13,12 @@ type channelInteractionTestStore struct {
 	onboarding     string
 	savedEventID   string
 	savedResponses map[string][]byte
+	membershipType MembershipType
+}
+
+func (s *channelInteractionTestStore) CreateZoneJoinRequest(_ context.Context, _, _, zoneID string, membershipType MembershipType, _, _ float64, _ time.Time) (JoinRequest, error) {
+	s.membershipType = membershipType
+	return JoinRequest{ZoneID: zoneID, Status: "pending", MembershipType: membershipType}, nil
 }
 
 func (s *channelInteractionTestStore) LoadChannelContext(context.Context, string, string, string, time.Time) (channelContext, error) {
@@ -128,22 +134,32 @@ func TestHandleChannelInteractionUsesSharedOnboardingStates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.ContextState != channelStateJoinPending || result.Actions[0].Text != "Your request was sent to the zonity admin." {
-		t.Fatalf("selection interaction = %#v", result)
+	if result.ContextState != channelStateAwaitingMembershipType || result.Actions[0].Kind != "reply_buttons" || len(result.Actions[0].Buttons) != 2 || store.membershipType != "" {
+		t.Fatalf("membership type prompt = %#v", result)
 	}
-	if store.savedEventID != "event-3" {
-		t.Fatalf("saved event ID = %q", store.savedEventID)
-	}
-
-	cached, err := service.HandleChannelInteraction(context.Background(), ChannelInteractionRequest{
+	chooseType := ChannelInteractionRequest{
 		OperatorAccountID: "operator-1",
 		ChannelID:         "customer-whatsapp",
 		SubjectID:         "subject-1",
 		Phone:             "+919876543210",
-		EventID:           "event-3",
-		Kind:              channelInputListSelection,
-		ActionID:          "zone-1",
-	})
+		EventID:           "event-4",
+		Kind:              channelInputReply,
+		ActionID:          string(MembershipTypeNonResident),
+	}
+	// A member can complete another join without being sent to the Services menu.
+	store.onboarding = "member"
+	result, err = service.HandleChannelInteraction(t.Context(), chooseType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ContextState != channelStateJoinPending || result.Actions[0].Text != "Your request was sent to the zonity admin." {
+		t.Fatalf("selection interaction = %#v", result)
+	}
+	if store.savedEventID != chooseType.EventID || store.membershipType != MembershipTypeNonResident {
+		t.Fatalf("saved event ID = %q, type = %q", store.savedEventID, store.membershipType)
+	}
+
+	cached, err := service.HandleChannelInteraction(t.Context(), chooseType)
 	if err != nil {
 		t.Fatal(err)
 	}

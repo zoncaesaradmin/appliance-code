@@ -43,11 +43,11 @@ func (s *capturedJoinStore) EnsureZoneReference(_ context.Context, zoneOperatorA
 	return nil
 }
 
-func (s *capturedJoinStore) CreateZoneJoinRequest(_ context.Context, _, _, zoneID string, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error) {
+func (s *capturedJoinStore) CreateZoneJoinRequest(_ context.Context, _, _, zoneID string, membershipType MembershipType, latitude, longitude float64, requestedAt time.Time) (JoinRequest, error) {
 	s.zoneID = zoneID
 	s.latitude, s.longitude = latitude, longitude
 	s.requestedAt = requestedAt
-	return JoinRequest{ZoneID: zoneID, Status: "approved", ApprovalMode: "auto_no_admin"}, nil
+	return JoinRequest{ZoneID: zoneID, MembershipType: membershipType, Status: "approved", ApprovalMode: "auto_no_admin"}, nil
 }
 
 func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
@@ -69,7 +69,7 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 
 	// Use the submitted point near the authoritative Geo center, including a
 	// location that previously appeared in discovery but failed the 1 km check.
-	request, _, err := service.RequestJoin(t.Context(), "session", "zone-1", 12.728, 77.7000)
+	request, _, err := service.RequestJoin(t.Context(), "session", "zone-1", MembershipTypeResident, 12.728, 77.7000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestRequestJoinUsesSubmittedSearchLocation(t *testing.T) {
 	}
 
 	store.zoneID = ""
-	_, _, err = service.RequestJoin(t.Context(), "session", "zone-1", 12.791, 77.7000)
+	_, _, err = service.RequestJoin(t.Context(), "session", "zone-1", MembershipTypeResident, 12.791, 77.7000)
 	if !errors.Is(err, ErrJoinTooFar) || store.zoneID != "" {
 		t.Fatalf("outside-radius request: err=%v, wrote zone reference=%q", err, store.zoneID)
 	}

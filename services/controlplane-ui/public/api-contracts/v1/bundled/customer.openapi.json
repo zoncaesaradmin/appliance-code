@@ -273,6 +273,10 @@
                 "zone_type": {
                   "$ref": "#/components/schemas/IdentityZoneType"
                 },
+                "membership_type": {
+                  "$ref": "#/components/schemas/ZonityMembershipType",
+                  "description": "Omitted when an existing request has no recorded membership type."
+                },
                 "status": {
                   "type": "string"
                 },
@@ -319,6 +323,14 @@
         "enum": [
           "residential",
           "commercial"
+        ]
+      },
+      "ZonityMembershipType": {
+        "type": "string",
+        "description": "The customer's relationship to a particular zonity.",
+        "enum": [
+          "resident",
+          "non_resident"
         ]
       },
       "OnboardingZone": {
@@ -1369,6 +1381,10 @@
                           "zone_type": {
                             "$ref": "#/components/schemas/IdentityZoneType"
                           },
+                          "membership_type": {
+                            "$ref": "#/components/schemas/ZonityMembershipType",
+                            "description": "Omitted when the membership has no recorded type."
+                          },
                           "name": {
                             "type": "string"
                           }
@@ -1411,7 +1427,7 @@
             "customerSession": []
           }
         ],
-        "description": "Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active.",
+        "description": "Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active. A customer can have one active resident membership and one active non-resident membership in different zonities.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ApplicationOrigin"
@@ -1427,7 +1443,8 @@
                 "required": [
                   "zone_id",
                   "latitude",
-                  "longitude"
+                  "longitude",
+                  "membership_type"
                 ],
                 "properties": {
                   "discovery_token": {
@@ -1436,6 +1453,9 @@
                   },
                   "zone_id": {
                     "type": "string"
+                  },
+                  "membership_type": {
+                    "$ref": "#/components/schemas/ZonityMembershipType"
                   },
                   "latitude": {
                     "type": "number",
@@ -1467,6 +1487,16 @@
           },
           "403": {
             "$ref": "#/components/responses/ApplicationAuthForbidden"
+          },
+          "409": {
+            "description": "An existing membership or request conflicts with the selected zonity or membership type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "415": {
             "$ref": "#/components/responses/ApplicationAuthMediaType"

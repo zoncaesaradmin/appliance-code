@@ -530,10 +530,11 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		DiscoveryToken string   `json:"discovery_token"`
-		ZoneID         string   `json:"zone_id"`
-		Latitude       *float64 `json:"latitude"`
-		Longitude      *float64 `json:"longitude"`
+		DiscoveryToken string         `json:"discovery_token"`
+		ZoneID         string         `json:"zone_id"`
+		Latitude       *float64       `json:"latitude"`
+		Longitude      *float64       `json:"longitude"`
+		MembershipType MembershipType `json:"membership_type"`
 	}
 	if !readAuthJSON(w, r, &input) {
 		return
@@ -545,7 +546,7 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 	// A discovery link is enough to inspect nearby public zones, but joining
 	// requires an application login session. This keeps channel identity and
 	// authenticated membership requests separate.
-	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, *input.Latitude, *input.Longitude)
+	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, input.MembershipType, *input.Latitude, *input.Longitude)
 	if errors.Is(err, ErrInvalidZone) {
 		authError(w, r, http.StatusBadRequest, "Choose a valid zone and share your location.")
 		return
@@ -556,6 +557,14 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, ErrJoinInactive) {
 		authError(w, r, http.StatusForbidden, "Your membership in this zonity is no longer active.")
+		return
+	}
+	if errors.Is(err, ErrMembershipType) {
+		authError(w, r, http.StatusBadRequest, "Choose a membership type.")
+		return
+	}
+	if message := membershipConflictMessage(err); message != "" {
+		authError(w, r, http.StatusConflict, message)
 		return
 	}
 	if errors.Is(err, ErrUnauthenticated) {

@@ -39,11 +39,20 @@ CREATE TABLE IF NOT EXISTS identity_zone_join_requests (user_id text NOT NULL RE
 CREATE INDEX IF NOT EXISTS identity_zone_join_requests_operator_account_status_idx ON identity_zone_join_requests (operator_account_id, status);
 ALTER TABLE identity_zone_join_requests
     ADD COLUMN IF NOT EXISTS join_latitude double precision CHECK (join_latitude BETWEEN -90 AND 90),
-    ADD COLUMN IF NOT EXISTS join_longitude double precision CHECK (join_longitude BETWEEN -180 AND 180);
+    ADD COLUMN IF NOT EXISTS join_longitude double precision CHECK (join_longitude BETWEEN -180 AND 180),
+    ADD COLUMN IF NOT EXISTS membership_type text CHECK (membership_type IN ('resident', 'non_resident'));
 CREATE TABLE IF NOT EXISTS identity_zone_admins (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), assigned_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_admins_zone_status_idx ON identity_zone_admins (zone_id, status);
 CREATE TABLE IF NOT EXISTS identity_zone_memberships (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), joined_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_memberships_zone_status_idx ON identity_zone_memberships (zone_id, status);
+ALTER TABLE identity_zone_memberships
+    ADD COLUMN IF NOT EXISTS membership_type text CHECK (membership_type IN ('resident', 'non_resident'));
+CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_type_idx
+    ON identity_zone_memberships (user_id, membership_type)
+    WHERE status = 'active' AND membership_type IN ('resident', 'non_resident');
+CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_typed_zone_idx
+    ON identity_zone_memberships (user_id, zone_id)
+    WHERE status = 'active' AND membership_type IS NOT NULL;
 CREATE TABLE IF NOT EXISTS identity_zone_creation_requests (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), requested_name text NOT NULL CHECK (char_length(requested_name) BETWEEN 2 AND 100), status text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')), requested_at timestamptz NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, operator_account_id, requested_name);
 CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_operator_account_status_idx ON identity_zone_creation_requests (operator_account_id, status);
@@ -52,6 +61,7 @@ CREATE INDEX IF NOT EXISTS identity_request_attempts_bucket_time_idx ON identity
 CREATE INDEX IF NOT EXISTS identity_request_attempts_time_idx ON identity_request_attempts (created_at);
 CREATE TABLE IF NOT EXISTS identity_channel_contexts (operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), channel_id text NOT NULL REFERENCES identity_channels (id), subject_id text NOT NULL REFERENCES identity_channel_subjects (id), user_id text NOT NULL REFERENCES identity_users (id), state text NOT NULL, latitude double precision, longitude double precision, candidate_zone_ids jsonb NOT NULL DEFAULT '[]'::jsonb, expires_at timestamptz NOT NULL, last_event_id text NOT NULL DEFAULT '', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY (operator_account_id, channel_id, subject_id));
 CREATE INDEX IF NOT EXISTS identity_channel_contexts_expiry_idx ON identity_channel_contexts (expires_at);
+ALTER TABLE identity_channel_contexts ADD COLUMN IF NOT EXISTS selected_zone_id text;
 CREATE TABLE IF NOT EXISTS identity_channel_interactions (channel_id text NOT NULL REFERENCES identity_channels (id), event_id text NOT NULL, response jsonb NOT NULL, created_at timestamptz NOT NULL, PRIMARY KEY (channel_id, event_id));
 INSERT INTO identity_operator_accounts (id, display_name, status, created_at) VALUES ('default-operator-account', 'Default operator account', 'active', CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING;
 `

@@ -48,6 +48,15 @@ async function click(label: string) {
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes(label))?.click());
 }
 
+async function chooseMembershipType(type = "resident") {
+  await act(async () => {
+    const option = element.querySelector<HTMLOptionElement>(`option[value="${type}"]`)!;
+    const select = option.parentElement as HTMLSelectElement;
+    select.value = type;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 it("keeps nearby discovery available if the membership service fails", async () => {
   api.memberships.mockRejectedValue(new Error("Memberships unavailable"));
   await render("dialog");
@@ -75,28 +84,28 @@ it("keeps keyboard focus in the zonity dialog and returns it on Escape", async (
 it("lists every zonity without picking the first and remembers the explicit choice between destinations", async () => {
   api.memberships.mockResolvedValue({ memberships: [
     { zone_id: "north", name: "North Court" },
-    { zone_id: "south", name: "South Court" }
+    { zone_id: "south", name: "South Court", membership_type: "non_resident" }
   ] });
   const open = async (pathname: string) => {
     await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} session={{} as Session} />));
   };
   await open("/app");
   const picker = element.querySelector("select")!;
-  expect(Array.from(picker.options, (option) => option.label)).toEqual(["Choose a zonity", "North Court", "South Court"]);
+  expect(Array.from(picker.options, (option) => option.label)).toEqual(["Choose a zonity", "North Court", "South Court · Non-resident"]);
   expect(picker.value).toBe("");
   await act(async () => {
     picker.value = picker.options[2].value;
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  expect(picker.selectedOptions[0].label).toBe("South Court");
+  expect(picker.selectedOptions[0].label).toBe("South Court · Non-resident");
   expect(element.textContent).toContain("Orderable offerings");
 
   await open("/app/activity");
   expect(element.querySelector("h1")?.textContent).toBe("Activity");
   await open("/app/account");
-  expect(Array.from(element.querySelectorAll("li"), (row) => row.textContent)).toEqual(["North Court", "South Court"]);
+  expect(Array.from(element.querySelectorAll("li"), (row) => row.textContent)).toEqual(["North Court", "South Court · Non-resident"]);
   await open("/app");
-  expect(element.querySelector("select")?.selectedOptions[0].label).toBe("South Court");
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe("South Court · Non-resident");
 });
 
 it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches a chosen pin only on request", async (surface) => {
@@ -119,6 +128,9 @@ it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches
 it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offerings with the new zonity selected", async (surface) => {
   await render(surface);
   await act(async () => (element.querySelector('input[type="radio"]') as HTMLInputElement).click());
+  await click("Request access");
+  expect(api.join).not.toHaveBeenCalled();
+  await chooseMembershipType("non_resident");
   let finish!: (result: unknown) => void;
   api.join.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   await act(async () => {
@@ -126,7 +138,7 @@ it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offe
     button.click(); button.click();
   });
   expect(api.join).toHaveBeenCalledTimes(1);
-  expect(api.join).toHaveBeenCalledWith("zone-1", 12, 77);
+  expect(api.join).toHaveBeenCalledWith("zone-1", 12, 77, "non_resident");
   api.memberships.mockResolvedValue({ memberships: [
     { zone_id: "other", name: "Another community" },
     { zone_id: zone.id, name: zone.name }
@@ -148,14 +160,15 @@ it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offe
   expect(api.memberships).toHaveBeenCalledTimes(surface === "dialog" ? 2 : 1);
 });
 
-it("closes the picker and shows the pending decision on Offerings", async () => {
-  api.join.mockResolvedValue({ zone_id: zone.id, status: "pending", approval_mode: "manual" });
+it("closes the picker and shows the pending membership type on Offerings", async () => {
+  api.join.mockResolvedValue({ zone_id: zone.id, status: "pending", approval_mode: "admin_review", membership_type: "resident" });
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await chooseMembershipType();
   await click("Request access");
   expect(element.querySelector('[role="dialog"]')).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("Offerings");
-  expect(element.querySelector('[role="status"]')?.textContent).toBe(`Your request to join ${zone.name} is awaiting approval.`);
+  expect(element.querySelector('[role="status"]')?.textContent).toBe(`Your request to join ${zone.name} as a resident is awaiting approval.`);
   expect(element.textContent).not.toContain("Find a zonity");
   expect(api.memberships).toHaveBeenCalledOnce();
 });
@@ -164,6 +177,7 @@ it("keeps the picker open when the join request fails", async () => {
   api.join.mockRejectedValue(new ApplicationAuthError(409, "This request could not be submitted."));
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await chooseMembershipType();
   await click("Request access");
   const dialog = element.querySelector('[role="dialog"]');
   expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe("This request could not be submitted.");
@@ -174,6 +188,7 @@ it("keeps other memberships usable while a new membership refresh is incomplete"
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }] });
   await render("page");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await chooseMembershipType();
   await click("Request access");
   await open("/app");
   expect(element.querySelector("h2")?.textContent).toBe("Another community");
@@ -188,6 +203,7 @@ it("keeps other memberships usable while a new membership refresh is incomplete"
   api.join.mockResolvedValue({ zone_id: nextZone.id, status: "pending", approval_mode: "admin_review" });
   await render("page");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await chooseMembershipType("non_resident");
   await click("Request access");
   await open("/app");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
@@ -208,6 +224,7 @@ it("redirects an unauthenticated full-page join to sign-in with its return path"
   api.session.mockRejectedValue(new ApplicationAuthError(401, "Sign in first."));
   await render("page");
   await act(async () => (element.querySelector('input[type="radio"]') as HTMLInputElement).click());
+  await chooseMembershipType();
   await click("Request access");
   expect(api.join).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith(`/app/login?next=${encodeURIComponent("/app/discover?token=invite")}`);

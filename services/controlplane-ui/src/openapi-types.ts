@@ -1737,7 +1737,7 @@ export interface paths {
         put?: never;
         /**
          * Request membership of a nearby zonity
-         * @description Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active.
+         * @description Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active. A customer can have one active resident membership and one active non-resident membership in different zonities.
          */
         post: operations["requestCustomerZoneMembership"];
         delete?: never;
@@ -2908,6 +2908,11 @@ export interface components {
         };
         /** @enum {string} */
         IdentityZoneType: "residential" | "commercial";
+        /**
+         * @description The customer's relationship to a particular zonity.
+         * @enum {string}
+         */
+        ZonityMembershipType: "resident" | "non_resident";
         OnboardingZone: {
             id: string;
             name: string;
@@ -3991,6 +3996,8 @@ export interface components {
                 "application/json": {
                     zone_id: string;
                     zone_type: components["schemas"]["IdentityZoneType"];
+                    /** @description Omitted when an existing request has no recorded membership type. */
+                    membership_type?: components["schemas"]["ZonityMembershipType"];
                     status: string;
                     approval_mode: string;
                     distance_km: number;
@@ -7315,6 +7322,8 @@ export interface operations {
                             operator_account_id: string;
                             zone_id: string;
                             zone_type: components["schemas"]["IdentityZoneType"];
+                            /** @description Omitted when the membership has no recorded type. */
+                            membership_type?: components["schemas"]["ZonityMembershipType"];
                             name: string;
                         }[];
                     };
@@ -7340,6 +7349,7 @@ export interface operations {
                     /** @description Accepted but not used to authorize membership. */
                     discovery_token?: string;
                     zone_id: string;
+                    membership_type: components["schemas"]["ZonityMembershipType"];
                     latitude: number;
                     longitude: number;
                 };
@@ -7351,6 +7361,15 @@ export interface operations {
             400: components["responses"]["ApplicationAuthInvalid"];
             401: components["responses"]["ApplicationAuthUnauthorized"];
             403: components["responses"]["ApplicationAuthForbidden"];
+            /** @description An existing membership or request conflicts with the selected zonity or membership type. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             415: components["responses"]["ApplicationAuthMediaType"];
             429: components["responses"]["ApplicationAuthLimited"];
             503: components["responses"]["ApplicationAuthUnavailable"];

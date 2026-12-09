@@ -11,16 +11,17 @@ import (
 )
 
 const (
-	channelInputText             = "text"
-	channelInputLocation         = "location"
-	channelInputReply            = "reply"
-	channelInputListSelection    = "list_selection"
-	channelStateIdle             = "idle"
-	channelStateAwaitingLocation = "awaiting_location"
-	channelStateAwaitingZone     = "awaiting_zone_selection"
-	channelStateJoinPending      = "join_pending"
-	channelStateMember           = "member"
-	channelStateTTL              = 30 * time.Minute
+	channelInputText                   = "text"
+	channelInputLocation               = "location"
+	channelInputReply                  = "reply"
+	channelInputListSelection          = "list_selection"
+	channelStateIdle                   = "idle"
+	channelStateAwaitingLocation       = "awaiting_location"
+	channelStateAwaitingZone           = "awaiting_zone_selection"
+	channelStateAwaitingMembershipType = "awaiting_membership_type"
+	channelStateJoinPending            = "join_pending"
+	channelStateMember                 = "member"
+	channelStateTTL                    = 30 * time.Minute
 )
 
 type ChannelInteractionRequest struct {
@@ -65,6 +66,7 @@ type channelContext struct {
 	Latitude         *float64
 	Longitude        *float64
 	CandidateZoneIDs []string
+	SelectedZoneID   string
 	ExpiresAt        time.Time
 }
 
@@ -160,15 +162,18 @@ func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInt
 
 func (s *Service) handleChannelInput(ctx context.Context, token string, input ChannelInteractionRequest, userState string, current channelContext) (ChannelInteractionResult, channelContext) {
 	current.ExpiresAt = s.now().Add(channelStateTTL)
-	if userState == "join_pending" && (input.Kind == channelInputText || input.Kind == channelInputReply) && input.ActionID != "join" {
+	membershipType := MembershipType(input.ActionID)
+	selectingMembershipType := input.Kind == channelInputReply && current.State == channelStateAwaitingMembershipType && membershipType.Valid()
+	if userState == "join_pending" && (input.Kind == channelInputText || input.Kind == channelInputReply) && input.ActionID != "join" && !selectingMembershipType {
 		current.State = channelStateJoinPending
 		return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your zonity join request is still waiting for approval."}, {Kind: "reply_buttons", Text: "What would you like to do?", Buttons: []ChannelButton{{ID: "services", Title: "Services"}, {ID: "join", Title: "Join another"}}}}}, current
 	}
-	if userState == "member" && (input.Kind == channelInputText || input.Kind == channelInputReply) && !strings.Contains(strings.ToLower(input.Text+" "+input.ActionID), "join") {
+	if userState == "member" && (input.Kind == channelInputText || input.Kind == channelInputReply) && !selectingMembershipType && !strings.Contains(strings.ToLower(input.Text+" "+input.ActionID), "join") {
 		current.State = channelStateMember
 		return ChannelInteractionResult{Actions: serviceMenuActions()}, current
 	}
 	if input.Kind == channelInputLocation {
+		current.SelectedZoneID = ""
 		zones, _, err := s.Nearby(ctx, token, "", *input.Latitude, *input.Longitude, onboardingRadiusKM)
 		if err != nil {
 			current.State = channelStateAwaitingLocation
@@ -200,13 +205,21 @@ func (s *Service) handleChannelInput(ctx context.Context, token string, input Ch
 		if current.State != channelStateAwaitingZone || !contains(current.CandidateZoneIDs, input.ActionID) || current.Latitude == nil || current.Longitude == nil {
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Please choose a zonity from the current list."}}}, current
 		}
-		request, _, err := s.RequestJoin(ctx, token, input.ActionID, *current.Latitude, *current.Longitude)
+		current.SelectedZoneID = input.ActionID
+		current.State = channelStateAwaitingMembershipType
+		return ChannelInteractionResult{Actions: []ChannelAction{membershipTypeAction()}}, current
+	}
+	if selectingMembershipType && current.SelectedZoneID != "" && current.Latitude != nil && current.Longitude != nil {
+		request, _, err := s.RequestJoin(ctx, token, current.SelectedZoneID, membershipType, *current.Latitude, *current.Longitude)
 		if errors.Is(err, ErrJoinTooFar) {
 			current.State = channelStateAwaitingLocation
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: fmt.Sprintf("That location is more than %g km from the zonity center.", onboardingRadiusKM)}, locationRequestAction()}}, current
 		}
 		if errors.Is(err, ErrJoinInactive) {
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your membership in this zonity is no longer active."}}}, current
+		}
+		if message := membershipConflictMessage(err); message != "" {
+			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: message}, membershipTypeAction()}}, current
 		}
 		if err != nil && !errors.Is(err, ErrJoinExists) {
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "I couldn't submit that join request. Please try again."}}}, current
@@ -231,6 +244,13 @@ func (s *Service) handleChannelInput(ctx context.Context, token string, input Ch
 
 func onboardingActions() []ChannelAction {
 	return []ChannelAction{locationRequestAction()}
+}
+
+func membershipTypeAction() ChannelAction {
+	return ChannelAction{Kind: "reply_buttons", Text: "What’s your membership type for this zonity?", Buttons: []ChannelButton{
+		{ID: string(MembershipTypeResident), Title: "Resident"},
+		{ID: string(MembershipTypeNonResident), Title: "Non-resident"},
+	}}
 }
 
 func locationRetryActions() []ChannelAction {

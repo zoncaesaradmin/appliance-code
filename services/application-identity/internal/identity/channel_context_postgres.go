@@ -10,11 +10,11 @@ import (
 )
 
 func (s *PostgresStore) LoadChannelContext(ctx context.Context, operatorAccountID, channelID, subjectID string, now time.Time) (channelContext, error) {
-	var state string
+	var state, selectedZoneID string
 	var latitude, longitude sql.NullFloat64
 	var candidateJSON []byte
 	var expiresAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT state, latitude, longitude, candidate_zone_ids, expires_at FROM identity_channel_contexts WHERE operator_account_id=$1 AND channel_id=$2 AND subject_id=$3`, operatorAccountID, channelID, subjectID).Scan(&state, &latitude, &longitude, &candidateJSON, &expiresAt)
+	err := s.db.QueryRowContext(ctx, `SELECT state, latitude, longitude, candidate_zone_ids, expires_at, COALESCE(selected_zone_id, '') FROM identity_channel_contexts WHERE operator_account_id=$1 AND channel_id=$2 AND subject_id=$3`, operatorAccountID, channelID, subjectID).Scan(&state, &latitude, &longitude, &candidateJSON, &expiresAt, &selectedZoneID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return channelContext{}, nil
 	}
@@ -28,7 +28,7 @@ func (s *PostgresStore) LoadChannelContext(ctx context.Context, operatorAccountI
 	if err := json.Unmarshal(candidateJSON, &candidateZoneIDs); err != nil {
 		return channelContext{}, fmt.Errorf("decode channel context zones: %w", err)
 	}
-	result := channelContext{State: state, CandidateZoneIDs: candidateZoneIDs, ExpiresAt: expiresAt}
+	result := channelContext{State: state, CandidateZoneIDs: candidateZoneIDs, SelectedZoneID: selectedZoneID, ExpiresAt: expiresAt}
 	if latitude.Valid {
 		result.Latitude = &latitude.Float64
 	}
@@ -43,7 +43,13 @@ func (s *PostgresStore) SaveChannelContext(ctx context.Context, operatorAccountI
 	if err != nil {
 		return fmt.Errorf("encode channel context zones: %w", err)
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO identity_channel_contexts (operator_account_id, channel_id, subject_id, user_id, state, latitude, longitude, candidate_zone_ids, expires_at, last_event_id, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,clock_timestamp(),clock_timestamp()) ON CONFLICT (operator_account_id, channel_id, subject_id) DO UPDATE SET user_id=EXCLUDED.user_id, state=EXCLUDED.state, latitude=EXCLUDED.latitude, longitude=EXCLUDED.longitude, candidate_zone_ids=EXCLUDED.candidate_zone_ids, expires_at=EXCLUDED.expires_at, last_event_id=EXCLUDED.last_event_id, updated_at=clock_timestamp()`, operatorAccountID, channelID, subjectID, userID, value.State, nullableFloat(value.Latitude), nullableFloat(value.Longitude), candidateJSON, expiresAt, eventID)
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO identity_channel_contexts (operator_account_id, channel_id, subject_id, user_id, state, latitude, longitude, candidate_zone_ids, expires_at, last_event_id, selected_zone_id, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,NULLIF($11,''),clock_timestamp(),clock_timestamp())
+		ON CONFLICT (operator_account_id, channel_id, subject_id) DO UPDATE SET user_id=EXCLUDED.user_id, state=EXCLUDED.state, latitude=EXCLUDED.latitude, longitude=EXCLUDED.longitude,
+			candidate_zone_ids=EXCLUDED.candidate_zone_ids, expires_at=EXCLUDED.expires_at, last_event_id=EXCLUDED.last_event_id, selected_zone_id=EXCLUDED.selected_zone_id, updated_at=clock_timestamp()`,
+		operatorAccountID, channelID, subjectID, userID, value.State, nullableFloat(value.Latitude), nullableFloat(value.Longitude), candidateJSON, expiresAt, eventID, value.SelectedZoneID,
+	)
 	if err != nil {
 		return fmt.Errorf("save channel context: %w", err)
 	}

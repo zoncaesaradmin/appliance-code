@@ -49,7 +49,7 @@ func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneOperatorAcc
 
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, operatorAccountID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.operator_account_id, m.zone_id, z.zone_type
+		SELECT m.operator_account_id, m.zone_id, z.zone_type, COALESCE(m.membership_type, '')
 		FROM identity_zone_memberships m
 		JOIN identity_zones z ON z.id = m.zone_id
 		WHERE m.user_id = $1 AND m.operator_account_id = $2 AND m.status = 'active'
@@ -61,7 +61,7 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
-		if err := rows.Scan(&membership.OperatorAccountID, &membership.ZoneID, &membership.ZoneType); err != nil {
+		if err := rows.Scan(&membership.OperatorAccountID, &membership.ZoneID, &membership.ZoneType, &membership.MembershipType); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
 		}
 		memberships = append(memberships, membership)
@@ -74,12 +74,18 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 
 const zoneMembershipKind = "zone-membership"
 
-func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("begin zone join request: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	// Serialize requests for the user across operator accounts. Hold the lock
+	// before inserting a request or checking the user's active memberships.
+	var lockedUserID string
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id = $1 FOR NO KEY UPDATE`, userID).Scan(&lockedUserID); err != nil {
+		return JoinRequest{}, fmt.Errorf("lock customer for zone join: %w", err)
+	}
 	var zoneType ZoneType
 	err = tx.QueryRowContext(ctx, `SELECT zone_type FROM identity_zones WHERE id = $1 FOR SHARE`, zoneID).Scan(&zoneType)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -110,36 +116,53 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	var request JoinRequest
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO identity_zone_join_requests
-			(user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at, join_latitude, join_longitude)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7, $8, $9)
+			(user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at, join_latitude, join_longitude, membership_type)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7, $8, $9, $10)
 		ON CONFLICT (user_id, operator_account_id, zone_id) DO NOTHING
-		RETURNING zone_id, status, approval_mode`,
-		userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now, latitude, longitude,
-	).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode)
+		RETURNING zone_id, status, approval_mode, membership_type`,
+		userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now, latitude, longitude, membershipType,
+	).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType)
 	request.ZoneType = zoneType
 	if errors.Is(err, sql.ErrNoRows) {
 		// A retry reads the original decision without granting membership again.
 		var activeMembership bool
 		err = tx.QueryRowContext(ctx, `
-			SELECT r.zone_id, r.status, r.approval_mode, COALESCE(m.status = 'active', false)
+			SELECT r.zone_id, r.status, r.approval_mode, COALESCE(r.membership_type, ''), COALESCE(m.status = 'active', false)
 			FROM identity_zone_join_requests r
 			LEFT JOIN identity_zone_memberships m USING (user_id, operator_account_id, zone_id)
 			WHERE r.user_id = $1 AND r.operator_account_id = $2 AND r.zone_id = $3`,
 			userID, operatorAccountID, zoneID,
-		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &activeMembership)
+		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType, &activeMembership)
 		if err != nil {
 			return JoinRequest{}, fmt.Errorf("read existing zone join request: %w", err)
 		}
 		if request.Status == "approved" && !activeMembership {
 			return JoinRequest{}, ErrJoinInactive
 		}
+		if request.MembershipType != "" && request.MembershipType != membershipType {
+			return JoinRequest{}, ErrMembershipLinked
+		}
 		return request, ErrJoinExists
 	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
 	}
+	var sameZone, sameType bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND zone_id = $2),
+		       EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND membership_type = $3)`,
+		userID, zoneID, membershipType,
+	).Scan(&sameZone, &sameType); err != nil {
+		return JoinRequest{}, fmt.Errorf("check active customer memberships: %w", err)
+	}
+	if sameZone {
+		return JoinRequest{}, ErrMembershipLinked
+	}
+	if sameType {
+		return JoinRequest{}, ErrMembershipLimit
+	}
 	if request.Status == "approved" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at) VALUES ($1, $2, $3, 'active', $4)`, userID, operatorAccountID, zoneID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at, membership_type) VALUES ($1, $2, $3, 'active', $4, $5)`, userID, operatorAccountID, zoneID, now, membershipType); err != nil {
 			return JoinRequest{}, fmt.Errorf("create zone membership: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = 'onboarded' WHERE id = $1`, userID); err != nil {

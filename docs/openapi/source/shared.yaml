@@ -353,6 +353,9 @@ components:
                 type: string
               zone_type:
                 $ref: '#/components/schemas/IdentityZoneType'
+              membership_type:
+                $ref: '#/components/schemas/ZonityMembershipType'
+                description: Omitted when an existing request has no recorded membership type.
               status:
                 type: string
               approval_mode:
@@ -486,6 +489,12 @@ components:
       enum:
         - residential
         - commercial
+    ZonityMembershipType:
+      type: string
+      description: The customer's relationship to a particular zonity.
+      enum:
+        - resident
+        - non_resident
     OnboardingZone:
       type: object
       required:

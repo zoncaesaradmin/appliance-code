@@ -1,5 +1,8 @@
 import { createCookieRequest } from "../platform/api/cookieRequest";
 import { createCookieSession } from "../platform/api/cookieSession";
+import type { components } from "../openapi-types";
+
+export type MembershipType = components["schemas"]["ZonityMembershipType"];
 
 export interface ApplicationSessionStatus {
   authenticated: boolean;
@@ -22,6 +25,7 @@ export interface ActiveMembership {
 	zone_id: string;
 	name: string;
 	zone_type?: "residential" | "commercial";
+  membership_type?: MembershipType;
 }
 
 function normalizeMemberships(value: unknown): ActiveMembership[] {
@@ -33,7 +37,8 @@ function normalizeMemberships(value: unknown): ActiveMembership[] {
     const name = typeof raw.name === "string" ? raw.name.trim() : "";
     const operatorAccountID = typeof raw.operator_account_id === "string" ? raw.operator_account_id.trim() : "";
     const zoneType = raw.zone_type === "residential" || raw.zone_type === "commercial" ? raw.zone_type : undefined;
-    return zoneID && name ? [{ zone_id: zoneID, name, ...(operatorAccountID ? { operator_account_id: operatorAccountID } : {}), ...(zoneType ? { zone_type: zoneType } : {}) }] : [];
+    const membershipType = raw.membership_type === "resident" || raw.membership_type === "non_resident" ? raw.membership_type : undefined;
+    return zoneID && name ? [{ zone_id: zoneID, name, ...(operatorAccountID ? { operator_account_id: operatorAccountID } : {}), ...(zoneType ? { zone_type: zoneType } : {}), ...(membershipType ? { membership_type: membershipType } : {}) }] : [];
   });
 }
 
@@ -75,6 +80,9 @@ const memberMessages = new Set([
   "Choose a valid zone and share your location.",
   "You are outside this zonity's join radius.",
   "Your membership in this zonity is no longer active.",
+  "Choose a membership type.",
+  "You already have an active membership of this type in another zonity.",
+  "You already have a membership or join request for this zonity.",
   "Could not submit the zone request.",
   "Enter a zone name between 2 and 100 characters.",
   "Sign in before requesting a new zonity.",
@@ -140,11 +148,11 @@ export const applicationAuth = {
     });
     return { zones: normalizeNearbyZones(result?.zones) };
   },
-  join(zoneID: string, latitude: number, longitude: number): Promise<{ zone_id: string; status: string; approval_mode: string }> {
-    return request<{ zone_id: string; status: string; approval_mode: string }>("/api/app/v1/onboarding/join", "Could not submit the join request.", {
+  join(zoneID: string, latitude: number, longitude: number, membershipType: MembershipType): Promise<{ zone_id: string; status: string; approval_mode: string; membership_type?: MembershipType }> {
+    return request<{ zone_id: string; status: string; approval_mode: string; membership_type?: MembershipType }>("/api/app/v1/onboarding/join", "Could not submit the join request.", {
       method: "POST",
       headers: { Origin: window.location.origin },
-      body: JSON.stringify({ zone_id: zoneID, latitude, longitude })
+      body: JSON.stringify({ zone_id: zoneID, latitude, longitude, membership_type: membershipType })
     });
   },
   requestZone(name: string): Promise<{ name: string; status: string }> {

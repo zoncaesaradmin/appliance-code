@@ -71,9 +71,12 @@ the channel discovery link alone is read-only. Join requests are accepted only
 when the coordinates submitted for the join (browser GPS or a user-selected
 map point) are within 10 km of the authoritative microzone center, the same
 maximum distance used by nearby discovery. The identity database records those
-coordinates with the server's original request time. Retries preserve the
-record. An active membership records its activation time separately. Join
-coordinates stay internal to the identity service. Requests are auto-approved
+coordinates with the server's original request time. Each join request selects
+Resident or Non-resident. The membership stores the selected type and records
+its activation time separately. Users can hold one active membership of each
+type across operator accounts, in separate zonities. Existing records with no
+type remain usable. Retries preserve the original record, and join coordinates
+stay internal to the identity service. Requests are auto-approved
 only when that microzone has no active zonity admin; otherwise they remain
 pending for zonity admin review. There is no end-user zonity
 creation API; creation is reserved for authorized operator staff in
