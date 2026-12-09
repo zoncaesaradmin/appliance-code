@@ -191,6 +191,14 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	request := httptest.NewRequest("GET", "/api/provider/v1/offering/order-statistics?provider_id="+contractProvider, nil)
+	request.Header.Set("X-Appliance-Auth-Audience", "provider")
+	request.Header.Set("X-Appliance-Operator-User-ID", contractActor)
+	response := httptest.NewRecorder()
+	foundationOnly.ServeHTTP(response, request)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"commerce_enabled":false`) {
+		t.Fatalf("foundation order statistics should report disabled commerce: %d %s", response.Code, response.Body)
+	}
 	for _, path := range []string{"/api/offering/v1/orders", "/api/offering/v1/offerings", "/api/provider/v1/offering/offerings/any", "/api/operator/v1/offering-coverage/any", descriptor.RoutePrefixes[0] + "records"} {
 		w := httptest.NewRecorder()
 		foundationOnly.ServeHTTP(w, httptest.NewRequest("GET", path, nil))

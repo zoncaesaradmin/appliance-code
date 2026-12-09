@@ -24,6 +24,16 @@
   --workspace-type-dialog: clamp(1.5rem, 1.375rem + 0.7vw, 2rem);
 }
 
+.mobile-workspace,
+.operator-shell {
+  /* Page widgets stack locally. Navigation, header popovers, and dialogs
+     use these shared layers across the customer and provider shells. */
+  isolation: isolate;
+  --workspace-layer-navigation: 1;
+  --workspace-layer-header: 2;
+  --workspace-layer-dialog: 3;
+}
+
 .workspace-form, .workspace-list { display: grid; gap: 1rem; margin-block: 1rem; }
 .workspace-form { max-width: 40rem; }
 .workspace-list { padding: 0; list-style: none; }

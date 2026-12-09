@@ -2677,6 +2677,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/offering/order-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read order counts by offering for a provider. */
+        get: operations["listProviderOrderStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/offering/offering-access/{providerID}": {
         parameters: {
             query?: never;
@@ -3134,6 +3151,23 @@ export interface components {
             name: string;
             role?: string;
             active: boolean;
+        };
+        OfferingOrderStatistics: {
+            catalog_slug: string;
+            /** @description Distinct orders placed today in the reporting time zone, regardless of current status. */
+            received_today: number;
+            /** @description Distinct orders placed this month in the reporting time zone, regardless of current status. */
+            received_this_month: number;
+            /** @description Distinct orders across all time for the catalog slug. */
+            total: number;
+            by_status: {
+                submitted: number;
+                acknowledged: number;
+                accepted: number;
+                fulfilled: number;
+                declined: number;
+                cancelled: number;
+            };
         };
         FoundationCatalogPage: {
             offerings: components["schemas"]["CatalogOffering"][];
@@ -9594,6 +9628,54 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listProviderOrderStatistics: {
+        parameters: {
+            query: {
+                provider_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider-scoped counts, with one row per catalog slug that has order history when commerce is enabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether this appliance profile has order reporting. */
+                        commerce_enabled: boolean;
+                        /** @enum {string} */
+                        reporting_time_zone: "UTC";
+                        offerings: components["schemas"]["OfferingOrderStatistics"][];
+                    };
+                };
+            };
+            /** @description Missing provider selection. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             /** @description Authoritative dependency unavailable. */
             503: {
                 headers: {

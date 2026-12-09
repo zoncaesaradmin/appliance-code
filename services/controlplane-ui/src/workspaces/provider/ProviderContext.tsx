@@ -7,12 +7,13 @@ import "./provider.css";
 import { providerResources } from "./resources";
 import { useResourceClient } from "../../platform/ResourceBoundary";
 
-type ActiveProvider = { provider?: ProviderSummary; role?: string; canManage: boolean; refresh: () => Promise<unknown>; updateProfile: (profile: ProviderSummary) => void };
+type ActiveProvider = { provider?: ProviderSummary; providerCount: number; userID: string; role?: string; canManage: boolean; refresh: () => Promise<unknown>; updateProfile: (profile: ProviderSummary) => void };
 const Context = createContext<ActiveProvider | undefined>(undefined);
 
 export function ProviderContextBoundary(props: {
   children: React.ReactNode;
-  layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; canManage: boolean }) => React.ReactNode;
+  allowUnselectedProvider?: boolean;
+  layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; canManage: boolean; hasProviders: boolean }) => React.ReactNode;
 }) {
   // Selection is scoped to this mounted, authenticated shell, never browser storage.
   const [selection, setSelection] = useState<string>();
@@ -25,7 +26,9 @@ export function ProviderContextBoundary(props: {
   const providers = resource.data?.providers ?? choices;
   const selectedID = resource.data?.selected_provider_id;
   const provider = selectedID ? providers.find((item) => item.id === selectedID) : providers.length === 1 ? providers[0] : undefined;
-  const unresolved = !!resource.data && (!!(selectedID && !provider) || !!(selection && selectedID !== selection) || (providers.length > 1 && !provider));
+  const inconsistent = !!resource.data && (!!(selectedID && !provider) || !!(selection && selectedID !== selection));
+  const needsSelection = !!resource.data && providers.length > 1 && !provider && !inconsistent;
+  const unresolved = inconsistent || needsSelection;
   const role = provider ? resource.data?.role : undefined;
   const canManage = !unresolved && !!provider?.active && role === "provider-admin" && !resource.refreshing && !resource.error;
   function updateProfile(saved: ProviderSummary) {
@@ -42,11 +45,12 @@ export function ProviderContextBoundary(props: {
       </select>
     </label>}
     <ResourceState {...resource} label="provider context" />
-    {unresolved && <p role="alert">Provider context is ambiguous or incomplete. Choose a provider to resolve its scoped role before continuing.</p>}
-    {(unresolved || (resource.error && selection !== undefined)) && <button type="button" className="button button--secondary" onClick={() => { if (selection === undefined) void resource.retry(); else { void resource.invalidate([providerResources.contexts], false); setSelection(undefined); } }}>Reload providers</button>}
-    {resource.data && !unresolved && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, role, canManage, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile }}>{props.children}</Context.Provider>}
+    {inconsistent && <p role="alert">Provider context is incomplete. Choose a provider to continue.</p>}
+    {needsSelection && !props.allowUnselectedProvider && <p>Choose a provider to open its workspace.</p>}
+    {(inconsistent || (resource.error && selection !== undefined)) && <button type="button" className="button button--secondary" onClick={() => { if (selection === undefined) void resource.retry(); else { void resource.invalidate([providerResources.contexts], false); setSelection(undefined); } }}>Reload providers</button>}
+    {resource.data && !inconsistent && (!needsSelection || props.allowUnselectedProvider) && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, providerCount: providers.length, userID: resource.data.user_id, role, canManage, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile }}>{props.children}</Context.Provider>}
   </>;
-  return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, canManage }) : content;
+  return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, canManage, hasProviders: providers.length > 0 }) : content;
 }
 
 export function useProviderContext(): ActiveProvider {

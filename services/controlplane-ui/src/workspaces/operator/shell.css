@@ -60,6 +60,7 @@
   display: flex;
   align-items: center;
   gap: 18px;
+  min-width: 0;
 }
 
 .operator-shell__account-label,
@@ -72,10 +73,21 @@
 }
 
 .operator-shell__user {
-  position: relative;
+  min-width: 0;
+  max-width: 100%;
   padding: 7px 10px 7px 7px;
   border-radius: 999px;
   transition: background 160ms ease;
+}
+
+.operator-shell__user-label {
+  min-width: 0;
+}
+
+.operator-shell__user strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .operator-shell__user:hover,
@@ -85,6 +97,7 @@
 
 .operator-shell__avatar {
   display: grid;
+  flex: none;
   place-items: center;
   width: 38px;
   height: 38px;
@@ -96,35 +109,10 @@
 }
 
 .operator-shell__chevron {
+  flex: none;
   margin-left: 5px;
   color: #856f69;
   font-size: 1rem;
-}
-
-.operator-shell__user-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 10;
-  display: grid;
-  min-width: 190px;
-  gap: 2px;
-  padding: 7px;
-  background: #fff;
-  border: 1px solid #eadfd5;
-  border-radius: 14px;
-  box-shadow: 0 18px 36px rgba(59, 44, 44, 0.14);
-}
-
-.operator-shell__user-menu button {
-  min-height: 38px;
-  padding: 0 11px;
-  color: var(--text-primary);
-  font-size: 0.82rem;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
 }
 
 .operator-shell__user-menu button:hover,
@@ -467,8 +455,11 @@
 }
 
 .operator-shell__header {
+  --workspace-header-padding-block: 0.875rem;
+  --workspace-header-control-size: 3.25rem;
   min-height: 76px;
-  padding: 14px clamp(20px, 5vw, 72px);
+  padding: calc(var(--workspace-header-padding-block) + env(safe-area-inset-top))
+    var(--workspace-header-inset-end) var(--workspace-header-padding-block) var(--workspace-header-inset-start);
   color: #fff;
   background: #2d1f26;
   border-bottom: 0;
@@ -741,6 +732,15 @@
   .operator-shell__header-actions {
     justify-content: space-between;
     width: 100%;
+  }
+
+  .operator-shell__header {
+    --workspace-header-extra-block-size: 3.875rem;
+  }
+
+  .operator-shell__user-menu {
+    right: auto;
+    left: var(--workspace-header-inset-start);
   }
 
   .operator-shell__account-label {

@@ -199,6 +199,9 @@ visual review remains part of integration; DOM tests do not certify visual contr
   `--workspace-space-2`, and use `--workspace-space-4` to
   `--workspace-space-6` between sections. Let a layout's `gap` own the
   spacing between groups so child margins do not stack.
+- Use the shared page layout for a title, plain empty-state text, and an
+  action group. Its grid supplies the space between those blocks. Reserve
+  bordered surfaces for records, controls, or groups of related content.
 - Use `--workspace-type-dialog` for dialog titles, `--workspace-type-body`
   for row labels and content, and `--workspace-type-caption` for supporting
   text. Keep page-wide heading defaults at low specificity so a component
@@ -210,6 +213,13 @@ visual review remains part of integration; DOM tests do not certify visual contr
   short choice list and the wide variant for maps. Keep controls at least
   2.75rem tall and let labels wrap. Verify both narrow mobile and desktop
   layouts with realistic content lengths.
+- Keep page widgets within their own stacking contexts. Use the shared
+  workspace layers for the mobile navigation, header popovers, and modal
+  dialogs, in that order. Desktop navigation stays in normal flow. Anchor
+  header popovers below the header, bound them to the viewport safe area,
+  and let the options scroll on short screens. The operator header uses the
+  same popover rules with its own header layout. Check the first and last
+  options with pointer and keyboard input, including over adjacent navigation.
 
 ## Aesthetic direction
 
@@ -365,14 +375,17 @@ Dashboard      Work      Tools                  Offerings     Activity
 | Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
 | Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
 | Account → Offerings | Provider admins manage enabled offerings and use Browse offerings to request or enable another offering for the selected provider. |
+| Account → Staff | Provider admins see team roles and status. Add staff opens the current account-reference form. |
+| Account → My roles | Staff use the provider selector to see their own role for each provider they work with. |
 | Tools | Use and manage business tools for the active provider account. The page title is Business tools. |
 
 1. After OTP and provider context resolution, show Dashboard. An incomplete
    profile has one completion action. With several providers, show the
    selected business explicitly and prompt for a choice when the context
-   cannot resolve one. Keep profile, staff and sign-out in the provider account
-   menu. Show Offerings there only to admins of the selected provider. Never
-   mix counts or work from separate providers.
+   cannot resolve one. Keep profile and sign-out in the provider account menu.
+   Show Staff and Offerings to admins of the selected provider. Show My roles
+   to staff. Use familiar role labels and hide internal IDs in team rows.
+   Keep counts, roles and work scoped to the selected provider.
 2. Use one card per enabled offering and link its name to the statistics page.
    The card shows the name, availability and a short summary from its module.
    An order-based module may show received today, pending and completed. The
@@ -453,6 +466,14 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 ### Shared rules and prototype acceptance
 
+- Start the provider dashboard with the offering cards. The navigation and
+  account menu already identify the page and selected provider. Use the full
+  card as the link to its reporting screen. Put the availability indicator
+  at the top right and keep operational counts in the card body. Generic
+  commerce shows received today, pending, completed, and received this month.
+  The detail screen includes all-time volume and a status breakdown.
+  Display zeros after a successful read
+  confirms empty history. Use a separate state when reporting is unavailable.
 - The shell owns navigation, context presentation, status and feedback
   patterns. The offering registry provides entry points. Each module owns
   its work states, order form, pricing, availability, fulfillment and

@@ -83,6 +83,7 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 	})
 
 	register("/api/provider/v1/offering/operator-offerings", h.providerOperatorOfferings)
+	register("/api/provider/v1/offering/order-statistics", h.providerOrderStatistics)
 	register("/api/provider/v1/offering/operator-offerings/", h.participationRequest)
 	register("/api/provider/v1/offering/offering-access/", h.providerAccess)
 	register("/api/operator/v1/offerings", h.operatorOfferings)

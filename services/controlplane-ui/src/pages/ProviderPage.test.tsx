@@ -7,7 +7,7 @@ import { ResourceBoundary } from "../platform/ResourceBoundary";
 import type { CatalogOffering, OfferingAccessRequest } from "../workspaces/provider/api/types";
 
 const api = vi.hoisted(() => ({
-  getProviderContext: vi.fn(), listOperatorOfferings: vi.fn(), listProviderOfferingAccess: vi.fn(),
+  getProviderContext: vi.fn(), listOperatorOfferings: vi.fn(), listProviderOfferingAccess: vi.fn(), listOrderStatistics: vi.fn(),
   requestProviderOfferingAccess: vi.fn(), setProviderOfferingAccess: vi.fn(), listBusinessTools: vi.fn(),
   listProviderMembers: vi.fn(), listOfferings: vi.fn(), listProviderTools: vi.fn(), createProvider: vi.fn(),
   updateProvider: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
@@ -34,7 +34,7 @@ function access(values: Partial<OfferingAccessRequest> = {}): OfferingAccessRequ
 function offering(values: Partial<CatalogOffering> = {}): CatalogOffering {
   return { slug: "sample", name: "Sample", description: "Sample definition", enabled: true, runnable: false, version: 4, updated_at: "", authorized_actions: ["disable"], participation: access(), ...values };
 }
-function TestPage(props: { pathname: string }) { return <ResourceBoundary><ProviderContextBoundary><ProviderPage {...props} /></ProviderContextBoundary></ResourceBoundary>; }
+function TestPage(props: { pathname: string }) { return <ResourceBoundary><ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles"}><ProviderPage {...props} /></ProviderContextBoundary></ResourceBoundary>; }
 let element: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
@@ -43,6 +43,7 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
   api.getProviderContext.mockResolvedValue(context);
   api.listOperatorOfferings.mockResolvedValue([]);
+  api.listOrderStatistics.mockResolvedValue({ commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] });
   api.listBusinessTools.mockResolvedValue([]);
   api.listProviderMembers.mockResolvedValue([]);
   api.listProviderTools.mockResolvedValue([]);
@@ -53,10 +54,14 @@ async function click(selector: string) { await act(async () => (element.querySel
 
 it("loads context once and only the resource required by each route", async () => {
   await render("/provider");
-  expect(element.querySelector("h1")?.textContent).toBe("Dashboard");
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Dashboard");
   expect(element.querySelector("select")).toBeNull();
   expect(element.querySelector("form")).toBeNull();
-  expect(element.textContent).toContain("Your offerings");
+  expect(element.textContent).not.toContain("Your offerings");
+  expect(element.textContent).not.toContain(provider.name);
+  expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
+  await render("/provider/work");
+  expect(element.querySelector(".mobile-workspace__page")?.textContent).toBe("Work");
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
@@ -72,21 +77,39 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.getProviderContext).toHaveBeenCalledTimes(1);
 });
 
-it("keeps dashboard offering cards focused on the description and actual availability", async () => {
+it("shows scoped order metrics and a detail link in each dashboard card", async () => {
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "water", name: "Water cans" }),
     offering({ slug: "laundry", name: "Laundry", enabled: false, runnable: true }),
     offering({ slug: "pickup", name: "Pickup", participation: access({ enabled: false }) })
   ]);
+  api.listOrderStatistics.mockResolvedValue({
+    commerce_enabled: true, reporting_time_zone: "UTC", offerings: [{
+      catalog_slug: "water", received_today: 6, received_this_month: 9, total: 12,
+      by_status: { submitted: 2, acknowledged: 1, accepted: 3, fulfilled: 4, declined: 1, cancelled: 1 }
+    }]
+  });
   await render("/provider");
-  expect(Array.from(element.querySelectorAll(".workspace-resource h3"), (heading) => heading.textContent)).toEqual(["Water cans", "Laundry"]);
-  expect(element.textContent).toContain("Currently unavailable from the operator");
-  expect(element.textContent).toContain("Sample definition");
-  expect(element.textContent).not.toContain("Catalog definition only");
-  expect(element.textContent).not.toContain("The provider workspace for this offering is not available yet");
-  expect(element.querySelector('[aria-label="More options for Water cans"]')).toBeNull();
-  expect(element.querySelector('a[href="/provider/offerings"]')).toBeNull();
-  expect(element.querySelector('a[href="/provider/operator-offerings"]')).toBeNull();
+  const [water, laundry] = element.querySelectorAll(".provider-offering-card");
+  expect(water.querySelector("h2")?.textContent).toBe("Water cans");
+  expect(water.querySelector("a")?.getAttribute("href")).toBe("/provider/dashboard/water");
+  expect(water.querySelector("button")).toBeNull();
+  expect(water.querySelector(".provider-offering-state .sr-only")?.textContent).toBe("Enabled");
+  expect(Array.from(water.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4", "9"]);
+  expect(laundry.querySelector("h2")?.textContent).toBe("Laundry");
+  expect(laundry.querySelector(".provider-offering-state--limited")?.textContent).toBe("Unavailable");
+  expect(Array.from(laundry.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["0", "0", "0", "0"]);
+  expect(element.textContent).not.toContain("Sample definition");
+  expect(element.querySelectorAll(".provider-offering-card")).toHaveLength(2);
+  expect(api.listOrderStatistics).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
+
+  await render("/provider/dashboard/water");
+  expect(element.querySelector("h1")?.textContent).toBe("Water cans statistics");
+  expect(element.textContent).toContain("Current order status");
+  expect(element.textContent).toContain("All-time orders");
+  expect(element.textContent).toContain("Reporting time zone: UTC");
+  expect(element.textContent).toContain("Cancelled");
+  expect(api.listOrderStatistics).toHaveBeenCalledTimes(1);
 });
 
 it("does not suggest browsing offerings while the dashboard is loading or has failed", async () => {
@@ -100,6 +123,7 @@ it("does not suggest browsing offerings while the dashboard is loading or has fa
 });
 
 it("shares an authorized offering's measured zero between its card and statistics page", async () => {
+  api.listOrderStatistics.mockResolvedValue({ commerce_enabled: false, reporting_time_zone: "UTC", offerings: [] });
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "stats-fixture", runnable: true, authorized_actions: ["open"] }),
     offering({ slug: "definition-only", name: "Catalog entry" })
@@ -117,11 +141,20 @@ it("shares an authorized offering's measured zero between its card and statistic
   expect(loadStatistics).toHaveBeenCalledTimes(1);
 
   await render("/provider/dashboard/definition-only");
-  expect(element.textContent).toContain("Statistics aren’t available");
+  expect(element.textContent).toContain("Order reporting is unavailable");
   expect(element.querySelector("dd")).toBeNull();
   await render("/provider/dashboard/other-provider-offering");
   expect(element.textContent).toContain("isn’t enabled for the selected provider");
   expect(loadStatistics).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the offering visible when counts fail without substituting zeros", async () => {
+  api.listOperatorOfferings.mockResolvedValue([offering()]);
+  api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
+  await render("/provider");
+  expect(element.querySelector('a[href="/provider/dashboard/sample"]')).not.toBeNull();
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Reporting is temporarily down");
+  expect(element.querySelector("dd")).toBeNull();
 });
 
 it.each(["/provider/tools/catalog/unknown", "/provider/offerings/definition-only/settings"])("rejects unknown route %s without loading a guessed tab", async (path) => {
@@ -149,12 +182,12 @@ it("uses the explicit selected provider and its scoped role", async () => {
 });
 
 it.each([
-  { ...context, selected_provider_id: "", providers: [provider, { ...provider, id: "two" }] },
-  { ...context, selected_provider_id: "missing" }
-])("rejects an ambiguous or invalid selected provider", async (value) => {
+  [{ ...context, selected_provider_id: "", providers: [provider, { ...provider, id: "two" }] }, "Choose a provider to open its workspace."],
+  [{ ...context, selected_provider_id: "missing" }, "Provider context is incomplete."]
+])("keeps provider resources closed until there is a valid selection", async (value, message) => {
   api.getProviderContext.mockResolvedValue(value);
   await render("/provider/offerings");
-  expect(element.textContent).toContain("ambiguous or incomplete");
+  expect(element.textContent).toContain(message);
   expect(api.listOperatorOfferings).not.toHaveBeenCalled();
 });
 
@@ -223,7 +256,7 @@ it.each(["provider-viewer", "provider-operator", undefined])("blocks direct mana
   expect(api.listOperatorOfferings).not.toHaveBeenCalled();
   api.listOperatorOfferings.mockResolvedValue([offering({ authorized_actions: [] })]);
   await render("/provider");
-  expect(element.querySelector(".workspace-resource h3")?.textContent).toBe("Sample");
+  expect(element.querySelector(".provider-offering-card h2")?.textContent).toBe("Sample");
   expect(element.querySelector('a[href="/provider/offerings"]')).toBeNull();
 });
 
@@ -302,6 +335,51 @@ it("keeps staff failures distinct from empty membership and inactive profiles re
   expect(element.querySelector("form")).toBeNull();
 });
 
+it("shows a readable team roster and keeps the existing add form collapsed by default", async () => {
+  const viewerID = "f".repeat(32);
+  api.listProviderMembers.mockResolvedValue([
+    { user_id: context.user_id, provider_id: provider.id, role: "provider-admin", active: true, created_at: "2026-12-01T08:00:00Z" },
+    { user_id: viewerID, provider_id: provider.id, role: "provider-viewer", active: false, created_at: "2026-12-07T08:00:00Z" }
+  ]);
+  await render("/provider/users");
+  expect(element.querySelector('h1')?.textContent).toBe("Staff");
+  expect(Array.from(element.querySelectorAll("li h3"), (heading) => heading.textContent)).toEqual(["You", "Staff member"]);
+  expect(Array.from(element.querySelectorAll("li .workspace-status"), (status) => status.textContent)).toEqual(["Active", "Inactive"]);
+  expect(element.querySelector("li p")?.textContent).toBe("Admin");
+  expect(element.querySelectorAll("time")).toHaveLength(2);
+  expect(element.textContent).not.toContain(viewerID);
+  expect(element.querySelector("details")?.open).toBe(false);
+  expect(element.querySelector("summary")?.textContent).toBe("Add staff");
+});
+
+it("shows the scoped role for each provider without fetching a staff roster", async () => {
+  const second = { ...provider, id: "two", name: "Other provider" };
+  const providers = [provider, second];
+  api.getProviderContext.mockImplementation(async (id?: string) => ({
+    user_id: context.user_id, providers, selected_provider_id: id,
+    role: id === provider.id ? "provider-operator" : id ? "provider-viewer" : undefined
+  }));
+  await render("/provider/roles");
+  expect(element.querySelector("h1")?.textContent).toBe("My roles");
+  expect(element.textContent).toContain("Choose a provider to see your role there.");
+  expect(element.querySelector('[role="alert"]')).toBeNull();
+  const select = element.querySelector("select")!;
+  expect(Array.from(select.options, (option) => option.label)).toEqual(["Choose a provider", provider.name, second.name]);
+  const choose = async (id: string) => act(async () => {
+    select.value = id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await choose(provider.id);
+  expect(element.querySelector("h2")?.textContent).toBe(provider.name);
+  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Staff");
+  await choose(second.id);
+  expect(element.querySelector("h2")?.textContent).toBe(second.name);
+  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Viewer");
+  await render("/provider/users");
+  expect(element.querySelector("h1")?.textContent).toBe("My roles");
+  expect(api.listProviderMembers).not.toHaveBeenCalled();
+});
+
 it("reloads the selected provider role after saving staff so self-demotion removes management controls", async () => {
   const actor = "a".repeat(32);
   const providers = [provider, { ...provider, id: "two", name: "Other provider" }];
@@ -329,7 +407,8 @@ it("reloads the selected provider role after saving staff so self-demotion remov
   expect(api.getProviderContext.mock.calls.map(([id]) => id)).toEqual([undefined, provider.id, provider.id]);
   expect(api.listProviderMembers).toHaveBeenCalledTimes(2);
   expect(element.querySelector("form")).toBeNull();
-  expect(element.textContent).toContain("Read-only access");
+  expect(element.querySelector("h1")?.textContent).toBe("My roles");
+  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Viewer");
   api.listOperatorOfferings.mockResolvedValue([offering({ authorized_actions: ["enable"], participation: access({ enabled: false }) })]);
   await render("/provider/operator-offerings");
   expect(element.textContent).toContain("Only provider admins");
@@ -346,6 +425,16 @@ it("keeps enabled-only tools separate from the full tool catalog", async () => {
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   await render("/provider/tools/catalog");
   expect(element.textContent).toContain("Records");
+});
+
+it("shows a plain Business tools empty message followed by the catalog action", async () => {
+  await render("/provider/tools");
+  const page = element.querySelector(".mobile-workspace__page")!;
+  expect(page.querySelector("h1")?.textContent).toBe("Business tools");
+  expect(page.querySelector(":scope > p")?.textContent).toBe("No business tools are enabled for this provider yet.");
+  const browse = page.querySelector('a[href="/provider/tools/catalog"]');
+  expect(browse?.textContent).toBe("View all business tools");
+  expect(browse?.parentElement?.classList.contains("workspace-actions")).toBe(true);
 });
 
 it("shows platform tools read-only before profile completion", async () => {

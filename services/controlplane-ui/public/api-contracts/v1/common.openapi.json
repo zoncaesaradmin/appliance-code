@@ -1581,6 +1581,73 @@
           }
         ]
       },
+      "OfferingOrderStatistics": {
+        "type": "object",
+        "required": [
+          "catalog_slug",
+          "received_today",
+          "received_this_month",
+          "total",
+          "by_status"
+        ],
+        "properties": {
+          "catalog_slug": {
+            "type": "string"
+          },
+          "received_today": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct orders placed today in the reporting time zone, regardless of current status."
+          },
+          "received_this_month": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct orders placed this month in the reporting time zone, regardless of current status."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct orders across all time for the catalog slug."
+          },
+          "by_status": {
+            "type": "object",
+            "required": [
+              "submitted",
+              "acknowledged",
+              "accepted",
+              "fulfilled",
+              "declined",
+              "cancelled"
+            ],
+            "properties": {
+              "submitted": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "acknowledged": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "accepted": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fulfilled": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "declined": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
       "FoundationCatalogPage": {
         "type": "object",
         "required": [

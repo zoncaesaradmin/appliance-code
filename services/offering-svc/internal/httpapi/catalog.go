@@ -9,6 +9,7 @@ import (
 )
 
 type CatalogStore interface {
+	ResolveProviderAccount(context.Context, string, string) (string, error)
 	Overview(context.Context, string) (foundation.OperatorOverview, error)
 	ListCatalog(context.Context, string, bool) ([]foundation.CatalogOffering, error)
 	SetCatalogEnabledBulk(context.Context, string, []foundation.CatalogUpdate, bool) ([]foundation.CatalogOffering, error)

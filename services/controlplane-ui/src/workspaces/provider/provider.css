@@ -1,3 +1,90 @@
 .provider-workspace { --provider-space: 1rem; --provider-radius: 0.75rem; color: var(--workspace-ink, var(--text-primary)); }
 .provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--provider-space, 1rem); margin-block: 1rem; }
 ul.provider-grid { list-style: none; margin: 0; padding: 0; }
+
+.provider-offering-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--workspace-space-4);
+  container-type: inline-size;
+}
+
+.provider-offering-card__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--workspace-space-2);
+}
+
+.provider-offering-card__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.provider-offering-card__link::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--provider-radius);
+  content: "";
+}
+
+.provider-offering-card__link:hover { text-decoration: underline; }
+.provider-offering-card__link:focus-visible::before {
+  outline: 2px solid var(--workspace-primary);
+  outline-offset: 2px;
+}
+
+/* Module-provided controls and retry buttons remain independently operable. */
+.provider-offering-card :is(button, a, input, select, textarea):not(.provider-offering-card__link) {
+  position: relative;
+}
+
+.provider-offering-state {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  gap: var(--workspace-space-1);
+  color: var(--state-success);
+  font-size: var(--workspace-type-caption);
+}
+
+.provider-offering-state::before {
+  width: var(--workspace-space-2);
+  height: var(--workspace-space-2);
+  border-radius: 50%;
+  background-color: currentColor;
+  content: "";
+}
+
+.provider-offering-state--limited { color: var(--state-warning); }
+
+.provider-offering-card .offering-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--workspace-space-4);
+  padding-block-start: var(--workspace-space-3);
+  border-block-start: 1px solid var(--workspace-border);
+}
+
+.provider-offering-card .offering-metrics__item {
+  padding: 0;
+  background: transparent;
+}
+
+@container (min-width: 31rem) {
+  .provider-offering-card .offering-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.provider-staff__add {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-block: var(--workspace-space-2);
+  color: var(--workspace-primary);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.provider-staff__add:focus-visible {
+  outline: 2px solid var(--workspace-primary);
+  outline-offset: 2px;
+}

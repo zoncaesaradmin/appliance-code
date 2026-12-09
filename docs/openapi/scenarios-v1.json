@@ -1582,6 +1582,13 @@
         403
       ]
     },
+    "listProviderOrderStatistics": {
+      "owner": "offering-svc",
+      "statuses": [
+        200,
+        403
+      ]
+    },
     "listProviderOfferingAccess": {
       "owner": "offering-svc",
       "statuses": [

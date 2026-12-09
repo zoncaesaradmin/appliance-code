@@ -1,10 +1,14 @@
 import { requestJSON, type RequestOptions } from "../../../platform/api/transport";
 import { collectPages } from "../../../platform/api/pagination";
-import type { FoundationCatalogPage, FoundationRequestPage, OfferingAccessRequest, FoundationListQuery } from "./types";
+import type { FoundationCatalogPage, FoundationRequestPage, OfferingAccessRequest, FoundationListQuery, ProviderOrderStatistics } from "./types";
 
 export function createProviderOfferingsClient(baseURL = "") {
   const request = <T>(path: string, options: RequestOptions = {}) => requestJSON<T>(baseURL, `/api/provider/v1/offering${path}`, { ...options, credentials: "include" });
   return {
+    listOrderStatistics: (providerID: string, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ provider_id: providerID });
+      return request<ProviderOrderStatistics>(`/order-statistics?${query}`, { signal });
+    },
     listOperatorOfferings: (providerID: string, signal?: AbortSignal) => collectPages(async (cursor) => {
       const query = new URLSearchParams({ provider_id: providerID, limit: "100", ...(cursor ? { cursor } : {}) });
       const page = await request<FoundationCatalogPage>(`/operator-offerings?${query}`, { signal });

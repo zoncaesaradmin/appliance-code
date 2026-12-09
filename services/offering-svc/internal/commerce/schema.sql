@@ -30,3 +30,4 @@ CREATE TABLE IF NOT EXISTS offering_idempotency_keys (
 CREATE INDEX IF NOT EXISTS offering_zonity_coverage_geo_zone_idx ON offering_zonity_coverage (geo_zone_id, offering_id);
 
 CREATE INDEX IF NOT EXISTS offering_orders_user_idx ON offering_orders (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS offering_orders_account_provider_idx ON offering_orders (operator_account_id, provider_id);

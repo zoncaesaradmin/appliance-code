@@ -7,6 +7,7 @@ export const providerRoutes = {
   "/provider/notifications": "notifications",
   "/provider/settings": "settings",
   "/provider/users": "staff",
+  "/provider/roles": "roles",
   "/provider/offerings": "offerings",
   "/provider/operator-offerings": "catalog",
   "/provider/tools": "tools",

@@ -1258,6 +1258,57 @@ components:
           type: string
         active:
           type: boolean
+    OfferingOrderStatistics:
+      type: object
+      required:
+        - catalog_slug
+        - received_today
+        - received_this_month
+        - total
+        - by_status
+      properties:
+        catalog_slug:
+          type: string
+        received_today:
+          type: integer
+          minimum: 0
+          description: Distinct orders placed today in the reporting time zone, regardless of current status.
+        received_this_month:
+          type: integer
+          minimum: 0
+          description: Distinct orders placed this month in the reporting time zone, regardless of current status.
+        total:
+          type: integer
+          minimum: 0
+          description: Distinct orders across all time for the catalog slug.
+        by_status:
+          type: object
+          required:
+            - submitted
+            - acknowledged
+            - accepted
+            - fulfilled
+            - declined
+            - cancelled
+          properties:
+            submitted:
+              type: integer
+              minimum: 0
+            acknowledged:
+              type: integer
+              minimum: 0
+            accepted:
+              type: integer
+              minimum: 0
+            fulfilled:
+              type: integer
+              minimum: 0
+            declined:
+              type: integer
+              minimum: 0
+            cancelled:
+              type: integer
+              minimum: 0
     FoundationCatalogPage:
       type: object
       required:
@@ -9616,6 +9667,68 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/operator-offerings
+  /api/provider/v1/offering/order-statistics:
+    get:
+      operationId: listProviderOrderStatistics
+      summary: Read order counts by offering for a provider.
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Provider-scoped counts, with one row per catalog slug that has order history when commerce is
+            enabled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - commerce_enabled
+                  - reporting_time_zone
+                  - offerings
+                properties:
+                  commerce_enabled:
+                    type: boolean
+                    description: Whether this appliance profile has order reporting.
+                  reporting_time_zone:
+                    type: string
+                    enum:
+                      - UTC
+                  offerings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfferingOrderStatistics'
+        '400':
+          description: Missing provider selection.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/order-statistics
   /api/provider/v1/offering/offering-access/{providerID}:
     get:
       operationId: listProviderOfferingAccess

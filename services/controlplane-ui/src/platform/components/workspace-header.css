@@ -1,9 +1,20 @@
+.workspace-header-frame {
+  --workspace-header-padding-block: 1.1rem;
+  --workspace-header-padding-inline: clamp(1.25rem, 5vw, 4.5rem);
+  --workspace-header-inset-start: max(var(--workspace-header-padding-inline), env(safe-area-inset-left));
+  --workspace-header-inset-end: max(var(--workspace-header-padding-inline), env(safe-area-inset-right));
+  --workspace-header-control-size: 2.75rem;
+  position: relative;
+  z-index: var(--workspace-layer-header);
+}
+
 .workspace-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
-  padding: 1.1rem clamp(1.25rem, 5vw, 4.5rem);
+  padding: calc(var(--workspace-header-padding-block) + env(safe-area-inset-top))
+    var(--workspace-header-inset-end) var(--workspace-header-padding-block) var(--workspace-header-inset-start);
   border-bottom: 1px solid var(--surface-warm);
   background: var(--brand-background);
 }
@@ -13,8 +24,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--workspace-header-control-size);
+  height: var(--workspace-header-control-size);
   border-radius: 0.625rem;
   color: var(--text-primary);
 }
@@ -33,7 +44,6 @@
 }
 
 .workspace-header__account-wrap {
-  position: relative;
   min-width: 0;
 }
 
@@ -41,9 +51,9 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  min-width: 2.75rem;
+  min-width: var(--workspace-header-control-size);
   max-width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--workspace-header-control-size);
   border: 0;
   border-radius: 999px;
   padding: 0.35rem 0.65rem 0.35rem 0.75rem;
@@ -84,11 +94,16 @@
 
 .workspace-header__menu {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  z-index: 10;
+  inset-block-start: calc(100% + var(--workspace-space-2));
+  right: var(--workspace-header-inset-end);
   display: grid;
-  min-width: 11rem;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 11rem;
+  max-inline-size: calc(100% - var(--workspace-header-inset-start) - var(--workspace-header-inset-end));
+  max-block-size: calc(100dvh - var(--workspace-header-control-size) - 2 * var(--workspace-header-padding-block)
+    - var(--workspace-header-extra-block-size, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1px - var(--workspace-space-4));
+  overflow: auto;
+  overscroll-behavior: contain;
   gap: 0.15rem;
   padding: 0.45rem;
   border: 1px solid var(--surface-warm);
@@ -108,6 +123,7 @@
   padding: 0 0.7rem;
   background: transparent;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
   cursor: pointer;
   font: inherit;
   font-size: 0.82rem;
@@ -130,6 +146,6 @@
 @media (max-width: 680px) {
   .workspace-header {
     gap: 0.75rem;
-    padding-block: 0.6rem;
+    --workspace-header-padding-block: 0.6rem;
   }
 }

@@ -3,7 +3,7 @@ import { useProviderContext } from "../workspaces/provider/ProviderContext";
 import { providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
 import { ProviderProfilePage } from "../workspaces/provider/ProfilePage";
 import { ProviderHomePage } from "../workspaces/provider/HomePage";
-import { ProviderStaffPage } from "../workspaces/provider/StaffPage";
+import { ProviderRolesPage, ProviderStaffPage } from "../workspaces/provider/StaffPage";
 import { EnabledOfferingsPage } from "../workspaces/provider/EnabledOfferingsPage";
 import { OfferingCatalogPage } from "../workspaces/provider/OfferingCatalogPage";
 import { ProviderToolsPage } from "../workspaces/provider/ToolsPage";
@@ -25,9 +25,11 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }
   const route = providerRoute(props.pathname);
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
-  if (route === "home") return provider ? <ProviderHomePage provider={provider} /> : <ProviderProfilePage />;
+  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
+  if (route === "work") return <section className="mobile-workspace__page"><h1>Work</h1></section>;
   if (route === "profile") return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
+  if (route === "roles") return <ProviderRolesPage />;
   if (route === "settings") return <WorkspaceSettings links={[
     { label: "Provider profile", path: "/provider/profile" },
     { label: "Business tools", path: "/provider/tools" }
@@ -42,14 +44,9 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     </section>;
   }
   switch (route) {
-    case "work": return <section className="mobile-workspace__page">
-      <h1>Work</h1>
-      <div className="mobile-workspace__section">
-        <p>Requests will appear here when an offering supports them.</p>
-        <ResourceLink className="button button--secondary" href="/provider">Back to dashboard</ResourceLink>
-      </div>
-    </section>;
-    case "staff": return <ProviderStaffPage key={provider.id} providerID={provider.id} />;
+    case "staff": return provider.active && role === "provider-admin"
+      ? <ProviderStaffPage key={provider.id} provider={provider} />
+      : <ProviderRolesPage />;
     case "offerings": return <EnabledOfferingsPage key={provider.id} providerID={provider.id} />;
     case "catalog": return <OfferingCatalogPage key={provider.id} providerID={provider.id} />;
   }

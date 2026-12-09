@@ -4,6 +4,7 @@ import { isSystemAdministrator } from "../navigation";
 import { RouteView } from "../shell/RouteView";
 import type { Session } from "../types";
 import "../platform/components/workspace.css";
+import "../platform/components/workspace-header.css";
 import "../workspaces/operator/shell.css";
 import { operatorNavigation as operatorPaths } from "../workspaces/operator/routes";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
@@ -39,7 +40,7 @@ function OperatorShellContent(props: {
 
   return (
     <div className="operator-shell">
-      <header className="operator-shell__header">
+      <header className="workspace-header-frame operator-shell__header">
         <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")} aria-label="Operator workspace home">
           <img className="operator-shell__logo" src="/logo-circle.png" alt="Zonited" />
           <span>
@@ -57,14 +58,14 @@ function OperatorShellContent(props: {
               onClick={() => setUserMenuOpen((open) => !open)}
             >
               <span className="operator-shell__avatar" aria-hidden="true">{(props.session.displayName || props.session.username).slice(0, 1).toUpperCase()}</span>
-              <span>
+              <span className="operator-shell__user-label">
                 <strong>{props.session.displayName || props.session.username}</strong>
                 <small>Operator user</small>
               </span>
               <span className="operator-shell__chevron" aria-hidden="true">⌄</span>
             </button>
             {userMenuOpen ? (
-              <div className="operator-shell__user-menu" role="menu">
+              <div className="workspace-header__menu operator-shell__user-menu" role="group" aria-label="Account options">
                 <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/profile"); }}>Profile</button>
                 <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/password"); }}>Change password</button>
                 <button type="button" disabled={signingOut} onClick={() => { setUserMenuOpen(false); void signOut(); }}>

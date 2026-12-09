@@ -3,6 +3,11 @@ import { providerOfferingsClient } from "./api/offerings";
 import { useProviderContext } from "./ProviderContext";
 import { useAction, useResource } from "../../platform/useResource";
 import { providerResources } from "./resources";
+import type { CatalogOffering } from "./api/types";
+
+export function hasEnabledParticipation(item: CatalogOffering) {
+  return item.participation?.status === "approved" && item.participation.enabled;
+}
 
 export function useProviderOfferings(providerID: string) {
   const { canManage } = useProviderContext();

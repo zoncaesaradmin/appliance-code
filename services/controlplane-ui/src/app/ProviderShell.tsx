@@ -11,7 +11,7 @@ import { ResourceBoundary } from "../platform/ResourceBoundary";
 export function ProviderShell(props: { pathname: string; onLogout: () => Promise<void> }) {
   return (
     <ResourceBoundary audience="provider">
-      <ProviderContextBoundary layout={(content, { provider, canManage }) => (
+      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles"} layout={(content, { provider, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
           <WorkspaceHeader
             pathname={props.pathname}
@@ -20,8 +20,10 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
             accountName={provider?.name}
             accountLinks={[
               { label: "Profile", path: "/provider/profile" },
-              ...(canManage ? [{ label: "Offerings", path: "/provider/offerings" }] : []),
-              { label: "Staff", path: "/provider/users" },
+              ...(canManage ? [
+                { label: "Offerings", path: "/provider/offerings" },
+                { label: "Staff", path: "/provider/users" }
+              ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),
               { label: "Settings", path: "/provider/settings" }
             ]}
             onLogout={props.onLogout}

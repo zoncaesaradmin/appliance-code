@@ -44,7 +44,7 @@ export function WorkspaceHeader(props: {
   }
 
   return (
-    <header className="workspace-header">
+    <header className="workspace-header-frame workspace-header">
       <ResourceLink className="workspace-header__home" href={props.home.path} aria-label={props.home.label} onClick={() => setExpanded(false)}>
         <img src={props.home.logo} width={40} height={40} alt="" />
       </ResourceLink>

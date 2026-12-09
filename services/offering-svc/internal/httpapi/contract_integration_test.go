@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/offering-svc/internal/commerce"
@@ -140,6 +141,28 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 	}
 	success("GET", access, "", "provider", 200)
+	const statistics = "/api/provider/v1/offering/order-statistics?provider_id=" + contractProvider
+	type report struct {
+		CommerceEnabled bool                               `json:"commerce_enabled"`
+		ReportingZone   string                             `json:"reporting_time_zone"`
+		Offerings       []commerce.OfferingOrderStatistics `json:"offerings"`
+	}
+	readStatistics := func() report {
+		t.Helper()
+		w := success("GET", statistics, "", "provider", 200)
+		var value report
+		if err := json.Unmarshal(w.Body.Bytes(), &value); err != nil {
+			t.Fatal(err)
+		}
+		if !value.CommerceEnabled || value.ReportingZone != "UTC" || value.Offerings == nil {
+			t.Fatalf("invalid order statistics: %+v", value)
+		}
+		return value
+	}
+	if value := readStatistics(); len(value.Offerings) != 0 {
+		t.Fatalf("unexpected orders before checkout: %+v", value)
+	}
+	request("GET", "/api/provider/v1/offering/order-statistics?provider_id=33333333333333333333333333333333", "", "provider", 403)
 	const listings = "/api/provider/v1/offering/offerings/" + contractProvider
 	const input = `{"catalog_slug":"contract-fixture","name":"Fixture service","description":"Fixture","price_minor":125,"currency":"INR","capabilities":[],"availability":{}}`
 	w = success("POST", listings, input, "provider", 201)
@@ -174,5 +197,37 @@ func TestOfferingHTTPContract(t *testing.T) {
 	var count int
 	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM offering_orders`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("order effects: count=%d err=%v", count, err)
+	}
+	// An additional line for the same catalog slug must not inflate the
+	// dashboard count. A historic order and another account exercise both scope
+	// and reporting boundaries without exposing individual orders in the API.
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_order_lines
+		SELECT order_id, 2, offering_id, offering_name, unit_price_minor, quantity, line_total_minor
+		FROM offering_order_lines WHERE order_id = $1 AND line_number = 1`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+	insertOrder := func(id, account, state string, created time.Time) {
+		t.Helper()
+		if _, err := db.ExecContext(t.Context(), `
+			INSERT INTO offering_orders (operator_account_id, id, user_id, provider_id, geo_zone_id, channel_id, correlation_id, status, currency, total_minor, created_at)
+			SELECT $2, $3, user_id, provider_id, geo_zone_id, channel_id, correlation_id, $4, currency, total_minor, $5 FROM offering_orders WHERE id = $1
+		`, order.ID, account, id, state, created); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_order_lines
+			SELECT $2, line_number, offering_id, offering_name, unit_price_minor, quantity, line_total_minor
+			FROM offering_order_lines WHERE order_id = $1 AND line_number = 1`, order.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertOrder("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "operator-a", "fulfilled", time.Now().UTC().AddDate(0, 0, -40))
+	insertOrder("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "operator-b", "cancelled", time.Now().UTC())
+	value := readStatistics()
+	want := commerce.OfferingOrderStatistics{
+		CatalogSlug: "contract-fixture", ReceivedToday: 1, ReceivedThisMonth: 1, Total: 2,
+		ByStatus: commerce.OrderStatusCounts{Submitted: 1, Fulfilled: 1},
+	}
+	if len(value.Offerings) != 1 || value.Offerings[0] != want {
+		t.Fatalf("order statistics: got %+v, want %+v", value.Offerings, want)
 	}
 }

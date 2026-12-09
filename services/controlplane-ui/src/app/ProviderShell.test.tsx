@@ -42,7 +42,7 @@ it("keeps operational offering pages highlighted under Dashboard", async () => {
   expect(nav?.querySelector('[aria-current="page"]')?.textContent).toBe("Dashboard");
 });
 
-it("puts Offerings in Account only while the selected business grants admin access", async () => {
+it("switches between admin links and My roles with the selected provider", async () => {
   getProviderContext.mockImplementation(async (id?: string) => ({
     providers: [admin, staff],
     selected_provider_id: id,
@@ -51,6 +51,8 @@ it("puts Offerings in Account only while the selected business grants admin acce
   await act(async () => root.render(<ProviderShell pathname="/provider" onLogout={vi.fn()} />));
   const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   const menuOffering = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/offerings"]');
+  const menuStaff = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/users"]');
+  const menuRoles = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/roles"]');
   const choose = async (id: string) => {
     await act(async () => {
       const select = element.querySelector("select")!;
@@ -60,14 +62,21 @@ it("puts Offerings in Account only while the selected business grants admin acce
   };
   await act(async () => trigger.click());
   expect(menuOffering()).toBeNull();
+  expect(menuStaff()).toBeNull();
+  expect(menuRoles()?.textContent).toBe("My roles");
   await choose(admin.id);
   expect(trigger.textContent).toContain(admin.name);
+  expect(menuStaff()?.textContent).toBe("Staff");
+  expect(menuRoles()).toBeNull();
   await act(async () => menuOffering()!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/offerings");
   await act(async () => trigger.click());
   await choose(staff.id);
   expect(trigger.textContent).toContain(staff.name);
   expect(menuOffering()).toBeNull();
+  expect(menuStaff()).toBeNull();
+  await act(async () => menuRoles()!.click());
+  expect(navigate).toHaveBeenCalledWith("/provider/roles");
 });
 
 it("links home and notifications from the header and puts Settings in the account dropdown", async () => {

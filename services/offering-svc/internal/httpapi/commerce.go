@@ -25,6 +25,40 @@ type ListingStore interface {
 type OrderStore interface {
 	CreateOrder(context.Context, string, commerce.CreateInput) (commerce.Order, error)
 	GetOrder(context.Context, string, string) (commerce.Order, error)
+	ProviderOrderStatistics(context.Context, string, string) ([]commerce.OfferingOrderStatistics, error)
+}
+
+func (h Handler) providerOrderStatistics(w http.ResponseWriter, r *http.Request) {
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	provider := strings.TrimSpace(r.URL.Query().Get("provider_id"))
+	if provider == "" {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "provider_id is required")
+		return
+	}
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	items := []commerce.OfferingOrderStatistics{}
+	if h.Orders != nil {
+		items, err = h.Orders.ProviderOrderStatistics(r.Context(), account, provider)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+	}
+	status(w, http.StatusOK, map[string]any{
+		"commerce_enabled":    h.Orders != nil,
+		"reporting_time_zone": "UTC",
+		"offerings":           items,
+	})
 }
 
 func (h Handler) offerings(w http.ResponseWriter, r *http.Request) {

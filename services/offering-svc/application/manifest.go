@@ -8,6 +8,7 @@ func CompiledManifest(commerceEnabled bool) []Descriptor {
 	result := []Descriptor{{Name: "foundation", Audiences: []string{"provider", "operator"}, Dependencies: []string{}, RoutePrefixes: []string{
 		"/health/live", "/health/ready", "/api/offering/v1/release",
 		"/api/provider/v1/offering/operator-offerings", "/api/provider/v1/offering/operator-offerings/",
+		"/api/provider/v1/offering/order-statistics",
 		"/api/provider/v1/offering/offering-access/", "/api/operator/v1/offerings",
 		"/api/operator/v1/overview",
 		"/api/operator/v1/offering-access-requests", "/api/operator/v1/offering-access-requests/",

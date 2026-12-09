@@ -50,6 +50,11 @@ func (s *PostgresStore) AuthorizeProvider(ctx context.Context, actor, provider s
 	return err
 }
 
+func (s *PostgresStore) ResolveProviderAccount(ctx context.Context, actor, provider string) (string, error) {
+	access, err := s.providerAccess(ctx, actor, provider, false, false)
+	return access.OperatorAccountID, err
+}
+
 func (s *PostgresStore) providerAccess(ctx context.Context, actor, provider string, operator, write bool) (ProviderAccess, error) {
 	if !actorIDPattern.MatchString(actor) || !idPattern.MatchString(provider) || (operator && OperatorAccount(ctx) == "") {
 		return ProviderAccess{}, ErrForbidden

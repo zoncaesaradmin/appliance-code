@@ -1,5 +1,5 @@
 import type { CatalogOffering } from "./api/types";
-import { useProviderOfferings } from "./useOfferings";
+import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
 import { providerResources } from "./resources";
 import { offeringModules } from "../../offerings/registry";
 import {
@@ -10,35 +10,49 @@ import {
 import { useResource } from "../../platform/useResource";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { ResourceLink } from "../../platform/ResourceLink";
+import { orderStatistics, useProviderOrderStatistics } from "./orderStatistics";
 
 export function OfferingStatisticsPage(props: { providerID: string; slug: string }) {
   const { catalog } = useProviderOfferings(props.providerID);
   const offering = catalog.error ? undefined : catalog.data?.find((item) =>
-    item.slug === props.slug && item.participation?.status === "approved" && item.participation.enabled
+    item.slug === props.slug && hasEnabledParticipation(item)
   );
+  const dashboard = offering && providerModuleDashboard(offering);
 
   return (
     <section className="mobile-workspace__page">
       <div><ResourceLink href="/provider">Back to dashboard</ResourceLink></div>
       <h1>{offering ? `${offering.name} statistics` : "Offering statistics"}</h1>
       <ResourceState {...catalog} label="offerings" />
-      {offering && <ProviderStatistics offering={offering} providerID={props.providerID} detail />}
+      {offering && (dashboard
+        ? <ProviderModuleStatistics offeringSlug={offering.slug} providerID={props.providerID} dashboard={dashboard} detail />
+        : <OrderStatisticsDetail offeringSlug={offering.slug} providerID={props.providerID} />)}
       {!offering && catalog.data && !catalog.error && <p>This offering isn’t enabled for the selected provider.</p>}
     </section>
   );
 }
 
-export function ProviderStatistics(props: { offering: CatalogOffering; providerID: string; detail?: boolean }) {
-  const { offering, ...view } = props;
-  const dashboard = offering.runnable && offering.authorized_actions.includes("open")
+export function providerModuleDashboard(offering: CatalogOffering) {
+  return offering.runnable && offering.authorized_actions.includes("open")
     ? offeringModules.providerDashboard(offering.slug)
     : undefined;
-
-  if (!dashboard) return view.detail ? <p>Statistics aren’t available for this offering yet.</p> : null;
-  return <ProviderStatisticsResource {...view} offeringSlug={offering.slug} dashboard={dashboard} />;
 }
 
-function ProviderStatisticsResource(props: {
+function OrderStatisticsDetail({ offeringSlug, providerID }: { offeringSlug: string; providerID: string }) {
+  const resource = useProviderOrderStatistics(providerID);
+  const report = resource.data;
+  const row = report?.offerings.find((item) => item.catalog_slug === offeringSlug);
+  return (
+    <>
+      <ResourceState {...resource} label="order statistics" />
+      {report && (report.commerce_enabled
+        ? <OfferingStatisticsDetail statistics={orderStatistics(row, report.reporting_time_zone)} />
+        : <p>Order reporting is unavailable on this appliance.</p>)}
+    </>
+  );
+}
+
+export function ProviderModuleStatistics(props: {
   providerID: string;
   offeringSlug: string;
   dashboard: ProviderOfferingDashboard;

@@ -4,6 +4,8 @@ import type { components, operations } from "../../../openapi-types";
 export type ProviderSummary = components["schemas"]["ProviderSummary"];
 export type ProviderContext = components["schemas"]["ProviderContext"];
 export type ProviderMembership = components["schemas"]["ProviderMembership"];
+export type OfferingOrderStatistics = components["schemas"]["OfferingOrderStatistics"];
+export type ProviderOrderStatistics = operations["listProviderOrderStatistics"]["responses"][200]["content"]["application/json"];
 export type {
   CatalogOffering,
   OfferingAccessRequest,
