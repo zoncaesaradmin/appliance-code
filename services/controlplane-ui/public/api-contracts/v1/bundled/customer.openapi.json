@@ -754,6 +754,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/offerings"
@@ -897,6 +900,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/orders"
@@ -987,6 +993,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/orders/"

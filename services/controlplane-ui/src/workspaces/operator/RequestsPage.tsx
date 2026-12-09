@@ -1,13 +1,10 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { Card, EmptyState } from "../../components";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { DecisionControls, type ReviewAction } from "../../platform/components/DecisionControls";
 import { StatusBadge } from "../../platform/components/StatusBadge";
-import { useAction, useResource } from "../../platform/useResource";
+import { useOfferingRequests } from "./useOfferingRequests";
 import type { OfferingAccessRequest } from "../../offerings/contracts";
-import { operatorClient } from "./api";
-import { operatorResources } from "./resources";
-import { useResourceClient } from "../../platform/ResourceBoundary";
 
 function RequestReview(props: {
   request: OfferingAccessRequest;
@@ -41,21 +38,7 @@ function RequestReview(props: {
 export function OperatorOfferingRequestsPage() {
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<Array<string | undefined>>([]);
-  const cache = useResourceClient();
-  const requests = useResource(useCallback((signal: AbortSignal) => operatorClient.listOperatorOfferingAccessRequests({ limit: 50, ...(cursor ? { cursor } : {}) }, signal), [cursor]), { key: operatorResources.requestPage(cursor), staleTime: 15_000 });
-  const action = useAction();
-  function review(request: OfferingAccessRequest, decision: ReviewAction, reason: string) {
-    const status = decision === "approve" ? "approved" : "rejected";
-    void action.run(
-      () => operatorClient.reviewOperatorOfferingAccessRequest(request.id, { status, version: request.version, ...(reason ? { reason } : {}) }),
-      async (saved) => {
-        requests.update((current) => ({ ...current, requests: current.requests.map((item) => item.id === saved.id ? saved : item) }));
-        // The unfiltered page's membership is unchanged. Other filters/counts are stale.
-        await cache?.invalidate([operatorResources.requests], false);
-      },
-      `Offering access ${status}.`, requests.retry, request.id
-    );
-  }
+  const { requests, action, review } = useOfferingRequests(cursor);
   return <Card title="Offering access requests" subtitle="Review offering participation independently of provider profiles and enablement.">
     <ResourceState {...requests} label="offering access requests" />
     {requests.data && (requests.data.requests.length ? <div className="workspace-list">{requests.data.requests.map((request) => <RequestReview key={request.id} request={request} working={action.workingFor(request.id) || !!requests.error || requests.refreshing} onReview={review} />)}</div> : <EmptyState message="No offering access requests on this page." />)}

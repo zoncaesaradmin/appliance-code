@@ -1,6 +1,7 @@
 package main
 
 import (
+	"appliance-code/services/offering-svc/application"
 	"context"
 	"database/sql"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -73,37 +75,29 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("invalid provider API configuration")
 	}
-	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, nil, policy)
-	if err != nil {
-		return errors.New("cannot initialize offering store")
-	}
-	zones, err := geoclient.New(os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_GEO_KEY"))
-	if err != nil {
-		return errors.New("invalid coverage GeoData configuration")
-	}
-	store, err := commerce.NewPostgresStore(db, base, zones)
-	if err != nil {
-		return errors.New("cannot initialize commerce store")
-	}
-	customerAccess, err := customerAccessChecker(os.Getenv("OFFERING_SVC_IDENTITY_URL"), os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
+	commerceEnabled, err := commerceEnabledFromEnv()
 	if err != nil {
 		return err
 	}
 	initialized := new(atomic.Bool)
-	ready := servicehealth.SchemaReadiness(initialized, db.PingContext)
-	handler, err := httpapi.New(httpapi.Handler{CustomerAccess: customerAccess, Catalog: base, Listings: store, Orders: store, Participation: base, Ready: ready, ChannelID: getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")})
+	var runtime *application.Runtime
+	ready := servicehealth.SchemaReadiness(initialized, func(ctx context.Context) error {
+		if err := db.PingContext(ctx); err != nil {
+			return err
+		}
+		return runtime.Ready(ctx)
+	})
+	runtime, err = composeRuntime(db, directory, policy, commerceEnabled, ready)
 	if err != nil {
-		return errors.New("cannot initialize offering HTTP handler")
+		return err
 	}
+	handler := httpapi.Scoped(runtime)
 	initialize := func(ctx context.Context) error {
 		return (servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}).Wait(ctx, func(ctx context.Context) error {
 			if err := db.PingContext(ctx); err != nil {
 				return err
 			}
-			if err := foundation.EnsureSchema(ctx, db); err != nil {
-				return err
-			}
-			return commerce.EnsureSchema(ctx, db)
+			return runtime.Initialize(ctx)
 		}, func(_ error, retryIn time.Duration) {
 			logger.Warn("database_initialization_retry", "retry_in", retryIn.String())
 		})
@@ -127,4 +121,71 @@ func customerAccessChecker(origin, key string) (httpapi.CustomerAccessChecker, e
 		return nil, errors.New("invalid customer identity API configuration")
 	}
 	return client, nil
+}
+
+// Raw launches retain generic commerce by default; charts set this capability
+// explicitly. Invalid values fail startup rather than silently changing routes.
+func commerceEnabledFromEnv() (bool, error) {
+	value, ok := os.LookupEnv("OFFERING_SVC_COMMERCE_ENABLED")
+	if !ok {
+		return true, nil
+	}
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, errors.New("invalid OFFERING_SVC_COMMERCE_ENABLED")
+	}
+	return enabled, nil
+}
+
+// composeRuntime binds foundation and application constructors from the same
+// compiled metadata used by local verification. Metadata registration precedes
+// handler construction; mount/dependency validation finishes before Serve.
+func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy approval.Policy, commerceEnabled bool, ready func(context.Context) error) (*application.Runtime, error) {
+	definitions, err := foundation.CatalogSlugs()
+	if err != nil {
+		return nil, errors.New("invalid offering catalog")
+	}
+	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(application.CompiledManifest(commerceEnabled)))
+	if err != nil {
+		return nil, errors.New("invalid compiled offering registry")
+	}
+	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, registry, policy)
+	if err != nil {
+		return nil, errors.New("cannot initialize offering store")
+	}
+	h := httpapi.Handler{Catalog: base, Participation: base, Ready: ready}
+	if commerceEnabled {
+		zones, err := geoclient.New(os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_GEO_KEY"))
+		if err != nil {
+			return nil, errors.New("invalid coverage GeoData configuration")
+		}
+		store, err := commerce.NewPostgresStore(db, base, zones)
+		if err != nil {
+			return nil, errors.New("cannot initialize commerce store")
+		}
+		customerAccess, err := customerAccessChecker(os.Getenv("OFFERING_SVC_IDENTITY_URL"), os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
+		if err != nil {
+			return nil, err
+		}
+		h.Listings, h.Orders, h.CustomerAccess = store, store, customerAccess
+		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
+	}
+	components, err := httpapi.Components(h, commerceEnabled)
+	if err != nil {
+		return nil, errors.New("cannot initialize offering HTTP handler")
+	}
+	for i := range components {
+		switch components[i].Descriptor.Name {
+		case "foundation":
+			components[i].Initialize = func(ctx context.Context) error { return foundation.EnsureSchema(ctx, db) }
+		case "commerce":
+			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
+		}
+	}
+	runtime, err := application.New(definitions, components)
+	if err != nil {
+		return nil, errors.New("cannot compose offering runtime")
+	}
+
+	return runtime, nil
 }

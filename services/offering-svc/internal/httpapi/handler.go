@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/offering-svc/application"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,15 +34,31 @@ type Handler struct {
 	Ready          func(context.Context) error
 }
 
-func New(h Handler) (http.Handler, error) {
-	if h.CustomerAccess == nil || h.Catalog == nil || h.Listings == nil || h.Orders == nil || h.Participation == nil || h.ChannelID == "" || !headerIDPattern.MatchString(h.ChannelID) {
-		return nil, errors.New("invalid offering HTTP handler")
+// New preserves the complete generic commerce HTTP contract.
+func New(h Handler) (http.Handler, error) { return compose(h, true) }
+
+// NewFoundation needs no order, listing, Geo or customer-admission dependency.
+func NewFoundation(h Handler) (http.Handler, error) { return compose(h, false) }
+
+// Components extracts route ownership without changing handler behavior. The
+// composition root replaces lifecycle hooks with schema/readiness owner hooks;
+// HTTP-only callers may already own initialized stores.
+func Components(h Handler, commerceEnabled bool) ([]application.Component, error) {
+	if h.Catalog == nil || h.Participation == nil {
+		return nil, errors.New("invalid foundation HTTP handler")
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health/live", func(w http.ResponseWriter, r *http.Request) {
+	if commerceEnabled && (h.CustomerAccess == nil || h.Listings == nil || h.Orders == nil || !headerIDPattern.MatchString(h.ChannelID)) {
+		return nil, errors.New("invalid commerce HTTP handler")
+	}
+	if !commerceEnabled && (h.Listings != nil || h.Orders != nil) {
+		return nil, errors.New("commerce stores supplied to foundation-only handler")
+	}
+	handlers := map[string]http.Handler{}
+	register := func(prefix string, fn http.HandlerFunc) { handlers[prefix] = fn }
+	register("/health/live", func(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("/health/ready", func(w http.ResponseWriter, r *http.Request) {
+	register("/health/ready", func(w http.ResponseWriter, r *http.Request) {
 		if h.Ready != nil {
 			ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 			defer cancel()
@@ -52,7 +69,7 @@ func New(h Handler) (http.Handler, error) {
 		}
 		status(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
-	mux.HandleFunc("/api/offering/v1/release", func(w http.ResponseWriter, r *http.Request) {
+	register("/api/offering/v1/release", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
@@ -64,24 +81,57 @@ func New(h Handler) (http.Handler, error) {
 		}
 		status(w, http.StatusOK, map[string]string{"service": "offering-svc", "public_api_version": "v1"})
 	})
-	mux.HandleFunc("/api/offering/v1/offerings", h.offerings)
-	mux.HandleFunc("/api/offering/v1/orders", h.orders)
-	mux.HandleFunc("/api/offering/v1/orders/", h.order)
-	mux.HandleFunc("/api/provider/v1/offering/operator-offerings", h.providerOperatorOfferings)
-	mux.HandleFunc("/api/provider/v1/offering/offerings/", h.providerRoutes)
-	mux.HandleFunc("/api/operator/v1/offerings", h.operatorOfferings)
-	mux.HandleFunc("/api/operator/v1/offering-coverage/", h.operatorCoverage)
-	mux.HandleFunc("/api/provider/v1/offering/offering-access/", h.providerAccess)
-	mux.HandleFunc("/api/provider/v1/offering/operator-offerings/", h.participationRequest)
-	mux.HandleFunc("/api/operator/v1/offering-access-requests", h.operatorAccessRequests)
-	mux.HandleFunc("/api/operator/v1/offering-access-requests/", h.operatorAccessDecision)
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "offering route not found")
-	})
+
+	register("/api/provider/v1/offering/operator-offerings", h.providerOperatorOfferings)
+	register("/api/provider/v1/offering/operator-offerings/", h.participationRequest)
+	register("/api/provider/v1/offering/offering-access/", h.providerAccess)
+	register("/api/operator/v1/offerings", h.operatorOfferings)
+	register("/api/operator/v1/overview", h.operatorOverview)
+	register("/api/operator/v1/offering-access-requests", h.operatorAccessRequests)
+	register("/api/operator/v1/offering-access-requests/", h.operatorAccessDecision)
+	if commerceEnabled {
+		register("/api/offering/v1/offerings", h.offerings)
+		register("/api/offering/v1/orders", h.orders)
+		register("/api/offering/v1/orders/", h.order)
+		register("/api/provider/v1/offering/offerings/", h.providerRoutes)
+		register("/api/operator/v1/offering-coverage/", h.operatorCoverage)
+	}
+	components := []application.Component{}
+	for _, d := range application.CompiledManifest(commerceEnabled) {
+		routes := map[string]http.Handler{}
+		for _, prefix := range d.RoutePrefixes {
+			if handlers[prefix] == nil {
+				return nil, errors.New("compiled route missing handler")
+			}
+			routes[prefix] = handlers[prefix]
+			delete(handlers, prefix)
+		}
+		components = append(components, application.Component{Descriptor: d, Handlers: routes, Initialize: func(context.Context) error { return nil }, Ready: func(context.Context) error { return nil }})
+	}
+	if len(handlers) != 0 {
+		return nil, errors.New("handler route missing compiled descriptor")
+	}
+	return components, nil
+}
+
+func compose(h Handler, commerceEnabled bool) (http.Handler, error) {
+	components, err := Components(h, commerceEnabled)
+	if err != nil {
+		return nil, err
+	}
+	runtime, err := application.New(nil, components)
+	if err != nil {
+		return nil, err
+	}
+	return Scoped(runtime), nil
+}
+
+// Scoped supplies trusted ForwardAuth account context to all compiled routes.
+func Scoped(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := foundation.WithOperatorAccount(r.Context(), strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID")))
-		mux.ServeHTTP(w, r.WithContext(ctx))
-	}), nil
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func userID(r *http.Request) (string, error) {

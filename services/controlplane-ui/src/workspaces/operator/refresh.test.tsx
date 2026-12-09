@@ -7,7 +7,7 @@ import { OperatorOfferingCatalogPage } from "./CatalogPage";
 import { OperatorHomePage } from "../../pages/OperatorHomePage";
 import { operatorResources } from "./resources";
 
-const api = vi.hoisted(() => ({ listOperatorProviders: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn() }));
+const api = vi.hoisted(() => ({ getOverview: vi.fn(), listOperatorProviders: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn() }));
 vi.mock("./api", () => ({ operatorClient: api }));
 let element: HTMLDivElement, root: Root, cache: ResourceClient;
 const catalog = (version: number, enabled = false) => [{ slug: "sample", name: "Sample", enabled, version, authorized_actions: ["set_availability"] }];
@@ -20,6 +20,7 @@ beforeEach(() => {
   api.listOperatorProviders.mockResolvedValue([{ active: true }]);
   api.listOfferingCatalog.mockResolvedValue(catalog(1));
   api.listOperatorOfferingAccessRequests.mockResolvedValue({ requests: [] });
+  api.getOverview.mockResolvedValue({ pending_request_count: 300, enabled_offering_count: 2, provider_count: 125, provider_statistics_available: true, recent_pending_requests: [] });
 });
 afterEach(() => { act(() => root.unmount()); element.remove(); });
 
@@ -39,16 +40,27 @@ it("keeps dirty edits paired with their original version until explicit conflict
   expect(element.textContent).toContain("Catalog is up to date");
 });
 
-it("keeps successful dashboard cards visible and retries only the failed constituent", async () => {
-  api.listOperatorProviders.mockRejectedValueOnce(new Error("Provider network unavailable"));
+it("loads dashboard counts with one bounded read and distinguishes an unavailable owner from zero", async () => {
+  api.getOverview.mockResolvedValueOnce({ pending_request_count: 300, enabled_offering_count: 2, provider_count: null, provider_statistics_available: false, recent_pending_requests: [] });
   await render(true);
   const counts = () => Array.from(element.querySelectorAll(".operator-home__brief strong")).map((item) => item.textContent);
-  expect(counts()).toEqual(["0", "—", "0"]);
+  expect(counts()).toEqual(["300", "—", "2"]);
+  expect(element.textContent).toContain("Provider count unavailable");
+  expect(api.getOverview).toHaveBeenCalledTimes(1);
+  expect(api.listOperatorProviders).not.toHaveBeenCalled();
+  expect(api.listOperatorOfferingAccessRequests).not.toHaveBeenCalled();
+  expect(api.listOfferingCatalog).not.toHaveBeenCalled();
+  await act(async () => { await cache.invalidate([operatorResources.overview]); });
+  expect(counts()).toEqual(["300", "125", "2"]);
+});
+
+it("retries the overview without traversing providers or request pages", async () => {
+  api.getOverview.mockRejectedValueOnce(new Error("Overview unavailable"));
+  await render(true);
+  expect(element.textContent).toContain("Overview unavailable");
   await click("Try again");
-  expect(counts()).toEqual(["0", "1", "0"]);
-  expect(api.listOperatorProviders).toHaveBeenCalledTimes(2);
-  expect(api.listOperatorOfferingAccessRequests).toHaveBeenCalledTimes(1);
-  expect(api.listOfferingCatalog).toHaveBeenCalledTimes(1);
-  await render();
-  expect(api.listOfferingCatalog).toHaveBeenCalledTimes(1);
+  expect(api.getOverview).toHaveBeenCalledTimes(2);
+  expect(api.listOperatorProviders).not.toHaveBeenCalled();
+  expect(api.listOperatorOfferingAccessRequests).not.toHaveBeenCalled();
+  expect(api.listOfferingCatalog).not.toHaveBeenCalled();
 });

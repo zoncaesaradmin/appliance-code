@@ -15,11 +15,57 @@ import {
   isOperatorHost,
   isOperatorHostPath,
   loginDestination,
+  resolveWorkspace,
   safeNextPath,
   workspaceForPath
 } from "./workspace";
 
 describe("workspace routing", () => {
+  it.each([
+    ["/", "provider.example.test", "application-core", "provider"],
+    ["/", "operator.example.test", "application-core", "operator"],
+    ["/", "app.example.test", "core", "app"],
+    ["/", "192.0.2.10", "application-core", "app"],
+    ["/", "192.0.2.10", "core", "console"],
+    ["/app/login", "provider.example.test", "core", "app"],
+    ["/provider/login", "operator.example.test", "application-core", "provider"],
+    ["/operator/login", "provider.example.test", "application-core", "operator"],
+    ["/geo/login", "provider.example.test", "application-core", "geo"],
+    ["/console/login", "provider.example.test", "application-core", "provider"],
+    ["/home", "operator.example.test", "application-core", "operator"],
+    ["/admin/system-status", "provider.example.test", "application-core", "console"],
+    ["/console/admin/system-status", "provider.example.test", "application-core", "console"],
+    ["/console/admin/system-status", "operator.example.test", "application-core", "console"],
+    ["/console/manage/files", "provider.example.test", "application-core", "console"],
+    ["/home/details", "operator.example.test", "application-core", "console"],
+    ["/app/login", "192.0.2.10", "core", "app"],
+    ["/provider/login", "192.0.2.10", "core", "provider"],
+    ["/operator/login", "192.0.2.10", "core", "operator"]
+  ])("resolves %s on %s with profile %s to %s", (path, host, profile, workspace) => {
+    expect(resolveWorkspace(path, host, profile).workspace).toBe(workspace);
+  });
+  it("does not revive disabled audience roots from a shared host prefix", () => {
+    const target = window as Window & { ZON_WORKSPACE_HOSTS?: { provider: string; operator: string; customer: string } };
+    for (const hostname of ["provider.example.test", "operator.example.test"]) {
+      target.ZON_WORKSPACE_HOSTS = { provider: "", operator: "", customer: hostname };
+      try {
+        expect(defaultLoginPathForHost(hostname, "core")).toBe("/app/login");
+        expect(isProviderHost(hostname)).toBe(false);
+        expect(isOperatorHost(hostname)).toBe(false);
+      } finally { delete target.ZON_WORKSPACE_HOSTS; }
+    }
+  });
+  it("uses install-time host names without changing explicit LAN paths", () => {
+    const target = window as Window & { ZON_WORKSPACE_HOSTS?: { provider: string; operator: string } };
+    target.ZON_WORKSPACE_HOSTS = { provider: "partners.example.test", operator: "desk.example.test" };
+    try {
+      expect(defaultLoginPathForHost("partners.example.test", "application-core")).toBe("/provider/login");
+      expect(defaultLoginPathForHost("desk.example.test", "application-core")).toBe("/operator/login");
+      expect(isProviderHost("provider.other.example.test")).toBe(false);
+      expect(isProviderEntryPath("/provider/login", "192.168.1.101")).toBe(true);
+      expect(workspaceForPath("/operator/login")).toBe("operator");
+    } finally { delete target.ZON_WORKSPACE_HOSTS; }
+  });
   it("treats the explicit app namespace as application context", () => {
     expect(workspaceForPath("/app")).toBe("app");
     expect(workspaceForPath("/app/discover")).toBe("app");

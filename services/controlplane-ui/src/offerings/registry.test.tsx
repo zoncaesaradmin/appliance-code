@@ -2,6 +2,11 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { createOfferingModuleRegistry, offeringModules } from "./registry";
+import declaredModules from "./modules.json";
+
+it("keeps the compiled UI entries consistent with the checked build manifest", () => {
+  expect(offeringModules.describe()).toEqual(declaredModules);
+});
 
 it("supports a synthetic module for both audiences using only pathname", () => {
   const Synthetic = ({ pathname }: { pathname: string }) => <p>{pathname}</p>;

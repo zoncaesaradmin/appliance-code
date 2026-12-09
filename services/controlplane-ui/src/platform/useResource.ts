@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useResourceClient } from "./ResourceBoundary";
 import { ResourceClient, type ResourceKey, type ResourceSnapshot } from "./resources";
-import { ApiError } from "./api/transport";
+import { reconcileMutationFailure } from "./mutationFailure";
 const reconciliationFailed = (value: unknown): boolean => Array.isArray(value) ? value.some(reconciliationFailed) : !!value && typeof value === "object" && "error" in value && !!value.error;
 
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, options: { key: ResourceKey; staleTime?: number; timeoutMs?: number }) {
@@ -58,13 +58,9 @@ export function useAction() {
         }
       }
     } catch (reason) {
+      if (scope && !scope.current()) return;
       if (active.current) setError(reason instanceof Error ? reason.message : "Request failed.");
-      if (reason instanceof ApiError && reason.status === 401 && scope?.current()) scope.expire();
-      // Validation failures did not write. Conflicts/permission changes and lost
-      // write acknowledgements need a fresh baseline, never an automatic replay.
-      if ((!scope || scope.current()) && reason instanceof ApiError && [0, 403, 409].includes(reason.status)) {
-        try { await reconcileOnError?.(); } catch { /* Original write error remains visible. */ }
-      }
+      await reconcileMutationFailure(reason, scope, reconcileOnError);
     } finally {
       busy.current.delete(key);
       if (active.current) setWorkingKeys(new Set(busy.current));

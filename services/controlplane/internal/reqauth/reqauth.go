@@ -163,12 +163,9 @@ func resolveOperatorAccountID(ctx context.Context, deps Deps, operatorUserID str
 	// require OperatorMember independently of appliance administrator permissions.
 	for _, roleName := range roleNames {
 		if roleName == rolesvc.Administrator {
-			account, err := deps.OperatorAccounts.Get(ctx, storage.DefaultOperatorAccountID)
+			account, err := operators.ResolveActiveAccount(ctx, deps.OperatorAccounts, storage.DefaultOperatorAccountID)
 			if err != nil {
 				return "", false, err
-			}
-			if account.State != storage.OperatorAccountStateActive {
-				return "", false, errors.New("reqauth: default operator account is disabled")
 			}
 			id, err := operators.ResolveSingleOperatorAccountID([]string{account.ID})
 			return id, false, err

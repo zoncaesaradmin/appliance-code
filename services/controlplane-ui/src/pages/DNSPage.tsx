@@ -1,33 +1,24 @@
 import React, { FormEvent, useState } from "react";
 import { Card, PageFrame } from "../components";
-import { client } from "../lib/api";
+import { useDNSRecords } from "../workspaces/console/useDNSRecords";
 import { navigate } from "../lib/navigate";
 import type { DNSRecord } from "../types";
-import { useAction, useResource } from "../platform/useResource";
 import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
-
-const loadDNS = (signal: AbortSignal) => client.listDNSRecords(signal);
 
 /** Admin → LAN Services → DNS: LAN DNS zone records for the appliance. */
 export function DNSPage(): React.JSX.Element {
-  const resource = useResource(loadDNS, { key: ["console", "dns"] });
+  const { resource, action, save, remove } = useDNSRecords();
   const zone = resource.data?.zone || "";
   const records: DNSRecord[] = resource.data?.items || [];
-  const action = useAction();
   const [name, setName] = useState("");
   const [ipv4, setIPv4] = useState("");
   const [ttl, setTTL] = useState("300");
 
   async function submitRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await action.run(() => client.upsertDNSRecord(name, { ipv4, ttl: Number(ttl) }), () => {
+    await save(name, { ipv4, ttl: Number(ttl) }, () => {
       setName(""); setIPv4(""); setTTL("300");
-      return resource.reconcile();
-    }, "DNS record saved.", resource.retry);
-  }
-
-  async function removeRecord(recordName: string) {
-    await action.run(() => client.deleteDNSRecord(recordName), resource.reconcile, "DNS record deleted.", resource.retry);
+    });
   }
 
   return (
@@ -52,7 +43,7 @@ export function DNSPage(): React.JSX.Element {
                     {record.ipv4} · TTL {record.ttl}
                   </span>
                 </div>
-                <button className="button button--ghost" disabled={action.working} onClick={() => void removeRecord(record.name)}>
+                <button className="button button--ghost" disabled={action.working} onClick={() => void remove(record.name)}>
                   Delete
                 </button>
               </div>

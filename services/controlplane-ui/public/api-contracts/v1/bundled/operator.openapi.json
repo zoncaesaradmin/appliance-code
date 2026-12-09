@@ -269,6 +269,43 @@
       }
     },
     "schemas": {
+      "OperatorOverview": {
+        "type": "object",
+        "required": [
+          "pending_request_count",
+          "enabled_offering_count",
+          "provider_count",
+          "provider_statistics_available",
+          "recent_pending_requests"
+        ],
+        "properties": {
+          "pending_request_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enabled_offering_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "provider_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "provider_statistics_available": {
+            "type": "boolean"
+          },
+          "recent_pending_requests": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/OfferingAccessRequest"
+            }
+          }
+        }
+      },
       "ProviderSummary": {
         "type": "object",
         "required": [
@@ -514,8 +551,16 @@
             "format": "date-time"
           },
           "reviewed_by": {
-            "type": "string",
-            "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            "description": "Human operator identifier, or the platform policy actor for an automatic decision.",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+              },
+              {
+                "const": "system:approval-policy"
+              }
+            ]
           }
         }
       },
@@ -1547,6 +1592,58 @@
         }
       }
     },
+    "/api/v1/operator/overview": {
+      "get": {
+        "operationId": "getOperatorOverview",
+        "summary": "Get bounded operator dashboard statistics and recent pending requests",
+        "responses": {
+          "200": {
+            "description": "Exact account counts and at most five recent pending requests. Provider count is null if its owner is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Dashboard owner unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/overview",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/overview"
+          }
+        }
+      }
+    },
     "/api/v1/operator/auth/login": {
       "post": {
         "operationId": "operatorLogin",
@@ -1942,7 +2039,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
@@ -2031,7 +2129,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
@@ -2111,7 +2210,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",

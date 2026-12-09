@@ -50,7 +50,11 @@ func main() {
 		os.Exit(1)
 	}
 	handler, err := ui.New(ui.Config{
-		StaticDir: cfg.StaticDir,
+		StaticDir:                cfg.StaticDir,
+		ProviderHost:             cfg.ProviderHost,
+		OperatorHost:             cfg.OperatorHost,
+		CustomerHost:             cfg.CustomerHost,
+		WorkspaceHostsConfigured: cfg.WorkspaceHostsConfigured,
 	}, cp, appLogger)
 	if err != nil {
 		processLogger.Errorw("initialize UI", "error", err)

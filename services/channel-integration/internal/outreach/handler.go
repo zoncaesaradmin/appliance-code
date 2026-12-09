@@ -160,7 +160,7 @@ func (h *Handler) handleOutreach(w http.ResponseWriter, r *http.Request) {
 	if response != nil {
 		providerMessages = len(response.Messages)
 	}
-	h.logger.Infow("channel outreach delivered", "event", "channel_outreach_sent", "provider", "meta", "provider_messages", providerMessages)
+	h.logger.Infow("channel outreach submitted", "event", "channel_outreach_sent", "provider", "meta", "provider_messages", providerMessages)
 	writeJSON(w, http.StatusOK, Response{Status: "sent", UserState: decision.UserState})
 }
 

@@ -179,24 +179,21 @@ The release-input helper forwards the same values from `UI_NODE_IMAGE`,
   service's local/test mobile OTP contract when that capability is installed.
   Application business surfaces are
   added inside this shell as their APIs become available.
-- The current `/app` shell verifies only the application session. Customer,
-  provider, microzone-administrator, tenant, channel, and microzone-scope decisions remain
-  backend work; routes and UI labels never grant those permissions. Future
-  application entrypoints may select different audiences, but they will share
-  the same generic application-principal contract rather than reusing operator
-  console credentials.
-- Login has one context-aware operator surface and one application surface.
-  `/console` supplies operator context and `/app` supplies application
-  context; neither page presents a role chooser. The application login does
-  not link to the operator console. Operators open `/console` or
-  `/console/login` directly.
-- The public roots are host-aware: `app.zonited.com/` enters `/app/login`,
-  `provider.zonited.com/` enters `/provider/login`, and
-  `operator.zonited.com/` enters `/operator/login`. Other hostnames retain the
-  profile-based fallback, where `application-core` enters the Zonited
-  application workspace and other profiles enter the operator console.
-  Operators may still use `/console` or `/console/login` explicitly; existing `/home`, `/manage`, `/analyze`,
-  `/admin`, and `/account` routes remain valid compatibility routes.
+- The `/app` shell uses the customer session. Membership, provider/operator scope
+  and application records are authorized by their owner APIs; routes and UI labels
+  never grant those permissions. New applications consume these boundaries through
+  scoped clients rather than reusing appliance credentials.
+- `/console/login` is the appliance login; `/operator/login` is for operator
+  staff and rejects appliance administrator credentials. Customer and provider OTP
+  entrypoints are `/app/login` and `/provider/login`. The pages do not present a
+  role chooser or exchange credentials between audiences.
+- Install-time host policy selects each public root. Customer, provider and
+  operator origins land at `/app/login`, `/provider/login` and `/operator/login`.
+  Explicit empty audience-host settings disable root selection on shared origins.
+  Only unconfigured standalone development infers `app.`, `provider.` or
+  `operator.` host prefixes. Other hosts use the profile fallback: `application-core`
+  enters the customer workspace, while other profiles enter the appliance console.
+  Existing `/home`, `/manage`, `/analyze`, `/admin` and `/account` routes remain.
 - Explicit `/provider/login` and `/provider/...` paths select the provider OTP
   workspace even when opened through a LAN IP. The public provider hostname is
   still the recommended root entrypoint.
@@ -218,4 +215,3 @@ API work before they can become fully functional:
 - detailed admin system service/metric status
 - help/about/version-detail content beyond the existing `/version` API
 - richer workflow analytics
-- profiles and licensing administration

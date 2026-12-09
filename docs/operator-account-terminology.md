@@ -29,8 +29,10 @@ show it.
 - General control-plane user administration remains available to the
   administrator; it is not replaced by operator-user administration.
 - Operator-user creation accepts `username` and `password`; one transaction
-  creates the control-plane user, membership in the default operator account,
-  and the `operator-member` role.
+  creates the control-plane user, membership in the trusted active operator
+  account, and the `operator-member` role. Creation and listing validate that
+  persisted account rather than selecting a default inside the service. The
+  browser cannot supply an account preference.
 - Tenant routes, tenant-member routes, tenant roles, and tenant storage are
   removed.
 - Authenticated control-plane requests derive the operator account from the

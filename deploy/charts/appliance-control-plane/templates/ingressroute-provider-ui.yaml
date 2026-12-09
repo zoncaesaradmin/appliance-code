@@ -15,7 +15,9 @@ spec:
       priority: 10
       services:
         - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
           port: {{ .Values.ui.service.port }}
+    {{- if .Values.applicationServices.providerSvc.ingress.host }}
     - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/api/v1`)
       kind: Rule
       priority: 100
@@ -30,7 +32,9 @@ spec:
       priority: 1
       services:
         - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
           port: {{ .Values.ui.service.port }}
+    {{- end }}
   tls:
     secretName: {{ .Values.ingress.tlsSecretName }}
 {{- end }}

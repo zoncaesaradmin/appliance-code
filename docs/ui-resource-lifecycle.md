@@ -144,11 +144,12 @@ eviction. Real transport tests check that cancellation reaches console fetches.
 See `platform/*.test.*`, `workspaces/operator/refresh.test.tsx`,
 `app/App.refresh.test.tsx` and `pages/BackupRestorePage.test.tsx`.
 
-The overview still collects all **pending** request pages for an exact count;
-catalog replacement likewise needs the complete small catalog. There is no new
-unbounded all-history dashboard scan. Consider an authenticated summary/count API
-only after observed growth justifies it, with OpenAPI and owner/database tests.
-No production latency/SQL improvement is claimed from local fixture counts alone.
+The operator overview uses one authenticated summary read with exact counts and
+at most five recent pending requests. The owner performs two fixed SQL reads in
+one read-only snapshot and at most one internal provider-count request. A missing
+provider count is shown as unavailable, never as zero. Catalog replacement still
+needs the complete small catalog. This bounds network payload and request counts;
+no production latency improvement is claimed from local fixture counts alone.
 
 For each future offering module, define keys and mutation effects alongside its
 domain adapter, declare the smallest sufficient reads and response updates, and

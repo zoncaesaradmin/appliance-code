@@ -1,7 +1,8 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AIServicePage, buildOpenAIClientSettings } from "./AIServicePage";
+import { AIServicePage } from "./AIServicePage";
+import { buildOpenAIClientSettings } from "../workspaces/console/inference/clientSettings";
 
 const api = vi.hoisted(() => ({
   getInferenceStatus: vi.fn(),
@@ -566,7 +567,7 @@ it("polls enable progress while an async load runs", async () => {
 });
 
 it("summarizes parameter and memory capacity for the selected model", async () => {
-  const { modelCapacitySummary } = await import("./AIServicePage");
+  const { modelCapacitySummary } = await import("../workspaces/console/inference/modelPresentation");
   expect(
     modelCapacitySummary({
       id: "Qwen/Qwen2.5-0.5B-Instruct",

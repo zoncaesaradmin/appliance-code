@@ -14,6 +14,8 @@ import (
 
 func main() {
 	origin := flag.String("base-url", "", "public API origin")
+	providerOrigin := flag.String("provider-origin", "", "provider origin; empty discovers installed workspace host metadata")
+	operatorOrigin := flag.String("operator-origin", "", "operator origin; empty discovers installed workspace host metadata")
 	input := flag.String("checks-file", "", "protected JSON file containing checks and existing session headers")
 	product := flag.Bool("product-smoke", false, "run mandatory installed product checks")
 	contract := flag.String("contract-file", "", "tested public contract JSON file")
@@ -39,7 +41,7 @@ func main() {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		report, err := c.ProductSmoke(ctx, data, *profile, *revision, os.Getenv("APPLIANCE_ACCESS_TOKEN"), os.Getenv("APPLIANCE_OPERATOR_TOKEN"))
+		report, err := c.ProductSmoke(ctx, data, *profile, *revision, os.Getenv("APPLIANCE_ACCESS_TOKEN"), os.Getenv("APPLIANCE_OPERATOR_TOKEN"), apiverify.AudienceOrigins{ProviderOrigin: *providerOrigin, OperatorOrigin: *operatorOrigin})
 		if writeErr := json.NewEncoder(os.Stdout).Encode(report); writeErr != nil {
 			fmt.Fprintln(os.Stderr, "write product report")
 			os.Exit(1)

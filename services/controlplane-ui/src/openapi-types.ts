@@ -2116,6 +2116,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/provider-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the active provider count for one operator account */
+        get: operations["getInternalProviderStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/application-principal/resolve": {
         parameters: {
             query?: never;
@@ -2235,6 +2252,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["resolveProviderAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get bounded operator dashboard statistics and recent pending requests */
+        get: operations["getOperatorOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2841,6 +2875,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OperatorOverview: {
+            pending_request_count: number;
+            enabled_offering_count: number;
+            provider_count: number | null;
+            provider_statistics_available: boolean;
+            recent_pending_requests: components["schemas"]["OfferingAccessRequest"][];
+        };
         IdentityChannelSubject: {
             operator_account_id: string;
             channel_id: string;
@@ -3134,7 +3175,8 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             reviewed_at?: string;
-            reviewed_by?: string;
+            /** @description Human operator identifier, or the platform policy actor for an automatic decision. */
+            reviewed_by?: string | "system:approval-policy";
         };
         VideoLibraryEntry: {
             name: string;
@@ -7890,6 +7932,42 @@ export interface operations {
             401: components["responses"]["HostAgentFailure"];
         };
     };
+    getInternalProviderStatistics: {
+        parameters: {
+            query: {
+                operator_account_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative provider count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        operator_account_id: string;
+                        provider_count: number;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            403: components["responses"]["Forbidden"];
+            /** @description Provider owner unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     resolveChannelApplicationPrincipal: {
         parameters: {
             query?: never;
@@ -8169,6 +8247,37 @@ export interface operations {
                 };
             };
             /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOperatorOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact account counts and at most five recent pending requests. Provider count is null if its owner is unavailable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Dashboard owner unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

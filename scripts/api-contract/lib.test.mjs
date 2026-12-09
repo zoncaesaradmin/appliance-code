@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCompatibility, checkRoutes, dereference, exchangeValidator, inventory, publicSpec, privateSpec, validateSpec } from './lib.mjs';
+import { checkCompatibility, checkRoutes, compose, dereference, exchangeValidator, inventory, publicSpec, privateSpec, validateSpec } from './lib.mjs';
 
 function fixture() {
   return {
@@ -17,6 +17,18 @@ function fixture() {
     }
   };
 }
+
+test('reviewer responses distinguish validated human identifiers and the exact automatic-policy actor', () => {
+  const actual = compose().components.schemas.OfferingAccessRequest.properties;
+  for (const [name, valid] of [['reviewed_by', ['1'.repeat(32), '11111111-1111-1111-1111-111111111111', 'system:approval-policy']], ['requested_by', ['1'.repeat(32)]]]) {
+    const spec = fixture();
+    spec.components.schemas.Item = actual[name];
+    const check = exchangeValidator(spec);
+    const response = { method: 'GET', path: '/api/items/example', status: 200, responseHeaders: { 'content-type': 'application/json' } };
+    for (const value of valid) check({ ...response, responseBody: JSON.stringify(value) });
+    for (const value of ['', 'unvalidated-user', 'system:other-policy', ...(name === 'requested_by' ? ['system:approval-policy'] : [])]) assert.throws(() => check({ ...response, responseBody: JSON.stringify(value) }));
+  }
+});
 
 test('valid specification and complete policy inventory', async () => {
   const spec = fixture();
@@ -86,6 +98,12 @@ test('registered routes and proxy permission/upstream mappings cannot drift', ()
   policy.implementation.registration = 'GET /internal/items/{id}';
   sources['services/test/handler.go'] = 'mux.HandleFunc("GET /internal/items/{id}", handler)';
   checkRoutes(spec, '', catalog, sources);
+  sources['services/test/handler.go'] = 'register("GET /internal/items/{id}", handler)';
+  checkRoutes(spec, '', catalog, sources);
+  assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': '// register("GET /internal/items/{id}", handler)' }), /registered upstream implementation/);
+  for (const example of ['register("GET /internal/items/{id}", handler)', 'mux.HandleFunc("GET /internal/items/{id}", handler)']) {
+    assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': 'const example = `' + example + '`' }), /registered upstream implementation/);
+  }
   assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': '// mux.HandleFunc("GET /internal/items/{id}", handler)' }), /registered upstream implementation/);
   assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': '/* mux.HandleFunc("GET /internal/items/{id}", handler) */' }), /registered upstream implementation/);
   assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': sources['services/test/handler.go'] + '\nmux.HandleFunc("POST /internal/new", handler)' }), /service route absent from OpenAPI/);
@@ -94,6 +112,14 @@ test('registered routes and proxy permission/upstream mappings cannot drift', ()
   assert.throws(() => checkRoutes(spec, '', catalog, { 'services/test/handler.go': 'mux.HandleFunc("GET /internal/items", handler)' }), /registered upstream implementation/);
   delete policy.implementation;
   assert.throws(() => checkRoutes(spec, '', { modules: [] }), /lacks a registered implementation/);
+});
+
+test('direct router registrations are executable while identical raw-string examples are not', () => {
+  const spec = fixture();
+  delete spec.paths['/internal/private'];
+  const registration = 'pattern: "GET /api/items/{id}"';
+  checkRoutes(spec, registration, { modules: [] });
+  assert.throws(() => checkRoutes(spec, 'const example = `' + registration + '`', { modules: [] }), /lacks a registered implementation/);
 });
 
 test('JSON Schema reference siblings cannot erase target constraints', () => {

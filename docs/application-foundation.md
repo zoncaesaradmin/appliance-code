@@ -8,6 +8,11 @@ The follow-on [API product and verification plan](api-product-and-verification-p
 defines the planned contract enforcement, regression suites, coverage evidence,
 and cross-repository release gates.
 
+The [platform consolidation plan](application-platform-consolidation-plan.md)
+sequences the next composition, account-scope, configuration, UI and lifecycle
+cleanup across all three repositories. Full local API verification remains an
+explicit target or the release scripts' opt-in `--verify-local` option.
+
 ## Ownership
 
 Provider service owns profiles, staff authorization, and business-tool preferences.
@@ -68,6 +73,9 @@ price, payment, product, provider coverage or delivery state. Optional foundatio
 capabilities are consumed only where its design needs them.
 
 ## Adding a future application
+
+Follow the [module authoring contract](application-module-authoring.md) for compiled
+registration, API/UI agreement, scoped resources and durable side-effect boundaries.
 
 1. Agree its requirements, domain permissions, storage ownership and lifecycle.
 2. Implement a separate package with its own typed operations, repository and UI.

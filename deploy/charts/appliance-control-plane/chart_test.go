@@ -704,7 +704,7 @@ func TestIngressRoutesAPIToControlPlaneAndRootToUI(t *testing.T) {
 }
 
 func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
-	docs := renderChart(t, defaultRenderArgs()...)
+	docs := renderChart(t, append(defaultRenderArgs(), "--set", "ui.operatorHost=operator.example.test")...)
 	operatorRoute := findByKindAndName(docs, "IngressRoute", controlPlaneDeploymentName+"-operator-ui")
 	if operatorRoute == nil {
 		t.Fatal("expected operator host IngressRoute")
@@ -716,7 +716,7 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	for _, raw := range operatorRoutes {
 		route := raw.(map[string]any)
 		match := route["match"].(string)
-		if !strings.HasPrefix(match, "Host(`operator.zonited.com`) && ") {
+		if !strings.HasPrefix(match, "Host(`operator.example.test`) && ") {
 			t.Fatalf("operator route match = %q, want operator host", match)
 		}
 	}
@@ -724,6 +724,7 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	providerDocs := renderChart(t, append(defaultRenderArgs(),
 		"--set", "config.enabledCapabilities[0]=provider-management",
 		"--set", "applicationServices.providerSvc.enabled=true",
+		"--set", "applicationServices.providerSvc.ingress.host=provider.example.test",
 	)...)
 	providerRoute := findByKindAndName(providerDocs, "IngressRoute", controlPlaneDeploymentName+"-provider-ui")
 	if providerRoute == nil {
@@ -734,7 +735,7 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	foundProviderPath := false
 	for _, raw := range providerRoutes {
 		match := raw.(map[string]any)["match"]
-		if match == "Host(`provider.zonited.com`) && PathPrefix(`/`)" {
+		if match == "Host(`provider.example.test`) && PathPrefix(`/`)" {
 			foundProviderRoot = true
 		}
 		if match == "PathPrefix(`/provider`)" {
@@ -746,6 +747,98 @@ func TestOperatorAndProviderHostRootsReachTheControlPlaneUI(t *testing.T) {
 	}
 	if !foundProviderPath {
 		t.Fatal("expected host-independent provider path route")
+	}
+}
+
+func TestAudienceHostsAndOptionalCommerceAreInstallTimeValues(t *testing.T) {
+	for _, commerce := range []bool{false, true} {
+		capability := "provider-management"
+		if commerce {
+			capability = "commerce"
+		}
+		docs := renderChart(t, append(defaultRenderArgs(),
+			"--set", "config.enabledCapabilities={"+capability+"}",
+			"--set", "applicationServices.offeringSvc.enabled=true",
+			"--set", "applicationServices.providerSvc.enabled=true",
+			"--set", "applicationServices.providerSvc.ingress.host=partners.example.test",
+			"--set", "ui.operatorHost=desk.example.test",
+		)...)
+		config := findByKindAndName(docs, "ConfigMap", controlPlaneUIConfigName)
+		if at(config, "data", "APPLIANCE_UI_PROVIDER_HOST") != "partners.example.test" || at(config, "data", "APPLIANCE_UI_OPERATOR_HOST") != "desk.example.test" {
+			t.Fatalf("UI host policy: %+v", config)
+		}
+		deployment := findByKindAndName(docs, "Deployment", "offering-svc")
+		containers, _ := at(deployment, "spec", "template", "spec", "containers").([]any)
+		if len(containers) != 1 {
+			t.Fatal("offering runtime missing")
+		}
+		env, _ := containers[0].(map[string]any)["env"].([]any)
+		found := false
+		for _, raw := range env {
+			item := raw.(map[string]any)
+			if item["name"] == "OFFERING_SVC_COMMERCE_ENABLED" {
+				found = true
+				if item["value"] != fmt.Sprint(commerce) {
+					t.Fatalf("commerce flag: %+v", item)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("commerce composition must be explicit")
+		}
+	}
+	docs := renderChart(t, append(defaultRenderArgs(), "--set", "config.enabledCapabilities={provider-management}", "--set", "applicationServices.providerSvc.enabled=true")...)
+	for _, doc := range findByKind(docs, "IngressRoute") {
+		routes, _ := at(doc, "spec", "routes").([]any)
+		for _, raw := range routes {
+			if strings.Contains(fmt.Sprint(raw.(map[string]any)["match"]), "Host(``)") {
+				t.Fatal("shared LAN origin generated an empty Host rule")
+			}
+		}
+	}
+}
+
+func TestAudienceIngressResolvesUIAcrossProductionNamespaces(t *testing.T) {
+	docs := renderChart(t, append(defaultRenderArgs(),
+		"--set", "namespace.name=ace-control", "--set", "appsNamespace.name=ace-apps",
+		"--set", "config.enabledCapabilities={provider-management}",
+		"--set", "applicationServices.providerSvc.enabled=true",
+		"--set", "applicationServices.providerSvc.ingress.host=partners.example.test",
+		"--set", "ui.operatorHost=desk.example.test",
+	)...)
+	ui := findByKindAndName(docs, "Service", controlPlaneUIName)
+	uiNamespace := at(ui, "metadata", "namespace")
+	if uiNamespace != "ace-apps" {
+		t.Fatalf("UI namespace = %v", uiNamespace)
+	}
+	for _, name := range []string{controlPlaneDeploymentName + "-provider-ui", controlPlaneDeploymentName + "-operator-ui"} {
+		route := findByKindAndName(docs, "IngressRoute", name)
+		if route == nil {
+			t.Fatalf("missing audience ingress %s", name)
+		}
+		routes, _ := at(route, "spec", "routes").([]any)
+		found := false
+		for _, raw := range routes {
+			services, _ := raw.(map[string]any)["services"].([]any)
+			for _, value := range services {
+				service := value.(map[string]any)
+				if service["name"] == controlPlaneUIName {
+					found = true
+					if service["namespace"] != uiNamespace {
+						t.Fatalf("%s UI target = %+v", name, service)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%s has no UI route", name)
+		}
+	}
+	config := findByKindAndName(renderChart(t, defaultRenderArgs()...), "ConfigMap", controlPlaneUIConfigName)
+	for _, key := range []string{"APPLIANCE_UI_CUSTOMER_HOST", "APPLIANCE_UI_PROVIDER_HOST", "APPLIANCE_UI_OPERATOR_HOST"} {
+		if _, ok := at(config, "data", key).(string); !ok {
+			t.Fatalf("%s must be a string", key)
+		}
 	}
 }
 

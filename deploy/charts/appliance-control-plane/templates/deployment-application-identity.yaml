@@ -31,6 +31,8 @@ spec:
               value: :{{ .Values.applicationServices.identity.service.port }}
             - name: APPLICATION_IDENTITY_ORIGIN
               value: {{ include "appliance-control-plane.applicationIdentityOrigin" . | quote }}
+            - name: APPLICATION_IDENTITY_PROVIDER_ORIGIN
+              value: {{ include "appliance-control-plane.providerIdentityOrigin" . | quote }}
             - name: APPLICATION_IDENTITY_AUTH_SERVICE_URL
               valueFrom:
                 configMapKeyRef:

@@ -10,19 +10,12 @@ import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
 import {
   consolePath,
-  defaultLoginPathForHost,
-  isApplicationEntryPath,
   isApplicationPath,
-  isGeoEntryPath,
-  isGeoPath,
-  isProviderHost,
-  isProviderEntryPath,
-  isProviderHostPath,
   isProviderPath,
-  isOperatorHost,
-  isOperatorHostPath,
   isOperatorPath,
   loginDestination,
+  resolveWorkspace,
+  type Workspace,
   workspaceForPath
 } from "../lib/workspace";
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
@@ -54,21 +47,31 @@ export function App(): React.JSX.Element {
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
   const consumedSync = useRef([bootstrapSync, appSync]);
-  const providerHost = isProviderHost(window.location.hostname);
-  const operatorHost = isOperatorHost(window.location.hostname);
+  const entry = resolveWorkspace(location.pathname, window.location.hostname, shellState.profile);
+  const audience = entry.workspace;
+  // Console and operator share bearer mechanics, while cookie audiences do not.
+  const authAudience = audience === "operator" ? "console" : audience;
+  const completedBoot = useRef<{ audience: Workspace; refreshKey: number }>();
+  const cookieGeneration = useRef({ app: 0, provider: 0 });
 
   useEffect(() => {
     const expired = (event: Event) => {
       const audience = (event as CustomEvent<string>).detail;
-      if (audience === "provider") { setProviderAuthenticated(false); navigate("/provider/login", true); }
-      else if (audience === "customer") { setApplicationAuthenticated(false); navigate("/app/login", true); }
+      if (audience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); navigate("/provider/login", true); }
+      else if (audience === "customer") { cookieGeneration.current.app++; setApplicationAuthenticated(false); navigate("/app/login", true); }
       else if (audience === "console" || audience === "operator") {
         clearAuth(); setShellState((current) => ({ ...current, session: null }));
         navigate(audience === "operator" ? "/operator/login" : "/console/login", true);
       }
     };
+    const reset = (event: Event) => {
+      const audience = (event as CustomEvent<string>).detail;
+      if (audience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); }
+      else if (audience === "customer") { cookieGeneration.current.app++; setApplicationAuthenticated(false); }
+    };
     window.addEventListener("zon-resource-expired", expired);
-    return () => window.removeEventListener("zon-resource-expired", expired);
+    window.addEventListener("zon-resource-session", reset);
+    return () => { window.removeEventListener("zon-resource-expired", expired); window.removeEventListener("zon-resource-session", reset); };
   }, []);
 
   useEffect(() => {
@@ -86,26 +89,26 @@ export function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    const providerEntry = isProviderEntryPath(location.pathname, window.location.hostname);
-    const operatorEntry = isOperatorPath(location.pathname) || (operatorHost && isOperatorHostPath(location.pathname, window.location.hostname));
-    const applicationEntry = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname);
-    document.title = providerEntry ? "Zonited provider" : operatorEntry ? "Zonited operator" : applicationEntry ? "Zonited" : "Zon Appliance";
-  }, [location.pathname, shellState.profile, operatorHost, providerHost]);
+    document.title = audience === "provider" ? "Zonited provider" : audience === "operator" ? "Zonited operator" : audience === "app" || audience === "geo" ? "Zonited" : "Zon Appliance";
+  }, [location.pathname, audience]);
 
   useEffect(() => {
+    if (completedBoot.current?.audience === authAudience && completedBoot.current.refreshKey === refreshKey) return;
+    completedBoot.current = undefined;
     let ignore = false;
     async function boot() {
       setBootError("");
       try {
-        const providerRoute = isProviderEntryPath(window.location.pathname, window.location.hostname);
-        if (providerRoute) {
+        if (authAudience === "provider") {
+          const generation = cookieGeneration.current.provider;
           try {
             const status = await providerAuth.session();
-            setProviderAuthenticated(status.authenticated);
+            if (!ignore && generation === cookieGeneration.current.provider) setProviderAuthenticated(status.authenticated);
           } catch {
-            setProviderAuthenticated(false);
+            if (!ignore && generation === cookieGeneration.current.provider) setProviderAuthenticated(false);
           }
           if (!ignore) {
+            completedBoot.current = { audience: "provider", refreshKey };
             setShellState({
               booting: false,
               initialized: true,
@@ -120,24 +123,28 @@ export function App(): React.JSX.Element {
           client.getSetupStatus(),
           client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse))
         ]);
+        if (ignore) return;
         let session: Session | null = null;
-        const applicationRoute = isApplicationPath(window.location.pathname) || isApplicationEntryPath(window.location.pathname, capabilities.profile);
-        if (applicationRoute) {
+        const resolved = resolveWorkspace(window.location.pathname, window.location.hostname, capabilities.profile).workspace;
+        if (resolved === "app") {
+          const generation = cookieGeneration.current.app;
           try {
             const status = await applicationAuth.session();
-            setApplicationAuthenticated(status.authenticated);
+            if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(status.authenticated);
           } catch {
-            setApplicationAuthenticated(false);
+            if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(false);
           }
         } else if (loadAuth()) {
           const sessionAtStart = captureAuthSession();
           try {
             session = await client.getSession();
+            if (!isAuthSessionCurrent(sessionAtStart.generation)) return;
           } catch (reason) {
             if (!ignore && isAuthSessionCurrent(sessionAtStart.generation) && reason instanceof ApiError && reason.status === 401) clearAuth();
           }
         }
         if (!ignore) {
+          completedBoot.current = { audience: resolved === "operator" ? "console" : resolved, refreshKey };
           setShellState({
             booting: false,
             initialized: setup.initialized,
@@ -157,7 +164,7 @@ export function App(): React.JSX.Element {
     return () => {
       ignore = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, authAudience]);
 
   // After mutations that declare shell.bootstrap / app, refresh capabilities
   // and session without returning to the boot screen.
@@ -206,15 +213,15 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     const pathname = location.pathname;
-    const applicationPath = isApplicationPath(pathname) || isApplicationEntryPath(pathname, shellState.profile);
-    const geoPath = isGeoPath(pathname) || isGeoEntryPath(pathname, shellState.profile);
-    const providerPath = isProviderEntryPath(pathname, window.location.hostname);
-    const operatorPath = isOperatorHostPath(pathname, window.location.hostname);
+    const applicationPath = audience === "app";
+    const geoPath = audience === "geo";
+    const providerPath = audience === "provider";
+    const operatorPath = audience === "operator";
     const discoveryPath = pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
     if (shellState.booting) {
       return;
     }
-    if (!applicationPath && !providerPath && applicationAuthenticated) {
+    if (!applicationPath && applicationAuthenticated) {
       // Keep the operator and application identities separate when a user
       // moves between the two URL spaces in the same browser session.
       setApplicationAuthenticated(false);
@@ -224,12 +231,12 @@ export function App(): React.JSX.Element {
       setProviderAuthenticated(false);
       return;
     }
-    if (providerHost && providerPath && !isProviderPath(pathname)) {
-      navigate(providerAuthenticated ? "/provider" : "/provider/login", true);
+    if (providerPath && !isProviderPath(pathname)) {
+      navigate(providerAuthenticated ? entry.authenticatedPath : entry.loginPath, true);
       return;
     }
-    if (operatorHost && operatorPath && !isOperatorPath(pathname)) {
-      navigate(shellState.session ? "/operator" : "/operator/login", true);
+    if (operatorPath && !isOperatorPath(pathname)) {
+      navigate(shellState.session ? entry.authenticatedPath : entry.loginPath, true);
       return;
     }
     if (!shellState.initialized && pathname !== "/setup") {
@@ -237,12 +244,13 @@ export function App(): React.JSX.Element {
       return;
     }
     if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && pathname === "/") {
-      // The signed profile chooses the public entry. Unlisted profiles use the
-      // operator console; application-core owns the application entry.
-      navigate(defaultLoginPathForHost(window.location.hostname, shellState.profile), true);
+      navigate(entry.loginPath, true);
       return;
     }
     if (shellState.initialized && !shellState.session && !applicationAuthenticated && !providerAuthenticated && !discoveryPath && !geoPath && pathname !== "/console/login" && pathname !== "/app/login" && pathname !== "/provider/login" && pathname !== "/operator/login") {
+      // On audience hosts, /console/login is a legacy audience alias. Keep the
+      // console sign-in form on an explicit console deep link instead.
+      if (audience === "console" && resolveWorkspace("/console/login", window.location.hostname).workspace !== "console") return;
       const next = loginDestination(pathname, location.search, shellState.profile);
       if (isApplicationPath(pathname)) {
         navigate(`/app/login?next=${encodeURIComponent(next)}`, true);
@@ -259,7 +267,7 @@ export function App(): React.JSX.Element {
       shellState.session &&
       (pathname === "/" || pathname === "/login" || pathname === "/home" || pathname === "/console/login" || pathname === "/app/login" || pathname === "/geo/login" || pathname === "/provider/login" || pathname === "/operator/login" || pathname === "/setup")
     ) {
-      const destination = loginDestination(pathname, location.search, shellState.profile);
+      const destination = pathname === "/" ? entry.authenticatedPath : loginDestination(pathname, location.search, shellState.profile);
       navigate(!isSystemAdministrator(shellState.session) && destination === "/home" ? "/operator" : destination, true);
       return;
     }
@@ -336,8 +344,8 @@ export function App(): React.JSX.Element {
     return <BootScreen message={bootError} error />;
   }
 
-  const applicationPath = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile);
-  const providerPath = isProviderEntryPath(location.pathname, window.location.hostname);
+  const applicationPath = audience === "app";
+  const providerPath = audience === "provider";
   const discoveryPath = location.pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
 
   if (shellState.initialized && applicationPath && !applicationAuthenticated && !discoveryPath) {
@@ -356,7 +364,7 @@ export function App(): React.JSX.Element {
     }} />;
   }
 
-  if (!shellState.initialized || (!shellState.session && !applicationAuthenticated && !providerAuthenticated)) {
+  if (!shellState.initialized || !(applicationPath ? applicationAuthenticated : providerPath ? providerAuthenticated : shellState.session)) {
     const isSetup = !shellState.initialized;
     return (
       <AuthLayout

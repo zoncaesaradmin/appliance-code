@@ -10,9 +10,13 @@ The primary ingress fallback excludes the `/api` namespace using an exact path
 and a slash-qualified prefix. `/api-contracts/...` is a UI asset namespace;
 `/api/...` remains reserved for API routing. The development proxy uses the same
 API path boundary so public contract files are not forwarded to the control plane.
-Workspace hostname helpers recognize the `app.`, `provider.` and `operator.`
-prefixes on any DNS suffix; branded hostnames have no special treatment.
-Deployment verification takes its hostname from the configured public origin.
+Install-time customer/provider/operator hosts are authoritative, including empty
+values that disable an audience root on a shared host. The uncached
+`GET /host-metadata.js` bootstrap supplies the same policy to document metadata and
+React routing. Only standalone development without configured host policy uses
+the `app.`, `provider.` and `operator.` prefixes. Explicit audience paths and the
+profile fallback remain available over LAN/IP access. Deployment verification
+reads the installed policy and configured origins; it does not hardcode a domain.
 
 This document records browser-visible UI boundaries and the control-plane
 authentication calls behind them. UI pages remain in the control-plane UI
@@ -20,20 +24,22 @@ image; product APIs remain owned and authorized by the control plane.
 
 | Browser route | UI entry | Authentication | Downstream API | Result |
 | --- | --- | --- | --- | --- |
-| `https://app.zonited.com/` | Application React entry | Redirects to `/app/login` by host | Application identity/authentication services | Customer/member login at `/app/login` |
-| `https://operator.zonited.com/` | Control-plane React entry | Redirects to `/operator/login` by host | Control-plane session and operator APIs | Operator login at `/operator/login` |
-| `https://provider.zonited.com/` | Provider React entry | Redirects to `/provider/login` by host | Provider OTP/authentication services | Provider login at `/provider/login` |
-| `/console/login` | Control-plane React entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session and operator APIs | Operator console at `/home` and its management routes |
+| Customer origin `/` | Application React entry | Restores the customer cookie session; otherwise `/app/login` | Application identity/authentication services | Customer/member workspace at `/app` or customer login |
+| Operator origin `/` | Control-plane React entry | Restores the operator bearer session; otherwise `/operator/login` | Control-plane operator authentication | Operator workspace at `/operator` or operator login |
+| Provider origin `/` | Provider React entry | Restores the provider cookie session; otherwise `/provider/login` | Provider OTP/authentication services | Provider workspace at `/provider` or provider login |
+| `/console/login` outside provider/operator hosts | Control-plane React entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session API | Appliance console at `/home` and its management routes |
+| `/operator/login` | Operator login entry | `POST /api/v1/operator/auth/login`; requires active staff membership and rejects administrator credentials | Control-plane operator session API | Operator workspace at `/operator` |
+| `/operator` | `OperatorHomePage` / `operatorClient.getOverview` | Operator bearer session with `providers.manage` | `GET /api/v1/operator/overview` | Exact account counts and at most five recent pending requests; unavailable provider count is distinct from zero |
 | `/app/login` | Application React entry | `/api/app/v1/auth/otp/*` | Application identity/authentication services | Customer/member workspace at `/app` |
 | `/app` Explore nearby dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | browser geolocation; map pin + zoom | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Auto-searches near the device, confirms the current location on the map, then allows choosing another pin → **Search from pinned location** |
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, operator-account-owned saved zones, residential/commercial type assignment, and GeoJSON export |
-| `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; each user is linked to the persisted default operator account |
+| `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; each user is linked to the trusted active operator account |
 | `/admin/users` | General control-plane user administration | Appliance administrator bearer session | `/api/v1/users` | Creates and lists ordinary control-plane users without operator-account membership |
 | `/operator/providers` | Provider administration | Existing operator bearer session | `/api/v1/operator/providers` | Lists and manages providers created through direct profile completion |
 | `/operator/providers/requests` | Provider offering access requests | Existing operator bearer session | `/api/v1/operator/offering-access-requests` | Reviews provider requests for operator-enabled offerings |
-| `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |
+| `/operator/offerings` | `OperatorOfferingCatalogPage` / `useOfferingCatalog` | Existing operator bearer session | `GET`, `PUT /api/v1/operator/offerings` | Enables or disables the complete versioned platform catalog atomically |
 | `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
 | `/provider` | `ProviderContextBoundary` and provider workspace home | Provider session | `GET /api/provider/v1/provider/me` | Resolves context once; after profile completion shows the provider workspace instead of reopening the profile form |
 | `/provider/profile` | Provider profile page, reached from the signed-in account menu | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` | Shows the editable business profile; sign out is beside it in the account menu |
@@ -45,14 +51,26 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
 | `/admin/backup-restore` | `BackupRestorePage` / `BackupOperationCard` | Existing console bearer session and backup permissions | POST configuration capture/import, POST system backup/restore; GET `/api/v1/system-backups/{id}` | Download/import keeps its existing confirmations; accepted backup/restore shows operation status, polling that card every three seconds only while running |
 
-The `/admin/...` paths are compatibility redirects to the corresponding
-`/operator/...` paths. `admin` remains an authorization role term where needed,
-but is not the canonical operator-console route prefix.
+Appliance administration remains under `/admin/...` in the console. Only the old
+`/admin/providers/...` and `/admin/offerings/...` feature paths redirect into the
+operator workspace; general appliance users remain at `/admin/users`. Operator
+application routes are distinct from appliance administration.
 
-The three public hostnames are entrypoint selectors. Their root requests are
-served by the appropriate UI bundle/route and redirect to the canonical login
-path above; the browser does not infer the entrypoint from the appliance
-profile when one of these hostnames is present.
+Explicit `/app`, `/provider`, `/operator` and `/geo` namespaces select their own
+audience on any host. Configured audience hosts then select root entrypoints;
+the appliance profile supplies the root fallback only when no audience host
+matches. Root boot checks only that audience's session, restores an authenticated
+workspace, or opens its login path above.
+
+Provider/operator hosts also retain the narrow legacy entry aliases `/console`,
+`/console/login`, `/home` and `/login`, with an optional trailing slash. These
+select that host's provider/operator audience. Deep paths such as
+`/console/admin/system-status`, `/console/manage/files` and `/home/details` remain
+in the appliance console, as do explicit `/admin/...` routes. React routing, HTML
+document selection and PWA metadata use the same boundary. When signed out on
+one of these console deep links on a provider/operator host, the console login
+form stays on that path instead of redirecting into the host's legacy login
+alias. API authorization remains independent of hostname or UI selection.
 
 Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at
@@ -89,9 +107,14 @@ location.
 ## Foundation service boundaries
 
 Operator offering catalog and approval routes are proxied to offering-svc; provider
-profile listings remain proxied to provider-svc. The internal authenticated provider
-lookup is GET /internal/v1/providers/{providerID}?actor_id=... and is never a public
-browser route. Prefix routing selects the owner before resource handler dispatch.
+profile listings remain proxied to provider-svc. The overview proxy performs two
+offering-owner reads and one internal `GET /internal/v1/provider-statistics` count
+request. That count and `GET /internal/v1/providers/{providerID}?actor_id=...` are
+authenticated owner APIs, never public browser routes. Compiled customer/provider
+applications use `/api/customer/v1/applications/` and
+`/api/provider/v1/applications/` respectively, with cookie-only audience bridges
+and module-owned business authorization. Prefix routing selects the owner before
+resource handler dispatch.
 
 Customer GET /api/offering/v1/offerings and POST/GET /api/offering/v1/orders use the
 customer-session authentication boundary. They cannot use appliance administrator
@@ -108,10 +131,31 @@ The [UI lifecycle guide](ui-resource-lifecycle.md) inventories mutation policies
 existing timers. API paths and authentication do not change for targeted refresh.
 The resource boundary shares reads by session/domain/selection/filter key; ordinary
 navigation reuses fresh data. Mutations update complete returned records or
-reconcile only their affected resource. The operator overview independently reads
-the existing provider, catalog and pending-request collections; retrying one failed
-card does not reload the other two. Provider staff writes explicitly refresh staff
+reconcile only their affected resource. The operator overview uses one bounded
+projection instead of traversing provider or request lists. Catalog saves and
+review decisions invalidate that projection; its provider count can be unavailable
+while the offering-owned counts remain visible. Provider staff writes refresh staff
 and context; tools use returned preferences without another GET. Console setup,
 notifications, focus and operational collections keep independent keys. No blanket
 POST interceptor, full-page reload, private PWA API caching or cross-origin push
 channel is added.
+
+## Extracted console feature ownership
+
+`AdminPage` dispatches to the feature modules under `workspaces/console`;
+`AIServicePage` composes inference controllers and cards. The console domain
+adapters use the existing bearer transport; provider/customer cookie clients and
+operator adapters remain separate. These moves retain the following boundaries:
+
+| Console route | UI owner | Downstream methods and paths | Result |
+| --- | --- | --- | --- |
+| `/admin/system-status` | `SystemStatusPage` | GET `/version`, `/health/ready`, `/api/v1/appliance/identity` | Independent system identity/readiness display |
+| `/admin/licensing` | `LicensingPage` / `useLicensing` | GET `/api/v1/licensing/status`; POST `/api/v1/licensing/base-entitlement/accept`; PUT `/api/v1/licensing/license` | Returned licensing state and targeted setup refresh |
+| `/admin/profiles` | `ProfilesPage` / `useApplianceProfiles` | GET `/api/v1/appliance/profiles`; POST `/api/v1/appliance/profiles/{id}/validate`, `/api/v1/appliance/profiles/{id}/activate` | Local validation result; activation refreshes affected platform projections |
+| `/admin/metadata-bundle` | `MetadataBundlePage` / `useMetadataBundle` | GET `/api/v1/appliance/metadata-bundle`; POST `/api/v1/appliance/metadata-bundle/validate`, `/install`, `/rollback` | Validation stays local; install/rollback publish saved state and invalidate dependents |
+| `/admin/host-services` | `HostServicesPage` | GET `/api/v1/host/info`, `/health`, `/wifi`, `/wifi/scan`, `/wifi-ap`, `/mdns`; PUT `/api/v1/host/wifi/enable`, `/wifi`, `/wifi-ap`, `/mdns` | Host cards and drafts retain their lifecycle; Wi-Fi polls only while connecting |
+| `/admin/ai-services` | `useInferenceController`, `useInferenceOperations` and inference cards | GET `/api/v1/inference/status`, `/models`, `/models/catalog`, `/nodes`, `/models/imports/progress`, `/models/load/progress`; POST `/api/v1/inference/models/imports`, `/models/load`, `/models/delete`, `/api/v1/webui/launch` | Independent inventory/operation cards, bounded operation polling and client settings |
+
+Short paths in a table cell retain that cell's `/api/v1/host`,
+`/api/v1/inference` or `/api/v1/appliance/metadata-bundle` prefix. Exact wire
+contracts remain in the categorized OpenAPI sources and generated bundles.

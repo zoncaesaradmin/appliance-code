@@ -93,6 +93,9 @@ data:
   APPLIANCE_UI_STATIC_DIR: {{ .Values.ui.config.staticDir | quote }}
   APPLIANCE_UI_LOG_LEVEL: {{ .Values.ui.config.logLevel | quote }}
   APPLIANCE_UI_COOKIE_SECURE: {{ include "appliance-control-plane.uiCookieSecure" . | quote }}
+  APPLIANCE_UI_PROVIDER_HOST: {{ .Values.applicationServices.providerSvc.ingress.host | quote }}
+  APPLIANCE_UI_CUSTOMER_HOST: {{ .Values.ui.customerHost | quote }}
+  APPLIANCE_UI_OPERATOR_HOST: {{ .Values.ui.operatorHost | quote }}
   APPLIANCE_CONTROL_PLANE_BASE_URL: {{ include "appliance-control-plane.uiControlPlaneBaseURL" . | quote }}
   APPLIANCE_CONTROL_PLANE_INTERNAL_BASE_URL: {{ include "appliance-control-plane.uiControlPlaneInternalBaseURL" . | quote }}
 {{- end }}

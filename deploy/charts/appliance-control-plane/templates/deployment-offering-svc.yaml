@@ -26,6 +26,8 @@ spec:
           image: {{ .Values.applicationServices.offeringSvc.image.reference | quote }}
           imagePullPolicy: {{ .Values.applicationServices.offeringSvc.image.pullPolicy }}
           env:
+            - name: OFFERING_SVC_COMMERCE_ENABLED
+              value: {{ eq (include "appliance-control-plane.commerceEnabled" .) "true" | toString | quote }}
             - name: OFFERING_SVC_PROVIDER_URL
               value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.providerSvcName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.providerSvc.service.port | int) | quote }}
             - name: OFFERING_SVC_INTERNAL_AUTH

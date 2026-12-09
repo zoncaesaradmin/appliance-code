@@ -130,3 +130,94 @@ func TestResolveCanonicalReadRoles(t *testing.T) {
 		})
 	}
 }
+
+func TestStatisticsTransportAndFailureValidation(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		valid  bool
+	}{
+		{"zero", 200, `{"operator_account_id":"operator-a","provider_count":0}`, true},
+		{"positive", 200, `{"operator_account_id":"operator-a","provider_count":257}`, true},
+		{"wrong account", 200, `{"operator_account_id":"operator-b","provider_count":257}`, false},
+		{"absent count", 200, `{"operator_account_id":"operator-a"}`, false},
+		{"null count", 200, `{"operator_account_id":"operator-a","provider_count":null}`, false},
+		{"negative", 200, `{"operator_account_id":"operator-a","provider_count":-1}`, false},
+		{"noninteger", 200, `{"operator_account_id":"operator-a","provider_count":1.5}`, false},
+		{"invalid JSON", 200, `{`, false},
+		{"oversized", 200, strings.Repeat(" ", 1025), false},
+		{"forbidden", 403, ``, false},
+		{"unavailable", 503, ``, false},
+		{"redirect", 302, ``, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if r.Method != "GET" || r.URL.Path != "/internal/v1/provider-statistics" || r.URL.Query().Get("operator_account_id") != "operator-a" {
+					t.Error("wrong statistics request", r.URL)
+				}
+				if r.Header.Get("X-Appliance-Internal-Auth") != strings.Repeat("s", 32) || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+					t.Error("incorrect internal credentials")
+				}
+				if tt.status == 302 {
+					w.Header().Set("Location", "/must-not-follow")
+				}
+				w.WriteHeader(tt.status)
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			defer server.Close()
+			client, err := New(server.URL, strings.Repeat("s", 32))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := client.Statistics(t.Context(), "operator-a")
+			if (err == nil) != tt.valid {
+				t.Fatalf("result=%+v err=%v", result, err)
+			}
+			if !tt.valid && !errors.Is(err, foundation.ErrUnavailable) {
+				t.Fatal(err)
+			}
+			if tt.valid && result.OperatorAccountID != "operator-a" {
+				t.Fatal(result)
+			}
+			if calls != 1 {
+				t.Fatalf("statistics followed redirect/retried: %d", calls)
+			}
+			if _, err = client.Statistics(t.Context(), ""); !errors.Is(err, foundation.ErrForbidden) || calls != 1 {
+				t.Fatal("empty scope reached owner")
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			if _, err = client.Statistics(ctx, "operator-a"); !errors.Is(err, foundation.ErrUnavailable) {
+				t.Fatal("cancelled statistics accepted", err)
+			}
+		})
+	}
+}
+
+func TestStatisticsPropagatesRequestCorrelation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Request-ID") != "statistics-correlation" {
+			t.Error("statistics lost request correlation")
+		}
+		_, _ = io.WriteString(w, `{"operator_account_id":"operator-a","provider_count":0}`)
+	}))
+	defer server.Close()
+	client, err := New(server.URL, strings.Repeat("s", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := servicehealth.ObserveRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := client.Statistics(r.Context(), "operator-a"); err != nil {
+			t.Fatal(err)
+		}
+	}), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/statistics", nil)
+	r.Header.Set("X-Request-ID", "statistics-correlation")
+	handler.ServeHTTP(httptest.NewRecorder(), r)
+}

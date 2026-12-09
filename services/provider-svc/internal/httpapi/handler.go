@@ -18,6 +18,7 @@ type Store interface {
 	membershipStore
 	toolStore
 	directoryStore
+	Statistics(context.Context, string) (provider.Statistics, error)
 }
 
 type Handler struct {
@@ -63,6 +64,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
 	mux.HandleFunc("/internal/v1/providers/", h.providerAccess)
+	mux.HandleFunc("/internal/v1/provider-statistics", h.providerStatistics)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "provider route not found")
 	})

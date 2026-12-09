@@ -747,6 +747,43 @@
       }
     },
     "schemas": {
+      "OperatorOverview": {
+        "type": "object",
+        "required": [
+          "pending_request_count",
+          "enabled_offering_count",
+          "provider_count",
+          "provider_statistics_available",
+          "recent_pending_requests"
+        ],
+        "properties": {
+          "pending_request_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enabled_offering_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "provider_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "provider_statistics_available": {
+            "type": "boolean"
+          },
+          "recent_pending_requests": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/OfferingAccessRequest"
+            }
+          }
+        }
+      },
       "EmptyAuthResult": {
         "type": "object",
         "additionalProperties": false,
@@ -1709,8 +1746,16 @@
             "format": "date-time"
           },
           "reviewed_by": {
-            "type": "string",
-            "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            "description": "Human operator identifier, or the platform policy actor for an automatic decision.",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+              },
+              {
+                "const": "system:approval-policy"
+              }
+            ]
           }
         }
       },

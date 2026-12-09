@@ -23,11 +23,24 @@ import (
 // This is the real upstream HTTP boundary. Trusted headers are fixture inputs;
 // Traefik, ForwardAuth and public-to-upstream routing are NOT simulated here.
 func TestFoundationHTTP(t *testing.T) {
+	t.Run("manual-policy", func(t *testing.T) { foundationHTTP(t, true) })
+	t.Run("default-auto-policy", func(t *testing.T) { foundationHTTP(t, false) })
+}
+
+func foundationHTTP(t *testing.T, manual bool) {
 	cluster := testdb.Start(t)
 	providerDB := cluster.Open(t, "")
 	offeringDB := cluster.Open(t, "")
 	provider := startService(t, "provider-svc", "PROVIDER_SVC", providerDB, map[string]string{"PROVIDER_SVC_INTERNAL_AUTH": strings.Repeat("f", 48)})
-	offering := startService(t, "offering-svc", "OFFERING_SVC", offeringDB, map[string]string{"OFFERING_SVC_PROVIDER_URL": provider, "OFFERING_SVC_INTERNAL_AUTH": strings.Repeat("f", 48)})
+	settings := map[string]string{"OFFERING_SVC_PROVIDER_URL": provider, "OFFERING_SVC_INTERNAL_AUTH": strings.Repeat("f", 48)}
+	if manual {
+		policy := filepath.Join(t.TempDir(), "approval-policy.json")
+		if err := os.WriteFile(policy, []byte(`{"workflows":{"offering-participation":"manual"}}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		settings["ZON_APPROVAL_POLICY_PATH"] = policy
+	}
+	offering := startService(t, "offering-svc", "OFFERING_SVC", offeringDB, settings)
 	p, _ := apiverify.New(provider)
 	o, _ := apiverify.New(offering)
 	actor := "11111111111111111111111111111111"
@@ -60,6 +73,8 @@ func TestFoundationHTTP(t *testing.T) {
 	}
 	resource := root + "/providers/" + id
 	call(p, "GET", root+"/me", ph, nil, 200)
+	call(p, "GET", "/internal/v1/provider-statistics?operator_account_id=operator-fixture", nil, nil, 403)
+	call(p, "GET", "/internal/v1/provider-statistics?operator_account_id=operator-fixture", http.Header{"X-Appliance-Internal-Auth": {strings.Repeat("f", 48)}}, nil, 200)
 	call(p, "PATCH", resource, ph, map[string]any{"description": "Updated through HTTP"}, 200)
 	call(p, "GET", resource, headers("provider", "33333333333333333333333333333333"), nil, 404)
 	call(p, "POST", resource+"/users", ph, map[string]any{"user_id": "33333333333333333333333333333333", "role": "provider-viewer"}, 201)
@@ -100,6 +115,11 @@ func TestFoundationHTTP(t *testing.T) {
 	}
 	call(o, "PUT", catPath, oh, map[string]any{"offerings": updates}, 200)
 	call(o, "PUT", catPath, oh, map[string]any{"offerings": updates}, 409)
+	call(o, "GET", "/api/operator/v1/overview", ph, nil, 403)
+	overview := call(o, "GET", "/api/operator/v1/overview", oh, nil, 200)
+	if overview["provider_count"] != float64(1) || overview["enabled_offering_count"] != float64(1) {
+		t.Fatalf("overview = %+v", overview)
+	}
 	call(o, "GET", "/api/provider/v1/offering/operator-offerings?provider_id="+id, ph, nil, 200)
 	requestPath := "/api/provider/v1/offering/operator-offerings/" + slug + "/request"
 	request := call(o, "POST", requestPath, ph, map[string]any{"provider_id": id, "reason": "Fixture request"}, 201)
@@ -108,8 +128,18 @@ func TestFoundationHTTP(t *testing.T) {
 	call(o, "GET", "/api/operator/v1/offering-access-requests", oh, nil, 200)
 	call(o, "POST", decisionPath, oh, map[string]any{"status": "approved", "version": 999}, 409)
 	decision := map[string]any{"status": "approved", "version": request["version"], "reason": "Fixture approved"}
-	call(o, "POST", decisionPath, oh, decision, 200)
-	call(o, "POST", decisionPath, oh, decision, 200)
+	if manual {
+		if request["status"] != "pending" || request["enabled"] != false {
+			t.Fatal("manual policy bypassed operator review")
+		}
+		call(o, "POST", decisionPath, oh, decision, 200)
+		call(o, "POST", decisionPath, oh, decision, 200)
+	} else {
+		if request["status"] != "approved" || request["enabled"] != true {
+			t.Fatal("default policy did not approve and enable atomically")
+		}
+		call(o, "POST", decisionPath, oh, decision, 409)
+	}
 	access := "/api/provider/v1/offering/offering-access/" + id
 	approved := call(o, "GET", access, ph, nil, 200)
 	if len(approved["requests"].([]any)) != 1 {

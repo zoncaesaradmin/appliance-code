@@ -54,13 +54,13 @@ INSERT INTO identity_operator_accounts (id, display_name, status, created_at) VA
 `
 
 type config struct {
-	environment, address, databaseURL, origin, authServiceURL, geoServiceURL string
-	rateKey, internalKey                                                     []byte
-	proxies                                                                  []netip.Prefix
+	environment, address, databaseURL, origin, providerOrigin, authServiceURL, geoServiceURL string
+	rateKey, internalKey                                                                     []byte
+	proxies                                                                                  []netip.Prefix
 }
 
 func loadConfig(get func(string) string) (config, error) {
-	c := config{environment: get("APPLICATION_IDENTITY_ENV"), address: get("APPLICATION_IDENTITY_LISTEN_ADDR"), databaseURL: get("APPLICATION_IDENTITY_DATABASE_URL"), origin: get("APPLICATION_IDENTITY_ORIGIN"), authServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_AUTH_SERVICE_URL")), geoServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_GEO_URL"))}
+	c := config{environment: get("APPLICATION_IDENTITY_ENV"), address: get("APPLICATION_IDENTITY_LISTEN_ADDR"), databaseURL: get("APPLICATION_IDENTITY_DATABASE_URL"), origin: get("APPLICATION_IDENTITY_ORIGIN"), providerOrigin: strings.TrimSpace(get("APPLICATION_IDENTITY_PROVIDER_ORIGIN")), authServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_AUTH_SERVICE_URL")), geoServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_GEO_URL"))}
 	if c.environment == "" {
 		c.environment = "local"
 	}
@@ -89,6 +89,12 @@ func loadConfig(get func(string) string) (config, error) {
 	u, err := url.Parse(c.origin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 		return config{}, errors.New("APPLICATION_IDENTITY_ORIGIN must be an HTTPS origin without a path")
+	}
+	if c.providerOrigin != "" {
+		provider, err := url.Parse(c.providerOrigin)
+		if err != nil || provider.Scheme != "https" || provider.Host == "" || provider.User != nil || provider.Path != "" || provider.RawQuery != "" || provider.Fragment != "" {
+			return config{}, errors.New("APPLICATION_IDENTITY_PROVIDER_ORIGIN must be an HTTPS origin without a path")
+		}
 	}
 	entries := []struct {
 		name string
@@ -204,7 +210,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, InternalKey: c.internalKey, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
+	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, ProviderAllowedOrigin: c.providerOrigin, InternalKey: c.internalKey, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
 	router.Set(auth)
 	initialized.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"identity\",\"event\":\"database_ready\",\"message\":\"identity database ready\"}")

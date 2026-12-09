@@ -58,7 +58,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "ef82afd2bfc33ec5d14532969ba06c31ce9e4484c91a7b3104754e74b038b310"
+      "wireSha256": "9403765675499cbbbc86906527230b1295c4a515cf69a40eeac2540c7b84e44d",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "addProviderMember",
@@ -150,7 +153,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "fd05b26a0240dc1cff372aa1346f6a4357fe72377133afa4d9b9c4ea166ae24d"
+      "wireSha256": "7deaf8a43978cd17d82987b0365a44329fd46ebbab445e57be136aeb6ad5e109",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "captureConfigurationRevision",
@@ -248,7 +254,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/offering/v1/orders"
       },
-      "wireSha256": "7bee3b90292880f9d5d6338c3b0d006f983e6c21c78937f240d45d33e9935ec1"
+      "wireSha256": "fda162c35963ac0dc7a1cdf104566710e9c927e7fa765ce2ab6bde2c9f2dbdaf",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "createCustomerOTPChallenge",
@@ -337,7 +346,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "4a8fde8c9feca2d24fb47de66f60603b0903d81e58b4c3552da153ec86be31bd"
+      "wireSha256": "50a0c539cb364892fbad518a1f4741b7c1672776512d941347d0ed7931c69bf3",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "createProviderOTPChallenge",
@@ -441,7 +453,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "438de8540cb94e070762f341c2421eac26dc51da6d66884374c4c08315120177"
+      "wireSha256": "d2469728dd0644a208f5bd9ac9a790a808e6d62c4ddd67bfa74b25bf70dde412",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "deleteDNSRecord",
@@ -586,7 +601,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/offering/v1/offerings"
       },
-      "wireSha256": "78d64c8f094ffa4ff52020b74cb706a907af85d6842dae66098737723ed6d091"
+      "wireSha256": "7445e5849551a13ef0f24412cd66fb55f880a5845e09e753484af246e96430f1",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "downloadApplianceTLSCA",
@@ -642,7 +660,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "f6e7adb6189327609691ad4ec1d7a85124986d7bef7c575407893cd05bc267ea"
+      "wireSha256": "d5075f34e05c1d6644fb4d8c775e46601821d12ac24914e0c866f6781bb41950",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "enableHostWifi",
@@ -828,7 +849,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/offering/v1/orders/"
       },
-      "wireSha256": "ec65efca6f4951128214f18053eb382f015266f2a7de20df5c40faeb0d0a493c"
+      "wireSha256": "e280e812e9cac8f56756e45a024ba795cb05479cca6a759dea0abd751e1e13b0",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "getCustomerSession",
@@ -1220,7 +1244,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "097b8a7c820137112a5961609c71287f80dd3c4c6f533e46e6384ec5c2b99b37"
+      "wireSha256": "b45c5d99debd7e81e23f5b7fd430c9350cd533004e7febce1142df36bcdc4271",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "getProviderContext",
@@ -1530,7 +1557,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "62a108589e46ddbfc3795a7ed0d259474354547560542691cf2fb2af5d32d5fa"
+      "wireSha256": "5dd99e147a080a4138161e32a1054d4ecfe7c77c375f9156f8037b34fb73d62e",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "listCustomerMemberships",
@@ -1666,7 +1696,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "cd2305c455632f075c62a8cad93b42ace446beed996c0f23527edf10d67def73"
+      "wireSha256": "a06808c50b209a59e4d5461de5eb2ad8a8a0ab89222d7397be87a413026276c8"
     },
     {
       "operationId": "listOperatorOfferingAccessRequests",
@@ -1688,7 +1718,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offering-access-requests"
       },
-      "wireSha256": "ab3031b4d0c5e4f6079e2db3a7f3179691d86494cb38d6a0309c1f9d6f3da923"
+      "wireSha256": "d643677b72e77742ac50b7b72d9a1e65c4df9ffb866fccaf60d30811b0559ac4"
     },
     {
       "operationId": "listOperatorOfferingCoverage",
@@ -1704,13 +1734,14 @@
       ],
       "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
       "capabilities": [
-        "provider-management"
+        "provider-management",
+        "commerce"
       ],
       "implementation": {
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offering-coverage/"
       },
-      "wireSha256": "ab27217d2f9c4d99bf4d501626d85bfe5dc55afb0f008e26bf7149f17a0f21b0"
+      "wireSha256": "1370cfe86292f58948e77e61e8dc4273a0ddb5cb56ebd342ee2d0d683dd6dd17"
     },
     {
       "operationId": "listOperatorProviders",
@@ -1776,7 +1807,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "143d0e3462ead507d09ecf504b05fbc426ba40bfc99cd7bbd9a4b3eaccd9ef61"
+      "wireSha256": "a38c947f7f3b10fb03b78a1742fb3218bef2164241f5bb2316324bbc5d45625c",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "listProviderMembers",
@@ -1808,7 +1842,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offering-access/"
       },
-      "wireSha256": "c9904b954d07be14ad74850c74b1753b19c1edc1bbc70468881ce44a63ffb051"
+      "wireSha256": "d6e0fc7bf933ae69bc9f772a9c92f6a8d7a3642a684dfe90a5dbd847ba25be9d"
     },
     {
       "operationId": "listProviderOperatorOfferings",
@@ -1824,7 +1858,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/operator-offerings"
       },
-      "wireSha256": "744f9fecb63e73d6a9e07ef724e660ba05dc244e5c62c15ffaa606278dc5f667"
+      "wireSha256": "ba28b87e3f4baa46a1ffc6a5d4fe0894b550ca020f4c29315d75c2adde3ba7dd"
     },
     {
       "operationId": "listProviderProfiles",
@@ -2126,7 +2160,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "70ddb189196396a53a7cf0b89b544b2bf5f1bcfc662abc46d72724e3f63d5773"
+      "wireSha256": "d9057342fa274629b3d2e66de9eb06b146ffff6634b63a07f1f754ee2c20a871",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "putFocusContent",
@@ -2184,13 +2221,14 @@
       ],
       "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
       "capabilities": [
-        "provider-management"
+        "provider-management",
+        "commerce"
       ],
       "implementation": {
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offering-coverage/"
       },
-      "wireSha256": "167a0da9a1646a4ec1e47fc8d625e13c5188944a03a579b5011f8dff6df7a34d"
+      "wireSha256": "046495afbd1a2adcbcc3806ee7d6fb08194d7862d88a4c3185f7d0c801cdf340"
     },
     {
       "operationId": "replaceRolePermissions",
@@ -2252,7 +2290,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/operator-offerings/"
       },
-      "wireSha256": "fa2a054b32bf553b2cb09073219394cb9e122691d5d9964d64337df6fe9ed784"
+      "wireSha256": "435b9a67e84ed893ba80ce8af549a6bc2fb46f96ee98942c340b819b70f905a5"
     },
     {
       "operationId": "resetOperatorPassword",
@@ -2347,13 +2385,14 @@
       ],
       "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
       "capabilities": [
-        "provider-management"
+        "provider-management",
+        "commerce"
       ],
       "implementation": {
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offering-coverage/"
       },
-      "wireSha256": "d9da61bd60b741902fd0ecee3e3069257a6186140d4ef298fe156883baaaf0ae"
+      "wireSha256": "2c2be0e313c1afce510467fa080388cdd439ad5b2de46b59ca22e8c16bb5d814"
     },
     {
       "operationId": "reviewOperatorOfferingAccessRequest",
@@ -2375,7 +2414,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offering-access-requests/"
       },
-      "wireSha256": "1061ec43e1b6cec13c731b07098a3d2d61d461c6381e45aec9125da3fe002b7d"
+      "wireSha256": "2bcfe34d7841b2cc0e54334eeb32e94627f1acaccd4c7e6d620eb91410d7c879"
     },
     {
       "operationId": "revokeOperatorToken",
@@ -2562,7 +2601,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offering-access/"
       },
-      "wireSha256": "744f3662b520fd09d3c554227c15af92d23695b61b90e9465108959a44e7b813"
+      "wireSha256": "a62275b2afb376fbca56a81bf8d17fd1d3bd99aee138613814acaeb6d72f0a28"
     },
     {
       "operationId": "setProviderTool",
@@ -2626,7 +2665,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "a7edc50ce377ddb6e9283319eacf2520789ad54700b7afec168fab1c4705980e"
+      "wireSha256": "f582b3fcba514ede583598205ea6af8c50e5c5dc61ec94e19587d8a516690766"
     },
     {
       "operationId": "updateOperator",
@@ -2656,7 +2695,10 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/offerings/"
       },
-      "wireSha256": "9822ae8dc85e692d0302c3d8a5bad945e89410db9254479358e09fce501025d3"
+      "wireSha256": "52bfb8b05400ad3af3dc8c363e73ffd167410d81be55423a04dee86ffbce2dd3",
+      "capabilities": [
+        "commerce"
+      ]
     },
     {
       "operationId": "updateProviderProfile",

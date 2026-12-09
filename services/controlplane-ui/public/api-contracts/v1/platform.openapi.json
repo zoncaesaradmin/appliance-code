@@ -4739,6 +4739,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/offerings"
@@ -4882,6 +4885,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/orders"
@@ -4972,6 +4978,9 @@
             "customer"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/orders/"
@@ -6531,6 +6540,58 @@
         }
       }
     },
+    "/api/v1/operator/overview": {
+      "get": {
+        "operationId": "getOperatorOverview",
+        "summary": "Get bounded operator dashboard statistics and recent pending requests",
+        "responses": {
+          "200": {
+            "description": "Exact account counts and at most five recent pending requests. Provider count is null if its owner is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/OperatorOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Dashboard owner unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "upstreamPath": "/api/operator/v1/overview",
+          "capabilities": [
+            "provider-management"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/overview"
+          }
+        }
+      }
+    },
     "/api/v1/operator/auth/login": {
       "post": {
         "operationId": "operatorLogin",
@@ -6926,7 +6987,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
@@ -7015,7 +7077,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
@@ -7095,7 +7158,8 @@
           ],
           "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
-            "provider-management"
+            "provider-management",
+            "commerce"
           ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
@@ -9124,6 +9188,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9232,6 +9299,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9330,6 +9400,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9446,6 +9519,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9544,6 +9620,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9642,6 +9721,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9740,6 +9822,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9849,6 +9934,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -9955,6 +10043,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -10052,6 +10143,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"

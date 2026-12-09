@@ -10,6 +10,26 @@ spec:
   entryPoints:
     {{- toYaml .Values.applicationServices.offeringSvc.ingress.entryPoints | nindent 4 }}
   routes:
+    {{- if eq (include "appliance-control-plane.compiledApplicationsEnabled" .) "true" }}
+    - match: PathPrefix(`/api/provider/v1/applications/`)
+      priority: 105
+      kind: Rule
+      middlewares:
+        - name: {{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.offeringSvcName" . }}
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
+    - match: PathPrefix(`/api/customer/v1/applications/`)
+      priority: 105
+      kind: Rule
+      middlewares:
+        - name: {{ include "appliance-control-plane.fullname" . }}-customer-forward-auth
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.offeringSvcName" . }}
+          port: {{ .Values.applicationServices.offeringSvc.service.port }}
+    {{- end }}
     {{- if eq (include "appliance-control-plane.customerOfferingEnabled" .) "true" }}
     - match: {{- if .Values.applicationServices.offeringSvc.ingress.host }} Host(`{{ .Values.applicationServices.offeringSvc.ingress.host }}`) &&{{ end }} PathPrefix(`/api/offering/`)
       kind: Rule

@@ -1120,6 +1120,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1186,6 +1188,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1246,6 +1250,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1317,6 +1323,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1377,6 +1385,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1437,6 +1447,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1497,6 +1509,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1564,6 +1578,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1629,6 +1645,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -1689,6 +1707,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/

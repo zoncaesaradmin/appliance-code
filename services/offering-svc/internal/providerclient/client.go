@@ -63,3 +63,41 @@ func (c *Client) Resolve(ctx context.Context, actor, id string) (foundation.Prov
 	}
 	return a, nil
 }
+
+// Statistics reads one bounded owner projection; no directory list is fetched.
+func (c *Client) Statistics(ctx context.Context, account string) (foundation.ProviderStatistics, error) {
+	result := foundation.ProviderStatistics{}
+	if account == "" {
+		return result, foundation.ErrForbidden
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/internal/v1/provider-statistics?operator_account_id="+url.QueryEscape(account), nil)
+	if err != nil {
+		return result, err
+	}
+	req.Header.Set("X-Appliance-Internal-Auth", c.token)
+	if id := servicehealth.RequestID(ctx); id != "" {
+		req.Header.Set("X-Request-ID", id)
+	}
+	response, err := c.http.Do(req)
+	if err != nil {
+		return result, foundation.ErrUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return result, foundation.ErrUnavailable
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1025))
+	if err != nil || len(body) > 1024 {
+		return result, foundation.ErrUnavailable
+	}
+	// Pointer fields distinguish legitimate zero counts from missing owner data.
+	var wire struct {
+		OperatorAccountID string `json:"operator_account_id"`
+		ProviderCount     *int64 `json:"provider_count"`
+	}
+	if err = json.Unmarshal(body, &wire); err != nil || wire.OperatorAccountID != account || wire.ProviderCount == nil || *wire.ProviderCount < 0 {
+		return result, foundation.ErrUnavailable
+	}
+	result.OperatorAccountID, result.ProviderCount = wire.OperatorAccountID, *wire.ProviderCount
+	return result, nil
+}

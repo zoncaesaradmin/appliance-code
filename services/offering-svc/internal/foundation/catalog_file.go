@@ -48,3 +48,17 @@ func loadCatalogDefinitions() ([]catalogDefinition, error) {
 	}
 	return file.Offerings, nil
 }
+
+// CatalogSlugs exposes the validated embedded definitions for compiled
+// backend/UI/API agreement checks. Definitions never imply runnable code.
+func CatalogSlugs() ([]string, error) {
+	definitions, err := loadCatalogDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	slugs := make([]string, 0, len(definitions))
+	for _, d := range definitions {
+		slugs = append(slugs, d.Slug)
+	}
+	return slugs, nil
+}

@@ -1,5 +1,12 @@
 # Unified UI workspace and login plan
 
+Historical plan: the shared-origin/shared-login decisions below are superseded
+by separate console, operator, provider and customer audiences and configurable
+host entrypoints. Use the current [UI route map](ui-route-map.md),
+[API authentication boundaries](provider-offering-api.md), and
+[operator identity plan](operator-identity-and-data-boundary-plan.md) for the
+implemented behavior. This document records the earlier design only.
+
 ## Decision
 
 The appliance has one public origin and one authentication entry point, with

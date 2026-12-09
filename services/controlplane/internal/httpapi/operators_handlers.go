@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"appliance-code/services/controlplane/internal/operators"
@@ -44,10 +45,13 @@ func (h *OperatorHandlers) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	principal, _ := PrincipalFromContext(r.Context())
+	principal, ok := operatorAccountPrincipal(w, r)
+	if !ok {
+		return
+	}
 	user, err := h.Operators.CreateOperatorUser(
 		r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr),
-		storage.DefaultOperatorAccountID, req.Username, req.Username, req.Password,
+		principal.OperatorAccountID, req.Username, req.Username, req.Password,
 	)
 	if err != nil {
 		WriteValidationProblem(w, r, err.Error(), nil)
@@ -77,7 +81,11 @@ func (h *OperatorHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OperatorHandlers) List(w http.ResponseWriter, r *http.Request) {
-	list, err := h.Operators.ListOperatorUsers(r.Context(), storage.DefaultOperatorAccountID)
+	principal, ok := operatorAccountPrincipal(w, r)
+	if !ok {
+		return
+	}
+	list, err := h.Operators.ListOperatorUsers(r.Context(), principal.OperatorAccountID)
 	if err != nil {
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
@@ -89,6 +97,17 @@ func (h *OperatorHandlers) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, struct {
 		Items []operatorResponse `json:"items"`
 	}{Items: items})
+}
+
+// Provisioning requires the account resolved by authentication even for an
+// appliance administrator. A browser header cannot supply this context.
+func operatorAccountPrincipal(w http.ResponseWriter, r *http.Request) (Principal, bool) {
+	principal, ok := PrincipalFromContext(r.Context())
+	if !ok || strings.TrimSpace(principal.OperatorAccountID) == "" {
+		WriteProblem(w, r, http.StatusForbidden, "forbidden", "Forbidden", "operator account scope required")
+		return Principal{}, false
+	}
+	return principal, true
 }
 
 func (h *OperatorHandlers) ListUsers(w http.ResponseWriter, r *http.Request) {

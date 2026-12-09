@@ -1,7 +1,15 @@
 (() => {
   const hostname = window.location.hostname.toLowerCase();
-  const providerHost = hostname === "provider.zonited.com" || hostname.startsWith("provider.");
-  const operatorHost = hostname === "operator.zonited.com" || hostname.startsWith("operator.");
+  const hosts = window.ZON_WORKSPACE_HOSTS;
+  const path = window.location.pathname || "/";
+  // Explicit audience routes also work on LAN IPs and other audience hosts.
+  if (/^\/(app|geo)(\/|$)/.test(path)) return;
+  const matches = (configured, prefix) => hosts ? !!configured && hostname === configured.toLowerCase() : hostname.startsWith(prefix);
+  const providerPath = /^\/provider(\/|$)/.test(path);
+  const operatorPath = /^\/operator(\/|$)/.test(path);
+  const hostAlias = ["/", "/home", "/console", "/console/login", "/login"].includes(path.replace(/\/$/, "") || "/");
+  const providerHost = providerPath || (!operatorPath && hostAlias && matches(hosts?.provider, "provider."));
+  const operatorHost = operatorPath || (!providerPath && hostAlias && matches(hosts?.operator, "operator."));
   if (!providerHost && !operatorHost) return;
 
   const title = providerHost ? "Zonited Provider" : "Zonited Operator";

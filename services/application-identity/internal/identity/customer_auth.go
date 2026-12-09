@@ -56,7 +56,15 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
+	application, err := applicationTarget(uri, CustomerAudience)
+	if err != nil {
+		authError(w, r, http.StatusBadRequest, "Invalid request target.")
+		return
+	}
 	switch {
+	case application && applicationMethod(method):
+		// Session-only application gate. The mounted module owns record,
+		// participation and domain authorization; no order scope is granted.
 	case uri.Path == "/api/offering/v1/offerings" && method == http.MethodGet:
 	case uri.Path == "/api/offering/v1/orders" && method == http.MethodPost:
 	case strings.HasPrefix(uri.Path, "/api/offering/v1/orders/") && method == http.MethodGet && strings.TrimPrefix(uri.Path, "/api/offering/v1/orders/") != "" && !strings.Contains(strings.TrimPrefix(uri.Path, "/api/offering/v1/orders/"), "/"):

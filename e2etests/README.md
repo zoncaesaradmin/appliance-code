@@ -54,6 +54,44 @@ The release/product binary owner can call the package from an existing shipped
 binary to avoid introducing a second signed client artifact. This directory
 does not change packaging or install any new artifact.
 
+Installed product checks use `--product-smoke`, `--contract-file`,
+`--expected-profile`, `--expected-revision`, optional `--connect-ip` and
+`--insecure`. `--provider-origin` and `--operator-origin` accept explicit
+HTTP(S) origins, including ports; credentials remain environment inputs
+`APPLIANCE_ACCESS_TOKEN` and `APPLIANCE_OPERATOR_TOKEN`.
+
+For installed `provider-management`, the client reads the existing
+`/host-metadata.js` bootstrap prefix `window.ZON_WORKSPACE_HOSTS=<JSON>;` as
+data, without evaluating JavaScript. Explicit audience hosts must match that
+installed policy. Empty flags use its configured hostnames with the public
+origin's transport and port; they never derive `provider.` or `operator.` DNS
+labels. Explicit differing audience ports must be supplied through the flags.
+Empty runtime hostnames select the shared public host and explicit
+`/provider/login` / `/operator/login`; distinct hosts select their root document.
+Cloudflare direct checks receive HTTP transport from the release adapter.
+
+`installed-workspace-hosts`, `provider-login`, `operator-login` and
+`provider-auth-required` report public bootstrap/document checks and require
+the enabled provider API to return 401, rather than accepting an ingress 404.
+The existing application-origin `provider-route-isolated` check still accepts
+401/404. Operator reads and console-authority rejection run on the resolved
+operator origin; console session and commerce checks retain their original
+origins. Audience clients share the configured connect IP and TLS policy while
+preserving their own Host and SNI. Login documents must be HTML with their
+audience manifest and bootstrap script; redirects fail. These HTTP checks do
+not claim that a browser executed the SPA or completed authenticated workflows.
+Profiles without provider management retain capability/absence checks and do
+not require workspace bootstrap metadata. Missing credentials remain explicitly
+unrun; supplied credentials must pass their audience checks.
+
+One authenticated `/api/v1/operator/overview` read checks the bounded dashboard
+projection alongside the existing service/catalog reads: counts are nonnegative,
+provider-statistics availability is explicit, and recent pending rows are an
+array of at most five entries. This external check protects the installed proxy
+and response contract; owner integration tests retain the authoritative SQL
+budget checks. Without an operator session, `operator-overview` is explicitly
+unrun. It adds no local suite or coverage step to deployment.
+
 Appliance auth, refresh/replay, logout, password reset, users, roles and tokens
 remain covered by active control-plane owner tests and the real-server curl lane.
 `internal/bootstrap/recovery_test.go` checks the recovery service path used by the

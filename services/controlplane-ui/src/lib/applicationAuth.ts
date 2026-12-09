@@ -1,5 +1,5 @@
-import { ApiError } from "../platform/api/transport";
-import { resetResourceSession } from "../platform/resourceSession";
+import { createCookieRequest } from "../platform/api/cookieRequest";
+import { createCookieSession } from "../platform/api/cookieSession";
 
 export interface ApplicationSessionStatus {
   authenticated: boolean;
@@ -99,41 +99,12 @@ export function requiresSignIn(reason: unknown): boolean {
   return reason instanceof ApplicationAuthError && reason.status === 401;
 }
 
-function memberMessage(candidate: string, fallback: string): string {
-  const message = candidate.trim();
-  return memberMessages.has(message) ? message : fallback;
-}
-
-async function request<T>(path: string, fallback: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
-  if (init.body) headers.set("Content-Type", "application/json");
-  let response: Response;
-  try {
-    response = await fetch(path, { ...init, headers, credentials: "include" });
-  } catch {
-    throw new ApplicationAuthError(0, fallback);
-  }
-  if (!response.ok) {
-    let error: ApiError | undefined;
-    try {
-      error = await ApiError.fromResponse(response);
-    } catch {
-      // An unreadable response still uses the member-safe fallback below.
-    }
-    throw new ApplicationAuthError(response.status, memberMessage(error?.detail || "", fallback), error?.code,
-      error?.requestId || response.headers.get("X-Request-ID") || undefined);
-  }
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new ApplicationAuthError(response.status, fallback);
-  }
-}
+const request = createCookieRequest(ApplicationAuthError, memberMessages);
+const cookieSession = createCookieSession("customer", ApplicationAuthError);
 
 export const applicationAuth = {
   session(): Promise<ApplicationSessionStatus> {
-    return request<ApplicationSessionStatus>("/api/app/v1/auth/session", "Sign-in is unavailable.");
+    return cookieSession.session(() => request<ApplicationSessionStatus>("/api/app/v1/auth/session", "Sign-in is unavailable."));
   },
   async memberships(signal?: AbortSignal): Promise<{ memberships: ActiveMembership[] }> {
     const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your zonity memberships.", { signal });
@@ -147,19 +118,18 @@ export const applicationAuth = {
     });
   },
   verify(challengeId: string, code: string): Promise<void> {
-    return request<void>("/api/app/v1/auth/otp/verify", "Could not verify the code. Try again.", {
+    return cookieSession.verify(() => request<void>("/api/app/v1/auth/otp/verify", "Could not verify the code. Try again.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ challenge_id: challengeId, code })
-    }).then(() => resetResourceSession("customer"));
+    }));
   },
   logout(): Promise<void> {
-    resetResourceSession("customer");
-    return request<void>("/api/app/v1/auth/logout", "Could not sign out. Try again.", {
+    return cookieSession.logout(() => request<void>("/api/app/v1/auth/logout", "Could not sign out. Try again.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: "{}"
-    }).then(() => resetResourceSession("customer"));
+    }));
   },
   async nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
     const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby zonities.", {

@@ -54,6 +54,19 @@ it("does not refetch a rejected validation but reconciles a version conflict", a
   expect(read).toHaveBeenCalledTimes(2); expect(element.querySelector("input")?.value).toBe("draft");
 });
 
+it.each([502, 503])("reconciles commit-then-%s without replaying the mutation", async (status) => {
+  await render();
+  let reject!: (reason: Error) => void;
+  write.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  await save();
+  read.mockResolvedValue("committed");
+  await act(async () => reject(new ApiError(status, "Gateway lost the acknowledgement")));
+  expect(element.textContent).toContain("committed");
+  expect(element.textContent).toContain("Gateway lost the acknowledgement");
+  expect(element.querySelector("input")?.value).toBe("draft");
+  expect(read).toHaveBeenCalledTimes(2); expect(write).toHaveBeenCalledTimes(1);
+});
+
 it("marks an unmounted mutation resource stale and fetches once on the next visit", async () => {
   let finish!: (value: object) => void;
   write.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));

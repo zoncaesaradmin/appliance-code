@@ -335,6 +335,11 @@ channel-integration
 {{- if and (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
+{{/* Compiled application routes share foundation prerequisites, not commerce/Geo. */}}
+{{- define "appliance-control-plane.compiledApplicationsEnabled" -}}
+{{- if and (eq (include "appliance-control-plane.offeringEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
+{{- end -}}
+
 {{/* Always replace browser-supplied identity headers, even with custom lists. */}}
 {{- define "appliance-control-plane.trustedAuthResponseHeaders" -}}
 {{- toYaml (uniq (concat (.Values.ingress.forwardAuth.responseHeaders | default (list)) (list "X-Appliance-Operator-User-ID" "X-Appliance-Operator-Account-ID" "X-Appliance-Username" "X-Appliance-Auth-Domain" "X-Appliance-Auth-Method" "X-Appliance-Scopes" "X-Appliance-Roles" "X-Appliance-Auth-Audience"))) -}}

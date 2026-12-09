@@ -7,19 +7,20 @@ type LandingPolicy = {
   authenticatedPath: "/app" | "/home" | "/geo" | "/provider" | "/operator";
 };
 
-const defaultLandingPolicy: LandingPolicy = {
-  loginPath: "/console/login",
-  authenticatedPath: "/home"
+const workspaceLandingPolicies: Record<Workspace, LandingPolicy> = {
+  console: { loginPath: "/console/login", authenticatedPath: "/home" },
+  app: { loginPath: "/app/login", authenticatedPath: "/app" },
+  geo: { loginPath: "/geo/login", authenticatedPath: "/geo" },
+  provider: { loginPath: "/provider/login", authenticatedPath: "/provider" },
+  operator: { loginPath: "/operator/login", authenticatedPath: "/operator" }
 };
+const defaultLandingPolicy = workspaceLandingPolicies.console;
 
 // Profile-specific entry behavior belongs in code, not in install-time
 // configuration. Add a profile here when it needs a different public entry;
-// every unlisted profile safely uses the operator console default.
+// every unlisted profile safely uses the appliance console default.
 const profileLandingPolicies: Record<string, LandingPolicy> = {
-  "application-core": {
-    loginPath: "/app/login",
-    authenticatedPath: "/app"
-  }
+  "application-core": workspaceLandingPolicies.app
 };
 
 const INTERNAL_PATH = /^(?:\/(?:app|console|geo|provider|operator|home|manage|analyze|admin|account)(?:\/|$)|\/$)/;
@@ -30,7 +31,8 @@ function normalizedHostname(hostname: string): string {
 
 export function isApplicationHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized.startsWith("app.");
+  const hosts = workspaceHosts();
+  return hosts ? !!hosts.customer && normalized === normalizedHostname(hosts.customer) : normalized.startsWith("app.");
 }
 
 export function isApplicationPath(pathname: string): boolean {
@@ -49,30 +51,34 @@ export function isOperatorPath(pathname: string): boolean {
   return pathname === "/operator" || pathname.startsWith("/operator/");
 }
 
-/** Keep legacy console URLs on provider hosts in the provider flow. */
+/** Keep only legacy entry aliases on audience hosts; deep console links retain
+ * their explicit appliance workspace. Ignore one optional trailing slash. */
+function isWorkspaceHostAlias(pathname: string): boolean {
+  return ["/", "/home", "/console", "/console/login", "/login"].includes(pathname.replace(/\/$/, "") || "/");
+}
+
+/** Keep legacy entry URLs on provider hosts in the provider flow. */
 export function isProviderHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized.startsWith("provider.");
+  const hosts = workspaceHosts();
+  return hosts ? !!hosts.provider && normalized === normalizedHostname(hosts.provider) : normalized.startsWith("provider.");
 }
 
 export function isOperatorHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
-  return normalized.startsWith("operator.");
+  const hosts = workspaceHosts();
+  return hosts ? !!hosts.operator && normalized === normalizedHostname(hosts.operator) : normalized.startsWith("operator.");
+}
+
+function workspaceHosts(): { provider?: string; operator?: string; customer?: string } | undefined {
+  return (window as Window & { ZON_WORKSPACE_HOSTS?: { provider?: string; operator?: string; customer?: string } }).ZON_WORKSPACE_HOSTS;
 }
 
 export function isProviderHostPath(pathname: string, hostname: string): boolean {
   if (!isProviderHost(hostname)) {
     return false;
   }
-  return (
-    isProviderPath(pathname) ||
-    pathname === "/" ||
-    pathname === "/home" ||
-    pathname.startsWith("/home/") ||
-    pathname === "/console" ||
-    pathname.startsWith("/console/") ||
-    pathname === "/login"
-  );
+  return isProviderPath(pathname) || isWorkspaceHostAlias(pathname);
 }
 
 /** Explicit provider paths select provider authentication even on a LAN IP;
@@ -81,21 +87,12 @@ export function isProviderEntryPath(pathname: string, hostname: string): boolean
   return isProviderPath(pathname) || isProviderHostPath(pathname, hostname);
 }
 
-/** Keep legacy console URLs on operator hosts in the operator flow. */
+/** Keep legacy entry URLs on operator hosts in the operator flow. */
 export function isOperatorHostPath(pathname: string, hostname: string): boolean {
   if (!isOperatorHost(hostname)) {
     return false;
   }
-  return (
-    pathname === "/" ||
-    pathname === "/home" ||
-    pathname.startsWith("/home/") ||
-    pathname === "/console" ||
-    pathname.startsWith("/console/") ||
-    pathname === "/login" ||
-    pathname === "/operator" ||
-    pathname.startsWith("/operator/")
-  );
+  return isOperatorPath(pathname) || isWorkspaceHostAlias(pathname);
 }
 
 export function landingPolicyForProfile(profile: string | null | undefined): LandingPolicy {
@@ -114,14 +111,14 @@ export function defaultAuthenticatedPath(profile: string | null | undefined): La
 /** Hostnames are the public product entrypoints; profiles remain the fallback
  * for appliance-local and legacy hostnames. */
 export function landingPolicyForHost(hostname: string, profile: string | null | undefined): LandingPolicy {
-  if (isApplicationHost(hostname)) {
-    return { loginPath: "/app/login", authenticatedPath: "/app" };
-  }
   if (isProviderHost(hostname)) {
-    return { loginPath: "/provider/login", authenticatedPath: "/provider" };
+    return workspaceLandingPolicies.provider;
   }
   if (isOperatorHost(hostname)) {
-    return { loginPath: "/operator/login", authenticatedPath: "/operator" };
+    return workspaceLandingPolicies.operator;
+  }
+  if (isApplicationHost(hostname)) {
+    return workspaceLandingPolicies.app;
   }
   return landingPolicyForProfile(profile);
 }
@@ -165,6 +162,19 @@ export function workspaceForPath(pathname: string, profile?: string | null): Wor
     return "operator";
   }
   return "console";
+}
+
+/** Explicit audience namespaces win over hosts. Legacy console/home aliases
+ * remain audience entrypoints on provider/operator hosts; other console paths
+ * keep appliance chrome. Only root navigation falls back to the profile. */
+export function resolveWorkspace(pathname: string, hostname: string, profile?: string | null): LandingPolicy & { workspace: Workspace } {
+  let workspace = workspaceForPath(pathname);
+  if (workspace === "console") {
+    if (isProviderHostPath(pathname, hostname)) workspace = "provider";
+    else if (isOperatorHostPath(pathname, hostname)) workspace = "operator";
+    else if (pathname === "/") workspace = workspaceForPath(landingPolicyForHost(hostname, profile).authenticatedPath);
+  }
+  return { workspace, ...workspaceLandingPolicies[workspace] };
 }
 
 /** Convert the new console entry point to the existing shell routes. */

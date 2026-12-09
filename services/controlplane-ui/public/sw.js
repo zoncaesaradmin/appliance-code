@@ -1,4 +1,4 @@
-const CACHE_NAME = "zonity-shell-v27";
+const CACHE_NAME = "zonity-shell-v28";
 const SHELL_URLS = [
   "/",
   "/app",
@@ -11,7 +11,6 @@ const SHELL_URLS = [
   "/geo/login",
   "/manifest.webmanifest",
   "/provider-manifest.webmanifest",
-  "/host-metadata.js",
   "/favicon-32.png",
   "/favicon-16.png",
   "/apple-touch-icon.png",
@@ -42,7 +41,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname === "/version" || url.pathname.startsWith("/health/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/version" || url.pathname === "/host-metadata.js" || url.pathname.startsWith("/health/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

@@ -1,16 +1,8 @@
 import React from "react";
 import { useResource } from "../platform/useResource";
-import { collectPages } from "../platform/api/pagination";
 import { operatorClient as client } from "../workspaces/operator/api";
 import { navigate } from "../lib/navigate";
 import { operatorResources } from "../workspaces/operator/resources";
-
-async function loadPending(signal: AbortSignal) {
-  return collectPages(async (cursor) => {
-      const page = await client.listOperatorOfferingAccessRequests({ status: "pending", limit: 100, ...(cursor ? { cursor } : {}) }, signal);
-      return { items: page.requests, nextCursor: page.next_cursor };
-    }, signal);
-}
 
 function formatRequestDate(value: string): string {
   const date = new Date(value);
@@ -18,16 +10,9 @@ function formatRequestDate(value: string): string {
 }
 
 export function OperatorHomePage(): React.JSX.Element {
-  const providers = useResource(client.listOperatorProviders, { key: operatorResources.providers });
-  const requests = useResource(loadPending, { key: [...operatorResources.requests, "pending-total"], staleTime: 15_000 });
-  const catalog = useResource(client.listOfferingCatalog, { key: operatorResources.catalog });
-  const resources = [providers, requests, catalog];
-  const error = resources.map((resource) => resource.error).filter(Boolean).join(" ");
-  const data = { providers: providers.data || [], offeringAccessRequests: requests.data || [], catalog: catalog.data || [] };
-  const hasData = requests.data !== undefined;
-  const loading = requests.loading;
-
-  const enabledOfferings = data.catalog.filter((item) => item.enabled);
+  const overview = useResource(client.getOverview, { key: operatorResources.overview, staleTime: 15_000 });
+  const { data, error, loading } = overview;
+  const requests = data?.recent_pending_requests || [];
 
   return (
     <section className="operator-home">
@@ -52,24 +37,24 @@ export function OperatorHomePage(): React.JSX.Element {
             <strong>We couldn’t load your operator dashboard.</strong>
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => { resources.filter((resource) => resource.error).forEach((resource) => void resource.retry()); }}>Try again</button>
+          <button type="button" onClick={() => void overview.retry()}>Try again</button>
         </div>
       ) : null}
 
       <div className="operator-home__brief" aria-label="Operator Dashboard summary">
         <article className="operator-home__brief-lead">
           <span className="operator-home__eyebrow">OPEN WORK</span>
-          <strong>{!hasData ? "—" : data.offeringAccessRequests.length}</strong>
+          <strong>{data?.pending_request_count ?? "—"}</strong>
           <span>offering access requests need a decision</span>
         </article>
         <article className="operator-home__brief-item">
           <span>Providers live</span>
-          <strong>{!providers.data ? "—" : data.providers.filter((item) => item.active).length}</strong>
-          <small>active provider profiles</small>
+          <strong>{data?.provider_count ?? "—"}</strong>
+          <small>{data && !data.provider_statistics_available ? "Provider count unavailable" : "active provider profiles"}</small>
         </article>
         <article className="operator-home__brief-item">
           <span>Offerings on</span>
-          <strong>{!catalog.data ? "—" : enabledOfferings.length}</strong>
+          <strong>{data?.enabled_offering_count ?? "—"}</strong>
           <small>ready for provider claims</small>
         </article>
         <button type="button" className="operator-home__brief-action" onClick={() => navigate("/operator/providers/requests")}>
@@ -87,10 +72,10 @@ export function OperatorHomePage(): React.JSX.Element {
             <button type="button" className="operator-link" onClick={() => navigate("/operator/providers/requests")}>Open queue <span aria-hidden="true">→</span></button>
           </div>
           {loading ? <p className="operator-home__muted">Checking the network…</p> : null}
-          {hasData && data.offeringAccessRequests.length === 0 ? <p className="operator-home__empty"><strong>Nothing is waiting.</strong><span>New offering access requests will appear here when providers ask to serve an enabled service.</span></p> : null}
-          {hasData && data.offeringAccessRequests.length > 0 ? (
+          {data && requests.length === 0 ? <p className="operator-home__empty"><strong>Nothing is waiting.</strong><span>New offering access requests will appear here when providers ask to serve an enabled service.</span></p> : null}
+          {data && requests.length > 0 ? (
             <div className="operator-request-list">
-              {data.offeringAccessRequests.slice(0, 4).map((request) => (
+              {requests.map((request) => (
                 <button type="button" className="operator-request-row" key={request.id} onClick={() => navigate("/operator/providers/requests")}>
                   <span className="operator-request-row__marker" aria-hidden="true" />
                   <span className="operator-request-row__body">

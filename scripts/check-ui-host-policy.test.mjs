@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const asset = (name) => readFileSync(new URL(`../services/controlplane-ui/public/${name}`, import.meta.url), 'utf8');
+
+test('dynamic host policy bypasses PWA caching and prior shell caches retire', async () => {
+  const handlers = new Map();
+  const deleted = [];
+  let precached;
+  const scope = {
+    location: { origin: 'https://partners.example.test' }, clients: { claim() {} }, skipWaiting() {},
+    addEventListener: (name, handler) => handlers.set(name, handler)
+  };
+  runInNewContext(asset('sw.js'), {
+    self: scope, URL, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; } }), keys: async () => ['zonity-shell-v27', 'zonity-shell-v28'], delete: async (key) => deleted.push(key) }
+  });
+  let completion;
+  const waitUntil = (promise) => { completion = promise; };
+  handlers.get('install')({ waitUntil }); await completion;
+  assert(!precached.includes('/host-metadata.js'));
+  let intercepted = false;
+  handlers.get('fetch')({ request: { method: 'GET', url: 'https://partners.example.test/host-metadata.js' }, respondWith() { intercepted = true; } });
+  assert.equal(intercepted, false);
+  handlers.get('activate')({ waitUntil }); await completion;
+  assert.deepEqual(deleted, ['zonity-shell-v27']);
+});
+
+test('explicit runtime PWA identity wins; only unconfigured development uses prefix fallback', () => {
+  for (const [hostname, hosts, title] of [
+    ['partners.example.test', { provider: 'partners.example.test', operator: 'desk.example.test' }, 'Zonited Provider'],
+    ['provider.example.test', { provider: '', operator: '', customer: 'provider.example.test' }, 'Customer'],
+    ['provider.example.test', undefined, 'Zonited Provider']
+  ]) {
+    const document = { title: 'Customer', querySelector: () => null };
+    runInNewContext(asset('host-metadata.js'), { window: { location: { hostname }, ZON_WORKSPACE_HOSTS: hosts }, document });
+    assert.equal(document.title, title);
+  }
+});
+
+test('explicit audience paths keep their own metadata across hosts and LAN access', () => {
+  for (const [hostname, pathname, title] of [
+    ['provider.example.test', '/app/login', 'Customer'],
+    ['operator.example.test', '/provider/login', 'Zonited Provider'],
+    ['provider.example.test', '/operator/login', 'Zonited Operator'],
+    ['192.0.2.10', '/provider/login', 'Zonited Provider'],
+    ['provider.example.test', '/console/login', 'Zonited Provider']
+  ]) {
+    const document = { title: 'Customer', querySelector: () => null };
+    runInNewContext(asset('host-metadata.js'), { window: { location: { hostname, pathname } }, document });
+    assert.equal(document.title, title);
+  }
+});
+
+test('host aliases are narrow and explicit console paths retain their metadata', () => {
+  for (const [hostname, hosts, title] of [
+    ['provider.example.test', undefined, 'Zonited Provider'],
+    ['operator.example.test', undefined, 'Zonited Operator'],
+    ['partners.example.test', { provider: 'partners.example.test' }, 'Zonited Provider'],
+    ['desk.example.test', { operator: 'desk.example.test' }, 'Zonited Operator']
+  ]) {
+    for (const pathname of ['/', '/console', '/console/', '/console/login', '/console/login/', '/home', '/home/', '/login']) {
+      const document = { title: 'Console', querySelector: () => null };
+      runInNewContext(asset('host-metadata.js'), { window: { location: { hostname, pathname }, ZON_WORKSPACE_HOSTS: hosts }, document });
+      assert.equal(document.title, title, `${hostname}${pathname}`);
+    }
+    for (const pathname of ['/console/admin/system-status', '/console/manage/files', '/console/account/password', '/home/details', '/admin/system-status']) {
+      const attributes = new Map();
+      const document = { title: 'Console', querySelector: (selector) => ({ setAttribute: (name, value) => attributes.set(`${selector}:${name}`, value) }) };
+      runInNewContext(asset('host-metadata.js'), { window: { location: { hostname, pathname }, ZON_WORKSPACE_HOSTS: hosts }, document });
+      assert.equal(document.title, 'Console', `${hostname}${pathname}`);
+      assert.equal(attributes.size, 0, `${hostname}${pathname} must keep title, theme, manifest and icons`);
+    }
+  }
+});

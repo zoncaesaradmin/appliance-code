@@ -60,6 +60,7 @@ modules:
     baseURL: http://offering-svc.ace-apps.svc.cluster.local:8080
     securityClass: restricted
     routes:
+      - {method: GET, externalPath: "/api/v1/operator/overview", upstreamPath: "/api/operator/v1/overview", permission: providers.manage}
       - {method: GET, externalPath: "/api/v1/operator/offering-access-requests", upstreamPath: "/api/operator/v1/offering-access-requests", permission: providers.manage}
       - {method: POST, externalPath: "/api/v1/operator/offering-access-requests/{id}", upstreamPath: "/api/operator/v1/offering-access-requests/{id}", permission: providers.manage}
       - {method: GET, externalPath: "/api/v1/operator/offerings", upstreamPath: "/api/operator/v1/offerings", permission: providers.manage}

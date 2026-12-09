@@ -12,6 +12,7 @@ export type ReviewOfferingAccess = operations["reviewOperatorOfferingAccessReque
 export function createOperatorClient(baseURL = "") {
   const request = <T>(path: string, options: RequestOptions = {}) => requestWithSession<T>(baseURL, `/api/v1/operator${path}`, options);
   return {
+    getOverview: (signal?: AbortSignal) => request<components["schemas"]["OperatorOverview"]>("/overview", { signal }),
     listOperatorProviders: async (signal?: AbortSignal) => (await request<{ providers: ProviderSummary[] }>("/providers", { signal })).providers,
     listOfferingCatalog: (signal?: AbortSignal) => collectPages(async (cursor) => {
       const page = await request<FoundationCatalogPage>(`/offerings?${new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}) })}`, { signal });

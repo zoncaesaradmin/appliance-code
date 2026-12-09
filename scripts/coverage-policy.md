@@ -6,7 +6,9 @@ Build installs the locked npm dependencies before these checks; do not run other
 `npm ci` processes concurrently. `make api-contract` requires those dependencies
 and runs its Node self-tests before contract validation.
 
-`make verify-api` is the required full local API gate for CI/release preflight.
+`make verify-api` is the full local API gate for source qualification. Developer
+release entrypoints invoke it only when `--verify-local` is explicitly requested;
+it is not part of the default build/publish/install path.
 It checks for `initdb`, `pg_ctl`, and a non-root test user, then runs local verify
 with integration coverage, `test-api-workflows`, exchange validation, and package
 coverage gates. `API_CONTRACT_TRACE_FILE` points to the run's `exchanges.jsonl`
@@ -72,13 +74,14 @@ malformed, inconsistent or corrupted profiles cannot satisfy a passing summary.
 Current-source evidence still requires the coordinated complete gate to pass.
 
 There is no repository CI workflow or configured branch-protection check claimed
-by this implementation. The concrete internal-runner contract is: from the synced
-appliance-code checkout, run `make verify-api` as required release preflight, stop
-build/publish/install on any nonzero exit, and retain `.run/verification` as run
-artifacts. A runner must invoke this entry point rather than substituting
-`make verify`; marking it optional does not enforce the full API lane. Release
-orchestration owns wiring/enforcement of this preflight. Until that consumer is
-verified, the standalone target alone is not evidence of pipeline enforcement.
+by this implementation. A source-qualification runner should invoke
+`make verify-api` from the synced appliance-code checkout and retain
+`.run/verification` as run artifacts. Substituting `make verify` does not exercise
+the full API lane. Developer release entrypoints preserve optional verification:
+`--verify-local` runs this gate once per attempt before commit/push or remote work,
+and failure stops that attempt. Without the flag, local tests and coverage are
+unrun; signed-artifact checks and installed health/API checks still run. Optional
+developer preflight is not a claim of enforced CI or branch protection.
 
 The V8 provider is pinned to Vitest 4.1.10. Existing release `service-build-bases`
 seeding consumes the UI package/lock files and derives its cache tag from the lock

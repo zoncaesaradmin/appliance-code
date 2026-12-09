@@ -20,6 +20,87 @@ type fakeControlPlane struct {
 	version    controlplane.Version
 }
 
+func TestConfiguredWorkspaceHostsAndMetadata(t *testing.T) {
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "index.html"), "console-document")
+	mustWriteFile(t, filepath.Join(root, "app.html"), "customer-document")
+	mustWriteFile(t, filepath.Join(root, "provider.html"), "provider-document")
+	mustWriteFile(t, filepath.Join(root, "host-metadata.js"), "/* shared metadata */")
+	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := New(Config{StaticDir: root, ProviderHost: "partners.example.test", OperatorHost: "desk.example.test"}, fakeControlPlane{}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ host, path, want string }{
+		{"partners.example.test", "/", "provider-document"},
+		{"partners.example.test", "/console", "provider-document"},
+		{"partners.example.test", "/console/login", "provider-document"},
+		{"partners.example.test", "/home", "provider-document"},
+		{"partners.example.test", "/login", "provider-document"},
+		{"partners.example.test", "/console/admin/system-status", "console-document"},
+		{"partners.example.test", "/console/manage/files", "console-document"},
+		{"partners.example.test", "/console/account/password", "console-document"},
+		{"partners.example.test", "/home/details", "console-document"},
+		{"partners.example.test", "/admin/system-status", "console-document"},
+		{"partners.example.test", "/operator/login", "console-document"},
+		{"partners.example.test", "/app/login", "customer-document"},
+		{"desk.example.test", "/", "console-document"},
+		{"desk.example.test", "/console/admin/system-status", "console-document"},
+		{"desk.example.test", "/provider/login", "provider-document"},
+		{"desk.example.test", "/app/login", "customer-document"},
+		{"192.168.1.101", "/", "customer-document"},
+		{"192.168.1.101", "/provider/login", "provider-document"},
+		{"192.168.1.101", "/operator/login", "console-document"},
+		{"192.168.1.101", "/app/login", "customer-document"},
+	} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://"+tc.host+tc.path, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), tc.want) {
+			t.Fatalf("%s%s: %d %s", tc.host, tc.path, w.Code, w.Body.String())
+		}
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/host-metadata.js", nil))
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), `"provider":"partners.example.test"`) || !strings.Contains(w.Body.String(), "/* shared metadata */") {
+		t.Fatalf("metadata: %d %s", w.Code, w.Body.String())
+	}
+	for _, method := range []string{http.MethodHead, http.MethodPost} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(method, "/host-metadata.js", nil))
+		if method == http.MethodHead && (w.Code != 200 || w.Body.Len() != 0) {
+			t.Fatalf("HEAD: %d %s", w.Code, w.Body.String())
+		}
+		if method == http.MethodPost && w.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("POST: %d", w.Code)
+		}
+	}
+}
+
+func TestSharedHostDoesNotReactivateLegacyAudiencePrefix(t *testing.T) {
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "index.html"), "console-document")
+	mustWriteFile(t, filepath.Join(root, "app.html"), "customer-document")
+	mustWriteFile(t, filepath.Join(root, "provider.html"), "provider-document")
+	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{"provider.example.test", "operator.example.test", "192.0.2.10"} {
+		handler, err := New(Config{StaticDir: root, WorkspaceHostsConfigured: true}, fakeControlPlane{}, logger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://"+host+"/", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "customer-document") {
+			t.Fatalf("%s root: %d %s", host, w.Code, w.Body.String())
+		}
+	}
+}
+
 func (f fakeControlPlane) Ready(_ context.Context) (controlplane.Health, error) {
 	if f.readyErr != nil {
 		return controlplane.Health{}, f.readyErr
@@ -71,7 +152,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 	})
 
 	t.Run("provider roots serve the provider document", func(t *testing.T) {
-		for _, path := range []string{"/", "/provider/login", "/home"} {
+		for _, path := range []string{"/", "/provider/login", "/home", "/console", "/console/login", "/login"} {
 			req := httptest.NewRequest(http.MethodGet, "https://provider.tenant.example.test"+path, nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
@@ -80,6 +161,17 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 			}
 			if !strings.Contains(rec.Body.String(), "zonited-provider") {
 				t.Fatalf("%s expected provider document, got %q", path, rec.Body.String())
+			}
+		}
+	})
+
+	t.Run("provider hosts retain explicit console documents", func(t *testing.T) {
+		for _, path := range []string{"/console/admin/system-status", "/console/manage/files", "/console/account/password", "/home/details"} {
+			req := httptest.NewRequest(http.MethodGet, "https://provider.tenant.example.test"+path, nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "controlplane-ui") {
+				t.Fatalf("%s expected console document, got %d %q", path, rec.Code, rec.Body.String())
 			}
 		}
 	})

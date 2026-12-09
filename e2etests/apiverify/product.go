@@ -16,6 +16,8 @@ import (
 
 // ProductReport contains bounded evidence without response bodies or credentials.
 type ProductReport struct {
+	ProviderOrigin string   `json:"providerOrigin,omitempty"`
+	OperatorOrigin string   `json:"operatorOrigin,omitempty"`
 	Status         string   `json:"status"`
 	Profile        string   `json:"profile"`
 	ContractSHA256 string   `json:"contractSHA256"`
@@ -50,7 +52,7 @@ func (c *Client) ConfigureConnection(connectIP string, insecure bool) error {
 
 // ProductSmoke owns the mandatory installed checks; callers cannot replace them
 // with a freeform list. It accepts existing sessions and performs GETs only.
-func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, revision, consoleToken, operatorToken string) (ProductReport, error) {
+func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, revision, consoleToken, operatorToken string, origins AudienceOrigins) (ProductReport, error) {
 	report := ProductReport{Status: "failed", Profile: profile, Checks: []Result{}}
 	fail := func(check, code string, status int, err error) (ProductReport, error) {
 		report.FailureCode = code
@@ -59,6 +61,13 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 	}
 	if !c.ReadOnly || profile == "" || len(revision) != 40 || !json.Valid(contract) {
 		return fail("product-inputs", "invalid_inputs", 0, fmt.Errorf("product smoke requires read-only mode, profile, revision and contract"))
+	}
+	for _, origin := range []string{origins.ProviderOrigin, origins.OperatorOrigin} {
+		if origin != "" {
+			if _, err := parseAudienceOrigin(origin); err != nil {
+				return fail("product-inputs", "invalid_inputs", 0, err)
+			}
+		}
 	}
 	served, err := c.Do(ctx, http.MethodGet, "/api-contract-v1.json", nil, nil)
 	if err != nil {
@@ -119,6 +128,55 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 	if !enabled["base"] {
 		return fail("installed-base-capability", "missing_capability", response.Status, fmt.Errorf("installed capability response omits required base capability"))
 	}
+	operatorClient := c
+	if enabled["provider-management"] {
+		metadata, err := c.Do(ctx, http.MethodGet, "/host-metadata.js", nil, nil)
+		if err != nil {
+			return fail("installed-workspace-hosts", "request_failed", 0, err)
+		}
+		if metadata.Status != http.StatusOK {
+			return fail("installed-workspace-hosts", "unexpected_status", metadata.Status, fmt.Errorf("installed workspace metadata unavailable"))
+		}
+		media, _, mediaErr := mime.ParseMediaType(metadata.Headers.Get("Content-Type"))
+		if mediaErr != nil || (media != "application/javascript" && media != "text/javascript") {
+			return fail("installed-workspace-hosts", "unexpected_media_type", metadata.Status, fmt.Errorf("workspace metadata must be JavaScript"))
+		}
+		providerClient, operator, err := c.workspaceClients(metadata.Body, origins)
+		if err != nil {
+			return fail("installed-workspace-hosts", "invalid_response", metadata.Status, err)
+		}
+		operatorClient = operator.Client
+		report.ProviderOrigin, report.OperatorOrigin = providerClient.origin, operator.origin
+		report.Checks = append(report.Checks, Result{"installed-workspace-hosts", metadata.Status, true})
+		for _, entry := range []struct {
+			name, audience string
+			client         *workspaceClient
+		}{{"provider-login", "provider", providerClient}, {"operator-login", "operator", operator}} {
+			response, err := entry.client.Do(ctx, http.MethodGet, entry.client.loginPath, nil, nil)
+			if err != nil {
+				return fail(entry.name, "request_failed", 0, err)
+			}
+			if response.Status != http.StatusOK {
+				return fail(entry.name, "unexpected_status", response.Status, fmt.Errorf("workspace login unavailable"))
+			}
+			media, _, mediaErr := mime.ParseMediaType(response.Headers.Get("Content-Type"))
+			body := strings.ToLower(string(response.Body))
+			if mediaErr != nil || media != "text/html" || !strings.Contains(body, "<html") || !strings.Contains(body, "/host-metadata.js") ||
+				(entry.audience == "provider" && !strings.Contains(body, "/provider-manifest.webmanifest")) ||
+				(entry.audience == "operator" && !strings.Contains(body, "/manifest.webmanifest")) {
+				return fail(entry.name, "invalid_response", response.Status, fmt.Errorf("workspace login document is invalid"))
+			}
+			report.Checks = append(report.Checks, Result{entry.name, response.Status, true})
+		}
+		providerResponse, err := providerClient.Do(ctx, http.MethodGet, "/api/provider/v1/provider/me", nil, nil)
+		if err != nil {
+			return fail("provider-auth-required", "request_failed", 0, err)
+		}
+		if providerResponse.Status != http.StatusUnauthorized {
+			return fail("provider-auth-required", "unexpected_status", providerResponse.Status, fmt.Errorf("provider audience must expose a protected API"))
+		}
+		report.Checks = append(report.Checks, Result{"provider-auth-required", providerResponse.Status, true})
+	}
 	var checks []Check
 	if consoleToken != "" {
 		checks = append(checks, Check{Name: "console-session", Path: "/api/v1/auth/session", Status: 200, Headers: auth(consoleToken)})
@@ -143,10 +201,11 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		Check{Name: "commerce-auth-required", Path: "/api/offering/v1/offerings", Status: commerceStatus})
 	if enabled["provider-management"] {
 		if operatorToken == "" {
-			report.UnrunChecks = append(report.UnrunChecks, "operator-providers", "operator-offerings")
+			report.UnrunChecks = append(report.UnrunChecks, "operator-providers", "operator-offerings", "operator-overview")
 		} else {
 			checks = append(checks, Check{Name: "operator-providers", Path: "/api/v1/operator/providers", Status: 200, Headers: auth(operatorToken)},
-				Check{Name: "operator-offerings", Path: "/api/v1/operator/offerings", Status: 200, Headers: auth(operatorToken)})
+				Check{Name: "operator-offerings", Path: "/api/v1/operator/offerings", Status: 200, Headers: auth(operatorToken)},
+				Check{Name: "operator-overview", Path: "/api/v1/operator/overview", Status: 200, Headers: auth(operatorToken)})
 		}
 		if consoleToken == "" {
 			report.UnrunChecks = append(report.UnrunChecks, "console-cannot-act-as-operator")
@@ -155,7 +214,11 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 		}
 	}
 	for _, check := range checks {
-		response, err := c.Do(ctx, http.MethodGet, check.Path, check.Headers, nil)
+		checkClient := c
+		if check.Name == "operator-providers" || check.Name == "operator-offerings" || check.Name == "operator-overview" || check.Name == "console-cannot-act-as-operator" {
+			checkClient = operatorClient
+		}
+		response, err := checkClient.Do(ctx, http.MethodGet, check.Path, check.Headers, nil)
 		if err != nil {
 			return fail(check.Name, "request_failed", 0, err)
 		}
@@ -185,6 +248,20 @@ func (c *Client) ProductSmoke(ctx context.Context, contract []byte, profile, rev
 					Providers []json.RawMessage `json:"providers"`
 				}
 				ok = ok && json.Unmarshal(response.Body, &providers) == nil && providers.Providers != nil
+			case "operator-overview":
+				var overview struct {
+					Pending   *int64            `json:"pending_request_count"`
+					Enabled   *int64            `json:"enabled_offering_count"`
+					Providers *int64            `json:"provider_count"`
+					Available *bool             `json:"provider_statistics_available"`
+					Recent    []json.RawMessage `json:"recent_pending_requests"`
+				}
+				ok = ok && json.Unmarshal(response.Body, &overview) == nil &&
+					overview.Pending != nil && *overview.Pending >= 0 && overview.Enabled != nil && *overview.Enabled >= 0 &&
+					overview.Available != nil && overview.Recent != nil && len(overview.Recent) <= 5 && int64(len(overview.Recent)) <= *overview.Pending
+				if ok {
+					ok = (*overview.Available && overview.Providers != nil && *overview.Providers >= 0) || (!*overview.Available && overview.Providers == nil)
+				}
 			case "operator-offerings":
 				var catalog struct {
 					Offerings []json.RawMessage `json:"offerings"`

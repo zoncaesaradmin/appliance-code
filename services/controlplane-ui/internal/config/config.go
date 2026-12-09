@@ -16,10 +16,17 @@ type Config struct {
 	ControlPlaneTrace           bool
 	ApplianceProfile            string
 	CookieSecure                bool
+	ProviderHost                string
+	OperatorHost                string
+	CustomerHost                string
+	WorkspaceHostsConfigured    bool
 	LogLevel                    slog.Level
 }
 
 func FromEnv() Config {
+	_, customerConfigured := os.LookupEnv("APPLIANCE_UI_CUSTOMER_HOST")
+	_, providerConfigured := os.LookupEnv("APPLIANCE_UI_PROVIDER_HOST")
+	_, operatorConfigured := os.LookupEnv("APPLIANCE_UI_OPERATOR_HOST")
 	return Config{
 		Addr:                        env("APPLIANCE_UI_ADDR", "0.0.0.0:8080"),
 		StaticDir:                   env("APPLIANCE_UI_STATIC_DIR", "bin/dist"),
@@ -29,6 +36,10 @@ func FromEnv() Config {
 		ControlPlaneTrace:           envBool("APPLIANCE_UI_CONTROL_PLANE_TRACE", true),
 		ApplianceProfile:            env("APPLIANCE_PROFILE", "core"),
 		CookieSecure:                envBool("APPLIANCE_UI_COOKIE_SECURE", true),
+		ProviderHost:                env("APPLIANCE_UI_PROVIDER_HOST", ""),
+		OperatorHost:                env("APPLIANCE_UI_OPERATOR_HOST", ""),
+		CustomerHost:                env("APPLIANCE_UI_CUSTOMER_HOST", ""),
+		WorkspaceHostsConfigured:    customerConfigured || providerConfigured || operatorConfigured,
 		LogLevel:                    logLevel(env("APPLIANCE_UI_LOG_LEVEL", env("APPLIANCE_LOG_LEVEL", "debug"))),
 	}
 }

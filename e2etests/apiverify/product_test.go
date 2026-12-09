@@ -59,6 +59,8 @@ func TestProductSmoke(t *testing.T) {
 		{name: "contract mismatch", broken: "contract", wantErr: true},
 		{name: "contract missing at ingress", broken: "missing-contract", wantErr: true},
 		{name: "wrong profile", broken: "profile", wantErr: true},
+		{name: "invalid overview counts", management: true, operator: "operator", broken: "overview-count", wantErr: true},
+		{name: "unbounded overview rows", management: true, operator: "operator", broken: "overview-bound", wantErr: true},
 		{name: "enabled route missing", management: true, operator: "operator", broken: "route", wantErr: true},
 		{name: "wrong audience accepted", management: true, operator: "operator", broken: "audience", wantErr: true},
 		{name: "disabled route exposed", broken: "disabled", wantErr: true},
@@ -117,6 +119,16 @@ func TestProductSmoke(t *testing.T) {
 						capabilities = append(capabilities, "provider-management", "commerce")
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"profile": profile, "capabilities": capabilities})
+				case "/host-metadata.js":
+					w.Header().Set("Content-Type", "application/javascript")
+					_, _ = w.Write([]byte(`window.ZON_WORKSPACE_HOSTS={"provider":"","operator":"","customer":""};`))
+				case "/provider/login", "/operator/login":
+					w.Header().Set("Content-Type", "text/html")
+					manifest := "/manifest.webmanifest"
+					if r.URL.Path == "/provider/login" {
+						manifest = "/provider-manifest.webmanifest"
+					}
+					_, _ = w.Write([]byte(`<html><script src="/host-metadata.js"></script><link rel="manifest" href="` + manifest + `"></html>`))
 				case "/api/v1/auth/session":
 					if tc.anonymous {
 						t.Error("attempted console check without credentials")
@@ -145,6 +157,18 @@ func TestProductSmoke(t *testing.T) {
 					}
 					w.WriteHeader(code)
 					_, _ = w.Write([]byte(`{}`))
+				case "/api/v1/operator/overview":
+					if r.Header.Get("Authorization") != "Bearer operator" {
+						t.Error("overview requires supplied operator authority")
+					}
+					body := `{"pending_request_count":0,"enabled_offering_count":0,"provider_count":null,"provider_statistics_available":false,"recent_pending_requests":[]}`
+					if tc.broken == "overview-count" {
+						body = `{"pending_request_count":-1,"enabled_offering_count":0,"provider_count":null,"provider_statistics_available":false,"recent_pending_requests":[]}`
+					}
+					if tc.broken == "overview-bound" {
+						body = `{"pending_request_count":6,"enabled_offering_count":0,"provider_count":null,"provider_statistics_available":false,"recent_pending_requests":[{},{},{},{},{},{}]}`
+					}
+					_, _ = w.Write([]byte(body))
 				case "/api/v1/operator/providers", "/api/v1/operator/offerings":
 					if r.Header.Get("Authorization") == "" {
 						t.Error("attempted operator check without credentials")
@@ -186,7 +210,7 @@ func TestProductSmoke(t *testing.T) {
 			if tc.anonymous {
 				console = ""
 			}
-			report, err := client.ProductSmoke(t.Context(), contract, "fixture", strings.Repeat("a", 40), console, tc.operator)
+			report, err := client.ProductSmoke(t.Context(), contract, "fixture", strings.Repeat("a", 40), console, tc.operator, AudienceOrigins{})
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("error=%v report=%+v", err, report)
 			}
@@ -211,7 +235,7 @@ func TestProductSmoke(t *testing.T) {
 					}
 				}
 				if tc.management && tc.operator == "" {
-					wantUnrun += 2
+					wantUnrun += 3
 				}
 				wantStatus := "passed"
 				if wantUnrun > 0 {
@@ -237,7 +261,7 @@ func TestProductSmokeFailureEvidenceExcludesRawResponses(t *testing.T) {
 	}
 	client.ReadOnly = true
 	client.TraceFile = ""
-	report, err := client.ProductSmoke(t.Context(), []byte(`{"openapi":"3.1.0"}`), "fixture", strings.Repeat("a", 40), "console-secret", "operator-secret")
+	report, err := client.ProductSmoke(t.Context(), []byte(`{"openapi":"3.1.0"}`), "fixture", strings.Repeat("a", 40), "console-secret", "operator-secret", AudienceOrigins{})
 	if err == nil || report.FailureCode != "unexpected_status" || len(report.Checks) != 1 || report.Checks[0].Status != 502 || report.Checks[0].OK {
 		t.Fatalf("missing failed HTTP evidence: %+v %v", report, err)
 	}

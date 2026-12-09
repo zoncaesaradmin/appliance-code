@@ -16,7 +16,11 @@ import (
 )
 
 type Config struct {
-	StaticDir string
+	StaticDir                string
+	ProviderHost             string
+	OperatorHost             string
+	CustomerHost             string
+	WorkspaceHostsConfigured bool
 }
 
 type controlPlane interface {
@@ -47,6 +51,7 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 		cfg.StaticDir = "dist"
 	}
 	staticDir := filepath.Clean(cfg.StaticDir)
+	cfg.WorkspaceHostsConfigured = cfg.WorkspaceHostsConfigured || cfg.CustomerHost != "" || cfg.ProviderHost != "" || cfg.OperatorHost != ""
 	server := &Server{
 		cfg:               cfg,
 		cp:                cp,
@@ -63,6 +68,7 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 	mux.HandleFunc("/health/live", server.live)
 	mux.HandleFunc("/health/ready", server.ready)
 	mux.HandleFunc("/version", server.version)
+	mux.HandleFunc("/host-metadata.js", server.hostMetadata)
 	mux.HandleFunc("/", server.spa)
 	return withTraceContext(chainMiddleware(securityHeaders(mux), logger)), nil
 }
@@ -122,11 +128,11 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 	// The application bundle owns the application hostname's root. Provider
 	// and operator hostnames use the control-plane bundle at root so their
 	// host-aware React router can select the correct login surface.
-	if isProviderHost(r.Host) && isProviderHostPath(path) {
+	if matchesWorkspaceHost(r.Host, s.cfg.ProviderHost, "provider.", s.cfg.WorkspaceHostsConfigured) && isProviderHostPath(path) {
 		s.serveProviderIndex(w, r)
 		return
 	}
-	if isOperatorHost(r.Host) && path == "" {
+	if matchesWorkspaceHost(r.Host, s.cfg.OperatorHost, "operator.", s.cfg.WorkspaceHostsConfigured) && path == "" {
 		s.serveIndex(w, r)
 		return
 	}
@@ -149,20 +155,47 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 	s.serveIndex(w, r)
 }
 
-func isProviderHost(host string) bool {
+func normalizedHost(host string) string {
 	normalized := strings.ToLower(strings.TrimSpace(host))
 	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
 		normalized = normalized[:colon]
 	}
-	return strings.HasPrefix(normalized, "provider.")
+	return normalized
 }
 
-func isOperatorHost(host string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(host))
-	if colon := strings.IndexByte(normalized, ':'); colon >= 0 {
-		normalized = normalized[:colon]
+func matchesWorkspaceHost(host, configured, prefix string, policyConfigured bool) bool {
+	if policyConfigured {
+		return configured != "" && normalizedHost(host) == normalizedHost(configured)
 	}
-	return strings.HasPrefix(normalized, "operator.")
+	return strings.HasPrefix(normalizedHost(host), prefix)
+}
+
+// Reuse the existing bootstrap script so all documents receive the same
+// install-time host policy without rebuilding target-specific UI assets.
+func (s *Server) hostMetadata(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	script, err := os.ReadFile(filepath.Join(s.assetsRoot, "host-metadata.js"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var hosts map[string]string
+	if s.cfg.WorkspaceHostsConfigured {
+		hosts = map[string]string{"provider": s.cfg.ProviderHost, "operator": s.cfg.OperatorHost, "customer": s.cfg.CustomerHost}
+	}
+	// A map of strings cannot contain an unsupported JSON value. Null preserves
+	// conventional host prefixes only for standalone, unconfigured development.
+	policy, _ := json.Marshal(hosts)
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == http.MethodHead {
+		return
+	}
+	_, _ = w.Write(append(append([]byte("window.ZON_WORKSPACE_HOSTS="), policy...), []byte(";\n")...))
+	_, _ = w.Write(script)
 }
 
 func isApplicationDocument(path string) bool {
@@ -174,7 +207,7 @@ func isProviderDocument(path string) bool {
 }
 
 func isProviderHostPath(path string) bool {
-	return path == "" || path == "login" || path == "home" || strings.HasPrefix(path, "home/") || path == "console" || strings.HasPrefix(path, "console/") || isProviderDocument(path)
+	return path == "" || path == "login" || path == "home" || path == "console" || path == "console/login" || isProviderDocument(path)
 }
 
 func (s *Server) serveAppIndex(w http.ResponseWriter, r *http.Request) {

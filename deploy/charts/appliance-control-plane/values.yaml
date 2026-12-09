@@ -43,7 +43,8 @@ ui:
   enabled: true
   # Public hostname for the application-facing operator workspace. The
   # installer may override this without changing the shared UI image.
-  operatorHost: operator.zonited.com
+  operatorHost: ""
+  customerHost: ""
   image:
     repository: appliance-ui
     tag: "" # defaults to .Chart.AppVersion
@@ -603,7 +604,7 @@ applicationServices:
       enabled: true
       entryPoints:
         - websecure
-      host: provider.zonited.com
+      host: ""
       tls:
         enabled: true
       tlsSecretName: appliance-tls

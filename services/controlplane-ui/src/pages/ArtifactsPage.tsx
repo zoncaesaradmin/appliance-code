@@ -1,9 +1,10 @@
+import { useRegistryGrants } from "../workspaces/console/useRegistryGrants";
 import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState, PageFrame } from "../components";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
 import type { RegistryDescriptor } from "../types";
-import { useResource, useAction } from "../platform/useResource";
+import { useResource } from "../platform/useResource";
 import { ResourceState, ActionFeedback } from "../platform/components/AsyncFeedback";
 
 export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
@@ -15,9 +16,8 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
   const tags = tagsRead.data || [];
   const [digest, setDigest] = useState("");
   const [referrers, setReferrers] = useState<RegistryDescriptor[]>([]);
-  const grantsRead = useResource((signal) => isGrants ? client.listRegistryGrants(signal) : Promise.resolve([]), { key: ["console", "registry", "grants", isGrants] });
+  const { grantsRead, action, create, remove } = useRegistryGrants(isGrants);
   const grants = grantsRead.data || [];
-  const action = useAction();
   const [subjectType, setSubjectType] = useState("operator");
   const [subjectId, setSubjectID] = useState("admin");
   const [pathPrefix, setPathPrefix] = useState("appliance/");
@@ -33,18 +33,18 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
 
   async function createGrant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await action.run(() => client.createRegistryGrant({
+    await create({
       subjectType,
       subjectId,
       pathPrefix,
       actions: Object.entries(actions)
         .filter((entry) => entry[1])
         .map((entry) => entry[0])
-    }), (saved) => grantsRead.update((current) => [...current, saved]), "Registry grant created.", grantsRead.retry);
+    });
   }
 
   async function deleteGrant(id: string) {
-    await action.run(() => client.deleteRegistryGrant(id), () => grantsRead.update((current) => current.filter((item) => item.id !== id)), "Registry grant deleted.", grantsRead.retry);
+    await remove(id);
   }
 
   return (

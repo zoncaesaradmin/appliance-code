@@ -148,16 +148,11 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, username, displ
 // assigned here so the new credential can never exist without the staff link
 // and login audience required by the operator application.
 func (s *Service) CreateOperatorUser(ctx context.Context, actor audit.Actor, accountID, username, displayName, password string) (storage.OperatorUser, error) {
-	if s.accounts == nil {
-		return storage.OperatorUser{}, errors.New("operators: operator account store is required")
-	}
-	account, err := s.accounts.Get(ctx, accountID)
+	account, err := ResolveActiveAccount(ctx, s.accounts, accountID)
 	if err != nil {
 		return storage.OperatorUser{}, err
 	}
-	if account.State != storage.OperatorAccountStateActive {
-		return storage.OperatorUser{}, errors.New("operators: operator account is disabled")
-	}
+	accountID = account.ID
 
 	normalized, err := authn.NormalizeUsername(username)
 	if err != nil {
@@ -226,14 +221,15 @@ func (s *Service) List(ctx context.Context) ([]storage.OperatorUser, error) {
 	return s.operators.List(ctx)
 }
 
-// ListOperatorUsers returns only users admitted to the default operator
+// ListOperatorUsers returns only users admitted to the trusted active operator
 // account. General control-plane users remain in the central user store but
 // are not reported as operator staff.
 func (s *Service) ListOperatorUsers(ctx context.Context, accountID string) ([]storage.OperatorUser, error) {
-	if s.accounts == nil {
-		return nil, errors.New("operators: operator account store is required")
+	account, err := ResolveActiveAccount(ctx, s.accounts, accountID)
+	if err != nil {
+		return nil, err
 	}
-	return s.accounts.ListUsers(ctx, accountID)
+	return s.accounts.ListUsers(ctx, account.ID)
 }
 
 func (s *Service) UpdateDisplayName(ctx context.Context, actor audit.Actor, id, displayName string) error {

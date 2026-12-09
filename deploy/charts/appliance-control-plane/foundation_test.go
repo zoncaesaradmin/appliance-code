@@ -120,9 +120,10 @@ func TestFoundationSupportedProfileResourceGates(t *testing.T) {
 			if (findByKindAndName(docs, "Secret", "provider-internal-auth") != nil) != (offering || provider) {
 				t.Fatal("API secret does not match consumers")
 			}
+			applications := offering && provider && has("application-identity") && has("application-auth")
 			middleware := findByKindAndName(docs, "Middleware", "controlplane-customer-forward-auth")
-			if (middleware != nil) != customer {
-				t.Fatal("customer middleware exists without commerce + identity/auth")
+			if (middleware != nil) != (customer || applications) {
+				t.Fatal("customer middleware gate disagrees with commerce or compiled applications + identity/auth")
 			}
 			route := findByKindAndName(docs, "IngressRoute", "offering-svc")
 			if (route != nil) != (provider || customer) {

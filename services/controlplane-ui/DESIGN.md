@@ -2,6 +2,13 @@
 
 ## Context
 
+Console feature and transport implementations live under `workspaces/console`;
+`AdminPage`, `AIServicePage` and the broad client compose these owners. Operator
+overview uses one bounded projection; domain hooks invalidate only its affected
+cards. Install-time audience hosts reach both document/PWA metadata and React
+routing through the same uncached `host-metadata.js` bootstrap. Explicit LAN
+routes and the console versus application palette boundaries remain unchanged.
+
 - Artifact type: onboarding/auth flow and installable local PWA shell
 - Positioning: trusted, local, quietly distinctive
 - Audience: Zonited application users | Primary action: sign in and choose a service or explore nearby zonities

@@ -195,17 +195,20 @@ const transportRoutes = new Map([
 
 // Recognize executable mux registrations and path dispatch conditions, rather
 // than treating any quoted URL (including comments/dead constants) as a route.
-function stripGoComments(source) {
-  // Preserve quoted strings while stripping Go comments. This keeps URL text
-  // containing // intact and prevents a removed handler in a comment passing.
+function goRegistrationSource(source) {
+  // Keep interpreted route literals (including URL //), but hide comments,
+  // raw strings and runes. Examples/SQL/raw docs must never look executable.
   return source.replace(/"(?:\\.|[^"\\])*"|`[^`]*`|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
-    (token) => token.startsWith('//') || token.startsWith('/*') ? token.replace(/[^\n]/g, ' ') : token);
+    (token) => token.startsWith('"') ? token : token.replace(/[^\n]/g, ' '));
 }
 
 function sourceRegistrations(source) {
-  source = stripGoComments(source);
+  source = goRegistrationSource(source);
   const found = new Set();
   for (const match of source.matchAll(/\b\w+\.Handle(?:Func)?\(\s*"([^"]+)"\s*,/g)) found.add(match[1]);
+  // offering-svc builds the same checked owner-route map before mounting its
+  // compiled components. Only calls count; strings/comments remain insufficient.
+  for (const match of source.matchAll(/\bregister\(\s*"([^"]+)"\s*,/g)) found.add(match[1]);
   for (const match of source.matchAll(/\b\w+\.URL\.Path\s*==\s*"([^"]+)"/g)) found.add(match[1]);
   for (const match of source.matchAll(/\bcase\s+((?:"[^"\n]+"\s*,?\s*)+):/g)) {
     for (const value of match[1].matchAll(/"(\/[^"\n]+)"/g)) found.add(value[1]);
@@ -214,7 +217,7 @@ function sourceRegistrations(source) {
 }
 
 export function checkRoutes(spec, routerSource, moduleCatalog, serviceSources = {}) {
-  routerSource = stripGoComments(routerSource);
+  routerSource = goRegistrationSource(routerSource);
   const entries = operations(spec);
   const documented = new Set(entries.map(({ method, path }) => `${method.toUpperCase()} ${canonicalPath(path)}`));
   const registered = [...routerSource.matchAll(/(?:pattern: |Handle(?:Func)?\()"(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) ([^"]+)"/g)]

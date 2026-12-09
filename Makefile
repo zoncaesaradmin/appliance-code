@@ -208,6 +208,7 @@ coverage:
 verify:
 	@set -e; \
 	mkdir -p "$(VERIFY_LOG_DIR)"; \
+	$(MAKE) --no-print-directory verify-sdk-vendor; \
 	echo "verify stage: build"; \
 	if ! $(MAKE) --no-print-directory build >"$(VERIFY_BUILD_LOG)" 2>&1; then \
 		echo "verify: build failed"; \
@@ -881,6 +882,9 @@ test-ui:
 api-contract:
 	node --test scripts/api-contract/*.test.mjs
 	node scripts/api-contract.mjs check
+	node --test scripts/check-application-modules.test.mjs
+	node --test scripts/check-ui-host-policy.test.mjs
+	node scripts/check-application-modules.mjs
 
 test-api-workflows:
 	$(MAKE) -C $(E2E_DIR) test-local
@@ -891,3 +895,8 @@ verify-api:
 
 test-coverage-tools:
 	python3 scripts/coverage-tools-test.py
+
+.PHONY: verify-sdk-vendor
+verify-sdk-vendor:
+	python3 scripts/check-sdk-vendor-test.py
+	python3 scripts/check-sdk-vendor.py

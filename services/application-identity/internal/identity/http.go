@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -28,11 +29,12 @@ type RequestLimiter interface {
 type ClientKey func(*http.Request) (string, error)
 
 type HTTPHandler struct {
-	Service       *Service
-	Limiter       RequestLimiter
-	ClientKey     ClientKey
-	AllowedOrigin string
-	InternalKey   []byte
+	Service               *Service
+	Limiter               RequestLimiter
+	ClientKey             ClientKey
+	AllowedOrigin         string
+	ProviderAllowedOrigin string
+	InternalKey           []byte
 	// AuthServiceURL is the configured authentication boundary. Authentication
 	// routes are forwarded without reimplementing OTP or session behavior in
 	// this service. It may be an in-cluster URL or a deployment-time external
@@ -199,14 +201,52 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 		authError(w, r, http.StatusForbidden, "Provider access is not available for this session.")
 		return
 	}
+	application := false
+	if raw := r.Header.Get("X-Forwarded-Uri"); raw != "" {
+		uri, err := url.ParseRequestURI(raw)
+		if err != nil || uri.IsAbs() || uri.Host != "" {
+			authError(w, r, http.StatusBadRequest, "Invalid request target.")
+			return
+		}
+		if !strings.HasPrefix(uri.Path, "/api/provider/v1/") {
+			authError(w, r, http.StatusForbidden, "Provider route is not available.")
+			return
+		}
+		application, err = applicationTarget(uri, "provider")
+		if err != nil {
+			authError(w, r, http.StatusBadRequest, "Invalid request target.")
+			return
+		}
+		if application {
+			method := r.Header.Get("X-Forwarded-Method")
+			if !applicationMethod(method) {
+				authError(w, r, http.StatusForbidden, "Provider route is not available.")
+				return
+			}
+			if !operatorAccountIDPattern.MatchString(principal.OperatorAccountID) || principal.ChannelID != "provider-web" {
+				authError(w, r, http.StatusForbidden, "Provider access is not available for this session.")
+				return
+			}
+			if method != http.MethodGet && method != http.MethodHead && (h.ProviderAllowedOrigin == "" || r.Header.Get("Origin") != h.ProviderAllowedOrigin) {
+				authError(w, r, http.StatusForbidden, "Request origin is not allowed.")
+				return
+			}
+		}
+	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
 	w.Header().Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)
 	w.Header().Set("X-Appliance-Username", principal.ApplicationUserID)
 	w.Header().Set("X-Appliance-Auth-Domain", "application")
 	w.Header().Set("X-Appliance-Auth-Method", principal.AuthMethod)
 	w.Header().Set("X-Appliance-Auth-Audience", principal.Audience)
-	w.Header().Set("X-Appliance-Scopes", strings.Join(principal.Permissions, ","))
-	w.Header().Set("X-Appliance-Roles", strings.Join(principal.Roles, ","))
+	if application {
+		w.Header().Set("X-Appliance-Scopes", "")
+		w.Header().Set("X-Appliance-Roles", "")
+		w.Header().Set("X-Appliance-Channel-Id", principal.ChannelID)
+	} else {
+		w.Header().Set("X-Appliance-Scopes", strings.Join(principal.Permissions, ","))
+		w.Header().Set("X-Appliance-Roles", strings.Join(principal.Roles, ","))
+	}
 	w.WriteHeader(http.StatusOK)
 }
 

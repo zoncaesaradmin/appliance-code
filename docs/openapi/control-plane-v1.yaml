@@ -583,6 +583,33 @@ components:
           schema:
             type: string
   schemas:
+    OperatorOverview:
+      type: object
+      required:
+        - pending_request_count
+        - enabled_offering_count
+        - provider_count
+        - provider_statistics_available
+        - recent_pending_requests
+      properties:
+        pending_request_count:
+          type: integer
+          minimum: 0
+        enabled_offering_count:
+          type: integer
+          minimum: 0
+        provider_count:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        provider_statistics_available:
+          type: boolean
+        recent_pending_requests:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/OfferingAccessRequest'
     IdentityChannelSubject:
       type: object
       required:
@@ -1354,8 +1381,11 @@ components:
           type: string
           format: date-time
         reviewed_by:
-          type: string
-          pattern: ^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+          description: Human operator identifier, or the platform policy actor for an automatic decision.
+          oneOf:
+            - type: string
+              pattern: ^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+            - const: system:approval-policy
     VideoLibraryEntry:
       type: object
       required:
@@ -6180,6 +6210,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/offerings
@@ -6271,6 +6303,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/orders
@@ -6326,6 +6360,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/orders/
@@ -7603,6 +7639,53 @@ paths:
           $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/HostAgentFailure'
+  /internal/v1/provider-statistics:
+    get:
+      operationId: getInternalProviderStatistics
+      summary: Read the active provider count for one operator account
+      security:
+        - internalProviderAuth: []
+      parameters:
+        - name: operator_account_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Authoritative provider count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - operator_account_id
+                  - provider_count
+                properties:
+                  operator_account_id:
+                    type: string
+                  provider_count:
+                    type: integer
+                    minimum: 0
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Provider owner unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: provider-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/provider-svc/internal/httpapi/handler.go
+          registration: /internal/v1/provider-statistics
   /internal/v1/application-principal/resolve:
     post:
       operationId: resolveChannelApplicationPrincipal
@@ -8030,6 +8113,42 @@ paths:
         implementation:
           file: services/provider-svc/internal/httpapi/handler.go
           registration: /internal/v1/providers/
+  /api/v1/operator/overview:
+    get:
+      operationId: getOperatorOverview
+      summary: Get bounded operator dashboard statistics and recent pending requests
+      responses:
+        '200':
+          description: >-
+            Exact account counts and at most five recent pending requests. Provider count is null if its owner
+            is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Dashboard owner unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - operator
+        permissions:
+          - providers.manage
+        upstreamPath: /api/operator/v1/overview
+        capabilities:
+          - provider-management
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/operator/v1/overview
   /api/v1/operator/auth/login:
     post:
       operationId: operatorLogin
@@ -8288,6 +8407,7 @@ paths:
         upstreamPath: /api/operator/v1/offering-coverage/{offeringID}
         capabilities:
           - provider-management
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/operator/v1/offering-coverage/
@@ -8344,6 +8464,7 @@ paths:
         upstreamPath: /api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}
         capabilities:
           - provider-management
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/operator/v1/offering-coverage/
@@ -8395,6 +8516,7 @@ paths:
         upstreamPath: /api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}
         capabilities:
           - provider-management
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/operator/v1/offering-coverage/
@@ -9735,6 +9857,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -9801,6 +9925,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -9861,6 +9987,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -9932,6 +10060,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -9992,6 +10122,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -10052,6 +10184,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -10112,6 +10246,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -10179,6 +10315,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -10244,6 +10382,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/
@@ -10304,6 +10444,8 @@ paths:
         audiences:
           - provider
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/offerings/

@@ -8,6 +8,13 @@ extends the [application foundation](application-foundation.md) and
 [E2E testing plan](e2e-testing-plan.md). It records work to be implemented; it is
 not a claim that the proposed gates already exist.
 
+Later deployment-policy decision: developer release commands keep full local
+verification optional through `--verify-local`. The current
+[consolidation plan](application-platform-consolidation-plan.md) and
+[coverage policy](../scripts/coverage-policy.md) supersede this plan's original
+required release-preflight proposal. Source qualification still uses the full
+standalone API gate; installed health/API checks remain on by default.
+
 ## Outcome and scope
 
 Treat the HTTP API as a supported product interface consumed independently by
@@ -241,7 +248,7 @@ or rebuilding the product from appliance-release.
 | Lane | Required checks and role |
 | --- | --- |
 | Local `make verify` | Existing build/lint/module checks plus explicit React tests, OpenAPI generation/lint/conformance, route/operation checks, and normal local HTTP scenarios. Preserve the no-container/no-K3s local path. |
-| Full API gate | Local gate plus private PostgreSQL integration, required race tests, workflow scenarios and real coverage thresholds. Document prerequisites. It must be invoked by required release preflight and the configured CI path, rather than relying on developer memory. |
+| Full API gate | Local gate plus private PostgreSQL integration, required race tests, workflow scenarios and real coverage thresholds. Document prerequisites. Use it for source qualification and opt-in developer release preflight; CI enforcement requires a separately configured runner. |
 | Installed release gate | Existing bundle/install/bootstrap/health checks plus the reusable capability-aware public API checks. Validate routing/network/profile integration against the packaged runtime. |
 | Extended verification | Bounded concurrency stress and parser/cursor/validation fuzzing; optional small browser critical-path lane for login, provider context/catalog actions, and PWA entry behavior. Use it to supplement API evidence. |
 

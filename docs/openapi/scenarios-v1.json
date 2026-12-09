@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
   "operations": {
+    "getOperatorOverview": {"owner": "offering-svc", "statuses": [200, 403]},
+    "getInternalProviderStatistics": {"owner": "provider-svc", "statuses": [200, 403]},
     "issueRegistryAccessToken": {
       "owner": "controlplane",
       "exclusion": {

@@ -58,6 +58,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/offerings
@@ -149,6 +151,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/orders
@@ -204,6 +208,8 @@ paths:
         audiences:
           - customer
         permissions: []
+        capabilities:
+          - commerce
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/offering/v1/orders/

@@ -21,6 +21,7 @@ spec:
       priority: 1
       services:
         - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
           port: {{ .Values.ui.service.port }}
   tls:
     secretName: {{ .Values.ingress.tlsSecretName }}

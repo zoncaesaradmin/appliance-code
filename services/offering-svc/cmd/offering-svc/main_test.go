@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -113,6 +114,33 @@ func TestCustomerAccessComposition(t *testing.T) {
 			}
 			if tt.unavailable && !errors.Is(access.Check(t.Context(), "customer-1", "operator-1", "zone-1"), identityclient.ErrUnavailable) {
 				t.Fatal("provider-only adapter permitted admission")
+			}
+		})
+	}
+}
+
+func TestCommerceEnabledFromEnv(t *testing.T) {
+	original, present := os.LookupEnv("OFFERING_SVC_COMMERCE_ENABLED")
+	t.Cleanup(func() {
+		if present {
+			_ = os.Setenv("OFFERING_SVC_COMMERCE_ENABLED", original)
+		} else {
+			_ = os.Unsetenv("OFFERING_SVC_COMMERCE_ENABLED")
+		}
+	})
+	_ = os.Unsetenv("OFFERING_SVC_COMMERCE_ENABLED")
+	if enabled, err := commerceEnabledFromEnv(); err != nil || !enabled {
+		t.Fatal("raw default must retain commerce")
+	}
+	for _, tt := range []struct {
+		name, value    string
+		enabled, valid bool
+	}{{"disabled", "false", false, true}, {"enabled", "true", true, true}, {"invalid", "garbage", false, false}, {"empty", "", false, false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("OFFERING_SVC_COMMERCE_ENABLED", tt.value)
+			enabled, err := commerceEnabledFromEnv()
+			if enabled != tt.enabled || (err == nil) != tt.valid {
+				t.Fatalf("enabled=%v err=%v", enabled, err)
 			}
 		})
 	}

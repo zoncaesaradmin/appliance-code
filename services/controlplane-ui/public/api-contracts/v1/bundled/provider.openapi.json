@@ -763,8 +763,16 @@
             "format": "date-time"
           },
           "reviewed_by": {
-            "type": "string",
-            "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            "description": "Human operator identifier, or the platform policy actor for an automatic decision.",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+              },
+              {
+                "const": "system:approval-policy"
+              }
+            ]
           }
         }
       },
@@ -2673,6 +2681,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -2781,6 +2792,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -2879,6 +2893,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -2995,6 +3012,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3093,6 +3113,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3191,6 +3214,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3289,6 +3315,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3398,6 +3427,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3504,6 +3536,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
@@ -3601,6 +3636,9 @@
             "provider"
           ],
           "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/offerings/"
