@@ -18,7 +18,7 @@ function ApplicationShellContent(props: {
     <div className="application-shell">
       <header className="application-shell__header">
         <button className="application-shell__brand" type="button" aria-label="Zonited home" onClick={() => navigate("/app")}>
-          <img className="application-shell__logo" src="/zonited-logo-circle.png" alt="Zonited" />
+          <img className="application-shell__logo" src="/logo-circle.png" alt="Zonited" />
           <span>
             <strong>Zonited</strong>
           </span>

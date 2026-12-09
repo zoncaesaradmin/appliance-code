@@ -45,14 +45,14 @@ export function ApplicationLoginPage(props: { onAuthenticated: () => void }): Re
   return (
     <main className="application-login">
       <div className="application-login__canvas" aria-hidden="true">
-        <img src="/zonited-login-neighborhood.jpg" alt="" />
+        <img src="/login-neighborhood.jpg" alt="" />
       </div>
 
       <section className="application-login__panel" aria-label="Zonited sign in">
         <div className="application-login__form-wrap">
           <header className="application-login__brand" aria-label="Zonited">
             <span className="application-login__brand-logo">
-              <img src="/zonited-logo-square.png" alt="Zonited" />
+              <img src="/logo-square.png" alt="Zonited" />
             </span>
           </header>
           <h2>{challengeID ? "Enter your verification code." : "Sign in"}</h2>

@@ -26,7 +26,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
   return (
     <main className="provider-login">
       <div className="provider-login__canvas" aria-hidden="true">
-        <img src="/zonited-provider-login-workshop.png" alt="" />
+        <img src="/provider-login-workshop.png" alt="" />
         <div className="provider-login__canvas-note">
           <span className="provider-login__canvas-kicker">Zonited provider network</span>
           <strong>Coordinate the work behind every local service.</strong>
@@ -36,7 +36,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
         <div className="provider-login__form-wrap">
           <header className="provider-login__brand" aria-label="Zonited provider access">
             <span className="provider-login__brand-logo">
-              <img src="/zonited-provider-logo-square.png" alt="Zonited provider" />
+              <img src="/provider-logo-square.png" alt="Zonited provider" />
             </span>
           </header>
           <h1>{challengeID ? "Verify your number." : "Provider Sign-In"}</h1>

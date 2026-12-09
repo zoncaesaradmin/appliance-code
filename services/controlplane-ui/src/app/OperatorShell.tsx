@@ -41,7 +41,7 @@ function OperatorShellContent(props: {
     <div className="operator-shell">
       <header className="operator-shell__header">
         <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")} aria-label="Operator workspace home">
-          <img className="operator-shell__logo" src="/zonited-logo-circle.png" alt="Zonited" />
+          <img className="operator-shell__logo" src="/logo-circle.png" alt="Zonited" />
           <span>
             <strong>Zonited</strong>
             <small>Operator Dashboard</small>

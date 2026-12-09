@@ -10,31 +10,31 @@
   "theme_color": "#D9B238",
   "icons": [
     {
-      "src": "/zonited-provider-favicon-16.png",
+      "src": "/provider-favicon-16.png",
       "sizes": "16x16",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/zonited-provider-favicon-32.png",
+      "src": "/provider-favicon-32.png",
       "sizes": "32x32",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/zonited-provider-apple-touch-icon.png",
+      "src": "/provider-apple-touch-icon.png",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/zonited-provider-logo-square.png",
+      "src": "/provider-logo-square.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/zonited-provider-logo-square.png",
+      "src": "/provider-logo-square.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "maskable"

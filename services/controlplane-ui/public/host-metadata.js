@@ -24,8 +24,8 @@
   );
   if (providerHost) {
     document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/provider-manifest.webmanifest");
-    document.querySelector('link[rel="icon"][sizes="16x16"]')?.setAttribute("href", "/zonited-provider-favicon-16.png");
-    document.querySelector('link[rel="icon"][sizes="32x32"]')?.setAttribute("href", "/zonited-provider-favicon-32.png");
-    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", "/zonited-provider-apple-touch-icon.png");
+    document.querySelector('link[rel="icon"][sizes="16x16"]')?.setAttribute("href", "/provider-favicon-16.png");
+    document.querySelector('link[rel="icon"][sizes="32x32"]')?.setAttribute("href", "/provider-favicon-32.png");
+    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute("href", "/provider-apple-touch-icon.png");
   }
 })();

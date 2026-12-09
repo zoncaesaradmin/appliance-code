@@ -14,13 +14,13 @@ const SHELL_URLS = [
   "/favicon-32.png",
   "/favicon-16.png",
   "/apple-touch-icon.png",
-  "/zonited-login-neighborhood.jpg",
-  "/zonited-logo-square.png",
-  "/zonited-provider-logo-square.png",
-  "/zonited-provider-favicon-16.png",
-  "/zonited-provider-favicon-32.png",
-  "/zonited-provider-apple-touch-icon.png",
-  "/zonited-provider-login-workshop.png"
+  "/login-neighborhood.jpg",
+  "/logo-square.png",
+  "/provider-logo-square.png",
+  "/provider-favicon-16.png",
+  "/provider-favicon-32.png",
+  "/provider-apple-touch-icon.png",
+  "/provider-login-workshop.png"
 ];
 
 self.addEventListener("install", (event) => {
