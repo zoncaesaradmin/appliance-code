@@ -283,7 +283,178 @@ visual review remains part of integration; DOM tests do not certify visual contr
   a placeholder identity as proof of customer, provider, or administrator
   authority until the generic application-principal contract is implemented.
 
+## Provider and customer mobile workflows (proposal)
+
+Status: draft for agreement. The current provider home links to profile,
+enabled offerings and tools. The current customer home is centered on zonity
+membership and discovery. The compiled offering registry has no real modules
+registered. The screens and sample counts below describe proposed behavior
+for test fixtures, with no implication that those services accept orders today.
+
+### Navigation and visual direction
+
+Provider work should feel focused and accountable. Customer use should feel
+local, familiar and calm. Both use the current Zonited typography and palette.
+Keep the first viewport for a decision or task. Use quiet surfaces, compact
+headers, descriptive titles, and Burgundy for the main action. Use readable
+text with status colors. Provider rows can be denser than customer offering tiles.
+
+Use labeled bottom navigation for stable destinations, with the active tab
+visible through ordinary detail views. Use a page title and Back in detail
+views, including browser and device Back. Return to the previous list with its
+filters and scroll position. A focused review flow may temporarily replace
+the bar with a reachable primary action. Use sheets for short choices like
+switching zonity or choosing a slot. Use full screens for details and review.
+Allow for the PWA safe area and soft keyboard, use at least 44 × 44 CSS px tap
+targets, and support visible focus, keyboard and screen reader navigation,
+enlarged text and reduced motion. Keep the same destinations on wider screens.
+See [Apple's tab bar guidance](https://developer.apple.com/design/human-interface-guidelines/tab-bars)
+for stable destinations and predictable back stacks.
+
+```text
+PROVIDER                                  CUSTOMER
+Dashboard             Ganesh Services     Offerings                 Lakeview ▾
+Needs attention                           In progress
+  3 requests to review           ›          Water cans · Delivery today    ›
+
+Your offerings                            Available here
+  Water cans                     ›          Water cans                     ›
+  2 to review · 6 scheduled                 Order drinking water
+  Laundry                        ›          Laundry                        ›
+  1 to review · 4 pickups                   Schedule a pickup
+
+Dashboard   Work   Offerings   Tools      Offerings     Activity      Account
+```
+
+### Provider
+
+| Destination | Job |
+| --- | --- |
+| Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
+| Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
+| Offerings | Open enabled offerings, see participation status, and use Browse offerings to request or enable another offering. |
+| Tools | Use and manage business tools for the active provider account. The page title is Business tools. |
+
+1. After OTP and provider context resolution, show Dashboard. An incomplete
+   profile has one completion action. With several providers, show the
+   selected business explicitly and prompt for a choice when the context
+   cannot resolve one. Keep profile, staff and sign-out in the provider account
+   menu. Never mix counts or work from separate providers.
+2. Use one linked card per enabled offering. The card shows the name, a
+   meaningful availability state and up to two operational facts supplied by
+   the module. Put work requiring attention first with stable ordering within
+   each group. The aggregate attention row opens Work, filtered to actionable
+   items across this provider's offerings. A real zero appears only after a
+   successful read. Use an unavailable state with retry when a summary fails.
+3. From Dashboard or Offerings, a card opens the selected offering's operational
+   view directly. Put its actionable list first. From a list, one tap opens
+   the item, showing the request, fulfillment details and allowed actions.
+   A water delivery might call for confirming a request. Laundry might call
+   for confirming a pickup. Put offering configuration behind a labeled
+   settings action with role-appropriate access. Common work should be
+   reachable from home in two taps.
+4. After an action, show the resulting status and refresh the affected row,
+   summary and queue. A conflict should reload the current state and state
+   who or what changed when the API supplies that information. Preserve
+   inputs on failure and guard against repeated submissions.
+5. Keep participation management in Offerings. Distinguish available to
+   request, pending approval, approved but off, enabled, suspended and
+   unavailable from the operator. Respect auto-approval and manual review as
+   configured. A catalog entry with no working module may appear in
+   management with an explanation. A pause or withdrawal removes the path
+   for new orders. Any handling of existing work must follow the module's
+   rules and current server permissions. Viewers see only authorized reads.
+
+### Customer
+
+| Destination | Job |
+| --- | --- |
+| Offerings | See the selected zonity, resume an active request, and open an available offering in one tap. |
+| Activity | Follow current and completed items across offerings without remembering which one created them. |
+| Account | Manage the customer profile and zonity memberships, and sign out. |
+
+1. Show Offerings after sign-in. Customers with one active zonity go straight
+   to the offerings there. With several, show the current zonity and let the
+   customer switch it. Keep a previously selected zonity only while access
+   remains valid. With no membership, show Find a zonity and the status of
+   any pending join request. A valid prior request should remain accessible
+   through Activity wherever the API authorizes it.
+2. Start with a stable offering order and simple labeled cards. The location
+   context and an active item, when present, appear above the catalog. A
+   single active item opens directly. With several active items, offer a
+   shortcut to Activity. Each offering card opens its provider list inside
+   the same PWA and session. Show offerings that can serve the selected
+   zonity and explain temporary unavailability. Keep catalog-only definitions
+   out of the customer launcher.
+3. List every provider enabled to serve the selected offering in the current
+   zonity. Show the full set, with pagination for longer lists. The platform
+   supplies the ranking and stable ordering across pages. Customers can
+   choose any provider accepting requests. Show providers that serve the
+   zonity but are temporarily unavailable with a clear status. Keep the
+   service area and current address visible when the address affects whether
+   a provider can take the request. A provider row shows its name and the
+   availability, price or estimate, and next slot when the offering supplies
+   those facts. Offer a clear empty state with a way back to Offerings.
+   Favorites and other customer preferences can influence ranking in a later
+   phase while the full provider list remains accessible.
+4. Tapping a provider opens the offering form directly, with the provider
+   selected and visible through review. Back returns to the same list and
+   scroll position. Use a predictable pattern across offerings: choose an
+   offering and provider, enter what's needed, review and submit, then track
+   progress. Combine input and
+   review for simple transactions when all material details fit on one
+   screen. Use a separate review step if the choice or commitment warrants
+   one. For water, the example is quantity, delivery address, time and total.
+   For laundry, the example is pickup address, slot and price or estimate.
+   Show the responsible provider and terms clearly before commitment. The
+   offering's own rules decide which fields, amounts and choices apply.
+5. Confirm submission only after the server confirms it. Show the request
+   reference, current status, expected next step and a link to its Activity
+   detail. Returning customers can follow the item from Offerings or Activity.
+   A future repeat action can reuse prior choices after rechecking the
+   price and availability. Switching zonity must ask before discarding or
+   reusing an open draft with a different destination.
+
+### Shared rules and prototype acceptance
+
+- The shell owns navigation, context presentation, status and feedback
+  patterns. The offering registry provides entry points. Each module owns
+  its work states, order form, pricing, availability, fulfillment and
+  permissions. The provider catalog, operator availability, provider
+  participation, real module availability and customer zonity eligibility
+  answer distinct questions. There is no implicit universal checkout or
+  universal order lifecycle.
+- Validate the proposed Work and Activity lists with fixtures first. A later
+  production change needs a bounded, authorized summary for each eligible
+  module with a label, status, timestamp and detail link. A single offering
+  failure should leave other cards usable. Agree on the data source before
+  displaying live counts or combining work across modules.
+- Design loading, empty, partial failure, unavailable, permission denied,
+  and reconnect states. Keep prior visible results during refresh where safe.
+  On an uncertain submission, look up its result before inviting a retry.
+  The offline experience provides connection recovery. Order and fulfillment
+  actions require a confirmed connection and server result.
+- Prototype one full paired flow with sample data: customer orders water,
+  provider finds and acts on it, customer tracks the result. Then exercise a
+  laundry pickup fixture to see whether the same navigation works with
+  different inputs and states. Include several water providers in ranked
+  order, with one temporarily unavailable. Verify that a customer can see
+  the full list, pick a provider below the first result, and review that
+  same provider before submitting. Check that a customer can return to Offerings
+  from the bottom bar, a provider can work across several offerings, and
+  browser Back restores the correct context. Review at narrow mobile widths,
+  with larger text, an open keyboard, and a slow connection. Keep imagery
+  optional to task completion and load only the module that was opened.
+- Keep the operator's browser workflow out of this redesign. Defer voice or
+  free-text requests, favorites, usage-based offering ordering, and carts
+  spanning offerings. Agree on the first pilot offering before coding a
+  prototype. Use fixed ranked fixtures in the prototype and define the
+  platform ranking rules before connecting production data.
+
 ## Changelog
+
+- 2026-12-09: Added a proposal for the signed-in provider and customer mobile
+  workflows. The proposal is pending review and describes future behavior.
 
 - 2026-12-09: Added scoped shared resources, targeted mutation reconciliation,
   preserved background card content/drafts and independent dashboard recovery.

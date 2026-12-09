@@ -1,5 +1,9 @@
-const CACHE_NAME = "zonity-shell-v30";
+const CACHE_NAME = "zonity-shell-v31";
 const OFFLINE_URL = "/offline.html";
+
+function offlineResponse() {
+  return caches.open(CACHE_NAME).then((cache) => cache.match(OFFLINE_URL)).then((cached) => cached || Response.error());
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, "/offline.css"])).then(() => self.skipWaiting()));
@@ -21,8 +25,13 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/") || url.pathname === "/version" || url.pathname === "/host-metadata.js" || url.pathname.startsWith("/health/")) return;
 
   if (request.mode === "navigate") {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      event.respondWith(offlineResponse());
+      return;
+    }
+
     event.respondWith(
-      fetch(request).catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(OFFLINE_URL)).then((cached) => cached || Response.error()))
+      fetch(request).catch(offlineResponse)
     );
     return;
   }

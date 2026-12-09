@@ -4,14 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#7f1d3d" />
-    <title>Connection unavailable</title>
+    <title>No internet connection</title>
     <link rel="stylesheet" href="/offline.css" />
   </head>
   <body>
     <main>
-      <h1>Connection unavailable</h1>
-      <p>Check your connection to the appliance, then try again. Sign-in and current information need a connection.</p>
-      <a href="">Try again</a>
+      <h1 id="connection-title">No internet connection</h1>
+      <p id="connection-message" role="status" aria-live="polite">Your device is offline. Turn on Wi-Fi or mobile data, then try again. Sign-in and current information require a connection.</p>
+      <a id="retry-link" href="">Try again</a>
     </main>
+    <script>
+      const title = document.getElementById("connection-title");
+      const message = document.getElementById("connection-message");
+      const retry = document.getElementById("retry-link");
+
+      function renderConnectionState() {
+        if (navigator.onLine === false) {
+          document.title = "No internet connection";
+          title.textContent = "No internet connection";
+          message.textContent = "Your device is offline. Turn on Wi-Fi or mobile data, then try again. Sign-in and current information require a connection.";
+          retry.textContent = "Try again";
+          return;
+        }
+
+        document.title = "Connection unavailable";
+        title.textContent = "Connection unavailable";
+        message.textContent = "We couldn't reach the service. Check your network connection, then try again. Sign-in and current information require a connection.";
+        retry.textContent = "Retry";
+      }
+
+      renderConnectionState();
+      window.addEventListener("online", renderConnectionState);
+      window.addEventListener("offline", renderConnectionState);
+    </script>
   </body>
 </html>

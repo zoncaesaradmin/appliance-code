@@ -8,13 +8,14 @@ const asset = (name) => readFileSync(new URL(`../services/controlplane-ui/public
 test('dynamic host policy bypasses PWA caching and prior shell caches retire', async () => {
   const handlers = new Map();
   const deleted = [];
+  let networkFetches = 0;
   let precached;
   const scope = {
     location: { origin: 'https://partners.example.test' }, clients: { claim() {} }, skipWaiting() {},
     addEventListener: (name, handler) => handlers.set(name, handler)
   };
   runInNewContext(asset('sw.js'), {
-    self: scope, URL, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; }, match: async (url) => url === '/offline.html' ? 'offline page' : undefined }), keys: async () => ['zonity-shell-v29', 'zonity-shell-v30', 'other-cache'], delete: async (key) => deleted.push(key) }, fetch: async () => { throw new Error('offline'); }
+    self: scope, URL, navigator: { onLine: false }, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; }, match: async (url) => url === '/offline.html' ? 'offline page' : undefined }), keys: async () => ['zonity-shell-v29', 'zonity-shell-v30', 'other-cache'], delete: async (key) => deleted.push(key) }, fetch: async () => { networkFetches += 1; throw new Error('offline'); }
   });
   let completion;
   const waitUntil = (promise) => { completion = promise; };
@@ -25,12 +26,13 @@ test('dynamic host policy bypasses PWA caching and prior shell caches retire', a
   handlers.get('fetch')({ request: { method: 'GET', url: 'https://partners.example.test/host-metadata.js' }, respondWith() { intercepted = true; } });
   assert.equal(intercepted, false);
   handlers.get('activate')({ waitUntil }); await completion;
-  assert.deepEqual(deleted, ['zonity-shell-v29']);
+  assert.deepEqual(deleted, ['zonity-shell-v29', 'zonity-shell-v30']);
   for (const path of ['/app/login', '/provider/login', '/operator/login', '/geo/login']) {
     let response;
     handlers.get('fetch')({ request: { method: 'GET', mode: 'navigate', url: `https://partners.example.test${path}` }, respondWith(promise) { response = promise; } });
     assert.equal(await response, 'offline page');
   }
+  assert.equal(networkFetches, 0);
 });
 
 test('explicit runtime PWA identity wins; only unconfigured development uses prefix fallback', () => {
