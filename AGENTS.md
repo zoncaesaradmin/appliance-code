@@ -43,6 +43,18 @@ bounded collection. Avoid full-page reloads and redundant fetches. Preserve
 the appliance palette for console UI and the Zonited brand palette for
 operator/provider/customer application UI.
 
+## Collections and selection
+
+- Model repeatable domain entities as collections even when the first deployment
+  or a fixture contains one. Handle zero, one and many results in API consumers,
+  state and UI. Use a scalar only when the domain contract guarantees one value
+  or when it represents an explicitly selected item.
+- Use stable IDs (including scope when needed). Validate a selection against
+  the current collection. A sole eligible item may be selected automatically;
+  never silently select the first of several unless the product defines that
+  default. Preserve server ranking and give users access to the full eligible
+  list, using pagination or progressive loading when appropriate.
+
 ## Offline-First Product
 
 - V1 has one production package: the complete air-gapped appliance bundle produced by `appliance-release`.

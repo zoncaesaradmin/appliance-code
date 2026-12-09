@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Card, LocationMap, PageFrame } from "../components";
 import { navigate } from "../lib/navigate";
 import { applicationAuth, type ActiveMembership } from "../lib/applicationAuth";
@@ -10,6 +10,9 @@ import { useResource } from "../platform/useResource";
 import { ResourceState } from "../platform/components/AsyncFeedback";
 import { useResourceClient } from "../platform/ResourceBoundary";
 import { customerResources } from "../workspaces/customer/resources";
+import { ResourceLink } from "../platform/ResourceLink";
+import { CustomerOfferingContext } from "../workspaces/customer/OfferingContext";
+import { isCustomerOfferingsHome } from "../workspaces/customer/routes";
 
 const loadMemberships = (signal: AbortSignal) => applicationAuth.memberships(signal);
 
@@ -22,73 +25,126 @@ function formatLocation(location: GeoLocation): string {
  * First application PWA shell. Business screens can be added here without
  * changing the operator console route tree or its API contracts.
  */
-export function ApplicationWorkspacePage(props: { pathname: string; session: Session }): React.JSX.Element {
+export function ApplicationWorkspacePage(props: { pathname: string; session: Session; onLogout?: () => Promise<void> }): React.JSX.Element {
+  const [zonity, setZonity] = useState("");
   const module = offeringModules.resolve(props.pathname);
-  if (module) return module.Component ? <module.Component pathname={props.pathname} /> : <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
+  if (module) return module.Component ? <CustomerOfferingPage Component={module.Component} pathname={props.pathname} zonity={zonity} onSelectZonity={setZonity} /> : <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
   if (props.pathname === "/app/discover") {
     return <NearbyDiscoveryPage />;
   }
-  return <ApplicationLandingPage />;
-}
-
-function ApplicationLandingPage(): React.JSX.Element {
-  const cache = useResourceClient();
-  const [activeTab, setActiveTab] = useState<"services" | "orders" | "payments">("services");
-  const membership = useResource(loadMemberships, { key: customerResources.memberships });
-  const memberships = membership.data?.memberships || [];
-  const membershipLoading = membership.loading;
-  const membershipError = membership.error;
-  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
-
-  const refreshMemberships = membership.retry;
-
-  const hasMembership = memberships.length > 0;
-  const landingTitle = hasMembership ? "Welcome to your zonity." : "Discover local services.";
-  return <main className="application-landing">
-    <section className="application-landing__intro" aria-labelledby="application-landing-title">
-      <h1 id="application-landing-title">{landingTitle}</h1>
-    </section>
-    {!membershipLoading && <ResourceState {...membership} label="zonity memberships" />}
-    {membershipLoading ? <p className="application-membership-loading">Loading your zonity access…</p> : hasMembership ? <>
-      <ActiveMembershipSummary memberships={memberships} />
-      <nav className="application-landing__tabs" aria-label="Application sections" role="tablist">
-        {([['services', 'Services'], ['orders', 'Orders'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "application-landing__tab application-landing__tab--active" : "application-landing__tab"} onClick={() => setActiveTab(id)}>{label}</button>)}
-      </nav>
-      {activeTab === "services" ? <section className="application-service-grid" aria-label="Services">
-        <article className="application-service-card application-service-card--primary"><div className="application-service-card__number">01</div><h2>Discover local services</h2><p>Find another zonity or explore nearby communities.</p><button className="application-service-card__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity <span aria-hidden="true">↗</span></button></article>
-        <article className="application-service-card"><div className="application-service-card__number">02</div><h2>Offerings</h2><p>Browse local offerings and send a request when offerings become available in your zonity.</p><span className="application-service-card__status">Coming next</span></article>
-        <article className="application-service-card"><div className="application-service-card__number">03</div><h2>Payments</h2><p>Keep payment methods and receipts in one private place as services come online.</p><span className="application-service-card__status">Coming next</span></article>
-      </section> : null}
-      {activeTab === "orders" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">REQUESTS</p><h2>Your requests will appear here.</h2><p>When offerings are available, this is where you will see the progress of every request.</p></section> : null}
-      {activeTab === "payments" ? <section className="application-tab-empty"><p className="application-landing__eyebrow">PAYMENTS</p><h2>Payments will stay simple.</h2><p>Payment methods and receipts will be available here when services need them.</p></section> : null}
-    </> : <section className="application-join-prompt" aria-labelledby="application-join-title">
-      <div className="application-join-prompt__copy">
-        <p id="application-join-title">Join a zonity near you.</p>
-        {membershipError ? <p className="form-error" role="alert">{membershipError}</p> : null}
-      </div>
-      <button className="application-join-prompt__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity <span aria-hidden="true">↗</span></button>
-    </section>}
-    {joinDialogOpen ? <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={() => { if (!cache) void refreshMemberships(); }} /> : null}
-  </main>;
-}
-
-function ActiveMembershipSummary(props: { memberships: ActiveMembership[] }): React.JSX.Element {
-  const [primary, ...more] = props.memberships;
-  return <section className="application-membership-summary" aria-label="Active zonity memberships">
-    <div className="application-membership-summary__status"><span className="application-membership-summary__dot" aria-hidden="true" />Active</div>
-    <div className="application-membership-summary__tile" title={primary.name}>
-      <span className="application-membership-summary__initials" aria-hidden="true">{primary.name.trim().slice(0, 2).toUpperCase()}</span>
-      <strong>{primary.name}</strong>
-      {more.length > 0 ? <span className="application-membership-summary__more">+{more.length} more</span> : null}
+  if (props.pathname === "/app/activity") return <section className="mobile-workspace__page">
+    <h1>Activity</h1>
+    <div className="mobile-workspace__section">
+      <p>Requests will appear here when an offering supports them.</p>
+      <ResourceLink className="button button--secondary" href="/app">View offerings</ResourceLink>
     </div>
+  </section>;
+  if (props.pathname === "/app/account") return <ApplicationAccountPage onLogout={props.onLogout} />;
+  // The router renders the workspace at the host root before replacing it with /app.
+  if (isCustomerOfferingsHome(props.pathname)) {
+    return <ApplicationLandingPage zonity={zonity} onSelectZonity={setZonity} />;
+  }
+  return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app">Back to offerings</ResourceLink></section>;
+}
+
+function zonityKey(membership: ActiveMembership): string {
+  return JSON.stringify([membership.operator_account_id ?? "", membership.zone_id]);
+}
+
+function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname: string }>; pathname: string; zonity: string; onSelectZonity: (key: string) => void }) {
+  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const memberships = membership.data?.memberships;
+  const selected = memberships?.length === 1 ? memberships[0] : memberships?.find((item) => zonityKey(item) === props.zonity);
+  return <section className="mobile-workspace__page">
+    <ResourceState {...membership} label="zonity memberships" />
+    {memberships && !membership.error && (selected
+      ? <CustomerOfferingContext membership={selected}><props.Component key={zonityKey(selected)} pathname={props.pathname} /></CustomerOfferingContext>
+      : <div className="mobile-workspace__section"><h1>Choose a zonity</h1>
+        {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{item.name}</option>)}</select></label> : <p>Join a zonity to use offerings.</p>}
+        <ResourceLink className="button button--secondary" href="/app">Back to offerings</ResourceLink>
+      </div>)}
+  </section>;
+}
+
+function ApplicationLandingPage(props: { zonity: string; onSelectZonity: (key: string) => void }): React.JSX.Element {
+  const cache = useResourceClient();
+  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
+  const memberships = membership.data?.memberships;
+  const selected = memberships?.length === 1
+    ? memberships[0]
+    : memberships?.find((item) => zonityKey(item) === props.zonity);
+  const { zonity, onSelectZonity } = props;
+  useEffect(() => {
+    if (zonity && memberships && !memberships.some((item) => zonityKey(item) === zonity)) onSelectZonity("");
+  }, [memberships, zonity, onSelectZonity]);
+  return <section className="mobile-workspace__page">
+    <h1>Offerings</h1>
+    <ResourceState {...membership} label="zonity memberships" />
+    {(memberships || membership.error) && (
+      <section className="mobile-workspace__section">
+        {memberships && <>
+          {memberships.length > 1 && (
+            <label className="workspace-field">Zonity
+              <select className="workspace-input" value={selected ? zonityKey(selected) : ""} onChange={(event) => onSelectZonity(event.target.value)}>
+                <option value="">Choose a zonity</option>
+                {memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{item.name}</option>)}
+              </select>
+            </label>
+          )}
+          {selected ? <>
+            {memberships.length === 1 && <h2>{selected.name}</h2>}
+            <p>Orderable offerings aren’t available yet.</p>
+          </> : <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
+        </>}
+        <button className={memberships?.length ? "button button--secondary" : "button button--primary"} type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity</button>
+      </section>
+    )}
+    {joinDialogOpen && <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={() => { if (!cache) void membership.retry(); }} />}
+  </section>;
+}
+
+function ApplicationAccountPage(props: { onLogout?: () => Promise<void> }): React.JSX.Element {
+  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const memberships = membership.data?.memberships;
+  return <section className="mobile-workspace__page">
+    <h1>Account</h1>
+    <section className="mobile-workspace__section">
+      <h2>Your zonities</h2>
+      <ResourceState {...membership} label="zonity memberships" />
+      {memberships && (memberships.length
+        ? <ul>{memberships.map((item) => <li key={zonityKey(item)}>{item.name}</li>)}</ul>
+        : <p>You haven’t joined a zonity yet.</p>)}
+      <ResourceLink className="button button--secondary" href="/app">Go to offerings</ResourceLink>
+    </section>
+    {props.onLogout && <div><button className="button button--secondary" type="button" onClick={() => void props.onLogout?.()}>Sign out</button></div>}
   </section>;
 }
 
 function NearbyJoinDialog(props: { onClose: () => void; onJoined: () => void }): React.JSX.Element {
   const { zones, status, selected, setSelected, joinMode, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions } = useNearbyDiscovery({ onJoined: props.onJoined });
+  const dialog = useRef<HTMLElement>(null);
+  const close = useRef(props.onClose);
+  close.current = props.onClose;
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = dialog.current;
+    node?.querySelector<HTMLButtonElement>("button")?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); close.current(); return; }
+      if (event.key !== "Tab" || !node) return;
+      const controls = Array.from(node.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'));
+      if (!controls.length) { event.preventDefault(); return; }
+      const index = controls.indexOf(document.activeElement as HTMLElement);
+      if (event.shiftKey && index <= 0) { event.preventDefault(); controls[controls.length - 1].focus(); }
+      else if (!event.shiftKey && (index === -1 || index === controls.length - 1)) { event.preventDefault(); controls[0].focus(); }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus(); };
+  }, []);
 
   return <div className="application-modal-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose(); }}>
-    <section className="application-modal" role="dialog" aria-modal="true" aria-labelledby="application-nearby-title">
+    <section ref={dialog} className="application-modal" role="dialog" aria-modal="true" aria-labelledby="application-nearby-title">
       <header className="application-modal__header">
         <div><p className="application-landing__eyebrow application-landing__eyebrow--sentence">zonity access</p><h2 id="application-nearby-title">Choose a zonity</h2></div>
         <button className="application-modal__close" type="button" onClick={props.onClose} aria-label="Close">×</button>

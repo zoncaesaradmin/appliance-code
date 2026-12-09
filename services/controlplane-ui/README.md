@@ -216,3 +216,13 @@ API work before they can become fully functional:
 - detailed admin system service/metric status
 - help/about/version-detail content beyond the existing `/version` API
 - richer workflow analytics
+
+### Offering workflow prototype
+
+Start `npm run dev:mock` and open `/prototype/` on the local development
+server. This isolated, in-memory fixture lets a reviewer choose a lower-ranked
+water provider, submit a sample request, switch to the provider view, confirm it,
+and follow the status in Activity. Laundry exercises a different input flow.
+Data is lost on reload; no appliance API, real provider, or order is involved.
+The prototype is not registered as an offering or included in the production
+Vite inputs.

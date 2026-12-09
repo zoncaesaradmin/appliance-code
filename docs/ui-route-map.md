@@ -31,7 +31,10 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/login` | Operator login entry | `POST /api/v1/operator/auth/login`; requires active staff membership and rejects administrator credentials | Control-plane operator session API | Operator workspace at `/operator` |
 | `/operator` | `OperatorHomePage` / `operatorClient.getOverview` | Operator bearer session with `providers.manage` | `GET /api/v1/operator/overview` | Exact account counts and at most five recent pending requests; unavailable provider count is distinct from zero |
 | `/app/login` | Application React entry | `/api/app/v1/auth/otp/*` | Application identity/authentication services | Customer/member workspace at `/app` |
-| `/app` Explore nearby dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | browser geolocation; map pin + zoom | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Auto-searches near the device, confirms the current location on the map, then allows choosing another pin → **Search from pinned location** |
+| `/app` | `ApplicationLandingPage` | Customer session | `GET /api/app/v1/onboarding/memberships` | Lists authorized zonities. Prompts for selection when several are available. |
+| `/app/account` | `ApplicationAccountPage` | Customer session | Same membership GET and `POST /api/app/v1/auth/logout` | Shows memberships and signs out the customer. |
+| `/app/activity` | `ApplicationWorkspacePage` | Customer session | No activity read yet | Explains when requests will be available. |
+| `/app` Find a zonity dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | Browser geolocation or an explicit map pin | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Shows nearby zonities first and offers a map search for a different location. |
 | `/app/discover` | `NearbyDiscoveryPage` | same two location workflows | `POST /api/app/v1/onboarding/nearby`, join, `POST /api/app/v1/onboarding/zone-requests` | Full-page discovery with current-location and map-pin search |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, operator-account-owned saved zones, residential/commercial type assignment, and GeoJSON export |
@@ -41,15 +44,40 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/providers/requests` | Provider offering access requests | Existing operator bearer session | `/api/v1/operator/offering-access-requests` | Reviews provider requests for operator-enabled offerings |
 | `/operator/offerings` | `OperatorOfferingCatalogPage` / `useOfferingCatalog` | Existing operator bearer session | `GET`, `PUT /api/v1/operator/offerings` | Enables or disables the complete versioned platform catalog atomically |
 | `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
-| `/provider` | `ProviderContextBoundary` and provider workspace home | Provider session | `GET /api/provider/v1/provider/me` | Resolves context once; after profile completion shows the provider workspace instead of reopening the profile form |
+| `/provider` | `ProviderContextBoundary` and `ProviderHomePage` | Provider session | `GET /api/provider/v1/provider/me` and the composed catalog GET below | Shows the Dashboard with enabled offerings for the selected provider after profile completion |
+| `/provider/work` | `ProviderPage` | Provider session and selected-provider context | No work read yet | Explains when requests will be available. |
 | `/provider/profile` | Provider profile page, reached from the signed-in account menu | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` | Shows the editable business profile; sign out is beside it in the account menu |
-| `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
-| `/provider/offerings` | `EnabledOfferingsPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings?provider_id={providerID}` (all cursors), `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}` | Shows enabled participation cards, persistent Enable offering + entry and authorized disable menu; shares composed data with catalog |
+| `/provider/users` | Provider staff, reached from the account menu | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
+| `/provider/offerings` | `EnabledOfferingsPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings?provider_id={providerID}` (all cursors), `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}` | Shows enabled participation cards, Browse offerings and authorized disable menu. Shares composed data with Dashboard and catalog. |
 | `/provider/operator-offerings` | `OfferingCatalogPage` | Provider session and selected-provider context | Same composed catalog GET and participation PATCH; `POST /api/provider/v1/offering/operator-offerings/{catalogSlug}/request` | Default request auto-approves and enables; one catalog reconciliation updates both views; manual-policy deployments retain review states |
 | `/provider/tools` | Provider enabled-business-tools tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/tools` | Shows only the business tools enabled for the provider; provider admins can disable an enabled tool |
 | `/provider/tools/catalog` | Platform business-tool catalog | Provider audience session | `/api/provider/v1/provider/tools`, `/api/provider/v1/provider/providers/{providerID}/tools` | Shows every platform-supported business tool and lets provider admins enable or disable provider-owned tool state |
 | `/operator/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
 | `/admin/backup-restore` | `BackupRestorePage` / `BackupOperationCard` | Existing console bearer session and backup permissions | POST configuration capture/import, POST system backup/restore; GET `/api/v1/system-backups/{id}` | Download/import keeps its existing confirmations; accepted backup/restore shows operation status, polling that card every three seconds only while running |
+
+### Remaining customer and provider workflows
+
+The mobile navigation and provider participation views do not yet constitute an
+ordering application. No customer or provider offering module is registered in
+the UI. Work and Activity therefore have no module-owned requests to display.
+Do not infer ordering capabilities from a catalog definition or participation.
+
+Customer offering discovery needs a customer-authorized, zonity-scoped contract
+that returns all eligible providers with display names and a stable pagination
+continuation. The existing commerce listing checks membership, coverage and
+participation, but returns at most 100 listing configurations, has no pagination
+or provider display name, and is present only when commerce is enabled. It
+cannot support the agreed complete provider list as it stands. Platform ranking
+and customer preferences need explicit contracts; preserve the server's ordering
+when those are available and do not silently choose a provider.
+
+An actual offering module must own its customer order and activity screens and
+its provider work, actions and summaries, with explicit module APIs and
+authorization. The shell should compose those module capabilities across all
+available offerings and retain the explicitly selected zonity and provider
+through their workflows. Each integration must handle zero, one and many items,
+loading, failure, stale data and authorization changes. These application
+features belong in isolated modules, not the foundation.
 
 Appliance administration remains under `/admin/...` in the console. Only the old
 `/admin/providers/...` and `/admin/offerings/...` feature paths redirect into the

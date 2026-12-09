@@ -65,7 +65,8 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 
 | Exact browser route | Page and reads after context resolution | Writes |
 | --- | --- | --- |
-| `/provider` | Provider workspace home; uses the context profile only | None |
+| `/provider` | Dashboard; provider context and the same composed catalog read as enabled offerings | None |
+| `/provider/work` | Work; relies on resolved provider context | None |
 | `/provider/profile` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings` | Enabled participation; composed GET `/api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | PATCH `/api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}` |
@@ -218,7 +219,9 @@ visual review remains part of integration; DOM tests do not certify visual contr
   `zonited.com` or another public origin. Prefer a product-grade digital
   composition over the marketing-site neighborhood painting, with no story
   card or wordmark overlay so the artwork stays fully visible.
-- The application shell has no operator-console, account, or administration links. Application and operator URL spaces remain separate. Its landing page is state-based: unaffiliated users see one compact nearby-discovery action, while members see a simple zonity welcome and the service area.
+- The application shell has customer-only destinations. Its Offerings page
+  shows a nearby-discovery action and resolves the current zonity from the
+  authorized memberships. Activity and Account are available from the same bar.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
@@ -283,13 +286,14 @@ visual review remains part of integration; DOM tests do not certify visual contr
   a placeholder identity as proof of customer, provider, or administrator
   authority until the generic application-principal contract is implemented.
 
-## Provider and customer mobile workflows (proposal)
+## Provider and customer mobile workflows
 
-Status: draft for agreement. The current provider home links to profile,
-enabled offerings and tools. The current customer home is centered on zonity
-membership and discovery. The compiled offering registry has no real modules
-registered. The screens and sample counts below describe proposed behavior
-for test fixtures, with no implication that those services accept orders today.
+Status: the signed-in navigation, provider enabled-offering dashboard, and
+customer zonity selection are implemented. Work and Activity show an
+unavailable state pending module data. The development prototype uses sample
+data for provider selection, request review, fulfillment and tracking. The
+production registry is empty. Live provider discovery and module-backed
+summaries, Work and Activity remain open.
 
 ### Navigation and visual direction
 
@@ -452,6 +456,14 @@ Dashboard   Work   Offerings   Tools      Offerings     Activity      Account
   platform ranking rules before connecting production data.
 
 ## Changelog
+
+- 2026-12-09: Implemented the first mobile workflow slice. Provider Dashboard
+  uses the enabled-offering data and provider context. Staff moved to the
+  account menu. Both workspaces now use the labeled bottom bar with native
+  links, active states, safe-area padding and visible focus. Customers can
+  explicitly choose any eligible zonity and review the complete membership
+  list in Account. Live work, activity and the ranked provider directory need
+  offering module data.
 
 - 2026-12-09: Added a proposal for the signed-in provider and customer mobile
   workflows. The proposal is pending review and describes future behavior.

@@ -52,7 +52,9 @@ it("enables an offering with one write and one composed read, keeping warm route
   await click("button.button--primary");
   expect(element.textContent).toContain("Enabled for this provider");
   await render("/provider/offerings");
-  expect(element.querySelectorAll("article")).toHaveLength(1);
+  expect(Array.from(element.querySelectorAll(".provider-grid > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
+  await render("/provider");
+  expect(Array.from(element.querySelectorAll(".provider-grid > li h3"), (item) => item.textContent)).toEqual(["Sample service"]);
   expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   expect(calls.filter((call) => call.path.endsWith("/operator-offerings"))).toHaveLength(2);
   expect(calls.filter((call) => call.path.endsWith("/provider/me"))).toHaveLength(1);

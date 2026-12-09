@@ -1,0 +1,100 @@
+.workspace-navigation {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-top: auto;
+  padding: 0.375rem max(0.5rem, env(safe-area-inset-right))
+    calc(0.375rem + env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+  border-top: 1px solid var(--surface-warm);
+  background: var(--surface-default);
+}
+
+.workspace-navigation__list {
+  display: flex;
+  width: min(100%, 32rem);
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-navigation__list > li {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.workspace-navigation__list a {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.2rem;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border-radius: 0.625rem;
+  color: var(--action-deep-sage);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.workspace-navigation__list a:hover,
+.workspace-navigation__list a:active,
+.workspace-navigation__list a[aria-current] {
+  color: var(--brand-primary);
+  background: var(--surface-sage);
+}
+
+.workspace-navigation__list a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.workspace-navigation__list a:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
+}
+
+.mobile-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.mobile-workspace__page {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+
+.mobile-workspace__page h1 {
+  margin: 0;
+  font-size: clamp(1.625rem, 5vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.mobile-workspace__page h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.mobile-workspace__page p {
+  margin-block: 0.4rem;
+}
+
+.mobile-workspace__section {
+  padding: 1rem;
+  border: 1px solid var(--surface-warm);
+  border-radius: 0.75rem;
+  background: var(--surface-default);
+}
+
+.mobile-workspace__section .workspace-input {
+  min-height: 44px;
+}
+
+.mobile-workspace__page .button {
+  min-height: 44px;
+}

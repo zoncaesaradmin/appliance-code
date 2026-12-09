@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { navigate } from "../lib/navigate";
 import { ProviderPage } from "../pages/ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
-import { providerNavigation, providerRoute } from "../workspaces/provider/routes";
+import { providerNavigation, providerNavigationPath } from "../workspaces/provider/routes";
+import { WorkspaceNavigation } from "../platform/components/WorkspaceNavigation";
 import "../platform/components/workspace.css";
 import "../workspaces/provider/shell.css";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
@@ -29,10 +30,10 @@ function ProviderShellContent(props: {
   }
 
   return (
-    <div className="provider-shell">
+    <div className="provider-shell mobile-workspace">
       <header className="provider-shell__header">
         <button type="button" className="provider-shell__brand" onClick={() => navigate("/provider")} aria-label="Provider workspace home">
-          Provider workspace
+          Zonited Provider
         </button>
         <div className="provider-shell__user-wrap">
           <button
@@ -43,15 +44,13 @@ function ProviderShellContent(props: {
             onClick={() => setUserMenuOpen((open) => !open)}
           >
             <span className="provider-shell__avatar" aria-hidden="true">P</span>
-            <span>
-              <strong>Provider account</strong>
-              <small>Signed-in provider</small>
-            </span>
+            <strong>Account</strong>
             <span className="provider-shell__chevron" aria-hidden="true">⌄</span>
           </button>
           {userMenuOpen ? (
             <div className="provider-shell__user-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setUserMenuOpen(false); navigate("/provider/profile"); }}>Profile</button>
+              <button type="button" role="menuitem" onClick={() => { setUserMenuOpen(false); navigate("/provider/users"); }}>Staff</button>
               <button type="button" role="menuitem" disabled={signingOut} onClick={() => void signOut()}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
@@ -60,32 +59,10 @@ function ProviderShellContent(props: {
         </div>
       </header>
 
-      <nav className="provider-shell__nav" aria-label="Provider workspace">
-        <div className="provider-shell__nav-inner">
-          {providerNavigation.map((entry) => {
-            const active = entry.routes.includes(providerRoute(props.pathname) || "");
-            return (
-              <button
-                key={entry.path}
-                type="button"
-                className={active ? "provider-shell__tab provider-shell__tab--active" : "provider-shell__tab"}
-                onClick={() => navigate(entry.path)}
-                aria-current={active ? "page" : undefined}
-              >
-                {entry.label}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-
       <main className="provider-shell__main">
         <ProviderContextBoundary><ProviderPage pathname={props.pathname} /></ProviderContextBoundary>
       </main>
-
-      <footer className="provider-shell__footer">
-        <span>Provider access</span>
-      </footer>
+      <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation} activePath={providerNavigationPath(props.pathname)} />
     </div>
   );
 }

@@ -42,6 +42,57 @@ async function click(label: string) {
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes(label))?.click());
 }
 
+it("keeps nearby discovery available if the membership service fails", async () => {
+  api.memberships.mockRejectedValue(new Error("Memberships unavailable"));
+  await render("dialog");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Memberships unavailable");
+  expect(api.nearby).toHaveBeenCalledOnce();
+});
+
+it("keeps keyboard focus in the zonity dialog and returns it on Escape", async () => {
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" session={{} as Session} />));
+  const trigger = Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes("Find a zonity"))!;
+  trigger.focus();
+  await click("Find a zonity");
+  const dialog = element.querySelector('[role="dialog"]')!;
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  const first = dialog.querySelector<HTMLButtonElement>("button")!;
+  first.focus();
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true })));
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement).not.toBe(first);
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
+it("lists every zonity without picking the first and remembers the explicit choice between destinations", async () => {
+  api.memberships.mockResolvedValue({ memberships: [
+    { zone_id: "north", name: "North Court" },
+    { zone_id: "south", name: "South Court" }
+  ] });
+  const open = async (pathname: string) => {
+    await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} session={{} as Session} />));
+  };
+  await open("/app");
+  const picker = element.querySelector("select")!;
+  expect(Array.from(picker.options, (option) => option.label)).toEqual(["Choose a zonity", "North Court", "South Court"]);
+  expect(picker.value).toBe("");
+  await act(async () => {
+    picker.value = picker.options[2].value;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(picker.selectedOptions[0].label).toBe("South Court");
+  expect(element.textContent).toContain("Orderable offerings");
+
+  await open("/app/activity");
+  expect(element.querySelector("h1")?.textContent).toBe("Activity");
+  await open("/app/account");
+  expect(Array.from(element.querySelectorAll("li"), (row) => row.textContent)).toEqual(["North Court", "South Court"]);
+  await open("/app");
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe("South Court");
+});
+
 it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches a chosen pin only on request", async (surface) => {
   await render(surface);
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);

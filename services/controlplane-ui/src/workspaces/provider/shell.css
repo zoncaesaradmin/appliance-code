@@ -1,5 +1,4 @@
-/* Provider workspace: one authenticated provider, with the same calm landing
-   rhythm as the customer shell and no operator-style organization switcher. */
+/* The provider workspace shows one explicitly resolved provider at a time. */
 .provider-shell {
   --provider-bg: #fffaf5;
   --provider-brand: #7f1d3d;
@@ -128,73 +127,10 @@
   opacity: 0.6;
 }
 
-.provider-shell__nav {
-  border-bottom: 1px solid var(--provider-border);
-  background: rgba(255, 255, 255, 0.7);
-  padding: 0 clamp(1.25rem, 5vw, 4.5rem);
-}
-
-.provider-shell__nav-inner {
-  display: flex;
-  width: min(76rem, 100%);
-  margin: 0 auto;
-  gap: 1.7rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.provider-shell__nav-inner::-webkit-scrollbar {
-  display: none;
-}
-
-.provider-shell__tab {
-  position: relative;
-  min-height: 2.8rem;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--provider-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.provider-shell__tab::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: transparent;
-  content: "";
-}
-
-.provider-shell__tab:hover,
-.provider-shell__tab:focus-visible,
-.provider-shell__tab--active {
-  color: var(--provider-brand);
-}
-
-.provider-shell__tab--active::after {
-  background: var(--provider-brand);
-}
-
 .provider-shell__main {
   width: min(76rem, 100%);
   margin: 0 auto;
   padding: clamp(1.25rem, 4vw, 3.5rem);
-}
-
-.provider-shell__footer {
-  width: min(76rem, 100%);
-  margin: 0 auto;
-  padding: 0 clamp(1.25rem, 4vw, 3.5rem) 1.5rem;
-  color: #7b847c;
-  font-size: 0.72rem;
 }
 
 .provider-workspace {
@@ -225,80 +161,13 @@
   line-height: 0.92;
 }
 
-.provider-home {
-  display: grid;
-  gap: 2rem;
-  padding: clamp(1rem, 3vw, 2.5rem) 0 4rem;
-}
-
-.provider-home__intro {
-  max-width: 44rem;
-}
-
-.provider-home__intro h1 {
-  max-width: 16ch;
-  margin: 0;
-  color: var(--provider-ink);
-  font-size: clamp(2.5rem, 6vw, 5rem);
-  font-weight: 760;
-  letter-spacing: -0.07em;
-  line-height: 0.95;
-}
-
-.provider-home__intro > p:last-child {
-  max-width: 38rem;
-  margin: 1rem 0 0;
-  color: var(--provider-muted);
-  font-size: 1.05rem;
-  line-height: 1.6;
-}
-
-.provider-home__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.provider-home__grid .workspace-card {
-  display: grid;
-  align-content: space-between;
-  gap: 1.5rem;
-  min-height: 11rem;
-}
-
-.provider-home__value {
-  display: block;
-  margin-bottom: 1rem;
-  color: var(--provider-ink);
-  font-size: 1.2rem;
-}
-
-@media (max-width: 800px) {
-  .provider-home__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 680px) {
   .provider-shell__header {
     align-items: center;
     gap: 0.75rem;
   }
 
-  .provider-shell__nav {
-    padding: 0 1.2rem;
-  }
-
-  .provider-shell__nav-inner {
-    gap: 1rem;
-  }
-
   .provider-shell__main {
     padding: 1.25rem 1.2rem 2.5rem;
   }
-
-  .provider-shell__footer {
-    padding: 0 1.2rem calc(1rem + env(safe-area-inset-bottom));
-  }
-
 }

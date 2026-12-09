@@ -1,0 +1,18 @@
+:root { font-family: system-ui, sans-serif; color: #1e3027; background: #eef3eb; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.prototype { max-width: 42rem; margin: auto; min-height: 100dvh; padding-bottom: 6rem; background: #fff; }
+header { padding: 1rem 1.25rem; background: #184a38; color: white; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+main { padding: 1.25rem; }
+h1 { font-size: 1.7rem; } h2 { font-size: 1.25rem; }
+button, input, select { font: inherit; min-height: 2.75rem; }
+button { border: 1px solid #aac0ad; border-radius: .6rem; padding: .6rem .9rem; background: white; color: #174332; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #65a77b; outline-offset: 2px; }
+.cards, ul { display: grid; gap: .75rem; margin: 1rem 0; padding: 0; list-style: none; }
+.card, .workspace-resource { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding: 1rem; border: 1px solid #cddace; border-radius: .75rem; background: #f8fbf7; text-align: left; }
+.workspace-resource h3, .workspace-resource p { margin: 0; }
+label { display: grid; gap: .35rem; margin: 1rem 0; }
+input, select { border: 1px solid #91a999; border-radius: .5rem; padding: .5rem; width: 100%; }
+nav { position: fixed; bottom: 0; width: min(100%, 42rem); display: flex; justify-content: space-around; gap: .3rem; padding: .65rem .4rem max(.65rem, env(safe-area-inset-bottom)); background: white; border-top: 1px solid #cddace; }
+nav button { flex: 1; }
+[role="alert"] { color: #a12c20; }

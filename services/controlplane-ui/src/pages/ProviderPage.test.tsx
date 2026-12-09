@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProviderPage } from "./ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
+import { ResourceBoundary } from "../platform/ResourceBoundary";
 import type { CatalogOffering, OfferingAccessRequest } from "../workspaces/provider/api/types";
 
 const api = vi.hoisted(() => ({
@@ -26,7 +27,7 @@ function access(values: Partial<OfferingAccessRequest> = {}): OfferingAccessRequ
 function offering(values: Partial<CatalogOffering> = {}): CatalogOffering {
   return { slug: "sample", name: "Sample", description: "Sample definition", enabled: true, runnable: false, version: 4, updated_at: "", authorized_actions: ["disable"], participation: access(), ...values };
 }
-function TestPage(props: { pathname: string }) { return <ProviderContextBoundary><ProviderPage {...props} /></ProviderContextBoundary>; }
+function TestPage(props: { pathname: string }) { return <ResourceBoundary><ProviderContextBoundary><ProviderPage {...props} /></ProviderContextBoundary></ResourceBoundary>; }
 let element: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
@@ -45,11 +46,11 @@ async function click(selector: string) { await act(async () => (element.querySel
 
 it("loads context once and only the resource required by each route", async () => {
   await render("/provider");
-  expect(element.querySelector("h1")?.textContent).toBe("Keep your service ready.");
+  expect(element.querySelector("h1")?.textContent).toBe("Dashboard");
   expect(element.querySelector("select")).toBeNull();
   expect(element.querySelector("form")).toBeNull();
-  expect(element.textContent).toContain("Business profile");
-  expect(api.listOperatorOfferings).not.toHaveBeenCalled();
+  expect(element.textContent).toContain("Your offerings");
+  expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
@@ -62,6 +63,29 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.listBusinessTools).not.toHaveBeenCalled();
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   expect(api.getProviderContext).toHaveBeenCalledTimes(1);
+});
+
+it("lists all enabled offerings on the dashboard without exposing configuration actions", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ slug: "water", name: "Water cans" }),
+    offering({ slug: "laundry", name: "Laundry", enabled: false }),
+    offering({ slug: "pickup", name: "Pickup", participation: access({ enabled: false }) })
+  ]);
+  await render("/provider");
+  expect(Array.from(element.querySelectorAll(".workspace-resource h3"), (heading) => heading.textContent)).toEqual(["Water cans", "Laundry"]);
+  expect(element.textContent).toContain("Currently unavailable from the operator");
+  expect(element.querySelector('[aria-label="More options for Water cans"]')).toBeNull();
+  expect(element.querySelector('a[href="/provider/offerings"]')?.textContent).toBe("Manage offerings");
+});
+
+it("does not suggest browsing offerings while the dashboard is loading or has failed", async () => {
+  let reject!: (reason: Error) => void;
+  api.listOperatorOfferings.mockReturnValue(new Promise((_resolve, fail) => { reject = fail; }));
+  await render("/provider");
+  expect(element.querySelector('a[href="/provider/operator-offerings"]')).toBeNull();
+  await act(async () => reject(new Error("Unavailable")));
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Unavailable");
+  expect(element.querySelector('a[href="/provider/operator-offerings"]')).toBeNull();
 });
 
 it.each(["/provider/tools/catalog/unknown", "/provider/offerings/definition-only/settings"])("rejects unknown route %s without loading a guessed tab", async (path) => {
@@ -111,7 +135,7 @@ it("creates a provider directly from a completed profile", async () => {
   await act(async () => element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(api.createProvider).toHaveBeenCalledWith({ name: "Local Services", description: "" });
   expect(element.querySelector("form")).toBeNull();
-  expect(element.textContent).toContain("Keep your service ready.");
+  expect(element.textContent).toContain("Dashboard");
 });
 
 it("keeps the editable profile on its own route", async () => {
@@ -139,19 +163,19 @@ it("keeps enabled participation visible and disableable when operator availabili
   api.listOperatorOfferings.mockResolvedValueOnce([offering({ enabled: false })]).mockResolvedValueOnce([offering({ enabled: false, participation: access({ enabled: false }), authorized_actions: [] })]);
   api.setProviderOfferingAccess.mockResolvedValue(access({ enabled: false }));
   await render("/provider/offerings");
-  expect(element.querySelectorAll("article")).toHaveLength(1);
+  expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
   expect(element.textContent).toContain("Currently unavailable from the operator");
   await click('[aria-haspopup="menu"]');
   await click('[role="menuitem"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", false);
-  expect(element.querySelectorAll("article")).toHaveLength(0);
-  expect(element.textContent).toContain("Enable offering +");
+  expect(element.querySelectorAll(".workspace-resource")).toHaveLength(0);
+  expect(element.textContent).toContain("Browse offerings");
 });
 
 it("shows one card only for enabled participation", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering(), offering({ slug: "other", name: "Other", participation: access({ enabled: false }), authorized_actions: ["enable"] })]);
   await render("/provider/offerings");
-  expect(element.querySelectorAll("article")).toHaveLength(1);
+  expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
   expect(element.textContent).not.toContain("Other");
 });
 
