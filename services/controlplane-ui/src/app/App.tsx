@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { clearAuth, loadAuth, saveAuth, setAuthPersist } from "../auth";
+import React, { useEffect, useRef, useState } from "react";
+import { captureAuthSession, clearAuth, isAuthSessionCurrent, loadAuth, saveAuth, setAuthPersist } from "../auth";
 import { AuthLayout } from "./AuthLayout";
 import { ApplicationLoginPage } from "./ApplicationLoginPage";
 import { ProviderLoginPage } from "./ProviderLoginPage";
@@ -33,6 +33,7 @@ import { OperatorShell } from "./OperatorShell";
 import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
+import { ApiError } from "../platform/api/transport";
 
 export function App(): React.JSX.Element {
   const [location, setLocation] = useState({
@@ -52,19 +53,41 @@ export function App(): React.JSX.Element {
   const [refreshKey, setRefreshKey] = useState(0);
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
+  const consumedSync = useRef([bootstrapSync, appSync]);
   const providerHost = isProviderHost(window.location.hostname);
   const operatorHost = isOperatorHost(window.location.hostname);
+
+  useEffect(() => {
+    const expired = (event: Event) => {
+      const audience = (event as CustomEvent<string>).detail;
+      if (audience === "provider") { setProviderAuthenticated(false); navigate("/provider/login", true); }
+      else if (audience === "customer") { setApplicationAuthenticated(false); navigate("/app/login", true); }
+      else if (audience === "console" || audience === "operator") {
+        clearAuth(); setShellState((current) => ({ ...current, session: null }));
+        navigate(audience === "operator" ? "/operator/login" : "/console/login", true);
+      }
+    };
+    window.addEventListener("zon-resource-expired", expired);
+    return () => window.removeEventListener("zon-resource-expired", expired);
+  }, []);
 
   useEffect(() => {
     const onPopState = () =>
       setLocation({ pathname: window.location.pathname || "/", search: window.location.search || "" });
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    const storage = (event: StorageEvent) => {
+      if (!event.key || event.key === "appliance.controlplane-ui.auth") {
+        setShellState((current) => ({ ...current, booting: true, session: null }));
+        setRefreshKey((value) => value + 1);
+      }
+    };
+    window.addEventListener("storage", storage);
+    return () => { window.removeEventListener("popstate", onPopState); window.removeEventListener("storage", storage); };
   }, []);
 
   useEffect(() => {
     const providerEntry = isProviderEntryPath(location.pathname, window.location.hostname);
-    const operatorEntry = operatorHost && isOperatorHostPath(location.pathname, window.location.hostname);
+    const operatorEntry = isOperatorPath(location.pathname) || (operatorHost && isOperatorHostPath(location.pathname, window.location.hostname));
     const applicationEntry = isApplicationPath(location.pathname) || isApplicationEntryPath(location.pathname, shellState.profile) || isGeoEntryPath(location.pathname, shellState.profile) || isGeoPath(location.pathname);
     document.title = providerEntry ? "Zonited provider" : operatorEntry ? "Zonited operator" : applicationEntry ? "Zonited" : "Zon Appliance";
   }, [location.pathname, shellState.profile, operatorHost, providerHost]);
@@ -107,10 +130,11 @@ export function App(): React.JSX.Element {
             setApplicationAuthenticated(false);
           }
         } else if (loadAuth()) {
+          const sessionAtStart = captureAuthSession();
           try {
             session = await client.getSession();
-          } catch {
-            clearAuth();
+          } catch (reason) {
+            if (!ignore && isAuthSessionCurrent(sessionAtStart.generation) && reason instanceof ApiError && reason.status === 401) clearAuth();
           }
         }
         if (!ignore) {
@@ -138,20 +162,23 @@ export function App(): React.JSX.Element {
   // After mutations that declare shell.bootstrap / app, refresh capabilities
   // and session without returning to the boot screen.
   useEffect(() => {
+    if (consumedSync.current[0] === bootstrapSync && consumedSync.current[1] === appSync) return;
+    consumedSync.current = [bootstrapSync, appSync];
     if (bootstrapSync === 0 && appSync === 0) {
       return;
     }
-    if (!shellState.session && !loadAuth()) {
+    const sessionAtStart = captureAuthSession();
+    if (!sessionAtStart.tokens) {
       return;
     }
     let ignore = false;
     void (async () => {
       try {
         const [capabilities, session] = await Promise.all([
-          client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse)),
-          client.getSession().catch(() => null)
+          client.getCapabilities(),
+          client.getSession()
         ]);
-        if (ignore) {
+        if (ignore || !isAuthSessionCurrent(sessionAtStart.generation)) {
           return;
         }
         if (!session) {
@@ -165,14 +192,17 @@ export function App(): React.JSX.Element {
           capabilities: capabilities.capabilities,
           session
         }));
-      } catch {
-        // Keep existing shell state; surface errors on the next full boot.
+      } catch (reason) {
+        if (!ignore && isAuthSessionCurrent(sessionAtStart.generation) && reason instanceof ApiError && reason.status === 401) {
+          clearAuth();
+          setShellState((current) => ({ ...current, session: null, capabilities: [] }));
+        }
       }
     })();
     return () => {
       ignore = true;
     };
-  }, [bootstrapSync, appSync, shellState.session]);
+  }, [bootstrapSync, appSync]);
 
   useEffect(() => {
     const pathname = location.pathname;
@@ -287,15 +317,15 @@ export function App(): React.JSX.Element {
   }
 
   async function handleApplicationLogout(): Promise<void> {
-    await applicationAuth.logout().catch(() => undefined);
     setApplicationAuthenticated(false);
     navigate("/app/login", true);
+    await applicationAuth.logout().catch(() => undefined);
   }
 
   async function handleProviderLogout(): Promise<void> {
-    await providerAuth.logout().catch(() => undefined);
     setProviderAuthenticated(false);
     navigate("/provider/login", true);
+    await providerAuth.logout().catch(() => undefined);
   }
 
   if (shellState.booting) {

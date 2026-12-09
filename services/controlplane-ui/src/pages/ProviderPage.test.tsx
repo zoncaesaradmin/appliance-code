@@ -45,8 +45,10 @@ async function click(selector: string) { await act(async () => (element.querySel
 
 it("loads context once and only the resource required by each route", async () => {
   await render("/provider");
-  expect(element.querySelector("h1")?.textContent).toBe("Local Services");
+  expect(element.querySelector("h1")?.textContent).toBe("Keep your service ready.");
   expect(element.querySelector("select")).toBeNull();
+  expect(element.querySelector("form")).toBeNull();
+  expect(element.textContent).toContain("Business profile");
   expect(api.listOperatorOfferings).not.toHaveBeenCalled();
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
@@ -108,7 +110,14 @@ it("creates a provider directly from a completed profile", async () => {
   });
   await act(async () => element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(api.createProvider).toHaveBeenCalledWith({ name: "Local Services", description: "" });
-  expect(element.querySelector("h1")?.textContent).toBe("Local Services");
+  expect(element.querySelector("form")).toBeNull();
+  expect(element.textContent).toContain("Keep your service ready.");
+});
+
+it("keeps the editable profile on its own route", async () => {
+  await render("/provider/profile");
+  expect(element.querySelector("form")).not.toBeNull();
+  expect(element.textContent).toContain("Provider profile");
 });
 
 it("keeps the catalog action during loading, failure, retry and empty success", async () => {
@@ -163,14 +172,15 @@ it("uses authorized actions rather than inferring permission from approved state
   expect(element.textContent).not.toContain("Request approval");
 });
 
-it("requests participation only through the returned request action and reloads authoritative state", async () => {
-  api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: undefined, authorized_actions: ["request"] })]).mockResolvedValueOnce([offering({ participation: access({ status: "pending", enabled: false }), authorized_actions: [] })]);
-  api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "pending", enabled: false }));
+it("requests and enables participation in one action when approval is automatic", async () => {
+  api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: undefined, authorized_actions: ["request"] })]).mockResolvedValueOnce([offering({ participation: access({ status: "approved", enabled: true }), authorized_actions: ["disable"] })]);
+  api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "approved", enabled: true }));
   await render("/provider/operator-offerings");
   expect((element.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
   await click('button.button--primary');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
-  expect(element.textContent).toContain("Approval pending");
+  expect(element.textContent).toContain("Enabled for this provider");
+  expect(element.textContent).toContain("Sample enabled.");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
 

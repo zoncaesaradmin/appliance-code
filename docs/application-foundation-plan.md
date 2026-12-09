@@ -57,8 +57,9 @@ Preserve these established behaviors:
   the provider and first administrator membership transactionally, without approval.
 - Provider existence, participation approval, provider enablement, coverage,
   and application transactions are independent operations.
-- Participation approval leaves enablement off by default. Providers explicitly
-  enable approved participation and can later disable/re-enable it.
+- Provider participation requests are auto-approved and enabled by default. A
+  manual approval policy can preserve the operator-review path; providers can
+  later disable and re-enable approved participation.
 - Providers and operators can deactivate coverage. Provider removal of coverage
   does not disable the provider; reactivation after operator deactivation follows
   the domain's request policy rather than silently undoing that decision.
@@ -262,9 +263,10 @@ this plan does not implement a new zonity-admin request product or approval UI.
 
 ### 7.1 Participation
 
-Profile completion -> available operator catalog -> request participation ->
-authorized operator decision -> approved participation, disabled initially ->
-provider explicitly enables -> application entry becomes available when implemented.
+Profile completion -> available operator catalog -> provider request ->
+default auto-approval and enablement -> application entry becomes available when
+implemented. A manual approval policy may insert an authorized operator decision
+before provider enablement without changing the participation boundary.
 
 Keep one participation record per `(provider_id, offering_slug)`, carrying its
 operator ownership and current approval reference. Approval attempts are separate

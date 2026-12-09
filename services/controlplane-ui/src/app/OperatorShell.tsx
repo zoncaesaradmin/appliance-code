@@ -6,12 +6,18 @@ import type { Session } from "../types";
 import "../platform/components/workspace.css";
 import "../workspaces/operator/shell.css";
 import { operatorNavigation as operatorPaths } from "../workspaces/operator/routes";
+import { ResourceBoundary } from "../platform/ResourceBoundary";
+import { captureAuthSession } from "../auth";
+
+export function OperatorShell(props: Parameters<typeof OperatorShellContent>[0]) {
+  return <ResourceBoundary audience={`operator:${props.session.operatorUserId}`} key={`${props.session.operatorUserId}:${captureAuthSession().generation}`}><OperatorShellContent {...props} /></ResourceBoundary>;
+}
 
 function hasPermission(session: Session, permission: string): boolean {
   return session.permissions.some((item) => item.trim().toLowerCase() === permission);
 }
 
-export function OperatorShell(props: {
+function OperatorShellContent(props: {
   pathname: string;
   session: Session;
   capabilities: string[];

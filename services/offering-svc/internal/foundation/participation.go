@@ -144,6 +144,18 @@ func (s *PostgresStore) RequestOfferingAccess(ctx context.Context, actor, provid
 		item.ReviewReason = next.Reason
 		item.ReviewedAt = next.ReviewedAt
 		item.ReviewedBy = autoApprovalActor
+		result, err := tx.ExecContext(ctx, `UPDATE offering_participations SET enabled=true WHERE provider_id=$1 AND catalog_slug=$2 AND operator_account_id=$3 AND current_request_id=$4 AND NOT suspended`, item.ProviderID, item.CatalogSlug, item.OperatorAccountID, item.ID)
+		if err != nil {
+			return AccessRequest{}, err
+		}
+		if enabled, err := result.RowsAffected(); err != nil {
+			return AccessRequest{}, err
+		} else if enabled == 1 {
+			item.Enabled = true
+			if err = auditAccess(ctx, tx, autoApprovalActor, item.OperatorAccountID, "participation.enabled", item.ID, map[string]bool{"enabled": true}); err != nil {
+				return AccessRequest{}, err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return item, err

@@ -1,42 +1,33 @@
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useState } from "react";
 import { Card, PageFrame } from "../components";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
 import type { DNSRecord } from "../types";
+import { useAction, useResource } from "../platform/useResource";
+import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
+
+const loadDNS = (signal: AbortSignal) => client.listDNSRecords(signal);
 
 /** Admin → LAN Services → DNS: LAN DNS zone records for the appliance. */
 export function DNSPage(): React.JSX.Element {
-  const [zone, setZone] = useState("appliance.internal");
-  const [records, setRecords] = useState<DNSRecord[]>([]);
+  const resource = useResource(loadDNS, { key: ["console", "dns"] });
+  const zone = resource.data?.zone || "";
+  const records: DNSRecord[] = resource.data?.items || [];
+  const action = useAction();
   const [name, setName] = useState("");
   const [ipv4, setIPv4] = useState("");
   const [ttl, setTTL] = useState("300");
-  const [message, setMessage] = useState("");
-
-  async function refreshRecords() {
-    const response = await client.listDNSRecords();
-    setZone(response.zone);
-    setRecords(response.items);
-  }
-
-  useEffect(() => {
-    void refreshRecords();
-  }, []);
 
   async function submitRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await client.upsertDNSRecord(name, { ipv4, ttl: Number(ttl) });
-    setName("");
-    setIPv4("");
-    setTTL("300");
-    setMessage("DNS record saved.");
-    await refreshRecords();
+    await action.run(() => client.upsertDNSRecord(name, { ipv4, ttl: Number(ttl) }), () => {
+      setName(""); setIPv4(""); setTTL("300");
+      return resource.reconcile();
+    }, "DNS record saved.", resource.retry);
   }
 
   async function removeRecord(recordName: string) {
-    await client.deleteDNSRecord(recordName);
-    setMessage("DNS record deleted.");
-    await refreshRecords();
+    await action.run(() => client.deleteDNSRecord(recordName), resource.reconcile, "DNS record deleted.", resource.retry);
   }
 
   return (
@@ -48,9 +39,10 @@ export function DNSPage(): React.JSX.Element {
       onNavigate={navigate}
       tabs={[{ label: "DNS", path: "/admin/lan-services" }]}
     >
-      {message ? <div className="message">{message}</div> : null}
+      <ActionFeedback {...action} />
       <div className="grid-two">
         <Card title="DNS zone records" subtitle={`Zone: ${zone}`}>
+          <ResourceState {...resource} label="DNS records" />
           <div className="table-list">
             {records.map((record) => (
               <div className="table-list__row" key={record.fqdn}>
@@ -60,7 +52,7 @@ export function DNSPage(): React.JSX.Element {
                     {record.ipv4} · TTL {record.ttl}
                   </span>
                 </div>
-                <button className="button button--ghost" onClick={() => void removeRecord(record.name)}>
+                <button className="button button--ghost" disabled={action.working} onClick={() => void removeRecord(record.name)}>
                   Delete
                 </button>
               </div>
@@ -81,7 +73,7 @@ export function DNSPage(): React.JSX.Element {
               <span>TTL (seconds)</span>
               <input value={ttl} onChange={(event) => setTTL(event.target.value)} />
             </label>
-            <button className="button button--primary" type="submit">
+            <button className="button button--primary" type="submit" disabled={action.working}>
               Save record
             </button>
           </form>

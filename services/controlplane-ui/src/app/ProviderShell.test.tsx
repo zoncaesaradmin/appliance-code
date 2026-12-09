@@ -38,7 +38,24 @@ it("shows provider service navigation without operator-only tabs", async () => {
   expect(element.textContent).not.toContain("Channels");
   expect(element.textContent).not.toContain("Providers");
   expect(element.textContent).not.toContain("Users");
-  expect(element.textContent).toContain("Profile");
+  expect(element.textContent).not.toContain("Profile");
   expect(element.textContent).toContain("Staff");
   expect(element.querySelector(".provider-shell__nav-inner")?.className).toBe("provider-shell__nav-inner");
+});
+
+it("keeps profile and sign out in the predictable account menu", async () => {
+  const onLogout = vi.fn(async () => undefined);
+  await act(async () => {
+    root.render(<ProviderShell pathname="/provider" onLogout={onLogout} />);
+  });
+
+  await act(async () => (element.querySelector(".provider-shell__user") as HTMLButtonElement).click());
+  expect(element.querySelector('[role="menu"]')?.textContent).toContain("Profile");
+  expect(element.querySelector('[role="menu"]')?.textContent).toContain("Sign out");
+  await act(async () => (element.querySelector('[role="menuitem"]') as HTMLButtonElement).click());
+  expect(navigate).toHaveBeenCalledWith("/provider/profile");
+
+  await act(async () => (element.querySelector(".provider-shell__user") as HTMLButtonElement).click());
+  await act(async () => (element.querySelectorAll('[role="menuitem"]')[1] as HTMLButtonElement).click());
+  expect(onLogout).toHaveBeenCalledTimes(1);
 });

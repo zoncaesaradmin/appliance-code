@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, EmptyState, PageFrame, ResourceList, ResourceListRow, StatCard } from "../components";
 import { ApiError } from "../client";
 import { client } from "../lib/api";
@@ -6,8 +6,9 @@ import { capabilityBadge } from "../lib/format";
 import { ensureBlobType, isTextPreview } from "../lib/filePreview";
 import { navigate } from "../lib/navigate";
 import { useVideoPoster } from "../lib/useVideoPoster";
-import { useViewSyncGeneration, useViewSyncTag } from "../lib/viewSyncHooks";
-import type { ApplianceFileEntry, ApplianceIdentity, ApplianceSetupState, AuditEvent, FocusContent, Session, Version } from "../types";
+import type { ApplianceFileEntry, AuditEvent, FocusContent, Session } from "../types";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
 
 function focusVideoEntry(content: FocusContent): ApplianceFileEntry {
   const segments = content.resourcePath.split("/");
@@ -85,56 +86,18 @@ function formatActor(event: AuditEvent): string {
 }
 
 function AuditLogsPanel(): React.JSX.Element {
-  const [items, setItems] = useState<AuditEvent[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | undefined>();
   const [cursorStack, setCursorStack] = useState<Array<string | undefined>>([undefined]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const pageSync = useViewSyncGeneration("page");
-
   const pageIndex = cursorStack.length - 1;
   const currentCursor = cursorStack[pageIndex];
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await client.listAuditEvents({ limit: 10, cursor: currentCursor });
-        if (cancelled) {
-          return;
-        }
-        setItems(result.items);
-        setNextCursor(result.nextCursor);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        if (err instanceof ApiError && err.status === 403) {
-          setError("You do not have permission to read audit logs.");
-        } else {
-          setError(err instanceof Error ? err.message : "Failed to load audit logs");
-        }
-        setItems([]);
-        setNextCursor(undefined);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentCursor, pageSync]);
+  const audit = useResource(useCallback((signal: AbortSignal) => client.listAuditEvents({ limit: 10, cursor: currentCursor }, signal), [currentCursor]), { key: ["console", "audit", 10, currentCursor || null], staleTime: 15_000 });
+  const items = audit.data?.items || [], nextCursor = audit.data?.nextCursor;
+  const loading = audit.loading || audit.refreshing;
 
   return (
     <Card title="Audit Logs" subtitle="Newest security and mutation events first">
-      {error ? <EmptyState message={error} /> : null}
-      {!error && loading ? <EmptyState message="Loading audit events…" /> : null}
-      {!error && !loading && items.length === 0 ? <EmptyState message="No audit events yet." /> : null}
-      {!error && !loading && items.length > 0 ? (
+      <ResourceState {...audit} label="audit events" />
+      {audit.data && items.length === 0 ? <EmptyState message="No audit events yet." /> : null}
+      {items.length > 0 ? (
         <div className="stack">
           <ResourceList className="audit-log-list">
             {items.map((event) => (
@@ -196,15 +159,15 @@ export function HomePage(props: {
   session: Session;
   capabilities: string[];
 }): React.JSX.Element {
-  const [version, setVersion] = useState<Version | null>(null);
-  const [health, setHealth] = useState("unknown");
-  const [identity, setIdentity] = useState<ApplianceIdentity | null>(null);
-  const [setupState, setSetupState] = useState<ApplianceSetupState | null>(null);
-  const [focusContent, setFocusContent] = useState<FocusContent | null>(null);
+  const versionRead = useResource((signal) => client.getVersion(signal), { key: ["console", "version"], staleTime: 300_000 });
+  const healthRead = useResource((signal) => client.getReady(signal), { key: ["console", "health"], staleTime: 15_000 });
+  const identityRead = useResource((signal) => client.getIdentity(signal), { key: ["console", "identity"] });
+  const setupRead = useResource((signal) => client.getApplianceSetupState(signal), { key: ["console", "setup"] });
+  const focusRead = useResource((signal) => props.capabilities.includes("focus-content") ? client.getFocusContent(signal) : Promise.resolve(null), { key: ["console", "focus", props.capabilities.includes("focus-content")] });
+  const version = versionRead.data, health = healthRead.data?.status || "unknown", identity = identityRead.data;
+  const setupState = setupRead.data, focusContent = focusRead.data;
   const [focusPlaybackURL, setFocusPlaybackURL] = useState("");
   const [focusPlaybackError, setFocusPlaybackError] = useState("");
-  const pageSync = useViewSyncGeneration("page");
-  const setupTag = useViewSyncTag("setup");
   const showAudit = canReadAudit(props.session);
 
   const tabs = useMemo(() => {
@@ -217,23 +180,6 @@ export function HomePage(props: {
     }
     return next;
   }, [showAudit]);
-
-  useEffect(() => {
-    void (async () => {
-      const [nextVersion, nextHealth, nextIdentity, nextSetup, nextFocusContent] = await Promise.all([
-        client.getVersion().catch(() => null),
-        client.getReady().then((value) => value.status).catch(() => "degraded"),
-        client.getIdentity().catch(() => null),
-        client.getApplianceSetupState().catch(() => null),
-        props.capabilities.includes("focus-content") ? client.getFocusContent().catch(() => null) : Promise.resolve(null)
-      ]);
-      setVersion(nextVersion);
-      setHealth(nextHealth);
-      setIdentity(nextIdentity);
-      setSetupState(nextSetup);
-      setFocusContent(nextFocusContent);
-    })();
-  }, [pageSync, setupTag]);
 
   useEffect(() => {
     if (focusContent?.resourceType !== "video") {
@@ -302,6 +248,8 @@ export function HomePage(props: {
           </div>
           <div className="grid-two">
             <Card title="System overview" subtitle="Live control-plane identity and build details">
+              <ResourceState {...versionRead} label="version" />
+              <ResourceState {...identityRead} label="appliance identity" />
               <div className="detail-list">
                 <div>
                   <span>Canonical origin</span>

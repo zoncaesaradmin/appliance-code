@@ -1,9 +1,10 @@
 import React from "react";
 import "./async.css";
 
-export function ResourceState(props: { loading: boolean; error?: string; label: string; retry: () => void }) {
+export function ResourceState(props: { loading: boolean; refreshing?: boolean; data?: unknown; error?: string; label: string; retry: () => unknown }) {
   if (props.loading) return <p role="status">Loading {props.label}…</p>;
-  if (props.error) return <div className="workspace-feedback workspace-feedback--error" role="alert"><p>Could not load {props.label}. {props.error}</p><button type="button" className="button button--secondary" onClick={props.retry}>Retry {props.label}</button></div>;
+  if (props.error) return <div className="workspace-feedback workspace-feedback--error" role="alert"><p>{props.data === undefined ? "Could not load" : "Could not refresh"} {props.label}. {props.error}</p><button type="button" className="button button--secondary" onClick={() => void props.retry()}>Retry {props.label}</button></div>;
+  if (props.refreshing) return <p className="resource-refreshing">Updating {props.label}…</p>;
   return null;
 }
 

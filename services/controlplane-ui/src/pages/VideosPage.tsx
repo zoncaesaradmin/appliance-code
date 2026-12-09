@@ -1,4 +1,7 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
+import { requestViewSync } from "../lib/viewSync";
 import { EmptyState, PageFrame } from "../components";
 import { VideoCard } from "../components/video/VideoCard";
 import { exitPlayerFullscreen, VideoPlayerOverlay } from "../components/video/VideoPlayerOverlay";
@@ -38,8 +41,9 @@ function describeDestinationPath(directory: string, selectedFile: File | null): 
 export function VideosPage(props: { session: Session }): React.JSX.Element {
   const canManage = canManageVideoLibrary(props.session);
   const television = isTelevisionUserAgent();
-  const [shelves, setShelves] = useState(buildVideoShelves([]));
-  const [loading, setLoading] = useState(true);
+  const library = useResource(async (signal) => buildVideoShelves(playableVideos(await collectVideoTree((path) => client.listVideoLibrary(path, signal)))), { key: ["console", "videos"], timeoutMs: 60_000 });
+  const shelves = library.data || buildVideoShelves([]);
+  const loading = library.loading;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showUploadDialog, setShowUploadDialog] = useState(false);
@@ -65,23 +69,10 @@ export function VideosPage(props: { session: Session }): React.JSX.Element {
   );
   const videoCount = shelves.reduce((count, shelf) => count + shelf.videos.length, 0);
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(afterWrite = false) {
     setError("");
-    try {
-      const rows = await collectVideoTree((path) => client.listVideoLibrary(path));
-      setShelves(buildVideoShelves(playableVideos(rows)));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Could not list videos.");
-      setShelves([]);
-    } finally {
-      setLoading(false);
-    }
+    return afterWrite ? library.reconcile() : library.retry();
   }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
 
   useEffect(() => {
     if (loading || playing || showUploadDialog || pendingDelete || inspecting) {
@@ -132,7 +123,7 @@ export function VideosPage(props: { session: Session }): React.JSX.Element {
         detail: `${result.path} is ${result.status === "ready" ? "ready to play" : "available"} (${formatBytes(result.size)}).`
       });
       setShowUploadDialog(false);
-      await refresh();
+      await refresh(true);
     } catch (err) {
       const detail = err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Upload failed.";
       setError(detail);
@@ -161,7 +152,7 @@ export function VideosPage(props: { session: Session }): React.JSX.Element {
       setMessage(`Deleted ${target}.`);
       setPendingDelete(null);
       setInspecting(null);
-      await refresh();
+      await refresh(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Delete failed.");
       setPendingDelete(null);
@@ -282,6 +273,7 @@ export function VideosPage(props: { session: Session }): React.JSX.Element {
             </div>
           ) : null}
 
+          <ResourceState {...library} label="video library" />
           {loading ? (
             <EmptyState message="Loading video library…" />
           ) : videoCount === 0 ? (
@@ -434,6 +426,7 @@ export function VideosPage(props: { session: Session }): React.JSX.Element {
 						type="button"
 						onClick={() => void client.putFocusContent({ resourceType: "video", resourcePath: inspecting.path, title: displayTitle(inspecting) }).then(() => {
 							setMessage(`${displayTitle(inspecting)} is now the current focus.`);
+                      requestViewSync({ regions: [], resources: [["console", "focus"]] });
 							setInspecting(null);
 						}).catch((err) => setError(err instanceof Error ? err.message : "Could not set current focus."))}
 					>

@@ -2,8 +2,14 @@ import React from "react";
 import { navigate } from "../lib/navigate";
 import { ApplicationWorkspacePage } from "../pages/ApplicationWorkspacePage";
 import type { Session } from "../types";
+import { ResourceBoundary } from "../platform/ResourceBoundary";
+import "../platform/components/workspace.css";
 
-export function ApplicationShell(props: {
+export function ApplicationShell(props: Parameters<typeof ApplicationShellContent>[0]) {
+  return <ResourceBoundary audience="customer"><ApplicationShellContent {...props} /></ResourceBoundary>;
+}
+
+function ApplicationShellContent(props: {
   pathname: string;
   session: Session;
   onLogout: () => Promise<void>;

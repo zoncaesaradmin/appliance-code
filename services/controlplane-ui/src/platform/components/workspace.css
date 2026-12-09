@@ -1,8 +1,7 @@
-/* Shared Zonited workspace treatment. Provider and operator pages use the
-   same Burgundy/Sage/Cream system while remaining scoped away from the
-   appliance administrator and customer surfaces. */
+/* Zonited brand surfaces. Appliance administration retains its own palette. */
 .provider-shell,
-.operator-shell {
+.operator-shell,
+.application-shell {
   --workspace-bg: var(--brand-background);
   --workspace-surface: rgba(255, 255, 255, 0.82);
   --workspace-surface-muted: rgba(234, 217, 198, 0.48);
@@ -132,3 +131,26 @@
   background: var(--surface-warm);
   color: var(--workspace-primary);
 }
+
+.application-shell .button--primary { background: var(--workspace-primary); color: var(--brand-background); }
+.application-shell .button--primary:hover:not(:disabled),
+.application-shell .button--primary:focus-visible { background: var(--workspace-primary-hover); }
+.application-shell .button--secondary { border: 1px solid var(--workspace-border); background: var(--workspace-secondary); color: var(--workspace-secondary-ink); }
+.application-shell .button--secondary:hover:not(:disabled) { background: var(--surface-warm); }
+:is(.provider-shell, .operator-shell, .application-shell) a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Shared account forms can also be reached from the operator workspace. */
+:is(.provider-shell, .operator-shell, .application-shell) .field :is(input, select, textarea) {
+  border-color: var(--workspace-border);
+  background: var(--workspace-surface);
+  color: var(--workspace-ink);
+}
+:is(.provider-shell, .operator-shell, .application-shell) .field :is(input, select, textarea):focus-visible {
+  outline: 3px solid var(--workspace-focus);
+  outline-offset: 2px;
+}
+:is(.provider-shell, .operator-shell, .application-shell) .field > span { color: var(--workspace-muted); }

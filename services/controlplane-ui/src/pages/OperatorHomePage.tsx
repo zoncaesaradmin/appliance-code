@@ -3,29 +3,13 @@ import { useResource } from "../platform/useResource";
 import { collectPages } from "../platform/api/pagination";
 import { operatorClient as client } from "../workspaces/operator/api";
 import { navigate } from "../lib/navigate";
-import type { CatalogOffering, OfferingAccessRequest } from "../offerings/contracts";
-import type { components } from "../openapi-types";
+import { operatorResources } from "../workspaces/operator/resources";
 
-type ProviderSummary = components["schemas"]["ProviderSummary"];
-
-type OperatorData = {
-  providers: ProviderSummary[];
-  offeringAccessRequests: OfferingAccessRequest[];
-  catalog: CatalogOffering[];
-};
-
-const emptyData: OperatorData = { providers: [], offeringAccessRequests: [], catalog: [] };
-
-async function loadOverview(signal: AbortSignal): Promise<OperatorData> {
-  const [providers, offeringAccessRequests, catalog] = await Promise.all([
-    client.listOperatorProviders(signal),
-    collectPages(async (cursor) => {
+async function loadPending(signal: AbortSignal) {
+  return collectPages(async (cursor) => {
       const page = await client.listOperatorOfferingAccessRequests({ status: "pending", limit: 100, ...(cursor ? { cursor } : {}) }, signal);
       return { items: page.requests, nextCursor: page.next_cursor };
-    }, signal),
-    client.listOfferingCatalog(signal)
-  ]);
-  return { providers, offeringAccessRequests, catalog };
+    }, signal);
 }
 
 function formatRequestDate(value: string): string {
@@ -34,10 +18,14 @@ function formatRequestDate(value: string): string {
 }
 
 export function OperatorHomePage(): React.JSX.Element {
-  const resource = useResource(loadOverview);
-  const data = resource.data || emptyData;
-  const hasData = !!resource.data;
-  const { loading, error } = resource;
+  const providers = useResource(client.listOperatorProviders, { key: operatorResources.providers });
+  const requests = useResource(loadPending, { key: [...operatorResources.requests, "pending-total"], staleTime: 15_000 });
+  const catalog = useResource(client.listOfferingCatalog, { key: operatorResources.catalog });
+  const resources = [providers, requests, catalog];
+  const error = resources.map((resource) => resource.error).filter(Boolean).join(" ");
+  const data = { providers: providers.data || [], offeringAccessRequests: requests.data || [], catalog: catalog.data || [] };
+  const hasData = requests.data !== undefined;
+  const loading = requests.loading;
 
   const enabledOfferings = data.catalog.filter((item) => item.enabled);
 
@@ -64,7 +52,7 @@ export function OperatorHomePage(): React.JSX.Element {
             <strong>We couldn’t load your operator dashboard.</strong>
             <span>{error}</span>
           </div>
-          <button type="button" onClick={resource.retry}>Try again</button>
+          <button type="button" onClick={() => { resources.filter((resource) => resource.error).forEach((resource) => void resource.retry()); }}>Try again</button>
         </div>
       ) : null}
 
@@ -76,12 +64,12 @@ export function OperatorHomePage(): React.JSX.Element {
         </article>
         <article className="operator-home__brief-item">
           <span>Providers live</span>
-          <strong>{!hasData ? "—" : data.providers.filter((item) => item.active).length}</strong>
+          <strong>{!providers.data ? "—" : data.providers.filter((item) => item.active).length}</strong>
           <small>active provider profiles</small>
         </article>
         <article className="operator-home__brief-item">
           <span>Offerings on</span>
-          <strong>{!hasData ? "—" : enabledOfferings.length}</strong>
+          <strong>{!catalog.data ? "—" : enabledOfferings.length}</strong>
           <small>ready for provider claims</small>
         </article>
         <button type="button" className="operator-home__brief-action" onClick={() => navigate("/operator/providers/requests")}>

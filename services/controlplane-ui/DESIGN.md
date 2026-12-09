@@ -32,7 +32,7 @@
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
 - The operator landing page is state-based: offering-access requests needing review, active providers, and enabled offerings are the first-order signals. Provider profile completion is self-service; offering access and coverage remain separate workflows. Network-load failures stay inline and recoverable with a retry action.
 - The provider business-tools tab shows only the tools enabled for that provider. A deeper platform-tool catalog shows every supported tool and lets provider admins enable or disable provider-owned state. It is independent of the operator offering catalog; provider operators and viewers see the enabled result.
-- The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; provider administrators request access there, and the operator approves or rejects each request.
+- The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; the default policy approves and enables in one action, while a manual policy retains operator review.
 - Authenticated provider users can review the read-only platform tool catalog before profile completion; completing the profile directly creates the provider-admin membership, while offering access and provider-owned state remain separate decisions.
 
 ## Provider foundation routes and contracts
@@ -43,8 +43,11 @@ profile, staff, enabled offerings and tools each have their own route. This is a
 foundation reorganization; no application-specific products, prices, coverage,
 orders or executable module entries are inferred from catalog definitions.
 
-`ProviderShell` owns one `ProviderContextBoundary`. Context loads once per shell
-mount and refreshes after a profile save, using `GET /api/provider/v1/provider/me`.
+`ProviderShell` owns one session resource scope and `ProviderContextBoundary`.
+Context uses `GET /api/provider/v1/provider/me`; same-scope refresh keeps children
+mounted. Complete profile edit responses update context directly; profile creation
+and staff changes reconcile context explicitly. A provider selection change clears
+dependent drafts, while ordinary same-provider refresh preserves them.
 The client also supports `?provider_id=...`. Resolve `selected_provider_id` against
 the returned memberships, or use the sole provider when selection is absent.
 Never select the first of multiple providers or apply its role to another provider.
@@ -55,8 +58,9 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 
 | Exact browser route | Page and reads after context resolution | Writes |
 | --- | --- | --- |
-| `/provider` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
-| `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/members` | POST to the same members resource |
+| `/provider` | Provider workspace home; uses the context profile only | None |
+| `/provider/profile` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
+| `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings` | Enabled participation; composed GET `/api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | PATCH `/api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}` |
 | `/provider/operator-offerings` | Operator-enabled definitions; same composed catalog read | Same enablement PATCH; POST `/api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
 | `/provider/tools` | Enabled tools; GET `/api/provider/v1/provider/providers/{id}/tools` | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |
@@ -84,6 +88,21 @@ request/audit details and reusable status badges. The queue uses opaque next/pre
 cursors; complete catalog editing and overview counts consume all cursors so an
 atomic replacement cannot silently omit unseen entries. Intermediate-page failures
 fail the complete resource rather than displaying a partial list as complete.
+
+## Resource freshness and palette boundaries
+
+Use the shared session-owned resource hooks and domain keys described in
+[UI resource lifecycle](../../docs/ui-resource-lifecycle.md). Refresh only the
+affected resource/card. Preserve successful content, dirty inputs, focus, map and
+player state during background reads. Show a quiet updating indicator or a targeted
+retry warning; a failed read after a successful write must still say the write was
+saved. Versioned editors retain the version paired with their draft baseline.
+
+Provider, customer and operator roots use Burgundy/Sage/Warm Cream/Espresso tokens,
+including shared form controls and account pages. Brand overrides are scoped to
+those roots. Appliance administration keeps its existing blue/slate console palette;
+shared refresh components inherit their surrounding audience's colors. No runtime
+fonts, assets, APIs or styling depend on a public network.
 
 Both the landing-page join dialog and `/app/discover` use
 `workspaces/customer/useNearbyDiscovery.ts`. Presentation stays with each entry:
@@ -135,6 +154,12 @@ timeouts, cancellation and request correlation. Provider calls include only thei
 cookie audience; the separate bearer-session adapter preserves operator/appliance
 refresh behavior. Provider pages do not import the appliance client. Moved facade
 methods and unused provider commerce facade methods/types have been removed.
+
+The provider landing route is a workspace home after profile completion. The
+editable profile is a separate `/provider/profile` route exposed from the
+signed-in account menu, alongside sign out. Before a profile exists, `/provider`
+continues to show the one-time completion form so the first provider can finish
+onboarding without an extra redirect.
 
 Approval DTOs require request reason, current/suspended state, authorized actions and `version`; operator decisions POST
 `/api/v1/operator/offering-access-requests/{id}` with
@@ -253,6 +278,12 @@ visual review remains part of integration; DOM tests do not certify visual contr
 
 ## Changelog
 
+- 2026-12-09: Added scoped shared resources, targeted mutation reconciliation,
+  preserved background card content/drafts and independent dashboard recovery.
+  Bounded resume/job scheduling and auth generations protect freshness without
+  whole-route reloads. Extended brand control scoping to the customer workspace
+  while retaining appliance console colors.
+
 - 2026-12-08: Split provider context/profile, staff, enabled offerings, offering
   catalog and tools into focused routes; introduced audience/domain clients over
   one transport, versioned operator review/catalog contracts and semantic controls.
@@ -267,10 +298,11 @@ visual review remains part of integration; DOM tests do not certify visual contr
   appliance administrator or customer surfaces.
 
 - 2026-12-07: Split provider offering discovery from approved provider service
-- 2026-12-07: Removed provider-profile approval; OTP users complete their profile directly and request operator approval only for offering access
+- 2026-12-07: Removed provider-profile approval; OTP users complete their profile directly and use one offering-enable action under the default auto-approval policy
   access. The main provider offerings tab now shows only approved services that
   remain enabled by the operator; `/provider/operator-offerings` lists the
-  operator catalog and submits per-service approval requests.
+  operator catalog and enables a provider offering with one action under the
+  default auto-approval policy.
 
 - 2026-12-07: Added a platform-owned business-tool catalog for providers.
   Provider users now see supported business tools separately from operator

@@ -36,7 +36,8 @@ func TestPostgresFoundation(t *testing.T) {
 		t.Helper()
 		db := cluster.Open(t, schemaSQL)
 		d := &foundationDirectory{role: "provider-admin"}
-		s, err := NewPostgresStore(db, d, nil)
+		policy := approval.Policy{Workflows: map[string]approval.Mode{offeringParticipationKind: approval.ModeManual}}
+		s, err := NewPostgresStoreWithPolicy(db, d, nil, policy)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,8 +125,8 @@ func TestPostgresFoundation(t *testing.T) {
 	t.Run("auto approval policy", func(t *testing.T) {
 		db := cluster.Open(t, schemaSQL)
 		d := &foundationDirectory{role: "provider-admin"}
-		policy := approval.Policy{Workflows: map[string]approval.Mode{offeringParticipationKind: approval.ModeAuto}}
-		s, err := NewPostgresStoreWithPolicy(db, d, nil, policy)
+		// The default store policy is the product's current low-friction mode.
+		s, err := NewPostgresStore(db, d, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +137,7 @@ func TestPostgresFoundation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if item.Status != approval.Approved || item.Version != 2 || item.ReviewedBy != autoApprovalActor || item.Enabled {
+		if item.Status != approval.Approved || item.Version != 2 || item.ReviewedBy != autoApprovalActor || !item.Enabled || !reflect.DeepEqual(item.AuthorizedActions, []string{"disable"}) {
 			t.Fatalf("automatic decision: %+v", item)
 		}
 		var decisions int
@@ -145,6 +146,13 @@ func TestPostgresFoundation(t *testing.T) {
 		}
 		if decisions != 1 {
 			t.Fatalf("automatic decision audit count=%d", decisions)
+		}
+		var enabled bool
+		if err := db.QueryRowContext(ctx, `SELECT enabled FROM offering_participations WHERE provider_id=$1 AND catalog_slug='auto-app'`, fixtureProvider).Scan(&enabled); err != nil {
+			t.Fatal(err)
+		}
+		if !enabled {
+			t.Fatal("automatic approval did not enable participation")
 		}
 	})
 	t.Run("rejection resubmission preserves history", func(t *testing.T) {

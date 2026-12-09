@@ -10,12 +10,12 @@ cleanup plan is [Application foundation and reusable approvals](application-foun
    The provider and initial administrator membership are created atomically.
 3. Operator-enabled offering definitions are visible in the provider catalog.
 4. The provider administrator requests participation independently of coverage.
-5. Authorized operator staff approve/reject the versioned request. Decisions and
-   request history are distinct from the provider's participation preferences.
-6. Approval leaves participation disabled. The provider explicitly enables it.
-7. Enabled participation appears on the provider offerings tab. The full catalog
+5. The default policy auto-approves the versioned request and enables participation
+   in one transaction. A deployment can switch to manual operator review without
+   changing the API or request history model.
+6. Enabled participation appears on the provider offerings tab. The full catalog
    remains reachable with Enable offering +, including after approvals.
-8. Provider disablement preserves approval/configuration/history; it does not delete
+7. Provider disablement preserves approval/configuration/history; it does not delete
    the provider. Application-specific readiness and coverage requirements belong to
    that application's separately agreed design.
 

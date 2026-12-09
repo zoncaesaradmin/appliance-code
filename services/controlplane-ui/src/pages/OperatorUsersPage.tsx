@@ -4,15 +4,16 @@ import { client } from "../lib/api";
 import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
 import { StatusBadge } from "../platform/components/StatusBadge";
 import { useAction, useResource } from "../platform/useResource";
+import { operatorResources } from "../workspaces/operator/resources";
 
-const loadUsers = () => client.listOperatorUsers();
+const loadUsers = (signal: AbortSignal) => client.listOperatorUsers(signal);
 
 export function OperatorUsersPage(props: { pathname: string }): React.JSX.Element {
   return props.pathname === "/operator/users" ? <OperatorUsersContent pathname={props.pathname} /> : <p role="alert">Operator page not found.</p>;
 }
 
 function OperatorUsersContent(props: { pathname: string }) {
-  const users = useResource(loadUsers);
+  const users = useResource(loadUsers, { key: operatorResources.users });
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const action = useAction();
@@ -22,7 +23,7 @@ function OperatorUsersContent(props: { pathname: string }) {
       <Card title="Create operator user" subtitle="Username and password are required. The new user receives the operator-member role.">
         <form className="workspace-form" onSubmit={(event) => {
           event.preventDefault();
-          void action.run(() => client.createOperatorUser({ username: username.trim(), password }), () => { setUsername(""); setPassword(""); users.retry(); }, "Operator user created.");
+          void action.run(() => client.createOperatorUser({ username: username.trim(), password }), () => { setUsername(""); setPassword(""); return users.reconcile(); }, "Operator user created.", users.retry);
         }}>
           <label className="workspace-field">Username<input className="workspace-input" value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="username" /></label>
           <label className="workspace-field">Temporary password<input className="workspace-input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="new-password" /></label>

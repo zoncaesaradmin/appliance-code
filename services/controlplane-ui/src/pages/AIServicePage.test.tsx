@@ -382,7 +382,7 @@ it("sorts the model dropdown by estimated parameters descending", async () => {
     "org/mid-3B (Chat capable)",
     "org/tiny-0.5B (Chat capable)"
   ]);
-  expect(api.getInferenceCatalog).toHaveBeenCalledWith({ sort: "parameters", order: "desc" });
+  expect(api.getInferenceCatalog).toHaveBeenCalledWith({ sort: "parameters", order: "desc" }, expect.any(AbortSignal));
 });
 
 it("shows serving ready-for-use and disables Enable when the selected model is already enabled", async () => {

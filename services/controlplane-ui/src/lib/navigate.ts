@@ -9,6 +9,9 @@ export function navigate(path: string, replace = false): void {
     }
     return;
   }
+  // Redirect effects and repeated tab selections must not create render loops
+  // or duplicate history entries when the destination is already current.
+  if (path === window.location.pathname + window.location.search + window.location.hash) return;
   if (replace) {
     window.history.replaceState({}, "", path);
   } else {

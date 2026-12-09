@@ -7,7 +7,7 @@ in the chart values.
 ```yaml
 approvalPolicy:
   workflows:
-    offering-participation: manual
+    offering-participation: auto
     zone-membership: auto-if-no-admin
 ```
 
@@ -23,5 +23,8 @@ The file is read once at service startup. An empty path preserves the built-in
 defaults for local development and older deployments. Invalid JSON or an
 unsupported mode stops the affected service at startup.
 
+Provider offering requests are auto-approved and enabled by default, so a provider
+uses one action to request access and start using an operator-enabled offering.
+Set `offering-participation: manual` when an operator review queue is required.
 The policy controls new requests. It does not rewrite existing request history
 or change already-approved memberships and participations.

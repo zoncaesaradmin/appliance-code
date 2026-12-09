@@ -43,7 +43,8 @@ without SQL can use the regular interface.
 Definitions describe supported application concepts. Operator availability is
 saved separately per operator account. Provider participation owns enabled state
 and references a distinct approval request. Decisions do not replace provider
-preferences. A request starts pending; approval permits explicit enablement.
+preferences. The default approval policy completes provider approval and
+enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
 
 The approval SDK contains pure, domain-neutral decision validation and replay/
@@ -75,6 +76,12 @@ capabilities are consumed only where its design needs them.
 4. Register its descriptor and audience routes explicitly in the composition root
    and UI registry. Catalog definition, implementation and eligibility are separate.
 5. Test the module and its boundary contracts, including isolation and failures.
+
+UI modules declare scoped keys and mutation effects alongside their API adapters;
+use [the UI resource lifecycle](ui-resource-lifecycle.md) for targeted refresh,
+session isolation, draft safety and request-count tests. Complete responses update
+the affected card directly; composed resources reconcile once without reloading
+the workspace. This browser cache never replaces backend authorization.
 
 Compiled descriptors never download code. A definition-only catalog entry remains
 distinguishable from a runnable module. A new application normally uses the existing

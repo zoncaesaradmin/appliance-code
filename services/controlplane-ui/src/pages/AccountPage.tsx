@@ -1,9 +1,11 @@
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useState } from "react";
 import { Card, EmptyState, PageFrame } from "../components";
 import { client } from "../lib/api";
 import { formatTimestamp } from "../lib/format";
 import { navigate } from "../lib/navigate";
 import type { APIToken, CreateTokenResponse, Session } from "../types";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
 
 function activeTokens(tokens: APIToken[]): APIToken[] {
   return tokens.filter((token) => !token.revokedAt);
@@ -14,7 +16,8 @@ export function AccountPage(props: {
   session: Session;
   onSignedOut: () => void;
 }): React.JSX.Element {
-  const [tokens, setTokens] = useState<APIToken[]>([]);
+  const tokenRead = useResource((signal) => props.pathname === "/account/api-keys" ? client.listTokens(signal) : Promise.resolve([]), { key: ["console", "tokens", props.pathname === "/account/api-keys"] });
+  const tokens = activeTokens(tokenRead.data || []);
   const [tokenName, setTokenName] = useState("");
   const [createdToken, setCreatedToken] = useState<CreateTokenResponse | null>(null);
   const [message, setMessage] = useState("");
@@ -31,16 +34,6 @@ export function AccountPage(props: {
   const [caDownloading, setCaDownloading] = useState(false);
   const [caMessage, setCaMessage] = useState("");
   const [caMessageTone, setCaMessageTone] = useState<"ok" | "error">("ok");
-
-  useEffect(() => {
-    if (props.pathname !== "/account/api-keys") {
-      return;
-    }
-    void client
-      .listTokens()
-      .then((items) => setTokens(activeTokens(items)))
-      .catch(() => setTokens([]));
-  }, [props.pathname]);
 
   async function createToken(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,7 +56,7 @@ export function AccountPage(props: {
       });
       setCreatedToken(response);
       setTokenName("");
-      setTokens(activeTokens(await client.listTokens()));
+      await tokenRead.reconcile();
       setMessageTone("ok");
       setMessage("API token created. Copy the secret now; it is only shown once.");
     } catch (error) {
@@ -83,7 +76,7 @@ export function AccountPage(props: {
         setCreatedToken(null);
         setCopied(false);
       }
-      setTokens(activeTokens(await client.listTokens()));
+      tokenRead.update((current) => current.filter((item) => item.id !== id));
       setMessageTone("ok");
       setMessage("API token revoked.");
     } catch (error) {
@@ -168,6 +161,7 @@ export function AccountPage(props: {
     >
       {props.pathname === "/account/api-keys" ? (
         <div className="stack">
+          <ResourceState {...tokenRead} label="API tokens" />
           <Card
             title="Appliance CA certificate"
             subtitle="Download the private CA so CLI clients can trust HTTPS to this appliance"

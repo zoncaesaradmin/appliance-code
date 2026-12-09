@@ -35,13 +35,15 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator/providers/requests` | Provider offering access requests | Existing operator bearer session | `/api/v1/operator/offering-access-requests` | Reviews provider requests for operator-enabled offerings |
 | `/operator/offerings` | Offering catalog administration | Existing operator bearer session | `/api/v1/operator/offerings` | Enables or disables platform offerings and reviews provider participation |
 | `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
-| `/provider` | `ProviderContextBoundary` and profile page | Provider session | `GET /api/provider/v1/provider/me`, profile `POST /api/provider/v1/provider/providers` | Resolves context once; renders business profile completion directly without fetching unrelated catalog/tools/staff |
+| `/provider` | `ProviderContextBoundary` and provider workspace home | Provider session | `GET /api/provider/v1/provider/me` | Resolves context once; after profile completion shows the provider workspace instead of reopening the profile form |
+| `/provider/profile` | Provider profile page, reached from the signed-in account menu | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` | Shows the editable business profile; sign out is beside it in the account menu |
 | `/provider/users` | Provider users tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/users` | Adds and reviews provider-scoped roles |
-| `/provider/offerings` | `EnabledOfferingsPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings`, `GET /api/provider/v1/offering/offering-access/{providerID}`, `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}` | Shows enabled participation cards, persistent Enable offering + entry and authorized disable menu; failures are visible |
-| `/provider/operator-offerings` | `OfferingCatalogPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings`, `GET /api/provider/v1/offering/offering-access/{providerID}`, `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}`, `POST /api/provider/v1/offering/operator-offerings/{catalogSlug}/request` | Shows available definitions, current approval/switch state, and request action; approval does not implicitly enable participation |
+| `/provider/offerings` | `EnabledOfferingsPage` | Provider session and selected-provider context | `GET /api/provider/v1/offering/operator-offerings?provider_id={providerID}` (all cursors), `PATCH /api/provider/v1/offering/offering-access/{providerID}/{catalogSlug}` | Shows enabled participation cards, persistent Enable offering + entry and authorized disable menu; shares composed data with catalog |
+| `/provider/operator-offerings` | `OfferingCatalogPage` | Provider session and selected-provider context | Same composed catalog GET and participation PATCH; `POST /api/provider/v1/offering/operator-offerings/{catalogSlug}/request` | Default request auto-approves and enables; one catalog reconciliation updates both views; manual-policy deployments retain review states |
 | `/provider/tools` | Provider enabled-business-tools tab | Provider audience session | `/api/provider/v1/provider/providers/{providerID}/tools` | Shows only the business tools enabled for the provider; provider admins can disable an enabled tool |
 | `/provider/tools/catalog` | Platform business-tool catalog | Provider audience session | `/api/provider/v1/provider/tools`, `/api/provider/v1/provider/providers/{providerID}/tools` | Shows every platform-supported business tool and lets provider admins enable or disable provider-owned tool state |
 | `/operator/outreach` | Customer outreach | Operator with `outreach.send` | `POST /api/v1/outreach/zonity-onboarding` | Sends an audited, opted-in onboarding message through channel-integration |
+| `/admin/backup-restore` | `BackupRestorePage` / `BackupOperationCard` | Existing console bearer session and backup permissions | POST configuration capture/import, POST system backup/restore; GET `/api/v1/system-backups/{id}` | Download/import keeps its existing confirmations; accepted backup/restore shows operation status, polling that card every three seconds only while running |
 
 The `/admin/...` paths are compatibility redirects to the corresponding
 `/operator/...` paths. `admin` remains an authorization role term where needed,
@@ -99,3 +101,17 @@ remains principal/scope-authorized independently of current service enablement.
 Scoped UI clients use shared transport and generated API wire types. Each visible
 page handles its own loading/error state. Service request logs carry request IDs and
 status without tokens, cookies, request bodies or private query data.
+
+## Resource refresh behavior
+
+The [UI lifecycle guide](ui-resource-lifecycle.md) inventories mutation policies and
+existing timers. API paths and authentication do not change for targeted refresh.
+The resource boundary shares reads by session/domain/selection/filter key; ordinary
+navigation reuses fresh data. Mutations update complete returned records or
+reconcile only their affected resource. The operator overview independently reads
+the existing provider, catalog and pending-request collections; retrying one failed
+card does not reload the other two. Provider staff writes explicitly refresh staff
+and context; tools use returned preferences without another GET. Console setup,
+notifications, focus and operational collections keep independent keys. No blanket
+POST interceptor, full-page reload, private PWA API caching or cross-origin push
+channel is added.

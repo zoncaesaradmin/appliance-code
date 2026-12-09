@@ -1,4 +1,7 @@
 import React, { FormEvent, useEffect, useMemo, useState } from "react";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
+import { requestViewSync } from "../lib/viewSync";
 import { Card, EmptyState, Icon, PageFrame, RowActionsMenu } from "../components";
 import { ApiError } from "../client";
 import { client } from "../lib/api";
@@ -96,15 +99,16 @@ function buildShelves(files: ApplianceFileEntry[]): FileShelf[] {
   }));
 }
 
-async function collectFileTree(path = ""): Promise<ApplianceFileEntry[]> {
-  const result = await client.listApplianceFiles(path);
+async function collectFileTree(path = "", signal?: AbortSignal): Promise<ApplianceFileEntry[]> {
+  signal?.throwIfAborted();
+  const result = await client.listApplianceFiles(path, signal);
   const files: ApplianceFileEntry[] = [];
   for (const entry of result.items) {
     if (entry.type === "file") {
       files.push(entry);
       continue;
     }
-    files.push(...(await collectFileTree(entry.path)));
+    files.push(...(await collectFileTree(entry.path, signal)));
   }
   return files;
 }
@@ -112,8 +116,9 @@ async function collectFileTree(path = ""): Promise<ApplianceFileEntry[]> {
 export function FilesPage(props: { session: Session; capabilities: string[] }): React.JSX.Element {
   const canWrite = canManageFiles(props.session);
   const canSetFocus = props.capabilities.includes("focus-content") && canManageFocus(props.session);
-  const [shelves, setShelves] = useState<FileShelf[]>([]);
-  const [loading, setLoading] = useState(true);
+  const library = useResource(async (signal) => buildShelves(await collectFileTree("", signal)), { key: ["console", "files"], timeoutMs: 60_000 });
+  const shelves: FileShelf[] = library.data || [];
+  const loading = library.loading;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showUploadDialog, setShowUploadDialog] = useState(false);
@@ -140,23 +145,10 @@ export function FilesPage(props: { session: Session; capabilities: string[] }): 
 
   const fileCount = shelves.reduce((count, shelf) => count + shelf.files.length, 0);
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(afterWrite = false) {
     setError("");
-    try {
-      const files = await collectFileTree("");
-      setShelves(buildShelves(files));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Could not list files.");
-      setShelves([]);
-    } finally {
-      setLoading(false);
-    }
+    return afterWrite ? library.reconcile() : library.retry();
   }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
 
   function openUploadDialog() {
     setLogicalName("");
@@ -193,7 +185,7 @@ export function FilesPage(props: { session: Session; capabilities: string[] }): 
           : `Uploaded ${result.path} (${formatBytes(result.size)}).`
       );
       setShowUploadDialog(false);
-      await refresh();
+      await refresh(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -209,7 +201,7 @@ export function FilesPage(props: { session: Session; capabilities: string[] }): 
     try {
       await client.deleteApplianceFile(entry.path);
       setMessage(`Deleted ${entry.path}.`);
-      await refresh();
+      await refresh(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Delete failed.");
     }
@@ -252,6 +244,7 @@ export function FilesPage(props: { session: Session; capabilities: string[] }): 
         title: fileTitle(entry)
       });
       setMessage(`${fileTitle(entry)} is now the current focus.`);
+      requestViewSync({ regions: [], resources: [["console", "focus"]] });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : "Could not set current focus.");
     }
@@ -270,6 +263,7 @@ export function FilesPage(props: { session: Session; capabilities: string[] }): 
       {error ? <div className="message message--error">{error}</div> : null}
 
       <Card title="Document library" subtitle="Preview uploaded files and publish one as current focus">
+        <ResourceState {...library} label="document library" />
         <div className="video-library">
           <section className="video-library__stage">
             <div className="video-library__toolbar">

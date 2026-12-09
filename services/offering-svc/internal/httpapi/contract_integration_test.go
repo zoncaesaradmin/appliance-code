@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"appliance-code/sdk/golang/approval"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -52,7 +53,8 @@ func TestOfferingHTTPContract(t *testing.T) {
 	if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_catalog(slug,name) VALUES('contract-fixture','Contract fixture')`); err != nil {
 		t.Fatal(err)
 	}
-	f, err := foundation.NewPostgresStore(db, contractDirectory{}, nil)
+	manualPolicy := approval.Policy{Workflows: map[string]approval.Mode{"offering-participation": approval.ModeManual}}
+	f, err := foundation.NewPostgresStoreWithPolicy(db, contractDirectory{}, nil, manualPolicy)
 	if err != nil {
 		t.Fatal(err)
 	}

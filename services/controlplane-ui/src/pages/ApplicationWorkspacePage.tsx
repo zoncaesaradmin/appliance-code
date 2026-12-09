@@ -1,11 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Card, LocationMap, PageFrame } from "../components";
 import { navigate } from "../lib/navigate";
-import { applicationAuth, presentedAuthError, type ActiveMembership } from "../lib/applicationAuth";
+import { applicationAuth, type ActiveMembership } from "../lib/applicationAuth";
 import type { Session } from "../types";
 
 import { useNearbyDiscovery, type GeoLocation } from "../workspaces/customer/useNearbyDiscovery";
 import { offeringModules } from "../offerings/registry";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
+import { useResourceClient } from "../platform/ResourceBoundary";
+import { customerResources } from "../workspaces/customer/resources";
+
+const loadMemberships = (signal: AbortSignal) => applicationAuth.memberships(signal);
 
 function formatLocation(location: GeoLocation): string {
   const coordinates = `${location.latitude.toFixed(4)}°, ${location.longitude.toFixed(4)}°`;
@@ -26,28 +32,15 @@ export function ApplicationWorkspacePage(props: { pathname: string; session: Ses
 }
 
 function ApplicationLandingPage(): React.JSX.Element {
+  const cache = useResourceClient();
   const [activeTab, setActiveTab] = useState<"services" | "orders" | "payments">("services");
-  const [memberships, setMemberships] = useState<ActiveMembership[]>([]);
-  const [membershipLoading, setMembershipLoading] = useState(true);
-  const [membershipError, setMembershipError] = useState("");
+  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const memberships = membership.data?.memberships || [];
+  const membershipLoading = membership.loading;
+  const membershipError = membership.error;
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
 
-  async function refreshMemberships(): Promise<void> {
-    setMembershipLoading(true);
-    setMembershipError("");
-    try {
-      const result = await applicationAuth.memberships();
-      setMemberships(result.memberships);
-    } catch (reason: unknown) {
-      setMembershipError(presentedAuthError(reason, "Could not load your zonity memberships."));
-    } finally {
-      setMembershipLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void refreshMemberships();
-  }, []);
+  const refreshMemberships = membership.retry;
 
   const hasMembership = memberships.length > 0;
   const landingTitle = hasMembership ? "Welcome to your zonity." : "Discover local services.";
@@ -55,6 +48,7 @@ function ApplicationLandingPage(): React.JSX.Element {
     <section className="application-landing__intro" aria-labelledby="application-landing-title">
       <h1 id="application-landing-title">{landingTitle}</h1>
     </section>
+    {!membershipLoading && <ResourceState {...membership} label="zonity memberships" />}
     {membershipLoading ? <p className="application-membership-loading">Loading your zonity access…</p> : hasMembership ? <>
       <ActiveMembershipSummary memberships={memberships} />
       <nav className="application-landing__tabs" aria-label="Application sections" role="tablist">
@@ -74,7 +68,7 @@ function ApplicationLandingPage(): React.JSX.Element {
       </div>
       <button className="application-join-prompt__action" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity <span aria-hidden="true">↗</span></button>
     </section>}
-    {joinDialogOpen ? <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={() => void refreshMemberships()} /> : null}
+    {joinDialogOpen ? <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={() => { if (!cache) void refreshMemberships(); }} /> : null}
   </main>;
 }
 

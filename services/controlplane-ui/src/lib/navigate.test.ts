@@ -23,4 +23,13 @@ describe("workspace navigation", () => {
     expect(replace).toHaveBeenCalledWith({}, "", "/console/login");
     replace.mockRestore();
   });
+
+  it("does not dispatch another route event for the current URL", () => {
+    window.history.replaceState({}, "", "/home");
+    const changed = vi.fn();
+    window.addEventListener("popstate", changed);
+    navigate("/home", true); navigate("/home");
+    expect(changed).not.toHaveBeenCalled();
+    window.removeEventListener("popstate", changed);
+  });
 });

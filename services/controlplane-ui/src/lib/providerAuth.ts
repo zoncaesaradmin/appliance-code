@@ -1,4 +1,5 @@
 import { ApiError } from "../platform/api/transport";
+import { resetResourceSession } from "../platform/resourceSession";
 
 export interface ProviderSessionStatus {
   authenticated: boolean;
@@ -72,13 +73,14 @@ export const providerAuth = {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ challenge_id: challengeID, code })
-    }).then(() => undefined);
+    }).then(() => resetResourceSession("provider"));
   },
   logout(): Promise<void> {
+    resetResourceSession("provider");
     return request<void>("/api/provider/v1/auth/logout", "Could not sign out. Try again.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: "{}"
-    }).then(() => undefined);
+    }).then(() => resetResourceSession("provider"));
   }
 };

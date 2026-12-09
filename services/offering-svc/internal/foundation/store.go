@@ -45,7 +45,10 @@ func NewPostgresStoreWithPolicy(db *sql.DB, providers ProviderDirectory, modules
 	}
 	mode := policy.ModeFor(offeringParticipationKind)
 	if mode == approval.ModeUnknown {
-		mode = approval.ModeManual
+		// Provider offering participation is intentionally low-friction while the
+		// product is establishing its provider network. The policy file can still
+		// switch this workflow to manual review without changing the API.
+		mode = approval.ModeAuto
 	}
 	if mode != approval.ModeManual && mode != approval.ModeAuto {
 		return nil, fmt.Errorf("unsupported offering approval mode %q", mode)

@@ -104,12 +104,14 @@ from operator availability and compiled application registration. A definition
 without an implementation is not advertised as a runnable application.
 
 One participation exists per provider/definition. Its current approval request is
-a separate record. Requests start pending. Approval leaves participation disabled;
-the provider explicitly enables it. Rejected resubmission creates a new request
-linked to the preceding attempt, preserving decision history. Identical pending
-submissions or decision retries are idempotent. Conflicting/stale decisions return
-409; repeated approval cannot reset provider enablement. Audit and decision/domain
-writes share a transaction.
+a separate record. By default, a provider request is approved and enabled in the
+same transaction, so one provider action completes both steps. Deployments may set
+the approval policy to `manual`; in that mode requests remain pending and an
+operator decision is required before the provider can enable participation.
+Rejected resubmission creates a new request linked to the preceding attempt,
+preserving decision history. Identical submissions or decision retries are
+idempotent. Conflicting/stale decisions return 409; repeated approval cannot reset
+provider enablement. Audit, decision and enablement writes share a transaction.
 
 Catalog/request list responses include optional `next_cursor`; queries accept
 `limit` (1–100, default 50), `cursor`, and relevant `status`/`enabled` filters.

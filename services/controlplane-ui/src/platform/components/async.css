@@ -1,2 +1,3 @@
 .workspace-feedback { margin-block: 1rem; }
 .workspace-feedback--error { color: var(--state-error); }
+.resource-refreshing { color: inherit; opacity: 0.75; font-size: 0.875rem; }

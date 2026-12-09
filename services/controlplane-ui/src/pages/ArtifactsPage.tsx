@@ -2,36 +2,30 @@ import React, { FormEvent, useEffect, useState } from "react";
 import { Card, EmptyState, PageFrame } from "../components";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
-import type { RegistryDescriptor, RegistryGrant } from "../types";
+import type { RegistryDescriptor } from "../types";
+import { useResource, useAction } from "../platform/useResource";
+import { ResourceState, ActionFeedback } from "../platform/components/AsyncFeedback";
 
 export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
-  const [repositories, setRepositories] = useState<string[]>([]);
+  const isGrants = props.pathname === "/manage/artifacts/grants";
+  const repositoriesRead = useResource((signal) => isGrants ? Promise.resolve([]) : client.listRepositories(signal), { key: ["console", "registry", "repositories", !isGrants] });
+  const repositories = repositoriesRead.data || [];
   const [selectedRepository, setSelectedRepository] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
+  const tagsRead = useResource((signal) => selectedRepository && !isGrants ? client.listRepositoryTags(selectedRepository, signal) : Promise.resolve([]), { key: ["console", "registry", "tags", isGrants ? "" : selectedRepository] });
+  const tags = tagsRead.data || [];
   const [digest, setDigest] = useState("");
   const [referrers, setReferrers] = useState<RegistryDescriptor[]>([]);
-  const [grants, setGrants] = useState<RegistryGrant[]>([]);
+  const grantsRead = useResource((signal) => isGrants ? client.listRegistryGrants(signal) : Promise.resolve([]), { key: ["console", "registry", "grants", isGrants] });
+  const grants = grantsRead.data || [];
+  const action = useAction();
   const [subjectType, setSubjectType] = useState("operator");
   const [subjectId, setSubjectID] = useState("admin");
   const [pathPrefix, setPathPrefix] = useState("appliance/");
   const [actions, setActions] = useState({ pull: true, push: false });
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
-    void (async () => {
-      const nextRepositories = await client.listRepositories();
-      setRepositories(nextRepositories);
-      setSelectedRepository(nextRepositories[0] || "");
-      setGrants(await client.listRegistryGrants());
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedRepository) {
-      return;
-    }
-    void client.listRepositoryTags(selectedRepository).then(setTags);
-  }, [selectedRepository]);
+    if (!selectedRepository && repositories.length) setSelectedRepository(repositories[0]);
+  }, [repositoriesRead.data, selectedRepository]);
 
   async function loadReferrers() {
     setReferrers(await client.listRepositoryReferrers(selectedRepository, digest));
@@ -39,22 +33,18 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
 
   async function createGrant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await client.createRegistryGrant({
+    await action.run(() => client.createRegistryGrant({
       subjectType,
       subjectId,
       pathPrefix,
       actions: Object.entries(actions)
         .filter((entry) => entry[1])
         .map((entry) => entry[0])
-    });
-    setMessage("Registry grant created.");
-    setGrants(await client.listRegistryGrants());
+    }), (saved) => grantsRead.update((current) => [...current, saved]), "Registry grant created.", grantsRead.retry);
   }
 
   async function deleteGrant(id: string) {
-    await client.deleteRegistryGrant(id);
-    setMessage("Registry grant deleted.");
-    setGrants(await client.listRegistryGrants());
+    await action.run(() => client.deleteRegistryGrant(id), () => grantsRead.update((current) => current.filter((item) => item.id !== id)), "Registry grant deleted.", grantsRead.retry);
   }
 
   return (
@@ -70,7 +60,7 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
       ]}
     >
       <div className="stack">
-        {message ? <div className="message">{message}</div> : null}
+        <ActionFeedback {...action} />
         <Card
           title="Client API tokens"
           subtitle="Registry login uses your username plus an API token from Account → API Keys"
@@ -120,12 +110,13 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
                   />
                   <span>Push</span>
                 </label>
-                <button className="button button--primary" type="submit">
+                <button className="button button--primary" type="submit" disabled={action.working}>
                   Create grant
                 </button>
               </form>
             </Card>
             <Card title="Current grants" subtitle="Existing registry grant entries">
+              <ResourceState {...grantsRead} label="registry grants" />
               {grants.length === 0 ? (
                 <EmptyState message="No registry grants yet." />
               ) : (
@@ -140,7 +131,7 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
                           {grant.pathPrefix} · {grant.actions.join(", ")}
                         </span>
                       </div>
-                      <button className="button button--ghost" onClick={() => void deleteGrant(grant.id)}>
+                      <button className="button button--ghost" disabled={action.working} onClick={() => void deleteGrant(grant.id)}>
                         Delete
                       </button>
                     </div>
@@ -152,6 +143,8 @@ export function ArtifactsPage(props: { pathname: string }): React.JSX.Element {
         ) : (
           <div className="grid-two">
             <Card title="Repository catalog" subtitle="Browse available repositories and tags">
+              <ResourceState {...repositoriesRead} label="repositories" />
+              <ResourceState {...tagsRead} label="repository tags" />
               <label className="field">
                 <span>Repository</span>
                 <select

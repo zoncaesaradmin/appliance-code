@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProviderContextBoundary, useProviderContext } from "./ProviderContext";
 import { resetDomStorage } from "../../test/domStorage";
+import { ResourceBoundary } from "../../platform/ResourceBoundary";
 
 const providers = [
   { id: "one", name: "First provider", active: true },
@@ -149,4 +150,23 @@ it("does not persist a selected provider across authenticated shell mounts", asy
   expect(element.querySelector("select")?.value).toBe("");
   expect(window.localStorage.length).toBe(0);
   expect(window.sessionStorage.length).toBe(0);
+});
+
+it("does not revive an old profile from another cached selection after a save", async () => {
+  let renamed = false;
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({ ...context, providers: providers.map((item) => item.id === "one" && renamed ? { ...item, name: "Renamed provider" } : item), selected_provider_id: "one", role: "provider-admin" })));
+  vi.stubGlobal("fetch", fetchMock);
+  function Profile() {
+    const { provider, updateProfile } = useProviderContext();
+    return <article><h1>{provider?.name}</h1><button onClick={() => { renamed = true; updateProfile({ ...provider!, name: "Renamed provider" }); }}>Rename</button></article>;
+  }
+  await act(async () => root.render(<ResourceBoundary><ProviderContextBoundary><Profile /></ProviderContextBoundary></ResourceBoundary>));
+  await choose("one"); await choose("");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await act(async () => element.querySelector("button")!.click());
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(element.querySelector("h1")?.textContent).toBe("Renamed provider");
+  await choose("one");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(element.querySelector("h1")?.textContent).toBe("Renamed provider");
 });

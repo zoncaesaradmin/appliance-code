@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapLocation } from "../../components/LocationMap";
 import { applicationAuth, presentedAuthError, requiresSignIn, type NearbyZone } from "../../lib/applicationAuth";
 import { navigate } from "../../lib/navigate";
+import { useResourceClient } from "../../platform/ResourceBoundary";
+import { customerResources } from "./resources";
 
 export type GeoLocation = MapLocation & { accuracy?: number };
 type Source = "current" | "pinned";
@@ -17,6 +19,7 @@ function cachedLocation(key?: string): GeoLocation | null {
 
 /** Both customer discovery surfaces share location, search and join behavior. */
 export function useNearbyDiscovery(options: { discoveryToken?: string; locationStorageKey?: string; verifySession?: boolean; onJoined?: () => void } = {}) {
+  const cache = useResourceClient();
   const { discoveryToken = "", locationStorageKey, verifySession = false } = options;
   const onJoined = useRef(options.onJoined);
   onJoined.current = options.onJoined;
@@ -97,6 +100,7 @@ export function useNearbyDiscovery(options: { discoveryToken?: string; locationS
       if (verifySession) await applicationAuth.session();
       if (!active.current || current !== revision.current) return;
       const result = await applicationAuth.join(selected, location.latitude, location.longitude);
+      if (cache?.current()) void cache.invalidate([customerResources.memberships]);
       if (!active.current || current !== revision.current) return;
       setJoinMode(result.approval_mode); setStatus("joined"); onJoined.current?.();
     } catch (reason) {

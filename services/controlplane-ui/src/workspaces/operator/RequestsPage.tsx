@@ -6,6 +6,8 @@ import { StatusBadge } from "../../platform/components/StatusBadge";
 import { useAction, useResource } from "../../platform/useResource";
 import type { OfferingAccessRequest } from "../../offerings/contracts";
 import { operatorClient } from "./api";
+import { operatorResources } from "./resources";
+import { useResourceClient } from "../../platform/ResourceBoundary";
 
 function RequestReview(props: {
   request: OfferingAccessRequest;
@@ -39,19 +41,24 @@ function RequestReview(props: {
 export function OperatorOfferingRequestsPage() {
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<Array<string | undefined>>([]);
-  const requests = useResource(useCallback((signal: AbortSignal) => operatorClient.listOperatorOfferingAccessRequests({ limit: 50, ...(cursor ? { cursor } : {}) }, signal), [cursor]));
+  const cache = useResourceClient();
+  const requests = useResource(useCallback((signal: AbortSignal) => operatorClient.listOperatorOfferingAccessRequests({ limit: 50, ...(cursor ? { cursor } : {}) }, signal), [cursor]), { key: operatorResources.requestPage(cursor), staleTime: 15_000 });
   const action = useAction();
   function review(request: OfferingAccessRequest, decision: ReviewAction, reason: string) {
     const status = decision === "approve" ? "approved" : "rejected";
     void action.run(
       () => operatorClient.reviewOperatorOfferingAccessRequest(request.id, { status, version: request.version, ...(reason ? { reason } : {}) }),
-      (saved) => requests.update((current) => ({ ...current, requests: current.requests.map((item) => item.id === saved.id ? saved : item) })),
-      `Offering access ${status}.`
+      async (saved) => {
+        requests.update((current) => ({ ...current, requests: current.requests.map((item) => item.id === saved.id ? saved : item) }));
+        // The unfiltered page's membership is unchanged. Other filters/counts are stale.
+        await cache?.invalidate([operatorResources.requests], false);
+      },
+      `Offering access ${status}.`, requests.retry, request.id
     );
   }
   return <Card title="Offering access requests" subtitle="Review offering participation independently of provider profiles and enablement.">
     <ResourceState {...requests} label="offering access requests" />
-    {requests.data && (requests.data.requests.length ? <div className="workspace-list">{requests.data.requests.map((request) => <RequestReview key={request.id} request={request} working={action.working} onReview={review} />)}</div> : <EmptyState message="No offering access requests on this page." />)}
+    {requests.data && (requests.data.requests.length ? <div className="workspace-list">{requests.data.requests.map((request) => <RequestReview key={request.id} request={request} working={action.workingFor(request.id) || !!requests.error || requests.refreshing} onReview={review} />)}</div> : <EmptyState message="No offering access requests on this page." />)}
     <nav className="workspace-actions" aria-label="Offering request pages"><button className="button button--secondary" type="button" disabled={!previous.length || action.working || requests.loading} onClick={() => { setCursor(previous[previous.length - 1]); setPrevious((items) => items.slice(0, -1)); }}>Previous requests</button><button className="button button--secondary" type="button" disabled={!requests.data?.next_cursor || action.working || requests.loading} onClick={() => { setPrevious((items) => [...items, cursor]); setCursor(requests.data?.next_cursor); }}>Next requests</button></nav>
     <ActionFeedback {...action} />
     {action.error && <button className="button button--secondary" type="button" onClick={requests.retry}>Reload requests</button>}

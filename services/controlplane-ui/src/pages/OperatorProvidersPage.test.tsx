@@ -93,7 +93,8 @@ it("uses opaque next/previous cursors without prefetching other operator resourc
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Next requests")?.click());
   expect(api.listOperatorOfferingAccessRequests).toHaveBeenLastCalledWith({ limit: 50, cursor: "opaque-next" }, expect.any(AbortSignal));
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Previous requests")?.click());
-  expect(api.listOperatorOfferingAccessRequests).toHaveBeenLastCalledWith({ limit: 50 }, expect.any(AbortSignal));
+  // Returning to a fresh cursor page reuses its cached resource.
+  expect(api.listOperatorOfferingAccessRequests).toHaveBeenCalledTimes(2);
   expect(api.listOfferingCatalog).not.toHaveBeenCalled();
   expect(api.listOperatorProviders).not.toHaveBeenCalled();
 });

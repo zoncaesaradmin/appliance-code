@@ -33,7 +33,7 @@ rollout:
 # approval-using services at boot. Keep modes deterministic and domain-owned.
 approvalPolicy:
   workflows:
-    offering-participation: manual
+    offering-participation: auto
     zone-membership: auto-if-no-admin
 
 identity:

@@ -5,7 +5,6 @@ import { client } from "../lib/api";
 import { formatTimestamp } from "../lib/format";
 import { navigate } from "../lib/navigate";
 import { requestViewSync, withViewSync } from "../lib/viewSync";
-import { useViewSyncGeneration, useViewSyncTag } from "../lib/viewSyncHooks";
 import type {
   ApplianceIdentity,
   ApplianceMetadataBundleStatus,
@@ -26,6 +25,9 @@ import type {
 import { DNSPage } from "./DNSPage";
 import { BackupRestorePage } from "./BackupRestorePage";
 import { ControlPlaneUsersPage } from "./ControlPlaneUsersPage";
+import { useResource } from "../platform/useResource";
+import { ResourceState } from "../platform/components/AsyncFeedback";
+import { pollVisible } from "../platform/visiblePolling";
 
 export function AdminPage(props: { pathname: string; capabilities: string[] }): React.JSX.Element {
   const isProfiles = props.pathname === "/admin/profiles" || props.pathname.startsWith("/admin/profiles/");
@@ -439,7 +441,7 @@ function AdminHostServicesPage(props: { pathname: string }): React.JSX.Element {
     let cancelled = false;
     let requestInFlight = false;
 
-    const refresh = async () => {
+    const refresh = async (signal?: AbortSignal) => {
       if (cancelled || requestInFlight) {
         return;
       }
@@ -450,7 +452,7 @@ function AdminHostServicesPage(props: { pathname: string }): React.JSX.Element {
       }
       requestInFlight = true;
       try {
-        const status = await client.getHostWifi();
+        const status = await client.getHostWifi(signal);
         if (cancelled) {
           return;
         }
@@ -473,10 +475,10 @@ function AdminHostServicesPage(props: { pathname: string }): React.JSX.Element {
     };
 
     void refresh();
-    const timer = window.setInterval(() => void refresh(), wifiConnectionPollIntervalMs);
+    const stopPolling = pollVisible(refresh, wifiConnectionPollIntervalMs);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stopPolling();
     };
   }, [wifiClient?.actual, wifiClientConnectionTimedOut]);
 
@@ -1385,29 +1387,19 @@ function AdminSystemStatusPage(props: {
 }
 
 function AdminLicensingPage(): React.JSX.Element {
-  const [status, setStatus] = useState<LicensingStatus | null>(null);
+  const licensing = useResource((signal) => client.getLicensingStatus(signal), { key: ["console", "licensing"] });
+  const status = licensing.data;
+  const setStatus = licensing.setData;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [document, setDocument] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const pageSync = useViewSyncGeneration("page");
-  const licensingTag = useViewSyncTag("licensing");
-
-  async function refresh() {
-    setStatus(await client.getLicensingStatus());
-  }
-
-  useEffect(() => {
-    void refresh().catch((err) =>
-      setError(err instanceof Error ? err.message : "Could not load licensing status.")
-    );
-  }, [pageSync, licensingTag]);
 
   // Shared post-success plan: other views that care about setup/alerts re-fetch
   // without this page knowing about the notification widget implementation.
   const licensingResolvedSync = {
-    regions: ["shell.alerts", "shell.bootstrap", "page"] as const,
-    tags: ["licensing", "setup"]
+    regions: ["shell.alerts", "shell.bootstrap"] as const,
+    tags: ["setup"]
   };
 
   async function acceptBase() {
@@ -1471,6 +1463,7 @@ function AdminLicensingPage(): React.JSX.Element {
       onNavigate={navigate}
       tabs={[{ label: "Overview", path: "/admin/licensing" }]}
     >
+      <ResourceState {...licensing} label="licensing status" />
       {error ? <div className="message message--error">{error}</div> : null}
       {message ? <div className="message">{message}</div> : null}
       <div className="grid-two">
@@ -1544,29 +1537,14 @@ function AdminLicensingPage(): React.JSX.Element {
 }
 
 function AdminProfilesPage(): React.JSX.Element {
-  const [licensing, setLicensing] = useState<LicensingStatus | null>(null);
-  const [profiles, setProfiles] = useState<ApplianceProfile[]>([]);
+  const licensingRead = useResource((signal) => client.getLicensingStatus(signal), { key: ["console", "licensing"] });
+  const profilesRead = useResource((signal) => client.listApplianceProfiles(signal), { key: ["console", "profiles"] });
+  const licensing = licensingRead.data;
+  const profiles = profilesRead.data || [];
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [validation, setValidation] = useState<ProfileValidationResult | null>(null);
   const [pendingActivate, setPendingActivate] = useState<string | null>(null);
-  const pageSync = useViewSyncGeneration("page");
-  const licensingTag = useViewSyncTag("licensing");
-
-  async function refresh() {
-    const [nextLicensing, nextProfiles] = await Promise.all([
-      client.getLicensingStatus(),
-      client.listApplianceProfiles().catch(() => [])
-    ]);
-    setLicensing(nextLicensing);
-    setProfiles(nextProfiles);
-  }
-
-  useEffect(() => {
-    void refresh().catch((err) =>
-      setError(err instanceof Error ? err.message : "Could not load appliance profiles.")
-    );
-  }, [pageSync, licensingTag]);
 
   async function validateProfile(id: string) {
     setError("");
@@ -1581,10 +1559,9 @@ function AdminProfilesPage(): React.JSX.Element {
       setValidation(result.validation);
       setPendingActivate(null);
       setMessage(result.activation.message);
-      await refresh();
       requestViewSync({
-        regions: ["shell.bootstrap", "page"],
-        tags: ["profiles", "setup"],
+        regions: ["shell.bootstrap"],
+        tags: ["profiles", "setup", "licensing"],
         reason: "profiles.activated"
       });
     } catch (err) {
@@ -1603,6 +1580,8 @@ function AdminProfilesPage(): React.JSX.Element {
       onNavigate={navigate}
       tabs={[{ label: "Overview", path: "/admin/profiles" }]}
     >
+      <ResourceState {...licensingRead} label="licensing status" />
+      <ResourceState {...profilesRead} label="profiles" />
       {error ? <div className="message message--error">{error}</div> : null}
       {message ? <div className="message">{message}</div> : null}
       {locked ? (
@@ -1690,22 +1669,15 @@ function AdminProfilesPage(): React.JSX.Element {
 }
 
 function AdminMetadataBundlePage(): React.JSX.Element {
-  const [status, setStatus] = useState<ApplianceMetadataBundleStatus | null>(null);
+  const metadata = useResource((signal) => client.getMetadataBundleStatus(signal), { key: ["console", "metadata"] });
+  const status = metadata.data;
+  const setStatus = metadata.setData;
   const [validation, setValidation] = useState<MetadataBundleValidationResult | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  async function refresh() {
-    setStatus(await client.getMetadataBundleStatus());
-  }
-
-  useEffect(() => {
-    void refresh().catch((err) =>
-      setError(err instanceof Error ? err.message : "Could not load metadata bundle status.")
-    );
-  }, []);
 
   async function validateSelected() {
     if (!file) {
@@ -1735,6 +1707,7 @@ function AdminMetadataBundlePage(): React.JSX.Element {
       const result = await client.installMetadataBundle(file);
       setValidation(result.validation);
       setStatus(result.status);
+      requestViewSync({ regions: ["shell.bootstrap", "shell.alerts"], tags: ["profiles", "setup", "licensing"] });
       setMessage(`Installed metadata ${result.status.activeMetadataVersion}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Install failed.");
@@ -1750,6 +1723,7 @@ function AdminMetadataBundlePage(): React.JSX.Element {
     try {
       const next = await client.rollbackMetadataBundle();
       setStatus(next);
+      requestViewSync({ regions: ["shell.bootstrap", "shell.alerts"], tags: ["profiles", "setup", "licensing"] });
       setMessage(`Rolled back to metadata ${next.activeMetadataVersion}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Rollback failed.");
@@ -1767,6 +1741,7 @@ function AdminMetadataBundlePage(): React.JSX.Element {
       onNavigate={navigate}
       tabs={[{ label: "Overview", path: "/admin/metadata-bundle" }]}
     >
+      <ResourceState {...metadata} label="metadata" />
       {error ? <div className="message message--error">{error}</div> : null}
       {message ? <div className="message">{message}</div> : null}
       <Card title="Active metadata" subtitle="Installed metadata-bundle revisions">

@@ -1,0 +1,54 @@
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ResourceBoundary, useResourceClient } from "../../platform/ResourceBoundary";
+import type { ResourceClient } from "../../platform/resources";
+import { OperatorOfferingCatalogPage } from "./CatalogPage";
+import { OperatorHomePage } from "../../pages/OperatorHomePage";
+import { operatorResources } from "./resources";
+
+const api = vi.hoisted(() => ({ listOperatorProviders: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn() }));
+vi.mock("./api", () => ({ operatorClient: api }));
+let element: HTMLDivElement, root: Root, cache: ResourceClient;
+const catalog = (version: number, enabled = false) => [{ slug: "sample", name: "Sample", enabled, version, authorized_actions: ["set_availability"] }];
+function Capture() { cache = useResourceClient()!; return null; }
+async function render(home = false) { await act(async () => root.render(<ResourceBoundary><Capture />{home ? <OperatorHomePage /> : <OperatorOfferingCatalogPage />}</ResourceBoundary>)); }
+async function click(text: string) { await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === text)?.click()); }
+beforeEach(() => {
+  vi.resetAllMocks(); Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  element = document.createElement("div"); document.body.append(element); root = createRoot(element);
+  api.listOperatorProviders.mockResolvedValue([{ active: true }]);
+  api.listOfferingCatalog.mockResolvedValue(catalog(1));
+  api.listOperatorOfferingAccessRequests.mockResolvedValue({ requests: [] });
+});
+afterEach(() => { act(() => root.unmount()); element.remove(); });
+
+it("keeps dirty edits paired with their original version until explicit conflict resolution", async () => {
+  await render();
+  await act(async () => (element.querySelector('[role="switch"]') as HTMLButtonElement).click());
+  api.listOfferingCatalog.mockResolvedValue(catalog(2));
+  await act(async () => { await cache.invalidate([operatorResources.catalog]); });
+  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  const save = Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Save service catalog")!;
+  expect(save.disabled).toBe(true);
+  await click("Keep edits on latest catalog");
+  api.updateOfferingCatalog.mockResolvedValue(catalog(3, true));
+  await click("Save service catalog");
+  expect(api.updateOfferingCatalog).toHaveBeenCalledWith([{ slug: "sample", enabled: true, version: 2 }]);
+  expect(api.listOfferingCatalog).toHaveBeenCalledTimes(2);
+  expect(element.textContent).toContain("Catalog is up to date");
+});
+
+it("keeps successful dashboard cards visible and retries only the failed constituent", async () => {
+  api.listOperatorProviders.mockRejectedValueOnce(new Error("Provider network unavailable"));
+  await render(true);
+  const counts = () => Array.from(element.querySelectorAll(".operator-home__brief strong")).map((item) => item.textContent);
+  expect(counts()).toEqual(["0", "—", "0"]);
+  await click("Try again");
+  expect(counts()).toEqual(["0", "1", "0"]);
+  expect(api.listOperatorProviders).toHaveBeenCalledTimes(2);
+  expect(api.listOperatorOfferingAccessRequests).toHaveBeenCalledTimes(1);
+  expect(api.listOfferingCatalog).toHaveBeenCalledTimes(1);
+  await render();
+  expect(api.listOfferingCatalog).toHaveBeenCalledTimes(1);
+});

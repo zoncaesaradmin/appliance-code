@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, EmptyState, PageFrame } from "../components";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
+import { pollVisible } from "../platform/visiblePolling";
+import { useResource } from "../platform/useResource";
 import type {
   InferenceCatalog,
   InferenceCatalogEntry,
@@ -363,121 +365,57 @@ export function modelCapacitySummary(entry: InferenceCatalogEntry, limit = 120):
 }
 
 export function AIServicePage(): React.JSX.Element {
-  const [status, setStatus] = useState<InferenceRuntimeStatus | null>(null);
-  const [models, setModels] = useState<InferenceModel[]>([]);
-  const [catalog, setCatalog] = useState<InferenceCatalog | null>(null);
-	const [nodes, setNodes] = useState<InferenceNode[]>([]);
+  const runtime = useResource((signal) => client.getInferenceStatus(signal), { key: ["console", "inference", "runtime"], staleTime: 15_000 });
+  const inventory = useResource((signal) => client.listInferenceModels(signal), { key: ["console", "inference", "models"] });
+  const discovery = useResource((signal) => client.getInferenceCatalog({ sort: "parameters", order: "desc" }, signal), { key: ["console", "inference", "catalog"], staleTime: 3000 });
+  const nodeRead = useResource((signal) => client.listInferenceNodes(signal), { key: ["console", "inference", "nodes"] });
+  const identity = useResource((signal) => client.getIdentity(signal), { key: ["console", "identity"] });
+  const status = runtime.data || null, models = inventory.data || [], catalog = discovery.data || null, nodes = nodeRead.data || [];
 	const [selectedNodeRef, setSelectedNodeRef] = useState("");
-  const [catalogError, setCatalogError] = useState("");
+  const catalogError = discovery.error ? "Model discovery is unavailable. Downloaded models remain accessible." : "";
   const [selectedId, setSelectedId] = useState("");
   const [busy, setBusy] = useState("");
   const [importProgress, setImportProgress] = useState<InferenceImportProgress | null>(null);
   const [loadProgress, setLoadProgress] = useState<InferenceLoadProgress | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [clientOrigin, setClientOrigin] = useState("");
+  const clientOrigin = inferenceClientOrigin(identity.data?.canonicalOrigin, window.location.origin);
   const [showClientSettings, setShowClientSettings] = useState(false);
   const [copiedKey, setCopiedKey] = useState("");
   const busyRef = useRef("");
   busyRef.current = busy;
+  const catalogPending = !!catalog && (catalog.refreshing || (!catalog.lastSuccess && !catalog.lastError));
+  const discovering = useRef(catalogPending);
+  discovering.current = catalogPending;
+  const bootstrapAttempts = useRef(0);
 
-  async function refreshInstalled(): Promise<boolean> {
-    return client.listInferenceModels().then((installed) => {
-      setModels(installed);
-      setError((current) => (current === MODELS_REFRESH_ERROR ? "" : current));
-      return installed.length === 0;
-    }).catch(() => {
-      if (!busyRef.current) {
-        setError(MODELS_REFRESH_ERROR);
-      }
-      return false;
-    });
-  }
-
-  async function refresh(): Promise<boolean> {
-    // Publish each independent result as it arrives. Engine status or identity
-    // must not hold back an already cached model catalog or inventory.
-    void client.getInferenceStatus().then(setStatus).catch(() => {});
-    const inventory = refreshInstalled();
-    void client.getInferenceCatalog({ sort: "parameters", order: "desc" }).then((available) => {
-      setCatalog(available);
-      setCatalogError("");
-    }).catch(() => {
-      setCatalogError("Model discovery is unavailable. Downloaded models remain accessible.");
-    });
-	void client.listInferenceNodes().then((available) => {
-		setNodes(available);
-		setSelectedNodeRef((current) => current || available.find((node) => node.ready)?.ref || available[0]?.ref || "");
-	}).catch(() => {
-		// A legacy single-node release has no scheduler node list.
-		setNodes([]);
-	});
-    void client.getIdentity().then((identity) => {
-      setClientOrigin(inferenceClientOrigin(identity.canonicalOrigin, window.location.origin));
-    }).catch(() => {
-      setClientOrigin((current) => current || inferenceClientOrigin(undefined, window.location.origin));
-    });
-    // A fresh appliance has no saved Ollama inventory until its initial
-    // background scan completes. Tell the caller to retry this short-lived
-    // empty state instead of leaving the page blank for the normal interval.
-    return inventory;
+  async function refresh(background = false) {
+    // Each card publishes independently; the scheduler awaits the complete read set.
+    await Promise.all([runtime, inventory, nodeRead, ...(discovering.current ? [] : [discovery])].map((resource) => background ? resource.revalidate() : resource.reconcile()));
   }
 
   useEffect(() => {
-    let bootstrapRetry: number | undefined;
-    let cancelled = false;
-    const refreshInitially = async (attempt = 0) => {
-      const emptyInventory = await (attempt === 0 ? refresh() : refreshInstalled());
-      if (!cancelled && emptyInventory && attempt < 5) {
-        bootstrapRetry = window.setTimeout(() => void refreshInitially(attempt + 1), 2000);
-      }
-    };
-    void refreshInitially();
-    const timer = window.setInterval(() => {
-      if (busyRef.current) {
-        return;
-      }
-      void refresh();
-    }, 30000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-      if (bootstrapRetry !== undefined) {
-        window.clearTimeout(bootstrapRetry);
-      }
-    };
-  }, []);
+    setSelectedNodeRef((current) => current || nodes.find((node) => node.ready)?.ref || nodes[0]?.ref || "");
+  }, [nodeRead.data]);
 
-  const catalogPending = !!catalog && (catalog.refreshing || (!catalog.lastSuccess && !catalog.lastError));
+  useEffect(() => {
+    if (!inventory.data || inventory.data.length || bootstrapAttempts.current >= 5) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "hidden") return;
+      bootstrapAttempts.current++;
+      void inventory.retry();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [inventory.data]);
+
+  useEffect(() => pollVisible(async () => { if (!busyRef.current) await refresh(true); }, 30000), []);
+
   const catalogStatus = catalogStatusPresentation(catalogError || catalog?.lastError || "");
   useEffect(() => {
     if (!catalogPending) {
       return;
     }
-    let cancelled = false;
-    let inFlight = false;
-    const timer = window.setInterval(() => {
-      if (inFlight) {
-        return;
-      }
-      inFlight = true;
-      void client.getInferenceCatalog({ sort: "parameters", order: "desc" }).then((available) => {
-        if (!cancelled) {
-          setCatalog(available);
-          setCatalogError("");
-        }
-      }).catch(() => {
-        if (!cancelled) {
-          setCatalogError("Model discovery is unavailable. Downloaded models remain accessible.");
-        }
-      }).finally(() => {
-        inFlight = false;
-      });
-    }, 3000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
+    return pollVisible(() => discovery.revalidate(), 3000);
   }, [catalogPending]);
 
   useEffect(() => {
@@ -515,10 +453,10 @@ export function AIServicePage(): React.JSX.Element {
     if (!importInFlight(importProgress?.state)) {
       return;
     }
-    const timer = window.setInterval(() => {
-      void (async () => {
+    return pollVisible(async (signal) => {
         try {
-				const progress = await client.getInferenceImportProgress(importProgress?.nodeRef || selectedNodeRef || undefined);
+				const progress = await client.getInferenceImportProgress(importProgress?.nodeRef || selectedNodeRef || undefined, signal);
+          if (signal.aborted) return;
           setImportProgress(progress);
           if (progress.state === "complete") {
             setBusy("");
@@ -536,22 +474,21 @@ export function AIServicePage(): React.JSX.Element {
             setImportProgress(null);
           }
         } catch (err) {
+          if (signal.aborted) return;
           setBusy("");
           setError(err instanceof Error ? err.message : "Could not read download progress.");
         }
-      })();
     }, IMPORT_POLL_MS);
-    return () => window.clearInterval(timer);
 	}, [importProgress?.nodeRef, importProgress?.state, selectedNodeRef]);
 
   useEffect(() => {
     if (!loadInFlight(loadProgress?.state)) {
       return;
     }
-    const timer = window.setInterval(() => {
-      void (async () => {
+    return pollVisible(async (signal) => {
         try {
-				const progress = await client.getInferenceLoadProgress(loadProgress?.nodeRef || selectedNodeRef || undefined);
+				const progress = await client.getInferenceLoadProgress(loadProgress?.nodeRef || selectedNodeRef || undefined, signal);
+          if (signal.aborted) return;
           setLoadProgress(progress);
           if (progress.state === "ready") {
             setBusy("");
@@ -570,12 +507,11 @@ export function AIServicePage(): React.JSX.Element {
             setLoadProgress(null);
           }
         } catch (err) {
+          if (signal.aborted) return;
           setBusy("");
           setError(err instanceof Error ? err.message : "Could not read load progress.");
         }
-      })();
     }, IMPORT_POLL_MS);
-    return () => window.clearInterval(timer);
   }, [loadProgress?.nodeRef, loadProgress?.state, selectedNodeRef]);
 
   async function run(label: string, operation: () => Promise<void>, success: string) {
@@ -765,9 +701,9 @@ export function AIServicePage(): React.JSX.Element {
       tabs={[]}
     >
       <div className="stack">
-        {error ? (
+        {error || inventory.error ? (
           <div className="message message--error" role="alert">
-            {error}
+            {error || MODELS_REFRESH_ERROR}
           </div>
         ) : null}
         {message ? (

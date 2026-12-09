@@ -18,6 +18,8 @@
  * Pages/shell then re-fetch via useViewSyncGeneration / useViewSyncTag.
  */
 
+import type { ResourceKey } from "../platform/resources";
+
 export type ViewSyncRegion =
   /** Header alerts / notification bell. */
   | "shell.alerts"
@@ -30,6 +32,7 @@ export type ViewSyncRegion =
 
 export type ViewSyncRequest = {
   regions: ViewSyncRegion[];
+  resources?: ResourceKey[];
   /**
    * Optional fine-grained topic tags. Subscribers that care about a domain
    * (licensing, profiles, host-services, …) bump only when listed.
@@ -81,7 +84,7 @@ function subscribe(listener: () => void): () => void {
  * Idempotent callers may call after every successful mutation that may affect shared UI.
  */
 export function requestViewSync(request: ViewSyncRequest): void {
-  if (!request.regions.length && !(request.tags && request.tags.length)) {
+  if (!request.regions.length && !request.tags?.length && !request.resources?.length) {
     return;
   }
   const nextRegions = { ...snapshot.regions };

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAuth, saveAuth } from "./auth";
 import { ApiError, RemoteControlPlaneClient } from "./client";
 import { resetDomStorage } from "./test/domStorage";
+import { ResourceClient } from "./platform/resources";
 
 describe("remote control-plane client", () => {
   beforeEach(() => {
@@ -10,6 +11,26 @@ describe("remote control-plane client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("cancels the actual console HTTP read when its resource deadline expires", async () => {
+    vi.useFakeTimers();
+    let networkSignal!: AbortSignal;
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      networkSignal = init.signal as AbortSignal;
+      networkSignal.addEventListener("abort", () => reject(networkSignal.reason), { once: true });
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const remote = new RemoteControlPlaneClient("https://appliance.example"), cache = new ResourceClient();
+    const entry = cache.entry(["console", "identity"], (signal) => remote.getIdentity(signal));
+    const detach = cache.subscribe(entry, () => undefined);
+    try {
+      await vi.advanceTimersByTimeAsync(15_001);
+      expect(networkSignal.aborted).toBe(true);
+      expect(entry.snapshot.error).toContain("timed out");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally { detach(); cache.dispose(); }
   });
 
   it("refreshes credentials once after a protected request returns 401", async () => {

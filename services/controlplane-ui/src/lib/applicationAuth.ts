@@ -1,4 +1,5 @@
 import { ApiError } from "../platform/api/transport";
+import { resetResourceSession } from "../platform/resourceSession";
 
 export interface ApplicationSessionStatus {
   authenticated: boolean;
@@ -134,8 +135,8 @@ export const applicationAuth = {
   session(): Promise<ApplicationSessionStatus> {
     return request<ApplicationSessionStatus>("/api/app/v1/auth/session", "Sign-in is unavailable.");
   },
-  async memberships(): Promise<{ memberships: ActiveMembership[] }> {
-    const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your zonity memberships.");
+  async memberships(signal?: AbortSignal): Promise<{ memberships: ActiveMembership[] }> {
+    const result = await request<{ memberships?: unknown }>("/api/app/v1/onboarding/memberships", "Could not load your zonity memberships.", { signal });
     return { memberships: normalizeMemberships(result?.memberships) };
   },
   challenge(phone: string): Promise<{ challenge_id: string }> {
@@ -150,14 +151,15 @@ export const applicationAuth = {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: JSON.stringify({ challenge_id: challengeId, code })
-    });
+    }).then(() => resetResourceSession("customer"));
   },
   logout(): Promise<void> {
+    resetResourceSession("customer");
     return request<void>("/api/app/v1/auth/logout", "Could not sign out. Try again.", {
       method: "POST",
       headers: { Origin: window.location.origin },
       body: "{}"
-    }).then(() => undefined);
+    }).then(() => resetResourceSession("customer"));
   },
   async nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
     const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby zonities.", {

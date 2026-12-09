@@ -6,7 +6,6 @@ import {
 } from "../components";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
-import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import {
   currentMode,
   isSystemAdministrator,
@@ -20,8 +19,16 @@ import type { Session } from "../types";
 import { AboutApplianceDialog } from "./AboutApplianceDialog";
 import { RouteView } from "./RouteView";
 import zonLogo from "./zon-logo.png";
+import { ResourceBoundary } from "../platform/ResourceBoundary";
+import { captureAuthSession } from "../auth";
+import { useAction, useResource } from "../platform/useResource";
+import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
 
-export function Shell(props: {
+export function Shell(props: Parameters<typeof ShellContent>[0]) {
+  return <ResourceBoundary audience={`console:${props.session.operatorUserId}`} key={`${props.session.operatorUserId}:${captureAuthSession().generation}`}><ShellContent {...props} /></ResourceBoundary>;
+}
+
+function ShellContent(props: {
   pathname: string;
   session: Session;
   capabilities: string[];
@@ -39,59 +46,11 @@ export function Shell(props: {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [featureMenuMode, setFeatureMenuMode] = useState<Mode | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<
-    Array<{ id: string; title: string; body: string; actionUrl?: string }>
-  >([]);
-  const [activeProfile, setActiveProfile] = useState("");
-  // Re-fetch header alerts after any successful mutation that invalidates
-  // shell.alerts (pathname change remains a secondary refresh trigger).
-  const alertsSync = useViewSyncGeneration("shell.alerts");
-
-  useEffect(() => {
-    if (isProviderPath(props.pathname)) {
-      setActiveProfile("");
-      return;
-    }
-    let cancelled = false;
-    void client
-      .getApplianceSetupState()
-      .then((state) => {
-        if (!cancelled) {
-          setActiveProfile(state.activeProfile || "");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setActiveProfile("");
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [props.pathname, props.capabilities]);
-
-  useEffect(() => {
-    if (isProviderPath(props.pathname)) {
-      setNotifications([]);
-      return;
-    }
-    let cancelled = false;
-    void client
-      .listNotifications()
-      .then((items) => {
-        if (!cancelled) {
-          setNotifications(items);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotifications([]);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [props.pathname, alertsSync]);
+  const setup = useResource((signal) => client.getApplianceSetupState(signal), { key: ["console", "setup"] });
+  const notificationRead = useResource((signal) => client.listNotifications(signal), { key: ["console", "notifications"] });
+  const notifications = notificationRead.data || [];
+  const activeProfile = setup.data?.activeProfile || "";
+  const dismiss = useAction();
 
   function openMode(nextMode: Mode) {
     setUserMenuOpen(false);
@@ -233,7 +192,9 @@ export function Shell(props: {
             />
             {notificationsOpen ? (
               <div className="shell-menu absolute right-0 top-[calc(100%+0.5rem)] z-[80] grid min-w-80 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-900/20 max-[680px]:left-0 max-[680px]:right-auto">
-                {notifications.length === 0 ? (
+                <ResourceState {...notificationRead} label="notifications" />
+                <ActionFeedback {...dismiss} />
+                {notificationRead.data && notifications.length === 0 ? (
                   <p className="m-0 px-2 py-3 text-sm text-slate-500">No active notifications.</p>
                 ) : (
                   notifications.map((note) => (
@@ -252,12 +213,9 @@ export function Shell(props: {
                           </button>
                         ) : null}
                         <button
+                          disabled={dismiss.workingFor(note.id)}
                           onClick={() => {
-                            void client.acknowledgeNotification(note.id).then(() =>
-                              setNotifications((current) =>
-                                current.filter((item) => item.id !== note.id)
-                              )
-                            );
+                            void dismiss.run(() => client.acknowledgeNotification(note.id), () => notificationRead.update((current) => current.filter((item) => item.id !== note.id)), "Notification dismissed.", notificationRead.retry, note.id);
                           }}
                         >
                           Dismiss

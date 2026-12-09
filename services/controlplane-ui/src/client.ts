@@ -94,9 +94,9 @@ export interface ControlPlaneClient {
   getSetupStatus(): Promise<SetupStatus>;
   getCapabilities(): Promise<CapabilitiesResponse>;
   createFirstAdmin(username: string, password: string, displayName: string): Promise<void>;
-  listOperatorUsers(): Promise<OperatorUser[]>;
+  listOperatorUsers(signal?: AbortSignal): Promise<OperatorUser[]>;
   createOperatorUser(request: { username: string; password: string }): Promise<OperatorUser>;
-  listUsers(): Promise<ControlPlaneUser[]>;
+  listUsers(signal?: AbortSignal): Promise<ControlPlaneUser[]>;
   createUser(request: { username: string; password: string }): Promise<ControlPlaneUser>;
   sendOperatorOutreach(request: OperatorOutreachRequest): Promise<{ status: string; user_state?: string; reason?: string }>;
   login(username: string, password: string, domain?: string): Promise<LoginResponse>;
@@ -106,53 +106,53 @@ export interface ControlPlaneClient {
   logout(): Promise<void>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   getSession(): Promise<Session>;
-  getVersion(): Promise<Version>;
-  getReady(): Promise<Health>;
-  getIdentity(): Promise<ApplianceIdentity>;
+  getVersion(signal?: AbortSignal): Promise<Version>;
+  getReady(signal?: AbortSignal): Promise<Health>;
+  getIdentity(signal?: AbortSignal): Promise<ApplianceIdentity>;
   downloadApplianceCA(): Promise<Blob>;
-  listTokens(): Promise<APIToken[]>;
+  listTokens(signal?: AbortSignal): Promise<APIToken[]>;
   createToken(request: CreateTokenRequest): Promise<CreateTokenResponse>;
   deleteToken(id: string): Promise<void>;
-  listDNSRecords(): Promise<DNSRecordsResult>;
+  listDNSRecords(signal?: AbortSignal): Promise<DNSRecordsResult>;
   upsertDNSRecord(name: string, request: UpsertDNSRecordRequest): Promise<DNSRecord>;
   deleteDNSRecord(name: string): Promise<void>;
-  listRepositories(): Promise<string[]>;
-  listRepositoryTags(repository: string): Promise<string[]>;
+  listRepositories(signal?: AbortSignal): Promise<string[]>;
+  listRepositoryTags(repository: string, signal?: AbortSignal): Promise<string[]>;
   listRepositoryReferrers(repository: string, digest: string): Promise<RegistryDescriptor[]>;
-  listRegistryGrants(): Promise<RegistryGrant[]>;
+  listRegistryGrants(signal?: AbortSignal): Promise<RegistryGrant[]>;
   createRegistryGrant(request: CreateRegistryGrantRequest): Promise<RegistryGrant>;
   deleteRegistryGrant(id: string): Promise<void>;
-  listApplianceFiles(path?: string): Promise<ApplianceFileListResult>;
+  listApplianceFiles(path?: string, signal?: AbortSignal): Promise<ApplianceFileListResult>;
   uploadApplianceFile(path: string, file: File): Promise<ApplianceFileUploadResult>;
   downloadApplianceFile(path: string): Promise<Blob>;
   deleteApplianceFile(path: string): Promise<void>;
-  listVideoLibrary(path?: string): Promise<ApplianceFileListResult>;
+  listVideoLibrary(path?: string, signal?: AbortSignal): Promise<ApplianceFileListResult>;
   uploadVideoLibraryFile(path: string, file: File): Promise<ApplianceFileUploadResult>;
   downloadVideoLibraryFile(path: string): Promise<Blob>;
   prepareVideoPlayback(): Promise<void>;
   videoStreamURL(path: string): string;
   deleteVideoLibraryFile(path: string): Promise<void>;
-  getFocusContent(): Promise<FocusContent | null>;
+  getFocusContent(signal?: AbortSignal): Promise<FocusContent | null>;
   putFocusContent(content: Pick<FocusContent, "resourceType" | "resourcePath" | "title" | "message">): Promise<FocusContent>;
   clearFocusContent(): Promise<void>;
-  getLicensingStatus(): Promise<LicensingStatus>;
+  getLicensingStatus(signal?: AbortSignal): Promise<LicensingStatus>;
   getLicensingEntitlements(): Promise<string[]>;
   acceptBaseEntitlement(): Promise<LicensingStatus>;
   importLicense(document: string): Promise<LicensingStatus>;
-  getApplianceSetupState(): Promise<ApplianceSetupState>;
-  listNotifications(): Promise<NotificationItem[]>;
+  getApplianceSetupState(signal?: AbortSignal): Promise<ApplianceSetupState>;
+  listNotifications(signal?: AbortSignal): Promise<NotificationItem[]>;
   acknowledgeNotification(id: string): Promise<void>;
   listApplianceCapabilities(): Promise<ApplianceCapabilityInfo[]>;
-  listApplianceProfiles(): Promise<ApplianceProfile[]>;
+  listApplianceProfiles(signal?: AbortSignal): Promise<ApplianceProfile[]>;
   validateApplianceProfile(id: string): Promise<ProfileValidationResult>;
   activateApplianceProfile(id: string): Promise<ProfileActivationResponse>;
-  getMetadataBundleStatus(): Promise<ApplianceMetadataBundleStatus>;
+  getMetadataBundleStatus(signal?: AbortSignal): Promise<ApplianceMetadataBundleStatus>;
   validateMetadataBundle(file: File, signature?: string): Promise<MetadataBundleValidationResult>;
   installMetadataBundle(file: File, signature?: string): Promise<MetadataBundleInstallResponse>;
   rollbackMetadataBundle(): Promise<ApplianceMetadataBundleStatus>;
   getHostInfo(): Promise<HostInfo>;
   getHostHealth(): Promise<HostHealth>;
-  getHostWifi(): Promise<HostWifiStatus>;
+  getHostWifi(signal?: AbortSignal): Promise<HostWifiStatus>;
   enableHostWifi(): Promise<HostWifiStatus>;
   scanHostWifi(): Promise<HostWifiScanResult>;
   applyHostWifi(request: HostWifiApplyRequest): Promise<HostWifiStatus>;
@@ -160,26 +160,27 @@ export interface ControlPlaneClient {
   applyHostWifiAP(request: HostWifiAPApplyRequest): Promise<HostWifiAPStatus>;
   getHostMDNS(): Promise<HostMDNSStatus>;
   applyHostMDNS(request: HostMDNSApplyRequest): Promise<HostMDNSStatus>;
-  getInferenceStatus(): Promise<InferenceRuntimeStatus>;
-  getInferenceCatalog(params?: { sort?: "parameters" | "memory" | "name"; order?: "asc" | "desc" }): Promise<InferenceCatalog>;
-  listInferenceModels(): Promise<InferenceModel[]>;
-	listInferenceNodes(): Promise<InferenceNode[]>;
+  getInferenceStatus(signal?: AbortSignal): Promise<InferenceRuntimeStatus>;
+  getInferenceCatalog(params?: { sort?: "parameters" | "memory" | "name"; order?: "asc" | "desc" }, signal?: AbortSignal): Promise<InferenceCatalog>;
+  listInferenceModels(signal?: AbortSignal): Promise<InferenceModel[]>;
+	listInferenceNodes(signal?: AbortSignal): Promise<InferenceNode[]>;
   importInferenceModel(request: ImportInferenceModelRequest): Promise<InferenceImportProgress>;
-  getInferenceImportProgress(nodeRef?: string): Promise<InferenceImportProgress>;
+  getInferenceImportProgress(nodeRef?: string, signal?: AbortSignal): Promise<InferenceImportProgress>;
   loadInferenceModel(modelId: string, nodeRef?: string): Promise<InferenceLoadProgress>;
-  getInferenceLoadProgress(nodeRef?: string): Promise<InferenceLoadProgress>;
+  getInferenceLoadProgress(nodeRef?: string, signal?: AbortSignal): Promise<InferenceLoadProgress>;
   deleteInferenceModel(modelId: string, nodeRef?: string): Promise<void>;
   launchAIWorkspace(): Promise<void>;
   captureConfiguration(): Promise<ConfigurationRevision>;
   importConfigurationPayload(payload: unknown, replace: boolean): Promise<ConfigurationRevision>;
   createSystemBackup(archive: Uint8Array): Promise<SystemBackupOperation>;
-  getSystemBackup(id: string): Promise<SystemBackupOperation>;
+  getSystemBackup(id: string, signal?: AbortSignal): Promise<SystemBackupOperation>;
   restoreSystemBackup(id: string): Promise<SystemBackupOperation>;
-  listAuditEvents(params?: { limit?: number; cursor?: string }): Promise<AuditEventsResult>;
+  listAuditEvents(params?: { limit?: number; cursor?: string }, signal?: AbortSignal): Promise<AuditEventsResult>;
 }
 export type SystemBackupOperation = { id: string; status: string; message?: string; recoverySetPath?: string };
 
 type RequestOptions = {
+  signal?: AbortSignal;
   method?: string;
   body?: unknown;
   rawBody?: string;
@@ -211,8 +212,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async listOperatorUsers(): Promise<OperatorUser[]> {
-    const response = await this.request<{ items: OperatorUser[] }>("/api/v1/operators");
+  async listOperatorUsers(signal?: AbortSignal): Promise<OperatorUser[]> {
+    const response = await this.request<{ items: OperatorUser[] }>("/api/v1/operators", { signal });
     return response.items || [];
   }
 
@@ -220,8 +221,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return this.request<OperatorUser>("/api/v1/operators", { method: "POST", body: request });
   }
 
-  async listUsers(): Promise<ControlPlaneUser[]> {
-    const response = await this.request<{ items: ControlPlaneUser[] }>("/api/v1/users");
+  async listUsers(signal?: AbortSignal): Promise<ControlPlaneUser[]> {
+    const response = await this.request<{ items: ControlPlaneUser[] }>("/api/v1/users", { signal });
     return response.items || [];
   }
 
@@ -289,16 +290,16 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return this.request("/api/v1/auth/session");
   }
 
-  async getVersion(): Promise<Version> {
-    return this.request("/version", { auth: false, retryAuth: false });
+  async getVersion(signal?: AbortSignal): Promise<Version> {
+    return this.request("/version", { auth: false, retryAuth: false, signal });
   }
 
-  async getReady(): Promise<Health> {
-    return this.request("/health/ready", { auth: false, retryAuth: false });
+  async getReady(signal?: AbortSignal): Promise<Health> {
+    return this.request("/health/ready", { auth: false, retryAuth: false, signal });
   }
 
-  async getIdentity(): Promise<ApplianceIdentity> {
-    return this.request("/api/v1/appliance/identity");
+  async getIdentity(signal?: AbortSignal): Promise<ApplianceIdentity> {
+    return this.request("/api/v1/appliance/identity", { signal });
   }
 
   async downloadApplianceCA(): Promise<Blob> {
@@ -319,8 +320,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return response.blob();
   }
 
-  async listTokens(): Promise<APIToken[]> {
-    const response = await this.request<{ items: APIToken[] }>("/api/v1/tokens");
+  async listTokens(signal?: AbortSignal): Promise<APIToken[]> {
+    const response = await this.request<{ items: APIToken[] }>("/api/v1/tokens", { signal });
     return (response.items || []).filter((token) => !token.revokedAt);
   }
 
@@ -332,8 +333,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     await this.request(`/api/v1/tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
-  async listDNSRecords(): Promise<DNSRecordsResult> {
-    return this.request("/api/v1/dns/records");
+  async listDNSRecords(signal?: AbortSignal): Promise<DNSRecordsResult> {
+    return this.request("/api/v1/dns/records", { signal });
   }
 
   async upsertDNSRecord(name: string, request: UpsertDNSRecordRequest): Promise<DNSRecord> {
@@ -348,17 +349,17 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
   }
 
 
-  async listRepositories(): Promise<string[]> {
-    const response = await this.request<{ items: string[] }>("/api/v1/registry/repositories");
+  async listRepositories(signal?: AbortSignal): Promise<string[]> {
+    const response = await this.request<{ items: string[] }>("/api/v1/registry/repositories", { signal });
     return response.items;
   }
 
-  async listRepositoryTags(repository: string): Promise<string[]> {
+  async listRepositoryTags(repository: string, signal?: AbortSignal): Promise<string[]> {
     const response = await this.request<{ items: string[] }>(
       `/api/v1/registry/repositories/${repository
         .split("/")
         .map(encodeURIComponent)
-        .join("/")}/tags`
+        .join("/")}/tags`, { signal }
     );
     return response.items;
   }
@@ -376,8 +377,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return response.items;
   }
 
-  async listRegistryGrants(): Promise<RegistryGrant[]> {
-    const response = await this.request<{ items: RegistryGrant[] }>("/api/v1/registry/grants");
+  async listRegistryGrants(signal?: AbortSignal): Promise<RegistryGrant[]> {
+    const response = await this.request<{ items: RegistryGrant[] }>("/api/v1/registry/grants", { signal });
     return response.items;
   }
 
@@ -393,8 +394,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async listApplianceFiles(path = ""): Promise<ApplianceFileListResult> {
-    return this.request(encodeApplianceFilePath(path));
+  async listApplianceFiles(path = "", signal?: AbortSignal): Promise<ApplianceFileListResult> {
+    return this.request(encodeApplianceFilePath(path), { signal });
   }
 
   async uploadApplianceFile(path: string, file: File): Promise<ApplianceFileUploadResult> {
@@ -439,8 +440,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     await this.request(encodeApplianceFilePath(path), { method: "DELETE" });
   }
 
-  async listVideoLibrary(path = ""): Promise<ApplianceFileListResult> {
-    return this.request(encodeVideoLibraryPath(path));
+  async listVideoLibrary(path = "", signal?: AbortSignal): Promise<ApplianceFileListResult> {
+    return this.request(encodeVideoLibraryPath(path), { signal });
   }
 
   async uploadVideoLibraryFile(path: string, file: File): Promise<ApplianceFileUploadResult> {
@@ -493,11 +494,11 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     await this.request(encodeVideoLibraryPath(path), { method: "DELETE" });
   }
 
-  async getFocusContent(): Promise<FocusContent | null> {
+  async getFocusContent(signal?: AbortSignal): Promise<FocusContent | null> {
     const auth = loadAuth();
     const headers: Record<string, string> = { Accept: "application/json" };
     if (auth?.accessToken) headers.Authorization = `Bearer ${auth.accessToken}`;
-    const response = await fetch(`${this.baseUrl}/api/v1/focus-content`, { headers });
+    const response = await fetch(`${this.baseUrl}/api/v1/focus-content`, { headers, signal });
     if (response.status === 204) return null;
     if (!response.ok) throw await ApiError.fromResponse(response);
     return (await response.json()) as FocusContent;
@@ -511,8 +512,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     await this.request("/api/v1/focus-content", { method: "DELETE" });
   }
 
-  async getLicensingStatus(): Promise<LicensingStatus> {
-    return this.request("/api/v1/licensing/status");
+  async getLicensingStatus(signal?: AbortSignal): Promise<LicensingStatus> {
+    return this.request("/api/v1/licensing/status", { signal });
   }
 
   async getLicensingEntitlements(): Promise<string[]> {
@@ -531,12 +532,12 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async getApplianceSetupState(): Promise<ApplianceSetupState> {
-    return this.request("/api/v1/appliance/setup-state");
+  async getApplianceSetupState(signal?: AbortSignal): Promise<ApplianceSetupState> {
+    return this.request("/api/v1/appliance/setup-state", { signal });
   }
 
-  async listNotifications(): Promise<NotificationItem[]> {
-    const response = await this.request<{ items: NotificationItem[] }>("/api/v1/notifications");
+  async listNotifications(signal?: AbortSignal): Promise<NotificationItem[]> {
+    const response = await this.request<{ items: NotificationItem[] }>("/api/v1/notifications", { signal });
     return response.items;
   }
 
@@ -553,8 +554,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return response.items;
   }
 
-  async listApplianceProfiles(): Promise<ApplianceProfile[]> {
-    const response = await this.request<{ items: ApplianceProfile[] }>("/api/v1/appliance/profiles");
+  async listApplianceProfiles(signal?: AbortSignal): Promise<ApplianceProfile[]> {
+    const response = await this.request<{ items: ApplianceProfile[] }>("/api/v1/appliance/profiles", { signal });
     return response.items;
   }
 
@@ -570,8 +571,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
 
-  async getMetadataBundleStatus(): Promise<ApplianceMetadataBundleStatus> {
-    return this.request("/api/v1/appliance/metadata-bundle");
+  async getMetadataBundleStatus(signal?: AbortSignal): Promise<ApplianceMetadataBundleStatus> {
+    return this.request("/api/v1/appliance/metadata-bundle", { signal });
   }
 
   async validateMetadataBundle(file: File, signature = "offline-dev"): Promise<MetadataBundleValidationResult> {
@@ -594,8 +595,8 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     return this.request("/api/v1/host/health");
   }
 
-  async getHostWifi(): Promise<HostWifiStatus> {
-    return this.request("/api/v1/host/wifi");
+  async getHostWifi(signal?: AbortSignal): Promise<HostWifiStatus> {
+    return this.request("/api/v1/host/wifi", { signal });
   }
 
   async enableHostWifi(): Promise<HostWifiStatus> {
@@ -626,26 +627,26 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 	return this.request("/api/v1/host/mdns", { method: "PUT", body: request });
   }
 
-  async getInferenceStatus(): Promise<InferenceRuntimeStatus> {
-	return this.request("/api/v1/inference/status");
+  async getInferenceStatus(signal?: AbortSignal): Promise<InferenceRuntimeStatus> {
+	return this.request("/api/v1/inference/status", { signal });
   }
 
   async getInferenceCatalog(
-    params: { sort?: "parameters" | "memory" | "name"; order?: "asc" | "desc" } = { sort: "parameters", order: "desc" }
+    params: { sort?: "parameters" | "memory" | "name"; order?: "asc" | "desc" } = { sort: "parameters", order: "desc" }, signal?: AbortSignal
   ): Promise<InferenceCatalog> {
     const query = new URLSearchParams();
     query.set("sort", params.sort ?? "parameters");
     query.set("order", params.order ?? "desc");
-    return this.request(`/api/v1/inference/models/catalog?${query.toString()}`);
+    return this.request(`/api/v1/inference/models/catalog?${query.toString()}`, { signal });
   }
 
-  async listInferenceModels(): Promise<InferenceModel[]> {
-	const result = await this.request<{ items?: InferenceModel[] }>("/api/v1/inference/models");
+  async listInferenceModels(signal?: AbortSignal): Promise<InferenceModel[]> {
+	const result = await this.request<{ items?: InferenceModel[] }>("/api/v1/inference/models", { signal });
 	return result.items || [];
   }
 
-  async listInferenceNodes(): Promise<InferenceNode[]> {
-	const result = await this.request<{ items?: InferenceNode[] }>("/api/v1/inference/nodes");
+  async listInferenceNodes(signal?: AbortSignal): Promise<InferenceNode[]> {
+	const result = await this.request<{ items?: InferenceNode[] }>("/api/v1/inference/nodes", { signal });
 	return result.items || [];
   }
 
@@ -653,16 +654,16 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
 	return this.request("/api/v1/inference/models/imports", { method: "POST", body: request });
   }
 
-  async getInferenceImportProgress(nodeRef?: string): Promise<InferenceImportProgress> {
-    return this.request(`/api/v1/inference/models/imports/progress${nodeRef ? `?nodeRef=${encodeURIComponent(nodeRef)}` : ""}`);
+  async getInferenceImportProgress(nodeRef?: string, signal?: AbortSignal): Promise<InferenceImportProgress> {
+    return this.request(`/api/v1/inference/models/imports/progress${nodeRef ? `?nodeRef=${encodeURIComponent(nodeRef)}` : ""}`, { signal });
   }
 
   async loadInferenceModel(modelId: string, nodeRef?: string): Promise<InferenceLoadProgress> {
     return this.request(`/api/v1/inference/models/load`, { method: "POST", body: { modelId, ...(nodeRef ? { nodeRef } : {}) } });
   }
 
-  async getInferenceLoadProgress(nodeRef?: string): Promise<InferenceLoadProgress> {
-    return this.request(`/api/v1/inference/models/load/progress${nodeRef ? `?nodeRef=${encodeURIComponent(nodeRef)}` : ""}`);
+  async getInferenceLoadProgress(nodeRef?: string, signal?: AbortSignal): Promise<InferenceLoadProgress> {
+    return this.request(`/api/v1/inference/models/load/progress${nodeRef ? `?nodeRef=${encodeURIComponent(nodeRef)}` : ""}`, { signal });
   }
 
   async deleteInferenceModel(modelId: string, nodeRef?: string): Promise<void> {
@@ -697,16 +698,16 @@ export class RemoteControlPlaneClient implements ControlPlaneClient {
     });
   }
   async createSystemBackup(archive: Uint8Array): Promise<SystemBackupOperation> { return this.request("/api/v1/system-backups", { method: "POST", body: { archive: btoa(String.fromCharCode(...archive)) } }); }
-  async getSystemBackup(id: string): Promise<SystemBackupOperation> { return this.request(`/api/v1/system-backups/${encodeURIComponent(id)}`); }
+  async getSystemBackup(id: string, signal?: AbortSignal): Promise<SystemBackupOperation> { return this.request(`/api/v1/system-backups/${encodeURIComponent(id)}`, { signal }); }
   async restoreSystemBackup(id: string): Promise<SystemBackupOperation> { return this.request(`/api/v1/system-backups/${encodeURIComponent(id)}/restore`, { method: "POST", body: {} }); }
 
-  async listAuditEvents(params?: { limit?: number; cursor?: string }): Promise<AuditEventsResult> {
+  async listAuditEvents(params?: { limit?: number; cursor?: string }, signal?: AbortSignal): Promise<AuditEventsResult> {
     const query = new URLSearchParams();
     query.set("limit", String(params?.limit ?? 10));
     if (params?.cursor) {
       query.set("cursor", params.cursor);
     }
-    return this.request(`/api/v1/audit/events?${query.toString()}`);
+    return this.request(`/api/v1/audit/events?${query.toString()}`, { signal });
   }
 
   private async uploadMetadataBundle<T>(path: string, file: File, signature: string): Promise<T> {
