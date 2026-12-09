@@ -20,6 +20,7 @@ vi.mock("../shell/Shell", () => ({ Shell: () => <p>Appliance console</p> }));
 vi.mock("./OperatorShell", () => ({ OperatorShell: () => <p>Operator workspace</p> }));
 vi.mock("./ApplicationShell", () => ({ ApplicationShell: () => <p>Customer workspace</p> }));
 vi.mock("./ProviderShell", () => ({ ProviderShell: () => <p>Provider workspace</p> }));
+vi.mock("./BootScreen", () => ({ BootScreen: ({ audience }: { audience?: string }) => <p>{audience && audience !== "console" ? `${audience} loading` : "Appliance loading"}</p> }));
 vi.mock("./ApplicationLoginPage", () => ({ ApplicationLoginPage: () => <p>Customer sign in</p> }));
 vi.mock("./ProviderLoginPage", () => ({ ProviderLoginPage: () => <p>Provider sign in</p> }));
 vi.mock("./AuthLayout", () => ({ AuthLayout: ({ workspace }: { workspace: string }) => <p>{workspace} sign in</p> }));
@@ -49,6 +50,13 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
 });
 afterEach(() => { act(() => root.unmount()); element.remove(); delete hosts.ZON_WORKSPACE_HOSTS; clearAuth(); });
+
+it("uses application loading identity before customer bootstrap completes", async () => {
+  selectHost("customer");
+  api.getSetupStatus.mockReturnValue(new Promise(() => {}));
+  await act(async () => root.render(<App />));
+  expect(element.textContent).toBe("app loading");
+});
 
 it("restores an operator bearer session at a custom host root under application-core", async () => {
   await render("/");

@@ -5,6 +5,7 @@ import {
   defaultAuthenticatedPathForHost,
   defaultLoginPath,
   defaultLoginPathForHost,
+  isApplicationHost,
   isApplicationEntryPath,
   isApplicationPath,
   isApplicationSession,
@@ -81,6 +82,17 @@ describe("workspace routing", () => {
     expect(isApplicationSession({ domain: "local", authMethod: "password" })).toBe(false);
     expect(isApplicationSession({ domain: "local", authMethod: "session" })).toBe(false);
     expect(isApplicationSession({ domain: "application", authMethod: "mobile_otp" })).toBe(true);
+  });
+
+  it("keeps the app.* customer audience when only non-customer hosts are configured", () => {
+    const target = window as Window & { ZON_WORKSPACE_HOSTS?: { customer: string; provider: string; operator: string } };
+    target.ZON_WORKSPACE_HOSTS = { customer: "", provider: "provider.zonited.com", operator: "operator.zonited.com" };
+    try {
+      expect(isApplicationHost("app.zonited.com")).toBe(true);
+      expect(defaultLoginPathForHost("app.zonited.com", "core")).toBe("/app/login");
+    } finally {
+      delete target.ZON_WORKSPACE_HOSTS;
+    }
   });
 
   it("keeps legacy console paths on the provider host in the provider workspace", () => {

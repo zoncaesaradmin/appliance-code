@@ -72,6 +72,31 @@ button {
   padding: 32px;
 }
 
+.workspace-boot-screen {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  gap: 1rem;
+  padding: 32px;
+  background: var(--brand-background);
+  color: var(--text-primary);
+}
+
+.workspace-boot-screen__logo {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 2.2rem rgba(44, 29, 32, 0.14);
+}
+
+.workspace-boot-screen p {
+  margin: 0;
+  color: var(--action-deep-sage);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
 .boot-card,
 .card,
 .page-frame {

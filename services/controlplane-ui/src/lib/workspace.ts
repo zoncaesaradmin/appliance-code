@@ -32,7 +32,11 @@ function normalizedHostname(hostname: string): string {
 export function isApplicationHost(hostname: string): boolean {
   const normalized = normalizedHostname(hostname);
   const hosts = workspaceHosts();
-  return hosts ? !!hosts.customer && normalized === normalizedHostname(hosts.customer) : normalized.startsWith("app.");
+  return hosts
+    ? hosts.customer
+      ? normalized === normalizedHostname(hosts.customer)
+      : normalized.startsWith("app.")
+    : normalized.startsWith("app.");
 }
 
 export function isApplicationPath(pathname: string): boolean {

@@ -337,11 +337,11 @@ export function App(): React.JSX.Element {
   }
 
   if (shellState.booting) {
-    return <BootScreen message="Loading appliance control plane UI..." />;
+    return <BootScreen audience={audience} message="Loading appliance control plane UI..." />;
   }
 
   if (bootError) {
-    return <BootScreen message={bootError} error />;
+    return <BootScreen audience={audience} message={bootError} error />;
   }
 
   const applicationPath = audience === "app";
