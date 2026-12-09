@@ -30,7 +30,8 @@ The Go host serves:
 - immutable files under `/assets/`
 - `/manifest.webmanifest`, `/favicon-32.png`, `/favicon-16.png`, `/apple-touch-icon.png`, and the static-shell service worker
   used by the installable Zonited PWA. The worker never caches `/api/`, health,
-  version, or authentication responses.
+  version, or authentication responses. If navigation cannot reach the appliance,
+  it shows a cached reconnect page. Sign-in and current data require a connection.
 - `/health/live`
 - `/health/ready`
 - `/version` (proxies the control-plane product version JSON; Traefik

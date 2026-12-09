@@ -14,17 +14,23 @@ test('dynamic host policy bypasses PWA caching and prior shell caches retire', a
     addEventListener: (name, handler) => handlers.set(name, handler)
   };
   runInNewContext(asset('sw.js'), {
-    self: scope, URL, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; } }), keys: async () => ['zonity-shell-v27', 'zonity-shell-v28'], delete: async (key) => deleted.push(key) }
+    self: scope, URL, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; }, match: async (url) => url === '/offline.html' ? 'offline page' : undefined }), keys: async () => ['zonity-shell-v29', 'zonity-shell-v30', 'other-cache'], delete: async (key) => deleted.push(key) }, fetch: async () => { throw new Error('offline'); }
   });
   let completion;
   const waitUntil = (promise) => { completion = promise; };
   handlers.get('install')({ waitUntil }); await completion;
   assert(!precached.includes('/host-metadata.js'));
+  assert.deepEqual(Array.from(precached), ['/offline.html', '/offline.css']);
   let intercepted = false;
   handlers.get('fetch')({ request: { method: 'GET', url: 'https://partners.example.test/host-metadata.js' }, respondWith() { intercepted = true; } });
   assert.equal(intercepted, false);
   handlers.get('activate')({ waitUntil }); await completion;
-  assert.deepEqual(deleted, ['zonity-shell-v27']);
+  assert.deepEqual(deleted, ['zonity-shell-v29']);
+  for (const path of ['/app/login', '/provider/login', '/operator/login', '/geo/login']) {
+    let response;
+    handlers.get('fetch')({ request: { method: 'GET', mode: 'navigate', url: `https://partners.example.test${path}` }, respondWith(promise) { response = promise; } });
+    assert.equal(await response, 'offline page');
+  }
 });
 
 test('explicit runtime PWA identity wins; only unconfigured development uses prefix fallback', () => {

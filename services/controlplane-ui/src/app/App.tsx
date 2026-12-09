@@ -1,10 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { captureAuthSession, clearAuth, isAuthSessionCurrent, loadAuth, saveAuth, setAuthPersist } from "../auth";
 import { AuthLayout } from "./AuthLayout";
 import { ApplicationLoginPage } from "./ApplicationLoginPage";
 import { ProviderLoginPage } from "./ProviderLoginPage";
-import { ApplicationShell } from "./ApplicationShell";
-import { ProviderShell } from "./ProviderShell";
 import { BootScreen } from "./BootScreen";
 import { client } from "../lib/api";
 import { navigate } from "../lib/navigate";
@@ -21,12 +19,15 @@ import {
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import { applicationAuth } from "../lib/applicationAuth";
 import { providerAuth } from "../lib/providerAuth";
-import { Shell } from "../shell/Shell";
-import { OperatorShell } from "./OperatorShell";
 import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
 import { ApiError } from "../platform/api/transport";
+
+const ApplicationShell = lazy(() => import("./ApplicationShell").then((module) => ({ default: module.ApplicationShell })));
+const ProviderShell = lazy(() => import("./ProviderShell").then((module) => ({ default: module.ProviderShell })));
+const OperatorShell = lazy(() => import("./OperatorShell").then((module) => ({ default: module.OperatorShell })));
+const Shell = lazy(() => import("../shell/Shell").then((module) => ({ default: module.Shell })));
 
 export function App(): React.JSX.Element {
   const [location, setLocation] = useState({
@@ -119,6 +120,10 @@ export function App(): React.JSX.Element {
           }
           return;
         }
+        const generation = cookieGeneration.current.app;
+        const customerSession = authAudience === "app"
+          ? applicationAuth.session().catch(() => ({ authenticated: false }))
+          : null;
         const [setup, capabilities] = await Promise.all([
           client.getSetupStatus(),
           client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse))
@@ -127,9 +132,8 @@ export function App(): React.JSX.Element {
         let session: Session | null = null;
         const resolved = resolveWorkspace(window.location.pathname, window.location.hostname, capabilities.profile).workspace;
         if (resolved === "app") {
-          const generation = cookieGeneration.current.app;
           try {
-            const status = await applicationAuth.session();
+            const status = await (customerSession ?? applicationAuth.session());
             if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(status.authenticated);
           } catch {
             if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(false);
@@ -381,20 +385,20 @@ export function App(): React.JSX.Element {
   if (applicationPath && (applicationAuthenticated || discoveryPath)) {
     const applicationSession: Session = { operatorUserId: "", username: "Member", displayName: "Member", domain: "application", authMethod: "mobile_otp", permissions: [] };
     return (
-      <ApplicationShell
+      <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><ApplicationShell
         pathname={location.pathname}
         session={applicationSession}
         onLogout={handleApplicationLogout}
-      />
+      /></Suspense>
     );
   }
 
   if (providerPath && providerAuthenticated) {
     return (
-      <ProviderShell
+      <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><ProviderShell
         pathname={isProviderPath(location.pathname) ? location.pathname : "/provider"}
         onLogout={handleProviderLogout}
-      />
+      /></Suspense>
     );
   }
 
@@ -404,7 +408,7 @@ export function App(): React.JSX.Element {
   // falling back into the appliance Home/Manage/Admin chrome.
   if (isOperatorPath(location.pathname) || isOperatorUser(shellState.session!)) {
     return (
-      <OperatorShell
+      <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><OperatorShell
         pathname={location.pathname}
         session={shellState.session!}
         capabilities={shellState.capabilities}
@@ -414,12 +418,12 @@ export function App(): React.JSX.Element {
           setShellState((current) => ({ ...current, session: null }));
           navigate("/operator/login", true);
         }}
-      />
+      /></Suspense>
     );
   }
 
   return (
-    <Shell
+    <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><Shell
       pathname={location.pathname}
       session={shellState.session!}
       capabilities={shellState.capabilities}
@@ -429,6 +433,6 @@ export function App(): React.JSX.Element {
         setShellState((current) => ({ ...current, session: null }));
         navigate("/console/login", true);
       }}
-    />
+    /></Suspense>
   );
 }

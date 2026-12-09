@@ -1,37 +1,14 @@
-const CACHE_NAME = "zonity-shell-v28";
-const SHELL_URLS = [
-  "/",
-  "/app",
-  "/app/login",
-  "/operator/login",
-  "/provider/login",
-  "/provider.html",
-  "/geo",
-  "/geo/zones",
-  "/geo/login",
-  "/manifest.webmanifest",
-  "/provider-manifest.webmanifest",
-  "/favicon-32.png",
-  "/favicon-16.png",
-  "/apple-touch-icon.png",
-  "/login-neighborhood.jpg",
-  "/logo-square.png",
-  "/provider-logo-square.png",
-  "/provider-favicon-16.png",
-  "/provider-favicon-32.png",
-  "/provider-apple-touch-icon.png",
-  "/provider-login-workshop.png"
-];
+const CACHE_NAME = "zonity-shell-v30";
+const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)));
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, "/offline.css"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => key.startsWith("zonity-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();
@@ -45,7 +22,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/").then((cached) => cached || Response.error()))
+      fetch(request).catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(OFFLINE_URL)).then((cached) => cached || Response.error()))
     );
     return;
   }

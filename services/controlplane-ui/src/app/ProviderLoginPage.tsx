@@ -26,7 +26,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
   return (
     <main className="provider-login">
       <div className="provider-login__canvas" aria-hidden="true">
-        <img src="/provider-login-workshop.png" alt="" />
+        <img src="/provider-login-workshop.jpg" alt="" />
         <div className="provider-login__canvas-note">
           <span className="provider-login__canvas-kicker">Zonited provider network</span>
           <strong>Coordinate the work behind every local service.</strong>

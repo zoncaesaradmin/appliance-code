@@ -45,7 +45,7 @@ export function ApplicationLoginPage(props: { onAuthenticated: () => void }): Re
   return (
     <main className="application-login">
       <div className="application-login__canvas" aria-hidden="true">
-        <img src="/login-neighborhood.jpg" alt="" />
+        <img src="/login-neighborhood-optimized.jpg" alt="" />
       </div>
 
       <section className="application-login__panel" aria-label="Zonited sign in">
