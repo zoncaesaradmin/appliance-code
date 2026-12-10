@@ -110,7 +110,7 @@ those roots. Appliance administration keeps its existing blue/slate console pale
 shared refresh components inherit their surrounding audience's colors. No runtime
 fonts, assets, APIs or styling depend on a public network.
 
-Both the landing-page join dialog and `/app/discover` use
+The join dialog on Offerings and My Zonities and the `/app/discover` page use
 `workspaces/customer/useNearbyDiscovery.ts`. Presentation stays with each entry:
 list-first current-location search, explicitly opened map, pin selection followed
 by an explicit search, boundary-match labels and auto/manual approval messages.
@@ -119,6 +119,12 @@ session check and sign-in return path; the dialog refreshes landing memberships
 after joining. The controller ignores superseded geolocation/search/join results,
 prevents duplicate joins and treats failed searches as errors rather than no zones.
 Storage failures do not prevent discovery.
+
+**Account → My Zonities** and the header membership icon open the same page.
+Put **Join a Zonity** in the header above the membership list, including when
+it is empty. Show each zonity and its recorded membership type in one row. Use
+the shared labels for Resident and Non-resident, and extend them as new types
+are introduced. Keep discovery available from the collection itself.
 
 The provider Offerings page uses one compact, full-width card per offering.
 The name and brief description lead the row, with operator notes included in
@@ -204,6 +210,9 @@ visual review remains part of integration; DOM tests do not certify visual contr
   Show available and enabled records in the same list when they share the same
   controls. Put status and actions on each record. Keep a short empty state
   and a screen-reader heading when the list is the whole page.
+- Selecting a main workspace tab opens its main view at the top of the page.
+  Selecting it again clears unsaved page edits and filters. Keep workspace-level
+  selections and shared resource caches available across visits.
 - Use `--workspace-type-dialog` for dialog titles, `--workspace-type-body`
   for row labels and content, and `--workspace-type-caption` for supporting
   text. Keep page-wide heading defaults at low specificity so a component
@@ -732,6 +741,8 @@ The provider’s **Menus** tab shows one card per eligible offering. Each card h
 
 Put variant controls inside **Add item** and **Edit item**. Item name and optional description belong to the item. Each variant row has its own required name, price, and currency. Use **Add another** within the variants group and one **Save item** action for the form.
 
-**Account → Zonities we serve** opens the zonity list. Sort nearby results by distance and show the enabled-offering count on the right. Use green for a positive count and muted text for zero. Expand the zonity in place to show its offering switches. Keep coverage outside the configured radius reachable below nearby results.
+Keep the offering name, item count and **Add item** in the card header. Inset the item list beneath that header. Give each item a compact row with a placeholder icon, item name, minimum variant price and a labeled pencil button. Use the base item’s currency for the displayed price and add **From** when prices in that currency vary. The pencil expands the editor below the row for variant details and publishing controls.
+
+**Account → Zonities we serve** opens the zonity list. Sort nearby results by distance and show the enabled-offering count as a dot and number on the right. Use green for a positive count and a muted color for zero. Include the full count label for screen readers. Expand the zonity in place to show its offering switches. Keep coverage outside the configured radius reachable below nearby results.
 
 The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.

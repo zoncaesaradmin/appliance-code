@@ -149,3 +149,13 @@
     --workspace-header-padding-block: 0.6rem;
   }
 }
+
+@media (max-width: 380px) {
+  .workspace-header {
+    --workspace-header-padding-inline: var(--workspace-space-4);
+    gap: var(--workspace-space-2);
+  }
+
+  .workspace-header__actions { gap: var(--workspace-space-1); }
+  .workspace-header__account { padding-inline: var(--workspace-space-2); }
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { ApiError } from "../../platform/api/transport";
@@ -32,9 +33,13 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
   const ItemHeading = offeringName ? "h3" : "h2";
   const products = new Map<string, MenuItem[]>();
   for (const item of resource.data ?? []) products.set(item.product_id, [...products.get(item.product_id) ?? [], item]);
-  function save(input: MenuItem) {
+  function save(input: MenuItem, onSaved?: (saved: MenuItem) => void) {
     void action.run(() => commerceAPI.saveItem(input), saved => {
-      if (resource.data) resource.setData([...resource.data.filter(item => item.id !== saved.id), saved].map(item => item.product_id === saved.product_id ? { ...item, name: saved.name, description: saved.description } : item));
+      resource.update(current => current.map(item => {
+        if (item.id === saved.id) return saved;
+        return item.product_id === saved.product_id ? { ...item, name: saved.name, description: saved.description } : item;
+      }));
+      onSaved?.(saved);
     }, zonities ? "Zonities saved." : "Menu saved.", resource.retry);
   }
   function saveProduct(input: MenuProductUpdate) {
@@ -56,7 +61,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
     }, "Menu saved.", resource.retry);
   }
   return <div className="offering-menu-stack">
-    {(offeringName || (!zonities && resource.data)) && <div className="offering-menu-row">
+    {(offeringName || (!zonities && resource.data)) && <header className="offering-menu-row provider-menu-card__header">
       {offeringName && <h2>{offeringName}</h2>}
       {!zonities && resource.data && <div className="offering-menu-quantity provider-menu-actions">
         <span className="workspace-muted provider-menu-count">{products.size} {products.size === 1 ? "item" : "items"}</span>
@@ -64,35 +69,34 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
           aria-label={offeringName ? `Add item to ${offeringName}` : undefined}
           onClick={() => setEditor({})} disabled={action.working || !!editor}>Add item</button>
       </div>}
-    </div>}
+    </header>}
     <ResourceState {...resource} label="offering menu" />
     {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={action.working} onSave={save} search={search} /> : <>
       {editor && !editor.productID && <MenuProductEditor provider={provider} slug={slug} heading={ItemHeading} disabled={action.working} onSave={saveProduct} onClose={() => setEditor(undefined)} />}
-      {!!products.size && <ul className="offering-menu-list provider-menu-items">{[...products].map(([id, items]) => {
+      {!!products.size && <ul className="offering-menu-list provider-menu-items" aria-label={offeringName ? `${offeringName} items` : "Menu items"}>{[...products].map(([id, items]) => {
         const product = items.find(item => item.id === id) ?? items[0];
-        if (editor?.productID === id) return <li key={id} className="offering-menu-product">
-          <MenuProductEditor items={items} provider={provider} slug={slug} heading={ItemHeading} disabled={action.working} onSave={saveProduct} onClose={() => setEditor(undefined)} />
-        </li>;
-        return <li key={id} className="offering-menu-product">
-          <div className="offering-menu-row"><div><ItemHeading>{product.name}</ItemHeading>{product.description && <p>{product.description}</p>}</div>
-            <button type="button" className="button button--secondary" aria-label={`Edit item ${product.name}`}
-              disabled={action.working || !!editor} onClick={() => setEditor({ productID: id })}>Edit item</button>
+        const editing = editor?.productID === id;
+        const editorID = `menu-editor-${provider}-${slug}-${id}`;
+        const prices = items.filter(item => item.currency === product.currency).map(item => item.price_minor);
+        const minimum = prices.reduce((lowest, price) => Math.min(lowest, price), product.price_minor);
+        const from = prices.some(price => price > minimum);
+        return <li key={id} className="provider-menu-item-entry">
+          <div className="provider-menu-item">
+            <span className="provider-menu-item__icon"><Icon name="artifacts" /></span>
+            <ItemHeading title={product.name}>{product.name}</ItemHeading>
+            <span className="provider-menu-item__price">{from && "From "}{money(minimum, product.currency)}</span>
+            <button type="button" className="button button--secondary provider-menu-item__edit" aria-label={`Edit ${product.name}`}
+              title="Edit" aria-expanded={editing} aria-controls={editing ? editorID : undefined}
+              disabled={action.working || !!editor} onClick={() => setEditor({ productID: id })}><Icon name="pencil" /></button>
           </div>
-          <ul className="offering-menu-list">{items.map(item => <li className="offering-menu-row" key={item.id}>
-            <div><strong>{item.variant || "Standard"}</strong><div>{item.published ? "Published" : hasCoverage(item) ? "Paused" : "Set zonities to publish"}</div></div>
-            <div className="offering-menu-quantity">
-              <strong>{money(item.price_minor, item.currency)}</strong>
-              <button type="button" className="button button--secondary" disabled={action.working || !!editor || !item.published && !hasCoverage(item)} onClick={() => save({ ...item, published: !item.published })}>{item.published ? "Pause" : "Publish"}</button>
-            </div>
-          </li>)}</ul>
+          {editing && <div id={editorID} className="offering-menu-product">
+            <MenuProductEditor items={items} provider={provider} slug={slug} heading={ItemHeading} disabled={action.working}
+              onSave={saveProduct} onSaveVariant={save} onClose={() => setEditor(undefined)} />
+          </div>}
         </li>;
       })}</ul>}
     </>)}
     {action.message && <p role="status">{action.message}</p>}
     {action.error && <p role="alert">{action.error}</p>}
   </div>;
-}
-
-function hasCoverage(item: MenuItem) {
-  return item.has_coverage ?? Boolean(item.zonities?.length);
 }

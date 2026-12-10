@@ -1,14 +1,15 @@
 import React from "react";
 import { ApplicationWorkspacePage } from "../pages/ApplicationWorkspacePage";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
-import { WorkspaceNavigation } from "../platform/components/WorkspaceNavigation";
+import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
 import { CartShortcut } from "../workspaces/customer/CartShortcut";
 import { MembershipStatusShortcut } from "../workspaces/customer/MembershipStatus";
-import { customerNavigation, customerNavigationPath } from "../workspaces/customer/routes";
+import { customerMembershipStatusPath, customerNavigation, customerNavigationPath } from "../workspaces/customer/routes";
 import "../platform/components/workspace.css";
 
 export function ApplicationShell(props: { pathname: string; authenticated: boolean; onLogout: () => Promise<void> }) {
+  const { tabVisit, visitTab } = useWorkspaceTabVisit();
   return (
     <ResourceBoundary audience="customer">
       <ApplicationWorkspacePage pathname={props.pathname} authenticated={props.authenticated} layout={(page, selection) => (
@@ -23,12 +24,14 @@ export function ApplicationShell(props: { pathname: string; authenticated: boole
             </> : undefined}
             accountLinks={[
               { label: "Profile", path: "/app/account" },
+              { label: "My Zonities", path: customerMembershipStatusPath },
               { label: "Settings", path: "/app/settings" }
             ]}
             onLogout={props.onLogout}
           />
-          <WorkspaceNavigation label="Customer workspace" destinations={customerNavigation} activePath={customerNavigationPath(props.pathname)} />
-          <main className="workspace-main application-shell__main">{page}</main>
+          <WorkspaceNavigation label="Customer workspace" destinations={customerNavigation}
+            activePath={customerNavigationPath(props.pathname)} onSelect={visitTab} />
+          <main className="workspace-main application-shell__main"><React.Fragment key={tabVisit}>{page}</React.Fragment></main>
         </div>
       )} />
     </ResourceBoundary>

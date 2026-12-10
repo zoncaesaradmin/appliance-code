@@ -1,9 +1,11 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ProviderShell } from "../app/ProviderShell";
 import { ProviderPage } from "./ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
+import { money } from "../workspaces/commerce/api";
 import type { CatalogOffering, OfferingAccessRequest } from "../workspaces/provider/api/types";
 
 const api = vi.hoisted(() => ({
@@ -58,6 +60,44 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
+
+it("opens each provider tab at its main view and closes an unsaved menu edit when reselected", async () => {
+  api.listOperatorOfferings.mockResolvedValue([offering({ name: "Water can", menu_enabled: true })]);
+  const originalURL = window.location.href;
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const showPage = () => root.render(<ProviderShell pathname={window.location.pathname} onLogout={async () => {}} />);
+  const selectTab = (path: string) => click(`nav[aria-label="Provider workspace"] a[href="${path}"]`);
+  window.history.replaceState(null, "", "/provider/menus");
+  window.addEventListener("popstate", showPage);
+  try {
+    await act(async () => showPage());
+    await click('button[aria-label="Add item to Water can"]');
+    const draft = element.querySelector<HTMLInputElement>('main form input[name="name"]')!;
+    draft.value = "Unsaved item";
+    const historyLength = window.history.length;
+    await selectTab("/provider/menus");
+    expect(window.history.length).toBe(historyLength);
+    expect(element.querySelector("main form")).toBeNull();
+    expect(element.querySelector("main h1")?.textContent).toBe("Offering menus");
+
+    await click('button[aria-label="Add item to Water can"]');
+    for (const [path, heading] of [["/provider/tools", "Tools"], ["/provider/work", "Work"], ["/provider", "Dashboard"], ["/provider/menus", "Offering menus"]]) {
+      await selectTab(path);
+      expect(window.location.pathname).toBe(path);
+      expect(element.querySelector("main h1")?.textContent).toBe(heading);
+      expect(element.querySelector("main form")).toBeNull();
+    }
+    expect(scroll).toHaveBeenCalledTimes(5);
+    expect(scroll).toHaveBeenLastCalledWith(0, 0);
+    expect(commerce.saveProduct).not.toHaveBeenCalled();
+    expect(commerce.providerMenu).toHaveBeenCalledTimes(1);
+    expect(api.getProviderContext).toHaveBeenCalledTimes(1);
+  } finally {
+    window.removeEventListener("popstate", showPage);
+    window.history.replaceState(null, "", originalURL);
+    scroll.mockRestore();
+  }
+});
 
 it("loads context once and only the resource required by each route", async () => {
   await render("/provider");
@@ -534,15 +574,26 @@ it("edits each offering's items in one form with independent variant prices and 
   await render("/provider/menus");
   expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offering menus");
   const cards = [...element.querySelectorAll(".provider-menu-sections > li.workspace-resource")];
-  expect(cards.map(card => card.querySelector("h2")?.textContent)).toEqual(["Water can", "Laundry"]);
+  expect(cards.map(card => card.querySelector("header h2")?.textContent)).toEqual(["Water can", "Laundry"]);
+  expect(cards[0].querySelector("header button")?.textContent).toBe("Add item");
   expect(cards.map(card => card.querySelector(".provider-menu-count")?.textContent)).toEqual(["1 item", "0 items"]);
   expect(cards[1].querySelector(".provider-menu-items")).toBeNull();
   expect(element.textContent).not.toContain("Your menu is empty");
   expect(commerce.providerMenu.mock.calls.map(([id, slug]) => [id, slug])).toEqual([[provider.id, "water-can"], [provider.id, "laundry"]]);
 
-  expect(element.textContent).not.toContain("Add variant");
-  await click('button[aria-label="Edit item Refill"]');
+  const menuRows = cards[0].querySelectorAll(".provider-menu-items > li");
+  expect(menuRows).toHaveLength(1);
+  expect(menuRows[0].querySelector(".provider-menu-item__price")?.textContent).toBe(`From ${money(2500, "INR")}`);
+  expect(menuRows[0].querySelectorAll("button")).toHaveLength(1);
+  const editButton = menuRows[0].querySelector('button[aria-label="Edit Refill"]')!;
+  expect(editButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(editButton.textContent).toBe("");
+  expect(editButton.getAttribute("aria-expanded")).toBe("false");
+  expect(menuRows[0].textContent).not.toMatch(/10 L|20 L|Water delivery/);
+  await click('button[aria-label="Edit Refill"]');
   const form = element.querySelector("form")!;
+  expect(editButton.getAttribute("aria-expanded")).toBe("true");
+  expect(menuRows[0].querySelector("form")).toBe(form);
   expect(form.querySelectorAll('input[name="price"]')).toHaveLength(2);
   const fill = (field: HTMLInputElement, value: string) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
@@ -622,9 +673,11 @@ it("keeps draft item editing and zonity management on separate routes", async ()
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
   commerce.providerMenu.mockResolvedValue([item]);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
-  commerce.saveItem.mockResolvedValue({ ...item, version: 2, zonities: ["north"] });
+  const covered = { ...item, version: 2, zonities: ["north"] };
+  const published = { ...covered, version: 3, published: true };
+  commerce.saveItem.mockResolvedValueOnce(covered).mockResolvedValueOnce(published);
   await render("/provider/dashboard/water-can/menu");
-  await click('button[aria-label="Edit item Refill"]');
+  await click('button[aria-label="Edit Refill"]');
   expect(element.querySelector('input[name="name"]')).not.toBeNull();
   expect(element.querySelector('input[type="search"]')).toBeNull();
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
@@ -639,7 +692,25 @@ it("keeps draft item editing and zonity management on separate routes", async ()
   expect(element.textContent).toContain("Zonities saved.");
 
   await render("/provider/dashboard/water-can/menu");
-  expect([...element.querySelectorAll("button")].find(button => button.textContent === "Publish")?.disabled).toBe(false);
+  expect(element.textContent).not.toContain("Publish");
+  await click('button[aria-label="Edit Refill"]');
+  const form = element.querySelector("form")!;
+  const price = form.querySelector<HTMLInputElement>('input[name="price"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(price, "45");
+    price.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const publish = [...form.querySelectorAll("button")].find(button => button.textContent === "Publish")!;
+  expect(publish.disabled).toBe(false);
+  await act(async () => publish.click());
+  expect(commerce.saveItem).toHaveBeenLastCalledWith({ ...covered, published: true });
+  expect(price.value).toBe("45");
+  expect(form.textContent).toContain("Published");
+  commerce.saveProduct.mockResolvedValue({ items: [{ ...published, price_minor: 4500, version: 4 }] });
+  await act(async () => form.requestSubmit());
+  expect(commerce.saveProduct).toHaveBeenCalledWith(expect.objectContaining({ variants: [
+    { id: item.id, version: 3, name: item.variant, price_minor: 4500, currency: "INR" }
+  ] }));
   expect(commerce.providerMenu).toHaveBeenCalledTimes(1);
 });
 
@@ -672,7 +743,7 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
-  expect(element.querySelector("summary span")?.textContent).toBe("0 enabled");
+  expect(element.querySelector("summary .workspace-muted")?.textContent).toBe("0");
   expect(element.textContent).not.toContain("25.0 km");
 });
 
@@ -696,19 +767,21 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   await render("/provider/zonities");
   const near = element.querySelector<HTMLDetailsElement>("details")!;
   expect(near.open).toBe(false);
-  expect(near.querySelector("summary span.workspace-status--success")?.textContent).toBe("1 enabled");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("1");
+  expect(near.querySelector("summary .sr-only")?.textContent).toBe("1 enabled offering");
   await act(async () => near.querySelector("summary")?.click());
   expect(near.open).toBe(true);
   expect(near.querySelector<HTMLButtonElement>('[aria-label="Enable Delivery in Near Court"]')?.disabled).toBe(true);
   await click('[aria-label="Enable Laundry in Near Court"]');
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
-  expect(near.querySelector("summary span")?.textContent).toBe("2 enabled");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("2");
+  expect(near.querySelector("summary .sr-only")?.textContent).toBe("2 enabled offerings");
   expect(near.querySelector('[aria-label="Disable Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
   await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
   const list = element.querySelector('ul[aria-label="Zonities"]')!;
   expect(Array.from(list.querySelectorAll("summary strong"), item => item.textContent)).toEqual(["Near Court", "Far Court", "West Court", "Outside Court"]);
-  expect(list.querySelector("summary span.workspace-muted")?.textContent).toBe("0 enabled");
+  expect(list.querySelector("summary .workspace-muted")?.textContent).toBe("0");
   expect(element.querySelector("h2")).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
 });

@@ -72,7 +72,8 @@ function ZonityCoverageRow({ zone, offerings, configured, disabled, onToggle }: 
     <details>
       <summary className="provider-zonity-card__summary">
         <strong>{zone.name}</strong>
-        <span className={`provider-offering-row__status ${enabledCount ? "workspace-status--success" : "workspace-muted"}`}>{enabledCount} enabled</span>
+        <span className={`provider-offering-row__status ${enabledCount ? "workspace-status--success" : "workspace-muted"}`} aria-hidden="true">{enabledCount}</span>
+        <span className="sr-only">{enabledCount} enabled {enabledCount === 1 ? "offering" : "offerings"}</span>
       </summary>
       {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Offerings in ${zone.name}`}>
         {offerings.map(offering => {

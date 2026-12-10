@@ -9,7 +9,7 @@ import { offeringModules } from "../offerings/registry";
 import { ResourceState } from "../platform/components/AsyncFeedback";
 import { ResourceLink } from "../platform/ResourceLink";
 import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
-import { MembershipStatusPage, membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
+import { membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
 import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
 import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
@@ -67,15 +67,12 @@ export function ApplicationWorkspacePage(props: {
     if (props.pathname === "/app/discover") {
       return <NearbyDiscoveryPage onJoined={finishJoin} />;
     }
-    if (props.pathname === customerJoinResultPath) return joinResult ? <ApplicationJoinResult result={joinResult} /> : <MembershipStatusPage />;
-    if (props.pathname === customerMembershipStatusPath) return <MembershipStatusPage />;
+    if (props.pathname === customerJoinResultPath && joinResult) return <ApplicationJoinResult result={joinResult} />;
+    if (props.pathname === customerMembershipStatusPath || props.pathname === customerJoinResultPath) return <MyZonitiesPage onJoined={finishJoin} />;
     if (props.pathname === "/app/activity") return <OrderList />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
     if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
-    if (props.pathname === "/app/settings") return <WorkspaceSettings links={[
-      { label: "Your zonities", path: customerMembershipStatusPath },
-      { label: "Find a zonity", path: "/app/discover" }
-    ]} />;
+    if (props.pathname === "/app/settings") return <WorkspaceSettings />;
     // The router renders the workspace at the host root before replacing it with /app.
     if (isCustomerOfferingsHome(props.pathname)) {
       return <ApplicationLandingPage selection={selection} onSelectZonity={selectZonity} onJoined={finishJoin} />;
@@ -211,6 +208,32 @@ function ApplicationProfilePage({ signedIn }: { signedIn: boolean }): React.JSX.
           : !membership.error && <p className="workspace-muted">You haven’t joined a zonity yet.</p>)}
       </section>
     </div>
+  </section>;
+}
+
+function MyZonitiesPage({ onJoined }: { onJoined: (result: ZonityJoinResult) => void }) {
+  const membership = useCustomerMemberships();
+  const memberships = membership.data?.memberships;
+  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
+  return <section className="mobile-workspace__page" aria-labelledby="my-zonities-heading">
+    <header className="workspace-resource__heading">
+      <h1 id="my-zonities-heading">My Zonities</h1>
+      <button className="button button--primary" type="button" onClick={() => setJoinDialogOpen(true)}>Join a Zonity</button>
+    </header>
+    <ResourceState {...membership} label="zonity memberships" />
+    {!!memberships?.length && <div className="mobile-workspace__section">
+      <table className="customer-membership-table" aria-labelledby="my-zonities-heading">
+        <thead><tr><th scope="col">Zonity</th><th scope="col">Membership type</th></tr></thead>
+        <tbody>
+          {memberships.map(item => <tr key={zonityKey(item)}>
+            <th scope="row">{item.name}</th>
+            <td>{item.membership_type ? membershipTypeLabels[item.membership_type] : <span className="workspace-muted">Unspecified</span>}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>}
+    {memberships?.length === 0 && !membership.error && <p className="workspace-muted">You haven’t joined a zonity yet.</p>}
+    {joinDialogOpen && <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={onJoined} />}
   </section>;
 }
 

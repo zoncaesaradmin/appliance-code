@@ -18,12 +18,52 @@
 .offering-menu-quantity .button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: .5rem; }
 .provider-menu-actions { margin-inline-start: auto; }
 .provider-menu-count { font-variant-numeric: tabular-nums; }
-.provider-menu-card .provider-menu-items > .offering-menu-product {
-  padding: var(--workspace-space-3) 0 0;
-  border: 0;
+.offering-menu-stack .provider-menu-card__header { display: flex; gap: var(--workspace-space-3); }
+.provider-menu-card .provider-menu-items {
+  padding-block-start: var(--workspace-space-3);
+  padding-inline-start: clamp(var(--workspace-space-2), 2vw, var(--workspace-space-4));
   border-block-start: 1px solid var(--workspace-border);
-  border-radius: 0;
-  background: transparent;
+}
+.provider-menu-item-entry { display: grid; gap: var(--workspace-space-2); min-inline-size: 0; }
+.provider-menu-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--workspace-space-2);
+  align-items: center;
+  padding: var(--workspace-space-2);
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.75rem;
+}
+.provider-menu-item__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.5rem;
+  background: var(--workspace-secondary);
+  color: var(--workspace-secondary-ink);
+}
+.provider-menu-item :is(h2, h3) {
+  overflow: hidden;
+  font-size: var(--workspace-type-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.provider-menu-item__price {
+  font-size: var(--workspace-type-caption);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.provider-menu-item .provider-menu-item__edit {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+}
+@media (max-width: 24rem) {
+  .workspace-resource.provider-menu-card { padding-inline: var(--workspace-space-3); }
 }
 .offering-menu-fields { border: 0; padding: 0; min-width: 0; margin: 0; }
 .offering-menu-price-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(5.5rem, 1fr); gap: var(--workspace-space-3, .75rem); }

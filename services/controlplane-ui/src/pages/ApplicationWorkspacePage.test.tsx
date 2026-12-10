@@ -391,6 +391,7 @@ it("shows the join result and opens the membership table from the customer heade
   await act(async () => statusLink().click());
   expect(navigate).toHaveBeenLastCalledWith("/app/memberships");
   expect(statusLink().getAttribute("aria-current")).toBe("page");
+  expect(element.querySelector("main h1")?.textContent).toBe("My Zonities");
   expect(Array.from(element.querySelectorAll("main thead th"), cell => cell.textContent)).toEqual(["Zonity", "Membership type"]);
   expect(Array.from(element.querySelectorAll("main tbody :is(th, td)"), cell => cell.textContent)).toEqual([zone.name, "Resident"]);
   expect(api.memberships).toHaveBeenCalledTimes(2);
@@ -405,6 +406,51 @@ it("lists every zonity with its recorded membership type and handles missing leg
   await open("/app/memberships");
   expect(Array.from(element.querySelectorAll("tbody tr"), row => Array.from(row.children, cell => cell.textContent))).toEqual([
     ["North Court", "Resident"], ["South Court", "Non-resident"], ["East Court", "Unspecified"]
+  ]);
+  expect(commerce.menus).not.toHaveBeenCalled();
+});
+
+it("opens My Zonities from Account and offers the first join above the empty state", async () => {
+  navigate.mockImplementation(renderShell);
+  await openShell("/app/settings");
+  expect(element.querySelector("main a")).toBeNull();
+  await click("Account");
+  const link = element.querySelector<HTMLAnchorElement>('[aria-label="Account options"] a[href="/app/memberships"]')!;
+  expect(link.textContent).toBe("My Zonities");
+  await act(async () => link.click());
+  expect(navigate).toHaveBeenLastCalledWith("/app/memberships");
+  expect(element.querySelector("main h1")?.textContent).toBe("My Zonities");
+  expect(element.querySelector("main")?.textContent).toContain("You haven’t joined a zonity yet.");
+  const join = element.querySelector<HTMLButtonElement>("main header button")!;
+  expect(join.textContent).toBe("Join a Zonity");
+  expect(api.nearby).not.toHaveBeenCalled();
+  join.focus();
+  await act(async () => join.click());
+  expect(element.querySelector('[role="dialog"] h2')?.textContent).toBe("Choose a zonity");
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(document.activeElement).toBe(join);
+});
+
+it("lets an existing resident join another zonity from My Zonities and refreshes the list", async () => {
+  const current = { zone_id: "north", name: "North Court", membership_type: "resident" };
+  api.memberships.mockResolvedValue({ memberships: [current] });
+  api.join.mockImplementation(async () => {
+    api.memberships.mockResolvedValue({ memberships: [current, { zone_id: zone.id, name: zone.name, membership_type: "non_resident" }] });
+    return { ...approved, membership_type: "non_resident" };
+  });
+  navigate.mockImplementation(renderShell);
+  await openShell("/app/memberships");
+  expect(element.querySelector("main tbody tr")?.textContent).toBe("North CourtResident");
+  await click("Join a Zonity");
+  await act(async () => element.querySelector<HTMLInputElement>('[role="dialog"] input[type="radio"]')!.click());
+  await chooseMembershipType("non_resident");
+  await click("Request access");
+  expect(api.join).toHaveBeenCalledExactlyOnceWith(zone.id, 12, 77, "non_resident");
+  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  expect(element.querySelector('main [role="status"]')?.textContent).toBe(`You joined ${zone.name}.`);
+  await openShell("/app/memberships");
+  expect(Array.from(element.querySelectorAll("main tbody tr"), row => Array.from(row.children, cell => cell.textContent))).toEqual([
+    ["North Court", "Resident"], [zone.name, "Non-resident"]
   ]);
   expect(commerce.menus).not.toHaveBeenCalled();
 });
@@ -450,6 +496,16 @@ it("uses the selected zonity for the header count and handles unavailable orderi
   };
   await choose("North Court");
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 2 items");
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  try {
+    const offeringsTab = element.querySelector<HTMLAnchorElement>('nav[aria-label="Customer workspace"] a[href="/app"]')!;
+    await act(async () => offeringsTab.click());
+    expect(element.querySelector("select")?.selectedOptions[0]?.label).toBe("North Court");
+    expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 2 items");
+    expect(scroll).toHaveBeenCalledWith(0, 0);
+  } finally {
+    scroll.mockRestore();
+  }
   await choose("South Court");
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
   await openShell("/app/cart");

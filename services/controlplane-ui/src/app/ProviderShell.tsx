@@ -2,13 +2,14 @@ import React from "react";
 import { ProviderPage } from "../pages/ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
 import { providerNavigation, providerNavigationPath } from "../workspaces/provider/routes";
-import { WorkspaceNavigation } from "../platform/components/WorkspaceNavigation";
+import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
 import "../platform/components/workspace.css";
 import "../workspaces/provider/shell.css";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 
 export function ProviderShell(props: { pathname: string; onLogout: () => Promise<void> }) {
+  const { tabVisit, visitTab } = useWorkspaceTabVisit();
   return (
     <ResourceBoundary audience="provider">
       <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles"} layout={(content, { provider, canManage, hasProviders }) => (
@@ -29,11 +30,12 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
             ]}
             onLogout={props.onLogout}
           />
-          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation(canManage)} activePath={providerNavigationPath(props.pathname)} />
+          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation(canManage)}
+            activePath={providerNavigationPath(props.pathname)} onSelect={visitTab} />
           <main className="workspace-main">{content}</main>
         </div>
       )}>
-        <ProviderPage pathname={props.pathname} />
+        <ProviderPage key={tabVisit} pathname={props.pathname} />
       </ProviderContextBoundary>
     </ResourceBoundary>
   );

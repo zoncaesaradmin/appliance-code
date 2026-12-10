@@ -18,6 +18,7 @@ export type IconName =
   | "license"
   | "manage"
   | "more"
+  | "pencil"
   | "profiles"
   | "search"
   | "session"
@@ -62,6 +63,12 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
           <circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none" />
           <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
           <circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "pencil":
+      return (
+        <svg {...common}>
+          <path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" />
         </svg>
       );
     case "analyze":

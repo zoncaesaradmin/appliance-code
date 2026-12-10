@@ -134,10 +134,10 @@ export function CustomerCart() {
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (checkout.message) status.current?.focus(); }, [checkout.message]);
   return <div className="offering-menu-stack">
-    <h1>Cart</h1><p>{membership.name}</p>
+    <h1 className="sr-only">Cart</h1>
     <ResourceState {...resource} label="cart" />
     {resource.data === null && <p>Ordering is unavailable on this appliance.</p>}
-    {resource.data?.lines.length === 0 && <p>Your cart is empty.</p>}
+    {resource.data?.lines.length === 0 && !resource.error && <p>Your cart is empty.</p>}
     {resource.data?.groups.map(group => {
       const groupKey = `${group.provider_id}:${group.currency}`;
       const details = detailsByGroup[groupKey] ?? "";

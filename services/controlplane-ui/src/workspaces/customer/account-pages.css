@@ -122,12 +122,15 @@
   inline-size: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  text-align: start;
-  overflow-wrap: anywhere;
 }
 
 .customer-membership-table th,
-.customer-membership-table td { padding: var(--workspace-space-3) var(--workspace-space-2); }
+.customer-membership-table td {
+  padding: var(--workspace-space-3) var(--workspace-space-2);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
 
 .customer-membership-table thead th {
   padding-block-start: var(--workspace-space-1);
@@ -135,6 +138,6 @@
   font-size: var(--workspace-type-caption);
 }
 
-.customer-membership-table th:first-child { inline-size: 60%; }
+.customer-membership-table thead th:last-child { inline-size: clamp(7rem, 36%, 15rem); }
 .customer-membership-table tbody tr { border-block-start: 1px solid var(--workspace-border); }
 .customer-membership-table tbody th { font-weight: 600; }

@@ -23,13 +23,14 @@ function minorPrice(price: string, currency: string) {
   return Number.isSafeInteger(amount) && amount <= 1_000_000_000 ? amount : undefined;
 }
 
-export function MenuProductEditor({ items, provider, slug, heading: Heading, disabled, onSave, onClose }: {
+export function MenuProductEditor({ items, provider, slug, heading: Heading, disabled, onSave, onSaveVariant, onClose }: {
   items?: MenuItem[];
   provider: string;
   slug: string;
   heading: "h2" | "h3";
   disabled: boolean;
   onSave: (input: MenuProductUpdate) => void;
+  onSaveVariant?: (input: MenuItem, onSaved: (saved: MenuItem) => void) => void;
   onClose: () => void;
 }) {
   const item = items?.[0];
@@ -117,6 +118,9 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
                 onChange={event => updateVariant(variant.key, { currency: event.target.value.toUpperCase() })} required pattern="[A-Z]{3}" maxLength={3} />
             </label>
           </div>
+          {variant.item && onSaveVariant && <VariantPublication item={variant.item} disabled={disabled} onToggle={next => {
+            onSaveVariant(next, saved => updateVariant(variant.key, { item: saved }));
+          }} />}
           {!variant.item && variants.length > 1 && <div>
             <button type="button" className="button button--secondary" aria-label={`Remove unsaved variant ${index + 1}`}
               onClick={() => setVariants(current => current.filter(row => row.key !== variant.key))}>Remove</button>
@@ -131,4 +135,17 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
     </fieldset>
     {error && <p role="alert">{error}</p>}
   </form>;
+}
+
+function VariantPublication({ item, disabled, onToggle }: {
+  item: MenuItem;
+  disabled: boolean;
+  onToggle: (next: MenuItem) => void;
+}) {
+  const hasCoverage = item.has_coverage ?? Boolean(item.zonities?.length);
+  return <div className="workspace-actions">
+    <span className="workspace-muted">{item.published ? "Published" : hasCoverage ? "Paused" : "Set zonities to publish"}</span>
+    <button type="button" className="button button--secondary" disabled={disabled || !item.published && !hasCoverage}
+      onClick={() => onToggle({ ...item, published: !item.published })}>{item.published ? "Pause" : "Publish"}</button>
+  </div>;
 }

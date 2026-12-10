@@ -1,15 +1,8 @@
-import { ResourceLink } from "../ResourceLink";
-import type { WorkspaceAccountLink } from "./WorkspaceHeader";
-
-export function WorkspaceSettings({ links }: { links: readonly WorkspaceAccountLink[] }) {
+export function WorkspaceSettings() {
   return (
     <section className="mobile-workspace__page">
       <h1>Settings</h1>
-      <div className="mobile-workspace__section button-row">
-        {links.map(({ path, label }) => (
-          <ResourceLink className="button button--secondary" key={path} href={path}>{label}</ResourceLink>
-        ))}
-      </div>
+      <p className="workspace-muted">No settings yet.</p>
     </section>
   );
 }
