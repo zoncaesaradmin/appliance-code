@@ -174,7 +174,7 @@ func saveMenuProductVariants(ctx context.Context, tx *sql.Tx, actor string, in M
 					return nil, err
 				}
 			}
-			item = MenuItem{ID: id, ProductID: in.ProductID, ProviderID: in.ProviderID, Slug: in.Slug}
+			item = MenuItem{ID: id, ProductID: in.ProductID, ProviderID: in.ProviderID, Slug: in.Slug, Published: true}
 		} else if old.ID == "" || old.Version != variant.Version {
 			return nil, foundation.ErrConflict
 		}

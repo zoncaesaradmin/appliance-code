@@ -75,19 +75,8 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
   .provider-offering-card .offering-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-.provider-staff__add {
-  width: fit-content;
-  min-height: 2.75rem;
-  padding-block: var(--workspace-space-2);
-  color: var(--workspace-primary);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.provider-staff__add:focus-visible {
-  outline: 2px solid var(--workspace-primary);
-  outline-offset: 2px;
-}
+.workspace-resource.provider-staff__row { padding: var(--workspace-space-3) var(--workspace-space-4); }
+.provider-staff__row p { margin: var(--workspace-space-1) 0 0; }
 
 .provider-resource-list {
   display: grid;

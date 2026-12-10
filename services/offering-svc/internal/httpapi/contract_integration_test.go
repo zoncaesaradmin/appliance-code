@@ -531,11 +531,16 @@ func TestOfferingHTTPContract(t *testing.T) {
 	var created, retry struct{ Items []commerce.MenuItem }
 	decode(success("POST", products, encode(product), "provider", 200), &created)
 	decode(success("POST", products, encode(product), "provider", 200), &retry)
-	if len(created.Items) != 2 || len(retry.Items) != 2 || retry.Items[1].ID != created.Items[1].ID || created.Items[0].Description != "" || created.Items[1].Price != priceLarge {
+	if len(created.Items) != 2 || len(retry.Items) != 2 || retry.Items[1].ID != created.Items[1].ID || created.Items[0].Description != "" || created.Items[1].Price != priceLarge || !created.Items[0].Published || !created.Items[1].Published {
 		t.Fatalf("item with an optional description or creation replay failed: %+v, %+v", created, retry)
 	}
+	var createdMenu commerce.MenuPage
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &createdMenu)
+	if len(createdMenu.Items) != 3 {
+		t.Fatalf("saved variants did not appear in the covered zonity: %+v", createdMenu)
+	}
 	visible := created.Items[0]
-	visible.Published = true
+	visible.Published = false
 	decode(success("POST", menu, encode(visible), "provider", 200), &visible)
 	updatedPrice := priceSmall + 100
 	edit := commerce.MenuProductUpdate{ProviderID: contractProvider, Slug: product.Slug, ProductID: creationID, Name: "Updated item", Variants: []commerce.MenuVariantUpdate{
@@ -551,7 +556,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 	edit.Variants[1].Version--
 	var edited struct{ Items []commerce.MenuItem }
 	decode(success("POST", products, encode(edit), "provider", 200), &edited)
-	if len(edited.Items) != 3 || !edited.Items[0].Published || edited.Items[2].Published || edited.Items[0].Price != updatedPrice || edited.Items[1].Name != edit.Name {
+	if len(edited.Items) != 3 || edited.Items[0].Published || !edited.Items[2].Published || edited.Items[0].Price != updatedPrice || edited.Items[1].Name != edit.Name {
 		t.Fatalf("group edit lost item or variant state: %+v", edited)
 	}
 	var historyOld, historyNew int64

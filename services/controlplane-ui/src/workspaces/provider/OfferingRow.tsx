@@ -31,9 +31,9 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
   return <li className="workspace-resource provider-resource-row provider-offering-row">
     <h2>{openPath ? <ResourceLink href={openPath} aria-label={`Open ${offering.name}`}>{offering.name}</ResourceLink> : offering.name}</h2>
     <div className="provider-resource-row__controls" role="group" aria-label="Status">
-      <span className={`provider-offering-row__status workspace-status--${status.tone}`} title={status.hint}>
+      {status.label !== "Approval required" && <span className={`provider-offering-row__status workspace-status--${status.tone}`} title={status.hint}>
         <span className={status.tone === "success" ? "provider-offering-row__active-label" : undefined}>{status.label}</span>
-      </span>
+      </span>}
       {canRequest ? <button type="button" className="button button--primary" aria-label={`${access?.status === "rejected" ? "Enable again" : "Enable"} ${offering.name}`} disabled={saving} onClick={onRequest}>
         {access?.status === "rejected" ? "Enable again" : "Enable"}
       </button> : <ToggleSwitch name={offering.name} enabled={enabled} disabled={!canToggle || saving} showState={false} onChange={() => onToggle(!enabled)} />}

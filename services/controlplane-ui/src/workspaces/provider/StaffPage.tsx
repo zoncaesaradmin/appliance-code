@@ -22,14 +22,14 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
   const { canManage, members, action, save } = useProviderStaff(provider.id);
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<AddProviderMemberRequest["role"]>("provider-operator");
+  const [adding, setAdding] = useState(false);
   return <section className="mobile-workspace__page">
-    <header>
+    <header className="workspace-resource__heading">
       <h1>Staff</h1>
-      <p>{provider.name}</p>
+      {canManage && <button className="button button--primary" type="button" aria-expanded={adding} aria-controls="provider-add-staff" onClick={() => setAdding(current => !current)}>Add staff</button>}
     </header>
     <ReadOnlyNotice canManage={canManage} subject="staff" />
-    {canManage && <details className="mobile-workspace__section">
-      <summary className="provider-staff__add">Add staff</summary>
+    {canManage && <div id="provider-add-staff" className="mobile-workspace__section" hidden={!adding}>
       <form className="workspace-form" onSubmit={(event) => {
         event.preventDefault();
         void save({ user_id: userID.trim().toLowerCase(), role }, () => setUserID(""));
@@ -49,19 +49,17 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
         </label>
         <button className="button button--primary" disabled={action.working} type="submit">Save staff member</button>
       </form>
-    </details>}
+    </div>}
     <ActionFeedback {...action} />
-    <section aria-labelledby="provider-team-heading">
-      <h2 id="provider-team-heading">Team members</h2>
+    <section aria-label="Team members">
       <ResourceState {...members} label="provider staff" />
-      {members.data && (members.data.length ? <ul className="workspace-list">
+      {members.data && (members.data.length ? <ul className="provider-resource-list">
         {members.data.map((member) => {
           const addedAt = Date.parse(member.created_at);
-          return <li className="workspace-resource workspace-resource__heading" key={member.user_id}>
+          return <li className="workspace-resource workspace-resource__heading provider-staff__row" key={member.user_id}>
             <div>
-              <h3>{member.user_id === signedInUserID ? "You" : "Staff member"}</h3>
-              <p className="workspace-resource__meta">{roleLabel(member.role)}</p>
-              {Number.isFinite(addedAt) && <small className="workspace-resource__meta">Added <time dateTime={member.created_at}>{memberDate.format(addedAt)}</time></small>}
+              <h2>{member.user_id === signedInUserID ? "You" : "Staff member"}</h2>
+              <p className="workspace-resource__meta">{roleLabel(member.role)}{Number.isFinite(addedAt) && <> · Added <time dateTime={member.created_at}>{memberDate.format(addedAt)}</time></>}</p>
             </div>
             <StatusBadge status={member.active ? "active" : "inactive"} label={member.active ? "Active" : "Inactive"} />
           </li>;

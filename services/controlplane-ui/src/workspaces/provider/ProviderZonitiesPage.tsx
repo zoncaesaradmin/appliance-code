@@ -11,7 +11,7 @@ import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
 export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }) {
   const search = provider.settings?.zonities?.search;
   return <section className="mobile-workspace__page">
-    <h1 className="sr-only">Zonities we serve</h1>
+    <h1>Zonities we serve</h1>
     {search ? <ProviderZonityList providerID={provider.id} search={search} /> : <div className="workspace-actions">
       <ResourceLink href="/provider/settings">Set a provider location and serving radius</ResourceLink>
     </div>}

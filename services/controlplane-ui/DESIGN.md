@@ -208,8 +208,10 @@ visual review remains part of integration; DOM tests do not certify visual contr
   bordered surfaces for records, controls, or groups of related content.
 - When a tab or account-menu item names a collection, open its records directly.
   Show available and enabled records in the same list when they share the same
-  controls. Put status and actions on each record. Keep a short empty state
-  and a screen-reader heading when the list is the whole page.
+  controls. Put status and actions on each record. Keep a short empty state.
+  On a main tab, its navigation label can supply the visible title and the
+  page heading can be screen-reader-only. Show a visible heading on pages
+  reached from the account menu, using the menu label as the title.
 - Selecting a main workspace tab opens its main view at the top of the page.
   Selecting it again clears unsaved page edits and filters. Keep workspace-level
   selections and shared resource caches available across visits.
@@ -740,6 +742,8 @@ Dashboard      Work      Tools                  Offerings     Activity
 The provider’s **Menus** tab shows one card per eligible offering. Each card header shows the offering name, its item count and **Add item**. Count each item once across its variants and use **0 items** for an empty menu. The tab supplies the visible page label. Keep Dashboard focused on operating metrics.
 
 Put variant controls inside **Add item** and **Edit item**. Item name and optional description belong to the item. Each variant row has its own required name, price, and currency. Use **Add another** within the variants group and one **Save item** action for the form.
+
+New variants are published when saved. They appear to customers in zonities where the provider has enabled that offering. Show a short notice on an item with paused variants so the provider can open its editor and publish them.
 
 Keep the offering name, item count and **Add item** in the card header. Inset the item list beneath that header. Give each item a compact row with a placeholder icon, item name, minimum variant price and a labeled pencil button. Use the base item’s currency for the displayed price and add **From** when prices in that currency vary. The pencil expands the editor below the row for variant details and publishing controls.
 

@@ -427,13 +427,13 @@ it("shows a readable team roster and keeps the existing add form collapsed by de
   ]);
   await render("/provider/users");
   expect(element.querySelector('h1')?.textContent).toBe("Staff");
-  expect(Array.from(element.querySelectorAll("li h3"), (heading) => heading.textContent)).toEqual(["You", "Staff member"]);
+  expect(Array.from(element.querySelectorAll("li h2"), (heading) => heading.textContent)).toEqual(["You", "Staff member"]);
   expect(Array.from(element.querySelectorAll("li .workspace-status"), (status) => status.textContent)).toEqual(["Active", "Inactive"]);
-  expect(element.querySelector("li p")?.textContent).toBe("Admin");
+  expect(element.querySelector("li p")?.textContent).toContain("Admin · Added");
   expect(element.querySelectorAll("time")).toHaveLength(2);
   expect(element.textContent).not.toContain(viewerID);
-  expect(element.querySelector("details")?.open).toBe(false);
-  expect(element.querySelector("summary")?.textContent).toBe("Add staff");
+  expect(element.querySelector('[aria-controls="provider-add-staff"]')?.getAttribute("aria-expanded")).toBe("false");
+  expect(element.querySelector<HTMLElement>("#provider-add-staff")?.hidden).toBe(true);
 });
 
 it("shows the scoped role for each provider without fetching a staff roster", async () => {

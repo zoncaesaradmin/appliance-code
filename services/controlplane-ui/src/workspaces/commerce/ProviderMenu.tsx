@@ -89,6 +89,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
               title="Edit" aria-expanded={editing} aria-controls={editing ? editorID : undefined}
               disabled={action.working || !!editor} onClick={() => setEditor({ productID: id })}><Icon name="pencil" /></button>
           </div>
+          {items.some(item => !item.published) && <p className="workspace-muted">Some variants are paused. Edit the item to publish them.</p>}
           {editing && <div id={editorID} className="offering-menu-product">
             <MenuProductEditor items={items} provider={provider} slug={slug} heading={ItemHeading} disabled={action.working}
               onSave={saveProduct} onSaveVariant={save} onClose={() => setEditor(undefined)} />
