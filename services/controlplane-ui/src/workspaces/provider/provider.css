@@ -89,6 +89,8 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 .provider-menu-sections { gap: var(--workspace-space-4); }
 
 .workspace-resource.provider-zonity-card { padding: 0 var(--workspace-space-4); }
+.provider-zonity-card__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--workspace-space-2); }
+.provider-zonity-card__row > details { min-width: 0; }
 
 .provider-zonity-card__summary {
   display: grid;

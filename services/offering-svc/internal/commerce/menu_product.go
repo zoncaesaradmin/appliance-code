@@ -29,6 +29,35 @@ type MenuVariantUpdate struct {
 	Currency string `json:"currency"`
 }
 
+type MenuProductDelete struct {
+	ProviderID string `json:"provider_id"`
+	Slug       string `json:"offering_slug"`
+	ProductID  string `json:"product_id"`
+}
+
+func (s *PostgresStore) DeleteMenuProduct(ctx context.Context, actor string, in MenuProductDelete) error {
+	if foundation.OperatorAccount(ctx) == "" || !idPattern.MatchString(in.ProviderID) || !idPattern.MatchString(in.ProductID) || in.Slug == "" {
+		return foundation.ErrInvalid
+	}
+	if err := s.policy.AuthorizeProvider(ctx, actor, in.ProviderID, false, true); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, _, err := lockMenuProduct(ctx, tx, in.ProviderID, in.Slug, in.ProductID); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE offering_offerings SET active=false,status='archived',version=version+1,updated_at=now()
+		WHERE active AND id IN (SELECT item_id FROM offering_menu_variants WHERE product_id=$1)`, in.ProductID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (in *MenuProductUpdate) validate() error {
 	creating := in.ProductID == ""
 	if (creating && !idPattern.MatchString(in.CreationID)) || (!creating && (!idPattern.MatchString(in.ProductID) || in.CreationID != "")) || len(in.Variants) == 0 {
@@ -136,7 +165,7 @@ func readMenuProductForUpdate(ctx context.Context, tx *sql.Tx, in MenuProductUpd
 	rows, err := tx.QueryContext(ctx, `SELECT o.id,v.label,o.price_minor,o.currency,(o.status='published'),o.version,
 		(SELECT COALESCE(json_agg(z.geo_zone_id ORDER BY z.geo_zone_id),'[]'::json) FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.active),
 		EXISTS(SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id)
-		FROM offering_menu_variants v JOIN offering_offerings o ON o.id=v.item_id WHERE v.product_id=$1 ORDER BY o.id FOR UPDATE OF o`, in.ProductID)
+		FROM offering_menu_variants v JOIN offering_offerings o ON o.id=v.item_id WHERE v.product_id=$1 AND o.active ORDER BY o.id FOR UPDATE OF o`, in.ProductID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +182,13 @@ func readMenuProductForUpdate(ctx context.Context, tx *sql.Tx, in MenuProductUpd
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return nil, foundation.ErrNotFound
+	}
+	return items, nil
 }
 
 func saveMenuProductVariants(ctx context.Context, tx *sql.Tx, actor string, in MenuProductUpdate, current []MenuItem) ([]MenuItem, error) {

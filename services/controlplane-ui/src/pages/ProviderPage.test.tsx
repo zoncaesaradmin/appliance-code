@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), deleteProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn(), setZonityServing: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
@@ -332,8 +332,8 @@ it("requests and enables participation in one action when approval is automatic"
   api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: undefined, authorized_actions: ["request"] })]).mockResolvedValueOnce([offering({ participation: access({ status: "approved", enabled: true }), authorized_actions: ["disable"] })]);
   api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "approved", enabled: true }));
   await render("/provider/offerings");
-  expect(element.querySelector('[role="switch"]')).toBeNull();
-  await click('.provider-offering-row .provider-resource-row__controls button');
+  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+  await click('[role="switch"]');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
   expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.textContent).toContain("Sample enabled.");
@@ -391,7 +391,8 @@ it("shows platform access and the saved provider setting independently in compac
   expect(rows[0].querySelector(".provider-offering-row__description")?.textContent).toBe("Water delivery. Operator note · auto-approved by policy");
   expect(rows[0].textContent).not.toContain("water-can");
   expect(rows[1].querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
-  expect(rows[2].querySelector("button")?.textContent?.trim()).toBe("Enable again");
+  expect(rows[2].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+  expect(rows[2].querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(false);
   expect(rows[3].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   expect(rows[4].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
 });
@@ -584,15 +585,11 @@ it("edits each offering's items in one form with independent variant prices and 
   const menuRows = cards[0].querySelectorAll(".provider-menu-items > li");
   expect(menuRows).toHaveLength(1);
   expect(menuRows[0].querySelector(".provider-menu-item__price")?.textContent).toBe(`From ${money(2500, "INR")}`);
-  expect(menuRows[0].querySelectorAll("button")).toHaveLength(1);
-  const editButton = menuRows[0].querySelector('button[aria-label="Edit Refill"]')!;
-  expect(editButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  expect(editButton.textContent).toBe("");
-  expect(editButton.getAttribute("aria-expanded")).toBe("false");
+  const actions = menuRows[0].querySelector('summary[aria-label="Actions for Refill"]')!;
+  expect(actions.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(menuRows[0].textContent).not.toMatch(/10 L|20 L|Water delivery/);
   await click('button[aria-label="Edit Refill"]');
   const form = element.querySelector("form")!;
-  expect(editButton.getAttribute("aria-expanded")).toBe("true");
   expect(menuRows[0].querySelector("form")).toBe(form);
   expect(form.querySelectorAll('input[name="price"]')).toHaveLength(2);
   const fill = (field: HTMLInputElement, value: string) => {
@@ -666,6 +663,24 @@ it("filters the full Work queue when opening an order-status link", async () => 
   } finally {
     window.history.replaceState(null, "", "/");
   }
+});
+
+it("confirms deleting an item and removes all its variants from the menu", async () => {
+  const item = { id: "refill", product_id: "refill", name: "Refill", description: "", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: true, version: 1 };
+  commerce.providerMenu.mockResolvedValue([item, { ...item, id: "small", variant: "10 L" }]);
+  commerce.deleteProduct.mockResolvedValue(undefined);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    await render("/provider/dashboard/water-can/menu");
+    await click('summary[aria-label="Actions for Refill"]');
+    await click('button[aria-label="Delete Refill"]');
+    expect(commerce.deleteProduct).not.toHaveBeenCalled();
+    await click('summary[aria-label="Actions for Refill"]');
+    await click('button[aria-label="Delete Refill"]');
+    expect(commerce.deleteProduct).toHaveBeenCalledExactlyOnceWith(provider.id, "water-can", "refill");
+    expect(element.querySelector(".provider-menu-item-entry")).toBeNull();
+    expect(element.textContent).toContain("Item deleted.");
+  } finally { confirm.mockRestore(); }
 });
 
 it("keeps draft item editing and zonity management on separate routes", async () => {
@@ -745,6 +760,29 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
   expect(element.querySelector("summary .workspace-muted")?.textContent).toBe("0");
   expect(element.textContent).not.toContain("25.0 km");
+});
+
+it("stops and restarts service while retaining per-offering choices", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  api.listOperatorOfferings.mockResolvedValue([offering({ slug: "water-can", name: "Water can", menu_enabled: true })]);
+  commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
+  const enabled = [{ zonity_id: "north", offering_slug: "water-can" }];
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [] })
+    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: false }] })
+    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] });
+  commerce.setZonityServing.mockResolvedValue(undefined);
+  await render("/provider/zonities");
+  await click('button[aria-label="Actions for North Court"]');
+  await click('[role="menuitem"]');
+  expect(commerce.setZonityServing).toHaveBeenCalledWith(provider.id, "north", false);
+  expect(element.querySelector("summary .sr-only")?.textContent).toBe("Not serving");
+  await click("summary");
+  expect(element.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+  await click('button[aria-label="Actions for North Court"]');
+  expect(element.querySelector('[role="menuitem"]')?.textContent).toBe("Start serving");
+  await click('[role="menuitem"]');
+  expect(commerce.setZonityServing).toHaveBeenLastCalledWith(provider.id, "north", true);
+  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
 });
 
 it("expands zonities into scoped switches, updates counts after saving, and preserves paging", async () => {

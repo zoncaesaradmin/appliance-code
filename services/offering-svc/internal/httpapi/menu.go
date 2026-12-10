@@ -21,6 +21,7 @@ type MenuStore interface {
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
 	SaveMenuProduct(context.Context, string, commerce.MenuProductUpdate) ([]commerce.MenuItem, error)
+	DeleteMenuProduct(context.Context, string, commerce.MenuProductDelete) error
 	Cart(context.Context, string, string) (commerce.CartView, error)
 	ChangeCart(context.Context, string, commerce.CartChange) error
 	CheckoutReplay(context.Context, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
@@ -216,8 +217,22 @@ func (h Handler) providerMenuProduct(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if r.Method != http.MethodPost {
-		menuMethod(w, r, "POST")
+	if r.Method != http.MethodPost && r.Method != http.MethodDelete {
+		menuMethod(w, r, "POST, DELETE")
+		return
+	}
+	if r.Method == http.MethodDelete {
+		var in commerce.MenuProductDelete
+		if decodeJSON(w, r, &in, 4096) != nil {
+			return
+		}
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, in.ProviderID)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.DeleteMenuProduct(foundation.WithOperatorAccount(r.Context(), account), actor, in)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
 		return
 	}
 	var in commerce.MenuProductUpdate

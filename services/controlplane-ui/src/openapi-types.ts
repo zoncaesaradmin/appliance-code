@@ -2399,7 +2399,7 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["saveProviderMenuProduct"];
-        delete?: never;
+        delete: operations["deleteProviderMenuProduct"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4057,6 +4057,10 @@ export interface components {
                 offering_slug: string;
             }[];
             outside_range: components["schemas"]["OfferingZonityOption"][];
+            zonities?: {
+                zonity_id: string;
+                serving: boolean;
+            }[];
         };
         OfferingMenuItem: {
             id: string;
@@ -9719,10 +9723,12 @@ export interface operations {
             content: {
                 "application/json": {
                     provider_id: string;
-                    offering_slug: string;
+                    offering_slug?: string;
                     zonity_id: string;
-                    enabled: boolean;
-                };
+                    enabled?: boolean;
+                    /** @description Provider-wide zonity serving state. Preserves individual offering settings. */
+                    serving?: boolean;
+                } & (unknown | unknown);
             };
         };
         responses: {
@@ -9860,6 +9866,95 @@ export interface operations {
             };
             /** @description The item changed or the creation identifier is already in use. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteProviderMenuProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider_id: string;
+                    offering_slug: string;
+                    product_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Item and its variants removed from the menu. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

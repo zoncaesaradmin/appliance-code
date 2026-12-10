@@ -60,6 +60,12 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
       setEditor(undefined);
     }, "Menu saved.", resource.retry);
   }
+  function deleteProduct(id: string, name: string) {
+    if (!window.confirm(`Delete ${name} and all its variants?`)) return;
+    void action.run(() => commerceAPI.deleteProduct(provider, slug, id), () => {
+      resource.update(current => current.filter(item => item.product_id !== id));
+    }, "Item deleted.", resource.retry);
+  }
   return <div className="offering-menu-stack">
     {(offeringName || (!zonities && resource.data)) && <header className="offering-menu-row provider-menu-card__header">
       {offeringName && <h2>{offeringName}</h2>}
@@ -85,9 +91,15 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
             <span className="provider-menu-item__icon"><Icon name="artifacts" /></span>
             <ItemHeading title={product.name}>{product.name}</ItemHeading>
             <span className="provider-menu-item__price">{from && "From "}{money(minimum, product.currency)}</span>
-            <button type="button" className="button button--secondary provider-menu-item__edit" aria-label={`Edit ${product.name}`}
-              title="Edit" aria-expanded={editing} aria-controls={editing ? editorID : undefined}
-              disabled={action.working || !!editor} onClick={() => setEditor({ productID: id })}><Icon name="pencil" /></button>
+            <details className="provider-menu-item__actions" onKeyDown={event => {
+              if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
+            }}>
+              <summary className="button button--secondary provider-menu-item__edit" aria-label={`Actions for ${product.name}`}><Icon name="more" /></summary>
+              <div className="provider-menu-item__popover">
+                <button type="button" aria-label={`Edit ${product.name}`} disabled={action.working || !!editor} onClick={event => { event.currentTarget.closest("details")!.open = false; setEditor({ productID: id }); }}>Edit</button>
+                <button type="button" aria-label={`Delete ${product.name}`} disabled={action.working || !!editor} onClick={event => { event.currentTarget.closest("details")!.open = false; deleteProduct(id, product.name); }}>Delete item</button>
+              </div>
+            </details>
           </div>
           {items.some(item => !item.published) && <p className="workspace-muted">Some variants are paused. Edit the item to publish them.</p>}
           {editing && <div id={editorID} className="offering-menu-product">

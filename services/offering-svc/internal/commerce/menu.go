@@ -155,7 +155,7 @@ func (s *PostgresStore) menuItems(ctx context.Context, provider, slug, zone, aft
 	const pageSize = 40
 	rows, err := s.db.QueryContext(ctx, `SELECT `+menuColumns+`,(SELECT COALESCE(json_agg(z.geo_zone_id ORDER BY z.geo_zone_id),'[]'::json) FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.active AND $4=''),
 		CASE WHEN $4='' THEN EXISTS(SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id) END FROM `+menuTables+`
-		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id>$5
+		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id>$5 AND o.active
 		AND ($4='' OR (o.active AND o.status='published' AND EXISTS(SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$4)))
 		ORDER BY o.id LIMIT $6`, foundation.OperatorAccount(ctx), provider, slug, zone, after, pageSize+1)
 	if err != nil {

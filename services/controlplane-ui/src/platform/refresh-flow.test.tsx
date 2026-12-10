@@ -48,7 +48,7 @@ async function click(selector: string) { await act(async () => (element.querySel
 it("enables an offering with one write and one composed read, keeping warm route navigation local", async () => {
   await render("/provider/offerings");
   expect(calls.filter((call) => call.path.endsWith("/operator-offerings"))).toHaveLength(1);
-  await click("button.button--primary");
+  await click('[role="switch"]');
   expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   await render("/provider/operator-offerings");

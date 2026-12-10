@@ -3159,6 +3159,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OfferingZonityOption'
+        zonities:
+          type: array
+          items:
+            type: object
+            required:
+              - zonity_id
+              - serving
+            properties:
+              zonity_id:
+                type: string
+              serving:
+                type: boolean
     OfferingMenuItem:
       type: object
       required:
@@ -9652,9 +9664,13 @@ paths:
               type: object
               required:
                 - provider_id
-                - offering_slug
                 - zonity_id
-                - enabled
+              oneOf:
+                - required:
+                    - offering_slug
+                    - enabled
+                - required:
+                    - serving
               properties:
                 provider_id:
                   type: string
@@ -9664,6 +9680,9 @@ paths:
                   type: string
                 enabled:
                   type: boolean
+                serving:
+                  type: boolean
+                  description: Provider-wide zonity serving state. Preserves individual offering settings.
       responses:
         '204':
           description: Coverage setting saved.
@@ -9721,6 +9740,84 @@ paths:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/zonity-coverage
   /api/provider/v1/offering/menu-products:
+    delete:
+      operationId: deleteProviderMenuProduct
+      security:
+        - providerSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - provider_id
+                - offering_slug
+                - product_id
+              properties:
+                provider_id:
+                  type: string
+                offering_slug:
+                  type: string
+                product_id:
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+      responses:
+        '204':
+          description: Item and its variants removed from the menu.
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/menu-products
     post:
       operationId: saveProviderMenuProduct
       security:

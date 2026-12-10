@@ -44,8 +44,10 @@ export const commerceAPI = {
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   providerZonityCoverage: (provider: string, signal: AbortSignal) => call<components["schemas"]["ProviderZonityCoverage"]>("provider", "zonity-coverage", { provider_id: provider }, { signal }),
   setProviderZonityCoverage: (body: operations["setProviderZonityCoverage"]["requestBody"]["content"]["application/json"]) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body }),
+  setZonityServing: (provider: string, zonity: string, serving: boolean) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body: { provider_id: provider, zonity_id: zonity, serving } }),
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   saveProduct: (input: MenuProductUpdate) => call<{ items: MenuItem[] }>("provider", "menu-products", {}, { method: "POST", body: input }),
+  deleteProduct: (provider: string, slug: string, product: string) => call<void>("provider", "menu-products", {}, { method: "DELETE", body: { provider_id: provider, offering_slug: slug, product_id: product } }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
   setStatus: (provider: string, item: Order, next: string) => call<void>("provider", "work", {}, { method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next } })
 };

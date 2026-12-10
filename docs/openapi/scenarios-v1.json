@@ -16,6 +16,7 @@
     "getProviderMenu": {"owner":"offering-svc","statuses":[200,403]},
     "saveProviderMenuItem": {"owner":"offering-svc","statuses":[200,403]},
     "saveProviderMenuProduct": {"owner":"offering-svc","statuses":[200,400,403,409]},
+    "deleteProviderMenuProduct": {"owner":"offering-svc","statuses":[204,403]},
     "listProviderWork": {"owner":"offering-svc","statuses":[200,403]},
     "updateProviderWork": {"owner":"offering-svc","statuses":[204,403]},
     "getOperatorOverview": {"owner": "offering-svc", "statuses": [200, 403]},

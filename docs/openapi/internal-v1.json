@@ -4488,6 +4488,24 @@
             "items": {
               "$ref": "#/components/schemas/OfferingZonityOption"
             }
+          },
+          "zonities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "zonity_id",
+                "serving"
+              ],
+              "properties": {
+                "zonity_id": {
+                  "type": "string"
+                },
+                "serving": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         }
       },

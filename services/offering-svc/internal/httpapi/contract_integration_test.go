@@ -363,6 +363,22 @@ func TestOfferingHTTPContract(t *testing.T) {
 	if len(listing.Menus) != 1 || len(listing.Items) != 2 || listing.Menus[0].ProviderName != "Fixture" || variant.ProductID != first.ProductID {
 		t.Fatalf("unexpected single provider menu: %+v", listing)
 	}
+	stopServing := map[string]any{"provider_id": contractProvider, "zonity_id": "zone-a", "serving": false}
+	success("PUT", zonityCoverage, encode(stopServing), "provider", 204)
+	decode(success("GET", menus, "", "customer", 200), &listing)
+	if len(listing.Menus) != 0 {
+		t.Fatalf("stopped zonity still has menus: %+v", listing)
+	}
+	decode(success("GET", zonityCoverage+"?provider_id="+contractProvider, "", "provider", 200), &savedCoverage)
+	if len(savedCoverage.Zonities) != 1 || savedCoverage.Zonities[0].Serving || len(savedCoverage.Enabled) == 0 {
+		t.Fatalf("stop lost offering preferences: %+v", savedCoverage)
+	}
+	stopServing["serving"] = true
+	success("PUT", zonityCoverage, encode(stopServing), "provider", 204)
+	decode(success("GET", menus, "", "customer", 200), &listing)
+	if len(listing.Items) != 2 {
+		t.Fatalf("restart did not restore offerings: %+v", listing)
+	}
 	add := func(id string, qty int, version int64) {
 		t.Helper()
 		success("PUT", cart, encode(commerce.CartChange{Zone: "zone-a", Item: id, Quantity: qty, Version: version}), "customer", 204)
@@ -564,5 +580,22 @@ func TestOfferingHTTPContract(t *testing.T) {
 		visible.ID, edited.Items[0].Version).Scan(&historyOld, &historyNew); err != nil || historyOld != priceSmall || historyNew != updatedPrice {
 		t.Fatalf("group edit did not record the price change: %d to %d, %v", historyOld, historyNew, err)
 	}
+	deleteItem := commerce.MenuProductDelete{ProviderID: contractProvider, Slug: product.Slug, ProductID: creationID}
+	success("DELETE", products, encode(deleteItem), "provider", 204)
+	success("DELETE", products, encode(deleteItem), "provider", 204)
+	var remaining struct{ Items []commerce.MenuItem }
+	decode(success("GET", menu+"?provider_id="+contractProvider+"&offering_slug=contract-second", "", "provider", 200), &remaining)
+	for _, item := range remaining.Items {
+		if item.ProductID == creationID {
+			t.Fatalf("deleted product remains in provider menu: %+v", item)
+		}
+	}
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &createdMenu)
+	for _, item := range createdMenu.Items {
+		if item.ProductID == creationID {
+			t.Fatalf("deleted product remains in customer menu: %+v", item)
+		}
+	}
+	request("POST", products, encode(edit), "provider", 404)
 
 }

@@ -34,9 +34,8 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
       {status.label !== "Approval required" && <span className={`provider-offering-row__status workspace-status--${status.tone}`} title={status.hint}>
         <span className={status.tone === "success" ? "provider-offering-row__active-label" : undefined}>{status.label}</span>
       </span>}
-      {canRequest ? <button type="button" className="button button--primary" aria-label={`${access?.status === "rejected" ? "Enable again" : "Enable"} ${offering.name}`} disabled={saving} onClick={onRequest}>
-        {access?.status === "rejected" ? "Enable again" : "Enable"}
-      </button> : <ToggleSwitch name={offering.name} enabled={enabled} disabled={!canToggle || saving} showState={false} onChange={() => onToggle(!enabled)} />}
+      <ToggleSwitch name={offering.name} enabled={enabled} disabled={(!canToggle && !(canRequest && !enabled)) || saving} showState={false}
+        onChange={() => { if (!enabled && canRequest) onRequest(); else onToggle(!enabled); }} />
     </div>
     {(description || reviewNote) && <p className="provider-offering-row__description">{description}{description && reviewNote && " "}{reviewNote && <span className="workspace-muted">Operator note · {reviewNote}</span>}</p>}
   </li>;
