@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 12, longitude: 77, accuracy: 10 } }));
   commerce.menus.mockResolvedValue({ menus: [], items: [] });
-  commerce.activity.mockResolvedValue({ orders: [] });
+  commerce.activity.mockResolvedValue({ orders: [], summary: { total: 0, in_progress: 0, completed: 0 } });
   commerce.cart.mockResolvedValue({ version: 0, lines: [], groups: [] });
   api.memberships.mockResolvedValue({ memberships: [] });
   api.nearby.mockResolvedValue({ zones: [zone] });
@@ -51,7 +51,7 @@ function renderWorkspace(pathname: string) {
 }
 
 async function render(surface: "dialog" | "page") {
-  await open(surface === "page" ? "/app/discover" : "/app");
+  await open(surface === "page" ? "/app/discover" : "/app/offerings");
   if (surface === "dialog") await click("Find a zonity");
 }
 async function click(label: string) {
@@ -75,7 +75,7 @@ it("keeps nearby discovery available if the membership service fails", async () 
 });
 
 it("keeps keyboard focus in the zonity dialog and returns it on Escape", async () => {
-  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" authenticated />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings" authenticated />));
   const trigger = Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes("Find a zonity"))!;
   trigger.focus();
   await click("Find a zonity");
@@ -99,7 +99,7 @@ it("lists every zonity without picking the first and remembers the explicit choi
   const open = async (pathname: string) => {
     await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} authenticated />));
   };
-  await open("/app");
+  await open("/app/offerings");
   const picker = element.querySelector("select")!;
   expect(Array.from(picker.options, (option) => option.label)).toEqual(["Choose a zonity", "North Court", "South Court · Non-resident"]);
   expect(picker.value).toBe("");
@@ -108,7 +108,7 @@ it("lists every zonity without picking the first and remembers the explicit choi
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(picker.selectedOptions[0].label).toBe("South Court · Non-resident");
-  expect(element.textContent).toContain("There are no offering menus");
+  expect(element.textContent).toContain("No offerings are available in this zonity right now.");
 
   await open("/app/activity");
   expect(element.querySelector("h1")?.textContent).toBe("Activity");
@@ -117,8 +117,27 @@ it("lists every zonity without picking the first and remembers the explicit choi
   expect(element.querySelector(".customer-profile__membership-type")?.textContent).toBe("Non-resident");
   expect(element.querySelector("progress")?.value).toBe(2);
   expect(element.querySelector(".customer-profile__progress strong")?.textContent).toBe("67%");
-  await open("/app");
+  await open("/app/offerings");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe("South Court · Non-resident");
+});
+
+it("distinguishes unavailable ordering from an empty offering list", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.menus.mockRejectedValue(new ApiError(404, "Unavailable"));
+  await open("/app/offerings");
+  expect(element.textContent).toContain("Offerings are unavailable right now.");
+  expect(element.textContent).not.toContain("No offerings are available in this zonity");
+});
+
+it("refreshes offering availability when returning to the home page", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.menus.mockResolvedValueOnce({ menus: [], items: [] })
+    .mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Supplier" }], items: [] });
+  await open("/app/offerings");
+  expect(element.textContent).toContain("No offerings are available in this zonity right now.");
+  await open("/app/activity");
+  await open("/app/offerings");
+  expect(element.textContent).toContain("Water cans");
 });
 
 it("shows a partial profile and an activity empty state without links to offerings", async () => {
@@ -197,7 +216,7 @@ it.each(["dialog", "page"] as const)("joins once as a resident by default from t
   expect(element.textContent).not.toContain("Find a zonity");
   expect(element.querySelector("select, h2")).toBeNull();
   expect(commerce.menus).not.toHaveBeenCalled();
-  await open("/app");
+  await open("/app/offerings");
   expect(element.textContent).not.toContain("You joined");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
   expect(Array.from(element.querySelectorAll("option"), (option) => option.label)).toEqual(["Another community", zone.name]);
@@ -242,7 +261,7 @@ it("lets the customer retry membership refresh before opening offerings", async 
   await click("Refresh zonity memberships");
   expect(element.textContent).not.toContain("Refresh zonity memberships");
   expect(commerce.menus).not.toHaveBeenCalled();
-  await open("/app");
+  await open("/app/offerings");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
 
   const nextZone = { ...zone, id: "next", name: "Next community" };
@@ -255,7 +274,7 @@ it("lets the customer retry membership refresh before opening offerings", async 
   expect(api.join).toHaveBeenLastCalledWith(nextZone.id, 12, 77, "non_resident");
   await open("/app/discover/result");
   expect(element.textContent).toContain("Your request to join Next community is awaiting approval.");
-  await open("/app");
+  await open("/app/offerings");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
 });
 
@@ -290,7 +309,7 @@ it("ignores a discovery response after navigating away", async () => {
   let finish!: (result: unknown) => void;
   api.nearby.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   await render("page");
-  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" authenticated />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings" authenticated />));
   await act(async () => finish({ zones: [zone] }));
   expect(element.textContent).not.toContain("Nearby community");
 });
@@ -382,7 +401,7 @@ function headerCart() {
 
 it("shows the join result and opens the membership table from the customer header", async () => {
   navigate.mockImplementation(renderShell);
-  await openShell("/app");
+  await openShell("/app/offerings");
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
   const statusLink = () => element.querySelector<HTMLAnchorElement>('header a[href="/app/memberships"]')!;
   expect(statusLink().getAttribute("aria-label")).toBe("Zonity membership status");
@@ -499,7 +518,7 @@ it("uses the selected zonity for the header count and handles unavailable orderi
     if (zoneID === "south") throw new ApiError(404, "Unavailable");
     return { version: 1, lines: [{ quantity: 2 }], groups: [] };
   });
-  await openShell("/app");
+  await openShell("/app/offerings");
   expect(commerce.cart).not.toHaveBeenCalled();
   const choose = async (name: string) => {
     await act(async () => {
@@ -512,7 +531,7 @@ it("uses the selected zonity for the header count and handles unavailable orderi
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 2 items");
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   try {
-    const offeringsTab = element.querySelector<HTMLAnchorElement>('nav[aria-label="Customer workspace"] a[href="/app"]')!;
+    const offeringsTab = element.querySelector<HTMLAnchorElement>('nav[aria-label="Customer workspace"] a[href="/app/offerings"]')!;
     await act(async () => offeringsTab.click());
     expect(element.querySelector("select")?.selectedOptions[0]?.label).toBe("North Court");
     expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 2 items");
@@ -525,4 +544,43 @@ it("uses the selected zonity for the header count and handles unavailable orderi
   await openShell("/app/cart");
   expect(element.querySelector("main")?.textContent).toContain("Ordering is unavailable on this appliance.");
   expect(commerce.cart).toHaveBeenCalledTimes(2);
+});
+
+
+it("opens the dashboard at home with accurate order highlights and a link to activity", async () => {
+  commerce.activity.mockResolvedValue({ orders: [], next_cursor: "more", summary: { total: 42, in_progress: 3, completed: 36 } });
+  await openShell("/app");
+  expect(element.querySelector('nav a[href="/app"]')?.getAttribute("aria-current")).toBe("page");
+  expect(element.querySelector('nav a[href="/app/offerings"]')?.textContent).toContain("Offerings");
+  const card = element.querySelector('main a[href="/app/activity"]')!;
+  expect(card.textContent).toContain("Orders");
+  expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["42", "3", "36"]);
+  expect(commerce.activity).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal));
+});
+
+it("shows zero order counts on a new account and never treats errors as zero", async () => {
+  await open("/app");
+  expect(Array.from(element.querySelectorAll("dd"), n => n.textContent)).toEqual(["0", "0", "0"]);
+  commerce.activity.mockRejectedValue(new Error("Unavailable"));
+  await open("/app/activity");
+  await open("/app");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("order summary");
+  expect(element.querySelectorAll("dd")).toHaveLength(0);
+});
+
+it("shows compact receipt headers and indented details without customer instructions", async () => {
+  commerce.activity.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_name: "Sravan Water", created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", status: "submitted", currency: "INR", total_minor: 6000, fulfillment_details: "Leave at the gate", lines: [{ line_number: 1, quantity: 2, offering_name: "Drinking water can · 20 L", line_total_minor: 6000 }] }] });
+  await open("/app/activity");
+  const card = element.querySelector(".customer-order")!;
+  expect(card.querySelector(".customer-order__header strong")?.textContent).toBe("Order RECEIPT-");
+  expect(card.querySelector(".customer-order__header time")?.getAttribute("datetime")).toBe("2026-12-10T14:30:00Z");
+  expect(card.querySelector(".customer-order__header")?.textContent).not.toContain("Sravan Water");
+  expect(card.textContent).not.toContain("Leave at the gate");
+  const details = card.querySelector("details")!;
+  expect(details.open).toBe(false);
+  expect(details.querySelector(".customer-order__details")?.textContent).toContain("Sravan Water");
+  await act(async () => details.querySelector("summary")!.click());
+  expect(details.open).toBe(true);
+  expect(details.querySelector(".customer-order__details")?.textContent).toContain("Drinking water can · 20 L");
+  expect(details.querySelector(".customer-order__details")?.textContent).toContain("Total");
 });

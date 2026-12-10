@@ -1037,6 +1037,29 @@
           },
           "next_cursor": {
             "type": "string"
+          },
+          "summary": {
+            "description": "Customer checkout totals across all pages, included on the first customer activity page. In-progress includes any checkout with an open offering order; completed requires every offering order to be fulfilled.",
+            "type": "object",
+            "required": [
+              "total",
+              "in_progress",
+              "completed"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "in_progress": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       }

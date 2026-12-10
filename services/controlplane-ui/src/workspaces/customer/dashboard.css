@@ -1,0 +1,10 @@
+.customer-dashboard__orders {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.customer-dashboard__orders:hover { border-color: var(--workspace-secondary-ink, #496d50); }
+.customer-dashboard__orders:focus-visible { outline: 3px solid var(--workspace-secondary-ink, #496d50); outline-offset: 3px; }
+.customer-dashboard__heading { display: flex; justify-content: space-between; align-items: center; gap: var(--workspace-space-3); }
+.customer-dashboard__heading h2 { margin: 0; font-size: 1.125rem; }
+.customer-dashboard__heading > span { color: var(--workspace-secondary-ink, #496d50); font-size: 1.5rem; line-height: 1; }

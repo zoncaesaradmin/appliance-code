@@ -357,16 +357,15 @@ func TestOfferingHTTPContract(t *testing.T) {
 	success("POST", products, encode(preStart), "provider", 200)
 	var beforeStart commerce.MenuPage
 	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &beforeStart)
-	if len(beforeStart.Menus) != 0 {
-		t.Fatalf("new zonity served before explicit start: %+v", beforeStart)
-	}
-	for _, zone := range []string{"zone-a", "zone-b"} {
-		success("PUT", zonityCoverage, encode(map[string]any{"provider_id": contractProvider, "zonity_id": zone, "serving": true}), "provider", 204)
-	}
-	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &beforeStart)
 	if len(beforeStart.Items) != 1 {
-		t.Fatalf("starting did not expose configured offering: %+v", beforeStart)
+		t.Fatalf("enabled coverage did not expose offering: %+v", beforeStart)
 	}
+	setCoverage("contract-second", "zone-a", false)
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &beforeStart)
+	if len(beforeStart.Items) != 0 {
+		t.Fatalf("disabled coverage still exposed offering: %+v", beforeStart)
+	}
+	setCoverage("contract-second", "zone-a", true)
 	success("DELETE", products, encode(commerce.MenuProductDelete{ProviderID: contractProvider, Slug: "contract-second", ProductID: preStart.CreationID}), "provider", 204)
 	first := create("contract-fixture", "20 L", "", []string{"zone-a"})
 	variant := create("contract-fixture", "10 L", first.ProductID, []string{"zone-a"})
@@ -379,22 +378,6 @@ func TestOfferingHTTPContract(t *testing.T) {
 	decode(success("GET", menus, "", "customer", 200), &listing)
 	if len(listing.Menus) != 1 || len(listing.Items) != 2 || listing.Menus[0].ProviderName != "Fixture" || variant.ProductID != first.ProductID {
 		t.Fatalf("unexpected single provider menu: %+v", listing)
-	}
-	stopServing := map[string]any{"provider_id": contractProvider, "zonity_id": "zone-a", "serving": false}
-	success("PUT", zonityCoverage, encode(stopServing), "provider", 204)
-	decode(success("GET", menus, "", "customer", 200), &listing)
-	if len(listing.Menus) != 0 {
-		t.Fatalf("stopped zonity still has menus: %+v", listing)
-	}
-	decode(success("GET", zonityCoverage+"?provider_id="+contractProvider, "", "provider", 200), &savedCoverage)
-	if len(savedCoverage.Zonities) != 2 || savedCoverage.Zonities[0].Serving || len(savedCoverage.Enabled) == 0 {
-		t.Fatalf("stop lost offering preferences: %+v", savedCoverage)
-	}
-	stopServing["serving"] = true
-	success("PUT", zonityCoverage, encode(stopServing), "provider", 204)
-	decode(success("GET", menus, "", "customer", 200), &listing)
-	if len(listing.Items) != 2 {
-		t.Fatalf("restart did not restore offerings: %+v", listing)
 	}
 	add := func(id string, qty int, version int64) {
 		t.Helper()
@@ -480,6 +463,9 @@ func TestOfferingHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	decode(success("GET", purchases, "", "customer", 200), &orders)
+	if orders.Summary == nil || orders.Summary.Total != 32 || orders.Summary.InProgress != 31 || orders.Summary.Completed != 1 {
+		t.Fatalf("summary must count all checkout groups across pages: %+v", orders.Summary)
+	}
 	if len(orders.Orders) != 31 || orders.Next != receipt.ID || orders.Orders[29].PurchaseID != receipt.ID || orders.Orders[30].PurchaseID != receipt.ID {
 		t.Fatalf("checkout straddled a page boundary: %d orders, cursor %q", len(orders.Orders), orders.Next)
 	}
@@ -496,7 +482,6 @@ func TestOfferingHTTPContract(t *testing.T) {
 		VALUES('44444444444444444444444444444444','contract-fixture','operator-a','abababababababababababababababab',true,false)`); err != nil {
 		t.Fatal(err)
 	}
-	success("PUT", zonityCoverage, encode(map[string]any{"provider_id": contractOtherProvider, "zonity_id": "zone-a", "serving": true}), "provider", 204)
 	var other commerce.MenuItem
 	decode(success("POST", menu, encode(commerce.MenuItem{ProviderID: contractOtherProvider, Slug: "contract-fixture", Name: "Refill", Description: "Second provider item", Price: 4500, Currency: "INR", Published: true, Zones: []string{"zone-a"}}), "provider", 200), &other)
 	decode(success("GET", menus, "", "customer", 200), &listing)

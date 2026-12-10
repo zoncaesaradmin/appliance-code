@@ -25,9 +25,16 @@ type WorkOrder struct {
 	Lines        []OrderLine `json:"lines"`
 }
 
+type CustomerOrderSummary struct {
+	Total      int64 `json:"total"`
+	InProgress int64 `json:"in_progress"`
+	Completed  int64 `json:"completed"`
+}
+
 type WorkPage struct {
-	Orders []WorkOrder `json:"orders"`
-	Next   string      `json:"next_cursor,omitempty"`
+	Orders  []WorkOrder           `json:"orders"`
+	Next    string                `json:"next_cursor,omitempty"`
+	Summary *CustomerOrderSummary `json:"summary,omitempty"`
 }
 
 type WorkQuery struct {
@@ -47,7 +54,24 @@ func (s *PostgresStore) Activity(ctx context.Context, user, after string) (WorkP
 	if !actorIDPattern.MatchString(user) {
 		return WorkPage{}, foundation.ErrInvalid
 	}
-	return s.purchaseOrders(ctx, user, "", WorkQuery{Cursor: after})
+	page, err := s.purchaseOrders(ctx, user, "", WorkQuery{Cursor: after})
+	if err != nil || after != "" {
+		return page, err
+	}
+	// Count checkout groups, like Activity, rather than individual offering orders.
+	var summary CustomerOrderSummary
+	err = s.db.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE pending), count(*) FILTER (WHERE completed)
+		FROM (SELECT COALESCE(m.purchase_id,o.id) AS purchase_id,
+			bool_or(o.status IN ('submitted','acknowledged','accepted')) AS pending,
+			bool_and(o.status='fulfilled') AS completed
+			FROM offering_orders o LEFT JOIN offering_purchase_orders m ON m.order_id=o.id
+			WHERE o.operator_account_id=$1 AND o.user_id=$2
+			GROUP BY COALESCE(m.purchase_id,o.id)) grouped`, foundation.OperatorAccount(ctx), user).Scan(&summary.Total, &summary.InProgress, &summary.Completed)
+	if err != nil {
+		return WorkPage{}, err
+	}
+	page.Summary = &summary
+	return page, nil
 }
 
 func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider string, q WorkQuery) (WorkPage, error) {

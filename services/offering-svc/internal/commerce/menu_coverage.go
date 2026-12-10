@@ -17,22 +17,15 @@ type MenuCoverageChange struct {
 	MenuCoverageKey
 	ProviderID string `json:"provider_id"`
 	Enabled    *bool  `json:"enabled"`
-	Serving    *bool  `json:"serving,omitempty"`
-}
-
-type ZonityServing struct {
-	ZonityID string `json:"zonity_id"`
-	Serving  bool   `json:"serving"`
 }
 
 type MenuCoverageSettings struct {
 	Enabled      []MenuCoverageKey `json:"enabled"`
 	OutsideRange []ZonityOption    `json:"outside_range"`
-	Zonities     []ZonityServing   `json:"zonities"`
 }
 
 func (s *PostgresStore) ProviderMenuCoverage(ctx context.Context, actor, provider string) (MenuCoverageSettings, error) {
-	result := MenuCoverageSettings{Enabled: []MenuCoverageKey{}, OutsideRange: []ZonityOption{}, Zonities: []ZonityServing{}}
+	result := MenuCoverageSettings{Enabled: []MenuCoverageKey{}, OutsideRange: []ZonityOption{}}
 	account, settings, err := s.resolveZonitySearch(ctx, actor, provider)
 	if err != nil {
 		return result, err
@@ -41,29 +34,12 @@ func (s *PostgresStore) ProviderMenuCoverage(ctx context.Context, actor, provide
 	if err != nil {
 		return result, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT geo_zone_id,serving FROM offering_provider_zonities WHERE operator_account_id=$1 AND provider_id=$2 ORDER BY geo_zone_id`, account, provider)
-	if err != nil {
-		return result, err
-	}
-	for rows.Next() {
-		var z ZonityServing
-		if err := rows.Scan(&z.ZonityID, &z.Serving); err != nil {
-			rows.Close()
-			return result, err
-		}
-		result.Zonities = append(result.Zonities, z)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil || settings == nil {
-		return result, err
+	if settings == nil {
+		return result, nil
 	}
 	ids := make([]string, 0, len(result.Enabled))
 	for _, setting := range result.Enabled {
 		ids = append(ids, setting.ZonityID)
-	}
-	for _, z := range result.Zonities {
-		ids = append(ids, z.ZonityID)
 	}
 	slices.Sort(ids)
 	for batch := range slices.Chunk(slices.Compact(ids), 100) {
@@ -107,9 +83,6 @@ func (s *PostgresStore) enabledMenuCoverage(ctx context.Context, account, provid
 
 func (s *PostgresStore) SetProviderMenuCoverage(ctx context.Context, actor string, change MenuCoverageChange) error {
 	account := foundation.OperatorAccount(ctx)
-	if change.Serving != nil {
-		return s.setZonityServing(ctx, actor, change)
-	}
 	if account == "" || change.Enabled == nil || !geoZonePattern.MatchString(change.ZonityID) || !foundation.ValidCatalogSlug(change.Slug) {
 		return foundation.ErrInvalid
 	}
@@ -146,40 +119,6 @@ func (s *PostgresStore) SetProviderMenuCoverage(ctx context.Context, actor strin
 		return err
 	}
 	return tx.Commit()
-}
-
-func (s *PostgresStore) setZonityServing(ctx context.Context, actor string, change MenuCoverageChange) error {
-	account := foundation.OperatorAccount(ctx)
-	if account == "" || change.Enabled != nil || change.Slug != "" || !geoZonePattern.MatchString(change.ZonityID) {
-		return foundation.ErrInvalid
-	}
-	if err := s.policy.AuthorizeProvider(ctx, actor, change.ProviderID, false, true); err != nil {
-		return err
-	}
-	if *change.Serving {
-		if err := s.zones.Validate(ctx, account, change.ZonityID); err != nil {
-			return err
-		}
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, zonityServingLockKey(account, change.ProviderID, change.ZonityID)); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO offering_provider_refs(provider_id) VALUES($1) ON CONFLICT DO NOTHING`, change.ProviderID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO offering_provider_zonities(operator_account_id,provider_id,geo_zone_id,serving) VALUES($1,$2,$3,$4) ON CONFLICT(operator_account_id,provider_id,geo_zone_id) DO UPDATE SET serving=excluded.serving`, account, change.ProviderID, change.ZonityID, *change.Serving); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func zonityServingLockKey(account, provider, zone string) string {
-	return "offering-zonity-serving:" + account + ":" + provider + ":" + zone
 }
 
 func menuCoverageLockKey(account, provider, slug, zone string) string {

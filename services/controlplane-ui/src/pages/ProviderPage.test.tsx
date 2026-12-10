@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), deleteProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn(), setZonityServing: vi.fn() }));
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), deleteProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
@@ -771,48 +771,29 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
-  expect(element.querySelector("summary .workspace-muted")?.textContent).toBe("Stopped");
+  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
   expect(element.textContent).not.toContain("25.0 km");
 });
 
-it("requires starting service for a newly discovered zonity", async () => {
+it("uses offering switches to start and stop serving", async () => {
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
   api.listOperatorOfferings.mockResolvedValue([offering({ slug: "water-can", name: "Water can", menu_enabled: true })]);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
   const enabled = [{ zonity_id: "north", offering_slug: "water-can" }];
-  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [] })
-    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] });
-  commerce.setZonityServing.mockResolvedValue(undefined);
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled: [], outside_range: [] })
+    .mockResolvedValueOnce({ enabled, outside_range: [] })
+    .mockResolvedValueOnce({ enabled: [], outside_range: [] });
   await render("/provider/zonities");
-  expect(element.querySelector("summary .sr-only")?.textContent).toBe("Not serving");
-  await click('button[aria-label="Actions for North Court"]');
-  expect(element.querySelector('[role="menuitem"]')?.textContent).toBe("Start serving");
-  await click('[role="menuitem"]');
-  expect(commerce.setZonityServing).toHaveBeenCalledWith(provider.id, "north", true);
-  expect(element.querySelector("summary .sr-only")?.textContent).toBe("1 enabled offering");
-});
-
-it("stops and restarts service while retaining per-offering choices", async () => {
-  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
-  api.listOperatorOfferings.mockResolvedValue([offering({ slug: "water-can", name: "Water can", menu_enabled: true })]);
-  commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
-  const enabled = [{ zonity_id: "north", offering_slug: "water-can" }];
-  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] })
-    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: false }] })
-    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] });
-  commerce.setZonityServing.mockResolvedValue(undefined);
-  await render("/provider/zonities");
-  await click('button[aria-label="Actions for North Court"]');
-  await click('[role="menuitem"]');
-  expect(commerce.setZonityServing).toHaveBeenCalledWith(provider.id, "north", false);
-  expect(element.querySelector("summary .sr-only")?.textContent).toBe("Not serving");
+  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
+  expect(element.querySelector('[aria-label="0 enabled offerings"]')).not.toBeNull();
+  expect(element.querySelector('button[aria-label="Actions for North Court"]')).toBeNull();
   await click("summary");
-  expect(element.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
-  await click('button[aria-label="Actions for North Court"]');
-  expect(element.querySelector('[role="menuitem"]')?.textContent).toBe("Start serving");
-  await click('[role="menuitem"]');
-  expect(commerce.setZonityServing).toHaveBeenLastCalledWith(provider.id, "north", true);
-  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  await click('[aria-label="Enable Water can in North Court"]');
+  expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "north", offering_slug: "water-can", enabled: true });
+  expect(element.querySelector("summary .workspace-status--success")).not.toBeNull();
+  expect(element.querySelector('[aria-label="1 enabled offering"]')).not.toBeNull();
+  await click('[aria-label="Disable Water can in North Court"]');
+  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
 });
 
 it("expands zonities into scoped switches, updates counts after saving, and preserves paging", async () => {
@@ -836,21 +817,21 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   await render("/provider/zonities");
   const near = element.querySelector<HTMLDetailsElement>("details")!;
   expect(near.open).toBe(false);
-  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("1");
-  expect(near.querySelector("summary .sr-only")?.textContent).toBe("1 enabled offering");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
+  expect(near.querySelector('[aria-label="1 enabled offering"]')?.textContent).toBe("1");
   await act(async () => near.querySelector("summary")?.click());
   expect(near.open).toBe(true);
   expect(near.querySelector<HTMLButtonElement>('[aria-label="Enable Delivery in Near Court"]')?.disabled).toBe(true);
   await click('[aria-label="Enable Laundry in Near Court"]');
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
-  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("2");
-  expect(near.querySelector("summary .sr-only")?.textContent).toBe("2 enabled offerings");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
+  expect(near.querySelector('[aria-label="2 enabled offerings"]')?.textContent).toBe("2");
   expect(near.querySelector('[aria-label="Disable Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
   await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
   const list = element.querySelector('ul[aria-label="Zonities"]')!;
   expect(Array.from(list.querySelectorAll("summary strong"), item => item.textContent)).toEqual(["Near Court", "Far Court", "West Court", "Outside Court"]);
-  expect(list.querySelector("summary .workspace-muted")?.textContent).toBe("0");
+  expect(list.querySelectorAll('summary [aria-label="0 enabled offerings"]')).toHaveLength(1);
   expect(element.querySelector("h2")).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
 });
@@ -937,4 +918,10 @@ it("appends nearby pages in distance order and names already served zonities out
   const labels = [...element.querySelectorAll("button")].map(b => b.textContent?.trim()).filter(label => label?.startsWith("Add "));
   expect(labels).toEqual(["Add North Court · 2.0 km", "Add East Court · 5.0 km"]);
   expect(element.querySelector('[aria-label="Remove West Court"]')).not.toBeNull();
+});
+
+it("retains customer instructions in provider work orders", async () => {
+  commerce.work.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_id: provider.id, created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", offering_slug: "water-can", status: "submitted", currency: "INR", total_minor: 6000, fulfillment_details: "Leave at the gate", lines: [] }] });
+  await render("/provider/work");
+  expect(element.textContent).toContain("Leave at the gate");
 });

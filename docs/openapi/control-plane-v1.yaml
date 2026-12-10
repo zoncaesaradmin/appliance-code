@@ -3159,18 +3159,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OfferingZonityOption'
-        zonities:
-          type: array
-          items:
-            type: object
-            required:
-              - zonity_id
-              - serving
-            properties:
-              zonity_id:
-                type: string
-              serving:
-                type: boolean
     OfferingMenuItem:
       type: object
       required:
@@ -3464,6 +3452,26 @@ components:
             $ref: '#/components/schemas/OfferingWorkItem'
         next_cursor:
           type: string
+        summary:
+          description: >-
+            Customer checkout totals across all pages, included on the first customer activity page.
+            In-progress includes any checkout with an open offering order; completed requires every offering
+            order to be fulfilled.
+          type: object
+          required:
+            - total
+            - in_progress
+            - completed
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            in_progress:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
     OfferingWorkChange:
       type: object
       required:
@@ -9663,12 +9671,8 @@ paths:
               required:
                 - provider_id
                 - zonity_id
-              oneOf:
-                - required:
-                    - offering_slug
-                    - enabled
-                - required:
-                    - serving
+                - offering_slug
+                - enabled
               properties:
                 provider_id:
                   type: string
@@ -9678,9 +9682,6 @@ paths:
                   type: string
                 enabled:
                   type: boolean
-                serving:
-                  type: boolean
-                  description: Provider-wide zonity serving state. Preserves individual offering settings.
       responses:
         '204':
           description: Coverage setting saved.

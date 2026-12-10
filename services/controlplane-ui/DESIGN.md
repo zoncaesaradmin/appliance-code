@@ -747,6 +747,12 @@ New variants are published when saved. They appear to customers in zonities wher
 
 Keep the offering name, item count and **Add item** in the card header. Inset the item list beneath that header. Give each item a compact, expandable row with a placeholder icon, item name, minimum variant price and an actions menu for editing or deleting the item. Use the base item’s currency for the displayed price and append **+** when prices in that currency vary. Expanding shows the description and variant prices. Editing opens the editor below the row for variant details and publishing controls. Confirm deletion of the item and its variants.
 
-**Account → Zonities we serve** opens the zonity list. Sort nearby results by distance and show the enabled-offering count as a dot and number on the right. Use green for a positive count and a muted color for zero. Include the full count label for screen readers. Expand the zonity in place to show its offering switches. A zonity is stopped until the provider chooses Start serving. A row action stops or restarts service while retaining its individual offering settings. Show stopped zonities as Stopped. Keep coverage outside the configured radius reachable below nearby results.
+**Account → Zonities we serve** opens the zonity list. Sort nearby results by distance. Show a green dot and count when one or more offerings are enabled, and a red dot and zero otherwise. Expand each zonity to manage its offering switches; no separate serving switch is needed. Keep coverage outside the configured radius reachable below nearby results.
 
 The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.
+
+## Customer dashboard
+
+The customer home is a compact order summary, with checkout totals, in-progress and completed counts linking to Activity. Counts come from the complete customer history, grouped like Activity; errors remain visible instead of becoming zero. Offerings remains a separate primary tab.
+
+Customer Activity uses compact receipt cards: order reference and local date/time in the header, with provider and item details indented beneath each offering. Delivery instructions stay off the customer summary; provider work retains them.

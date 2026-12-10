@@ -8044,20 +8044,9 @@
                 "type": "object",
                 "required": [
                   "provider_id",
-                  "zonity_id"
-                ],
-                "oneOf": [
-                  {
-                    "required": [
-                      "offering_slug",
-                      "enabled"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "serving"
-                    ]
-                  }
+                  "zonity_id",
+                  "offering_slug",
+                  "enabled"
                 ],
                 "properties": {
                   "provider_id": {
@@ -8071,10 +8060,6 @@
                   },
                   "enabled": {
                     "type": "boolean"
-                  },
-                  "serving": {
-                    "type": "boolean",
-                    "description": "Provider-wide zonity serving state. Preserves individual offering settings."
                   }
                 }
               }

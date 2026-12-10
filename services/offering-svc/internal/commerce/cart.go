@@ -276,9 +276,6 @@ func lockOrderableItem(ctx context.Context, tx *sql.Tx, zone, id string) (MenuIt
 	}
 	// Serialize admission with a coverage toggle even when the toggle creates
 	// the first stored setting for this offering and zonity.
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))`, zonityServingLockKey(account, item.ProviderID, zone)); err != nil {
-		return item, err
-	}
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))`, menuCoverageLockKey(account, item.ProviderID, item.Slug, zone)); err != nil {
 		return item, err
 	}

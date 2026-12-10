@@ -13,6 +13,7 @@ import { membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
 import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
 import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
+import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
 import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import "../platform/components/workspace-dialog.css";
 
@@ -70,6 +71,7 @@ export function ApplicationWorkspacePage(props: {
     if (props.pathname === customerJoinResultPath && joinResult) return <ApplicationJoinResult result={joinResult} />;
     if (props.pathname === customerMembershipStatusPath || props.pathname === customerJoinResultPath) return <MyZonitiesPage onJoined={finishJoin} />;
     if (props.pathname === "/app/activity") return <OrderList />;
+    if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerDashboard />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
     if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
     if (props.pathname === "/app/settings") return <WorkspaceSettings />;
@@ -77,7 +79,7 @@ export function ApplicationWorkspacePage(props: {
     if (isCustomerOfferingsHome(props.pathname)) {
       return <ApplicationLandingPage selection={selection} onSelectZonity={selectZonity} onJoined={finishJoin} />;
     }
-    return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app">Back to offerings</ResourceLink></section>;
+    return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to offerings</ResourceLink></section>;
   }
 }
 
@@ -91,7 +93,7 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
       ? <CustomerOfferingContext membership={selected}><props.Component key={zonityKey(selected)} pathname={props.pathname} /></CustomerOfferingContext>
       : <div className="mobile-workspace__section"><h1>Choose a zonity</h1>
         {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a zonity to use offerings.</p>}
-        <ResourceLink className="button button--secondary" href="/app">Back to offerings</ResourceLink>
+        <ResourceLink className="button button--secondary" href="/app/offerings">Back to offerings</ResourceLink>
       </div>)}
   </section>;
 }

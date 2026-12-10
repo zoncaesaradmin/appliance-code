@@ -20,7 +20,7 @@ export type Order = {
   lines: { line_number: number; offering_name: string; quantity: number; line_total_minor: number }[];
 };
 export type WorkFilters = { offering: string; status: string };
-export type OrderPage = { orders: Order[]; next_cursor?: string };
+export type OrderPage = { orders: Order[]; next_cursor?: string; summary?: { total: number; in_progress: number; completed: number } };
 
 const base = import.meta.env.VITE_CONTROL_PLANE_BASE_URL || "";
 function call<T>(audience: "provider" | "customer", path: string, params: Record<string, string> = {}, options: RequestOptions = {}) {
@@ -44,7 +44,6 @@ export const commerceAPI = {
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   providerZonityCoverage: (provider: string, signal: AbortSignal) => call<components["schemas"]["ProviderZonityCoverage"]>("provider", "zonity-coverage", { provider_id: provider }, { signal }),
   setProviderZonityCoverage: (body: operations["setProviderZonityCoverage"]["requestBody"]["content"]["application/json"]) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body }),
-  setZonityServing: (provider: string, zonity: string, serving: boolean) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body: { provider_id: provider, zonity_id: zonity, serving } }),
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   saveProduct: (input: MenuProductUpdate) => call<{ items: MenuItem[] }>("provider", "menu-products", {}, { method: "POST", body: input }),
   deleteProduct: (provider: string, slug: string, product: string) => call<void>("provider", "menu-products", {}, { method: "DELETE", body: { provider_id: provider, offering_slug: slug, product_id: product } }),

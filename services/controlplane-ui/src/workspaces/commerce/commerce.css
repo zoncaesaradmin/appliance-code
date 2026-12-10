@@ -98,3 +98,10 @@
   padding-block-start: var(--workspace-space-3);
   border-block-start: 1px solid var(--workspace-border);
 }
+
+/* Customer activity: a compact receipt header and indented offering details. */
+.offering-menu-stack .customer-order__header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--workspace-space-2, .5rem) var(--workspace-space-3, .75rem); }
+.customer-order__header time { margin-inline-start: auto; color: var(--workspace-muted, #765f58); font-size: var(--workspace-type-caption, .875rem); text-align: end; }
+.customer-order > details > summary { cursor: pointer; }
+.customer-order__details { display: grid; gap: var(--workspace-space-2, .5rem); min-width: 0; padding-block-start: var(--workspace-space-2, .5rem); padding-inline-start: clamp(var(--workspace-space-4, 1rem), 4vw, var(--workspace-space-6, 1.5rem)); }
+.customer-order__provider { color: var(--workspace-muted, #765f58); font-size: var(--workspace-type-caption, .875rem); }

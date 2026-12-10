@@ -51,14 +51,6 @@ CREATE TABLE IF NOT EXISTS offering_menu_zonity_coverage (
     PRIMARY KEY (operator_account_id, provider_id, catalog_slug, geo_zone_id)
 );
 CREATE INDEX IF NOT EXISTS offering_menu_zonity_coverage_lookup_idx ON offering_menu_zonity_coverage (operator_account_id, geo_zone_id, provider_id, catalog_slug) WHERE enabled;
-CREATE TABLE IF NOT EXISTS offering_provider_zonities (
-    operator_account_id text NOT NULL,
-    provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
-    geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
-    serving boolean NOT NULL,
-    PRIMARY KEY (operator_account_id, provider_id, geo_zone_id)
-);
-
 -- A saved offering setting controls every variant in that zonity. Keep legacy
 -- item selections for pairs that have never been configured at offering level.
 CREATE OR REPLACE VIEW offering_effective_menu_coverage AS
@@ -66,7 +58,7 @@ CREATE OR REPLACE VIEW offering_effective_menu_coverage AS
     FROM offering_menu_zonity_coverage c
     JOIN offering_menu_products p USING (operator_account_id, provider_id, catalog_slug)
     JOIN offering_menu_variants v ON v.product_id=p.id
-    WHERE c.enabled AND EXISTS (SELECT 1 FROM offering_provider_zonities s WHERE s.operator_account_id=p.operator_account_id AND s.provider_id=p.provider_id AND s.geo_zone_id=c.geo_zone_id AND s.serving) AND NOT EXISTS (
+    WHERE c.enabled AND NOT EXISTS (
         SELECT 1 FROM offering_zonity_coverage z WHERE z.offering_id=v.item_id AND z.geo_zone_id=c.geo_zone_id AND z.restricted
     )
     UNION ALL
@@ -74,7 +66,7 @@ CREATE OR REPLACE VIEW offering_effective_menu_coverage AS
     FROM offering_zonity_coverage z
     JOIN offering_menu_variants v ON v.item_id=z.offering_id
     JOIN offering_menu_products p ON p.id=v.product_id
-    WHERE z.active AND NOT z.restricted AND EXISTS (SELECT 1 FROM offering_provider_zonities s WHERE s.operator_account_id=p.operator_account_id AND s.provider_id=p.provider_id AND s.geo_zone_id=z.geo_zone_id AND s.serving) AND NOT EXISTS (
+    WHERE z.active AND NOT z.restricted AND NOT EXISTS (
         SELECT 1 FROM offering_menu_zonity_coverage c WHERE c.operator_account_id=p.operator_account_id
         AND c.provider_id=p.provider_id AND c.catalog_slug=p.catalog_slug AND c.geo_zone_id=z.geo_zone_id
     );

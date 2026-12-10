@@ -4488,24 +4488,6 @@
             "items": {
               "$ref": "#/components/schemas/OfferingZonityOption"
             }
-          },
-          "zonities": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "zonity_id",
-                "serving"
-              ],
-              "properties": {
-                "zonity_id": {
-                  "type": "string"
-                },
-                "serving": {
-                  "type": "boolean"
-                }
-              }
-            }
           }
         }
       },
@@ -4923,6 +4905,29 @@
           },
           "next_cursor": {
             "type": "string"
+          },
+          "summary": {
+            "description": "Customer checkout totals across all pages, included on the first customer activity page. In-progress includes any checkout with an open offering order; completed requires every offering order to be fulfilled.",
+            "type": "object",
+            "required": [
+              "total",
+              "in_progress",
+              "completed"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "in_progress": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       },

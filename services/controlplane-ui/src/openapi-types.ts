@@ -4057,10 +4057,6 @@ export interface components {
                 offering_slug: string;
             }[];
             outside_range: components["schemas"]["OfferingZonityOption"][];
-            zonities?: {
-                zonity_id: string;
-                serving: boolean;
-            }[];
         };
         OfferingMenuItem: {
             id: string;
@@ -4165,6 +4161,12 @@ export interface components {
         OfferingWorkPage: {
             orders: components["schemas"]["OfferingWorkItem"][];
             next_cursor?: string;
+            /** @description Customer checkout totals across all pages, included on the first customer activity page. In-progress includes any checkout with an open offering order; completed requires every offering order to be fulfilled. */
+            summary?: {
+                total: number;
+                in_progress: number;
+                completed: number;
+            };
         };
         OfferingWorkChange: {
             provider_id: string;
@@ -9723,12 +9725,10 @@ export interface operations {
             content: {
                 "application/json": {
                     provider_id: string;
-                    offering_slug?: string;
+                    offering_slug: string;
                     zonity_id: string;
-                    enabled?: boolean;
-                    /** @description Provider-wide zonity serving state. Preserves individual offering settings. */
-                    serving?: boolean;
-                } & (unknown | unknown);
+                    enabled: boolean;
+                };
             };
         };
         responses: {

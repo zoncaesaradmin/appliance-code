@@ -19,7 +19,7 @@ async function menuDirectory(zone: string, signal: AbortSignal): Promise<MenuPag
 }
 
 export function CustomerMenus({ zone, account }: { zone: string; account?: string }) {
-  const resource = useResource(signal => menuDirectory(zone, signal), { key: ["customer", "menus", account ?? "", zone] });
+  const resource = useResource(signal => menuDirectory(zone, signal), { key: ["customer", "menus", account ?? "", zone], staleTime: 0 });
   const [extra, setExtra] = useState<Menu[]>([]);
   const [after, setAfter] = useState<string | null>();
   const action = useAction();
@@ -30,7 +30,8 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
     <ResourceState {...resource} error={error} label="offerings" />
     {offerings.size > 0 ? <ul className="offering-menu-list">
       {[...offerings].map(([slug, name]) => <li key={slug}><ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{name}<span aria-hidden="true">›</span></ResourceLink></li>)}
-    </ul> : !resource.loading && !error && <p>There are no offering menus in this zonity yet.</p>}
+    </ul> : resource.data === null && !error ? <p>Offerings are unavailable right now.</p>
+      : resource.data && !error && <p>No offerings are available in this zonity right now.</p>}
     {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More offerings</button>}
     {action.error && <p role="alert">{action.error}</p>}
   </div>;
@@ -41,7 +42,7 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
   const membership = useCustomerOfferingContext();
   const zone = membership.zone_id;
   const scope = membership.operator_account_id ?? "";
-  const directory = useResource(signal => commerceAPI.menus(zone, slug, "", signal), { key: ["customer", "menu", scope, zone, slug] });
+  const directory = useResource(signal => commerceAPI.menus(zone, slug, "", signal), { key: ["customer", "menu", scope, zone, slug], staleTime: 0 });
   const [provider, setProvider] = useState("");
   const [extra, setExtra] = useState<Menu[]>([]);
   const [after, setAfter] = useState<string | null>();

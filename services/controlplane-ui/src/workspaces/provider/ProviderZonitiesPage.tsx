@@ -1,5 +1,4 @@
 import { ResourceLink } from "../../platform/ResourceLink";
-import { RowActionsMenu } from "../../components/RowActionsMenu";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { useAction, useResource } from "../../platform/useResource";
@@ -42,29 +41,19 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
     }, "Coverage saved.", coverage.retry);
   }
 
-  function setServing(zoneID: string, serving: boolean) {
-    if (action.working || coverage.error || !canManage) return;
-    void action.run(() => commerceAPI.setZonityServing(providerID, zoneID, serving), async () => {
-      await coverage.invalidate([["provider", "menu", providerID]], false);
-      return coverage.reconcile();
-    }, serving ? "Serving started." : "Serving stopped.", coverage.retry);
-  }
-
   const ready = !!coverage.data && !!catalog.data && !coverage.error && !catalog.error;
   const nearbyIDs = new Set(options.map(zone => zone.id));
   const outside = coverage.data?.outside_range.filter(zone => !nearbyIDs.has(zone.id)).sort((a, b) =>
     (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) || a.id.localeCompare(b.id)) ?? [];
   const zonities = [...options, ...outside];
   const disabled = action.working || !canManage || coverage.refreshing;
-  const serving = new Map(coverage.data?.zonities?.map(zone => [zone.zonity_id, zone.serving]) ?? []);
   return <div className="offering-menu-stack">
     <ResourceState {...resource} label="nearby zonities" />
     <ResourceState {...catalog} label="offerings" />
     <ResourceState {...coverage} label="zonity coverage" />
     {ready && !!zonities.length && <ul className="provider-resource-list" aria-label="Zonities">
       {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} offerings={offerings} configured={configured.get(zone.id)}
-        serving={serving.get(zone.id) === true} disabled={disabled} onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)}
-        onServing={(next) => setServing(zone.id, next)} />)}
+        disabled={disabled} onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)} />)}
     </ul>}
     {ready && resource.data?.total === 0 && !resource.error && !zonities.length && <p>No zonities in this search range.</p>}
     {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
@@ -74,19 +63,19 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
   </div>;
 }
 
-function ZonityCoverageRow({ zone, offerings, configured, serving, disabled, onToggle, onServing }: {
-  zone: Zonity; offerings: CatalogOffering[]; configured?: Set<string>; serving: boolean; disabled: boolean;
+function ZonityCoverageRow({ zone, offerings, configured, disabled, onToggle }: {
+  zone: Zonity; offerings: CatalogOffering[]; configured?: Set<string>; disabled: boolean;
   onToggle: (slug: string, enabled: boolean) => void;
-  onServing: (serving: boolean) => void;
 }) {
   const enabledCount = offerings.filter(offering => configured?.has(offering.slug) && isEnabledMenuOffering(offering)).length;
+  const serving = enabledCount > 0;
   return <li className="workspace-resource provider-zonity-card">
     <div className="provider-zonity-card__row">
     <details>
       <summary className="provider-zonity-card__summary">
         <strong>{zone.name}</strong>
-        <span className={`provider-offering-row__status ${serving && enabledCount ? "workspace-status--success" : "workspace-muted"}`} aria-hidden="true">{serving ? enabledCount : "Stopped"}</span>
-        <span className="sr-only">{serving ? `${enabledCount} enabled ${enabledCount === 1 ? "offering" : "offerings"}` : "Not serving"}</span>
+        <span className={`provider-offering-row__status ${serving ? "workspace-status--success" : "workspace-status--error"}`} aria-hidden="true" />
+        <span aria-label={`${enabledCount} enabled ${enabledCount === 1 ? "offering" : "offerings"}`}>{enabledCount}</span>
       </summary>
       {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Offerings in ${zone.name}`}>
         {offerings.map(offering => {
@@ -95,13 +84,12 @@ function ZonityCoverageRow({ zone, offerings, configured, serving, disabled, onT
           const status = offeringStatus(offering);
           return <li className="offering-menu-row" key={offering.slug}>
             <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Approved" ? "Enable offering first" : status.label}</p>}</div>
-            <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || !serving || (!available && !enabled)}
+            <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
               onChange={() => onToggle(offering.slug, !enabled)} showState={false} />
           </li>;
         })}
       </ul> : <p className="workspace-muted provider-zonity-card__offerings">No offerings are available.</p>}
     </details>
-    <RowActionsMenu label={`Actions for ${zone.name}`} actions={[{ id: "serving", label: serving ? "Stop serving" : "Start serving", disabled, onSelect: () => onServing(!serving) }]} />
     </div>
   </li>;
 }

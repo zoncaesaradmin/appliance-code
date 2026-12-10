@@ -66,15 +66,20 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}><option value="">All statuses</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>}
     {provider && filtered && resource.data && groups.size === 0 && <p>No orders match these filters.</p>}
-    {[...groups].map(([purchase, items]) => <section className="offering-menu-product" key={purchase}>
-      <header><strong>Order {purchase.slice(0, 8).toUpperCase()}</strong><time dateTime={items[0].created_at}>{new Date(items[0].created_at).toLocaleDateString()}</time></header>
-      {!provider && items[0].provider_name && <p>{items[0].provider_name}</p>}
-      {items[0].fulfillment_details && <p>{items[0].fulfillment_details}</p>}
+    {[...groups].map(([purchase, items]) => <section className={`offering-menu-product${provider ? "" : " customer-order"}`} key={purchase}>
+      <header className={provider ? undefined : "customer-order__header"}>
+        <strong>Order {purchase.slice(0, 8).toUpperCase()}</strong>
+        <time dateTime={items[0].created_at}>{provider ? new Date(items[0].created_at).toLocaleDateString() : new Date(items[0].created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
+      </header>
+      {provider && items[0].fulfillment_details && <p>{items[0].fulfillment_details}</p>}
       {items.map(order => <details key={order.id}>
         <summary>{order.offering_name} · {labels[order.status] ?? order.status}</summary>
-        <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>{line.quantity} × {line.offering_name}</span>{money(line.line_total_minor, order.currency)}</li>)}</ul>
-        <div className="offering-menu-row"><strong>{money(order.total_minor, order.currency)}</strong>
-          {provider && canFulfill && <div className="offering-menu-quantity">{(nextStatuses[order.status] ?? []).map(next => <button className="button button--secondary" key={next} type="button" disabled={action.working} onClick={() => changeStatus(order, next)}>{nextLabels[next]}</button>)}</div>}
+        <div className={provider ? undefined : "customer-order__details"}>
+          {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
+          <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>{line.quantity} × {line.offering_name}</span>{money(line.line_total_minor, order.currency)}</li>)}</ul>
+          <div className="offering-menu-row">{!provider && <span>Total</span>}<strong>{money(order.total_minor, order.currency)}</strong>
+            {provider && canFulfill && <div className="offering-menu-quantity">{(nextStatuses[order.status] ?? []).map(next => <button className="button button--secondary" key={next} type="button" disabled={action.working} onClick={() => changeStatus(order, next)}>{nextLabels[next]}</button>)}</div>}
+          </div>
         </div>
       </details>)}
     </section>)}
