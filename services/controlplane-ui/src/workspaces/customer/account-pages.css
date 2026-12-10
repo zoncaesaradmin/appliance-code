@@ -19,8 +19,7 @@
 }
 
 .customer-profile__title,
-.customer-profile__progress-heading,
-.customer-activity__empty {
+.customer-profile__progress-heading {
   display: flex;
   align-items: center;
   gap: var(--workspace-space-3);
@@ -76,8 +75,7 @@
 .customer-profile__progress progress::-moz-progress-bar { background: var(--workspace-secondary); }
 
 .customer-profile__progress p,
-.customer-profile__section > p,
-.customer-activity__empty p {
+.customer-profile__section > p {
   margin: 0;
 }
 
@@ -117,17 +115,6 @@
   border-radius: 0.5rem;
   background: var(--workspace-secondary);
 }
-
-.customer-activity__empty {
-  padding: clamp(var(--workspace-space-4), 4vw, var(--workspace-space-6));
-}
-
-.customer-activity__empty > div {
-  display: grid;
-  gap: var(--workspace-space-1);
-}
-
-.customer-activity__empty p { color: var(--workspace-muted); }
 
 .workspace-header__icon-link.customer-membership-shortcut--active { color: var(--state-success); }
 

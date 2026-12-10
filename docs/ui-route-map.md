@@ -38,7 +38,7 @@ image; product APIs remain owned and authorized by the control plane.
 | Customer Account → Sign out | `WorkspaceHeader` / `handleApplicationLogout` | Customer session | `POST /api/app/v1/auth/logout` | Opens customer sign-in. |
 | `/app/settings` | Settings in the customer Account dropdown | Customer session | No additional reads | Links to membership and nearby zonity discovery. |
 | `/app/notifications` | Notifications bell in the customer header | Customer session | No customer notification feed yet | Shows the customer notifications page. |
-| `/app/activity` | `ApplicationWorkspacePage` | Customer session | No activity read yet | Shows a compact activity empty state. |
+| `/app/activity` | `OrderList` | Customer session | `GET /api/offering/v1/purchases` | Shows order activity or one line when the list is empty. |
 | `/app` Find a zonity dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | Browser geolocation or an explicit map pin | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Shows nearby zonities with Resident preselected. Customers can choose Non-resident before requesting access. |
 | `/app/discover` | `NearbyDiscoveryPage` | Same two location workflows | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Full-page discovery with the same Resident default. Opens the join result page after a join request. |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |

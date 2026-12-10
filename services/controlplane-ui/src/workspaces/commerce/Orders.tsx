@@ -58,9 +58,9 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
   }
   const filtered = Boolean(filters.offering || filters.status);
   return <section className="mobile-workspace__page offering-menu-stack">
-    <h1 className={provider ? "sr-only" : undefined}>{provider ? "Work" : "Activity"}</h1>
+    <h1 className="sr-only">{provider ? "Work" : "Activity"}</h1>
     <ResourceState {...resource} label={provider ? "work" : "activity"} />
-    {!provider && resource.data?.orders.length === 0 && <section className="mobile-workspace__section customer-activity__empty"><div><h2>No activity yet</h2><p>Your requests and updates will appear here.</p></div></section>}
+    {!provider && resource.data && !resource.refreshing && !resource.error && groups.size === 0 && !cursor && <p className="workspace-muted">No activity yet.</p>}
     {provider && (groups.size > 0 || filtered) && onFilter && <div className="offering-menu-quantity">
       <label className="workspace-field">Offering<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All offerings</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}><option value="">All statuses</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
