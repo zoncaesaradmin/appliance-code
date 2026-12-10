@@ -328,6 +328,20 @@ it("keeps several providers selectable on the same menu page", async () => {
 });
 
 
+it("places an order without additional instructions", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const group = { provider_id: "one", provider_name: "Local Waters", currency: "INR", total_minor: 4000, quote: "quote", available: true };
+  commerce.cart.mockResolvedValue({ version: 1, groups: [group], lines: [{ id: "refill", name: "Refill", provider_id: "one", quantity: 1, price_minor: 4000, currency: "INR", available: true }] });
+  commerce.checkout.mockResolvedValue({ id: "receipt-1" });
+  await open("/app/cart");
+  await click("Review order");
+  expect(element.querySelector("textarea")?.required).toBe(false);
+  const place = Array.from(element.querySelectorAll("button")).find(button => button.textContent === "Place order")!;
+  expect(place.disabled).toBe(false);
+  await act(async () => place.click());
+  expect(commerce.checkout).toHaveBeenCalledWith("north", group, expect.any(String), "");
+});
+
 it("refreshes Activity after checkout even when its previous result was empty", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   const group = { provider_id: "one", provider_name: "Local Waters", currency: "INR", total_minor: 4000, quote: "quote", available: true };

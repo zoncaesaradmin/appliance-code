@@ -4134,7 +4134,7 @@ export interface components {
             provider_id: string;
             currency: string;
             quote: string;
-            fulfillment_details: string;
+            fulfillment_details?: string;
         };
         OfferingPurchaseReceipt: {
             id: string;

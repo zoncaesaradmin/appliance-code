@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../../components/Icon";
+import { RowActionsMenu } from "../../components/RowActionsMenu";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { ApiError } from "../../platform/api/transport";
@@ -29,6 +30,7 @@ export function ProviderMenu(props: ProviderMenuScope) {
 export function ProviderMenuContent({ provider, slug, zonities, search, offeringName }: ProviderMenuScope & { offeringName?: string }) {
   const resource = useResource(signal => commerceAPI.providerMenu(provider, slug, signal), { key: ["provider", "menu", provider, slug] });
   const [editor, setEditor] = useState<{ productID?: string }>();
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const action = useAction();
   const ItemHeading = offeringName ? "h3" : "h2";
   const products = new Map<string, MenuItem[]>();
@@ -83,23 +85,29 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
         const product = items.find(item => item.id === id) ?? items[0];
         const editing = editor?.productID === id;
         const editorID = `menu-editor-${provider}-${slug}-${id}`;
+        const detailsID = `menu-details-${provider}-${slug}-${id}`;
+        const isExpanded = expanded.has(id);
         const prices = items.filter(item => item.currency === product.currency).map(item => item.price_minor);
         const minimum = prices.reduce((lowest, price) => Math.min(lowest, price), product.price_minor);
         const from = prices.some(price => price > minimum);
         return <li key={id} className="provider-menu-item-entry">
           <div className="provider-menu-item">
-            <span className="provider-menu-item__icon"><Icon name="artifacts" /></span>
-            <ItemHeading title={product.name}>{product.name}</ItemHeading>
-            <span className="provider-menu-item__price">{from && "From "}{money(minimum, product.currency)}</span>
-            <details className="provider-menu-item__actions" onKeyDown={event => {
-              if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
-            }}>
-              <summary className="button button--secondary provider-menu-item__edit" aria-label={`Actions for ${product.name}`}><Icon name="more" /></summary>
-              <div className="provider-menu-item__popover">
-                <button type="button" aria-label={`Edit ${product.name}`} disabled={action.working || !!editor} onClick={event => { event.currentTarget.closest("details")!.open = false; setEditor({ productID: id }); }}>Edit</button>
-                <button type="button" aria-label={`Delete ${product.name}`} disabled={action.working || !!editor} onClick={event => { event.currentTarget.closest("details")!.open = false; deleteProduct(id, product.name); }}>Delete item</button>
-              </div>
-            </details>
+            <button type="button" className="provider-menu-item__summary" aria-expanded={isExpanded} aria-controls={detailsID}
+              onClick={() => setExpanded(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; })}>
+              <span className="provider-menu-item__icon"><Icon name="artifacts" /></span>
+              <span className="provider-menu-item__name" title={product.name}>{product.name}</span>
+              <span className="provider-menu-item__price">{from && <span className="sr-only">From </span>}{money(minimum, product.currency)}{from && <span aria-hidden="true">+</span>}</span>
+            </button>
+            <RowActionsMenu label={`Actions for ${product.name}`} actions={[
+              { id: "edit", label: "Edit", disabled: action.working || !!editor, onSelect: () => setEditor({ productID: id }) },
+              { id: "delete", label: "Delete item", disabled: action.working || !!editor, onSelect: () => deleteProduct(id, product.name) }
+            ]} />
+          </div>
+          <div id={detailsID} className="provider-menu-item__details" hidden={!isExpanded}>
+            {product.description && <p>{product.description}</p>}
+            <ul className="offering-menu-list" aria-label={`${product.name} variants`}>
+              {items.map(item => <li key={item.id} className="offering-menu-row"><span>{item.variant || "Standard"}{!item.published && <span className="workspace-muted"> · Paused</span>}</span><strong>{money(item.price_minor, item.currency)}</strong></li>)}
+            </ul>
           </div>
           {items.some(item => !item.published) && <p className="workspace-muted">Some variants are paused. Edit the item to publish them.</p>}
           {editing && <div id={editorID} className="offering-menu-product">

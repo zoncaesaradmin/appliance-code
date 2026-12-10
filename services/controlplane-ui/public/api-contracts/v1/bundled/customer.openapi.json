@@ -901,8 +901,7 @@
           "geo_zone_id",
           "provider_id",
           "currency",
-          "quote",
-          "fulfillment_details"
+          "quote"
         ],
         "properties": {
           "geo_zone_id": {
@@ -919,7 +918,6 @@
           },
           "fulfillment_details": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 300
           }
         }

@@ -45,3 +45,12 @@ it("opens the last action with ArrowUp and closes after selecting an action", ()
   expect(element.querySelector('[role="menu"]')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
+
+it("dismisses on outside pointer interaction without activating an action", () => {
+  const trigger = element.querySelector("button")!;
+  act(() => trigger.click());
+  expect(element.querySelector('[role="menu"]')).not.toBeNull();
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  expect(element.querySelector('[role="menu"]')).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});

@@ -27,7 +27,7 @@ export function RowActionsMenu(props: {
     const items = menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
     items?.[focusLast.current ? items.length - 1 : 0]?.focus();
     focusLast.current = false;
-    function onPointerDown(event: MouseEvent) {
+    function onPointerDown(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false);
       }
@@ -38,10 +38,10 @@ export function RowActionsMenu(props: {
         triggerRef.current?.focus();
       }
     }
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);

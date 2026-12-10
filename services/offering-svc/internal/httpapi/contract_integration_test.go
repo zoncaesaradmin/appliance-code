@@ -351,6 +351,23 @@ func TestOfferingHTTPContract(t *testing.T) {
 	if len(savedCoverage.Enabled) != 0 {
 		t.Fatalf("coverage crossed providers: %+v", savedCoverage)
 	}
+	const products = "/api/provider/v1/offering/menu-products"
+	testPrice := int64(1200)
+	preStart := commerce.MenuProductUpdate{ProviderID: contractProvider, Slug: "contract-second", CreationID: "77777777777777777777777777777777", Name: "Before start", Variants: []commerce.MenuVariantUpdate{{Name: "Standard", Price: &testPrice, Currency: "INR"}}}
+	success("POST", products, encode(preStart), "provider", 200)
+	var beforeStart commerce.MenuPage
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &beforeStart)
+	if len(beforeStart.Menus) != 0 {
+		t.Fatalf("new zonity served before explicit start: %+v", beforeStart)
+	}
+	for _, zone := range []string{"zone-a", "zone-b"} {
+		success("PUT", zonityCoverage, encode(map[string]any{"provider_id": contractProvider, "zonity_id": zone, "serving": true}), "provider", 204)
+	}
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-second", "", "customer", 200), &beforeStart)
+	if len(beforeStart.Items) != 1 {
+		t.Fatalf("starting did not expose configured offering: %+v", beforeStart)
+	}
+	success("DELETE", products, encode(commerce.MenuProductDelete{ProviderID: contractProvider, Slug: "contract-second", ProductID: preStart.CreationID}), "provider", 204)
 	first := create("contract-fixture", "20 L", "", []string{"zone-a"})
 	variant := create("contract-fixture", "10 L", first.ProductID, []string{"zone-a"})
 	second := create("contract-second", "", "", nil)
@@ -370,7 +387,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		t.Fatalf("stopped zonity still has menus: %+v", listing)
 	}
 	decode(success("GET", zonityCoverage+"?provider_id="+contractProvider, "", "provider", 200), &savedCoverage)
-	if len(savedCoverage.Zonities) != 1 || savedCoverage.Zonities[0].Serving || len(savedCoverage.Enabled) == 0 {
+	if len(savedCoverage.Zonities) != 2 || savedCoverage.Zonities[0].Serving || len(savedCoverage.Enabled) == 0 {
 		t.Fatalf("stop lost offering preferences: %+v", savedCoverage)
 	}
 	stopServing["serving"] = true
@@ -396,7 +413,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		return state
 	}
 	state := readCart()
-	checkout := commerce.PurchaseInput{Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: state.Groups[0].Quote, Details: "Building A, flat 12"}
+	checkout := commerce.PurchaseInput{Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: state.Groups[0].Quote}
 	setCoverage("contract-fixture", "zone-a", false)
 	decode(success("GET", menus, "", "customer", 200), &listing)
 	if len(listing.Menus) != 0 || len(listing.Items) != 0 {
@@ -418,12 +435,16 @@ func TestOfferingHTTPContract(t *testing.T) {
 	request("POST", purchases, encode(checkout), "customer", 409)
 	checkout.Quote = readCart().Groups[0].Quote
 	var receipt, again commerce.PurchaseReceipt
-	decode(success("POST", purchases, encode(checkout), "customer", 201), &receipt)
+	checkoutWithoutDetails := map[string]string{"geo_zone_id": checkout.Zone, "provider_id": checkout.Provider, "currency": checkout.Currency, "quote": checkout.Quote}
+	decode(success("POST", purchases, encode(checkoutWithoutDetails), "customer", 201), &receipt)
 	admission.denied = true
 	decode(success("POST", purchases, encode(checkout), "customer", 201), &again)
 	request("POST", purchases, encode(checkout), "customer", 403, "different-purchase")
 	changed := checkout
 	changed.Currency = "USD"
+	request("POST", purchases, encode(changed), "customer", 409)
+	changed = checkout
+	changed.Details = "Changed instructions"
 	request("POST", purchases, encode(changed), "customer", 409)
 	admission.denied = false
 	if receipt.ID == "" || receipt != again {
@@ -431,7 +452,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	var orders commerce.WorkPage
 	decode(success("GET", purchases, "", "customer", 200), &orders)
-	if len(orders.Orders) != 4 || orders.Orders[0].PurchaseID != receipt.ID || orders.Orders[1].PurchaseID != receipt.ID || orders.Orders[1].Details != "Building A, flat 12" || orders.Orders[0].ProviderName != "Fixture" || orders.Orders[2].ID != order.ID {
+	if len(orders.Orders) != 4 || orders.Orders[0].PurchaseID != receipt.ID || orders.Orders[1].PurchaseID != receipt.ID || orders.Orders[1].Details != "" || orders.Orders[0].ProviderName != "Fixture" || orders.Orders[2].ID != order.ID {
 		t.Fatalf("not a combined checkout: %+v", orders)
 	}
 	queue := work + "?provider_id=" + contractProvider
@@ -475,6 +496,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		VALUES('44444444444444444444444444444444','contract-fixture','operator-a','abababababababababababababababab',true,false)`); err != nil {
 		t.Fatal(err)
 	}
+	success("PUT", zonityCoverage, encode(map[string]any{"provider_id": contractOtherProvider, "zonity_id": "zone-a", "serving": true}), "provider", 204)
 	var other commerce.MenuItem
 	decode(success("POST", menu, encode(commerce.MenuItem{ProviderID: contractOtherProvider, Slug: "contract-fixture", Name: "Refill", Description: "Second provider item", Price: 4500, Currency: "INR", Published: true, Zones: []string{"zone-a"}}), "provider", 200), &other)
 	decode(success("GET", menus, "", "customer", 200), &listing)
@@ -527,7 +549,6 @@ func TestOfferingHTTPContract(t *testing.T) {
 		t.Fatal("menu item stayed published")
 	}
 
-	const products = "/api/provider/v1/offering/menu-products"
 	const creationID = "281b4ca43afc4252ad2ee1281ea27001"
 	priceSmall, priceLarge, priceXL := int64(3000), int64(5000), int64(7500)
 	product := commerce.MenuProductUpdate{ProviderID: contractProvider, Slug: "contract-second", CreationID: creationID, Name: "Test item", Variants: []commerce.MenuVariantUpdate{

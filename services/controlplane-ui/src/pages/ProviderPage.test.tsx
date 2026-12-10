@@ -584,11 +584,22 @@ it("edits each offering's items in one form with independent variant prices and 
 
   const menuRows = cards[0].querySelectorAll(".provider-menu-items > li");
   expect(menuRows).toHaveLength(1);
-  expect(menuRows[0].querySelector(".provider-menu-item__price")?.textContent).toBe(`From ${money(2500, "INR")}`);
-  const actions = menuRows[0].querySelector('summary[aria-label="Actions for Refill"]')!;
+  expect(menuRows[0].querySelector(".provider-menu-item__price")?.textContent).toBe(`From ${money(2500, "INR")}+`);
+  const actions = menuRows[0].querySelector('button[aria-label="Actions for Refill"]')!;
   expect(actions.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  expect(menuRows[0].textContent).not.toMatch(/10 L|20 L|Water delivery/);
-  await click('button[aria-label="Edit Refill"]');
+  const summary = menuRows[0].querySelector<HTMLButtonElement>(".provider-menu-item__summary")!;
+  const details = menuRows[0].querySelector<HTMLElement>(".provider-menu-item__details")!;
+  expect(details.hidden).toBe(true);
+  expect(summary.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => summary.click());
+  expect(details.hidden).toBe(false);
+  expect(details.textContent).toContain("Water delivery");
+  expect(details.textContent).toContain("20 L");
+  expect(details.textContent).toContain("10 L");
+  await act(async () => summary.click());
+  expect(details.hidden).toBe(true);
+  await click('button[aria-label="Actions for Refill"]');
+  await click('[role="menuitem"]');
   const form = element.querySelector("form")!;
   expect(menuRows[0].querySelector("form")).toBe(form);
   expect(form.querySelectorAll('input[name="price"]')).toHaveLength(2);
@@ -633,7 +644,7 @@ it("edits each offering's items in one form with independent variant prices and 
     ]
   }));
   expect(commerce.saveItem).not.toHaveBeenCalled();
-  expect(element.querySelector(".provider-menu-sections > li:last-child h3")?.textContent).toBe("Wash and fold");
+  expect(element.querySelector(".provider-menu-sections > li:last-child .provider-menu-item__name")?.textContent).toBe("Wash and fold");
   expect(cards.map(card => card.querySelector(".provider-menu-count")?.textContent)).toEqual(["1 item", "1 item"]);
 });
 
@@ -672,11 +683,11 @@ it("confirms deleting an item and removes all its variants from the menu", async
   const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   try {
     await render("/provider/dashboard/water-can/menu");
-    await click('summary[aria-label="Actions for Refill"]');
-    await click('button[aria-label="Delete Refill"]');
+    await click('button[aria-label="Actions for Refill"]');
+    await click('[role="menuitem"]:last-child');
     expect(commerce.deleteProduct).not.toHaveBeenCalled();
-    await click('summary[aria-label="Actions for Refill"]');
-    await click('button[aria-label="Delete Refill"]');
+    await click('button[aria-label="Actions for Refill"]');
+    await click('[role="menuitem"]:last-child');
     expect(commerce.deleteProduct).toHaveBeenCalledExactlyOnceWith(provider.id, "water-can", "refill");
     expect(element.querySelector(".provider-menu-item-entry")).toBeNull();
     expect(element.textContent).toContain("Item deleted.");
@@ -692,7 +703,8 @@ it("keeps draft item editing and zonity management on separate routes", async ()
   const published = { ...covered, version: 3, published: true };
   commerce.saveItem.mockResolvedValueOnce(covered).mockResolvedValueOnce(published);
   await render("/provider/dashboard/water-can/menu");
-  await click('button[aria-label="Edit Refill"]');
+  await click('button[aria-label="Actions for Refill"]');
+  await click('[role="menuitem"]');
   expect(element.querySelector('input[name="name"]')).not.toBeNull();
   expect(element.querySelector('input[type="search"]')).toBeNull();
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
@@ -708,7 +720,8 @@ it("keeps draft item editing and zonity management on separate routes", async ()
 
   await render("/provider/dashboard/water-can/menu");
   expect(element.textContent).not.toContain("Publish");
-  await click('button[aria-label="Edit Refill"]');
+  await click('button[aria-label="Actions for Refill"]');
+  await click('[role="menuitem"]');
   const form = element.querySelector("form")!;
   const price = form.querySelector<HTMLInputElement>('input[name="price"]')!;
   await act(async () => {
@@ -758,8 +771,25 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
-  expect(element.querySelector("summary .workspace-muted")?.textContent).toBe("0");
+  expect(element.querySelector("summary .workspace-muted")?.textContent).toBe("Stopped");
   expect(element.textContent).not.toContain("25.0 km");
+});
+
+it("requires starting service for a newly discovered zonity", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  api.listOperatorOfferings.mockResolvedValue([offering({ slug: "water-can", name: "Water can", menu_enabled: true })]);
+  commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
+  const enabled = [{ zonity_id: "north", offering_slug: "water-can" }];
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [] })
+    .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] });
+  commerce.setZonityServing.mockResolvedValue(undefined);
+  await render("/provider/zonities");
+  expect(element.querySelector("summary .sr-only")?.textContent).toBe("Not serving");
+  await click('button[aria-label="Actions for North Court"]');
+  expect(element.querySelector('[role="menuitem"]')?.textContent).toBe("Start serving");
+  await click('[role="menuitem"]');
+  expect(commerce.setZonityServing).toHaveBeenCalledWith(provider.id, "north", true);
+  expect(element.querySelector("summary .sr-only")?.textContent).toBe("1 enabled offering");
 });
 
 it("stops and restarts service while retaining per-offering choices", async () => {
@@ -767,7 +797,7 @@ it("stops and restarts service while retaining per-offering choices", async () =
   api.listOperatorOfferings.mockResolvedValue([offering({ slug: "water-can", name: "Water can", menu_enabled: true })]);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
   const enabled = [{ zonity_id: "north", offering_slug: "water-can" }];
-  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [] })
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] })
     .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: false }] })
     .mockResolvedValueOnce({ enabled, outside_range: [], zonities: [{ zonity_id: "north", serving: true }] });
   commerce.setZonityServing.mockResolvedValue(undefined);
@@ -800,8 +830,9 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   const closerOutside = { id: "closer-outside", name: "West Court", distance_km: 25 };
   const enabled = ["near", outside.id, closerOutside.id].map(zonity_id => ({ zonity_id, offering_slug: "water-can" }));
   const outside_range = [outside, closerOutside];
-  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range })
-    .mockResolvedValueOnce({ enabled: [...enabled, { zonity_id: "near", offering_slug: "laundry" }], outside_range });
+  const zonities = ["near", "far", "outside", "closer-outside"].map(zonity_id => ({ zonity_id, serving: true }));
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range, zonities })
+    .mockResolvedValueOnce({ enabled: [...enabled, { zonity_id: "near", offering_slug: "laundry" }], outside_range, zonities });
   await render("/provider/zonities");
   const near = element.querySelector<HTMLDetailsElement>("details")!;
   expect(near.open).toBe(false);

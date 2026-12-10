@@ -306,7 +306,7 @@ func (s *PostgresStore) CheckoutReplay(ctx context.Context, user, key string, in
 
 func validPurchaseInput(key string, in PurchaseInput) bool {
 	details := strings.TrimSpace(in.Details)
-	return details != "" && utf8.RuneCountInString(details) <= 300 && keyPattern.MatchString(key) && idPattern.MatchString(in.Provider) && currencyPattern.MatchString(in.Currency) && len(in.Quote) == 64
+	return utf8.RuneCountInString(details) <= 300 && keyPattern.MatchString(key) && idPattern.MatchString(in.Provider) && currencyPattern.MatchString(in.Currency) && len(in.Quote) == 64
 }
 
 func checkoutReplay(ctx context.Context, db queryRow, user, key string, in PurchaseInput) (PurchaseReceipt, error) {

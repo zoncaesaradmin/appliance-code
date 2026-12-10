@@ -149,12 +149,12 @@ export function CustomerCart() {
           <Quantity label={line.name} value={line.quantity} disabled={action.working || checkout.working || !!resource.error || !line.available} onChange={qty => { setReviewed(""); update(line.id, qty); }} />
           {!line.available && <button type="button" className="button button--secondary" disabled={action.working || checkout.working} onClick={() => update(line.id, 0)}>Remove</button>}
         </li>)}</ul>
-        {reviewed === group.quote && <label className="workspace-field">Delivery or pickup details
-          <textarea className="workspace-input" value={details} maxLength={300} onChange={event => { const value = event.target.value; setDetailsByGroup(current => ({ ...current, [groupKey]: value })); }} required />
+        {reviewed === group.quote && <label className="workspace-field">Additional instructions (optional)
+          <textarea className="workspace-input" value={details} maxLength={300} onChange={event => { const value = event.target.value; setDetailsByGroup(current => ({ ...current, [groupKey]: value })); }} />
         </label>}
         <div className="offering-menu-row"><strong>{money(group.total_minor, group.currency)}</strong>
           {reviewed !== group.quote ? <button type="button" className="button button--secondary" disabled={!group.available || action.working || checkout.working || !!resource.error} onClick={() => { setReviewed(group.quote); setPriceChanged(false); }}>Review order</button>
-            : <button type="button" className="button button--primary" disabled={!group.available || !details.trim() || action.working || checkout.working || !!resource.error} onClick={() => {
+            : <button type="button" className="button button--primary" disabled={!group.available || action.working || checkout.working || !!resource.error} onClick={() => {
               const intent = JSON.stringify([group.quote, details.trim()]);
               const key = keys.current.get(intent) ?? randomUUID(); keys.current.set(intent, key);
               previousPrices.current = new Map(lines.map(line => [line.id, `${line.currency}:${line.price_minor}`]));

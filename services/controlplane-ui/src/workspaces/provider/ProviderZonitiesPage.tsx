@@ -63,7 +63,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
     <ResourceState {...coverage} label="zonity coverage" />
     {ready && !!zonities.length && <ul className="provider-resource-list" aria-label="Zonities">
       {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} offerings={offerings} configured={configured.get(zone.id)}
-        serving={serving.get(zone.id) !== false} disabled={disabled} onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)}
+        serving={serving.get(zone.id) === true} disabled={disabled} onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)}
         onServing={(next) => setServing(zone.id, next)} />)}
     </ul>}
     {ready && resource.data?.total === 0 && !resource.error && !zonities.length && <p>No zonities in this search range.</p>}

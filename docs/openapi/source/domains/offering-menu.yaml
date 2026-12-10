@@ -1196,7 +1196,6 @@ components:
         - provider_id
         - currency
         - quote
-        - fulfillment_details
       properties:
         geo_zone_id:
           type: string
@@ -1208,7 +1207,6 @@ components:
           type: string
         fulfillment_details:
           type: string
-          minLength: 1
           maxLength: 300
     OfferingPurchaseReceipt:
       type: object
