@@ -12,7 +12,27 @@ The development baseline is a fresh install. Bulk template loading and cross-pro
 
 ## Provider workflow
 
-Provider admins open **Offering menu** from an offering’s dashboard card. They can add an item, give it purchasable variants, edit prices, publish or pause variants, and select the zonities they serve by name. Only offerings marked for menus have this editor. Preserve accepted order prices and record the actor and previous price on an edit. A provider can manage independent menus for several offerings. **Work** lists orders across those offerings and shows each offering’s fulfillment status. Filters apply to the full queue, and a checkout’s offering orders appear together on an unfiltered page.
+Provider admins open **Offering menu** from an offering’s dashboard card. **Menu** contains items, variants, prices and publication. The adjacent **Zonities** tab manages where menu items are served. The current coverage API stores zonities per item variant. A draft can be saved before selecting its zonities, and publishing requires coverage. Only offerings marked for menus have this editor. Preserve accepted order prices and record the actor and previous price on an edit. A provider can manage independent menus for several offerings. **Work** lists orders across those offerings and shows each offering’s fulfillment status. Filters apply to the full queue, and a checkout’s offering orders appear together on an unfiltered page.
+
+**Account → Settings → Zonities** sets a service location and search range per provider. The form saves the `zonities.search` section within the provider's settings JSON document. One settings endpoint reads or updates the document, and the provider context includes it. The menu's **Zonities** tab uses the saved settings for nearby discovery.
+
+## Proposed coverage and discovery model
+
+The platform owns the offering definition. The operator controls where that offering is available to customers. The provider administrator manages coverage for each combination of provider, zonity and offering. A provider can serve several zonities for one offering and several offerings in one zonity. Each published menu variant inherits its provider's coverage for the offering.
+
+### Nearby zonities for providers
+
+1. Give provider admins one **Zonities** page across their offerings. Use the service location from **Settings → Zonities**. Link to that setup from discovery when the provider has yet to save a location.
+2. Automatically show every account-visible zonity within the provider's saved search range, nearest first. The settings form starts at **10 km** and accepts **1–100 km**. Use Geo's straight-line distance to the zonity center and a stable order for equal distances. Load more results as needed to expose the full list. The initial page has no search field or manual add step.
+3. Show the zonity name, distance and the count of offerings this provider has enabled there. Use a muted **0 enabled** label for zero coverage and keep the row clearly tappable. Expanding a row shows the provider's offerings with an enable/disable control for each eligible offering. Show the reason beside a control that is unavailable because of operator policy or pending participation. Save each toggle independently and update the count after confirmation.
+4. Refresh nearby results and coverage when opening the page and when returning to it after it was backgrounded. Newly created or newly visible zonities appear in distance order, with zero enabled offerings if the provider has no coverage there. Providers just turn on the offerings they want to serve. Mark previously loaded results as stale when a refresh fails. The page works independently of notifications.
+5. Keep currently served zonities outside the nearby radius reachable in an **Outside nearby range** section below the main list. A change to the provider's location or a zonity's center has no effect on existing coverage. Turning off coverage stops new orders and preserves existing orders.
+
+Provider service locations belong to `provider-svc`, Geo owns zonity visibility and distance queries, and `offering-svc` stores and authorizes coverage changes. Reuse Geo's account scoping and distance logic. The customer onboarding query caps its results, so the provider flow needs pagination that preserves distance order and exposes every nearby result.
+
+### Customer visibility
+
+Start with the offerings the operator makes available in the selected zonity. An offering stays visible when its last provider stops serving that zonity. Show “No provider serves this offering in your zonity yet.” inside the offering when there are no eligible providers. A sole eligible provider opens directly, and several eligible providers are shown in a list. A provider with coverage and an empty menu shows that its menu has no items yet. Cart and checkout must revalidate coverage independently of what the customer previously saw.
 
 ## Customer workflow
 
@@ -20,4 +40,4 @@ Select a zonity, open an offering, browse a provider’s menu, and add items. Dr
 
 ## Verification
 
-Verify zero, one and many providers, variant and price editing, isolation across providers and zonities, concurrent cart edits, stale quotes, repeated checkout, and independent order statuses. Update the API contracts and route map with the implementation. Run `make verify` and `make verify-api` in the product repository.
+Verify zero, one and many providers, variant and price editing, isolation across providers and zonities, concurrent cart edits, stale quotes, repeated checkout, and independent order statuses. For nearby coverage, verify a missing service location, distance sorting across pages, newly visible zonities at zero, independent offering toggles, and continued access to coverage outside the radius. Update the API contracts and route map with the implementation. Run `make verify` and `make verify-api` in the product repository.

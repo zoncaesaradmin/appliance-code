@@ -2710,6 +2710,24 @@ export interface paths {
         patch: operations["updateProviderProfile"];
         trace?: never;
     };
+    "/api/provider/v1/provider/providers/{providerID}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the provider settings document */
+        get: operations["getProviderSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save provider settings as the provider administrator */
+        patch: operations["updateProviderSettings"];
+        trace?: never;
+    };
     "/api/provider/v1/provider/providers/{providerID}/users": {
         parameters: {
             query?: never;
@@ -3156,6 +3174,25 @@ export interface components {
                 signature?: string;
             };
         };
+        ProviderSettings: {
+            zonities?: components["schemas"]["ProviderZonitySettings"];
+        };
+        /** Zonities */
+        ProviderZonitySettings: {
+            search: components["schemas"]["ProviderZonitySearch"];
+        };
+        /** Nearby search */
+        ProviderZonitySearch: {
+            /**
+             * Search range (km)
+             * @default 10
+             */
+            radius_km: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
         ProviderSummary: {
             id: string;
             operator_account_id: string;
@@ -3166,6 +3203,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            settings?: components["schemas"]["ProviderSettings"];
         };
         OfferingInput: {
             catalog_slug: string;
@@ -3264,6 +3302,7 @@ export interface components {
             name: string;
             role?: string;
             active: boolean;
+            settings?: components["schemas"]["ProviderSettings"];
         };
         OfferingOrderStatistics: {
             catalog_slug: string;
@@ -4070,11 +4109,15 @@ export interface components {
             status: string;
             next_status: string;
         };
+        OfferingZonityOption: {
+            id: string;
+            name: string;
+            distance_km?: number;
+        };
         OfferingZonityPage: {
-            zonities: {
-                id: string;
-                name: string;
-            }[];
+            zonities: components["schemas"]["OfferingZonityOption"][];
+            selected?: components["schemas"]["OfferingZonityOption"][];
+            radius_km?: number;
             total: number;
         };
     };
@@ -7861,6 +7904,14 @@ export interface operations {
                 q?: string;
                 limit?: number;
                 offset?: number;
+                /** @description Required with radius_km. */
+                latitude?: number;
+                /** @description Required with radius_km. */
+                longitude?: number;
+                /** @description Select distance-ordered search around the supplied coordinates. */
+                radius_km?: number;
+                /** @description Include details for up to 100 comma-separated account-visible IDs in distance mode. */
+                selected?: string;
             };
             header?: {
                 /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
@@ -9437,6 +9488,10 @@ export interface operations {
                 provider_id: string;
                 q?: string;
                 offset?: number;
+                /** @description Use the selected provider's saved zonity search settings and order by distance. */
+                nearby?: boolean;
+                /** @description Include details for up to 100 comma-separated selected zonities in nearby mode, including outside the range. */
+                selected?: string;
             };
             header?: never;
             path?: never;
@@ -10441,6 +10496,88 @@ export interface operations {
                 };
             };
             /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProviderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Provider settings unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateProviderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated provider settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettings"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Provider settings unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

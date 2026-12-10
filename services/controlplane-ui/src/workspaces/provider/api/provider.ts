@@ -1,12 +1,13 @@
 import { requestJSON, type RequestOptions } from "../../../platform/api/transport";
 import type { paths } from "../../../openapi-types";
-import type { AddProviderMemberRequest, BusinessTool, CreateProviderRequest, ProviderContext, ProviderMembership, ProviderSummary, ProviderTool, UpdateProviderRequest, SetProviderToolRequest } from "./types";
+import type { AddProviderMemberRequest, BusinessTool, CreateProviderRequest, ProviderContext, ProviderMembership, ProviderSettings, ProviderSummary, ProviderTool, UpdateProviderRequest, SetProviderToolRequest } from "./types";
 
 // Use the checked templates themselves to construct URLs, rather than repeating suffixes.
 const routes = {
   context: "/api/provider/v1/provider/me",
   providers: "/api/provider/v1/provider/providers",
   profile: "/api/provider/v1/provider/providers/{providerID}",
+  settings: "/api/provider/v1/provider/providers/{providerID}/settings",
   members: "/api/provider/v1/provider/providers/{providerID}/users",
   toolCatalog: "/api/provider/v1/provider/tools",
   tools: "/api/provider/v1/provider/providers/{providerID}/tools",
@@ -22,6 +23,7 @@ export function createProviderClient(baseURL = "") {
     listProviders: async (signal?: AbortSignal) => (await request<{ providers: ProviderSummary[] }>(routes.providers, { signal })).providers,
     createProvider: (body: CreateProviderRequest) => request<ProviderSummary>(routes.providers, { method: "POST", body }),
     updateProvider: (id: string, body: UpdateProviderRequest) => request<ProviderSummary>(providerPath(routes.profile, id), { method: "PATCH", body }),
+    updateSettings: (id: string, body: ProviderSettings) => request<ProviderSettings>(providerPath(routes.settings, id), { method: "PATCH", body }),
     listProviderMembers: async (id: string, signal?: AbortSignal) => (await request<{ members: ProviderMembership[] }>(providerPath(routes.members, id), { signal })).members,
     addProviderMember: (id: string, body: AddProviderMemberRequest) => request<ProviderMembership>(providerPath(routes.members, id), { method: "POST", body }),
     listBusinessTools: async (signal?: AbortSignal) => (await request<{ tools: BusinessTool[] }>(routes.toolCatalog, { signal })).tools,

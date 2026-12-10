@@ -20,7 +20,7 @@
 }
 
 .workspace-header__home,
-.workspace-header__notifications {
+.workspace-header__icon-link {
   display: grid;
   place-items: center;
   flex: none;
@@ -65,13 +65,13 @@
 }
 
 .workspace-header__account:hover,
-.workspace-header__notifications:hover,
-.workspace-header__notifications[aria-current] {
+.workspace-header__icon-link:hover,
+.workspace-header__icon-link[aria-current] {
   background: var(--surface-sage);
 }
 
 .workspace-header__home:focus-visible,
-.workspace-header__notifications:focus-visible,
+.workspace-header__icon-link:focus-visible,
 .workspace-header__account:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../ResourceLink";
 import "./workspace-header.css";
@@ -9,6 +9,7 @@ export function WorkspaceHeader(props: {
   pathname: string;
   home: { path: string; logo: string; label: string };
   notificationsPath: string;
+  shortcut?: ReactNode;
   accountName?: string;
   accountLinks: readonly WorkspaceAccountLink[];
   onLogout: () => Promise<void>;
@@ -49,8 +50,9 @@ export function WorkspaceHeader(props: {
         <img src={props.home.logo} width={40} height={40} alt="" />
       </ResourceLink>
       <div className="workspace-header__actions">
+        {props.shortcut}
         <ResourceLink
-          className="workspace-header__notifications"
+          className="workspace-header__icon-link"
           href={props.notificationsPath}
           aria-label="Notifications"
           aria-current={props.pathname === props.notificationsPath ? "page" : undefined}

@@ -32,10 +32,18 @@ func (contractDirectory) Resolve(_ context.Context, actor, id string) (foundatio
 		return foundation.ProviderAccess{}, foundation.ErrForbidden
 	}
 	name := "Fixture"
+	radius := 20.0
 	if id == contractOtherProvider {
 		name = "Second provider"
+		radius = 10
 	}
-	return foundation.ProviderAccess{ProviderID: id, OperatorAccountID: "operator-a", Name: name, Role: "provider-admin", Active: true}, nil
+	latitude, longitude := 12.72, 77.71
+	return foundation.ProviderAccess{
+		ProviderID: id, OperatorAccountID: "operator-a", Name: name, Role: "provider-admin", Active: true,
+		Settings: &foundation.ProviderSettings{Zonities: &foundation.ProviderZonitySettings{
+			Search: &foundation.ZonitySearch{Latitude: &latitude, Longitude: &longitude, RadiusKM: radius},
+		}},
+	}, nil
 }
 
 type contractZones struct{ unavailable bool }
@@ -52,6 +60,19 @@ func (z *contractZones) Validate(_ context.Context, account, zone string) error 
 
 func (contractZones) Search(context.Context, string, string, int) (commerce.ZonityPage, error) {
 	return commerce.ZonityPage{Zonities: []commerce.ZonityOption{{ID: "zone-a", Name: "North Court"}}, Total: 1}, nil
+}
+
+func (contractZones) Nearby(_ context.Context, account string, search foundation.ZonitySearch, offset int, selected []string) (commerce.ZonityPage, error) {
+	if account != "operator-a" || search.Latitude == nil || *search.Latitude != 12.72 ||
+		search.Longitude == nil || *search.Longitude != 77.71 || offset != 1 || len(selected) != 1 || selected[0] != "zone-b" {
+		return commerce.ZonityPage{}, foundation.ErrInvalid
+	}
+	page := commerce.ZonityPage{Zonities: []commerce.ZonityOption{}, Total: 1}
+	if search.RadiusKM == 20 {
+		page.Zonities = []commerce.ZonityOption{{ID: "zone-b", Name: "South Court"}}
+		page.Total++
+	}
+	return page, nil
 }
 
 type contractCustomerAccess struct{ denied bool }
@@ -269,6 +290,13 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	const menu = "/api/provider/v1/offering/menu-items"
 	success("GET", "/api/provider/v1/offering/menu-zonities?provider_id="+contractProvider, "", "provider", 200)
+	for _, scenario := range []struct{ provider, want string }{{contractProvider, `"radius_km":20`}, {contractOtherProvider, `"radius_km":10`}} {
+		path := "/api/provider/v1/offering/menu-zonities?nearby=true&offset=1&selected=zone-b&radius_km=99&provider_id=" + scenario.provider
+		w := success("GET", path, "", "provider", 200)
+		if !strings.Contains(w.Body.String(), scenario.want) {
+			t.Fatalf("search did not use the saved provider range: %s", w.Body)
+		}
+	}
 	const menus = "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-fixture"
 	const purchases = "/api/offering/v1/purchases"
 	const cart = "/api/offering/v1/cart"

@@ -30,6 +30,14 @@ func (s *PostgresStore) Update(ctx context.Context, actorID, providerID string, 
 			return Provider{}, fmt.Errorf("%w: description", ErrInvalid)
 		}
 	}
+	var settings []byte
+	if input.Settings != nil {
+		var err error
+		settings, err = encodeSettings(s.settingsSchema, *input.Settings)
+		if err != nil {
+			return Provider{}, err
+		}
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Provider{}, err
@@ -40,13 +48,14 @@ func (s *PostgresStore) Update(ctx context.Context, actorID, providerID string, 
 	}
 
 	var item Provider
-	err = tx.QueryRowContext(ctx, `
+	err = scanProvider(tx.QueryRowContext(ctx, `
 		UPDATE provider_providers
 		SET name=COALESCE(NULLIF($2,''), name), description=CASE WHEN $3 THEN $4 ELSE description END,
+		    settings=settings || COALESCE($5::jsonb, '{}'::jsonb),
 		    updated_at=now()
 		WHERE id=$1
-		RETURNING id,operator_account_id,name,description,active,created_at,updated_at`, providerID, name, input.Description != nil, description).
-		Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
+		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings`,
+		providerID, name, input.Description != nil, description, settings), &item)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, ErrNotFound
 	}

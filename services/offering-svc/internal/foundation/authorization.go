@@ -32,11 +32,37 @@ func OperatorAccount(ctx context.Context) string {
 }
 
 type ProviderAccess struct {
-	ProviderID        string `json:"provider_id"`
-	OperatorAccountID string `json:"operator_account_id"`
-	Name              string `json:"name"`
-	Role              string `json:"role,omitempty"`
-	Active            bool   `json:"active"`
+	ProviderID        string            `json:"provider_id"`
+	OperatorAccountID string            `json:"operator_account_id"`
+	Name              string            `json:"name"`
+	Role              string            `json:"role,omitempty"`
+	Active            bool              `json:"active"`
+	Settings          *ProviderSettings `json:"settings,omitempty"`
+}
+
+type ProviderSettings struct {
+	Zonities *ProviderZonitySettings `json:"zonities"`
+}
+
+type ProviderZonitySettings struct {
+	Search *ZonitySearch `json:"search"`
+}
+
+type ZonitySearch struct {
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	RadiusKM  float64  `json:"radius_km"`
+}
+
+func (s *PostgresStore) ResolveProviderZonitySearch(ctx context.Context, actor, provider string) (string, *ZonitySearch, error) {
+	access, err := s.providerAccess(ctx, actor, provider, false, true)
+	if err != nil {
+		return "", nil, err
+	}
+	if access.Settings == nil || access.Settings.Zonities == nil {
+		return access.OperatorAccountID, nil, nil
+	}
+	return access.OperatorAccountID, access.Settings.Zonities.Search, nil
 }
 
 // ProviderDirectory is the consumer-owned contract; there is no offering-owned

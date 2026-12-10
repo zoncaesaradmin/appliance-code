@@ -48,13 +48,49 @@ type MenuPage struct {
 }
 
 type ZonityOption struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	DistanceKM *float64 `json:"distance_km,omitempty"`
 }
 
 type ZonityPage struct {
 	Zonities []ZonityOption `json:"zonities"`
 	Total    int            `json:"total"`
+	Selected []ZonityOption `json:"selected,omitempty"`
+	RadiusKM int            `json:"radius_km,omitempty"`
+}
+
+func (s *PostgresStore) NearbyMenuZonities(ctx context.Context, actor, provider string, offset int, selected []string) (ZonityPage, error) {
+	if offset < 0 || offset > 100000 || len(selected) > 100 {
+		return ZonityPage{}, foundation.ErrInvalid
+	}
+	for _, id := range selected {
+		if !geoZonePattern.MatchString(id) {
+			return ZonityPage{}, foundation.ErrInvalid
+		}
+	}
+	profiles, ok := s.policy.(interface {
+		ResolveProviderZonitySearch(context.Context, string, string) (string, *foundation.ZonitySearch, error)
+	})
+	if !ok {
+		return ZonityPage{}, foundation.ErrUnavailable
+	}
+	account, settings, err := profiles.ResolveProviderZonitySearch(ctx, actor, provider)
+	if err != nil {
+		return ZonityPage{}, err
+	}
+	if settings == nil {
+		return ZonityPage{Zonities: []ZonityOption{}}, nil
+	}
+	geo, ok := s.zones.(interface {
+		Nearby(context.Context, string, foundation.ZonitySearch, int, []string) (ZonityPage, error)
+	})
+	if !ok {
+		return ZonityPage{}, foundation.ErrUnavailable
+	}
+	page, err := geo.Nearby(ctx, account, *settings, offset, selected)
+	page.RadiusKM = int(settings.RadiusKM)
+	return page, err
 }
 
 func (s *PostgresStore) MenuZonities(ctx context.Context, actor, provider, query string, offset int) (ZonityPage, error) {

@@ -10,10 +10,10 @@ const api = vi.hoisted(() => ({
   getProviderContext: vi.fn(), listOperatorOfferings: vi.fn(), listProviderOfferingAccess: vi.fn(), listOrderStatistics: vi.fn(),
   requestProviderOfferingAccess: vi.fn(), setProviderOfferingAccess: vi.fn(), listBusinessTools: vi.fn(),
   listProviderMembers: vi.fn(), listOfferings: vi.fn(), listProviderTools: vi.fn(), createProvider: vi.fn(),
-  updateProvider: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
+  updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), zonities: vi.fn() }));
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), nearbyZonities: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
@@ -29,6 +29,7 @@ vi.mock("../components", () => ({
 }));
 
 const provider = { id: "provider-1", operator_account_id: "operator-one", name: "Local Services", description: "", active: true, created_at: "", updated_at: "" };
+const zonitySettings = { zonities: { search: { latitude: 12.72, longitude: 77.71, radius_km: 20 } } };
 const context = { user_id: "staff", selected_provider_id: provider.id, role: "provider-admin", providers: [provider] };
 function access(values: Partial<OfferingAccessRequest> = {}): OfferingAccessRequest {
   return { id: "request-one", provider_id: provider.id, operator_account_id: "operator-one", catalog_slug: "sample", requested_by: "staff", request_reason: "", status: "approved", enabled: true, current: true, suspended: false, authorized_actions: ["disable"], version: 2, requested_at: "", updated_at: "", ...values };
@@ -45,7 +46,7 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
   commerce.work.mockResolvedValue({ orders: [] });
   commerce.providerMenu.mockResolvedValue([]);
-  commerce.zonities.mockResolvedValue({ zonities: [], total: 0 });
+  commerce.nearbyZonities.mockResolvedValue({ zonities: [], total: 0 });
   api.getProviderContext.mockResolvedValue(context);
   api.listOperatorOfferings.mockResolvedValue([]);
   api.listOrderStatistics.mockResolvedValue({ commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] });
@@ -242,15 +243,14 @@ it("keeps enabled participation visible and disableable when operator availabili
   api.setProviderOfferingAccess.mockResolvedValue(access({ enabled: false }));
   await render("/provider/offerings");
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
-  expect(element.textContent).toContain("Currently unavailable from the operator");
-  await click('[aria-haspopup="menu"]');
-  await click('[role="menuitem"]');
+  expect(element.querySelector(".provider-offering-row__status")?.getAttribute("title")).toBe("Currently unavailable from the operator.");
+  await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", false);
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(0);
   expect(element.textContent).toContain("Browse offerings");
 });
 
-it("shows one card only for enabled participation", async () => {
+it("shows one row only for enabled participation", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering(), offering({ slug: "other", name: "Other", participation: access({ enabled: false }), authorized_actions: ["enable"] })]);
   await render("/provider/offerings");
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
@@ -281,10 +281,10 @@ it("requests and enables participation in one action when approval is automatic"
   api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: undefined, authorized_actions: ["request"] })]).mockResolvedValueOnce([offering({ participation: access({ status: "approved", enabled: true }), authorized_actions: ["disable"] })]);
   api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "approved", enabled: true }));
   await render("/provider/operator-offerings");
-  expect((element.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
-  await click('button.button--primary');
+  expect(element.querySelector('[role="switch"]')).toBeNull();
+  await click('.provider-offering-row__controls button');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
-  expect(element.textContent).toContain("Enabled for this provider");
+  expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.textContent).toContain("Sample enabled.");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
@@ -312,14 +312,34 @@ it("does not advertise runnable definitions without registered UI implementation
   api.listOperatorOfferings.mockResolvedValue([offering({ runnable: true, authorized_actions: ["disable", "open"] })]);
   await render("/provider/offerings");
   expect(element.querySelector('a[href="/provider/offerings/sample"]')).toBeNull();
-  expect(element.textContent).toContain("not available yet");
+  expect(element.textContent).not.toContain("Catalog definition only");
 });
 
 it("shows only operator-enabled definitions in the available catalog", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering({ enabled: false }), offering({ slug: "available", name: "Available" })]);
   await render("/provider/operator-offerings");
-  expect(element.querySelectorAll("article")).toHaveLength(1);
+  expect(element.querySelectorAll(".provider-offering-row")).toHaveLength(1);
   expect(element.textContent).toContain("Available");
+});
+
+it("shows platform access and the saved provider setting independently in compact rows", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ slug: "water-can", name: "Water cans", description: "Water delivery.", participation: access({ review_reason: "auto-approved by policy" }) }),
+    offering({ slug: "pending", name: "Pending offering", participation: access({ status: "pending", enabled: false }), authorized_actions: [] }),
+    offering({ slug: "declined", name: "Declined offering", participation: access({ status: "rejected", enabled: false }), authorized_actions: ["request"] }),
+    offering({ slug: "suspended", name: "Suspended offering", participation: access({ suspended: true }) }),
+    offering({ slug: "available", name: "Available offering", participation: access({ enabled: false }), authorized_actions: ["enable"] })
+  ]);
+  await render("/provider/operator-offerings");
+  const rows = Array.from(element.querySelectorAll(".provider-offering-row"));
+  expect(rows.map(row => row.querySelector(".provider-offering-row__status")?.textContent)).toEqual(["Active", "Pending review", "Declined", "Suspended", "Approved"]);
+  expect(rows[0].querySelector(".provider-offering-row__status")?.getAttribute("title")).toContain("Approved by the operator");
+  expect(rows[0].querySelector(".provider-offering-row__description")?.textContent).toBe("Water delivery. Operator note · auto-approved by policy");
+  expect(rows[0].textContent).not.toContain("water-can");
+  expect(rows[1].querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
+  expect(rows[2].querySelector("button")?.textContent?.trim()).toBe("Enable again");
+  expect(rows[3].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(rows[4].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
 });
 
 it("ignores late catalog responses after route navigation and aborts their signal", async () => {
@@ -496,23 +516,86 @@ it("filters the full Work queue when opening an order-status link", async () => 
   }
 });
 
-it("does not append a previous zonity search page after a new search", async () => {
-  let resolveOld!: (page: { zonities: { id: string; name: string }[]; total: number }) => void;
-  commerce.zonities.mockImplementation((_provider, query, offset) => query === "East"
-    ? Promise.resolve({ zonities: [{ id: "east", name: "East Court" }], total: 1 })
-    : offset === 0 ? Promise.resolve({ zonities: [{ id: "north", name: "North Court" }], total: 2 })
-    : new Promise(resolve => { resolveOld = resolve; }));
+it("keeps draft item editing and zonity management on separate routes", async () => {
+  const item = { id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: false, version: 1 };
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  commerce.providerMenu.mockResolvedValue([item]);
+  commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
+  commerce.saveItem.mockResolvedValue({ ...item, version: 2, zonities: ["north"] });
   await render("/provider/dashboard/water-can/menu");
-  const press = async (text: string) => { await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === text)?.click()); };
-  await press("Add item");
-  await press("More zonities");
-  const input = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await click('button[aria-label="Edit Refill 20 L"]');
+  expect(element.querySelector('input[name="name"]')).not.toBeNull();
+  expect(element.querySelector('input[type="search"]')).toBeNull();
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+  expect(element.querySelector('nav a[href="/provider/dashboard/water-can/zonities"]')?.textContent).toBe("Zonities");
+
+  await render("/provider/dashboard/water-can/zonities");
+  expect(element.querySelector('nav a[aria-current="page"]')?.textContent).toBe("Zonities");
+  expect(element.querySelector('input[name="name"]')).toBeNull();
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "Add North Court")?.click());
+  await act(async () => element.querySelector("form")?.requestSubmit());
+  expect(commerce.saveItem).toHaveBeenCalledWith({ ...item, zonities: ["north"] });
+  expect(element.textContent).toContain("Zonities saved.");
+
+  await render("/provider/dashboard/water-can/menu");
+  expect([...element.querySelectorAll("button")].find(button => button.textContent === "Publish")?.disabled).toBe(false);
+  expect(commerce.providerMenu).toHaveBeenCalledTimes(1);
+});
+
+it("saves the provider settings document and uses the updated range in the Zonities tab", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  const settings = { zonities: { search: { ...zonitySettings.zonities.search, radius_km: 35 } } };
+  api.updateSettings.mockResolvedValue(settings);
+  commerce.providerMenu.mockResolvedValue([{ id: "refill", name: "Refill", version: 1 }]);
+  commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court", distance_km: 25 }], total: 1, radius_km: 35 });
+
+  await render("/provider/settings");
+  expect(element.querySelector('a[href="/provider/settings/zonities"]')?.textContent).toBe("Zonities");
+  await render("/provider/settings/zonities");
+  const input = element.querySelector<HTMLInputElement>('input[max="100"]')!;
+  expect(input.value).toBe("20");
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "East");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "35");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await press("Search zonities");
-  await act(async () => resolveOld({ zonities: [{ id: "west", name: "West Court" }], total: 2 }));
-  expect(element.textContent).toContain("Add East Court");
-  expect(element.textContent).not.toContain("West Court");
+  await act(async () => element.querySelector("form")?.requestSubmit());
+  expect(api.updateSettings).toHaveBeenCalledWith(provider.id, settings);
+  expect(element.textContent).toContain("Zonity settings saved.");
+
+  await render("/provider/dashboard/water-can/zonities");
+  expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
+  expect(element.textContent).toContain("Nearby zonities · 35 km");
+  expect(element.textContent).toContain("North Court · 25.0 km");
+});
+
+it("prompts for provider settings before loading nearby zonities", async () => {
+  commerce.providerMenu.mockResolvedValue([{ id: "refill", name: "Refill", version: 1 }]);
+  await render("/provider/dashboard/water-can/zonities");
+  expect(element.querySelector('a[href="/provider/settings/zonities"]')?.textContent).toBe("Set a service location and search range");
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+});
+
+it("uses the settings schema default and reports missing coordinates inline", async () => {
+  await render("/provider/settings/zonities");
+  expect(element.querySelector<HTMLInputElement>('input[max="100"]')?.value).toBe("10");
+  await act(async () => element.querySelector("form")?.requestSubmit());
+  expect(element.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(2);
+  expect(element.textContent).toContain("Enter a value.");
+  expect(api.updateSettings).not.toHaveBeenCalled();
+});
+
+it("appends nearby pages in distance order and names already served zonities outside the range", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  const outside = { id: "west", name: "West Court", distance_km: 30 };
+  commerce.providerMenu.mockResolvedValue([{ id: "refill", name: "Refill", version: 1, zonities: [outside.id] }]);
+  commerce.nearbyZonities.mockImplementation((_provider, offset) => Promise.resolve({
+    zonities: offset === 0 ? [{ id: "north", name: "North Court", distance_km: 2 }] : [{ id: "east", name: "East Court", distance_km: 5 }],
+    selected: [outside], total: 2
+  }));
+  await render("/provider/dashboard/water-can/zonities");
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
+  expect(commerce.nearbyZonities).toHaveBeenLastCalledWith(provider.id, 1, [outside.id]);
+  const labels = [...element.querySelectorAll("button")].map(b => b.textContent?.trim()).filter(label => label?.startsWith("Add "));
+  expect(labels).toEqual(["Add North Court · 2.0 km", "Add East Court · 5.0 km"]);
+  expect(element.querySelector('[aria-label="Remove West Court"]')).not.toBeNull();
 });

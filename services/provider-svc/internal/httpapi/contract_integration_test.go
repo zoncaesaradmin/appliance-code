@@ -57,6 +57,19 @@ func TestProviderHTTPContract(t *testing.T) {
 		request("GET", path, "", "customer", 403)
 	}
 	request("PATCH", profile, `{"name":"Renamed"}`, "provider", 200)
+	settingsBody := `{"zonities":{"search":{"latitude":0,"longitude":77.71,"radius_km":20}}}`
+	settingsPath := profile + "/settings"
+	request("GET", settingsPath, "", "customer", 403)
+	request("PATCH", settingsPath, settingsBody, "customer", 403)
+	request("PATCH", settingsPath, `{"zonities":{"search":{"longitude":77.71,"radius_km":20}}}`, "provider", 400)
+	request("PATCH", settingsPath, strings.Replace(settingsBody, `"radius_km":20`, `"radius_km":101`, 1), "provider", 400)
+	request("PATCH", settingsPath, settingsBody, "provider", 200)
+	for _, path := range []string{settingsPath, root + "/me"} {
+		w := request("GET", path, "", "provider", 200)
+		if !strings.Contains(w.Body.String(), settingsBody) {
+			t.Fatalf("settings not returned from %s: %s", path, w.Body)
+		}
+	}
 	for _, media := range []string{"", "text/plain"} {
 		r := httptest.NewRequest("PATCH", profile, strings.NewReader(`{"name":"Wrong media"}`))
 		r.Header.Set("X-Appliance-Operator-User-ID", actor)
@@ -73,6 +86,13 @@ func TestProviderHTTPContract(t *testing.T) {
 	request("PATCH", profile, `{"name":"Rejected"}`, "customer", 403)
 	request("PATCH", profile, `{"name":""}`, "provider", 400)
 	request("POST", profile+"/users", `{"user_id":"22222222222222222222222222222222","role":"provider-viewer"}`, "provider", 201)
+	viewerPatch := httptest.NewRequest("PATCH", settingsPath, strings.NewReader(settingsBody))
+	viewerPatch.Header.Set("Content-Type", "application/json")
+	viewerPatch.Header.Set("X-Appliance-Auth-Audience", "provider")
+	viewerPatch.Header.Set("X-Appliance-Operator-User-ID", "22222222222222222222222222222222")
+	if w := testdb.TraceHTTP(t, h, viewerPatch); w.Code != 403 {
+		t.Fatalf("viewer changed provider settings: %d %s", w.Code, w.Body)
+	}
 	request("POST", profile+"/users", `{"user_id":"22222222222222222222222222222222","role":"provider-admin"}`, "customer", 403)
 	request("POST", profile+"/users", `{"user_id":"11111111111111111111111111111111","role":"provider-viewer"}`, "provider", 409)
 	request("PATCH", profile+"/tools/service-planning", `{"enabled":true}`, "provider", 200)
@@ -90,6 +110,9 @@ func TestProviderHTTPContract(t *testing.T) {
 		w := testdb.TraceHTTP(t, h, r)
 		if w.Code != want {
 			t.Fatalf("private provider access: %d %s", w.Code, w.Body)
+		}
+		if authorized && !strings.Contains(w.Body.String(), settingsBody) {
+			t.Fatalf("private provider access did not return admin search settings: %s", w.Body)
 		}
 	}
 	var storedName string

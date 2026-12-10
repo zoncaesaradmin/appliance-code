@@ -1412,6 +1412,59 @@
           }
         }
       },
+      "ProviderSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zonities": {
+            "$ref": "#/components/schemas/ProviderZonitySettings"
+          }
+        }
+      },
+      "ProviderZonitySettings": {
+        "type": "object",
+        "title": "Zonities",
+        "additionalProperties": false,
+        "required": [
+          "search"
+        ],
+        "properties": {
+          "search": {
+            "$ref": "#/components/schemas/ProviderZonitySearch"
+          }
+        }
+      },
+      "ProviderZonitySearch": {
+        "type": "object",
+        "title": "Nearby search",
+        "additionalProperties": false,
+        "required": [
+          "latitude",
+          "longitude",
+          "radius_km"
+        ],
+        "properties": {
+          "radius_km": {
+            "title": "Search range (km)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
+      },
       "ProviderSummary": {
         "type": "object",
         "required": [
@@ -1447,6 +1500,9 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProviderSettings"
           }
         }
       },
@@ -1809,6 +1865,9 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProviderSettings"
           }
         }
       },
@@ -4752,6 +4811,25 @@
           }
         }
       },
+      "OfferingZonityOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
       "OfferingZonityPage": {
         "type": "object",
         "required": [
@@ -4762,20 +4840,19 @@
           "zonities": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "name"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/components/schemas/OfferingZonityOption"
             }
+          },
+          "selected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingZonityOption"
+            }
+          },
+          "radius_km": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
           },
           "total": {
             "type": "integer",
@@ -4973,6 +5050,45 @@
             "schema": {
               "type": "integer",
               "minimum": 0
+            }
+          },
+          {
+            "name": "latitude",
+            "in": "query",
+            "description": "Required with radius_km.",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "description": "Required with radius_km.",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "description": "Select distance-ordered search around the supplied coordinates.",
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "selected",
+            "in": "query",
+            "description": "Include details for up to 100 comma-separated account-visible IDs in distance mode.",
+            "schema": {
+              "type": "string",
+              "maxLength": 12899
             }
           }
         ],

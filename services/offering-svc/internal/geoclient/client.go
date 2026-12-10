@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -40,11 +41,26 @@ func New(origin, encodedKey string) (*Client, error) {
 }
 
 func (c *Client) Search(ctx context.Context, account, term string, offset int) (commerce.ZonityPage, error) {
+	return c.zonities(ctx, account, url.Values{"q": {term}, "limit": {"25"}, "offset": {strconv.Itoa(offset)}})
+}
+
+func (c *Client) Nearby(ctx context.Context, account string, settings foundation.ZonitySearch, offset int, selected []string) (commerce.ZonityPage, error) {
+	if settings.Latitude == nil || settings.Longitude == nil || settings.RadiusKM < 1 || settings.RadiusKM > 100 || math.Trunc(settings.RadiusKM) != settings.RadiusKM {
+		return commerce.ZonityPage{}, foundation.ErrUnavailable
+	}
+	return c.zonities(ctx, account, url.Values{
+		"latitude":  {strconv.FormatFloat(*settings.Latitude, 'f', -1, 64)},
+		"longitude": {strconv.FormatFloat(*settings.Longitude, 'f', -1, 64)},
+		"radius_km": {strconv.Itoa(int(settings.RadiusKM))},
+		"limit":     {"25"}, "offset": {strconv.Itoa(offset)}, "selected": {strings.Join(selected, ",")},
+	})
+}
+
+func (c *Client) zonities(ctx context.Context, account string, q url.Values) (commerce.ZonityPage, error) {
 	var page commerce.ZonityPage
 	if c.origin == "" || account == "" {
 		return page, foundation.ErrUnavailable
 	}
-	q := url.Values{"q": {term}, "limit": {"25"}, "offset": {strconv.Itoa(offset)}}
 	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+q.Encode())
 	if err != nil {
 		return page, err

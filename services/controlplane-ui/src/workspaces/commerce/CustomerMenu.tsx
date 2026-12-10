@@ -7,6 +7,7 @@ import { randomUUID } from "../../lib/randomUUID";
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
 import { commerceAPI, money, type Menu, type MenuPage } from "./api";
+import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
 
 async function menuDirectory(zone: string, signal: AbortSignal): Promise<MenuPage | null> {
@@ -32,7 +33,6 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
     </ul> : !resource.loading && !error && <p>There are no offering menus in this zonity yet.</p>}
     {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More offerings</button>}
     {action.error && <p role="alert">{action.error}</p>}
-    {resource.data && <ResourceLink className="button button--secondary" href="/app/cart">View cart</ResourceLink>}
   </div>;
 }
 
@@ -77,10 +77,11 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
 }
 
 function useCart(zone: string, scope: string) {
-  const resource = useResource(signal => commerceAPI.cart(zone, signal), { key: ["customer", "cart", scope, zone], staleTime: 0 });
+  const resource = useCustomerCart(zone, scope);
   const action = useAction();
   const update = (item: string, quantity: number) => {
-    if (resource.data && !resource.refreshing) void action.run(() => commerceAPI.quantity(zone, item, quantity, resource.data!.version), resource.retry, "", resource.retry);
+    const cart = resource.data;
+    if (cart && !resource.refreshing) void action.run(() => commerceAPI.quantity(zone, item, quantity, cart.version), resource.reconcile, "", resource.retry);
   };
   return { resource, action, update };
 }
@@ -95,7 +96,6 @@ function MenuItems({ menu, initial, zone, scope }: { menu: Menu; initial?: MenuP
   for (const item of [...(page.data?.items ?? []), ...(more?.items ?? [])]) products.set(item.product_id, [...products.get(item.product_id) ?? [], item]);
   const quantities = new Map(resource.data?.lines.map(line => [line.id, line.quantity]));
   const canEdit = !!resource.data && !resource.error && !resource.refreshing && !action.working;
-  const count = resource.data?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
   return <div className="offering-menu-stack">
     <ResourceState {...page} label="menu items" />
     {resource.error && <ResourceState {...resource} label="cart" />}
@@ -109,7 +109,6 @@ function MenuItems({ menu, initial, zone, scope }: { menu: Menu; initial?: MenuP
     </li>)}</ul>
     {cursor && <button type="button" className="button button--secondary" disabled={moreAction.working} onClick={() => void moreAction.run(() => commerceAPI.menu(zone, menu.offering_slug, menu.provider_id, cursor), next => setMore(previous => ({ ...next, items: [...previous?.items ?? [], ...next.items] })), "")}>More items</button>}
     {(action.error || moreAction.error) && <p role="alert">{action.error || moreAction.error}</p>}
-    {count > 0 && <div className="offering-menu-basket"><ResourceLink className="button button--primary" href="/app/cart">View cart · {count} {count === 1 ? "item" : "items"}</ResourceLink></div>}
   </div>;
 }
 
@@ -137,6 +136,7 @@ export function CustomerCart() {
   return <div className="offering-menu-stack">
     <h1>Cart</h1><p>{membership.name}</p>
     <ResourceState {...resource} label="cart" />
+    {resource.data === null && <p>Ordering is unavailable on this appliance.</p>}
     {resource.data?.lines.length === 0 && <p>Your cart is empty.</p>}
     {resource.data?.groups.map(group => {
       const groupKey = `${group.provider_id}:${group.currency}`;
@@ -164,7 +164,7 @@ export function CustomerCart() {
               }, async () => {
                 setReviewed("");
                 await resource.invalidate([customerResources.orders], false, false);
-                return await resource.retry();
+                return await resource.reconcile();
               }, "Order placed.", async () => {
                 await resource.invalidate([customerResources.orders], false, false);
                 return await resource.retry();

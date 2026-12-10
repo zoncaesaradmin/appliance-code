@@ -51,6 +51,7 @@ image; product APIs remain owned and authorized by the control plane.
 | `/provider/dashboard/{slug}` | `OfferingStatisticsPage` | Provider session and enabled participation for the selected provider | Shared provider catalog and order statistics reads. Registered offering modules can supply their own authorized dashboard. | Shows day, month, all-time and status counts. Generic commerce uses UTC for reporting. |
 | `/provider/work` | `ProviderPage` | Provider session and selected-provider context | No work read yet | Shows the Work heading. Dashboard is reachable through the workspace navigation and header logo. |
 | `/provider/profile` | Provider profile page, reached from the signed-in account menu | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` | Shows the editable business profile; sign out is beside it in the account menu |
+| `/provider/settings/{section}` | `ProviderSettingsPage`, reached from Account → Settings → Zonities | Admin of the selected provider | `GET /api/provider/v1/provider/me`, `PATCH /api/provider/v1/provider/providers/{id}/settings` | Sections and form controls come from the settings schema. Provider context includes the document. Save validates the document and updates the active provider context in place. |
 | `/provider/notifications` | Notifications bell in the provider header | Provider session | No provider notification feed yet | Shows the provider notifications page. |
 | `/provider/settings` | Settings in the signed-in provider dropdown | Provider session | No additional reads | Links to profile and business tools. |
 | `/provider/users` | Staff, reached from the provider admin’s Account menu | Admin of the selected provider | `GET`, `POST /api/provider/v1/provider/providers/{providerID}/users` | Shows readable team roles and statuses. Add staff opens the existing account-reference form. Other roles see My roles. |
@@ -195,9 +196,11 @@ contracts remain in the categorized OpenAPI sources and generated bundles.
 | Workspace route | Backend calls | Scope and refresh |
 | --- | --- | --- |
 | `/app`, `/app/offerings/{slug}` | `GET /api/offering/v1/menus` | Customer session and selected zonity. Pages distinct provider menus and loads a sole provider’s first item page in the same response. |
-| `/app/offerings/{slug}`, `/app/cart` | `GET`, `PUT /api/offering/v1/cart` | Customer account and zonity. Save absolute quantity with the draft revision. Refresh only the cart. |
+| Customer header → Cart | `GET /api/offering/v1/cart` | The signed-in header shares the selected-zonity cart resource and shows its item count. The icon opens `/app/cart`. |
+| `/app/offerings/{slug}`, `/app/cart` | `GET`, `PUT /api/offering/v1/cart` | Customer account and zonity. Save absolute quantity with the draft revision. Refresh only the shared cart. |
 | `/app/cart`, `/app/activity` | `GET`, `POST /api/offering/v1/purchases` | Checkout validates current zonity membership and the reviewed quote. Historical activity and checkout replay use customer and account ownership. |
-| `/provider/dashboard/{slug}/menu` | `GET`, `POST /api/provider/v1/offering/menu-items`, `GET /api/provider/v1/offering/menu-zonities` | Provider admin within the selected provider. Save updates to the affected items. |
+| `/provider/dashboard/{slug}/menu` | `GET`, `POST /api/provider/v1/offering/menu-items` | Provider admin within the selected provider. Edit items, variants, prices and publication. |
+| `/provider/dashboard/{slug}/zonities` | `GET /api/provider/v1/offering/menu-zonities?nearby=true`, `GET`, `POST /api/provider/v1/offering/menu-items` | Provider admin within the selected provider. The nearby read resolves the provider settings and uses Geo distance paging. Existing selections remain visible outside the range. Coverage for the selected menu item shares the menu resource with the Menu tab. |
 | `/provider/work` | `GET`, `PATCH /api/provider/v1/offering/work` | Selected provider. Filter the full queue by offering or status. Provider admins and operators may progress individual orders. |
 
 Offering calls use the existing offering-service ingress and audience bridges. See the [Offering menu plan](offering-menu-plan.md) for domain ownership and the checkout scope.

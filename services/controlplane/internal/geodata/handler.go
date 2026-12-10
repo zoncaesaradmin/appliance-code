@@ -201,6 +201,10 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "invalid zone page", http.StatusBadRequest)
 			return
 		}
+		if r.URL.Query().Has("radius_km") {
+			writeNearbyZonitySearch(w, r, store, account, limit, offset)
+			return
+		}
 		var raw json.RawMessage
 		var total int
 		if paged, ok := store.(PagedStore); ok {
@@ -406,17 +410,9 @@ func validIdentityToken(encoded, expected string) bool {
 }
 
 func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
-	latitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("latitude")), 64)
-	if err != nil || latitude < -90 || latitude > 90 {
-		return 0, 0, 0, 0, errors.New("latitude must be between -90 and 90")
-	}
-	longitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("longitude")), 64)
-	if err != nil || longitude < -180 || longitude > 180 {
-		return 0, 0, 0, 0, errors.New("longitude must be between -180 and 180")
-	}
-	radiusKM, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("radius_km")), 64)
-	if err != nil || radiusKM <= 0 || radiusKM > 10 {
-		return 0, 0, 0, 0, errors.New("radius_km must be greater than 0 and no more than 10")
+	latitude, longitude, radiusKM, err := nearbyCoordinates(r, 10)
+	if err != nil {
+		return 0, 0, 0, 0, err
 	}
 	limit := 5
 	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
@@ -426,6 +422,74 @@ func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
 		}
 	}
 	return latitude, longitude, radiusKM, limit, nil
+}
+
+func nearbyCoordinates(r *http.Request, maxRadiusKM float64) (float64, float64, float64, error) {
+	latitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("latitude")), 64)
+	if err != nil || math.IsNaN(latitude) || latitude < -90 || latitude > 90 {
+		return 0, 0, 0, errors.New("latitude must be between -90 and 90")
+	}
+	longitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("longitude")), 64)
+	if err != nil || math.IsNaN(longitude) || longitude < -180 || longitude > 180 {
+		return 0, 0, 0, errors.New("longitude must be between -180 and 180")
+	}
+	radiusKM, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("radius_km")), 64)
+	if err != nil || math.IsNaN(radiusKM) || radiusKM <= 0 || radiusKM > maxRadiusKM {
+		return 0, 0, 0, fmt.Errorf("radius_km must be greater than 0 and no more than %g", maxRadiusKM)
+	}
+	return latitude, longitude, radiusKM, nil
+}
+
+func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store, account string, limit, offset int) {
+	latitude, longitude, radiusKM, err := nearbyCoordinates(r, 100)
+	var selectedIDs []string
+	if ids := r.URL.Query().Get("selected"); ids != "" {
+		selectedIDs = strings.Split(ids, ",")
+	}
+	if err != nil || len(selectedIDs) > 100 {
+		http.Error(w, "invalid nearby zonity search", http.StatusBadRequest)
+		return
+	}
+	selected := make(map[string]bool, len(selectedIDs))
+	for _, id := range selectedIDs {
+		// Missing or retired IDs never match an account-visible zonity.
+		selected[id] = true
+	}
+	stored, err := readStoredZones(r.Context(), store, account)
+	if err != nil {
+		http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	type option struct {
+		ID         string  `json:"id"`
+		Name       string  `json:"name"`
+		DistanceKM float64 `json:"distance_km"`
+	}
+	nearby, included := []option{}, []option{}
+	for _, zone := range stored {
+		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
+		item := option{ID: zone.ID, Name: zone.Name, DistanceKM: distance}
+		if distance <= radiusKM {
+			nearby = append(nearby, item)
+		}
+		if selected[zone.ID] {
+			included = append(included, item)
+		}
+	}
+	sort.Slice(nearby, func(i, j int) bool {
+		if nearby[i].DistanceKM == nearby[j].DistanceKM {
+			return nearby[i].ID < nearby[j].ID
+		}
+		return nearby[i].DistanceKM < nearby[j].DistanceKM
+	})
+	total := len(nearby)
+	start := min(offset, total)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(struct {
+		Zonities []option `json:"zonities"`
+		Selected []option `json:"selected"`
+		Total    int      `json:"total"`
+	}{nearby[start:min(start+limit, total)], included, total})
 }
 
 type storedGeoZone struct {
@@ -570,7 +634,7 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 	lat2 *= degreesToRadians
 	dLat := lat2 - lat1
 	dLon := (lon2 - lon1) * degreesToRadians
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	a := min(1, math.Sin(dLat/2)*math.Sin(dLat/2)+math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2))
 	return earthRadiusKM * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 

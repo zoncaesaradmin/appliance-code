@@ -88,3 +88,35 @@ func TestSearchScopesZonityNames(t *testing.T) {
 		})
 	}
 }
+
+func TestNearbyUsesProviderSearchSettings(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		if r.Method != http.MethodGet || r.URL.Path != "/internal/v1/geodata/zones/search" ||
+			r.Header.Get("X-Application-Operator-Account-ID") != "operator-a" || r.Header.Get("X-Application-Identity-Key") != key ||
+			query.Get("latitude") != "0" || query.Get("longitude") != "77.71" || query.Get("radius_km") != "35" ||
+			query.Get("limit") != "25" || query.Get("offset") != "25" || query.Get("selected") != "zone-b,zone-c" {
+			t.Error("nearby search did not preserve the provider location, range, scope and page")
+		}
+		_, _ = io.WriteString(w, `{"zonities":[{"id":"zone-a","name":"North Court","distance_km":24}],"selected":[{"id":"zone-b","name":"West Court","distance_km":42}],"total":30}`)
+	}))
+	defer server.Close()
+	client, err := New(server.URL, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latitude, longitude := 0.0, 77.71
+	settings := foundation.ZonitySearch{Latitude: &latitude, Longitude: &longitude, RadiusKM: 35}
+	page, err := client.Nearby(t.Context(), "operator-a", settings, 25, []string{"zone-b", "zone-c"})
+	if err != nil || page.Total != 30 || len(page.Zonities) != 1 || len(page.Selected) != 1 ||
+		page.Zonities[0].DistanceKM == nil || *page.Zonities[0].DistanceKM != 24 || page.Selected[0].ID != "zone-b" {
+		t.Fatalf("nearby response %+v, error %v", page, err)
+	}
+	if _, err := client.Nearby(t.Context(), "operator-a", foundation.ZonitySearch{}, 0, nil); !errors.Is(err, foundation.ErrUnavailable) {
+		t.Fatalf("missing settings search: %v", err)
+	}
+	if _, err := client.Nearby(t.Context(), "", settings, 0, nil); !errors.Is(err, foundation.ErrUnavailable) {
+		t.Fatalf("unscoped search: %v", err)
+	}
+}

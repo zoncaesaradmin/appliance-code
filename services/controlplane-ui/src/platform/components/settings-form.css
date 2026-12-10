@@ -1,0 +1,25 @@
+.settings-form__group,
+.settings-form__field {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+
+.settings-form__group {
+  border: 0;
+  padding: 0;
+  gap: var(--workspace-space-4, 1rem);
+}
+
+.settings-form__group legend {
+  margin-bottom: var(--workspace-space-2, .5rem);
+  font-weight: 600;
+}
+
+.settings-form__field {
+  gap: var(--workspace-space-2, .5rem);
+}
+
+.settings-form__error {
+  color: var(--workspace-error, #b42318);
+}

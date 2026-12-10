@@ -132,6 +132,10 @@ paths:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
         - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+        - {name: latitude, in: query, description: Required with radius_km., schema: {type: number, minimum: -90, maximum: 90}}
+        - {name: longitude, in: query, description: Required with radius_km., schema: {type: number, minimum: -180, maximum: 180}}
+        - {name: radius_km, in: query, description: Select distance-ordered search around the supplied coordinates., schema: {type: number, exclusiveMinimum: 0, maximum: 100}}
+        - {name: selected, in: query, description: Include details for up to 100 comma-separated account-visible IDs in distance mode., schema: {type: string, maxLength: 12899}}
       responses:
         '200': {description: Scoped zonity names and total count., content: {application/json: {schema: {$ref: '#/components/schemas/OfferingZonityPage'}}}}
         '400': {$ref: '#/components/responses/GeoTextError'}

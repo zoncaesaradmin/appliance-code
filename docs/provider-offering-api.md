@@ -66,12 +66,23 @@ participation requests, offering approvals, or provider-specific channels.
 | GET | /api/provider/v1/provider/me?provider_id=... | Resolve memberships and explicit selected provider/role. A sole provider is selected automatically; ambiguous context has no implicit role. |
 | GET/POST | /api/provider/v1/provider/providers | List authorized providers or complete the provider profile and initial administrator membership atomically. No approval queue. |
 | GET/PATCH | /api/provider/v1/provider/providers/{providerID} | Read or change the authorized provider profile. |
+| GET/PATCH | /api/provider/v1/provider/providers/{providerID}/settings | Read the provider's settings document or update it as a provider admin. Provider profiles and `/me` include the document. `zonities.search` stores the service location and discovery range together. |
 | GET/POST | /api/provider/v1/provider/providers/{providerID}/users | Read or add provider staff; no members compatibility alias. |
 | GET | /api/provider/v1/provider/tools | Read platform business-tool definitions. |
 | GET | /api/provider/v1/provider/providers/{providerID}/tools | Read tool definitions combined with saved provider preferences. |
 | PATCH | /api/provider/v1/provider/providers/{providerID}/tools/{toolID} | Save enabled/configured state; administrators only. |
 | GET | /internal/v1/providers/{providerID}?actor_id=... | Authoritative provider status/operator ownership and, when an actor is supplied, active staff role. Requires internal service authentication. |
 | GET | /api/v1/operator/providers | List providers belonging to the authenticated operator account. |
+
+Define provider settings and their field rules in [`ProviderSettings`](openapi/source/shared.yaml).
+Each top-level object is a section in the Settings menu. The form supports switches,
+text and numeric inputs, fixed choices, and nested groups. Use schema titles and
+defaults for the form. Run `node scripts/api-contract.mjs bundle` and regenerate
+the frontend OpenAPI types after changing the schema. Bundling generates the same
+request schema for the embedded Go validator and the browser's standalone validator.
+Each form submits its edited section. The API merges the submitted sections into
+the provider's latest settings document, returns the full document, and checks
+provider membership and administrator authority before writing.
 
 Provider roles are provider-admin, provider-operator, and provider-viewer.
 Staff changes must retain at least one active provider administrator. A conflicting

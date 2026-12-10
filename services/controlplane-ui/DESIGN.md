@@ -122,17 +122,18 @@ after joining. The controller ignores superseded geolocation/search/join results
 prevents duplicate joins and treats failed searches as errors rather than no zones.
 Storage failures do not prevent discovery.
 
-The enabled-offerings view keeps one card per enabled participation and an always
-visible `Enable offering +` link, including loading, error and zero-result states.
-Authorized disable actions reuse `RowActionsMenu`, including keyboard navigation,
-Escape dismissal and focus return. The catalog uses a named semantic switch with
-saved state and explicit approval/pending/rejection guidance. Unapproved rows cannot
-be enabled. Controls follow `authorized_actions`; a saved enabled participation
-remains visible and can expose `disable` even when operator availability is off.
-The available catalog shows operator-enabled definitions. Module links additionally
-require the returned `open` action, runnable metadata and a registered audience entry;
-read-only readers may receive `open` without administrative mutation permissions.
-Tool definitions remain separate from runnable functionality.
+Both provider offering lists use one compact, full-width row per offering.
+The name and brief description lead the row, with operator notes included in
+the description. The provider control and platform access status sit together
+on the right. The green active indicator keeps an accessible text label, with
+visible text on touch layouts. Pending review, declined access, suspension and
+operator unavailability have short visible labels. The status reflects access
+and provider enablement. The provider switch reflects the saved configuration;
+request, enable and disable controls follow `authorized_actions`. Disabled
+operator availability can still leave a provider's saved participation visible
+and disableable in the enabled-offerings view. The operator catalog lists
+operator-enabled definitions. Module links require the returned `open` action,
+runnable metadata and a registered audience entry.
 
 `src/offerings/registry.ts` owns the small compiled offering navigation registry.
 Registrations contain only a validated stable slug and customer/provider page
@@ -141,9 +142,9 @@ and invalid slugs fail registry construction. Registrations are currently empty.
 `/provider/offerings/{slug}/...` and `/app/offerings/{slug}/...` resolve through this
 registry before workspace fallback; unregistered entries render not found. A future
 module registers its page without adding a branch to either workspace root.
-Catalog `runnable` is independent of availability and participation: cards explain
-unavailable functionality, and link only when both runnable and a matching provider
-UI registration exist. No real application implementation is added in this slice.
+Catalog `runnable` is independent of availability and participation. The offering
+name links to its workspace only when a runnable module has a matching provider
+UI registration and the provider has the `open` action.
 
 Provider/operator shell and responsive styles live in their owner `shell.css`
 files and are imported by their respective shells. `styles.css` no longer contains
@@ -357,6 +358,8 @@ views, including browser and device Back. Return to the previous list with its
 filters and scroll position. A focused review flow may temporarily replace
 the bar with a reachable primary action. Use sheets for short choices like
 switching zonity or choosing a slot. Use full screens for details and review.
+Use in-page links for related offering settings. Keep item editing in **Menu**
+and coverage in **Zonities**, with the active destination marked on the link.
 Allow for the PWA safe area and soft keyboard, use at least 44 × 44 CSS px tap
 targets, and support visible focus, keyboard and screen reader navigation,
 enlarged text and reduced motion. Keep the same destinations on wider screens.
@@ -718,4 +721,4 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 ### Offering menu
 
-Use **Offering menu** for provider editing and menu screens. The offering name leads the customer page and the only provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. Keep the cart action clear of the workspace navigation.
+Use **Offering menu** for provider editing and menu screens. The offering name leads the customer page and the only provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.

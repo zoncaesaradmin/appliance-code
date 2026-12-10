@@ -309,6 +309,26 @@
             }
           }
         }
+      },
+      "NotFound": {
+        "description": "Resource not found.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ValidationProblem": {
+        "description": "Request validation failed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -316,6 +336,59 @@
         "type": "object",
         "additionalProperties": false,
         "maxProperties": 0
+      },
+      "ProviderSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zonities": {
+            "$ref": "#/components/schemas/ProviderZonitySettings"
+          }
+        }
+      },
+      "ProviderZonitySettings": {
+        "type": "object",
+        "title": "Zonities",
+        "additionalProperties": false,
+        "required": [
+          "search"
+        ],
+        "properties": {
+          "search": {
+            "$ref": "#/components/schemas/ProviderZonitySearch"
+          }
+        }
+      },
+      "ProviderZonitySearch": {
+        "type": "object",
+        "title": "Nearby search",
+        "additionalProperties": false,
+        "required": [
+          "latitude",
+          "longitude",
+          "radius_km"
+        ],
+        "properties": {
+          "radius_km": {
+            "title": "Search range (km)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        }
       },
       "ProviderSummary": {
         "type": "object",
@@ -352,6 +425,9 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProviderSettings"
           }
         }
       },
@@ -1122,6 +1198,25 @@
           }
         }
       },
+      "OfferingZonityOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
       "OfferingZonityPage": {
         "type": "object",
         "required": [
@@ -1132,20 +1227,19 @@
           "zonities": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "name"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/components/schemas/OfferingZonityOption"
             }
+          },
+          "selected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingZonityOption"
+            }
+          },
+          "radius_km": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
           },
           "total": {
             "type": "integer",
@@ -1759,6 +1853,23 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 100000
+            }
+          },
+          {
+            "name": "nearby",
+            "in": "query",
+            "description": "Use the selected provider's saved zonity search settings and order by distance.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "selected",
+            "in": "query",
+            "description": "Include details for up to 100 comma-separated selected zonities in nearby mode, including outside the range.",
+            "schema": {
+              "type": "string",
+              "maxLength": 12899
             }
           }
         ],
@@ -2558,6 +2669,157 @@
           },
           "503": {
             "description": "Authoritative dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/provider/providers/"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/provider/providers/{providerID}/settings": {
+      "get": {
+        "operationId": "getProviderSettings",
+        "summary": "Read the provider settings document",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "providerID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "description": "Provider settings unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/provider/providers/"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProviderSettings",
+        "summary": "Save provider settings as the provider administrator",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "providerID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderSettings",
+                "type": "object",
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated provider settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider settings unavailable.",
             "content": {
               "application/problem+json": {
                 "schema": {

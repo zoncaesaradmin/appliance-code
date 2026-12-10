@@ -2,16 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { Card, LocationMap, PageFrame } from "../components";
 import { Icon } from "../components/Icon";
 import { navigate } from "../lib/navigate";
-import { applicationAuth, type ActiveMembership, type MembershipType, type NearbyZone } from "../lib/applicationAuth";
+import type { ActiveMembership, MembershipType, NearbyZone } from "../lib/applicationAuth";
 
 import { useNearbyDiscovery, type GeoLocation, type ZonityJoinResult } from "../workspaces/customer/useNearbyDiscovery";
 import { offeringModules } from "../offerings/registry";
-import { useResource } from "../platform/useResource";
 import { ResourceState } from "../platform/components/AsyncFeedback";
 import { useResourceClient } from "../platform/ResourceBoundary";
-import { customerResources } from "../workspaces/customer/resources";
 import { ResourceLink } from "../platform/ResourceLink";
-import { CustomerOfferingContext } from "../workspaces/customer/OfferingContext";
+import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
 import { isCustomerOfferingsHome } from "../workspaces/customer/routes";
 import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
@@ -19,7 +17,6 @@ import { WorkspaceNotifications, WorkspaceSettings } from "../platform/component
 import "../platform/components/workspace-dialog.css";
 import "../workspaces/customer/account-pages.css";
 
-const loadMemberships = (signal: AbortSignal) => applicationAuth.memberships(signal);
 type JoinOutcome = { result: ZonityJoinResult; awaitingMembership: boolean };
 const membershipTypeLabels: Record<MembershipType, string> = { resident: "Resident", non_resident: "Non-resident" };
 
@@ -49,7 +46,11 @@ function formatLocation(location: GeoLocation): string {
  * First application PWA shell. Business screens can be added here without
  * changing the operator console route tree or its API contracts.
  */
-export function ApplicationWorkspacePage(props: { pathname: string; authenticated?: boolean }): React.JSX.Element {
+export function ApplicationWorkspacePage(props: {
+  pathname: string;
+  authenticated?: boolean;
+  layout?: (content: React.JSX.Element, selection: CustomerZonitySelection) => React.JSX.Element;
+}): React.JSX.Element {
   const [zonity, setZonity] = useState("");
   const [joinOutcome, setJoinOutcome] = useState<JoinOutcome>();
   const preferredZoneID = joinOutcome?.awaitingMembership ? joinOutcome.result.zoneID : undefined;
@@ -61,42 +62,37 @@ export function ApplicationWorkspacePage(props: { pathname: string; authenticate
     setZonity(key);
     setJoinOutcome((current) => current && { ...current, awaitingMembership: false });
   }
-  const module = offeringModules.resolve(props.pathname);
-  if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
-  const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
-  if (commercePage) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
-  if (module) return <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
-  if (props.pathname === "/app/discover") {
-    return <NearbyDiscoveryPage onJoined={finishJoin} />;
-  }
-  if (props.pathname === "/app/activity") return <OrderList />;
-  if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
-  if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
-  if (props.pathname === "/app/settings") return <WorkspaceSettings links={[
-    { label: "Your zonities", path: "/app/account" },
-    { label: "Find a zonity", path: "/app/discover" }
-  ]} />;
-  // The router renders the workspace at the host root before replacing it with /app.
-  if (isCustomerOfferingsHome(props.pathname)) {
-    return <ApplicationLandingPage zonity={zonity} onSelectZonity={setZonity} joinOutcome={joinOutcome} onJoined={finishJoin} onConfirmMembership={selectJoinedZonity} />;
-  }
-  return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app">Back to offerings</ResourceLink></section>;
-}
+  const content = renderPage();
+  return props.layout ? props.layout(content, { key: zonity, preferredZoneID }) : content;
 
-function zonityKey(membership: ActiveMembership): string {
-  return JSON.stringify([membership.operator_account_id ?? "", membership.zone_id]);
-}
-
-function selectedMembership(memberships: ActiveMembership[] | undefined, key: string, preferredZoneID?: string) {
-  return memberships?.find((item) => item.zone_id === preferredZoneID)
-    ?? memberships?.find((item) => zonityKey(item) === key)
-    ?? (memberships?.length === 1 ? memberships[0] : undefined);
+  function renderPage() {
+    const module = offeringModules.resolve(props.pathname);
+    if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
+    const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
+    if (commercePage) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
+    if (module) return <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
+    if (props.pathname === "/app/discover") {
+      return <NearbyDiscoveryPage onJoined={finishJoin} />;
+    }
+    if (props.pathname === "/app/activity") return <OrderList />;
+    if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
+    if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
+    if (props.pathname === "/app/settings") return <WorkspaceSettings links={[
+      { label: "Your zonities", path: "/app/account" },
+      { label: "Find a zonity", path: "/app/discover" }
+    ]} />;
+    // The router renders the workspace at the host root before replacing it with /app.
+    if (isCustomerOfferingsHome(props.pathname)) {
+      return <ApplicationLandingPage zonity={zonity} onSelectZonity={setZonity} joinOutcome={joinOutcome} onJoined={finishJoin} onConfirmMembership={selectJoinedZonity} />;
+    }
+    return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app">Back to offerings</ResourceLink></section>;
+  }
 }
 
 function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname: string }>; pathname: string; zonity: string; preferredZoneID?: string; onSelectZonity: (key: string) => void }) {
-  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const membership = useCustomerMemberships();
   const memberships = membership.data?.memberships;
-  const selected = selectedMembership(memberships, props.zonity, props.preferredZoneID);
+  const selected = selectedMembership(memberships, { key: props.zonity, preferredZoneID: props.preferredZoneID });
   return <section className="mobile-workspace__page">
     <ResourceState {...membership} label="zonity memberships" />
     {memberships && !membership.error && (selected
@@ -116,22 +112,22 @@ function ApplicationLandingPage(props: {
   onConfirmMembership: (key: string) => void;
 }): React.JSX.Element {
   const cache = useResourceClient();
-  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const membership = useCustomerMemberships();
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const announcement = useRef<HTMLParagraphElement>(null);
   const memberships = membership.data?.memberships;
   const { zonity, onSelectZonity, joinOutcome, onConfirmMembership } = props;
   const joinResult = joinOutcome?.result;
   const awaitingMembership = joinOutcome?.awaitingMembership;
   const joinedZone = memberships?.find((item) => item.zone_id === joinResult?.zoneID);
-  const selected = selectedMembership(memberships, zonity, awaitingMembership ? joinResult?.zoneID : undefined);
+  const selected = selectedMembership(memberships, { key: zonity, preferredZoneID: awaitingMembership ? joinResult?.zoneID : undefined });
   const waitingForMembership = awaitingMembership && !joinedZone;
   const pending = joinResult?.status === "pending" && !joinedZone;
   const pendingType = joinResult?.membershipType ? membershipTypeLabels[joinResult.membershipType].toLowerCase() : "";
   const canFindZonity = !memberships?.length && !waitingForMembership && !pending;
   const showZonityPanel = Boolean(memberships?.length) || canFindZonity && Boolean(memberships || membership.error);
   useEffect(() => {
-    if (joinResult) heading.current?.focus();
+    if (joinResult) announcement.current?.focus();
   }, [joinResult]);
   useEffect(() => {
     if (zonity && memberships && !memberships.some((item) => zonityKey(item) === zonity)) onSelectZonity("");
@@ -140,10 +136,10 @@ function ApplicationLandingPage(props: {
     if (awaitingMembership && joinedZone && !membership.error) onConfirmMembership(zonityKey(joinedZone));
   }, [awaitingMembership, joinedZone, membership.error, onConfirmMembership]);
   return <section className="mobile-workspace__page">
-    <h1 ref={heading} tabIndex={-1}>Offerings</h1>
-    {joinResult?.status === "approved" && (awaitingMembership || joinedZone) && <p role="status">You joined {joinResult.name}.</p>}
-    {pending && <p role="status">Your request to join {joinResult.name}{pendingType && ` as a ${pendingType}`} is awaiting approval.</p>}
-    {joinResult?.status === "rejected" && <p role="status">Your request to join {joinResult.name} was declined.</p>}
+    <h1 className="sr-only">Offerings</h1>
+    {joinResult?.status === "approved" && (awaitingMembership || joinedZone) && <p ref={announcement} role="status" tabIndex={-1}>You joined {joinResult.name}.</p>}
+    {pending && <p ref={announcement} role="status" tabIndex={-1}>Your request to join {joinResult.name}{pendingType && ` as a ${pendingType}`} is awaiting approval.</p>}
+    {joinResult?.status === "rejected" && <p ref={announcement} role="status" tabIndex={-1}>Your request to join {joinResult.name} was declined.</p>}
     <ResourceState {...membership} label="zonity memberships" />
     {waitingForMembership && !membership.loading && !membership.refreshing && !membership.error && <div>
       <p>Your updated membership hasn’t loaded yet.</p>
@@ -177,7 +173,7 @@ function ApplicationLandingPage(props: {
 }
 
 function ApplicationProfilePage({ signedIn }: { signedIn: boolean }): React.JSX.Element {
-  const membership = useResource(loadMemberships, { key: customerResources.memberships });
+  const membership = useCustomerMemberships();
   const memberships = membership.data?.memberships;
   // The profile name is the third milestone. The current customer session has no name field.
   const totalSteps = 3;

@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 var (
@@ -32,6 +34,7 @@ type Provider struct {
 	Active            bool      `json:"active"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
+	Settings          Settings  `json:"settings"`
 }
 
 type Membership struct {
@@ -56,6 +59,7 @@ type AddMemberInput struct {
 type UpdateInput struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
+	Settings    *Settings
 }
 
 type Context struct {
@@ -85,11 +89,16 @@ type PostgresStore struct {
 	db              *sql.DB
 	toolCatalog     []ToolDefinition
 	toolDefinitions map[string]ToolDefinition
+	settingsSchema  *jsonschema.Schema
 }
 
 func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 	if db == nil {
 		return nil, errors.New("missing provider database")
+	}
+	settingsSchema, err := compileSettingsSchema()
+	if err != nil {
+		return nil, err
 	}
 	toolCatalog, err := loadToolDefinitions()
 	if err != nil {
@@ -99,14 +108,14 @@ func NewPostgresStore(db *sql.DB) (*PostgresStore, error) {
 	for _, definition := range toolCatalog {
 		toolDefinitions[definition.ToolID] = definition
 	}
-	return &PostgresStore{db: db, toolCatalog: toolCatalog, toolDefinitions: toolDefinitions}, nil
+	return &PostgresStore{db: db, toolCatalog: toolCatalog, toolDefinitions: toolDefinitions, settingsSchema: settingsSchema}, nil
 }
 
 func (s *PostgresStore) List(ctx context.Context, actorID string) ([]Provider, error) {
 	if !actorIDPattern.MatchString(actorID) {
 		return nil, fmt.Errorf("%w: actor", ErrInvalid)
 	}
-	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings FROM provider_providers p`
 	args := []any{}
 	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$1 AND m.active`
 	args = append(args, actorID)
@@ -119,7 +128,7 @@ func (s *PostgresStore) List(ctx context.Context, actorID string) ([]Provider, e
 	providers := make([]Provider, 0)
 	for rows.Next() {
 		var item Provider
-		if err := rows.Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := scanProvider(rows, &item); err != nil {
 			return nil, fmt.Errorf("scan provider: %w", err)
 		}
 		item.CreatedAt = item.CreatedAt.UTC()
@@ -155,7 +164,7 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 		return Provider{}, fmt.Errorf("check provider membership: %w", err)
 	}
 	var item Provider
-	err = tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,operator_account_id,name,description,active,created_at,updated_at`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)).Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt)
+	err = scanProvider(tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)), &item)
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
@@ -177,13 +186,13 @@ func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string) (Pr
 	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return Provider{}, ErrNotFound
 	}
-	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings FROM provider_providers p`
 	args := []any{providerID}
 	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$2 AND m.active`
 	args = append(args, actorID)
 	query += ` WHERE p.id=$1 AND p.active`
 	var item Provider
-	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description, &item.Active, &item.CreatedAt, &item.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
+	if err := scanProvider(s.db.QueryRowContext(ctx, query, args...), &item); errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, ErrNotFound
 	} else if err != nil {
 		return Provider{}, fmt.Errorf("get provider: %w", err)

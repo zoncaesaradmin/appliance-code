@@ -99,6 +99,10 @@ func (h Handler) providerResource(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusOK, item)
 		return
 	}
+	if len(parts) == 2 && parts[1] == "settings" {
+		h.providerSettings(w, r, actor, providerID)
+		return
+	}
 	if len(parts) >= 2 && parts[1] == "users" {
 		if len(parts) != 2 {
 			servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "provider users not found")
@@ -112,6 +116,29 @@ func (h Handler) providerResource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "provider resource not found")
+}
+
+func (h Handler) providerSettings(w http.ResponseWriter, r *http.Request, actor, providerID string) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var item provider.Provider
+	var err error
+	switch r.Method {
+	case http.MethodGet:
+		item, err = h.Store.Get(r.Context(), actor, providerID)
+	case http.MethodPatch:
+		var settings provider.Settings
+		if !decodeJSON(w, r, &settings) {
+			return
+		}
+		item, err = h.Store.Update(r.Context(), actor, providerID, provider.UpdateInput{Settings: &settings})
+	default:
+		w.Header().Set("Allow", "GET, PATCH")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !writeProviderError(w, r, err) {
+		status(w, http.StatusOK, item.Settings)
+	}
 }
 
 func (h Handler) me(w http.ResponseWriter, r *http.Request) {

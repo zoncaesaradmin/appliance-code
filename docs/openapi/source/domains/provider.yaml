@@ -453,6 +453,53 @@ paths:
         implementation:
           file: services/provider-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/provider/providers/
+  /api/provider/v1/provider/providers/{providerID}/settings:
+    get:
+      operationId: getProviderSettings
+      summary: Read the provider settings document
+      security: [{providerSession: []}]
+      parameters:
+        - {name: providerID, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Provider settings., content: {application/json: {schema: {$ref: '#/components/schemas/ProviderSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {description: Provider settings unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/providers/}
+    patch:
+      operationId: updateProviderSettings
+      summary: Save provider settings as the provider administrator
+      security: [{providerSession: []}]
+      parameters:
+        - {name: providerID, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettings'
+              type: object
+              minProperties: 1
+      responses:
+        '200': {description: Updated provider settings., content: {application/json: {schema: {$ref: '#/components/schemas/ProviderSettings'}}}}
+        '400': {$ref: '#/components/responses/ValidationProblem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '415': {description: Content-Type must be application/json., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {description: Provider settings unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/providers/}
   /api/provider/v1/provider/providers/{providerID}/users:
     get:
       operationId: listProviderMembers

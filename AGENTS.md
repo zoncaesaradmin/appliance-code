@@ -113,6 +113,9 @@ component styles for titles, rows and action groups.
 - Apply this even for small code, chart, workflow, test, Makefile, or documentation changes unless the user explicitly tells you not to run verification.
 - If `make verify` fails, fixing that failure becomes the first follow-up task before any further feature work or close-out.
 - Do not treat the task as done while `make verify` is failing. Either fix the failure or report the exact blocker and the failing log/location.
+- Check whitespace before running verification or handing changes to the release runner. Run `git diff --check` for working-tree edits and `git diff --cached --check` for staged edits. After staging the intended commit, run the staged check again before committing.
+- Check untracked additions too, especially files created by `go mod vendor` and other generators. Use `git diff --no-index --check -- /dev/null <path>` for each new file when leaving the index untouched. A clean addition can return status `1` because the file differs from `/dev/null`. Fix any whitespace diagnostics before handoff.
+- Vendored documentation can contain extra blank lines at EOF. Limit the edit to the reported whitespace, then repeat the checks on the final diff.
 
 ## End-To-End Fix Discipline
 

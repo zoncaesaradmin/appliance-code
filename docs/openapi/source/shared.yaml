@@ -775,6 +775,29 @@ components:
               type: string
             signature:
               type: string
+    ProviderSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        zonities:
+          $ref: '#/components/schemas/ProviderZonitySettings'
+    ProviderZonitySettings:
+      type: object
+      title: Zonities
+      additionalProperties: false
+      required: [search]
+      properties:
+        search:
+          $ref: '#/components/schemas/ProviderZonitySearch'
+    ProviderZonitySearch:
+      type: object
+      title: Nearby search
+      additionalProperties: false
+      required: [latitude, longitude, radius_km]
+      properties:
+        radius_km: {title: Search range (km), type: integer, minimum: 1, maximum: 100, default: 10}
+        latitude: {title: Latitude, type: number, minimum: -90, maximum: 90}
+        longitude: {title: Longitude, type: number, minimum: -180, maximum: 180}
     ProviderSummary:
       type: object
       required:
@@ -803,6 +826,8 @@ components:
         updated_at:
           type: string
           format: date-time
+        settings:
+          $ref: '#/components/schemas/ProviderSettings'
     OfferingInput:
       type: object
       required:
@@ -1058,6 +1083,8 @@ components:
           type: string
         active:
           type: boolean
+        settings:
+          $ref: '#/components/schemas/ProviderSettings'
     OfferingOrderStatistics:
       type: object
       required: [catalog_slug, received_today, received_this_month, total, by_status]

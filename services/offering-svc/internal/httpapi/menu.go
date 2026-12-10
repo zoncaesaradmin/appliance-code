@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/offering-svc/internal/commerce"
@@ -13,6 +14,7 @@ import (
 
 type MenuStore interface {
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
+	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	CustomerMenus(context.Context, string, string, string, string, string) (commerce.MenuPage, error)
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
@@ -237,6 +239,17 @@ func (h Handler) providerMenuZonities(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	provider := query.Get("provider_id")
+	if query.Get("nearby") == "true" {
+		var selected []string
+		if ids := query.Get("selected"); ids != "" {
+			selected = strings.Split(ids, ",")
+		}
+		page, err := h.Menus.NearbyMenuZonities(r.Context(), actor, provider, offset, selected)
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, page)
+		}
+		return
+	}
 	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
 	if writeOfferingError(w, r, err) {
 		return

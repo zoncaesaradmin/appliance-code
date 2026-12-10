@@ -2,13 +2,15 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApplicationWorkspacePage } from "./ApplicationWorkspacePage";
+import { ApplicationShell } from "../app/ApplicationShell";
+import { ApiError } from "../platform/api/transport";
 import { ApplicationAuthError } from "../lib/applicationAuth";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { resetDomStorage } from "../test/domStorage";
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), cart: vi.fn(), menu: vi.fn(), checkout: vi.fn() }));
+const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
@@ -186,7 +188,8 @@ it.each(["dialog", "page"] as const)("joins once as a resident by default from t
   }
   const heading = element.querySelector("h1");
   expect(heading?.textContent).toBe("Offerings");
-  expect(document.activeElement).toBe(heading);
+  expect(heading?.classList.contains("sr-only")).toBe(true);
+  expect(document.activeElement?.textContent).toBe(`You joined ${zone.name}.`);
   expect(element.querySelector('[role="dialog"], input[type="radio"]')).toBeNull();
   expect(element.textContent).toContain(`You joined ${zone.name}.`);
   expect(element.textContent).not.toContain("Choose a zonity");
@@ -336,4 +339,80 @@ it("refreshes Activity after checkout even when its previous result was empty", 
   expect(element.textContent).toContain("Local Waters");
   expect(element.textContent).toContain("Water cans · Submitted");
   expect(element.textContent).not.toContain("No activity yet");
+});
+
+
+async function openShell(pathname: string) {
+  await act(async () => root.render(<ApplicationShell pathname={pathname} authenticated onLogout={async () => {}} />));
+}
+
+function headerCart() {
+  return element.querySelector('header a[href="/app/cart"]');
+}
+
+it("keeps the empty cart in the header when a customer joins a zonity", async () => {
+  await openShell("/app");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
+  expect(commerce.cart).not.toHaveBeenCalled();
+  await click("Find a zonity");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  api.join.mockImplementation(async () => {
+    api.memberships.mockResolvedValue({ memberships: [{ zone_id: zone.id, name: zone.name, membership_type: "resident" }] });
+    return approved;
+  });
+  await click("Request access");
+  expect(element.querySelector('main h1.sr-only')?.textContent).toBe("Offerings");
+  expect(element.querySelector('main a[href="/app/cart"]')).toBeNull();
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
+  expect(headerCart()?.querySelector(".customer-cart-shortcut__badge")).toBeNull();
+  expect(commerce.cart).toHaveBeenCalledExactlyOnceWith(zone.id, expect.any(AbortSignal));
+  expect(api.memberships).toHaveBeenCalledTimes(2);
+});
+
+it("shares one cart read with the menu and updates the header when a quantity changes", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const item = { id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", price_minor: 4000, currency: "INR" };
+  const group = { provider_id: "one", provider_name: "Local Waters", currency: "INR", total_minor: 4000, quote: "quote", available: true };
+  commerce.menus.mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }], items: [item] });
+  commerce.quantity.mockImplementation(async (_zone, _id, quantity) => {
+    commerce.cart.mockResolvedValue({ version: 1, lines: quantity ? [{ ...item, provider_id: "one", quantity, available: true }] : [], groups: quantity ? [group] : [] });
+  });
+  await openShell("/app/offerings/water-can");
+  expect(commerce.cart).toHaveBeenCalledTimes(1);
+  await click("Add");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 1 item");
+  expect(headerCart()?.querySelector(".customer-cart-shortcut__badge")?.textContent).toBe("1");
+  expect(element.querySelector('main a[href="/app/cart"]')).toBeNull();
+  await act(async () => (headerCart() as HTMLAnchorElement).click());
+  expect(navigate).toHaveBeenLastCalledWith("/app/cart");
+  await openShell("/app/cart");
+  expect(commerce.cart).toHaveBeenCalledTimes(2);
+  expect(element.querySelector("main h1")?.textContent).toBe("Cart");
+  expect(headerCart()?.getAttribute("aria-current")).toBe("page");
+  await act(async () => element.querySelector<HTMLButtonElement>('[aria-label="Remove one Refill"]')!.click());
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
+});
+
+it("uses the selected zonity for the header count and handles unavailable ordering", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }, { zone_id: "south", name: "South Court" }] });
+  commerce.cart.mockImplementation(async zoneID => {
+    if (zoneID === "south") throw new ApiError(404, "Unavailable");
+    return { version: 1, lines: [{ quantity: 2 }], groups: [] };
+  });
+  await openShell("/app");
+  expect(commerce.cart).not.toHaveBeenCalled();
+  const choose = async (name: string) => {
+    await act(async () => {
+      const picker = element.querySelector("select")!;
+      picker.value = Array.from(picker.options).find(option => option.label === name)!.value;
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  await choose("North Court");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 2 items");
+  await choose("South Court");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
+  await openShell("/app/cart");
+  expect(element.querySelector("main")?.textContent).toContain("Ordering is unavailable on this appliance.");
+  expect(commerce.cart).toHaveBeenCalledTimes(2);
 });

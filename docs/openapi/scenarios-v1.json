@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
   "operations": {
+    "getProviderSettings": {"owner":"provider-svc","statuses":[200,403]},
+    "updateProviderSettings": {"owner":"provider-svc","statuses":[200,400,403]},
     "findProviderMenuZonities": {"owner":"offering-svc","statuses":[200,403]},
     "searchIdentityZonities": {"owner":"geo-data-api","statuses":[200,401]},
     "listCustomerMenus": {"owner":"offering-svc","statuses":[200,403]},

@@ -381,7 +381,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers"
       },
-      "wireSha256": "61d499a53270538724e9c7ab4eb2a9daa1c22dadc789ad44928561ca88556930"
+      "wireSha256": "88918b473a824c707d40ac8b3cd035531743787ff7191111f68b9933daf5f03d"
     },
     {
       "operationId": "createRegistryGrant",
@@ -752,6 +752,25 @@
         "registration": "/api/app/v1/onboarding/nearby"
       },
       "wireSha256": "28b6e3c9b7e80141f3803d1ee48b5434de5a732a6bdf353dc323b255b0730ffd"
+    },
+    {
+      "operationId": "findProviderMenuZonities",
+      "method": "GET",
+      "path": "/api/provider/v1/offering/menu-zonities",
+      "owner": "offering-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "capabilities": [
+        "commerce"
+      ],
+      "implementation": {
+        "file": "services/offering-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/offering/menu-zonities"
+      },
+      "wireSha256": "b06fa8eca0c5677d41d248d4bbdd9714e14b05b30d305b93bd44c18791f8c52a"
     },
     {
       "operationId": "getApplianceIdentity",
@@ -1263,7 +1282,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/me"
       },
-      "wireSha256": "1074281753095c57d4f9fff8bd26facca433a162e9676b2e975c532e98ce90ad"
+      "wireSha256": "7a9f3c5178cc2e5e03132f5fc6041e885c0491230a5953925344ffd5459e76fc"
     },
     {
       "operationId": "getProviderProfile",
@@ -1279,7 +1298,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers/"
       },
-      "wireSha256": "1ff4e2303fe0473bd96b687dc3ded0844bcecdb0101a7c78a9ba427bd0208950"
+      "wireSha256": "80946d7e195650dff11c35e76c934977d7bddef144f49d4f2d595d64465751a3"
     },
     {
       "operationId": "getProviderSession",
@@ -1296,6 +1315,22 @@
         "registration": "/api/provider/v1/auth/session"
       },
       "wireSha256": "0229a44fb9f17ad9aadf41aadde178f8be143c3a1b618a1c8943d8ccc4dbbce7"
+    },
+    {
+      "operationId": "getProviderSettings",
+      "method": "GET",
+      "path": "/api/provider/v1/provider/providers/{providerID}/settings",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "e660a5600a90860aec81c7f6b97f029f7babd25f69873417d502808a7e51a68e"
     },
     {
       "operationId": "getSession",
@@ -1763,7 +1798,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/providers"
       },
-      "wireSha256": "4ccca89c7df1fce4b204e90c478de3e0663f01b2b434168bdaa0a1e46e732fd8"
+      "wireSha256": "6862446937720c716fc5a63de1aff8224cb853726043101f37b1d53369e46353"
     },
     {
       "operationId": "listOperators",
@@ -1874,7 +1909,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers"
       },
-      "wireSha256": "dff696e2e6afed8f5c79d3f44b47c5950bef36c04cea90dbbc6ac386465aeecb"
+      "wireSha256": "edb6d2b7150250368be0f1d851f1ceaa94124392be07edf71d537af2b6ff8243"
     },
     {
       "operationId": "listProviderTools",
@@ -2352,7 +2387,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/internal/v1/providers/"
       },
-      "wireSha256": "45c97ebdc84e758662f3263608624f5ccaf2a12bfada2eed38fcf0324bd67786"
+      "wireSha256": "56a925f6dae0b032ce2d92ff2fde79d865a29976beb7b46813b061aa377f45cd"
     },
     {
       "operationId": "restoreHostSystemBackup",
@@ -2517,6 +2552,23 @@
         "registration": "GET /api/v1/geo/zones/search"
       },
       "wireSha256": "af79bca91f26f005046e0d0fe09774d6b8f8b3fd264bce758009f6ff070709e7"
+    },
+    {
+      "operationId": "searchIdentityZonities",
+      "method": "GET",
+      "path": "/internal/v1/geodata/zones/search",
+      "owner": "geo-data-api",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /internal/v1/geodata/zones/search"
+      },
+      "wireSha256": "b8816490c06f23f76e10d7216d100f583e8d6dd4b7e2f4e1d2014c43dab2a0da"
     },
     {
       "operationId": "sendOperatorZonityOnboarding",
@@ -2714,7 +2766,23 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers/"
       },
-      "wireSha256": "202f09af8be7313a7cfe656197d8b22b4e0b6622803ff600acda1c1f30abc945"
+      "wireSha256": "f894b3b0314dfbc090c0d37c02e45ab920d110cc9bef10fcbbd33723c249ac9e"
+    },
+    {
+      "operationId": "updateProviderSettings",
+      "method": "PATCH",
+      "path": "/api/provider/v1/provider/providers/{providerID}/settings",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/provider/v1/provider/providers/"
+      },
+      "wireSha256": "43bcddd557d6789495d43386de804b435623a1668757fba4b870fcdac75afbe9"
     },
     {
       "operationId": "uploadFile",

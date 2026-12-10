@@ -7,6 +7,7 @@ export type IconName =
   | "alerts"
   | "analyze"
   | "artifacts"
+  | "cart"
   | "catalog"
   | "dns"
   | "files"
@@ -82,6 +83,14 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
         <svg {...common}>
           <circle cx="10.5" cy="10.5" r="5.5" />
           <path d="m15 15 5 5" />
+        </svg>
+      );
+    case "cart":
+      return (
+        <svg {...common}>
+          <path d="m2.5 3.5 2 .5 2.3 10a2 2 0 0 0 2 1.5h8.6a2 2 0 0 0 2-1.5l1.8-7.5H5.1" />
+          <circle cx="9" cy="20" r="1" />
+          <circle cx="18" cy="20" r="1" />
         </svg>
       );
     case "alerts":

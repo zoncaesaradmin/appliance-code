@@ -1,12 +1,13 @@
 import { requestJSON, type RequestOptions } from "../../platform/api/transport";
 import { collectPages } from "../../platform/api/pagination";
+import type { components } from "../../openapi-types";
 
 export type MenuItem = {
   id: string; product_id: string; name: string; description: string; variant: string;
   provider_id: string; offering_slug: string; price_minor: number; currency: string;
   published: boolean; version: number; zonities?: string[];
 };
-export type Zonity = { id: string; name: string };
+export type Zonity = components["schemas"]["OfferingZonityOption"];
 export type Menu = { provider_id: string; provider_name: string; offering_slug: string; name: string };
 export type MenuPage = { menus: Menu[]; items: MenuItem[]; next_cursor?: string; next_item?: string };
 export type CartLine = MenuItem & { quantity: number; available: boolean };
@@ -39,7 +40,7 @@ export const commerceAPI = {
     const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
     return { items: page.items, nextCursor: page.next_cursor };
   }, signal),
-  zonities: (provider: string, q: string, offset: number, signal?: AbortSignal) => call<{ zonities: Zonity[]; total: number }>("provider", "menu-zonities", { provider_id: provider, q, offset: String(offset) }, { signal }),
+  nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
   setStatus: (provider: string, item: Order, next: string) => call<void>("provider", "work", {}, { method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next } })

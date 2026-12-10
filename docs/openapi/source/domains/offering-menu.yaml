@@ -752,6 +752,14 @@ paths:
             type: integer
             minimum: 0
             maximum: 100000
+        - name: nearby
+          in: query
+          description: Use the selected provider's saved zonity search settings and order by distance.
+          schema: {type: boolean}
+        - name: selected
+          in: query
+          description: Include details for up to 100 comma-separated selected zonities in nearby mode, including outside the range.
+          schema: {type: string, maxLength: 12899}
       responses:
         '200':
           description: Successful response.
@@ -1128,24 +1136,22 @@ components:
           type: string
         next_status:
           type: string
+    OfferingZonityOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        distance_km: {type: number, minimum: 0}
     OfferingZonityPage:
       type: object
-      required:
-        - zonities
-        - total
+      required: [zonities, total]
       properties:
         zonities:
           type: array
-          items:
-            type: object
-            required:
-              - id
-              - name
-            properties:
-              id:
-                type: string
-              name:
-                type: string
-        total:
-          type: integer
-          minimum: 0
+          items: {$ref: '#/components/schemas/OfferingZonityOption'}
+        selected:
+          type: array
+          items: {$ref: '#/components/schemas/OfferingZonityOption'}
+        radius_km: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, minimum: 0}

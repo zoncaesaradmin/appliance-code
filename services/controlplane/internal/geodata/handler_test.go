@@ -392,3 +392,38 @@ func TestIdentityZoneSearch(t *testing.T) {
 		}
 	}
 }
+
+func TestIdentityZonitySearchUsesProviderRangeAndPagesByDistance(t *testing.T) {
+	key := strings.Repeat("g", 32)
+	h, err := NewHandlerWithSnapshotStoreAndIdentityToken(nearbyFakeStore{}, "internal", nil, "", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/internal/v1/geodata/zones/search?latitude=12.72&longitude=77.71&limit=1&radius_km="
+	for _, scenario := range []struct {
+		name, query, result string
+		total               int
+	}{
+		{"20 km filters distant rows", "20&selected=22222222-2222-4222-8222-222222222222", "Nearby", 1},
+		{"60 km sorts nearest first", "60", "Nearby", 2},
+		{"offset returns the next nearest", "60&offset=1", "Far", 2},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, base+scenario.query, nil)
+			r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
+			w := testdb.TraceHTTP(t, h, r)
+			var page struct {
+				Zonities []struct{ Name string }
+				Selected []struct{ Name string }
+				Total    int
+			}
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &page) != nil ||
+				len(page.Zonities) != 1 || page.Zonities[0].Name != scenario.result || page.Total != scenario.total {
+				t.Fatalf("unexpected result: %d %s", w.Code, w.Body)
+			}
+			if strings.Contains(scenario.query, "selected=") && (len(page.Selected) != 1 || page.Selected[0].Name != "Far") {
+				t.Fatalf("existing zonity outside the range was not returned: %s", w.Body)
+			}
+		})
+	}
+}
