@@ -756,3 +756,5 @@ The offering name leads the customer page and a sole provider’s name can sit d
 The customer home is a compact order summary, with checkout totals, in-progress and completed counts linking to Activity. Counts come from the complete customer history, grouped like Activity; errors remain visible instead of becoming zero. Offerings remains a separate primary tab.
 
 Customer Activity uses compact receipt cards: order reference and local date/time in the header, with provider and item details indented beneath each offering. Delivery instructions stay off the customer summary; provider work retains them.
+
+Customer Activity offers optional feedback on completed offering orders. A rating, an order-not-served report, or a note may be submitted without requiring customer confirmation. Provider work shows the submitted feedback; provider operators may complete orders while viewer roles remain read-only.

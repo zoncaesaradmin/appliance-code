@@ -6,6 +6,7 @@ import (
 	"appliance-code/sdk/golang/approval"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -474,6 +475,25 @@ func TestOfferingHTTPContract(t *testing.T) {
 	decode(success("GET", purchases+"?cursor="+next, "", "customer", 200), &orders)
 	if len(orders.Orders) != 2 || orders.Next != "" || orders.Orders[0].ID != order.ID {
 		t.Fatalf("unexpected continuation: %+v", orders)
+	}
+
+	feedback := map[string]any{"order_id": updated, "rating": 1, "not_served": true, "comment": "Not delivered"}
+	request("PATCH", purchases, encode(feedback), "customer", 404)
+	success("PATCH", work, encode(map[string]string{"provider_id": contractProvider, "order_id": updated, "status": "accepted", "next_status": "fulfilled"}), "provider", 204)
+	request("PATCH", purchases, encode(map[string]any{"order_id": updated, "rating": 6}), "customer", 400)
+	success("PATCH", purchases, encode(feedback), "customer", 204)
+	decode(success("GET", queue, "", "provider", 200), &orders)
+	var foundFeedback bool
+	for _, item := range orders.Orders {
+		if item.ID == updated && item.Feedback != nil && item.Feedback.NotServed && item.Feedback.Rating != nil && *item.Feedback.Rating == 1 && item.Feedback.Comment == "Not delivered" {
+			foundFeedback = true
+		}
+	}
+	if !foundFeedback {
+		t.Fatalf("provider did not receive feedback: %+v", orders)
+	}
+	if err := c.SaveFeedback(foundation.WithOperatorAccount(t.Context(), "operator-a"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", commerce.FeedbackInput{OrderID: updated, OrderFeedback: commerce.OrderFeedback{NotServed: true}}); !errors.Is(err, foundation.ErrNotFound) {
+		t.Fatalf("another customer could submit feedback: %v", err)
 	}
 
 	if _, err = db.ExecContext(t.Context(), `INSERT INTO offering_access_requests(id,provider_id,catalog_slug,operator_account_id,status,requested_by)

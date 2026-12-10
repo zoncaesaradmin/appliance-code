@@ -27,6 +27,7 @@ type MenuStore interface {
 	CheckoutReplay(context.Context, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
 	Checkout(context.Context, string, string, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
 	Activity(context.Context, string, string) (commerce.WorkPage, error)
+	SaveFeedback(context.Context, string, commerce.FeedbackInput) error
 	Work(context.Context, string, string, commerce.WorkQuery) (commerce.WorkPage, error)
 	SetWorkStatus(context.Context, string, string, string, string, string) error
 }
@@ -146,6 +147,14 @@ func (h Handler) customerPurchases(w http.ResponseWriter, r *http.Request) {
 		if !writeOfferingError(w, r, err) {
 			status(w, 200, list)
 		}
+	case http.MethodPatch:
+		var in commerce.FeedbackInput
+		if decodeJSON(w, r, &in, 4096) != nil {
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.SaveFeedback(r.Context(), actor, in)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
 	case http.MethodPost:
 		var in commerce.PurchaseInput
 		if decodeJSON(w, r, &in, 4096) != nil {
@@ -167,7 +176,7 @@ func (h Handler) customerPurchases(w http.ResponseWriter, r *http.Request) {
 			status(w, 201, out)
 		}
 	default:
-		menuMethod(w, r, "GET, POST")
+		menuMethod(w, r, "GET, POST, PATCH")
 	}
 }
 

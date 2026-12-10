@@ -1,3 +1,4 @@
+import type React from "react";
 import { useState } from "react";
 import { ApiError } from "../../platform/api/transport";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
@@ -80,6 +81,12 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
           <div className="offering-menu-row">{!provider && <span>Total</span>}<strong>{money(order.total_minor, order.currency)}</strong>
             {provider && canFulfill && <div className="offering-menu-quantity">{(nextStatuses[order.status] ?? []).map(next => <button className="button button--secondary" key={next} type="button" disabled={action.working} onClick={() => changeStatus(order, next)}>{nextLabels[next]}</button>)}</div>}
           </div>
+          {provider && order.feedback && <FeedbackDetails feedback={order.feedback} />}
+          {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order} onSaved={async feedback => {
+            setMore(current => current.map(item => item.id === order.id ? { ...item, feedback } : item));
+            await resource.invalidate([customerResources.orders], false, false);
+            return resource.reconcile();
+          }} />}
         </div>
       </details>)}
     </section>)}
@@ -87,4 +94,46 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
     {action.message && <p role="status">{action.message}</p>}
     {action.error && <p role="alert">{action.error}</p>}
   </section>;
+}
+
+function FeedbackDetails({ feedback }: { feedback: NonNullable<Order["feedback"]> }) {
+  return <div className="order-feedback__saved">
+    <strong>Customer feedback</strong>
+    {feedback.rating && <span>{feedback.rating} / 5</span>}
+    {feedback.not_served && <span>Order not served</span>}
+    {feedback.comment && <p>{feedback.comment}</p>}
+  </div>;
+}
+
+function CustomerFeedback({ order, onSaved }: { order: Order; onSaved: (feedback: NonNullable<Order["feedback"]>) => Promise<unknown> }) {
+  const [editing, setEditing] = useState(false);
+  const [rating, setRating] = useState(order.feedback?.rating?.toString() ?? "");
+  const [notServed, setNotServed] = useState(order.feedback?.not_served ?? false);
+  const [comment, setComment] = useState(order.feedback?.comment ?? "");
+  const action = useAction();
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const feedback = { ...(rating ? { rating: Number(rating) } : {}), not_served: notServed, comment: comment.trim() };
+    void action.run(() => commerceAPI.saveFeedback({ order_id: order.id, ...feedback }), async () => {
+      const result = await onSaved(feedback);
+      setEditing(false);
+      return result;
+    }, "Feedback saved.");
+  }
+  return <div className="order-feedback">
+    {!editing && <button type="button" className="button button--secondary" onClick={() => setEditing(true)}>{order.feedback ? "Edit feedback" : "Give feedback"}</button>}
+    {editing && <form className="workspace-form" onSubmit={submit}>
+      <label className="workspace-field">Rating (optional)
+        <select className="workspace-input" value={rating} onChange={event => setRating(event.target.value)}>
+          <option value="">No rating</option>{[1, 2, 3, 4, 5].map(value => <option value={value} key={value}>{value} / 5</option>)}
+        </select>
+      </label>
+      <label><input type="checkbox" checked={notServed} onChange={event => setNotServed(event.target.checked)} /> Order not served</label>
+      <label className="workspace-field">Feedback (optional)<textarea className="workspace-input" maxLength={500} value={comment} onChange={event => setComment(event.target.value)} /></label>
+      <div className="offering-menu-quantity"><button className="button button--primary" disabled={action.working || (!rating && !notServed && !comment.trim())}>Send feedback</button>
+        <button type="button" className="button button--secondary" disabled={action.working} onClick={() => setEditing(false)}>Cancel</button></div>
+    </form>}
+    {action.message && <p role="status">{action.message}</p>}
+    {action.error && <p role="alert">{action.error}</p>}
+  </div>;
 }

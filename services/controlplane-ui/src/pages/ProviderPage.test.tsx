@@ -925,3 +925,14 @@ it("retains customer instructions in provider work orders", async () => {
   await render("/provider/work");
   expect(element.textContent).toContain("Leave at the gate");
 });
+
+
+it("lets provider staff complete orders and see customer feedback", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, role: "provider-operator" });
+  commerce.work.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_id: provider.id, created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", offering_slug: "water-can", status: "accepted", currency: "INR", total_minor: 6000, fulfillment_details: "", lines: [], feedback: { rating: 1, not_served: true, comment: "Not delivered" } }] });
+  await render("/provider/work");
+  await act(async () => element.querySelector<HTMLElement>("details summary")!.click());
+  expect(element.textContent).toContain("Mark completed");
+  expect(element.textContent).toContain("Order not served");
+  expect(element.textContent).toContain("Not delivered");
+});

@@ -12,6 +12,7 @@
     "readOfferingCart": {"owner":"offering-svc","statuses":[200,403]},
     "changeOfferingCart": {"owner":"offering-svc","statuses":[204,403]},
     "listCustomerPurchases": {"owner":"offering-svc","statuses":[200,403]},
+    "saveCustomerOrderFeedback": {"owner":"offering-svc","statuses":[204,403]},
     "checkoutOfferingCart": {"owner":"offering-svc","statuses":[201,403]},
     "getProviderMenu": {"owner":"offering-svc","statuses":[200,403]},
     "saveProviderMenuItem": {"owner":"offering-svc","statuses":[200,403]},

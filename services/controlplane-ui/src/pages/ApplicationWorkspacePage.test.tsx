@@ -10,7 +10,7 @@ import { resetDomStorage } from "../test/domStorage";
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
+const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), saveFeedback: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
@@ -326,7 +326,7 @@ it("opens a sole provider’s menu directly without requesting the provider’s 
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   commerce.menus.mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }], items: [{ id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", price_minor: 4000, currency: "INR" }] });
   await open("/app/offerings/water-can");
-  expect(element.textContent).toContain("Local Waters");
+  expect(element.querySelector("h1")?.textContent).toBe("Water cans (by Local Waters)");
   expect(element.textContent).toContain("20 L");
   expect(element.querySelector('[aria-label="Providers"]')).toBeNull();
   expect(commerce.menu).not.toHaveBeenCalled();
@@ -583,4 +583,54 @@ it("shows compact receipt headers and indented details without customer instruct
   expect(details.open).toBe(true);
   expect(details.querySelector(".customer-order__details")?.textContent).toContain("Drinking water can · 20 L");
   expect(details.querySelector(".customer-order__details")?.textContent).toContain("Total");
+});
+
+it("collapses and reopens each customer menu item without changing the cart", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const items = [
+    { id: "refill-20", product_id: "refill", name: "Drinking water can", description: "Fresh water", variant: "20 L", price_minor: 3000, currency: "INR" },
+    { id: "refill-25", product_id: "refill", name: "Drinking water can", description: "Fresh water", variant: "25 L", price_minor: 4000, currency: "INR" },
+    { id: "bottle", product_id: "bottle", name: "Water bottle", description: "", variant: "1 L", price_minor: 1000, currency: "INR" }
+  ];
+  commerce.menus.mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }], items });
+  commerce.cart.mockResolvedValue({ version: 1, lines: [{ ...items[0], provider_id: "one", quantity: 2, available: true }], groups: [] });
+  await open("/app/offerings/water-can");
+  const toggles = element.querySelectorAll<HTMLButtonElement>(".customer-menu-product__toggle");
+  const details = element.querySelectorAll<HTMLElement>(".customer-menu-product__details");
+  expect(toggles[0].getAttribute("aria-expanded")).toBe("true");
+  expect(details[0].hidden).toBe(false);
+  await act(async () => toggles[0].click());
+  expect(toggles[0].getAttribute("aria-expanded")).toBe("false");
+  expect(details[0].hidden).toBe(true);
+  expect(details[1].hidden).toBe(false);
+  await act(async () => toggles[0].click());
+  expect(toggles[0].getAttribute("aria-expanded")).toBe("true");
+  expect(details[0].hidden).toBe(false);
+  expect(details[0].querySelector("output")?.textContent).toBe("2");
+  expect(commerce.quantity).not.toHaveBeenCalled();
+});
+
+
+it("offers optional feedback only after completion, including reporting an order not served", async () => {
+  const order = { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", purchase_id: "receipt", provider_name: "Provider", created_at: "2026-12-10T14:30:00Z", offering_name: "Water", status: "fulfilled", currency: "INR", total_minor: 3000, lines: [] };
+  commerce.activity.mockResolvedValue({ orders: [order] });
+  commerce.saveFeedback.mockImplementation(async () => {
+    commerce.activity.mockResolvedValue({ orders: [{ ...order, feedback: { rating: 1, not_served: true, comment: "Not delivered" } }] });
+  });
+  await open("/app/activity");
+  expect(element.querySelector("form")).toBeNull();
+  await act(async () => element.querySelector<HTMLElement>("details summary")!.click());
+  await click("Give feedback");
+  const select = element.querySelector<HTMLSelectElement>("form select")!;
+  await act(async () => { select.value = "1"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => {
+    const field = element.querySelector<HTMLTextAreaElement>("form textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Not delivered");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => element.querySelector("form")!.requestSubmit());
+  expect(commerce.saveFeedback).toHaveBeenCalledWith({ order_id: order.id, rating: 1, not_served: true, comment: "Not delivered" });
+  expect(element.textContent).toContain("Feedback saved.");
+  expect(element.textContent).toContain("Edit feedback");
 });

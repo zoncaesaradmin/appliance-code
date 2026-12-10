@@ -389,6 +389,20 @@ func TestPostgresFoundation(t *testing.T) {
 		}
 	})
 
+	t.Run("provider staff can fulfill but viewers cannot", func(t *testing.T) {
+		s, d, ctx := fixture(t)
+		for _, role := range []string{"provider-admin", "provider-operator"} {
+			d.role = role
+			if err := s.AuthorizeFulfillment(ctx, fixtureActor, fixtureProvider); err != nil {
+				t.Fatalf("%s: %v", role, err)
+			}
+		}
+		d.role = "provider-viewer"
+		if err := s.AuthorizeFulfillment(ctx, fixtureActor, fixtureProvider); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("viewer: %v", err)
+		}
+	})
+
 	t.Run("module entry supports read roles and declared audience", func(t *testing.T) {
 		s, d, ctx := fixture(t)
 		pending := request(t, s, ctx)

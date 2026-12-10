@@ -4,25 +4,37 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"appliance-code/services/offering-svc/internal/foundation"
 )
 
+type OrderFeedback struct {
+	Rating    *int   `json:"rating,omitempty"`
+	NotServed bool   `json:"not_served"`
+	Comment   string `json:"comment"`
+}
+type FeedbackInput struct {
+	OrderID string `json:"order_id"`
+	OrderFeedback
+}
 type WorkOrder struct {
-	ID           string      `json:"id"`
-	PurchaseID   string      `json:"purchase_id"`
-	ProviderID   string      `json:"provider_id"`
-	ProviderName string      `json:"provider_name,omitempty"`
-	Zone         string      `json:"geo_zone_id"`
-	Slug         string      `json:"offering_slug"`
-	Offering     string      `json:"offering_name"`
-	Status       string      `json:"status"`
-	Currency     string      `json:"currency"`
-	Total        int64       `json:"total_minor"`
-	Details      string      `json:"fulfillment_details"`
-	Created      time.Time   `json:"created_at"`
-	Lines        []OrderLine `json:"lines"`
+	ID           string         `json:"id"`
+	PurchaseID   string         `json:"purchase_id"`
+	ProviderID   string         `json:"provider_id"`
+	ProviderName string         `json:"provider_name,omitempty"`
+	Zone         string         `json:"geo_zone_id"`
+	Slug         string         `json:"offering_slug"`
+	Offering     string         `json:"offering_name"`
+	Status       string         `json:"status"`
+	Currency     string         `json:"currency"`
+	Total        int64          `json:"total_minor"`
+	Details      string         `json:"fulfillment_details"`
+	Created      time.Time      `json:"created_at"`
+	Lines        []OrderLine    `json:"lines"`
+	Feedback     *OrderFeedback `json:"feedback,omitempty"`
 }
 
 type CustomerOrderSummary struct {
@@ -114,7 +126,8 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		ORDER BY created_at DESC,id DESC LIMIT $5
 	)
 	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,o.total_minor,o.created_at,b.id,p.catalog_slug,b.details,
-		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor
+		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,
+ f.order_id,f.rating,f.not_served,f.comment
 	FROM recent b
 	JOIN LATERAL (
 		SELECT order_id,catalog_slug FROM offering_purchase_orders WHERE b.combined AND purchase_id=b.id AND ($6='' OR catalog_slug=$6)
@@ -124,6 +137,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	) p ON true
 	JOIN offering_orders o ON o.id=p.order_id AND ($7='' OR o.status=$7)
 	JOIN offering_order_lines l ON l.order_id=o.id
+ LEFT JOIN offering_order_feedback f ON f.order_id=o.id
 	ORDER BY b.created_at DESC,b.id DESC,o.created_at DESC,o.id DESC,l.line_number`, account, user, provider, q.Cursor, size+1, q.Slug, q.Status)
 	if err != nil {
 		return out, err
@@ -133,7 +147,10 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	for rows.Next() {
 		var o WorkOrder
 		var l OrderLine
-		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor); err != nil {
+		var feedbackID, comment sql.NullString
+		var rating sql.NullInt64
+		var notServed sql.NullBool
+		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &feedbackID, &rating, &notServed, &comment); err != nil {
 			return out, err
 		}
 		if o.PurchaseID != lastGroup {
@@ -145,6 +162,13 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 			lastGroup = o.PurchaseID
 		}
 		if len(out.Orders) == 0 || out.Orders[len(out.Orders)-1].ID != o.ID {
+			if feedbackID.Valid {
+				o.Feedback = &OrderFeedback{NotServed: notServed.Bool, Comment: comment.String}
+				if rating.Valid {
+					value := int(rating.Int64)
+					o.Feedback.Rating = &value
+				}
+			}
 			o.Offering = foundation.OfferingName(o.Slug)
 			if o.Offering == "" {
 				o.Offering = "Order details"
@@ -155,6 +179,33 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		last.Lines = append(last.Lines, l)
 	}
 	return out, rows.Err()
+}
+
+// SaveFeedback accepts a report only for the customer's own completed order.
+func (s *PostgresStore) SaveFeedback(ctx context.Context, user string, in FeedbackInput) error {
+	account := foundation.OperatorAccount(ctx)
+	in.Comment = strings.TrimSpace(in.Comment)
+	if account == "" || !actorIDPattern.MatchString(user) || !idPattern.MatchString(in.OrderID) ||
+		(in.Rating != nil && (*in.Rating < 1 || *in.Rating > 5)) || utf8.RuneCountInString(in.Comment) > 500 ||
+		(in.Rating == nil && !in.NotServed && in.Comment == "") {
+		return foundation.ErrInvalid
+	}
+	result, err := s.db.ExecContext(ctx, `INSERT INTO offering_order_feedback(order_id,rating,not_served,comment)
+ SELECT o.id,$4,$5,$6 FROM offering_orders o
+ WHERE o.id=$1 AND o.operator_account_id=$2 AND o.user_id=$3 AND o.status='fulfilled'
+ ON CONFLICT(order_id) DO UPDATE SET rating=excluded.rating,not_served=excluded.not_served,comment=excluded.comment,updated_at=now()`,
+		in.OrderID, account, user, in.Rating, in.NotServed, in.Comment)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return foundation.ErrNotFound
+	}
+	return nil
 }
 
 func (s *PostgresStore) SetWorkStatus(ctx context.Context, actor, provider, id, from, to string) error {

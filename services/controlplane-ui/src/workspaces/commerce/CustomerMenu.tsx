@@ -54,7 +54,7 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
   const sole = directory.data?.menus.length === 1 && !directory.data.next_cursor ? directory.data.menus[0] : undefined;
   const selected = profile ?? sole;
   return <div className="offering-menu-stack">
-    <header><h1>{directoryOptions[0]?.name ?? "Offering menu"}</h1>{selected && <p>{selected.provider_name}</p>}</header>
+    <header><h1>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</h1></header>
     <ResourceState {...directory} label="offering menu" />
     {directory.data && !directoryOptions.length && <p>No providers have an offering menu in this zonity yet.</p>}
     {directoryOptions.length > 0 && !sole && <div className="offering-menu-stack" aria-label="Providers">
@@ -101,16 +101,28 @@ function MenuItems({ menu, initial, zone, scope }: { menu: Menu; initial?: MenuP
     <ResourceState {...page} label="menu items" />
     {resource.error && <ResourceState {...resource} label="cart" />}
     {page.data && !products.size && <p>This provider has no items available here.</p>}
-    <ul className="offering-menu-list">{[...products].map(([id, variants]) => <li key={id} className="offering-menu-product">
-      <h2>{variants[0].name}</h2><p>{variants[0].description}</p>
+    <ul className="offering-menu-list">{[...products].map(([id, variants]) => <CustomerMenuProduct key={id} variants={variants} quantities={quantities} canEdit={canEdit} update={update} />)}</ul>
+    {cursor && <button type="button" className="button button--secondary" disabled={moreAction.working} onClick={() => void moreAction.run(() => commerceAPI.menu(zone, menu.offering_slug, menu.provider_id, cursor), next => setMore(previous => ({ ...next, items: [...previous?.items ?? [], ...next.items] })), "")}>More items</button>}
+    {(action.error || moreAction.error) && <p role="alert">{action.error || moreAction.error}</p>}
+  </div>;
+}
+
+function CustomerMenuProduct({ variants, quantities, canEdit, update }: {
+  variants: MenuPage["items"]; quantities: Map<string, number>; canEdit: boolean; update: (item: string, quantity: number) => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  return <li className="offering-menu-product customer-menu-product">
+    <h2><button type="button" className="customer-menu-product__toggle" aria-expanded={expanded} onClick={() => setExpanded(open => !open)}>
+      {variants[0].name}<span aria-hidden="true" className="customer-menu-product__chevron" />
+    </button></h2>
+    <div hidden={!expanded} className="customer-menu-product__details">
+      {variants[0].description && <p>{variants[0].description}</p>}
       <ul className="offering-menu-list">{variants.map(item => <li key={item.id} className="offering-menu-row">
         <span>{item.variant && <strong>{item.variant} · </strong>}{money(item.price_minor, item.currency)}</span>
         <Quantity label={`${item.name} ${item.variant}`.trim()} value={quantities.get(item.id) ?? 0} disabled={!canEdit} onChange={value => update(item.id, value)} />
       </li>)}</ul>
-    </li>)}</ul>
-    {cursor && <button type="button" className="button button--secondary" disabled={moreAction.working} onClick={() => void moreAction.run(() => commerceAPI.menu(zone, menu.offering_slug, menu.provider_id, cursor), next => setMore(previous => ({ ...next, items: [...previous?.items ?? [], ...next.items] })), "")}>More items</button>}
-    {(action.error || moreAction.error) && <p role="alert">{action.error || moreAction.error}</p>}
-  </div>;
+    </div>
+  </li>;
 }
 
 function Quantity({ label, value, disabled, onChange }: { label: string; value: number; disabled: boolean; onChange: (value: number) => void }) {

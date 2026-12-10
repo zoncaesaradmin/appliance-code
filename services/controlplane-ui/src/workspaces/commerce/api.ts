@@ -17,6 +17,7 @@ export type Cart = { version: number; lines: CartLine[]; groups: CartGroup[] };
 export type Order = {
   id: string; purchase_id: string; provider_id: string; provider_name?: string; geo_zone_id: string; offering_slug: string; offering_name: string;
   status: string; fulfillment_details: string; currency: string; total_minor: number; created_at: string;
+  feedback?: { rating?: number; not_served: boolean; comment: string };
   lines: { line_number: number; offering_name: string; quantity: number; line_total_minor: number }[];
 };
 export type WorkFilters = { offering: string; status: string };
@@ -36,6 +37,7 @@ export const commerceAPI = {
   checkout: (zone: string, group: CartGroup, key: string, details: string) => call<{ id: string }>("customer", "purchases", {}, {
     method: "POST", idempotencyKey: key, body: { geo_zone_id: zone, provider_id: group.provider_id, currency: group.currency, quote: group.quote, fulfillment_details: details }
   }),
+  saveFeedback: (body: operations["saveCustomerOrderFeedback"]["requestBody"]["content"]["application/json"]) => call<void>("customer", "purchases", {}, { method: "PATCH", body }),
   activity: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor }, { signal }),
   providerMenu: (provider: string, slug: string, signal?: AbortSignal) => collectPages(async cursor => {
     const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });

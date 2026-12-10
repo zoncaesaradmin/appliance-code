@@ -1244,6 +1244,27 @@
             "type": "string",
             "format": "date-time"
           },
+          "feedback": {
+            "type": "object",
+            "required": [
+              "not_served",
+              "comment"
+            ],
+            "properties": {
+              "rating": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "not_served": {
+                "type": "boolean"
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          },
           "lines": {
             "type": "array",
             "items": {
