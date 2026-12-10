@@ -8158,6 +8158,144 @@
         }
       }
     },
+    "/api/provider/v1/offering/menu-products": {
+      "post": {
+        "operationId": "saveProviderMenuProduct",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.openapi.json#/components/schemas/ProviderMenuProductUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The item and its saved variants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "./common.openapi.json#/components/schemas/OfferingMenuItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The item changed or the creation identifier is already in use.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/offering/menu-products"
+          }
+        }
+      }
+    },
     "/api/v1/operator/overview": {
       "get": {
         "operationId": "getOperatorOverview",

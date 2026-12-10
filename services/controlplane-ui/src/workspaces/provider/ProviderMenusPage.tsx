@@ -15,7 +15,7 @@ export function ProviderMenusPage({ providerID }: { providerID: string }) {
     {availability.data && !availability.error && !availability.data.commerce_enabled && <p className="workspace-muted">Offering menus are unavailable on this appliance.</p>}
     {availability.data?.commerce_enabled && !availability.error && menus && !catalog.error && (menus.length
       ? <ul className="provider-resource-list provider-menu-sections" aria-label="Offering menus">
-        {menus.map(offering => <li key={offering.slug}>
+        {menus.map(offering => <li className="workspace-resource provider-menu-card" key={offering.slug}>
           <ProviderMenuContent provider={providerID} slug={offering.slug} offeringName={offering.name} />
         </li>)}
       </ul>

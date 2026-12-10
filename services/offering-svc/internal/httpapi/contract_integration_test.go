@@ -511,4 +511,53 @@ func TestOfferingHTTPContract(t *testing.T) {
 		t.Fatal("menu item stayed published")
 	}
 
+	const products = "/api/provider/v1/offering/menu-products"
+	const creationID = "281b4ca43afc4252ad2ee1281ea27001"
+	priceSmall, priceLarge, priceXL := int64(3000), int64(5000), int64(7500)
+	product := commerce.MenuProductUpdate{ProviderID: contractProvider, Slug: "contract-second", CreationID: creationID, Name: "Test item", Variants: []commerce.MenuVariantUpdate{
+		{Name: "Small", Price: &priceSmall, Currency: "INR"},
+		{Name: "Large", Price: &priceLarge, Currency: "INR"},
+	}}
+	// The second variant fails inside the write transaction after the first insert.
+	invalidProduct := product
+	invalidProduct.Name = strings.Repeat("a", 100)
+	invalidProduct.Variants = append([]commerce.MenuVariantUpdate{}, product.Variants...)
+	invalidProduct.Variants[1].Name = strings.Repeat("b", 70)
+	request("POST", products, encode(invalidProduct), "provider", 400)
+	var persisted int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM offering_menu_products WHERE id=$1`, creationID).Scan(&persisted); err != nil || persisted != 0 {
+		t.Fatalf("failed create left a partial item: %d, %v", persisted, err)
+	}
+	var created, retry struct{ Items []commerce.MenuItem }
+	decode(success("POST", products, encode(product), "provider", 200), &created)
+	decode(success("POST", products, encode(product), "provider", 200), &retry)
+	if len(created.Items) != 2 || len(retry.Items) != 2 || retry.Items[1].ID != created.Items[1].ID || created.Items[0].Description != "" || created.Items[1].Price != priceLarge {
+		t.Fatalf("item with an optional description or creation replay failed: %+v, %+v", created, retry)
+	}
+	visible := created.Items[0]
+	visible.Published = true
+	decode(success("POST", menu, encode(visible), "provider", 200), &visible)
+	updatedPrice := priceSmall + 100
+	edit := commerce.MenuProductUpdate{ProviderID: contractProvider, Slug: product.Slug, ProductID: creationID, Name: "Updated item", Variants: []commerce.MenuVariantUpdate{
+		{ID: visible.ID, Version: visible.Version, Name: "Small", Price: &updatedPrice, Currency: "INR"},
+		{ID: created.Items[1].ID, Version: created.Items[1].Version + 1, Name: "Large", Price: &priceLarge, Currency: "INR"},
+		{Name: "Extra large", Price: &priceXL, Currency: "INR"},
+	}}
+	request("POST", products, encode(edit), "provider", 409)
+	var unchangedPrice int64
+	if err := db.QueryRowContext(t.Context(), `SELECT price_minor FROM offering_offerings WHERE id=$1`, visible.ID).Scan(&unchangedPrice); err != nil || unchangedPrice != priceSmall {
+		t.Fatalf("conflicting edit changed a variant: %d, %v", unchangedPrice, err)
+	}
+	edit.Variants[1].Version--
+	var edited struct{ Items []commerce.MenuItem }
+	decode(success("POST", products, encode(edit), "provider", 200), &edited)
+	if len(edited.Items) != 3 || !edited.Items[0].Published || edited.Items[2].Published || edited.Items[0].Price != updatedPrice || edited.Items[1].Name != edit.Name {
+		t.Fatalf("group edit lost item or variant state: %+v", edited)
+	}
+	var historyOld, historyNew int64
+	if err := db.QueryRowContext(t.Context(), `SELECT old_price,new_price FROM offering_menu_price_history WHERE item_id=$1 AND version=$2`,
+		visible.ID, edited.Items[0].Version).Scan(&historyOld, &historyNew); err != nil || historyOld != priceSmall || historyNew != updatedPrice {
+		t.Fatalf("group edit did not record the price change: %d to %d, %v", historyOld, historyNew, err)
+	}
+
 }

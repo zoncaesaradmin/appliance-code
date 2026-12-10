@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
@@ -511,8 +511,9 @@ it("retries tool failures without reloading unrelated resources", async () => {
 });
 
 
-it("shows all eligible offering menus directly and scopes add and price edits to each offering", async () => {
+it("edits each offering's items in one form with independent variant prices and an optional description", async () => {
   const item = { id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: true, version: 1, zonities: ["zone-a"] };
+  const variant = { ...item, id: "small-refill", variant: "10 L", price_minor: 2500 };
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "water-can", name: "Water can", menu_enabled: true }),
     offering({ slug: "laundry", name: "Laundry", menu_enabled: true }),
@@ -520,43 +521,72 @@ it("shows all eligible offering menus directly and scopes add and price edits to
     offering({ slug: "disabled", menu_enabled: true, participation: access({ enabled: false }) }),
     offering({ slug: "no-menu" })
   ]);
-  commerce.providerMenu.mockImplementation(async (_providerID, slug) => slug === "water-can" ? [item] : []);
-  commerce.saveItem.mockImplementation(async input => ({ ...input, id: input.id || "wash", product_id: input.product_id || "wash", version: input.version + 1 }));
+  commerce.providerMenu.mockImplementation(async (_providerID, slug) => slug === "water-can" ? [item, variant] : []);
+  commerce.saveProduct.mockImplementation(async input => ({ items: input.variants.map((row: { id?: string; version?: number; name: string; price_minor: number; currency: string }, i: number) => ({
+    id: row.id ?? `wash-${i}`, product_id: input.product_id ?? "wash", name: input.name, description: input.description,
+    variant: row.name, price_minor: row.price_minor, currency: row.currency, provider_id: input.provider_id, offering_slug: input.offering_slug,
+    published: !!row.id, version: (row.version ?? 0) + 1
+  })) }));
 
   await render("/provider");
   expect(element.querySelector('[href="/provider/dashboard/water-can/menu"]')).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
   await render("/provider/menus");
   expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offering menus");
-  expect(Array.from(element.querySelectorAll(".provider-menu-sections > li h2"), heading => heading.textContent)).toEqual(["Water can", "Laundry"]);
+  const cards = [...element.querySelectorAll(".provider-menu-sections > li.workspace-resource")];
+  expect(cards.map(card => card.querySelector("h2")?.textContent)).toEqual(["Water can", "Laundry"]);
+  expect(cards.map(card => card.querySelector(".provider-menu-count")?.textContent)).toEqual(["1 item", "0 items"]);
+  expect(cards[1].querySelector(".provider-menu-items")).toBeNull();
+  expect(element.textContent).not.toContain("Your menu is empty");
   expect(commerce.providerMenu.mock.calls.map(([id, slug]) => [id, slug])).toEqual([[provider.id, "water-can"], [provider.id, "laundry"]]);
 
-  await click('button[aria-label="Edit price for Refill 20 L"]');
-  expect(element.querySelector('input[name="name"]')).toBeNull();
+  expect(element.textContent).not.toContain("Add variant");
+  await click('button[aria-label="Edit item Refill"]');
   const form = element.querySelector("form")!;
-  const price = form.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+  expect(form.querySelectorAll('input[name="price"]')).toHaveLength(2);
+  const fill = (field: HTMLInputElement, value: string) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  await act(async () => fill(form.querySelector<HTMLInputElement>('input[name="price"]')!, "45"));
+  await click('button[aria-label="Add another variant"]');
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(price, "45");
-    price.dispatchEvent(new Event("input", { bubbles: true }));
-    form.requestSubmit();
+    fill(form.querySelectorAll<HTMLInputElement>('input[name="variant"]')[2], "30 L");
+    fill(form.querySelectorAll<HTMLInputElement>('input[name="price"]')[2], "60");
   });
-  expect(commerce.saveItem).toHaveBeenCalledWith({ ...item, price_minor: 4500 });
+  await act(async () => form.requestSubmit());
+  expect(commerce.saveProduct).toHaveBeenCalledWith(expect.objectContaining({ product_id: item.product_id, offering_slug: "water-can", variants: [
+    { id: item.id, version: 1, name: "20 L", price_minor: 4500, currency: "INR" },
+    { id: variant.id, version: 1, name: "10 L", price_minor: 2500, currency: "INR" },
+    { name: "30 L", price_minor: 6000, currency: "INR" }
+  ] }));
   expect(element.textContent).toContain("Menu saved.");
 
   await click('button[aria-label="Add item to Laundry"]');
   const addForm = element.querySelector("form")!;
+  expect(addForm.querySelector("textarea")?.required).toBe(false);
+  expect(addForm.querySelectorAll('input[name="variant"]')).toHaveLength(1);
+  await click('button[aria-label="Add another variant"]');
   await act(async () => {
     addForm.querySelector<HTMLInputElement>('input[name="name"]')!.value = "Wash and fold";
-    addForm.querySelector<HTMLTextAreaElement>("textarea")!.value = "Laundry by the bag";
-    const priceField = addForm.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(priceField, "120");
-    priceField.dispatchEvent(new Event("input", { bubbles: true }));
-    addForm.requestSubmit();
+    const names = addForm.querySelectorAll<HTMLInputElement>('input[name="variant"]');
+    const prices = addForm.querySelectorAll<HTMLInputElement>('input[name="price"]');
+    expect(Array.from(names).every(name => name.required)).toBe(true);
+    expect(Array.from(prices).every(price => price.required)).toBe(true);
+    fill(names[0], "Small bag");
+    fill(prices[0], "120");
+    fill(names[1], "Large bag");
+    fill(prices[1], "200");
   });
-  expect(commerce.saveItem).toHaveBeenLastCalledWith(expect.objectContaining({
-    provider_id: provider.id, offering_slug: "laundry", name: "Wash and fold", price_minor: 12000, published: false
+  await act(async () => addForm.requestSubmit());
+  expect(commerce.saveProduct).toHaveBeenLastCalledWith(expect.objectContaining({
+    provider_id: provider.id, offering_slug: "laundry", name: "Wash and fold", description: "", variants: [
+      { name: "Small bag", price_minor: 12000, currency: "INR" }, { name: "Large bag", price_minor: 20000, currency: "INR" }
+    ]
   }));
+  expect(commerce.saveItem).not.toHaveBeenCalled();
   expect(element.querySelector(".provider-menu-sections > li:last-child h3")?.textContent).toBe("Wash and fold");
+  expect(cards.map(card => card.querySelector(".provider-menu-count")?.textContent)).toEqual(["1 item", "1 item"]);
 });
 
 it("protects menu management and skips menu reads when commerce is unavailable", async () => {
@@ -594,7 +624,7 @@ it("keeps draft item editing and zonity management on separate routes", async ()
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court" }], total: 1 });
   commerce.saveItem.mockResolvedValue({ ...item, version: 2, zonities: ["north"] });
   await render("/provider/dashboard/water-can/menu");
-  await click('button[aria-label="Edit Refill 20 L"]');
+  await click('button[aria-label="Edit item Refill"]');
   expect(element.querySelector('input[name="name"]')).not.toBeNull();
   expect(element.querySelector('input[type="search"]')).toBeNull();
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
@@ -638,7 +668,7 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.textContent).toContain("Settings saved.");
 
   await render("/provider/zonities");
-  expect(element.querySelector("h1")?.textContent).toBe("Our Zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Zonities we serve");
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");

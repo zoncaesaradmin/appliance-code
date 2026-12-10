@@ -219,6 +219,13 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 			return m, err
 		}
 	}
+	var name, description string
+	if m.ProductID != "" {
+		name, description, err = lockMenuProduct(ctx, tx, m.ProviderID, m.Slug, m.ProductID)
+		if err != nil {
+			return m, err
+		}
+	}
 	if isNew {
 		m.ID, err = newID()
 		if err != nil {
@@ -228,7 +235,7 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 			m.ProductID = m.ID
 		}
 	} else {
-		err = scanMenuItem(tx.QueryRowContext(ctx, `SELECT `+menuColumns+` FROM `+menuTables+` WHERE o.id=$1 AND p.operator_account_id=$2 AND p.provider_id=$3 AND p.catalog_slug=$4 FOR UPDATE OF o,p`, m.ID, foundation.OperatorAccount(ctx), m.ProviderID, m.Slug), &old)
+		err = scanMenuItem(tx.QueryRowContext(ctx, `SELECT `+menuColumns+` FROM `+menuTables+` WHERE o.id=$1 AND p.operator_account_id=$2 AND p.provider_id=$3 AND p.catalog_slug=$4 FOR UPDATE OF o`, m.ID, foundation.OperatorAccount(ctx), m.ProviderID, m.Slug), &old)
 		if errors.Is(err, sql.ErrNoRows) {
 			return m, foundation.ErrNotFound
 		}
@@ -258,76 +265,20 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 		}
 	}
 
-	if isNew && m.ProductID == m.ID {
+	switch {
+	case isNew && m.ProductID == m.ID:
 		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_products(id,operator_account_id,provider_id,catalog_slug,name,description) VALUES($1,$2,$3,$4,$5,$6)`, m.ProductID, foundation.OperatorAccount(ctx), m.ProviderID, m.Slug, m.Name, m.Description); err != nil {
 			return m, err
 		}
-	} else {
-		var name, description string
-		err = tx.QueryRowContext(ctx, `SELECT name,description FROM offering_menu_products WHERE id=$1 AND operator_account_id=$2 AND provider_id=$3 AND catalog_slug=$4 FOR UPDATE`, m.ProductID, foundation.OperatorAccount(ctx), m.ProviderID, m.Slug).Scan(&name, &description)
-		if errors.Is(err, sql.ErrNoRows) {
-			return m, foundation.ErrNotFound
-		}
-		if err != nil {
+	case m.ID == m.ProductID:
+		if _, err = tx.ExecContext(ctx, `UPDATE offering_menu_products SET name=$2,description=$3 WHERE id=$1`, m.ProductID, m.Name, m.Description); err != nil {
 			return m, err
 		}
-		// Shared product metadata is edited by its original item. Other variants inherit it.
-		if m.ID == m.ProductID {
-			if _, err = tx.ExecContext(ctx, `UPDATE offering_menu_products SET name=$2,description=$3 WHERE id=$1`, m.ProductID, m.Name, m.Description); err != nil {
-				return m, err
-			}
-		} else {
-			m.Name, m.Description = name, description
-		}
+	default:
+		m.Name, m.Description = name, description
 	}
-	productID, err := catalog.NewProductId(m.ProductID)
-	if err != nil {
-		return m, foundation.ErrInvalid
-	}
-	price, err := catalog.NewPrice(m.Price, catalog.Currency(m.Currency))
-	if err != nil {
-		return m, foundation.ErrInvalid
-	}
-	product, err := catalog.NewProduct(productID, m.Name, m.Description, price, "")
-	if err != nil {
-		return m, foundation.ErrInvalid
-	}
-	variant := catalog.NewVariant(m.ID, m.ID, "", map[string]string{"Variant": m.Variant}, price, 0)
-	product = product.WithCatalog(nil, []catalog.Variant{variant})
-	itemName := product.Name()
-	if m.Variant != "" {
-		itemName += " · " + m.Variant
-	}
-	if utf8.RuneCountInString(itemName) > 160 {
-		return m, foundation.ErrInvalid
-	}
-	state := "draft"
-	if m.Published {
-		state = "published"
-	}
-	if isNew {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_provider_refs(provider_id) VALUES($1) ON CONFLICT DO NOTHING`, m.ProviderID); err != nil {
-			return m, err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_offerings(id,provider_id,catalog_slug,name,description,price_minor,currency,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, product.Variants()[0].ID(), m.ProviderID, m.Slug, itemName, product.Description(), variant.Price().Amount(), m.Currency, state); err != nil {
-			return m, err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_variants(item_id,product_id,label) VALUES($1,$2,$3)`, m.ID, m.ProductID, m.Variant); err != nil {
-			return m, err
-		}
-		m.Version = 1
-	} else {
-		if err = tx.QueryRowContext(ctx, `UPDATE offering_offerings SET name=$2,description=$3,price_minor=$4,currency=$5,status=$6,version=version+1,updated_at=now() WHERE id=$1 RETURNING version`, m.ID, itemName, product.Description(), variant.Price().Amount(), m.Currency, state).Scan(&m.Version); err != nil {
-			return m, err
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE offering_menu_variants SET label=$2 WHERE item_id=$1`, m.ID, m.Variant); err != nil {
-			return m, err
-		}
-		if old.Price != m.Price || old.Currency != m.Currency {
-			if _, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_price_history(item_id,version,actor_id,old_price,new_price,old_currency,new_currency) VALUES($1,$2,$3,$4,$5,$6,$7)`, m.ID, m.Version, actor, old.Price, m.Price, old.Currency, m.Currency); err != nil {
-				return m, err
-			}
-		}
+	if err := persistMenuVariant(ctx, tx, actor, &m, old); err != nil {
+		return m, err
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE offering_zonity_coverage SET active=false WHERE offering_id=$1 AND NOT (geo_zone_id=ANY($2))`, m.ID, append([]string{}, m.Zones...)); err != nil {
 		return m, err
@@ -344,6 +295,63 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 	}
 	m.HasCoverage = &hasCoverage
 	return m, tx.Commit()
+}
+
+func lockMenuProduct(ctx context.Context, tx *sql.Tx, provider, slug, id string) (string, string, error) {
+	var name, description string
+	err := tx.QueryRowContext(ctx, `SELECT name,description FROM offering_menu_products
+		WHERE id=$1 AND operator_account_id=$2 AND provider_id=$3 AND catalog_slug=$4 FOR UPDATE`,
+		id, foundation.OperatorAccount(ctx), provider, slug).Scan(&name, &description)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = foundation.ErrNotFound
+	}
+	return name, description, err
+}
+
+func persistMenuVariant(ctx context.Context, tx *sql.Tx, actor string, m *MenuItem, old MenuItem) error {
+	if _, err := catalog.NewProductId(m.ProductID); err != nil {
+		return foundation.ErrInvalid
+	}
+	price, err := catalog.NewPrice(m.Price, catalog.Currency(m.Currency))
+	if err != nil {
+		return foundation.ErrInvalid
+	}
+	itemName := m.Name
+	if m.Variant != "" {
+		itemName += " · " + m.Variant
+	}
+	if utf8.RuneCountInString(itemName) > 160 {
+		return foundation.ErrInvalid
+	}
+	state := "draft"
+	if m.Published {
+		state = "published"
+	}
+	if old.ID == "" {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_provider_refs(provider_id) VALUES($1) ON CONFLICT DO NOTHING`, m.ProviderID); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_offerings(id,provider_id,catalog_slug,name,description,price_minor,currency,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, m.ID, m.ProviderID, m.Slug, itemName, m.Description, price.Amount(), m.Currency, state); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_variants(item_id,product_id,label) VALUES($1,$2,$3)`, m.ID, m.ProductID, m.Variant); err != nil {
+			return err
+		}
+		m.Version = 1
+	} else {
+		if err = tx.QueryRowContext(ctx, `UPDATE offering_offerings SET name=$2,description=$3,price_minor=$4,currency=$5,status=$6,version=version+1,updated_at=now() WHERE id=$1 RETURNING version`, m.ID, itemName, m.Description, price.Amount(), m.Currency, state).Scan(&m.Version); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE offering_menu_variants SET label=$2 WHERE item_id=$1`, m.ID, m.Variant); err != nil {
+			return err
+		}
+		if old.Price != m.Price || old.Currency != m.Currency {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_price_history(item_id,version,actor_id,old_price,new_price,old_currency,new_currency) VALUES($1,$2,$3,$4,$5,$6,$7)`, m.ID, m.Version, actor, old.Price, m.Price, old.Currency, m.Currency); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // CustomerMenus pages distinct provider menus independently of the number of items.

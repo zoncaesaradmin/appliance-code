@@ -76,7 +76,7 @@ it("switches between admin links and My roles with the selected provider", async
   await choose(admin.id);
   expect(trigger.textContent).toContain(admin.name);
   expect(menuStaff()?.textContent).toBe("Staff");
-  expect(menuZonities()?.textContent).toBe("Our Zonities");
+  expect(menuZonities()?.textContent).toBe("Zonities we serve");
   expect(menuRoles()).toBeNull();
   expect(menusTab()?.textContent).toBe("Menus");
   await act(async () => menuOffering()!.click());
@@ -106,7 +106,7 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   await act(async () => trigger.click());
   const choices = () => Array.from(element.querySelectorAll<HTMLElement>(".workspace-header__menu a, .workspace-header__menu button"));
-  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Our Zonities", "Staff", "Settings", "Sign out"]);
+  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Zonities we serve", "Staff", "Settings", "Sign out"]);
   expect(element.querySelector('nav a[href="/provider/zonities"]')).toBeNull();
   await act(async () => element.querySelector("main")!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(choices()).toEqual([]);
@@ -115,7 +115,7 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   expect(navigate).toHaveBeenCalledWith("/provider/settings");
 
   await act(async () => trigger.click());
-  await act(async () => choices().find((item) => item.textContent === "Our Zonities")!.click());
+  await act(async () => choices().find((item) => item.textContent === "Zonities we serve")!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/zonities");
 
   await act(async () => trigger.click());

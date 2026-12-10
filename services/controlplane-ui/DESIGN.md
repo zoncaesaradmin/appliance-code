@@ -728,8 +728,10 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 ### Offering menu
 
-The provider’s **Menus** tab opens the menu editors for all eligible offerings. Each offering name leads its own section, with **Add item** and item-level controls in that section. The tab supplies the visible page label. Keep Dashboard focused on operating metrics.
+The provider’s **Menus** tab shows one card per eligible offering. Each card header shows the offering name, its item count and **Add item**. Count each item once across its variants and use **0 items** for an empty menu. The tab supplies the visible page label. Keep Dashboard focused on operating metrics.
 
-**Account → Our Zonities** opens the zonity list. Sort nearby results by distance and show the enabled-offering count on the right. Use green for a positive count and muted text for zero. Expand the zonity in place to show its offering switches. Keep coverage outside the configured radius reachable below nearby results.
+Put variant controls inside **Add item** and **Edit item**. Item name and optional description belong to the item. Each variant row has its own required name, price, and currency. Use **Add another** within the variants group and one **Save item** action for the form.
+
+**Account → Zonities we serve** opens the zonity list. Sort nearby results by distance and show the enabled-offering count on the right. Use green for a positive count and muted text for zero. Expand the zonity in place to show its offering switches. Keep coverage outside the configured radius reachable below nearby results.
 
 The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.

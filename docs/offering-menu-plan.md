@@ -12,7 +12,9 @@ The development baseline is a fresh install. Bulk template loading and cross-pro
 
 ## Provider workflow
 
-Provider admins open **Menus** in the workspace navigation. The page lists the items and variants for each eligible offering, with inline controls to add items, edit prices and update publication. Dashboard shows operating metrics. **Account → Our Zonities** manages coverage by offering and zonity. Menu drafts can be saved before selecting zonities. Publishing requires effective coverage. Preserve accepted order prices and record the actor and previous price on an edit. **Work** lists orders across offerings and shows each offering’s fulfillment status. Filters apply to the full queue, and a checkout’s offering orders appear together on an unfiltered page.
+Provider admins open **Menus** in the workspace navigation. The page lists the items and variants for each eligible offering, with inline controls to add items, edit prices and update publication. Dashboard shows operating metrics. **Account → Zonities we serve** manages coverage by offering and zonity. Menu drafts can be saved before selecting zonities. Publishing requires effective coverage. Preserve accepted order prices and record the actor and previous price on an edit. **Work** lists orders across offerings and shows each offering’s fulfillment status. Filters apply to the full queue, and a checkout’s offering orders appear together on an unfiltered page.
+
+**Add item** and **Edit item** open the same form. Enter the item name and an optional description once. Add one or more variants inside the form, each with a distinct name, required price and currency. Save the item and its variants in one transaction. Existing variants keep their publication and coverage. New variants start as drafts.
 
 **Account → Settings** sets the provider location and serving area radius in kilometers. Use the current location or pick a point on the map. The form displays the coordinates and saves `zonities.search` within the provider's settings JSON document. One settings endpoint reads or updates the document, and the provider context includes it.
 
@@ -22,7 +24,7 @@ The platform owns the offering definition. The operator controls where that offe
 
 ### Nearby zonities for providers
 
-1. **Our Zonities** uses the provider location from **Settings**. Link to that setup from discovery when the provider has yet to save a location.
+1. **Zonities we serve** uses the provider location from **Settings**. Link to that setup from discovery when the provider has yet to save a location.
 2. Automatically show every account-visible zonity within the provider's saved search range, nearest first. The settings form starts at **10 km** and accepts **1–100 km**. Use Geo's straight-line distance to the zonity center and a stable order for equal distances. Load more results as needed to expose the full list. The initial page has no search field or manual add step.
 3. Show the zonity name and the count of offerings this provider has enabled there. Use a muted **0 enabled** label for zero coverage and green for a positive count. Expanding a row shows offering switches and availability reasons. Save each setting independently and update the count after confirmation.
 4. Refresh nearby results and coverage when opening the page and when returning to it after it was backgrounded. Newly created or newly visible zonities appear in distance order, with zero enabled offerings if the provider has no coverage there. Providers just turn on the offerings they want to serve. Mark previously loaded results as stale when a refresh fails. The page works independently of notifications.

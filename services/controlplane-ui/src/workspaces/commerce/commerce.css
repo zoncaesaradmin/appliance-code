@@ -16,5 +16,21 @@
 .offering-provider-switch button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
 .offering-menu-quantity output { min-inline-size: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
 .offering-menu-quantity .button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: .5rem; }
+.provider-menu-actions { margin-inline-start: auto; }
+.provider-menu-count { font-variant-numeric: tabular-nums; }
+.provider-menu-card .provider-menu-items > .offering-menu-product {
+  padding: var(--workspace-space-3) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--workspace-border);
+  border-radius: 0;
+  background: transparent;
+}
 .offering-menu-fields { border: 0; padding: 0; min-width: 0; margin: 0; }
 .offering-menu-price-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(5.5rem, 1fr); gap: var(--workspace-space-3, .75rem); }
+.provider-menu-variant-editor {
+  display: grid;
+  gap: var(--workspace-space-3);
+  min-inline-size: 0;
+  padding-block-start: var(--workspace-space-3);
+  border-block-start: 1px solid var(--workspace-border);
+}

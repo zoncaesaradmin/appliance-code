@@ -101,6 +101,7 @@ Paths identify existing API families; exact route/method contracts remain in
 | Provider profile POST/PATCH `/api/provider/v1/provider/providers` | Create: resolve context once; edit: patch returned profile into context; no offering/tool reads |
 | Provider users POST `.../providers/{id}/users` | Reconcile staff and context, including self-demotion; retain children |
 | Provider offering request POST / participation PATCH | One composed `operator-offerings` collection shared by Offerings and Dashboard. Auto-approved participation needs no extra enable write. |
+| Provider menu product POST `.../menu-products` | Save the item and all variants transactionally. Reconcile the returned variants in the selected offering menu. Create retries reuse the same creation identifier. |
 | Provider tool PATCH `.../providers/{id}/tools/{tool}` | Patch returned tool; zero follow-up GET |
 | Operator offering catalog PUT `/api/v1/operator/offerings` | Replace returned complete catalog/version; zero follow-up GET |
 | Operator offering request review POST | Replace returned request on the unfiltered current page; mark other request filters/counts stale; no history scan |

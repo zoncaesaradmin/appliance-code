@@ -20,6 +20,7 @@ type MenuStore interface {
 	CustomerMenus(context.Context, string, string, string, string, string) (commerce.MenuPage, error)
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
+	SaveMenuProduct(context.Context, string, commerce.MenuProductUpdate) ([]commerce.MenuItem, error)
 	Cart(context.Context, string, string) (commerce.CartView, error)
 	ChangeCart(context.Context, string, commerce.CartChange) error
 	CheckoutReplay(context.Context, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
@@ -204,6 +205,32 @@ func (h Handler) providerMenu(w http.ResponseWriter, r *http.Request) {
 		}
 	default:
 		menuMethod(w, r, "GET, POST")
+	}
+}
+
+func (h Handler) providerMenuProduct(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost {
+		menuMethod(w, r, "POST")
+		return
+	}
+	var in commerce.MenuProductUpdate
+	if decodeJSON(w, r, &in, 1<<20) != nil {
+		return
+	}
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, in.ProviderID)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	items, err := h.Menus.SaveMenuProduct(foundation.WithOperatorAccount(r.Context(), account), actor, in)
+	if !writeOfferingError(w, r, err) {
+		status(w, http.StatusOK, map[string]any{"items": items})
 	}
 }
 

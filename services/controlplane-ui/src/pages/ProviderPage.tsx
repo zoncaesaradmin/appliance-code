@@ -47,7 +47,7 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     : <section className="mobile-workspace__page"><h1 className="sr-only">Offering menus</h1><p>Only provider admins can manage offering menus.</p></section>;
   if (route === "zonities") return provider?.active && role === "provider-admin"
     ? <ProviderZonitiesPage key={provider.id} provider={provider} />
-    : <section className="mobile-workspace__page"><h1>Our Zonities</h1><p>Only provider admins can manage zonities.</p></section>;
+    : <section className="mobile-workspace__page"><h1>Zonities we serve</h1><p>Only provider admins can manage zonities.</p></section>;
   if (route === "tools") return <ProviderToolsPage key={provider?.id || "public"} />;
   if (!provider) return <section><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><a href="/provider">Complete profile</a></section>;
   if (route === "offerings" && (!provider.active || role !== "provider-admin")) {

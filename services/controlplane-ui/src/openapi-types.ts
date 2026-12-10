@@ -2389,6 +2389,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/offering/menu-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveProviderMenuProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/overview": {
         parameters: {
             query?: never;
@@ -4017,6 +4033,24 @@ export interface components {
             advertisedName?: string;
             message?: string;
         };
+        ProviderMenuProductUpdate: {
+            provider_id: string;
+            offering_slug: string;
+            /** @description Existing item identifier. */
+            product_id?: string;
+            /** @description Client-generated identifier to reuse when retrying a creation. */
+            creation_id?: string;
+            name: string;
+            description?: string;
+            /** @description All existing variants with their versions, plus any new variants. Existing publication and coverage are preserved. */
+            variants: {
+                id?: string;
+                version?: number;
+                name: string;
+                price_minor: number;
+                currency: string;
+            }[];
+        } & (unknown | unknown);
         ProviderZonityCoverage: {
             enabled: {
                 zonity_id: string;
@@ -9728,6 +9762,104 @@ export interface operations {
             };
             /** @description Request rejected. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    saveProviderMenuProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderMenuProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description The item and its saved variants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OfferingMenuItem"][];
+                    };
+                };
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The item changed or the creation identifier is already in use. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
