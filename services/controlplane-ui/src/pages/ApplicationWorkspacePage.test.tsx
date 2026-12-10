@@ -43,7 +43,11 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 
 async function open(pathname: string) {
-  await act(async () => root.render(<ResourceBoundary audience="customer"><ApplicationWorkspacePage pathname={pathname} authenticated /></ResourceBoundary>));
+  await act(async () => renderWorkspace(pathname));
+}
+
+function renderWorkspace(pathname: string) {
+  root.render(<ResourceBoundary audience="customer"><ApplicationWorkspacePage pathname={pathname} authenticated /></ResourceBoundary>);
 }
 
 async function render(surface: "dialog" | "page") {
@@ -163,7 +167,8 @@ it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches
   expect(element.querySelector("select")?.value).toBe("resident");
 });
 
-it.each(["dialog", "page"] as const)("joins once as a resident by default from the %s and returns to Offerings", async (surface) => {
+it.each(["dialog", "page"] as const)("joins once as a resident by default from the %s and confirms without browsing offerings", async (surface) => {
+  navigate.mockImplementation(renderWorkspace);
   await render(surface);
   await click("Request access");
   expect(api.join).not.toHaveBeenCalled();
@@ -182,33 +187,35 @@ it.each(["dialog", "page"] as const)("joins once as a resident by default from t
     { zone_id: zone.id, name: zone.name }
   ] });
   await act(async () => finish(approved));
-  if (surface === "page") {
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/app", true);
-    await open("/app");
-  }
-  const heading = element.querySelector("h1");
-  expect(heading?.textContent).toBe("Offerings");
-  expect(heading?.classList.contains("sr-only")).toBe(true);
+  expect(navigate).toHaveBeenCalledExactlyOnceWith("/app/discover/result", true);
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Join result");
   expect(document.activeElement?.textContent).toBe(`You joined ${zone.name}.`);
   expect(element.querySelector('[role="dialog"], input[type="radio"]')).toBeNull();
   expect(element.textContent).toContain(`You joined ${zone.name}.`);
   expect(element.textContent).not.toContain("Choose a zonity");
   expect(element.textContent).not.toContain("Find a zonity");
+  expect(element.querySelector("select, h2")).toBeNull();
+  expect(commerce.menus).not.toHaveBeenCalled();
+  await open("/app");
+  expect(element.textContent).not.toContain("You joined");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
   expect(Array.from(element.querySelectorAll("option"), (option) => option.label)).toEqual(["Another community", zone.name]);
+  expect(commerce.menus).toHaveBeenCalledExactlyOnceWith(zone.id, "", "", expect.any(AbortSignal));
   expect(api.memberships).toHaveBeenCalledTimes(surface === "dialog" ? 2 : 1);
 });
 
-it("closes the picker and shows the pending membership type on Offerings", async () => {
+it("closes the picker and shows the pending membership type on the join result page", async () => {
   api.join.mockResolvedValue({ zone_id: zone.id, status: "pending", approval_mode: "admin_review", membership_type: "resident" });
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
   await click("Request access");
+  await open("/app/discover/result");
   expect(element.querySelector('[role="dialog"]')).toBeNull();
-  expect(element.querySelector("h1")?.textContent).toBe("Offerings");
+  expect(element.querySelector("h1")?.textContent).toBe("Join result");
   expect(element.querySelector('[role="status"]')?.textContent).toBe(`Your request to join ${zone.name} as a resident is awaiting approval.`);
   expect(element.textContent).not.toContain("Find a zonity");
   expect(api.memberships).toHaveBeenCalledOnce();
+  expect(commerce.menus).not.toHaveBeenCalled();
 });
 
 it("keeps the picker open when the join request fails", async () => {
@@ -221,17 +228,20 @@ it("keeps the picker open when the join request fails", async () => {
   expect(dialog?.querySelector('input[type="radio"]:checked')).not.toBeNull();
 });
 
-it("keeps other memberships usable while a new membership refresh is incomplete", async () => {
+it("lets the customer retry membership refresh before opening offerings", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }] });
   await render("page");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
   await click("Request access");
-  await open("/app");
-  expect(element.querySelector("h2")?.textContent).toBe("Another community");
+  await open("/app/discover/result");
+  expect(element.textContent).not.toContain("Another community");
   expect(element.textContent).toContain("Refresh zonity memberships");
 
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }, { zone_id: zone.id, name: zone.name }] });
   await click("Refresh zonity memberships");
+  expect(element.textContent).not.toContain("Refresh zonity memberships");
+  expect(commerce.menus).not.toHaveBeenCalled();
+  await open("/app");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
 
   const nextZone = { ...zone, id: "next", name: "Next community" };
@@ -242,9 +252,10 @@ it("keeps other memberships usable while a new membership refresh is incomplete"
   await chooseMembershipType("non_resident");
   await click("Request access");
   expect(api.join).toHaveBeenLastCalledWith(nextZone.id, 12, 77, "non_resident");
+  await open("/app/discover/result");
+  expect(element.textContent).toContain("Your request to join Next community is awaiting approval.");
   await open("/app");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
-  expect(element.textContent).toContain("Your request to join Next community is awaiting approval.");
 });
 
 it("preserves tokenized full-page discovery, cached fallback and fresh geolocation", async () => {
@@ -343,16 +354,23 @@ it("refreshes Activity after checkout even when its previous result was empty", 
 
 
 async function openShell(pathname: string) {
-  await act(async () => root.render(<ApplicationShell pathname={pathname} authenticated onLogout={async () => {}} />));
+  await act(async () => renderShell(pathname));
+}
+
+function renderShell(pathname: string) {
+  root.render(<ApplicationShell pathname={pathname} authenticated onLogout={async () => {}} />);
 }
 
 function headerCart() {
   return element.querySelector('header a[href="/app/cart"]');
 }
 
-it("keeps the empty cart in the header when a customer joins a zonity", async () => {
+it("shows the join result and opens the membership table from the customer header", async () => {
+  navigate.mockImplementation(renderShell);
   await openShell("/app");
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
+  const statusLink = () => element.querySelector<HTMLAnchorElement>('header a[href="/app/memberships"]')!;
+  expect(statusLink().getAttribute("aria-label")).toBe("Zonity membership status");
   expect(commerce.cart).not.toHaveBeenCalled();
   await click("Find a zonity");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
@@ -361,12 +379,33 @@ it("keeps the empty cart in the header when a customer joins a zonity", async ()
     return approved;
   });
   await click("Request access");
-  expect(element.querySelector('main h1.sr-only')?.textContent).toBe("Offerings");
+  expect(element.querySelector('main [role="status"]')?.textContent).toBe(`You joined ${zone.name}.`);
+  expect(element.querySelector("main table, main h2, main select")).toBeNull();
+  expect(statusLink().getAttribute("aria-label")).toBe("Zonity membership status, active");
   expect(element.querySelector('main a[href="/app/cart"]')).toBeNull();
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
   expect(headerCart()?.querySelector(".customer-cart-shortcut__badge")).toBeNull();
   expect(commerce.cart).toHaveBeenCalledExactlyOnceWith(zone.id, expect.any(AbortSignal));
+  expect(commerce.menus).not.toHaveBeenCalled();
+  await act(async () => statusLink().click());
+  expect(navigate).toHaveBeenLastCalledWith("/app/memberships");
+  expect(statusLink().getAttribute("aria-current")).toBe("page");
+  expect(Array.from(element.querySelectorAll("main thead th"), cell => cell.textContent)).toEqual(["Zonity", "Membership type"]);
+  expect(Array.from(element.querySelectorAll("main tbody :is(th, td)"), cell => cell.textContent)).toEqual([zone.name, "Resident"]);
   expect(api.memberships).toHaveBeenCalledTimes(2);
+});
+
+it("lists every zonity with its recorded membership type and handles missing legacy types", async () => {
+  api.memberships.mockResolvedValue({ memberships: [
+    { zone_id: "north", name: "North Court", membership_type: "resident" },
+    { zone_id: "south", name: "South Court", membership_type: "non_resident" },
+    { zone_id: "east", name: "East Court" }
+  ] });
+  await open("/app/memberships");
+  expect(Array.from(element.querySelectorAll("tbody tr"), row => Array.from(row.children, cell => cell.textContent))).toEqual([
+    ["North Court", "Resident"], ["South Court", "Non-resident"], ["East Court", "Unspecified"]
+  ]);
+  expect(commerce.menus).not.toHaveBeenCalled();
 });
 
 it("shares one cart read with the menu and updates the header when a quantity changes", async () => {

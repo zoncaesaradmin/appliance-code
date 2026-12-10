@@ -19,7 +19,8 @@ interface LocationMapProps {
   interactive?: boolean;
   onSelect?: (location: MapLocation) => void;
   label?: string;
-  /** Initial / reset zoom when the selected location changes. */
+  markerLabel?: string;
+  /** Initial zoom when opening the map. */
   defaultZoom?: number;
 }
 
@@ -58,7 +59,7 @@ function project(location: MapLocation, zoom: number): { x: number; y: number } 
 
 function unproject(point: { x: number; y: number }, zoom: number): MapLocation {
   const scale = TILE_SIZE * 2 ** zoom;
-  const longitude = point.x / scale * 360 - 180;
+  const longitude = ((point.x / scale * 360) % 360 + 360) % 360 - 180;
   const latitudeRadians = Math.atan(Math.sinh(Math.PI * (1 - 2 * point.y / scale)));
   return { latitude: latitudeRadians * 180 / Math.PI, longitude };
 }
@@ -80,7 +81,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
   const interactiveRef = useRef(props.interactive);
   const onSelectRef = useRef(props.onSelect);
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
-  const locationLabel = props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location";
+  const locationLabel = props.markerLabel ?? (props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location");
 
   interactiveRef.current = props.interactive;
   onSelectRef.current = props.onSelect;
@@ -97,7 +98,7 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
           container: containerRef.current,
           style: props.style,
           center: [props.location.longitude, props.location.latitude],
-          zoom: DEFAULT_ZOOM,
+          zoom: props.defaultZoom ?? DEFAULT_ZOOM,
           attributionControl: { compact: true }
         });
         mapRef.current = map;
@@ -114,11 +115,11 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
         });
         map.on("click", (event) => {
           if (!interactiveRef.current || !onSelectRef.current) return;
-          onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+          onSelectRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.wrap().lng });
         });
-        map.on("moveend", () => {
-          if (!interactiveRef.current || !onSelectRef.current) return;
-          const center = map.getCenter();
+        map.on("moveend", event => {
+          if (!interactiveRef.current || !onSelectRef.current || !event.originalEvent) return;
+          const center = map.getCenter().wrap();
           onSelectRef.current({ latitude: center.lat, longitude: center.lng });
         });
         if (typeof ResizeObserver !== "undefined") {
@@ -207,14 +208,15 @@ function ConfiguredLocationMap(props: LocationMapProps & { style: string }): Rea
 
 function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
   const defaultZoom = props.defaultZoom ?? DEFAULT_ZOOM;
+  const minimumZoom = Math.min(MIN_ZOOM, defaultZoom);
   const [zoom, setZoom] = useState(defaultZoom);
-  const locationLabel = props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location";
+  const locationLabel = props.markerLabel ?? (props.label?.toLowerCase().includes("pinned") ? "Selected search location" : "Current location");
   const center = project(props.location, zoom);
   const gridSize = `${Math.max(1.5, 3.6 - (zoom - MIN_ZOOM) * 0.28)}rem`;
 
   useEffect(() => {
     setZoom(defaultZoom);
-  }, [defaultZoom, props.location.latitude, props.location.longitude]);
+  }, [defaultZoom]);
 
   function selectLocation(event: React.MouseEvent<HTMLDivElement>): void {
     if (!props.interactive || !props.onSelect) return;
@@ -227,14 +229,25 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
 
   function changeZoom(delta: number, event: React.MouseEvent<HTMLButtonElement>): void {
     event.stopPropagation();
-    setZoom((current) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current + delta)));
+    setZoom((current) => Math.min(MAX_ZOOM, Math.max(minimumZoom, current + delta)));
+  }
+
+  function movePin(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget || !props.interactive || !props.onSelect) return;
+    const offsets: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
+    const offset = offsets[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    props.onSelect(unproject({ x: center.x + offset[0], y: center.y + offset[1] }, zoom));
   }
 
   return <div
     className={`application-location-map${props.interactive ? " application-location-map--interactive" : ""}`}
     role={props.interactive ? "application" : undefined}
+    tabIndex={props.interactive ? 0 : undefined}
     aria-label={props.label ?? "Location map"}
     onClick={selectLocation}
+    onKeyDown={movePin}
   >
     <div className="application-location-map__surface" aria-hidden="true" style={{ backgroundSize: `100% 100%, 100% 100%, ${gridSize} ${gridSize}, ${gridSize} ${gridSize}` }} />
     <div className="application-location-map__veil" aria-hidden="true" />
@@ -251,9 +264,9 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
     {props.interactive ? <span className="application-location-map__selection-pin" aria-label="Selected location" /> : <span className="application-location-map__user" aria-label="Selected location" />}
     <div className="application-location-map__zoom" role="group" aria-label="Map zoom">
       <button className="application-location-map__zoom-button" type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>+</button>
-      <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={(event) => changeZoom(-1, event)}>−</button>
+      <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= minimumZoom} onClick={(event) => changeZoom(-1, event)}>−</button>
     </div>
-    {props.interactive ? <span className="application-location-map__hint">Click or drag the map to place a pin</span> : null}
+    {props.interactive ? <span className="application-location-map__hint">Tap the map or use the arrow keys to move the pin</span> : null}
     <span className="application-location-map__label">{locationLabel} · z{zoom}</span>
   </div>;
 }

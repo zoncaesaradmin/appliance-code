@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Card, LocationMap, PageFrame } from "../components";
 import { Icon } from "../components/Icon";
 import { navigate } from "../lib/navigate";
@@ -7,18 +7,14 @@ import type { ActiveMembership, MembershipType, NearbyZone } from "../lib/applic
 import { useNearbyDiscovery, type GeoLocation, type ZonityJoinResult } from "../workspaces/customer/useNearbyDiscovery";
 import { offeringModules } from "../offerings/registry";
 import { ResourceState } from "../platform/components/AsyncFeedback";
-import { useResourceClient } from "../platform/ResourceBoundary";
 import { ResourceLink } from "../platform/ResourceLink";
 import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
-import { isCustomerOfferingsHome } from "../workspaces/customer/routes";
+import { MembershipStatusPage, membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
+import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
 import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
 import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import "../platform/components/workspace-dialog.css";
-import "../workspaces/customer/account-pages.css";
-
-type JoinOutcome = { result: ZonityJoinResult; awaitingMembership: boolean };
-const membershipTypeLabels: Record<MembershipType, string> = { resident: "Resident", non_resident: "Non-resident" };
 
 function zonityLabel(membership: ActiveMembership) {
   return membership.membership_type ? `${membership.name} · ${membershipTypeLabels[membership.membership_type]}` : membership.name;
@@ -51,48 +47,47 @@ export function ApplicationWorkspacePage(props: {
   authenticated?: boolean;
   layout?: (content: React.JSX.Element, selection: CustomerZonitySelection) => React.JSX.Element;
 }): React.JSX.Element {
-  const [zonity, setZonity] = useState("");
-  const [joinOutcome, setJoinOutcome] = useState<JoinOutcome>();
-  const preferredZoneID = joinOutcome?.awaitingMembership ? joinOutcome.result.zoneID : undefined;
+  const [selection, setSelection] = useState<CustomerZonitySelection>({ key: "" });
+  const [joinResult, setJoinResult] = useState<ZonityJoinResult>();
   function finishJoin(result: ZonityJoinResult) {
-    setJoinOutcome({ result, awaitingMembership: result.status === "approved" });
-    if (props.pathname !== "/app" || window.location.search) navigate("/app", true);
+    setJoinResult(result);
+    if (result.status === "approved") setSelection({ key: "", preferredZoneID: result.zoneID });
+    navigate(customerJoinResultPath, true);
   }
-  function selectJoinedZonity(key: string) {
-    setZonity(key);
-    setJoinOutcome((current) => current && { ...current, awaitingMembership: false });
-  }
+  const selectZonity = useCallback((key: string) => setSelection({ key }), []);
   const content = renderPage();
-  return props.layout ? props.layout(content, { key: zonity, preferredZoneID }) : content;
+  return props.layout ? props.layout(content, selection) : content;
 
   function renderPage() {
     const module = offeringModules.resolve(props.pathname);
-    if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
+    if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
-    if (commercePage) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} zonity={zonity} preferredZoneID={preferredZoneID} onSelectZonity={setZonity} />;
+    if (commercePage) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     if (module) return <section><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
     if (props.pathname === "/app/discover") {
       return <NearbyDiscoveryPage onJoined={finishJoin} />;
     }
+    if (props.pathname === customerJoinResultPath) return joinResult ? <ApplicationJoinResult result={joinResult} /> : <MembershipStatusPage />;
+    if (props.pathname === customerMembershipStatusPath) return <MembershipStatusPage />;
     if (props.pathname === "/app/activity") return <OrderList />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
     if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
     if (props.pathname === "/app/settings") return <WorkspaceSettings links={[
-      { label: "Your zonities", path: "/app/account" },
+      { label: "Your zonities", path: customerMembershipStatusPath },
       { label: "Find a zonity", path: "/app/discover" }
     ]} />;
     // The router renders the workspace at the host root before replacing it with /app.
     if (isCustomerOfferingsHome(props.pathname)) {
-      return <ApplicationLandingPage zonity={zonity} onSelectZonity={setZonity} joinOutcome={joinOutcome} onJoined={finishJoin} onConfirmMembership={selectJoinedZonity} />;
+      return <ApplicationLandingPage selection={selection} onSelectZonity={selectZonity} onJoined={finishJoin} />;
     }
     return <section className="mobile-workspace__page"><h1>Page not found</h1><ResourceLink href="/app">Back to offerings</ResourceLink></section>;
   }
 }
 
-function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname: string }>; pathname: string; zonity: string; preferredZoneID?: string; onSelectZonity: (key: string) => void }) {
+function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname: string }>; pathname: string; selection: CustomerZonitySelection; onSelectZonity: (key: string) => void }) {
   const membership = useCustomerMemberships();
   const memberships = membership.data?.memberships;
-  const selected = selectedMembership(memberships, { key: props.zonity, preferredZoneID: props.preferredZoneID });
+  const selected = selectedMembership(memberships, props.selection);
   return <section className="mobile-workspace__page">
     <ResourceState {...membership} label="zonity memberships" />
     {memberships && !membership.error && (selected
@@ -104,48 +99,48 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
   </section>;
 }
 
-function ApplicationLandingPage(props: {
-  zonity: string;
+function ApplicationJoinResult({ result }: { result: ZonityJoinResult }) {
+  const membership = useCustomerMemberships();
+  const announcement = useRef<HTMLParagraphElement>(null);
+  const joined = !membership.error && membership.data?.memberships.some(item => item.zone_id === result.zoneID &&
+    (!result.membershipType || result.membershipType === item.membership_type));
+  const type = result.membershipType && membershipTypeLabels[result.membershipType].toLowerCase();
+  const messages = {
+    approved: `You joined ${result.name}.`,
+    pending: `Your request to join ${result.name}${type ? ` as a ${type}` : ""} is awaiting approval.`,
+    rejected: `Your request to join ${result.name} was declined.`
+  };
+  const status = result.status === "pending" && joined ? "approved" : result.status;
+  useEffect(() => { announcement.current?.focus(); }, [result]);
+  return <section className="mobile-workspace__page">
+    <h1 className="sr-only">Join result</h1>
+    <p ref={announcement} role="status" tabIndex={-1}>{messages[status]}</p>
+    {result.status === "approved" && !joined && <>
+      {membership.error && <ResourceState {...membership} label="zonity memberships" />}
+      {membership.data && !membership.refreshing && !membership.error && <div>
+        <button className="button button--secondary" type="button" onClick={() => void membership.retry()}>Refresh zonity memberships</button>
+      </div>}
+    </>}
+  </section>;
+}
+
+function ApplicationLandingPage({ selection, onSelectZonity, onJoined }: {
+  selection: CustomerZonitySelection;
   onSelectZonity: (key: string) => void;
-  joinOutcome?: JoinOutcome;
   onJoined: (result: ZonityJoinResult) => void;
-  onConfirmMembership: (key: string) => void;
 }): React.JSX.Element {
-  const cache = useResourceClient();
   const membership = useCustomerMemberships();
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
-  const announcement = useRef<HTMLParagraphElement>(null);
   const memberships = membership.data?.memberships;
-  const { zonity, onSelectZonity, joinOutcome, onConfirmMembership } = props;
-  const joinResult = joinOutcome?.result;
-  const awaitingMembership = joinOutcome?.awaitingMembership;
-  const joinedZone = memberships?.find((item) => item.zone_id === joinResult?.zoneID);
-  const selected = selectedMembership(memberships, { key: zonity, preferredZoneID: awaitingMembership ? joinResult?.zoneID : undefined });
-  const waitingForMembership = awaitingMembership && !joinedZone;
-  const pending = joinResult?.status === "pending" && !joinedZone;
-  const pendingType = joinResult?.membershipType ? membershipTypeLabels[joinResult.membershipType].toLowerCase() : "";
-  const canFindZonity = !memberships?.length && !waitingForMembership && !pending;
-  const showZonityPanel = Boolean(memberships?.length) || canFindZonity && Boolean(memberships || membership.error);
+  const selected = selectedMembership(memberships, selection);
+  const canFindZonity = !memberships?.length && !membership.refreshing && Boolean(memberships || membership.error);
   useEffect(() => {
-    if (joinResult) announcement.current?.focus();
-  }, [joinResult]);
-  useEffect(() => {
-    if (zonity && memberships && !memberships.some((item) => zonityKey(item) === zonity)) onSelectZonity("");
-  }, [memberships, zonity, onSelectZonity]);
-  useEffect(() => {
-    if (awaitingMembership && joinedZone && !membership.error) onConfirmMembership(zonityKey(joinedZone));
-  }, [awaitingMembership, joinedZone, membership.error, onConfirmMembership]);
+    if (selection.key && memberships && !memberships.some((item) => zonityKey(item) === selection.key)) onSelectZonity("");
+  }, [memberships, selection.key, onSelectZonity]);
   return <section className="mobile-workspace__page">
     <h1 className="sr-only">Offerings</h1>
-    {joinResult?.status === "approved" && (awaitingMembership || joinedZone) && <p ref={announcement} role="status" tabIndex={-1}>You joined {joinResult.name}.</p>}
-    {pending && <p ref={announcement} role="status" tabIndex={-1}>Your request to join {joinResult.name}{pendingType && ` as a ${pendingType}`} is awaiting approval.</p>}
-    {joinResult?.status === "rejected" && <p ref={announcement} role="status" tabIndex={-1}>Your request to join {joinResult.name} was declined.</p>}
     <ResourceState {...membership} label="zonity memberships" />
-    {waitingForMembership && !membership.loading && !membership.refreshing && !membership.error && <div>
-      <p>Your updated membership hasn’t loaded yet.</p>
-      <button className="button button--secondary" type="button" onClick={() => void membership.retry()}>Refresh zonity memberships</button>
-    </div>}
-    {showZonityPanel && (
+    {(!!memberships?.length || canFindZonity) && (
       <section className="mobile-workspace__section">
         {memberships && <>
           {memberships.length > 1 && (
@@ -156,18 +151,15 @@ function ApplicationLandingPage(props: {
               </select>
             </label>
           )}
-          {selected ? <>
-            {memberships.length === 1 && <h2>{zonityLabel(selected)}</h2>}
-            <CustomerMenus key={zonityKey(selected)} zone={selected.zone_id} account={selected.operator_account_id} />
-          </> : <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
+          {selected ? <CustomerMenus key={zonityKey(selected)} zone={selected.zone_id} account={selected.operator_account_id} />
+            : <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
         </>}
         {canFindZonity && <button className="button button--primary" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity</button>}
       </section>
     )}
     {joinDialogOpen && <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={(result) => {
       setJoinDialogOpen(false);
-      props.onJoined(result);
-      if (!cache && result.status === "approved") void membership.retry();
+      onJoined(result);
     }} />}
   </section>;
 }
@@ -286,7 +278,7 @@ function NearbyDiscoveryPage(props: { onJoined: (result: ZonityJoinResult) => vo
   const { zones, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive } = useNearbyDiscovery({ discoveryToken, locationStorageKey: `zonited-onboarding-location:${discoveryToken || "session"}`, verifySession: true, onJoined: props.onJoined });
   const showResults = status === "ready" && zones.length > 0 && !choosingAnother;
 
-  if (status === "joined") return <p role="status">Opening your offerings…</p>;
+  if (status === "joined") return <p role="status">Opening your join result…</p>;
 
   return <PageFrame title="Find nearby zonities" eyebrow="Discovery" description="We’ll use your current location to find nearby zonities. Choose another location only if you need to search elsewhere." pathname="/app/discover" onNavigate={navigate} tabs={[]}>
     <div className="application-home">

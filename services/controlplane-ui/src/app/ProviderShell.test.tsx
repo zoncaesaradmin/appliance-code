@@ -51,6 +51,7 @@ it("switches between admin links and My roles with the selected provider", async
   await act(async () => root.render(<ProviderShell pathname="/provider" onLogout={vi.fn()} />));
   const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   const menuOffering = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/offerings"]');
+  const menuZonities = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/zonities"]');
   const menuStaff = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/users"]');
   const menuRoles = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/roles"]');
   const choose = async (id: string) => {
@@ -62,11 +63,13 @@ it("switches between admin links and My roles with the selected provider", async
   };
   await act(async () => trigger.click());
   expect(menuOffering()).toBeNull();
+  expect(menuZonities()).toBeNull();
   expect(menuStaff()).toBeNull();
   expect(menuRoles()?.textContent).toBe("My roles");
   await choose(admin.id);
   expect(trigger.textContent).toContain(admin.name);
   expect(menuStaff()?.textContent).toBe("Staff");
+  expect(menuZonities()?.textContent).toBe("Zonities");
   expect(menuRoles()).toBeNull();
   await act(async () => menuOffering()!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/offerings");
@@ -74,12 +77,13 @@ it("switches between admin links and My roles with the selected provider", async
   await choose(staff.id);
   expect(trigger.textContent).toContain(staff.name);
   expect(menuOffering()).toBeNull();
+  expect(menuZonities()).toBeNull();
   expect(menuStaff()).toBeNull();
   await act(async () => menuRoles()!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/roles");
 });
 
-it("links home and notifications from the header and puts Settings in the account dropdown", async () => {
+it("puts Settings and Zonities in the account dropdown", async () => {
   const onLogout = vi.fn(async () => undefined);
   await act(async () => {
     root.render(<ProviderShell pathname="/provider" onLogout={onLogout} />);
@@ -93,12 +97,17 @@ it("links home and notifications from the header and puts Settings in the accoun
   const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   await act(async () => trigger.click());
   const choices = () => Array.from(element.querySelectorAll<HTMLElement>(".workspace-header__menu a, .workspace-header__menu button"));
-  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Staff", "Settings", "Sign out"]);
+  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Zonities", "Staff", "Settings", "Sign out"]);
+  expect(element.querySelector('nav a[href="/provider/zonities"]')).toBeNull();
   await act(async () => element.querySelector("main")!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(choices()).toEqual([]);
   await act(async () => trigger.click());
   await act(async () => choices().find((item) => item.textContent === "Settings")!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/settings");
+
+  await act(async () => trigger.click());
+  await act(async () => choices().find((item) => item.textContent === "Zonities")!.click());
+  expect(navigate).toHaveBeenCalledWith("/provider/zonities");
 
   await act(async () => trigger.click());
   await act(async () => choices().find((item) => item.textContent === "Sign out")!.click());

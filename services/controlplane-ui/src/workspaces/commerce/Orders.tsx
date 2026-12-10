@@ -58,7 +58,7 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
   }
   const filtered = Boolean(filters.offering || filters.status);
   return <section className="mobile-workspace__page offering-menu-stack">
-    <h1>{provider ? "Work" : "Activity"}</h1>
+    <h1 className={provider ? "sr-only" : undefined}>{provider ? "Work" : "Activity"}</h1>
     <ResourceState {...resource} label={provider ? "work" : "activity"} />
     {!provider && resource.data?.orders.length === 0 && <section className="mobile-workspace__section customer-activity__empty"><div><h2>No activity yet</h2><p>Your requests and updates will appear here.</p></div></section>}
     {provider && (groups.size > 0 || filtered) && onFilter && <div className="offering-menu-quantity">

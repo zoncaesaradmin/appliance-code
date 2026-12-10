@@ -1,5 +1,8 @@
 import type { WorkspaceDestination } from "../../platform/components/WorkspaceNavigation";
 
+export const customerJoinResultPath = "/app/discover/result";
+export const customerMembershipStatusPath = "/app/memberships";
+
 export const customerNavigation = [
   { label: "Offerings", path: "/app", icon: "catalog" },
   { label: "Activity", path: "/app/activity", icon: "files" }

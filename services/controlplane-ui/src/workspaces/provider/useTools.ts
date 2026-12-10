@@ -5,14 +5,13 @@ import type { ProviderTool } from "./api/types";
 import { useProviderContext } from "./ProviderContext";
 import { providerResources } from "./resources";
 
-export function useProviderTools(catalog: boolean) {
+export function useProviderTools() {
   const { provider, canManage } = useProviderContext();
   const id = provider?.id;
   const tools = useResource(useCallback(async (signal: AbortSignal): Promise<ProviderTool[]> => {
     if (id) return providerClient.listProviderTools(id, signal);
-    if (!catalog) return [];
     return (await providerClient.listBusinessTools(signal)).map((tool) => ({ ...tool, provider_id: "", enabled: false, configuration: {} }));
-  }, [id, catalog]), { key: providerResources.tools(id || (catalog ? "public" : "unavailable")) });
+  }, [id]), { key: providerResources.tools(id) });
   const action = useAction();
   function toggle(tool: ProviderTool) {
     if (!id || !canManage) return;

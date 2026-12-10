@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { ResourceLink } from "../../platform/ResourceLink";
 import type { ProviderZonitySearch } from "../provider/api/types";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
-import { useAction, useResource } from "../../platform/useResource";
-import { commerceAPI, type MenuItem, type Zonity } from "./api";
+import type { MenuItem } from "./api";
+import { useNearbyProviderZonities } from "./useNearbyProviderZonities";
 
 function itemLabel(item: MenuItem) {
   return item.variant ? `${item.name} · ${item.variant}` : item.name;
@@ -43,7 +43,7 @@ function CoverageEditor({ provider, item, saving, onSave, search }: {
     <fieldset className="offering-menu-stack offering-menu-fields" disabled={saving}>
       {search ? <ZonityPicker provider={provider} search={search} saved={existing} selected={zones} onChange={zones => setDraft({ version: item.version, zones })} /> : <>
         <SelectedZonities selected={zones} names={new Map()} onChange={zones => setDraft({ version: item.version, zones })} />
-        <ResourceLink href="/provider/settings/zonities">Set a service location and search range</ResourceLink>
+        <ResourceLink href="/provider/settings">Set a provider location and serving radius</ResourceLink>
       </>}
       {missingRequiredZonity && <p>Pause this item in the menu before removing its last zonity.</p>}
       <div><button type="submit" className="button button--primary" disabled={!changed || missingRequiredZonity}>Save zonities</button></div>
@@ -67,34 +67,20 @@ function SelectedZonities({ selected, onChange, names }: CoverageSelection & { n
 function ZonityPicker({ provider, search, saved, selected, onChange }: CoverageSelection & {
   provider: string; search: ProviderZonitySearch; saved: string[];
 }) {
-  const { latitude, longitude, radius_km: radius } = search;
-  const resource = useResource(signal => commerceAPI.nearbyZonities(provider, 0, saved, signal), {
-    key: ["provider", "nearby-menu-zonities", provider, latitude, longitude, radius, saved.join(",")],
-    staleTime: 0
-  });
-  const [more, setMore] = useState<{ first: typeof resource.data; zones: Zonity[] }>();
-  const action = useAction();
-  const pages = [...resource.data?.zonities ?? [], ...(more && more.first === resource.data ? more.zones : [])];
-  const options = [...new Map(pages.map(zone => [zone.id, zone])).values()];
+  const { resource, options, hasMore, loadMore, loadingMore, pageError } = useNearbyProviderZonities(provider, search, saved);
   const names = new Map([...resource.data?.selected ?? [], ...options].map(zone => [zone.id, zone.name]));
-  function loadMore() {
-    const first = resource.data;
-    void action.run(() => commerceAPI.nearbyZonities(provider, pages.length, saved), next => {
-      setMore(previous => ({ first, zones: [...(previous && previous.first === first ? previous.zones : []), ...next.zonities] }));
-    }, "");
-  }
   return <div className="offering-menu-stack">
     <SelectedZonities selected={selected} names={names} onChange={onChange} />
     <div className="workspace-actions">
-      <strong>Nearby zonities · {resource.data?.radius_km ?? radius} km</strong>
-      <ResourceLink href="/provider/settings/zonities">Search settings</ResourceLink>
+      <strong>Nearby zonities · {resource.data?.radius_km ?? search.radius_km} km</strong>
+      <ResourceLink href="/provider/settings">Location settings</ResourceLink>
     </div>
     <ResourceState {...resource} label="nearby zonities" />
     {options.filter(zone => !selected.includes(zone.id)).map(zone => <button key={zone.id} type="button" className="button button--secondary" disabled={selected.length >= 100} onClick={() => onChange([...selected, zone.id])}>
       Add {zone.name}{zone.distance_km === undefined ? "" : ` · ${zone.distance_km.toFixed(1)} km`}
     </button>)}
-    {resource.data && pages.length < resource.data.total && <div><button type="button" className="button button--secondary" disabled={action.working || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
+    {hasMore && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
     {resource.data?.total === 0 && !resource.error && <p>No zonities in this search range.</p>}
-    {action.error && <p role="alert">{action.error}</p>}
+    {pageError && <p role="alert">{pageError}</p>}
   </div>;
 }

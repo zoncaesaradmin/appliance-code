@@ -2,7 +2,8 @@ import React from "react";
 import { useProviderContext } from "../workspaces/provider/ProviderContext";
 import { providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
 import { ProviderProfilePage } from "../workspaces/provider/ProfilePage";
-import { ProviderSettingsPage, providerSettingSections } from "../workspaces/provider/ProviderSettingsPage";
+import { ProviderSettingsPage } from "../workspaces/provider/ProviderSettingsPage";
+import { ProviderZonitiesPage } from "../workspaces/provider/ProviderZonitiesPage";
 import { ProviderHomePage } from "../workspaces/provider/HomePage";
 import { ProviderRolesPage, ProviderStaffPage } from "../workspaces/provider/StaffPage";
 import { EnabledOfferingsPage } from "../workspaces/provider/EnabledOfferingsPage";
@@ -13,7 +14,7 @@ import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
 import { ProviderWork } from "../workspaces/commerce/Orders";
 import { offeringModules } from "../offerings/registry";
 import { ResourceLink } from "../platform/ResourceLink";
-import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
+import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountPages";
 
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
 export function ProviderPage(props: { pathname: string }): React.JSX.Element {
@@ -33,21 +34,18 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     if (!provider) return <section><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><ResourceLink href="/provider/profile">Complete profile</ResourceLink></section>;
     return <module.Component key={provider.id} pathname={props.pathname} />;
   }
-  const settingsSection = providerSettingSections.find(section => section.path === props.pathname);
-  if (settingsSection) return <ProviderSettingsPage key={settingsSection.name} section={settingsSection} />;
   const route = providerRoute(props.pathname);
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} canEditMenu={role === "provider-admin" && provider.active} /> : <ProviderProfilePage />;
-  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1>Work</h1></section>;
+  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile") return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
-  if (route === "settings") return <WorkspaceSettings links={[
-    { label: "Provider profile", path: "/provider/profile" },
-    ...(provider?.active && role === "provider-admin" ? providerSettingSections : []),
-    { label: "Business tools", path: "/provider/tools" }
-  ]} />;
-  if (route === "tools" || route === "tool-catalog") return <ProviderToolsPage key={`${provider?.id}:${route}`} catalog={route === "tool-catalog"} />;
+  if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;
+  if (route === "zonities") return provider?.active && role === "provider-admin"
+    ? <ProviderZonitiesPage key={provider.id} provider={provider} />
+    : <section className="mobile-workspace__page"><h1>Zonities</h1><p>Only provider admins can manage zonities.</p></section>;
+  if (route === "tools") return <ProviderToolsPage key={provider?.id || "public"} />;
   if (!provider) return <section><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><a href="/provider">Complete profile</a></section>;
   if ((route === "offerings" || route === "catalog") && (!provider.active || role !== "provider-admin")) {
     return <section className="mobile-workspace__page">

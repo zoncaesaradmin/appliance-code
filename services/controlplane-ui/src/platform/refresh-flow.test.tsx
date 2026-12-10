@@ -53,7 +53,7 @@ it("enables an offering with one write and one composed read, keeping warm route
   expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   await render("/provider/offerings");
-  expect(Array.from(element.querySelectorAll(".provider-offering-list > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
+  expect(Array.from(element.querySelectorAll(".provider-resource-list > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
   await render("/provider");
   expect(Array.from(element.querySelectorAll(".provider-offering-card h2"), (item) => item.textContent)).toEqual(["Sample service"]);
   expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
@@ -63,10 +63,11 @@ it("enables an offering with one write and one composed read, keeping warm route
 });
 
 it("updates tool cards from the saved response without a follow-up GET or duplicate write", async () => {
-  await render("/provider/tools/catalog");
+  await render("/provider/tools");
   await act(async () => { const toggle = element.querySelector('[role="switch"]') as HTMLButtonElement; toggle.click(); toggle.click(); });
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
-  await render("/provider/tools");
+  expect(element.querySelector(".workspace-status")?.textContent).toBe("Enabled");
+  await render("/provider/tools/catalog");
   expect(element.textContent).toContain("Planning");
   expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
   expect(calls.filter((call) => call.method === "GET" && call.path.endsWith("/tools"))).toHaveLength(1);
@@ -84,7 +85,7 @@ it("preserves independent tool saves when their responses arrive in reverse orde
     if (method === "PATCH") return new Promise<Response>((resolve) => { finish[path.split("/").at(-1)!] = resolve; });
     throw new Error(`Unexpected fixture call: ${method} ${path}`);
   }));
-  await render("/provider/tools/catalog");
+  await render("/provider/tools");
   await act(async () => { element.querySelectorAll<HTMLButtonElement>('[role="switch"]').forEach((button) => button.click()); });
   await act(async () => finish.second(json({ ...tools[1], enabled: true })));
   await act(async () => finish.first(json({ ...tools[0], enabled: true })));

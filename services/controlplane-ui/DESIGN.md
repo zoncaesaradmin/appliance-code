@@ -71,8 +71,7 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings` | Enabled participation; composed GET `/api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | PATCH `/api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}` |
 | `/provider/operator-offerings` | Operator-enabled definitions; same composed catalog read | Same enablement PATCH; POST `/api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
-| `/provider/tools` | Enabled tools; GET `/api/provider/v1/provider/providers/{id}/tools` | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |
-| `/provider/tools/catalog` | Provider tool catalog from the same provider-tools GET; before profile completion only, GET `/api/provider/v1/provider/tools` | Same tool PATCH, only after profile completion |
+| `/provider/tools` and `/provider/tools/catalog` | Unified list in platform order; GET `/api/provider/v1/provider/providers/{id}/tools`, or GET `/api/provider/v1/provider/tools` before profile completion | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |
 
 Unknown paths render a not-found state instead of substring-matching another page.
 Profile, staff and tool routes never fetch offering data; offering routes never
@@ -345,6 +344,8 @@ local, familiar and calm. Both use the current Zonited typography and palette.
 Keep the first viewport for a decision or task. Use quiet surfaces, compact
 headers, descriptive titles, and Burgundy for the main action. Use readable
 text with status colors. Provider rows can be denser than customer offering tiles.
+Offerings and Tools use the same compact row layout. Tool rows show the name,
+saved status, and provider toggle. The Tools tab label supplies the page context.
 
 Use the same header structure in both workspaces. The logo links home and the
 notification bell sits beside the Account dropdown. Profile, Settings and
@@ -360,6 +361,9 @@ the bar with a reachable primary action. Use sheets for short choices like
 switching zonity or choosing a slot. Use full screens for details and review.
 Use in-page links for related offering settings. Keep item editing in **Menu**
 and coverage in **Zonities**, with the active destination marked on the link.
+Provider Settings uses one form with location first and serving radius second.
+Use the shared location map or device location to select a point, then display
+the coordinates as read-only values.
 Allow for the PWA safe area and soft keyboard, use at least 44 × 44 CSS px tap
 targets, and support visible focus, keyboard and screen reader navigation,
 enlarged text and reduced motion. Keep the same destinations on wider screens.

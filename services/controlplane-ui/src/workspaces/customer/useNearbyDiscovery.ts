@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapLocation } from "../../components/LocationMap";
 import { applicationAuth, presentedAuthError, requiresSignIn, type MembershipType, type NearbyZone } from "../../lib/applicationAuth";
+import { readCurrentLocation } from "../../lib/currentLocation";
 import { navigate } from "../../lib/navigate";
 import { useResourceClient } from "../../platform/ResourceBoundary";
 import { customerResources } from "./resources";
@@ -71,15 +72,12 @@ export function useNearbyDiscovery(options: {
     if (joinBusy.current !== null) return;
     const current = ++revision.current;
     setError(""); setSelected(""); setMembershipType(defaultMembershipType); setZones([]); setChoosingAnother(false); setStatus("locating");
-    if (!navigator.geolocation) {
-      setError("Location is not available in this browser."); setStatus("idle"); return;
-    }
-    navigator.geolocation.getCurrentPosition((position) => {
-      if (active.current && current === revision.current) void findNearby({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
-    }, () => {
+    void readCurrentLocation().then(coords => {
+      if (active.current && current === revision.current) void findNearby({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy });
+    }, (reason: Error) => {
       if (!active.current || current !== revision.current) return;
-      setError("We could not read your location. Allow location access and try again."); setStatus("idle");
-    }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
+      setError(reason.message); setStatus("idle");
+    });
   }, [findNearby]);
 
   useEffect(() => {
@@ -126,10 +124,11 @@ export function useNearbyDiscovery(options: {
         if (active.current && current === revision.current) setError("Could not confirm the status of your join request.");
         return;
       }
+      if (active.current && current === revision.current) {
+        setStatus("joined");
+        onJoined.current({ zoneID: zone.id, name: zone.name, status: result.status, membershipType: result.membership_type });
+      }
       if (result.status === "approved" && cache?.current()) void cache.invalidate([customerResources.memberships]);
-      if (!active.current || current !== revision.current) return;
-      setStatus("joined");
-      onJoined.current({ zoneID: zone.id, name: zone.name, status: result.status, membershipType: result.membership_type });
     } catch (reason) {
       if (!active.current || current !== revision.current) return;
       if (verifySession && requiresSignIn(reason)) navigate(`/app/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);

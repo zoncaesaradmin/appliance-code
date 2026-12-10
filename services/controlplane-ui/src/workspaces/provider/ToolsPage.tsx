@@ -1,33 +1,27 @@
 import { StatusBadge } from "../../platform/components/StatusBadge";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
-import { ResourceLink } from "../../platform/ResourceLink";
-import { ActionFeedback, ReadOnlyNotice, ResourceState } from "./components";
+import { ResourceState } from "./components";
 import { useProviderTools } from "./useTools";
 
-export function ProviderToolsPage(props: { catalog: boolean }) {
-  const { provider, canManage, tools, action, toggle } = useProviderTools(props.catalog);
-  const visible = props.catalog ? tools.data : tools.data?.filter((tool) => tool.enabled);
+export function ProviderToolsPage() {
+  const { provider, canManage, tools, action, toggle } = useProviderTools();
   return <section className="mobile-workspace__page">
-    <h1>{props.catalog ? "All business tools" : "Business tools"}</h1>
-    {provider ? <ReadOnlyNotice canManage={canManage} subject="business tools" /> : <p>Complete your provider profile to enable business tools.</p>}
+    <h1 className="sr-only">Tools</h1>
     <ResourceState {...tools} label="business tools" />
-    {visible && (visible.length ? <ul className="workspace-list">
-      {visible.map((tool) => <li className="workspace-resource" key={tool.tool_id}>
-        <h2>{tool.name}</h2>
-        <p>{tool.description}</p>
-        <p className="workspace-resource__meta">
-          {tool.category} · <StatusBadge status={tool.enabled ? "enabled" : "disabled"} label={tool.enabled ? "enabled for this provider" : "available to enable"} />
-        </p>
-        {canManage && <ToggleSwitch name={tool.name} enabled={tool.enabled} disabled={action.workingFor(tool.tool_id) || !!tools.error} onChange={() => toggle(tool)} />}
-      </li>)}
-    </ul> : !tools.error && (provider || props.catalog) && <p className="workspace-muted">
-      {props.catalog ? "No business tools are available." : "No business tools are enabled for this provider yet."}
-    </p>)}
-    <div className="workspace-actions">
-      <ResourceLink className="button button--secondary" href={props.catalog ? "/provider/tools" : "/provider/tools/catalog"}>
-        {props.catalog ? "Back to enabled tools" : "View all business tools"}
-      </ResourceLink>
-    </div>
-    <ActionFeedback {...action} />
+    {tools.data && (tools.data.length ? <ul className="provider-resource-list" aria-label="Business tools">
+      {tools.data.map(tool => {
+        const status = provider ? tool.enabled ? "Enabled" : "Disabled" : "Available";
+        return <li className="workspace-resource provider-resource-row provider-tool-row" key={tool.tool_id}>
+          <h2>{tool.name}</h2>
+          <div className="provider-resource-row__controls" role="group" aria-label="Status">
+            <StatusBadge status={status.toLowerCase()} label={status} />
+            {canManage && <ToggleSwitch name={tool.name} enabled={tool.enabled} showState={false}
+              disabled={action.workingFor(tool.tool_id) || !!tools.error} onChange={() => toggle(tool)} />}
+          </div>
+        </li>;
+      })}
+    </ul> : !tools.error && <p className="workspace-muted">No business tools are available.</p>)}
+    {action.error && <p className="workspace-feedback workspace-feedback--error" role="alert">{action.error}</p>}
+    <span className="sr-only" role="status">{action.working ? "Saving tool status…" : action.message}</span>
   </section>;
 }

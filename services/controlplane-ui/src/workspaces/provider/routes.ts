@@ -6,12 +6,14 @@ export const providerRoutes = {
   "/provider/profile": "profile",
   "/provider/notifications": "notifications",
   "/provider/settings": "settings",
+  "/provider/settings/zonities": "settings",
+  "/provider/zonities": "zonities",
   "/provider/users": "staff",
   "/provider/roles": "roles",
   "/provider/offerings": "offerings",
   "/provider/operator-offerings": "catalog",
   "/provider/tools": "tools",
-  "/provider/tools/catalog": "tool-catalog"
+  "/provider/tools/catalog": "tools"
 } as const;
 export type ProviderRoute = typeof providerRoutes[keyof typeof providerRoutes];
 export function providerRoute(pathname: string): ProviderRoute | undefined {

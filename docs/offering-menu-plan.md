@@ -14,7 +14,9 @@ The development baseline is a fresh install. Bulk template loading and cross-pro
 
 Provider admins open **Offering menu** from an offering’s dashboard card. **Menu** contains items, variants, prices and publication. The adjacent **Zonities** tab manages where menu items are served. The current coverage API stores zonities per item variant. A draft can be saved before selecting its zonities, and publishing requires coverage. Only offerings marked for menus have this editor. Preserve accepted order prices and record the actor and previous price on an edit. A provider can manage independent menus for several offerings. **Work** lists orders across those offerings and shows each offering’s fulfillment status. Filters apply to the full queue, and a checkout’s offering orders appear together on an unfiltered page.
 
-**Account → Settings → Zonities** sets a service location and search range per provider. The form saves the `zonities.search` section within the provider's settings JSON document. One settings endpoint reads or updates the document, and the provider context includes it. The menu's **Zonities** tab uses the saved settings for nearby discovery.
+**Account → Settings** sets the provider location and serving area radius in kilometers. Use the current location or pick a point on the map. The form displays the coordinates and saves `zonities.search` within the provider's settings JSON document. One settings endpoint reads or updates the document, and the provider context includes it.
+
+**Account → Zonities** opens the standalone nearby list for the selected provider. The page and the menu's **Zonities** tab use the same location, serving radius and distance paging. The standalone page links to the current menu coverage editors by offering. Those editors save coverage per menu variant.
 
 ## Proposed coverage and discovery model
 
@@ -22,7 +24,7 @@ The platform owns the offering definition. The operator controls where that offe
 
 ### Nearby zonities for providers
 
-1. Give provider admins one **Zonities** page across their offerings. Use the service location from **Settings → Zonities**. Link to that setup from discovery when the provider has yet to save a location.
+1. Give provider admins one **Zonities** page across their offerings. Use the provider location from **Settings**. Link to that setup from discovery when the provider has yet to save a location.
 2. Automatically show every account-visible zonity within the provider's saved search range, nearest first. The settings form starts at **10 km** and accepts **1–100 km**. Use Geo's straight-line distance to the zonity center and a stable order for equal distances. Load more results as needed to expose the full list. The initial page has no search field or manual add step.
 3. Show the zonity name, distance and the count of offerings this provider has enabled there. Use a muted **0 enabled** label for zero coverage and keep the row clearly tappable. Expanding a row shows the provider's offerings with an enable/disable control for each eligible offering. Show the reason beside a control that is unavailable because of operator policy or pending participation. Save each toggle independently and update the count after confirmation.
 4. Refresh nearby results and coverage when opening the page and when returning to it after it was backgrounded. Newly created or newly visible zonities appear in distance order, with zero enabled offerings if the provider has no coverage there. Providers just turn on the offerings they want to serve. Mark previously loaded results as stale when a refresh fails. The page works independently of notifications.

@@ -27,7 +27,13 @@ export type SettingsValidator<T> = {
   errors?: ValidationError[] | null;
 };
 type SetField = (path: string, value: Scalar | undefined) => void;
-type BeforeField = (path: string, setField: SetField) => ReactNode;
+type RenderGroup = (context: {
+  path: string;
+  draft: Readonly<Draft>;
+  errors: Readonly<Record<string, string>>;
+  setField: SetField;
+  renderField: (name: string, label?: string) => ReactNode;
+}) => ReactNode | undefined;
 
 function pointer(path: string, name: string) {
   return `${path}/${name.replaceAll("~", "~0").replaceAll("/", "~1")}`;
@@ -71,19 +77,24 @@ function settingsValues(schema: SettingsObjectSchema, draft: Draft, path: string
   return values;
 }
 
-export function SettingsForm<T extends SettingsDocument>({ schema, section, value, validate, onSave, disabled, saveLabel = "Save settings", beforeField, children }: {
-  schema: SettingsObjectSchema; section: string; value: T; validate: SettingsValidator<T>; onSave: (settings: T) => void;
-  disabled?: boolean; saveLabel?: string; beforeField?: BeforeField; children?: ReactNode;
+export function SettingsForm<T extends SettingsDocument>({ schema, section, value, validate, onSave, disabled, saveDisabled, saveLabel = "Save settings", renderGroup, children }: {
+  schema: SettingsObjectSchema; section?: string; value: T; validate: SettingsValidator<T>; onSave: (settings: T) => void;
+  disabled?: boolean; saveDisabled?: boolean; saveLabel?: string; renderGroup?: RenderGroup; children?: ReactNode;
 }) {
-  const selected = schema.properties[section];
+  const selected = section ? schema.properties[section] : schema;
   if (selected?.type !== "object") throw new Error(`Missing settings section: ${section}`);
   const group: SettingsObjectSchema = selected;
-  const path = pointer("", section);
+  const path = section ? pointer("", section) : "";
   const id = useId();
-  const [draft, setDraft] = useState(() => settingsDraft(group, object(value[section]), path));
+  const [draft, setDraft] = useState(() => settingsDraft(group, section ? object(value[section]) : value, path));
+  const [dirtySections, setDirtySections] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   function setField(key: string, nextValue: Scalar | undefined) {
     setDraft(current => ({ ...current, [key]: nextValue }));
+    if (!section) {
+      const rootPath = key.split("/", 2).join("/");
+      setDirtySections(current => current.includes(rootPath) ? current : [...current, rootPath]);
+    }
     setErrors(current => {
       if (!(key in current)) return current;
       const next = { ...current };
@@ -93,9 +104,12 @@ export function SettingsForm<T extends SettingsDocument>({ schema, section, valu
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled) return;
-    // Each section is saved independently so concurrent edits to other sections survive.
-    const settings = { [section]: settingsValues(group, draft, path) };
+    if (disabled || saveDisabled) return;
+    const values = settingsValues(group, draft, path);
+    // A single PATCH saves the edited sections and preserves unrelated changes.
+    const settings = section ? { [section]: values } : dirtySections.length
+      ? Object.fromEntries(Object.entries(values).filter(([name]) => dirtySections.includes(pointer("", name))))
+      : values;
     if (!validate(settings)) {
       const form = event.currentTarget;
       const messages: Record<string, string> = {};
@@ -113,40 +127,45 @@ export function SettingsForm<T extends SettingsDocument>({ schema, section, valu
   }
   return <form className="mobile-workspace__section workspace-form" onSubmit={submit} noValidate>
     <fieldset className="settings-form__group" disabled={disabled}>
-      <SettingsFields schema={group} path={path} id={id} draft={draft} errors={errors} setField={setField} beforeField={beforeField} />
+      <SettingsFields schema={group} path={path} id={id} draft={draft} errors={errors} setField={setField} renderGroup={renderGroup} />
       {Object.keys(errors).length > 0 && <p className="workspace-feedback workspace-feedback--error" role="alert">
         {errors[path] ?? errors[""] ?? "Review the settings and try again."}
       </p>}
-      <div><button type="submit" className="button button--primary">{saveLabel}</button></div>
+      <div><button type="submit" className="button button--primary" disabled={saveDisabled}>{saveLabel}</button></div>
     </fieldset>
     {children}
   </form>;
 }
 
-function SettingsFields({ schema, path, id, draft, errors, setField, beforeField }: {
+function SettingsFields({ schema, path, id, title, draft, errors, setField, renderGroup }: {
   schema: SettingsObjectSchema; path: string; id: string; draft: Draft; errors: Record<string, string>;
-  setField: SetField; beforeField?: BeforeField;
+  title?: string; setField: SetField; renderGroup?: RenderGroup;
 }) {
-  return <>{Object.entries(schema.properties).map(([name, field]) => {
+  function renderField(name: string, labelOverride?: string) {
+    const field = schema.properties[name];
+    if (!field) return null;
     const key = pointer(path, name);
-    const label = field.title ?? name;
+    const label = labelOverride ?? field.title ?? name;
     if (field.type === "object") {
-      return <fieldset className="settings-form__group" key={key}>
-        <legend>{label}</legend>
-        <SettingsFields schema={field} path={key} id={id} draft={draft} errors={errors} setField={setField} beforeField={beforeField} />
-        {errors[key] && <p className="settings-form__error">{errors[key]}</p>}
-      </fieldset>;
+      return <SettingsFields key={key} schema={field} path={key} id={id} title={label} draft={draft} errors={errors} setField={setField} renderGroup={renderGroup} />;
     }
     const fieldID = `${id}${key}`;
     const error = errors[key];
     return <div className="settings-form__field" key={key}>
-      {beforeField?.(key, setField)}
       <label className="workspace-field" htmlFor={fieldID}>{label}</label>
       <SettingsControl field={field} id={fieldID} label={label} value={draft[key]} onChange={next => setField(key, next)}
         required={schema.required?.includes(name)} error={error} />
       {error && <p className="settings-form__error" id={`${fieldID}-error`}>{error}</p>}
     </div>;
-  })}</>;
+  }
+  const custom = renderGroup?.({ path, draft, errors, setField, renderField });
+  if (custom !== undefined) return <>{custom}</>;
+  const fields = Object.keys(schema.properties).map(name => renderField(name));
+  return title ? <fieldset className="settings-form__group">
+    <legend>{title}</legend>
+    {fields}
+    {errors[path] && <p className="settings-form__error">{errors[path]}</p>}
+  </fieldset> : <>{fields}</>;
 }
 
 function SettingsControl({ field, id, label, value, onChange, required, error }: {

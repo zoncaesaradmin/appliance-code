@@ -89,7 +89,7 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
   outline-offset: 2px;
 }
 
-.provider-offering-list {
+.provider-resource-list {
   display: grid;
   gap: var(--workspace-space-2);
   margin: 0;
@@ -97,7 +97,7 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
   list-style: none;
 }
 
-.workspace-resource.provider-offering-row {
+.workspace-resource.provider-resource-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--workspace-space-3);
@@ -107,14 +107,16 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 
 .provider-offering-row h2 { padding-block-start: var(--workspace-space-2); }
 
-.provider-offering-row__controls {
+.workspace-resource.provider-tool-row { align-items: center; padding-block: var(--workspace-space-2); }
+
+.provider-resource-row__controls {
   display: flex;
   align-items: center;
   justify-content: end;
   gap: var(--workspace-space-2);
 }
 
-.provider-offering-row__controls .button { min-block-size: 2.75rem; }
+.provider-resource-row__controls .button { min-block-size: 2.75rem; }
 
 .provider-offering-row__status {
   display: inline-flex;
@@ -154,12 +156,18 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 }
 
 @media (max-width: 24rem) {
-  .workspace-resource.provider-offering-row { column-gap: var(--workspace-space-2); padding-inline: var(--workspace-space-3); }
+  .workspace-resource.provider-resource-row { column-gap: var(--workspace-space-2); padding-inline: var(--workspace-space-3); }
   .provider-offering-row__status { max-inline-size: 5rem; line-height: 1.2; }
-  .provider-offering-row__controls .button { padding-inline: var(--workspace-space-2); }
+  .provider-resource-row__controls .button { padding-inline: var(--workspace-space-2); }
+  .provider-tool-row .provider-resource-row__controls { flex-direction: column; align-items: center; gap: 0; }
+  .provider-tool-row .workspace-status { border: 0; padding: 0; }
 }
 
-.provider-settings {
+.provider-location__coordinates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 0;
+}
+
+.provider-location__coordinates div {
   display: grid;
-  gap: var(--workspace-space-4, 1rem);
 }

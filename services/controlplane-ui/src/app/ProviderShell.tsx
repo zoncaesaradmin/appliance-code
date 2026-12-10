@@ -22,6 +22,7 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
                 { label: "Offerings", path: "/provider/offerings" },
+                { label: "Zonities", path: "/provider/zonities" },
                 { label: "Staff", path: "/provider/users" }
               ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),
               { label: "Settings", path: "/provider/settings" }

@@ -54,7 +54,7 @@ beforeEach(() => {
   api.listProviderMembers.mockResolvedValue([]);
   api.listProviderTools.mockResolvedValue([]);
 });
-afterEach(() => { act(() => root.unmount()); element.remove(); });
+afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
 
@@ -67,7 +67,9 @@ it("loads context once and only the resource required by each route", async () =
   expect(element.textContent).not.toContain(provider.name);
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/work");
-  expect(element.querySelector(".mobile-workspace__page")?.textContent).toBe("Work");
+  const workPage = element.querySelector(".mobile-workspace__page")!;
+  expect(workPage.querySelector("h1.sr-only")?.textContent).toBe("Work");
+  expect(workPage.querySelector(":scope > :not(.sr-only)")).toBeNull();
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
@@ -282,7 +284,7 @@ it("requests and enables participation in one action when approval is automatic"
   api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "approved", enabled: true }));
   await render("/provider/operator-offerings");
   expect(element.querySelector('[role="switch"]')).toBeNull();
-  await click('.provider-offering-row__controls button');
+  await click('.provider-offering-row .provider-resource-row__controls button');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
   expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.textContent).toContain("Sample enabled.");
@@ -444,34 +446,45 @@ it("reloads the selected provider role after saving staff so self-demotion remov
   expect(element.textContent).toContain("Only provider admins");
 });
 
-it("keeps enabled-only tools separate from the full tool catalog", async () => {
+it("lists supported tools in platform order with their provider status and toggle", async () => {
   api.listProviderTools.mockResolvedValue([
-    { tool_id: "one", name: "Planning", enabled: true, category: "operations", description: "", configuration: {} },
-    { tool_id: "two", name: "Records", enabled: false, category: "operations", description: "", configuration: {} }
+    { tool_id: "one", name: "Records", enabled: true, category: "operations", description: "Tool description", configuration: {} },
+    { tool_id: "two", name: "Planning", enabled: false, category: "operations", description: "", configuration: {} }
   ]);
   await render("/provider/tools");
-  expect(element.textContent).toContain("Planning");
-  expect(element.textContent).not.toContain("Records");
-  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Tools");
+  expect(element.textContent).not.toContain("Tool description");
+  const rows = Array.from(element.querySelectorAll(".provider-tool-row"));
+  expect(rows.map(row => row.querySelector("h2")?.textContent)).toEqual(["Records", "Planning"]);
+  expect(rows.map(row => row.querySelector(".workspace-status")?.textContent)).toEqual(["Enabled", "Disabled"]);
+  expect(rows.map(row => row.querySelector('[aria-label="Status"] [role="switch"]')?.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
   await render("/provider/tools/catalog");
-  expect(element.textContent).toContain("Records");
+  expect(element.querySelectorAll(".provider-tool-row")).toHaveLength(2);
+  expect(api.listProviderTools).toHaveBeenCalledTimes(1);
 });
 
-it("shows a plain Business tools empty message followed by the catalog action", async () => {
+it("shows a concise empty state when the platform returns no tools", async () => {
   await render("/provider/tools");
   const page = element.querySelector(".mobile-workspace__page")!;
-  expect(page.querySelector("h1")?.textContent).toBe("Business tools");
-  expect(page.querySelector(":scope > p")?.textContent).toBe("No business tools are enabled for this provider yet.");
-  const browse = page.querySelector('a[href="/provider/tools/catalog"]');
-  expect(browse?.textContent).toBe("View all business tools");
-  expect(browse?.parentElement?.classList.contains("workspace-actions")).toBe(true);
+  expect(page.querySelector(":scope > p")?.textContent).toBe("No business tools are available.");
+  expect(page.querySelector("a")).toBeNull();
 });
 
 it("shows platform tools read-only before profile completion", async () => {
   api.getProviderContext.mockResolvedValue({ user_id: "staff", providers: [] });
   api.listBusinessTools.mockResolvedValue([{ tool_id: "one", name: "Planning", category: "operations", description: "" }]);
-  await render("/provider/tools/catalog");
+  await render("/provider/tools");
   expect(element.textContent).toContain("Planning");
+  expect(element.querySelector(".workspace-status")?.textContent).toBe("Available");
+  expect(element.querySelector('[role="switch"]')).toBeNull();
+});
+
+it("shows provider tool status to staff with read-only access", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, role: "provider-viewer" });
+  api.listProviderTools.mockResolvedValue([{ tool_id: "one", name: "Planning", enabled: true, configuration: {} }]);
+  await render("/provider/tools");
+  expect(element.querySelector(".workspace-status")?.textContent).toBe("Enabled");
   expect(element.querySelector('[role="switch"]')).toBeNull();
 });
 
@@ -542,16 +555,20 @@ it("keeps draft item editing and zonity management on separate routes", async ()
   expect(commerce.providerMenu).toHaveBeenCalledTimes(1);
 });
 
-it("saves the provider settings document and uses the updated range in the Zonities tab", async () => {
+it("saves the provider settings document and uses the updated range on the standalone Zonities page", async () => {
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
   const settings = { zonities: { search: { ...zonitySettings.zonities.search, radius_km: 35 } } };
   api.updateSettings.mockResolvedValue(settings);
-  commerce.providerMenu.mockResolvedValue([{ id: "refill", name: "Refill", version: 1 }]);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court", distance_km: 25 }], total: 1, radius_km: 35 });
 
   await render("/provider/settings");
-  expect(element.querySelector('a[href="/provider/settings/zonities"]')?.textContent).toBe("Zonities");
-  await render("/provider/settings/zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Settings");
+  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+  expect(element.querySelectorAll("form input")).toHaveLength(1);
+  expect(element.textContent).toContain("12.720000°");
+  expect(element.textContent).toContain("77.710000°");
+  expect(element.textContent).toContain("Serving area radius (km)");
   const input = element.querySelector<HTMLInputElement>('input[max="100"]')!;
   expect(input.value).toBe("20");
   await act(async () => {
@@ -560,28 +577,104 @@ it("saves the provider settings document and uses the updated range in the Zonit
   });
   await act(async () => element.querySelector("form")?.requestSubmit());
   expect(api.updateSettings).toHaveBeenCalledWith(provider.id, settings);
-  expect(element.textContent).toContain("Zonity settings saved.");
+  expect(element.textContent).toContain("Settings saved.");
 
-  await render("/provider/dashboard/water-can/zonities");
+  await render("/provider/zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Zonities");
+  expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.textContent).toContain("Nearby zonities · 35 km");
-  expect(element.textContent).toContain("North Court · 25.0 km");
+  expect(element.querySelector("li strong")?.textContent).toBe("North Court");
+  expect(element.querySelector("li span")?.textContent).toBe("25.0 km");
+});
+
+it("pages through nearby zonities and links to eligible menu coverage editors", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ slug: "water-can", name: "Water can", menu_enabled: true }),
+    offering({ slug: "laundry", name: "Laundry", menu_enabled: true }),
+    offering({ slug: "delivery", name: "Delivery", menu_enabled: true, participation: access({ enabled: false }) })
+  ]);
+  commerce.nearbyZonities.mockImplementation(async (_provider, offset) => ({
+    total: 2,
+    zonities: offset === 0 ? [{ id: "near", name: "Near Court", distance_km: 2 }] : [{ id: "far", name: "Far Court", distance_km: 5 }]
+  }));
+  await render("/provider/zonities");
+  await click("button");
+  expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
+  expect(Array.from(element.querySelectorAll("li strong"), item => item.textContent)).toEqual(["Near Court", "Far Court"]);
+  expect(Array.from(element.querySelectorAll("li a"), item => item.getAttribute("href"))).toEqual([
+    "/provider/dashboard/water-can/zonities", "/provider/dashboard/laundry/zonities"
+  ]);
+  expect(commerce.providerMenu).not.toHaveBeenCalled();
+});
+
+it("requires a saved location before discovering nearby zonities", async () => {
+  await render("/provider/zonities");
+  expect(element.querySelector('a[href="/provider/settings"]')?.textContent).toBe("Set a provider location and serving radius");
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+});
+
+it("protects the standalone Zonities route for provider admins", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, role: "provider-operator", providers: [{ ...provider, settings: zonitySettings }] });
+  await render("/provider/zonities");
+  expect(element.textContent).toContain("Only provider admins can manage zonities.");
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+  expect(api.listOperatorOfferings).not.toHaveBeenCalled();
 });
 
 it("prompts for provider settings before loading nearby zonities", async () => {
   commerce.providerMenu.mockResolvedValue([{ id: "refill", name: "Refill", version: 1 }]);
   await render("/provider/dashboard/water-can/zonities");
-  expect(element.querySelector('a[href="/provider/settings/zonities"]')?.textContent).toBe("Set a service location and search range");
+  expect(element.querySelector('a[href="/provider/settings"]')?.textContent).toBe("Set a provider location and serving radius");
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
 });
 
-it("uses the settings schema default and reports missing coordinates inline", async () => {
+it("opens the one-page settings form for the old bookmark and reports a missing location", async () => {
   await render("/provider/settings/zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Settings");
   expect(element.querySelector<HTMLInputElement>('input[max="100"]')?.value).toBe("10");
   await act(async () => element.querySelector("form")?.requestSubmit());
-  expect(element.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(2);
-  expect(element.textContent).toContain("Enter a value.");
+  expect(element.querySelector('fieldset[aria-invalid="true"]')?.textContent).toContain("Choose a provider location.");
+  expect(element.querySelectorAll("form input")).toHaveLength(1);
   expect(api.updateSettings).not.toHaveBeenCalled();
+});
+
+it("uses current location without exposing coordinate inputs", async () => {
+  const coords = { latitude: 12.123456789, longitude: 77.987654321 };
+  const saved = { zonities: { search: { ...coords, radius_km: 10 } } };
+  api.updateSettings.mockResolvedValue(saved);
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (done: PositionCallback) => done({ coords } as GeolocationPosition) } });
+  await render("/provider/settings");
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "Use current location")?.click());
+  expect(element.textContent).toContain("12.123457°");
+  expect(element.textContent).toContain("77.987654°");
+  expect(api.updateSettings).not.toHaveBeenCalled();
+  await act(async () => element.querySelector("form")?.requestSubmit());
+  expect(api.updateSettings).toHaveBeenCalledWith(provider.id, saved);
+});
+
+it("can choose a map pin without device location and only saves after confirmation", async () => {
+  const press = async (label: string) => act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === label)?.click());
+  api.updateSettings.mockImplementation((_id, settings) => Promise.resolve(settings));
+  await render("/provider/settings");
+  await press("Choose on map");
+  await act(async () => vi.dynamicImportSettled());
+  expect([...element.querySelectorAll("button")].find(button => button.textContent === "Use this location")?.disabled).toBe(true);
+  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+
+  const map = element.querySelector('[aria-label="Provider location map"]')!;
+  vi.spyOn(map, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 240));
+  await act(async () => map.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 200, clientY: 140 })));
+  expect([...element.querySelectorAll("button")].find(button => button.textContent === "Use this location")?.disabled).toBe(false);
+  await press("Use this location");
+  expect(element.querySelector('[aria-label="Provider location map"]')).toBeNull();
+  expect(api.updateSettings).not.toHaveBeenCalled();
+
+  await act(async () => element.querySelector("form")?.requestSubmit());
+  expect(api.updateSettings).toHaveBeenCalledWith(provider.id, {
+    zonities: { search: { latitude: expect.any(Number), longitude: expect.any(Number), radius_km: 10 } }
+  });
 });
 
 it("appends nearby pages in distance order and names already served zonities outside the range", async () => {

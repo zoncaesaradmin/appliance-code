@@ -12,7 +12,7 @@ export function EnabledOfferingsPage(props: { providerID: string }) {
     <h1>Enabled offerings</h1>
     <ReadOnlyNotice canManage={canManage} subject="offerings" />
     <ResourceState {...catalog} label="operator offerings" />
-    {enabled && !catalog.error && (enabled.length ? <ul className="provider-offering-list">{enabled.map((item) => {
+    {enabled && !catalog.error && (enabled.length ? <ul className="provider-resource-list">{enabled.map((item) => {
       const canOpen = item.runnable && item.authorized_actions.includes("open") && offeringModules.entry(item.slug, "provider");
       return <OfferingRow key={item.slug} offering={item} canManage={canManage} saving={action.workingFor(item.slug)}
         onToggle={(enabled) => setEnabled(item.slug, enabled)} openPath={canOpen ? `/provider/offerings/${item.slug}` : undefined} />;

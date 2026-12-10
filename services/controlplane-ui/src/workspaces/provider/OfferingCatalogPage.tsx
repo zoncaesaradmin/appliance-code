@@ -11,7 +11,7 @@ export function OfferingCatalogPage(props: { providerID: string }) {
     <h1>Operator offerings</h1>
     <ReadOnlyNotice canManage={canManage} subject="offerings" />
     <ResourceState {...catalog} label="operator offerings" />
-    {available && !catalog.error && (available.length ? <ul className="provider-offering-list">{available.map((item) => (
+    {available && !catalog.error && (available.length ? <ul className="provider-resource-list">{available.map((item) => (
       <OfferingRow key={item.slug} offering={item} canManage={canManage} saving={action.workingFor(item.slug)}
         onToggle={(enabled) => setEnabled(item.slug, enabled)} onRequest={() => requestAccess(item.slug)} />
     ))}</ul> : <EmptyState message="No offerings are currently available from the operator." />)}
