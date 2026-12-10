@@ -1,6 +1,80 @@
 .offering-statistics {
   display: grid;
-  gap: var(--workspace-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--workspace-space-4, 1rem);
+}
+
+.offering-statistics__group {
+  display: grid;
+  gap: var(--workspace-space-2, 0.5rem);
+}
+
+.offering-statistics__rows {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offering-statistics__rows > li {
+  border-block-start: 1px solid var(--workspace-border, #cddace);
+}
+
+.offering-statistics__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--workspace-space-3, 0.75rem);
+  min-block-size: 2.75rem;
+  padding-block: var(--workspace-space-2, 0.5rem);
+}
+
+.offering-statistics__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.offering-statistics__breakdown > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.offering-statistics__breakdown > summary::-webkit-details-marker { display: none; }
+
+.offering-statistics__breakdown > summary:focus-visible {
+  outline: 2px solid var(--workspace-primary, currentColor);
+  outline-offset: 2px;
+}
+
+.offering-statistics__breakdown > summary .offering-statistics__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--workspace-space-2, 0.5rem);
+}
+
+.offering-statistics__breakdown > summary .offering-statistics__label::after {
+  content: "";
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  margin-block-start: -0.2rem;
+  border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.offering-statistics__breakdown[open] > summary .offering-statistics__label::after {
+  margin-block-start: 0.2rem;
+  transform: rotate(225deg);
+}
+
+.offering-statistics__breakdown > .offering-statistics__rows {
+  padding-inline-start: var(--workspace-space-3, 0.75rem);
+  color: var(--workspace-muted, inherit);
+  font-size: var(--workspace-type-caption, 0.875rem);
+}
+
+.offering-statistics__breakdown > .offering-statistics__rows .offering-statistics__row {
+  min-block-size: 0;
 }
 
 .offering-metrics {

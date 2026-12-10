@@ -383,11 +383,10 @@ export function App(): React.JSX.Element {
   }
 
   if (applicationPath && (applicationAuthenticated || discoveryPath)) {
-    const applicationSession: Session = { operatorUserId: "", username: "Member", displayName: "Member", domain: "application", authMethod: "mobile_otp", permissions: [] };
     return (
       <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><ApplicationShell
         pathname={location.pathname}
-        session={applicationSession}
+        authenticated={applicationAuthenticated}
         onLogout={handleApplicationLogout}
       /></Suspense>
     );

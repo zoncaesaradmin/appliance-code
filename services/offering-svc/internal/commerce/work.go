@@ -1,0 +1,168 @@
+package commerce
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"appliance-code/services/offering-svc/internal/foundation"
+)
+
+type WorkOrder struct {
+	ID           string      `json:"id"`
+	PurchaseID   string      `json:"purchase_id"`
+	ProviderID   string      `json:"provider_id"`
+	ProviderName string      `json:"provider_name,omitempty"`
+	Zone         string      `json:"geo_zone_id"`
+	Slug         string      `json:"offering_slug"`
+	Offering     string      `json:"offering_name"`
+	Status       string      `json:"status"`
+	Currency     string      `json:"currency"`
+	Total        int64       `json:"total_minor"`
+	Details      string      `json:"fulfillment_details"`
+	Created      time.Time   `json:"created_at"`
+	Lines        []OrderLine `json:"lines"`
+}
+
+type WorkPage struct {
+	Orders []WorkOrder `json:"orders"`
+	Next   string      `json:"next_cursor,omitempty"`
+}
+
+type WorkQuery struct {
+	Cursor string
+	Slug   string
+	Status string
+}
+
+func (s *PostgresStore) Work(ctx context.Context, actor, provider string, q WorkQuery) (WorkPage, error) {
+	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, false); err != nil {
+		return WorkPage{}, err
+	}
+	return s.purchaseOrders(ctx, "", provider, q)
+}
+
+func (s *PostgresStore) Activity(ctx context.Context, user, after string) (WorkPage, error) {
+	if !actorIDPattern.MatchString(user) {
+		return WorkPage{}, foundation.ErrInvalid
+	}
+	return s.purchaseOrders(ctx, user, "", WorkQuery{Cursor: after})
+}
+
+func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider string, q WorkQuery) (WorkPage, error) {
+	out := WorkPage{Orders: []WorkOrder{}}
+	account := foundation.OperatorAccount(ctx)
+	if account == "" {
+		return out, foundation.ErrForbidden
+	}
+	if (q.Cursor != "" && !idPattern.MatchString(q.Cursor)) || (q.Slug != "" && !foundation.ValidCatalogSlug(q.Slug)) {
+		return out, foundation.ErrInvalid
+	}
+	switch q.Status {
+	case "", "submitted", "acknowledged", "accepted", "fulfilled", "declined", "cancelled":
+	default:
+		return out, foundation.ErrInvalid
+	}
+	const size = 30
+	// Page by checkout reference so that a purchase's sibling orders stay together.
+	// An order placed through the original API acts as its own checkout reference.
+	rows, err := s.db.QueryContext(ctx, `WITH position AS (
+		SELECT created_at,id FROM offering_purchases WHERE id=$4 AND account_id=$1 AND ($2='' OR user_id=$2) AND ($3='' OR provider_id=$3)
+		UNION ALL
+		SELECT o.created_at,o.id FROM offering_orders o WHERE o.id=$4 AND o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
+		AND NOT EXISTS(SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
+	), recent AS (
+		SELECT b.id, b.created_at, true AS combined, b.provider_name, b.fulfillment_details AS details
+		FROM offering_purchases b
+		WHERE b.account_id=$1 AND ($2='' OR b.user_id=$2) AND ($3='' OR b.provider_id=$3)
+		AND ($4='' OR (b.created_at,b.id)<(SELECT created_at,id FROM position))
+		AND EXISTS (SELECT 1 FROM offering_purchase_orders m JOIN offering_orders o ON o.id=m.order_id
+			WHERE m.purchase_id=b.id AND ($6='' OR m.catalog_slug=$6) AND ($7='' OR o.status=$7))
+		UNION ALL
+		SELECT o.id, o.created_at, false, '', ''
+		FROM offering_orders o
+		WHERE o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
+		AND ($4='' OR (o.created_at,o.id)<(SELECT created_at,id FROM position)) AND ($7='' OR o.status=$7)
+		AND NOT EXISTS(SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
+		AND ($6='' OR EXISTS (SELECT 1 FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id
+			WHERE l.order_id=o.id AND f.catalog_slug=$6))
+		ORDER BY created_at DESC,id DESC LIMIT $5
+	)
+	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,o.total_minor,o.created_at,b.id,p.catalog_slug,b.details,
+		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor
+	FROM recent b
+	JOIN LATERAL (
+		SELECT order_id,catalog_slug FROM offering_purchase_orders WHERE b.combined AND purchase_id=b.id AND ($6='' OR catalog_slug=$6)
+		UNION ALL
+		SELECT b.id,COALESCE(CASE WHEN count(DISTINCT f.catalog_slug)=1 THEN min(f.catalog_slug) END,'')
+		FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id WHERE NOT b.combined AND l.order_id=b.id HAVING count(*)>0
+	) p ON true
+	JOIN offering_orders o ON o.id=p.order_id AND ($7='' OR o.status=$7)
+	JOIN offering_order_lines l ON l.order_id=o.id
+	ORDER BY b.created_at DESC,b.id DESC,o.created_at DESC,o.id DESC,l.line_number`, account, user, provider, q.Cursor, size+1, q.Slug, q.Status)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	count, lastGroup := 0, ""
+	for rows.Next() {
+		var o WorkOrder
+		var l OrderLine
+		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor); err != nil {
+			return out, err
+		}
+		if o.PurchaseID != lastGroup {
+			if count == size {
+				out.Next = lastGroup
+				return out, rows.Close()
+			}
+			count++
+			lastGroup = o.PurchaseID
+		}
+		if len(out.Orders) == 0 || out.Orders[len(out.Orders)-1].ID != o.ID {
+			o.Offering = foundation.OfferingName(o.Slug)
+			if o.Offering == "" {
+				o.Offering = "Order details"
+			}
+			out.Orders = append(out.Orders, o)
+		}
+		last := &out.Orders[len(out.Orders)-1]
+		last.Lines = append(last.Lines, l)
+	}
+	return out, rows.Err()
+}
+
+func (s *PostgresStore) SetWorkStatus(ctx context.Context, actor, provider, id, from, to string) error {
+	if !idPattern.MatchString(id) || !workTransition(from, to) {
+		return foundation.ErrInvalid
+	}
+	roles, ok := s.policy.(interface {
+		AuthorizeFulfillment(context.Context, string, string) error
+	})
+	if !ok {
+		return foundation.ErrForbidden
+	}
+	if err := roles.AuthorizeFulfillment(ctx, actor, provider); err != nil {
+		return err
+	}
+	var saved string
+	err := s.db.QueryRowContext(ctx, `UPDATE offering_orders SET status=$5,updated_at=now() WHERE operator_account_id=$1 AND provider_id=$2 AND id=$3 AND status=$4 RETURNING id`, foundation.OperatorAccount(ctx), provider, id, from, to).Scan(&saved)
+	if errors.Is(err, sql.ErrNoRows) {
+		return foundation.ErrConflict
+	}
+	return err
+}
+
+func workTransition(from, to string) bool {
+	switch from {
+	case "submitted":
+		return to == "acknowledged" || to == "accepted" || to == "declined"
+	case "acknowledged":
+		return to == "accepted" || to == "declined"
+	case "accepted":
+		return to == "fulfilled" || to == "cancelled"
+	default:
+		return false
+	}
+}

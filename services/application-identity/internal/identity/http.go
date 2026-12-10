@@ -217,7 +217,7 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 			authError(w, r, http.StatusBadRequest, "Invalid request target.")
 			return
 		}
-		if application {
+		if application || uri.Path == "/api/provider/v1/offering/menu-items" || uri.Path == "/api/provider/v1/offering/work" {
 			method := r.Header.Get("X-Forwarded-Method")
 			if !applicationMethod(method) {
 				authError(w, r, http.StatusForbidden, "Provider route is not available.")

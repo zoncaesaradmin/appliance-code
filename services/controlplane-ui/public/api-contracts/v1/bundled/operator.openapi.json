@@ -445,6 +445,10 @@
               "type": "string"
             }
           },
+          "menu_enabled": {
+            "type": "boolean",
+            "description": "The offering supports a provider-managed menu when commerce is enabled."
+          },
           "runnable": {
             "type": "boolean",
             "description": "An implementation is compiled into the runtime; independent of availability and participation."

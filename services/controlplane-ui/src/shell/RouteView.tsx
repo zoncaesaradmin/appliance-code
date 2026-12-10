@@ -33,7 +33,7 @@ export function RouteView(props: {
   onSignedOut: () => void;
 }): React.JSX.Element {
   if (props.pathname === "/app" || props.pathname.startsWith("/app/")) {
-    return <ApplicationWorkspacePage pathname={props.pathname} session={props.session} />;
+    return <ApplicationWorkspacePage pathname={props.pathname} />;
   }
   if (props.pathname === "/provider" || props.pathname.startsWith("/provider/")) {
     return <ProviderContextBoundary><ProviderPage pathname={props.pathname} /></ProviderContextBoundary>;

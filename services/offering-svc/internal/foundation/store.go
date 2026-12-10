@@ -61,6 +61,7 @@ type CatalogOffering struct {
 	Name              string         `json:"name"`
 	Description       string         `json:"description"`
 	Enabled           bool           `json:"enabled"`
+	MenuEnabled       bool           `json:"menu_enabled,omitempty"`
 	Runnable          bool           `json:"runnable"`
 	Version           int64          `json:"version"`
 	UpdatedAt         time.Time      `json:"updated_at"`

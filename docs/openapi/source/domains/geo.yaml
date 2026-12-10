@@ -121,6 +121,22 @@ paths:
         '401': {$ref: '#/components/responses/GeoAuthError'}
         '403': {$ref: '#/components/responses/GeoForbiddenError'}
         '502': {$ref: '#/components/responses/GeoProxyError'}
+  /internal/v1/geodata/zones/search:
+    get:
+      operationId: searchIdentityZonities
+      summary: Find account-visible zonity names for provider coverage
+      security: [{internalIdentityAuth: []}]
+      x-zon: {owner: geo-data-api, visibility: private, audiences: [service], permissions: [], capability: geo-data-api, implementation: {file: services/controlplane/internal/geodata/handler.go, registration: 'GET /internal/v1/geodata/zones/search'}}
+      parameters:
+        - {$ref: '#/components/parameters/GeoIdentityAccount'}
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200': {description: Scoped zonity names and total count., content: {application/json: {schema: {$ref: '#/components/schemas/OfferingZonityPage'}}}}
+        '400': {$ref: '#/components/responses/GeoTextError'}
+        '401': {$ref: '#/components/responses/GeoTextError'}
+        '503': {$ref: '#/components/responses/GeoTextError'}
   /internal/v1/geodata/zones/nearby:
     get:
       operationId: findIdentityNearbyGeoZones

@@ -15,10 +15,12 @@ import (
 	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
+	"appliance-code/services/offering-svc/internal/identityclient"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 const contractProvider = "22222222222222222222222222222222"
+const contractOtherProvider = "44444444444444444444444444444444"
 const contractActor = "11111111111111111111111111111111"
 
 // This directory is the explicit provider-service boundary; persistence and HTTP
@@ -26,17 +28,37 @@ const contractActor = "11111111111111111111111111111111"
 type contractDirectory struct{}
 
 func (contractDirectory) Resolve(_ context.Context, actor, id string) (foundation.ProviderAccess, error) {
-	if id != contractProvider || (actor != "" && actor != contractActor) {
+	if (id != contractProvider && id != contractOtherProvider) || (actor != "" && actor != contractActor) {
 		return foundation.ProviderAccess{}, foundation.ErrForbidden
 	}
-	return foundation.ProviderAccess{ProviderID: id, OperatorAccountID: "operator-a", Name: "Fixture", Role: "provider-admin", Active: true}, nil
+	name := "Fixture"
+	if id == contractOtherProvider {
+		name = "Second provider"
+	}
+	return foundation.ProviderAccess{ProviderID: id, OperatorAccountID: "operator-a", Name: name, Role: "provider-admin", Active: true}, nil
 }
 
-type contractZones struct{}
+type contractZones struct{ unavailable bool }
 
-func (contractZones) Validate(_ context.Context, account, zone string) error {
-	if account != "operator-a" || zone != "zone-a" {
+func (z *contractZones) Validate(_ context.Context, account, zone string) error {
+	if z.unavailable {
+		return foundation.ErrUnavailable
+	}
+	if account != "operator-a" || (zone != "zone-a" && zone != "zone-b") {
 		return foundation.ErrInvalid
+	}
+	return nil
+}
+
+func (contractZones) Search(context.Context, string, string, int) (commerce.ZonityPage, error) {
+	return commerce.ZonityPage{Zonities: []commerce.ZonityOption{{ID: "zone-a", Name: "North Court"}}, Total: 1}, nil
+}
+
+type contractCustomerAccess struct{ denied bool }
+
+func (a *contractCustomerAccess) Check(context.Context, string, string, string) error {
+	if a.denied {
+		return identityclient.ErrForbidden
 	}
 	return nil
 }
@@ -51,7 +73,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	// A generic fixture application exercises existing commerce independently
 	// of any production application implementation.
-	if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_catalog(slug,name) VALUES('contract-fixture','Contract fixture')`); err != nil {
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_catalog(slug,name,menu_enabled) VALUES('contract-fixture','Contract fixture',true)`); err != nil {
 		t.Fatal(err)
 	}
 	manualPolicy := approval.Policy{Workflows: map[string]approval.Mode{"offering-participation": approval.ModeManual}}
@@ -59,15 +81,17 @@ func TestOfferingHTTPContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := commerce.NewPostgresStore(db, f, contractZones{})
+	zones := &contractZones{}
+	c, err := commerce.NewPostgresStore(db, f, zones)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(Handler{CustomerAccess: allowCustomerAccess{}, Catalog: f, Participation: f, Listings: c, Orders: c, ChannelID: "test-web"})
+	admission := &contractCustomerAccess{}
+	h, err := New(Handler{CustomerAccess: admission, Catalog: f, Participation: f, Listings: c, Orders: c, Menus: c, ChannelID: "test-web"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func(method, path, body, audience string, want int) *httptest.ResponseRecorder {
+	request := func(method, path, body, audience string, want int, keys ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
@@ -76,7 +100,11 @@ func TestOfferingHTTPContract(t *testing.T) {
 		r.Header.Set("X-Appliance-Auth-Audience", audience)
 		r.Header.Set("X-Appliance-Scopes", "providers.manage")
 		r.Header.Set("X-Request-ID", "offering-contract")
-		r.Header.Set("Idempotency-Key", "contract-order")
+		key := "contract-order"
+		if len(keys) > 0 {
+			key = keys[0]
+		}
+		r.Header.Set("Idempotency-Key", key)
 		w := testdb.TraceHTTP(t, h, r)
 		if w.Code != want {
 			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
@@ -230,4 +258,177 @@ func TestOfferingHTTPContract(t *testing.T) {
 	if len(value.Offerings) != 1 || value.Offerings[0] != want {
 		t.Fatalf("order statistics: got %+v, want %+v", value.Offerings, want)
 	}
+	// The same provider sells a second offering with independent fulfillment.
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_catalog(slug,name,menu_enabled) VALUES('contract-second','Contract second',true);
+		INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled) VALUES('operator-a','contract-second',true);
+		INSERT INTO offering_access_requests(id,provider_id,catalog_slug,operator_account_id,status,requested_by)
+		VALUES('cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd','22222222222222222222222222222222','contract-second','operator-a','approved','11111111111111111111111111111111');
+		INSERT INTO offering_participations(provider_id,catalog_slug,operator_account_id,current_request_id,enabled,suspended)
+		VALUES('22222222222222222222222222222222','contract-second','operator-a','cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd',true,false)`); err != nil {
+		t.Fatal(err)
+	}
+	const menu = "/api/provider/v1/offering/menu-items"
+	success("GET", "/api/provider/v1/offering/menu-zonities?provider_id="+contractProvider, "", "provider", 200)
+	const menus = "/api/offering/v1/menus?geo_zone_id=zone-a&offering_slug=contract-fixture"
+	const purchases = "/api/offering/v1/purchases"
+	const cart = "/api/offering/v1/cart"
+	const work = "/api/provider/v1/offering/work"
+	decode := func(w *httptest.ResponseRecorder, target any) {
+		t.Helper()
+		if err := json.Unmarshal(w.Body.Bytes(), target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	encode := func(value any) string {
+		t.Helper()
+		body, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	create := func(slug, variant, product string) commerce.MenuItem {
+		t.Helper()
+		input := commerce.MenuItem{ProductID: product, Name: "Refill", Description: "Ready to order", Variant: variant, Price: 4000, Currency: "INR", ProviderID: contractProvider, Slug: slug, Published: true, Zones: []string{"zone-a"}}
+		var saved commerce.MenuItem
+		decode(success("POST", menu, encode(input), "provider", 200), &saved)
+		return saved
+	}
+	first := create("contract-fixture", "20 L", "")
+	variant := create("contract-fixture", "10 L", first.ProductID)
+	second := create("contract-second", "", "")
+	success("GET", menu+"?provider_id="+contractProvider+"&offering_slug=contract-fixture", "", "provider", 200)
+	var listing commerce.MenuPage
+	decode(success("GET", menus, "", "customer", 200), &listing)
+	if len(listing.Menus) != 1 || len(listing.Items) != 2 || listing.Menus[0].ProviderName != "Fixture" || variant.ProductID != first.ProductID {
+		t.Fatalf("unexpected single provider menu: %+v", listing)
+	}
+	add := func(id string, qty int, version int64) {
+		t.Helper()
+		success("PUT", cart, encode(commerce.CartChange{Zone: "zone-a", Item: id, Quantity: qty, Version: version}), "customer", 204)
+	}
+	add(first.ID, 1, 0)
+	add(second.ID, 2, 1)
+	request("PUT", cart, encode(commerce.CartChange{Zone: "zone-a", Item: first.ID, Quantity: 2, Version: 0}), "customer", 409)
+	readCart := func() commerce.CartView {
+		t.Helper()
+		var state commerce.CartView
+		decode(success("GET", cart+"?geo_zone_id=zone-a", "", "customer", 200), &state)
+		if len(state.Groups) != 1 || len(state.Lines) != 2 {
+			t.Fatalf("unexpected cart: %+v", state)
+		}
+		return state
+	}
+	state := readCart()
+	checkout := commerce.PurchaseInput{Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: state.Groups[0].Quote, Details: "Building A, flat 12"}
+	first.Price = 5000
+	zones.unavailable = true
+	decode(success("POST", menu, encode(first), "provider", 200), &first)
+	zones.unavailable = false
+	request("POST", purchases, encode(checkout), "customer", 409)
+	checkout.Quote = readCart().Groups[0].Quote
+	var receipt, again commerce.PurchaseReceipt
+	decode(success("POST", purchases, encode(checkout), "customer", 201), &receipt)
+	admission.denied = true
+	decode(success("POST", purchases, encode(checkout), "customer", 201), &again)
+	request("POST", purchases, encode(checkout), "customer", 403, "different-purchase")
+	changed := checkout
+	changed.Currency = "USD"
+	request("POST", purchases, encode(changed), "customer", 409)
+	admission.denied = false
+	if receipt.ID == "" || receipt != again {
+		t.Fatalf("duplicate purchase: %v, %v", receipt, again)
+	}
+	var orders commerce.WorkPage
+	decode(success("GET", purchases, "", "customer", 200), &orders)
+	if len(orders.Orders) != 4 || orders.Orders[0].PurchaseID != receipt.ID || orders.Orders[1].PurchaseID != receipt.ID || orders.Orders[1].Details != "Building A, flat 12" || orders.Orders[0].ProviderName != "Fixture" || orders.Orders[2].ID != order.ID {
+		t.Fatalf("not a combined checkout: %+v", orders)
+	}
+	queue := work + "?provider_id=" + contractProvider
+	decode(success("GET", queue, "", "provider", 200), &orders)
+	updated, acceptedSlug := orders.Orders[0].ID, orders.Orders[0].Slug
+	success("PATCH", work, encode(map[string]string{"provider_id": contractProvider, "order_id": updated, "status": "submitted", "next_status": "accepted"}), "provider", 204)
+	decode(success("GET", queue, "", "provider", 200), &orders)
+	if orders.Orders[0].Status != "accepted" || orders.Orders[1].Status != "submitted" {
+		t.Fatalf("status crossed offerings: %+v", orders)
+	}
+
+	decode(success("GET", queue+"&offering_slug="+acceptedSlug+"&status=accepted", "", "provider", 200), &orders)
+	if len(orders.Orders) != 1 || orders.Orders[0].ID != updated {
+		t.Fatalf("work filters did not select the accepted order: %+v", orders)
+	}
+	request("GET", queue+"&status=unknown", "", "provider", 400)
+
+	// Fill 29 newer references so the combined purchase lands at the page boundary.
+	if _, err = db.ExecContext(t.Context(), `WITH inserted AS (
+		INSERT INTO offering_orders(id,user_id,operator_account_id,provider_id,geo_zone_id,channel_id,correlation_id,status,currency,total_minor,created_at)
+		SELECT md5('contract-page-'||v),o.user_id,o.operator_account_id,o.provider_id,o.geo_zone_id,o.channel_id,o.correlation_id,o.status,o.currency,o.total_minor,now()+interval '1 minute'
+		FROM offering_orders o CROSS JOIN generate_series(1,29) v WHERE o.id=$1 RETURNING id)
+		INSERT INTO offering_order_lines(order_id,line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor)
+		SELECT i.id,l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor FROM inserted i CROSS JOIN offering_order_lines l WHERE l.order_id=$1`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+	decode(success("GET", purchases, "", "customer", 200), &orders)
+	if len(orders.Orders) != 31 || orders.Next != receipt.ID || orders.Orders[29].PurchaseID != receipt.ID || orders.Orders[30].PurchaseID != receipt.ID {
+		t.Fatalf("checkout straddled a page boundary: %d orders, cursor %q", len(orders.Orders), orders.Next)
+	}
+	next := orders.Next
+	orders = commerce.WorkPage{}
+	decode(success("GET", purchases+"?cursor="+next, "", "customer", 200), &orders)
+	if len(orders.Orders) != 2 || orders.Next != "" || orders.Orders[0].ID != order.ID {
+		t.Fatalf("unexpected continuation: %+v", orders)
+	}
+
+	if _, err = db.ExecContext(t.Context(), `INSERT INTO offering_access_requests(id,provider_id,catalog_slug,operator_account_id,status,requested_by)
+		VALUES('abababababababababababababababab','44444444444444444444444444444444','contract-fixture','operator-a','approved','11111111111111111111111111111111');
+		INSERT INTO offering_participations(provider_id,catalog_slug,operator_account_id,current_request_id,enabled,suspended)
+		VALUES('44444444444444444444444444444444','contract-fixture','operator-a','abababababababababababababababab',true,false)`); err != nil {
+		t.Fatal(err)
+	}
+	var other commerce.MenuItem
+	decode(success("POST", menu, encode(commerce.MenuItem{ProviderID: contractOtherProvider, Slug: "contract-fixture", Name: "Refill", Description: "Second provider item", Price: 4500, Currency: "INR", Published: true, Zones: []string{"zone-a"}}), "provider", 200), &other)
+	decode(success("GET", menus, "", "customer", 200), &listing)
+	if len(listing.Menus) != 2 || len(listing.Items) != 0 {
+		t.Fatalf("multi-provider menu selected a provider: %+v", listing)
+	}
+	decode(success("GET", menus+"&provider_id="+contractOtherProvider, "", "customer", 200), &listing)
+	if len(listing.Items) != 1 || listing.Items[0].ID != other.ID {
+		t.Fatalf("menu included another provider's item: %+v", listing)
+	}
+	coverage := "/api/operator/v1/offering-coverage/" + first.ID + "/zone-b"
+	success("DELETE", coverage, "", "operator", 204)
+	var cleared commerce.Coverage
+	decode(success("PUT", coverage, "", "operator", 200), &cleared)
+	if cleared.Active || cleared.Restricted {
+		t.Fatalf("operator restriction changed provider coverage: %+v", cleared)
+	}
+
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-b&offering_slug=contract-fixture", "", "customer", 200), &listing)
+	if len(listing.Menus) != 0 {
+		t.Fatalf("menu crossed zonity boundaries: %+v", listing)
+	}
+	add(other.ID, 1, 3)
+	add(first.ID, 1, 4)
+	var split commerce.CartView
+	decode(success("GET", cart+"?geo_zone_id=zone-a", "", "customer", 200), &split)
+	if len(split.Groups) != 2 {
+		t.Fatalf("distinct providers share a checkout: %+v", split)
+	}
+	add(other.ID, 0, 5)
+	decode(success("GET", cart+"?geo_zone_id=zone-a", "", "customer", 200), &split)
+	if len(split.Lines) != 1 || split.Lines[0].ID != first.ID {
+		t.Fatalf("remove affected the other provider: %+v", split)
+	}
+
+	// Pausing must remain possible when eligibility or the external Geo owner is down.
+	if _, err := db.ExecContext(t.Context(), `UPDATE offering_participations SET enabled=false WHERE provider_id=$1 AND catalog_slug=$2`, first.ProviderID, first.Slug); err != nil {
+		t.Fatal(err)
+	}
+	zones.unavailable = true
+	first.Published = false
+	decode(success("POST", menu, encode(first), "provider", 200), &first)
+	if first.Published {
+		t.Fatal("menu item stayed published")
+	}
+
 }

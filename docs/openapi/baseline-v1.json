@@ -1696,7 +1696,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "a06808c50b209a59e4d5461de5eb2ad8a8a0ab89222d7397be87a413026276c8"
+      "wireSha256": "80800c410cf3b3275aa97b2b1c7871c00f1e477416e613521c7eedc0fd943692"
     },
     {
       "operationId": "listOperatorOfferingAccessRequests",
@@ -1858,7 +1858,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/operator-offerings"
       },
-      "wireSha256": "ba28b87e3f4baa46a1ffc6a5d4fe0894b550ca020f4c29315d75c2adde3ba7dd"
+      "wireSha256": "e0953ddfc015c51b41e90f536ae1d439e1b760d78dbacf7d81fd771cb56ab1f0"
     },
     {
       "operationId": "listProviderProfiles",
@@ -2665,7 +2665,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "f582b3fcba514ede583598205ea6af8c50e5c5dc61ec94e19587d8a516690766"
+      "wireSha256": "528025440abbda191a289a806cc0441419f4ed66a92a025f58964fcad825d490"
     },
     {
       "operationId": "updateOperator",

@@ -11,7 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -169,7 +171,7 @@ func (s *PostgresStore) listOfferingCandidates(ctx context.Context, geoZoneID st
   SELECT o.id,o.provider_id,o.catalog_slug,o.name,o.description,o.price_minor,o.currency,o.active,o.status,o.version,o.capabilities,o.availability,o.created_at,o.updated_at
   FROM offering_offerings o
   JOIN offering_zonity_coverage z ON z.offering_id=o.id AND z.geo_zone_id=$1 AND z.active AND NOT z.restricted
-  WHERE o.active AND o.status='published'
+  WHERE o.active AND o.status='published' AND NOT EXISTS (SELECT 1 FROM offering_menu_variants m WHERE m.item_id=o.id)
    AND ($3='' OR (o.created_at,o.id)>($4,$3))
   ORDER BY o.created_at,o.id LIMIT $2`, geoZoneID, limit, afterID, afterCreated)
 	if err != nil {
@@ -257,25 +259,21 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 	}
 	order := Order{OperatorAccountID: foundation.OperatorAccount(ctx), ID: orderID, UserID: userID, GeoZoneID: input.GeoZoneID, ChannelID: input.ChannelID, ConversationID: input.ConversationID, CorrelationID: input.CorrelationID, Status: "submitted"}
 	var providerID, currency string
+	slugs := map[string]struct{}{}
 	for i, line := range input.Lines {
 		var item Offering
 		err := tx.QueryRowContext(ctx, `
 			SELECT o.id,o.provider_id,o.catalog_slug,o.name,o.price_minor,o.currency
 			FROM offering_offerings o
 			JOIN offering_zonity_coverage z ON z.offering_id=o.id AND z.geo_zone_id=$2 AND z.active AND NOT z.restricted
-			WHERE o.id=$1 AND o.active AND o.status='published' FOR SHARE OF o,z`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.ProviderID, &item.CatalogSlug, &item.Name, &item.PriceMinor, &item.Currency)
+			WHERE o.id=$1 AND o.active AND o.status='published' AND NOT EXISTS (SELECT 1 FROM offering_menu_variants m WHERE m.item_id=o.id) FOR SHARE OF o,z`, line.OfferingID, input.GeoZoneID).Scan(&item.ID, &item.ProviderID, &item.CatalogSlug, &item.Name, &item.PriceMinor, &item.Currency)
 		if errors.Is(err, sql.ErrNoRows) {
 			return Order{}, foundation.ErrNotFound
 		}
 		if err != nil {
 			return Order{}, fmt.Errorf("read offering: %w", err)
 		}
-		if err := s.checkEligibilityTx(ctx, tx, item.ProviderID, item.CatalogSlug); err != nil {
-			if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrCatalogDisabled) {
-				return Order{}, foundation.ErrNotFound
-			}
-			return Order{}, err
-		}
+		slugs[item.CatalogSlug] = struct{}{}
 		if i == 0 {
 			providerID, currency = item.ProviderID, item.Currency
 		} else if providerID != item.ProviderID || currency != item.Currency {
@@ -291,14 +289,17 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		}
 		order.Lines = append(order.Lines, OrderLine{LineNumber: i + 1, OfferingID: item.ID, OfferingName: item.Name, UnitPriceMinor: item.PriceMinor, Quantity: line.Quantity, LineTotalMinor: lineTotal})
 	}
-	order.ProviderID, order.Currency = providerID, currency
-	if err := tx.QueryRowContext(ctx, `INSERT INTO offering_orders(id,user_id,operator_account_id,provider_id,geo_zone_id,channel_id,conversation_id,correlation_id,status,currency,total_minor) VALUES($1,$2,$11,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10) RETURNING created_at,updated_at`, order.ID, order.UserID, order.ProviderID, order.GeoZoneID, order.ChannelID, order.ConversationID, order.CorrelationID, order.Status, order.Currency, order.TotalMinor, order.OperatorAccountID).Scan(&order.CreatedAt, &order.UpdatedAt); err != nil {
-		return Order{}, fmt.Errorf("insert order: %w", err)
-	}
-	for _, line := range order.Lines {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO offering_order_lines(order_id,line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7)`, order.ID, line.LineNumber, line.OfferingID, line.OfferingName, line.UnitPriceMinor, line.Quantity, line.LineTotalMinor); err != nil {
-			return Order{}, fmt.Errorf("insert order line: %w", err)
+	for _, slug := range slices.Sorted(maps.Keys(slugs)) {
+		if err := s.checkEligibilityTx(ctx, tx, providerID, slug); err != nil {
+			if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrCatalogDisabled) {
+				return Order{}, foundation.ErrNotFound
+			}
+			return Order{}, err
 		}
+	}
+	order.ProviderID, order.Currency = providerID, currency
+	if err := insertOrder(ctx, tx, &order); err != nil {
+		return Order{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE offering_idempotency_keys SET order_id=$3 WHERE user_id=$1 AND request_key=$2`, userID, input.IdempotencyKey, order.ID); err != nil {
 		return Order{}, fmt.Errorf("complete order reservation: %w", err)
@@ -308,6 +309,18 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 	}
 	order.CreatedAt, order.UpdatedAt = order.CreatedAt.UTC(), order.UpdatedAt.UTC()
 	return order, nil
+}
+
+func insertOrder(ctx context.Context, tx *sql.Tx, order *Order) error {
+	if err := tx.QueryRowContext(ctx, `INSERT INTO offering_orders(id,user_id,operator_account_id,provider_id,geo_zone_id,channel_id,conversation_id,correlation_id,status,currency,total_minor) VALUES($1,$2,$11,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10) RETURNING created_at,updated_at`, order.ID, order.UserID, order.ProviderID, order.GeoZoneID, order.ChannelID, order.ConversationID, order.CorrelationID, order.Status, order.Currency, order.TotalMinor, order.OperatorAccountID).Scan(&order.CreatedAt, &order.UpdatedAt); err != nil {
+		return fmt.Errorf("insert order: %w", err)
+	}
+	for _, line := range order.Lines {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO offering_order_lines(order_id,line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7)`, order.ID, line.LineNumber, line.OfferingID, line.OfferingName, line.UnitPriceMinor, line.Quantity, line.LineTotalMinor); err != nil {
+			return fmt.Errorf("insert order line: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *PostgresStore) checkEligibilityTx(ctx context.Context, tx *sql.Tx, provider, slug string) error {

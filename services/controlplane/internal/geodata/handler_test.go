@@ -14,6 +14,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"appliance-code/sdk/golang/testdb"
 )
 
 type fakeStore struct {
@@ -364,5 +366,29 @@ func TestSnapshotExportRequiresStorageConfiguration(t *testing.T) {
 	h.ServeHTTP(listRec, listReq)
 	if listRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("list status %d, want %d", listRec.Code, http.StatusServiceUnavailable)
+	}
+}
+
+func TestIdentityZoneSearch(t *testing.T) {
+	key := strings.Repeat("g", 32)
+	h, err := NewHandlerWithSnapshotStoreAndIdentityToken(nearbyFakeStore{}, "internal", nil, "", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, authorized := range []bool{true, false} {
+		r := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?q=nearby&limit=25", nil)
+		r.Header.Set("X-Application-Operator-Account-ID", DefaultOperatorAccountID)
+		want := http.StatusUnauthorized
+		if authorized {
+			r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
+			want = http.StatusOK
+		}
+		w := testdb.TraceHTTP(t, h, r)
+		if w.Code != want {
+			t.Fatalf("status %d, %s", w.Code, w.Body)
+		}
+		if authorized && (!strings.Contains(w.Body.String(), `"name":"Nearby"`) || strings.Contains(w.Body.String(), "geometry")) {
+			t.Fatalf("unexpected result: %s", w.Body)
+		}
 	}
 }

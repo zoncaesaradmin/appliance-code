@@ -2,8 +2,11 @@ CREATE TABLE IF NOT EXISTS offering_catalog (
     slug text PRIMARY KEY CHECK (slug ~ '^[a-z0-9-]{2,64}$'),
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
+    menu_enabled boolean NOT NULL DEFAULT false,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE offering_catalog ADD COLUMN IF NOT EXISTS menu_enabled boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS offering_operator_catalog (
     operator_account_id text NOT NULL,

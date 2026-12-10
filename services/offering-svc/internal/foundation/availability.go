@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -12,7 +13,7 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actor string, operator 
 	if !operator || !actorIDPattern.MatchString(actor) || OperatorAccount(ctx) == "" {
 		return nil, ErrForbidden
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT d.slug,d.name,d.description,COALESCE(c.enabled,false),COALESCE(c.version,0),COALESCE(c.updated_at,d.updated_at) FROM offering_catalog d LEFT JOIN offering_operator_catalog c ON c.catalog_slug=d.slug AND c.operator_account_id=$1 ORDER BY d.slug`, OperatorAccount(ctx))
+	rows, err := s.db.QueryContext(ctx, `SELECT d.slug,d.name,d.description,d.menu_enabled,COALESCE(c.enabled,false),COALESCE(c.version,0),COALESCE(c.updated_at,d.updated_at) FROM offering_catalog d LEFT JOIN offering_operator_catalog c ON c.catalog_slug=d.slug AND c.operator_account_id=$1 ORDER BY d.slug`, OperatorAccount(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +21,7 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actor string, operator 
 	items := make([]CatalogOffering, 0)
 	for rows.Next() {
 		var i CatalogOffering
-		if err := rows.Scan(&i.Slug, &i.Name, &i.Description, &i.Enabled, &i.Version, &i.UpdatedAt); err != nil {
+		if err := rows.Scan(&i.Slug, &i.Name, &i.Description, &i.MenuEnabled, &i.Enabled, &i.Version, &i.UpdatedAt); err != nil {
 			return nil, err
 		}
 		i.Runnable = s.modules.Describe(i.Slug).Runnable
@@ -65,7 +66,10 @@ func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actor string,
 	if len(known) != len(updates) {
 		return nil, ErrConflict
 	}
-	for _, u := range updates {
+	// Checkout and catalog replacement take availability locks in slug order.
+	ordered := slices.Clone(updates)
+	slices.SortFunc(ordered, func(a, b CatalogUpdate) int { return strings.Compare(a.Slug, b.Slug) })
+	for _, u := range ordered {
 		seen, exists := known[u.Slug]
 		if !exists || seen {
 			return nil, ErrInvalid
@@ -131,4 +135,14 @@ func (s *PostgresStore) requireEnabledCatalogTx(ctx context.Context, tx *sql.Tx,
 		return ErrCatalogDisabled
 	}
 	return nil
+}
+
+// MenuOfferingName returns the label of a definition that allows a generic menu.
+func (s *PostgresStore) MenuOfferingName(ctx context.Context, slug string) (string, error) {
+	var name string
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM offering_catalog WHERE slug=$1 AND menu_enabled`, slug).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return name, err
 }

@@ -28,6 +28,7 @@ type Handler struct {
 	CustomerAccess CustomerAccessChecker
 	Catalog        CatalogStore
 	Listings       ListingStore
+	Menus          MenuStore
 	Orders         OrderStore
 	Participation  ParticipationStore
 	ChannelID      string
@@ -92,6 +93,12 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 	register("/api/operator/v1/offering-access-requests/", h.operatorAccessDecision)
 	if commerceEnabled {
 		register("/api/offering/v1/offerings", h.offerings)
+		register("/api/offering/v1/menus", h.customerMenus)
+		register("/api/offering/v1/cart", h.customerCart)
+		register("/api/offering/v1/purchases", h.customerPurchases)
+		register("/api/provider/v1/offering/menu-items", h.providerMenu)
+		register("/api/provider/v1/offering/menu-zonities", h.providerMenuZonities)
+		register("/api/provider/v1/offering/work", h.providerWork)
 		register("/api/offering/v1/orders", h.orders)
 		register("/api/offering/v1/orders/", h.order)
 		register("/api/provider/v1/offering/offerings/", h.providerRoutes)

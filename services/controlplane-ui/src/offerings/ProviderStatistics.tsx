@@ -1,3 +1,4 @@
+import { ResourceLink } from "../platform/ResourceLink";
 import type { ComponentType } from "react";
 import "./provider-statistics.css";
 
@@ -9,9 +10,10 @@ export type OfferingMetric = {
 
 export type ProviderOfferingStatistics = {
   summary: readonly OfferingMetric[];
-  groups: readonly { id: string; title: string; metrics: readonly OfferingMetric[] }[];
-  reportingTimeZone?: string;
+  groups: readonly { id: string; title: string; metrics: readonly DetailMetric[] }[];
 };
+
+type DetailMetric = OfferingMetric & { breakdown?: readonly DetailMetric[]; href?: string };
 
 /** Each module chooses the metrics, status labels and reporting periods it can support. */
 export type ProviderOfferingDashboard = {
@@ -39,13 +41,46 @@ export function OfferingMetrics(props: { metrics: readonly OfferingMetric[] }) {
 export function OfferingStatisticsDetail({ statistics }: { statistics: ProviderOfferingStatistics }) {
   return (
     <div className="offering-statistics">
-      {statistics.reportingTimeZone && <p>Reporting time zone: {statistics.reportingTimeZone}</p>}
       {statistics.groups.map((group) => (
-        <section className="mobile-workspace__section" key={group.id}>
+        <section className="mobile-workspace__section offering-statistics__group" key={group.id}>
           <h2>{group.title}</h2>
-          <OfferingMetrics metrics={group.metrics} />
+          <StatisticsRows metrics={group.metrics} />
         </section>
       ))}
     </div>
+  );
+}
+
+function StatisticsRows({ metrics }: { metrics: readonly DetailMetric[] }) {
+  return (
+    <ul className="offering-statistics__rows">
+      {metrics.map((metric) => (
+        <li key={metric.id}>
+          {metric.breakdown?.length ? (
+            <details className="offering-statistics__breakdown">
+              <summary className="offering-statistics__row">
+                <StatisticValue metric={metric} />
+              </summary>
+              <StatisticsRows metrics={metric.breakdown} />
+            </details>
+          ) : metric.href ? (
+            <ResourceLink className="offering-statistics__row" href={metric.href}><StatisticValue metric={metric} /></ResourceLink>
+          ) : (
+            <div className="offering-statistics__row">
+              <StatisticValue metric={metric} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StatisticValue({ metric }: { metric: OfferingMetric }) {
+  return (
+    <>
+      <span className="offering-statistics__label">{metric.label}</span>
+      <strong className="offering-statistics__value">{formatCount.format(metric.value)}</strong>
+    </>
   );
 }

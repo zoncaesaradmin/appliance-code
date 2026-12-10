@@ -189,6 +189,37 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			Offset int             `json:"offset"`
 		}{Zones: zones, Total: total, Limit: limit, Offset: offset})
 	}))
+	mux.HandleFunc("GET /internal/v1/geodata/zones/search", identityProtect(func(w http.ResponseWriter, r *http.Request) {
+		account, err := applicationOperatorAccountID(r)
+		term := strings.TrimSpace(r.URL.Query().Get("q"))
+		if err != nil || len(term) > 120 {
+			http.Error(w, "invalid zone search", http.StatusBadRequest)
+			return
+		}
+		limit, offset, err := pageParams(r)
+		if err != nil {
+			http.Error(w, "invalid zone page", http.StatusBadRequest)
+			return
+		}
+		var raw json.RawMessage
+		var total int
+		if paged, ok := store.(PagedStore); ok {
+			raw, total, err = paged.Search(r.Context(), account, term, limit, offset)
+		} else {
+			raw, total, err = filterZonePage(store, r.Context(), account, term, limit, offset)
+		}
+		type zone struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		zones := []zone{}
+		if err != nil || json.Unmarshal(raw, &zones) != nil {
+			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"zonities": zones, "total": total})
+	}))
 	mux.HandleFunc("GET /internal/v1/geodata/zones/nearby", identityProtect(func(w http.ResponseWriter, r *http.Request) {
 		latitude, longitude, radiusKM, limit, err := nearbyParams(r)
 		if err != nil {

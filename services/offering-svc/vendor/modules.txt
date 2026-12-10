@@ -7,6 +7,10 @@ appliance-code/sdk/golang/servicehealth
 # appliance-code/sdk/golang/testdb v0.0.0 => ../../sdk/golang/testdb
 ## explicit; go 1.26.0
 appliance-code/sdk/golang/testdb
+# github.com/bkielbasa/go-ecommerce/backend v0.0.0-20261206214838-e744e09f6517
+## explicit; go 1.26
+github.com/bkielbasa/go-ecommerce/backend/cart/domain
+github.com/bkielbasa/go-ecommerce/backend/productcatalog/domain
 # github.com/jackc/pgpassfile v1.0.0
 ## explicit; go 1.12
 github.com/jackc/pgpassfile

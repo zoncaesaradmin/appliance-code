@@ -119,3 +119,25 @@ func (s *PostgresStore) CheckProvider(ctx context.Context, provider string) erro
 }
 
 var ErrForbidden = errors.New("offering access forbidden")
+
+func (s *PostgresStore) ProviderDisplayName(ctx context.Context, id string) (string, error) {
+	a, err := s.providers.Resolve(ctx, "", id)
+	if err != nil {
+		return "", err
+	}
+	if a.ProviderID != id || !a.Active || a.OperatorAccountID != OperatorAccount(ctx) || a.Name == "" {
+		return "", ErrForbidden
+	}
+	return a.Name, nil
+}
+
+func (s *PostgresStore) AuthorizeFulfillment(ctx context.Context, actor, provider string) error {
+	a, err := s.providerAccess(ctx, actor, provider, false, false)
+	if err != nil {
+		return err
+	}
+	if a.Role != "provider-admin" && a.Role != "provider-operator" {
+		return ErrForbidden
+	}
+	return nil
+}

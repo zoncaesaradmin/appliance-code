@@ -22,6 +22,7 @@ type catalogDefinition struct {
 	Slug        string `yaml:"slug"`
 	Name        string `yaml:"name"`
 	Description string `yaml:"description"`
+	MenuEnabled bool   `yaml:"menuEnabled"`
 }
 
 func loadCatalogDefinitions() ([]catalogDefinition, error) {
@@ -61,4 +62,15 @@ func CatalogSlugs() ([]string, error) {
 		slugs = append(slugs, d.Slug)
 	}
 	return slugs, nil
+}
+
+// OfferingName returns the display label from the embedded offering definitions.
+func OfferingName(slug string) string {
+	definitions, _ := loadCatalogDefinitions()
+	for _, definition := range definitions {
+		if definition.Slug == slug {
+			return definition.Name
+		}
+	}
+	return slug
 }

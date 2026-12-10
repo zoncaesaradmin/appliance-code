@@ -167,7 +167,7 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		if err != nil {
 			return nil, err
 		}
-		h.Listings, h.Orders, h.CustomerAccess = store, store, customerAccess
+		h.Listings, h.Orders, h.Menus, h.CustomerAccess = store, store, store, customerAccess
 		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
 	}
 	components, err := httpapi.Components(h, commerceEnabled)

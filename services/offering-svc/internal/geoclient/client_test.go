@@ -59,3 +59,32 @@ func TestZoneOwnerValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchScopesZonityNames(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
+	for _, scenario := range []struct {
+		name, body string
+		want       error
+	}{
+		{"visible page", `{"zonities":[{"id":"zone-a","name":"North Court"}],"total":30}`, nil},
+		{"invalid count", `{"zonities":[{"id":"zone-a","name":"North Court"}],"total":0}`, foundation.ErrUnavailable},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/internal/v1/geodata/zones/search" || r.URL.Query().Get("q") != "north court" || r.URL.Query().Get("offset") != "25" || r.Header.Get("X-Application-Operator-Account-ID") != "account" || r.Header.Get("X-Application-Identity-Key") != key {
+					t.Error("incorrect search query or account")
+				}
+				_, _ = io.WriteString(w, scenario.body)
+			}))
+			defer server.Close()
+			client, err := New(server.URL, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			page, err := client.Search(t.Context(), "account", "north court", 25)
+			if !errors.Is(err, scenario.want) || err == nil && (len(page.Zonities) != 1 || page.Zonities[0].Name != "North Court") {
+				t.Fatalf("page %+v, error %v", page, err)
+			}
+		})
+	}
+}

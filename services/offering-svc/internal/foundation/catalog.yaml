@@ -3,6 +3,7 @@ kind: OfferingCatalog
 offerings:
   - slug: water-can
     name: Water can service
+    menuEnabled: true
     description: Delivery of drinking water cans to a Zonity.
   - slug: common-fund
     name: Common fund

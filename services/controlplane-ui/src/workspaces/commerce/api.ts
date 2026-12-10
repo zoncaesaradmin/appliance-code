@@ -1,0 +1,50 @@
+import { requestJSON, type RequestOptions } from "../../platform/api/transport";
+import { collectPages } from "../../platform/api/pagination";
+
+export type MenuItem = {
+  id: string; product_id: string; name: string; description: string; variant: string;
+  provider_id: string; offering_slug: string; price_minor: number; currency: string;
+  published: boolean; version: number; zonities?: string[];
+};
+export type Zonity = { id: string; name: string };
+export type Menu = { provider_id: string; provider_name: string; offering_slug: string; name: string };
+export type MenuPage = { menus: Menu[]; items: MenuItem[]; next_cursor?: string; next_item?: string };
+export type CartLine = MenuItem & { quantity: number; available: boolean };
+export type CartGroup = { provider_id: string; provider_name?: string; currency: string; total_minor: number; quote: string; available: boolean };
+export type Cart = { version: number; lines: CartLine[]; groups: CartGroup[] };
+export type Order = {
+  id: string; purchase_id: string; provider_id: string; provider_name?: string; geo_zone_id: string; offering_slug: string; offering_name: string;
+  status: string; fulfillment_details: string; currency: string; total_minor: number; created_at: string;
+  lines: { line_number: number; offering_name: string; quantity: number; line_total_minor: number }[];
+};
+export type WorkFilters = { offering: string; status: string };
+export type OrderPage = { orders: Order[]; next_cursor?: string };
+
+const base = import.meta.env.VITE_CONTROL_PLANE_BASE_URL || "";
+function call<T>(audience: "provider" | "customer", path: string, params: Record<string, string> = {}, options: RequestOptions = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== "")).toString();
+  const prefix = audience === "provider" ? "/api/provider/v1/offering" : "/api/offering/v1";
+  return requestJSON<T>(base, `${prefix}/${path}${query ? `?${query}` : ""}`, { ...options, credentials: "include" });
+}
+export const commerceAPI = {
+  menus: (zone: string, slug = "", cursor = "", signal?: AbortSignal) => call<MenuPage>("customer", "menus", { geo_zone_id: zone, offering_slug: slug, cursor }, { signal }),
+  menu: (zone: string, slug: string, provider: string, itemCursor = "", signal?: AbortSignal) => call<MenuPage>("customer", "menus", { geo_zone_id: zone, offering_slug: slug, provider_id: provider, item_cursor: itemCursor }, { signal }),
+  cart: (zone: string, signal?: AbortSignal) => call<Cart>("customer", "cart", { geo_zone_id: zone }, { signal }),
+  quantity: (zone: string, item: string, quantity: number, version: number) => call<void>("customer", "cart", {}, { method: "PUT", body: { geo_zone_id: zone, item_id: item, quantity, version } }),
+  checkout: (zone: string, group: CartGroup, key: string, details: string) => call<{ id: string }>("customer", "purchases", {}, {
+    method: "POST", idempotencyKey: key, body: { geo_zone_id: zone, provider_id: group.provider_id, currency: group.currency, quote: group.quote, fulfillment_details: details }
+  }),
+  activity: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor }, { signal }),
+  providerMenu: (provider: string, slug: string, signal?: AbortSignal) => collectPages(async cursor => {
+    const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
+    return { items: page.items, nextCursor: page.next_cursor };
+  }, signal),
+  zonities: (provider: string, q: string, offset: number, signal?: AbortSignal) => call<{ zonities: Zonity[]; total: number }>("provider", "menu-zonities", { provider_id: provider, q, offset: String(offset) }, { signal }),
+  saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
+  work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
+  setStatus: (provider: string, item: Order, next: string) => call<void>("provider", "work", {}, { method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next } })
+};
+export function money(amount: number, currency: string) {
+  const format = new Intl.NumberFormat(undefined, { style: "currency", currency });
+  return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}

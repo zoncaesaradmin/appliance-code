@@ -32,13 +32,13 @@ image; product APIs remain owned and authorized by the control plane.
 | `/operator` | `OperatorHomePage` / `operatorClient.getOverview` | Operator bearer session with `providers.manage` | `GET /api/v1/operator/overview` | Exact account counts and at most five recent pending requests; unavailable provider count is distinct from zero |
 | `/app/login` | Application React entry | `/api/app/v1/auth/otp/*` | Application identity/authentication services | Customer/member workspace at `/app` |
 | `/app` | `ApplicationLandingPage` | Customer session | `GET /api/app/v1/onboarding/memberships` | Lists authorized zonities and selects a newly approved zonity when its membership becomes available. Prompts for a choice when there are several zonities and no current selection. |
-| `/app/account` | Profile in the customer Account dropdown | Customer session | Same membership GET | Lists the customer's zonity memberships with their recorded membership types. |
+| `/app/account` | Profile in the customer Account dropdown | Customer session | Same membership GET | Shows mobile sign-in status, profile completion, and zonity memberships with recorded membership types. The current session contract has no profile name. |
 | Customer Account → Sign out | `WorkspaceHeader` / `handleApplicationLogout` | Customer session | `POST /api/app/v1/auth/logout` | Opens customer sign-in. |
 | `/app/settings` | Settings in the customer Account dropdown | Customer session | No additional reads | Links to membership and nearby zonity discovery. |
 | `/app/notifications` | Notifications bell in the customer header | Customer session | No customer notification feed yet | Shows the customer notifications page. |
-| `/app/activity` | `ApplicationWorkspacePage` | Customer session | No activity read yet | Explains when requests will be available. |
-| `/app` Find a zonity dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | Browser geolocation or an explicit map pin | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Shows nearby zonities and prompts for Resident or Non-resident before submitting a join request. |
-| `/app/discover` | `NearbyDiscoveryPage` | Same two location workflows | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Full-page discovery with the same membership type choice. Returns to Offerings after a join request. |
+| `/app/activity` | `ApplicationWorkspacePage` | Customer session | No activity read yet | Shows a compact activity empty state. |
+| `/app` Find a zonity dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | Browser geolocation or an explicit map pin | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Shows nearby zonities with Resident preselected. Customers can choose Non-resident before requesting access. |
+| `/app/discover` | `NearbyDiscoveryPage` | Same two location workflows | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Full-page discovery with the same Resident default. Returns to Offerings after a join request. |
 | `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
 | `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Map editor, operator-account-owned saved zones, residential/commercial type assignment, and GeoJSON export |
 | `/operator/users` | Operator-user administration | Existing operator-administrator bearer session | `/api/v1/operators` | Creates and lists operator users with username/password; each user is linked to the trusted active operator account |
@@ -69,14 +69,9 @@ ordering application. No customer or provider offering module is registered in
 the UI. Work and Activity therefore have no module-owned requests to display.
 Do not infer ordering capabilities from a catalog definition or participation.
 
-Customer offering discovery needs a customer-authorized, zonity-scoped contract
-that returns all eligible providers with display names and a stable pagination
-continuation. The existing commerce listing checks membership, coverage and
-participation, but returns at most 100 listing configurations, has no pagination
-or provider display name, and is present only when commerce is enabled. It
-cannot support the agreed complete provider list as it stands. Platform ranking
-and customer preferences need explicit contracts; preserve the server's ordering
-when those are available and do not silently choose a provider.
+Offering menus and orders are available under the optional commerce capability.
+The menu API authorizes the customer and zonity and pages distinct providers.
+The legacy configuration-list endpoint continues serving its existing clients.
 
 An actual offering module must own its customer order and activity screens and
 its provider work, actions and summaries, with explicit module APIs and
@@ -194,3 +189,15 @@ operator adapters remain separate. These moves retain the following boundaries:
 Short paths in a table cell retain that cell's `/api/v1/host`,
 `/api/v1/inference` or `/api/v1/appliance/metadata-bundle` prefix. Exact wire
 contracts remain in the categorized OpenAPI sources and generated bundles.
+
+### Offering menu and ordering
+
+| Workspace route | Backend calls | Scope and refresh |
+| --- | --- | --- |
+| `/app`, `/app/offerings/{slug}` | `GET /api/offering/v1/menus` | Customer session and selected zonity. Pages distinct provider menus and loads a sole provider’s first item page in the same response. |
+| `/app/offerings/{slug}`, `/app/cart` | `GET`, `PUT /api/offering/v1/cart` | Customer account and zonity. Save absolute quantity with the draft revision. Refresh only the cart. |
+| `/app/cart`, `/app/activity` | `GET`, `POST /api/offering/v1/purchases` | Checkout validates current zonity membership and the reviewed quote. Historical activity and checkout replay use customer and account ownership. |
+| `/provider/dashboard/{slug}/menu` | `GET`, `POST /api/provider/v1/offering/menu-items`, `GET /api/provider/v1/offering/menu-zonities` | Provider admin within the selected provider. Save updates to the affected items. |
+| `/provider/work` | `GET`, `PATCH /api/provider/v1/offering/work` | Selected provider. Filter the full queue by offering or status. Provider admins and operators may progress individual orders. |
+
+Offering calls use the existing offering-service ingress and audience bridges. See the [Offering menu plan](offering-menu-plan.md) for domain ownership and the checkout scope.

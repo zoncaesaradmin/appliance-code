@@ -53,7 +53,6 @@ function sampleStatistics(kind: Kind, requests: Request[], now = new Date()): Pr
     completed: { id: "completed", label: "Completed", value: completed }
   };
   return {
-    reportingTimeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     summary: [metrics.today, metrics.pending, metrics.completed],
     groups: [
       { id: "volume", title: kind === "water" ? "Delivery orders" : "Pickup requests", metrics: [metrics.today, metrics.month, metrics.total, metrics.pending] },

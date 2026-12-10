@@ -6,7 +6,7 @@ export const customerNavigation = [
 ] satisfies readonly WorkspaceDestination[];
 
 export function customerNavigationPath(pathname: string): string {
-  if (isCustomerOfferingsHome(pathname) || pathname === "/app/discover" || pathname.startsWith("/app/offerings/")) return "/app";
+  if (isCustomerOfferingsHome(pathname) || pathname === "/app/discover" || pathname === "/app/cart" || pathname.startsWith("/app/offerings/")) return "/app";
   return pathname;
 }
 

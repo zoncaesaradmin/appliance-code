@@ -28,7 +28,7 @@ export function providerStatisticsSlug(pathname: string): string | undefined {
 }
 
 export function providerNavigationPath(pathname: string): string {
-  if (pathname.startsWith("/provider/offerings/") || providerStatisticsSlug(pathname)) return "/provider";
+  if (pathname.startsWith("/provider/offerings/") || pathname.startsWith("/provider/dashboard/")) return "/provider";
   if (pathname === "/provider/tools/catalog") return "/provider/tools";
   return pathname;
 }

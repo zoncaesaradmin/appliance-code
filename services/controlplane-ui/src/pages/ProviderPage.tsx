@@ -8,6 +8,8 @@ import { EnabledOfferingsPage } from "../workspaces/provider/EnabledOfferingsPag
 import { OfferingCatalogPage } from "../workspaces/provider/OfferingCatalogPage";
 import { ProviderToolsPage } from "../workspaces/provider/ToolsPage";
 import { OfferingStatisticsPage } from "../workspaces/provider/OfferingStatisticsPage";
+import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
+import { ProviderWork } from "../workspaces/commerce/Orders";
 import { offeringModules } from "../offerings/registry";
 import { ResourceLink } from "../platform/ResourceLink";
 import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
@@ -15,6 +17,10 @@ import { WorkspaceNotifications, WorkspaceSettings } from "../platform/component
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
 export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const { provider, role } = useProviderContext();
+  const menu = /^\/provider\/dashboard\/([a-z][a-z0-9-]*)\/menu$/.exec(props.pathname);
+  if (menu) return provider?.active && role === "provider-admin"
+    ? <ProviderMenu key={`${provider.id}:${menu[1]}`} provider={provider.id} slug={menu[1]} />
+    : <section className="mobile-workspace__page"><h1>Offering menu</h1><p>Only provider admins can edit this menu.</p></section>;
   const statisticsSlug = providerStatisticsSlug(props.pathname);
   if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
   const module = offeringModules.resolve(props.pathname);
@@ -25,8 +31,8 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }
   const route = providerRoute(props.pathname);
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
-  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
-  if (route === "work") return <section className="mobile-workspace__page"><h1>Work</h1></section>;
+  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} canEditMenu={role === "provider-admin" && provider.active} /> : <ProviderProfilePage />;
+  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1>Work</h1></section>;
   if (route === "profile") return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;

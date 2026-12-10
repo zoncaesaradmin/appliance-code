@@ -10,10 +10,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
 )
 
@@ -37,6 +39,22 @@ func New(origin, encodedKey string) (*Client, error) {
 	return &Client{origin: origin, key: encodedKey, http: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
+func (c *Client) Search(ctx context.Context, account, term string, offset int) (commerce.ZonityPage, error) {
+	var page commerce.ZonityPage
+	if c.origin == "" || account == "" {
+		return page, foundation.ErrUnavailable
+	}
+	q := url.Values{"q": {term}, "limit": {"25"}, "offset": {strconv.Itoa(offset)}}
+	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+q.Encode())
+	if err != nil {
+		return page, err
+	}
+	if json.Unmarshal(body, &page) != nil || page.Zonities == nil || page.Total < len(page.Zonities) {
+		return page, foundation.ErrUnavailable
+	}
+	return page, nil
+}
+
 func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
 	if c.origin == "" {
 		return foundation.ErrUnavailable
@@ -44,32 +62,9 @@ func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
 	if account == "" || zoneID == "" || strings.Contains(zoneID, "/") {
 		return foundation.ErrInvalid
 	}
-	r, err := http.NewRequestWithContext(ctx, "GET", c.origin+"/internal/v1/geodata/zones/"+url.PathEscape(zoneID), nil)
+	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/"+url.PathEscape(zoneID))
 	if err != nil {
-		return foundation.ErrUnavailable
-	}
-	r.Header.Set("X-Application-Identity-Key", c.key)
-	r.Header.Set("X-Application-Operator-Account-ID", account)
-	if id := servicehealth.RequestID(ctx); id != "" {
-		r.Header.Set("X-Request-ID", id)
-	}
-	res, err := c.http.Do(r)
-	if err != nil {
-		return foundation.ErrUnavailable
-	}
-	defer res.Body.Close()
-	if res.StatusCode == 404 {
-		return foundation.ErrNotFound
-	}
-	if res.StatusCode == 403 {
-		return foundation.ErrForbidden
-	}
-	if res.StatusCode != 200 {
-		return foundation.ErrUnavailable
-	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, (64<<10)+1))
-	if err != nil || len(body) > 64<<10 {
-		return foundation.ErrUnavailable
+		return err
 	}
 	var zone struct {
 		ID      string `json:"id"`
@@ -85,4 +80,35 @@ func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
 		return foundation.ErrForbidden
 	}
 	return nil
+}
+
+func (c *Client) get(ctx context.Context, account, target string) ([]byte, error) {
+	r, err := http.NewRequestWithContext(ctx, "GET", c.origin+target, nil)
+	if err != nil {
+		return nil, foundation.ErrUnavailable
+	}
+	r.Header.Set("X-Application-Identity-Key", c.key)
+	r.Header.Set("X-Application-Operator-Account-ID", account)
+	if id := servicehealth.RequestID(ctx); id != "" {
+		r.Header.Set("X-Request-ID", id)
+	}
+	res, err := c.http.Do(r)
+	if err != nil {
+		return nil, foundation.ErrUnavailable
+	}
+	defer res.Body.Close()
+	if res.StatusCode == 404 {
+		return nil, foundation.ErrNotFound
+	}
+	if res.StatusCode == 403 {
+		return nil, foundation.ErrForbidden
+	}
+	if res.StatusCode != 200 {
+		return nil, foundation.ErrUnavailable
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, (64<<10)+1))
+	if err != nil || len(body) > 64<<10 {
+		return nil, foundation.ErrUnavailable
+	}
+	return body, nil
 }

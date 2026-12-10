@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApplicationWorkspacePage } from "./ApplicationWorkspacePage";
 import { useCustomerOfferingContext } from "../workspaces/customer/OfferingContext";
-import type { Session } from "../types";
 
 const api = vi.hoisted(() => ({ memberships: vi.fn() }));
 vi.mock("../lib/applicationAuth", () => ({ applicationAuth: api }));
@@ -21,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); element.remove(); });
 async function open(pathname: string) {
-  await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} session={{} as Session} />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} authenticated />));
 }
 
 it("requires a zonity selection for a module and retains it when navigating back", async () => {

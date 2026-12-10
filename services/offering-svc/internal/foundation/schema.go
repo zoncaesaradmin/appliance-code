@@ -37,10 +37,10 @@ func seedCatalog(ctx context.Context, db *sql.DB) error {
 	defer func() { _ = tx.Rollback() }()
 	for _, item := range items {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO offering_catalog(slug,name,description)
-			VALUES($1,$2,$3)
-			ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description`,
-			item.Slug, item.Name, item.Description); err != nil {
+			INSERT INTO offering_catalog(slug,name,description,menu_enabled)
+			VALUES($1,$2,$3,$4)
+			ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,menu_enabled=EXCLUDED.menu_enabled`,
+			item.Slug, item.Name, item.Description, item.MenuEnabled); err != nil {
 			return fmt.Errorf("offering catalog: seed %q: %w", item.Slug, err)
 		}
 	}

@@ -1,4 +1,4 @@
-import type { OfferingMetric, ProviderOfferingStatistics } from "../../offerings/ProviderStatistics";
+import type { ProviderOfferingStatistics } from "../../offerings/ProviderStatistics";
 import { useResource } from "../../platform/useResource";
 import { providerOfferingsClient } from "./api/offerings";
 import type { OfferingOrderStatistics } from "./api/types";
@@ -22,24 +22,27 @@ const statusLabels = {
 // A missing row in a successful, commerce-enabled response means the offering
 // has no order history. Disabled commerce and request failures are handled by
 // the calling screen before it renders metrics.
-export function orderStatistics(row: OfferingOrderStatistics | undefined, reportingTimeZone: string): ProviderOfferingStatistics {
+export function orderStatistics(row: OfferingOrderStatistics | undefined, offeringSlug?: string): ProviderOfferingStatistics {
   const counts = row?.by_status;
-  const today = { id: "today", label: "Received today", value: row?.received_today ?? 0 };
-  const pending = { id: "pending", label: "Pending", value: counts ? counts.submitted + counts.acknowledged + counts.accepted : 0 };
-  const completed = { id: "fulfilled", label: statusLabels.fulfilled, value: counts?.fulfilled ?? 0 };
-  const month = { id: "month", label: "Received this month", value: row?.received_this_month ?? 0 };
-  const total = { id: "total", label: "All-time orders", value: row?.total ?? 0 };
-  const byStatus: OfferingMetric[] = (Object.keys(statusLabels) as (keyof typeof statusLabels)[]).map((status) => ({
+  const statusMetric = (status: keyof typeof statusLabels) => ({
     id: status,
     label: statusLabels[status],
-    value: counts?.[status] ?? 0
-  }));
+    value: counts?.[status] ?? 0,
+    href: offeringSlug ? `/provider/work?${new URLSearchParams({ offering: offeringSlug, status })}` : undefined
+  });
+  const pendingStages = (["submitted", "acknowledged", "accepted"] as const).map(statusMetric);
+  const today = { id: "today", label: "Received today", value: row?.received_today ?? 0 };
+  const pending = { id: "pending", label: "Pending", value: pendingStages.reduce((total, stage) => total + stage.value, 0) };
+  const completed = statusMetric("fulfilled");
+  const month = { id: "month", label: "Received this month", value: row?.received_this_month ?? 0 };
+  const total = { id: "total", label: "All-time orders", value: row?.total ?? 0 };
   return {
     summary: [today, pending, completed, month],
-    reportingTimeZone,
     groups: [
-      { id: "overview", title: "Order overview", metrics: [today, month, total, pending] },
-      { id: "status", title: "Current order status", metrics: byStatus }
+      { id: "overview", title: "Order overview", metrics: [today, month, total] },
+      { id: "status", title: "Current order status", metrics: [
+        { ...pending, breakdown: pendingStages }, completed, statusMetric("declined"), statusMetric("cancelled")
+      ] }
     ]
   };
 }

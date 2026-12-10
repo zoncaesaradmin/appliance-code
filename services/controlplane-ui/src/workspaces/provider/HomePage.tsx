@@ -7,7 +7,7 @@ import { ProviderModuleStatistics, providerModuleDashboard } from "./OfferingSta
 import { orderStatistics, useProviderOrderStatistics } from "./orderStatistics";
 import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
 
-export function ProviderHomePage({ providerID }: { providerID: string }) {
+export function ProviderHomePage({ providerID, canEditMenu }: { providerID: string; canEditMenu?: boolean }) {
   const { catalog } = useProviderOfferings(providerID);
   const enabled = catalog.data?.filter(hasEnabledParticipation);
   return (
@@ -15,13 +15,13 @@ export function ProviderHomePage({ providerID }: { providerID: string }) {
       <h1 className="sr-only">Dashboard</h1>
       <ResourceState {...catalog} label="offerings" />
       {enabled && !catalog.error && (enabled.length
-        ? <OfferingCards providerID={providerID} offerings={enabled} />
+        ? <OfferingCards providerID={providerID} offerings={enabled} canEditMenu={canEditMenu} />
         : <EmptyState message="No offerings are enabled for this provider yet." />)}
     </section>
   );
 }
 
-function OfferingCards({ providerID, offerings }: { providerID: string; offerings: CatalogOffering[] }) {
+function OfferingCards({ providerID, offerings, canEditMenu }: { providerID: string; offerings: CatalogOffering[]; canEditMenu?: boolean }) {
   const resource = useProviderOrderStatistics(providerID);
   const report = resource.data;
   const bySlug = new Map(report?.offerings.map((row) => [row.catalog_slug, row]));
@@ -48,8 +48,9 @@ function OfferingCards({ providerID, offerings }: { providerID: string; offering
               {dashboard
                 ? <ProviderModuleStatistics dashboard={dashboard} providerID={providerID} offeringSlug={offering.slug} />
                 : report?.commerce_enabled
-                  ? <OfferingMetrics metrics={orderStatistics(bySlug.get(offering.slug), report.reporting_time_zone).summary} />
+                  ? <OfferingMetrics metrics={orderStatistics(bySlug.get(offering.slug)).summary} />
                   : report && <span className="workspace-muted">Order reporting unavailable</span>}
+              {canEditMenu && offering.menu_enabled && !availability && report?.commerce_enabled && <ResourceLink className="button button--secondary" aria-label={`${offering.name} offering menu`} href={`/provider/dashboard/${offering.slug}/menu`}>Offering menu</ResourceLink>}
             </li>
           );
         })}

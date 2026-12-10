@@ -14,7 +14,7 @@ func (s *PostgresStore) ListProviderOfferings(ctx context.Context, actorID, prov
 	if err := s.policy.AuthorizeProvider(ctx, actorID, providerID, operator, false); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE provider_id=$1 ORDER BY created_at,id`, providerID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,provider_id,catalog_slug,name,description,price_minor,currency,active,status,version,capabilities,availability,created_at,updated_at FROM offering_offerings WHERE provider_id=$1 AND NOT EXISTS (SELECT 1 FROM offering_menu_variants m WHERE m.item_id=offering_offerings.id) ORDER BY created_at,id`, providerID)
 	if err != nil {
 		return nil, fmt.Errorf("list provider offerings: %w", err)
 	}
@@ -70,7 +70,7 @@ func (s *PostgresStore) CreateOffering(ctx context.Context, actorID string, inpu
 func (s *PostgresStore) GetOffering(ctx context.Context, actorID, offeringID string, operator bool) (Offering, error) {
 	var item Offering
 	var providerID string
-	err := s.db.QueryRowContext(ctx, `SELECT provider_id FROM offering_offerings WHERE id=$1`, offeringID).Scan(&providerID)
+	err := s.db.QueryRowContext(ctx, `SELECT provider_id FROM offering_offerings WHERE id=$1 AND ($2 OR NOT EXISTS (SELECT 1 FROM offering_menu_variants m WHERE m.item_id=offering_offerings.id))`, offeringID, operator).Scan(&providerID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Offering{}, foundation.ErrNotFound
 	}
@@ -230,7 +230,9 @@ func (s *PostgresStore) SetCoverage(ctx context.Context, actor, id, zone string,
 	}
 	query := `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id) VALUES($1,$2) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET active=true WHERE NOT offering_zonity_coverage.restricted RETURNING offering_id,geo_zone_id,active,restricted`
 	if operator {
-		query = `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id) VALUES($1,$2) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=false RETURNING offering_id,geo_zone_id,active,restricted`
+		query = `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id,active)
+			VALUES($1,$2,NOT EXISTS(SELECT 1 FROM offering_menu_variants WHERE item_id=$1))
+			ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=false RETURNING offering_id,geo_zone_id,active,restricted`
 	}
 	var item Coverage
 	err = tx.QueryRowContext(ctx, query, id, zone).Scan(&item.OfferingID, &item.GeoZoneID, &item.Active, &item.Restricted)
@@ -261,7 +263,8 @@ func (s *PostgresStore) DeleteCoverage(ctx context.Context, actor, id, zone stri
 	// Removal must work even if availability/participation or the external zone
 	// was disabled. Operator restrictions retain a tombstone against re-creation.
 	if operator {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id,restricted) VALUES($1,$2,true) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=true`, id, zone)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id,active,restricted)
+			VALUES($1,$2,NOT EXISTS(SELECT 1 FROM offering_menu_variants WHERE item_id=$1),true) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=true`, id, zone)
 	} else {
 		_, err = s.db.ExecContext(ctx, `UPDATE offering_zonity_coverage SET active=false WHERE offering_id=$1 AND geo_zone_id=$2`, id, zone)
 	}

@@ -252,6 +252,14 @@ visual review remains part of integration; DOM tests do not certify visual contr
 - The application shell has customer-only destinations. Its Offerings page
   shows a nearby-discovery action and resolves the current zonity from the
   authorized memberships. Activity shares the tab bar and Account is in the header.
+- Customer Profile uses a Burgundy header for the profile completion meter,
+  with separate, quiet panels for personal details and zonity memberships.
+  Count mobile sign-in, profile name, and joining a zonity as three equal
+  milestones. The current customer API exposes session validity and
+  memberships. Mark the name unavailable until profile data is exposed and
+  omit the percentage when membership status cannot be confirmed.
+- Activity uses a compact empty state while requests and updates are unavailable.
+  Profile and Activity use the workspace navigation to reach Offerings.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
@@ -265,13 +273,15 @@ visual review remains part of integration; DOM tests do not certify visual contr
   when no override is configured. When the fallback map opens, show the current
   location marker, keep a visible pin fixed at the map center while the user
   moves the map underneath it, and label the action **Search this location**.
-  Nearby results identify when the submitted point is inside a zonity boundary;
-  show that plainly instead of displaying a misleading center distance.
+  Nearby results say “This location is inside this zonity” when the search
+  point is within the boundary. The wording applies to GPS and map pins.
   Keep the desktop map compact enough that the action buttons remain visible
   without unnecessary scrolling. Do not add a second competing search entry on
   the landing page; keep “Find a zonity” as the single opener. The nearby
   dialog keeps only **Choose another location** as the alternate action after
-  a successful current-location search. After a join request, return to the
+  a successful current-location search. Preselect **Resident** for each new
+  zonity choice and let customers change it to **Non-resident** before sending
+  the request. After a join request, return to the
   Offerings home and show the outcome there. Select the newly joined zonity
   once it appears in the membership list. Keep **Find a zonity** in Settings
   for customers who want to join another zonity later.
@@ -471,9 +481,12 @@ Dashboard      Work      Tools                  Offerings     Activity
   card as the link to its reporting screen. Put the availability indicator
   at the top right and keep operational counts in the card body. Generic
   commerce shows received today, pending, completed, and received this month.
-  The detail screen includes all-time volume and a status breakdown.
-  Display zeros after a successful read
-  confirms empty history. Use a separate state when reporting is unavailable.
+  Use compact rows for order volume and status on the detail screen. Group
+  submitted, acknowledged, and accepted orders under an expandable Pending
+  count. Link a count once its matching provider-scoped order list is available
+  and align the lifecycle with customer Activity. Display zeros after a
+  successful read confirms empty history. Use a separate state when reporting
+  is unavailable.
 - The shell owns navigation, context presentation, status and feedback
   patterns. The offering registry provides entry points. Each module owns
   its work states, order form, pricing, availability, fulfillment and
@@ -702,3 +715,7 @@ Dashboard      Work      Tools                  Offerings     Activity
 - 2026-11-27: Installed P2 polish of the login neighborhood art (calmer
   cream/sage balance and breathing room around the ring); removed draft
   palette/polish assets.
+
+### Offering menu
+
+Use **Offering menu** for provider editing and menu screens. The offering name leads the customer page and the only provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. Keep the cart action clear of the workspace navigation.

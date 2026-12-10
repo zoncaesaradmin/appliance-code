@@ -5,10 +5,11 @@ import { ApplicationWorkspacePage } from "./ApplicationWorkspacePage";
 import { ApplicationAuthError } from "../lib/applicationAuth";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { resetDomStorage } from "../test/domStorage";
-import type { Session } from "../types";
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
+const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), cart: vi.fn(), menu: vi.fn(), checkout: vi.fn() }));
+vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
 vi.mock("../components", () => ({
@@ -29,6 +30,9 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 12, longitude: 77, accuracy: 10 } }));
+  commerce.menus.mockResolvedValue({ menus: [], items: [] });
+  commerce.activity.mockResolvedValue({ orders: [] });
+  commerce.cart.mockResolvedValue({ version: 0, lines: [], groups: [] });
   api.memberships.mockResolvedValue({ memberships: [] });
   api.nearby.mockResolvedValue({ zones: [zone] });
   api.join.mockResolvedValue(approved);
@@ -37,7 +41,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 
 async function open(pathname: string) {
-  await act(async () => root.render(<ResourceBoundary audience="customer"><ApplicationWorkspacePage pathname={pathname} session={{} as Session} /></ResourceBoundary>));
+  await act(async () => root.render(<ResourceBoundary audience="customer"><ApplicationWorkspacePage pathname={pathname} authenticated /></ResourceBoundary>));
 }
 
 async function render(surface: "dialog" | "page") {
@@ -48,7 +52,7 @@ async function click(label: string) {
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes(label))?.click());
 }
 
-async function chooseMembershipType(type = "resident") {
+async function chooseMembershipType(type: string) {
   await act(async () => {
     const option = element.querySelector<HTMLOptionElement>(`option[value="${type}"]`)!;
     const select = option.parentElement as HTMLSelectElement;
@@ -65,7 +69,7 @@ it("keeps nearby discovery available if the membership service fails", async () 
 });
 
 it("keeps keyboard focus in the zonity dialog and returns it on Escape", async () => {
-  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" session={{} as Session} />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" authenticated />));
   const trigger = Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes("Find a zonity"))!;
   trigger.focus();
   await click("Find a zonity");
@@ -87,7 +91,7 @@ it("lists every zonity without picking the first and remembers the explicit choi
     { zone_id: "south", name: "South Court", membership_type: "non_resident" }
   ] });
   const open = async (pathname: string) => {
-    await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} session={{} as Session} />));
+    await act(async () => root.render(<ApplicationWorkspacePage pathname={pathname} authenticated />));
   };
   await open("/app");
   const picker = element.querySelector("select")!;
@@ -98,14 +102,41 @@ it("lists every zonity without picking the first and remembers the explicit choi
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(picker.selectedOptions[0].label).toBe("South Court · Non-resident");
-  expect(element.textContent).toContain("Orderable offerings");
+  expect(element.textContent).toContain("There are no offering menus");
 
   await open("/app/activity");
   expect(element.querySelector("h1")?.textContent).toBe("Activity");
   await open("/app/account");
-  expect(Array.from(element.querySelectorAll("li"), (row) => row.textContent)).toEqual(["North Court", "South Court · Non-resident"]);
+  expect(Array.from(element.querySelectorAll("li > span:first-child"), (name) => name.textContent)).toEqual(["North Court", "South Court"]);
+  expect(element.querySelector(".customer-profile__membership-type")?.textContent).toBe("Non-resident");
+  expect(element.querySelector("progress")?.value).toBe(2);
+  expect(element.querySelector(".customer-profile__progress strong")?.textContent).toBe("67%");
   await open("/app");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe("South Court · Non-resident");
+});
+
+it("shows a partial profile and an activity empty state without links to offerings", async () => {
+  await open("/app/account");
+  expect(element.querySelector("h1")?.textContent).toBe("Profile");
+  expect(Array.from(element.querySelectorAll("dl dd"), (value) => value.textContent)).toEqual(["Not available yet", "Verified"]);
+  expect(element.querySelector("progress")?.value).toBe(1);
+  expect(element.querySelector("progress")?.max).toBe(3);
+  expect(element.querySelector(".customer-profile__progress strong")?.textContent).toBe("33%");
+  expect(element.textContent).toContain("You haven’t joined a zonity yet.");
+  expect(element.querySelector('a[href="/app"]')).toBeNull();
+
+  await open("/app/activity");
+  expect(element.textContent).toContain("No activity yet");
+  expect(element.querySelector('a[href="/app"]')).toBeNull();
+  expect(api.memberships).toHaveBeenCalledOnce();
+});
+
+it("omits the profile percentage when memberships could not be loaded", async () => {
+  api.memberships.mockRejectedValue(new Error("Unavailable"));
+  await open("/app/account");
+  expect(element.textContent).toContain("Completion unavailable");
+  expect(element.querySelector("progress")).toBeNull();
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Could not load zonity memberships");
 });
 
 it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches a chosen pin only on request", async (surface) => {
@@ -113,8 +144,10 @@ it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   expect(api.nearby).toHaveBeenCalledWith(12, 77, "");
   expect(element.textContent).toContain("Nearby community");
-  expect(element.textContent).toContain("You’re inside this zonity");
+  expect(element.textContent).toContain("This location is inside this zonity");
   expect(element.querySelector('[data-testid="map"]')).toBeNull();
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  await chooseMembershipType("non_resident");
   await click("Choose another location");
   expect(element.querySelector('[data-testid="map"]')).not.toBeNull();
   await click("Pin another point");
@@ -122,15 +155,18 @@ it.each(["dialog", "page"] as const)("keeps %s discovery list-first and searches
   expect(element.querySelector('input[type="radio"]')).toBeNull();
   await click("Search this location");
   expect(api.nearby).toHaveBeenLastCalledWith(13, 78, "");
+  expect(element.textContent).toContain("This location is inside this zonity");
   expect(element.querySelector('[data-testid="map"]')).toBeNull();
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  expect(element.querySelector("select")?.value).toBe("resident");
 });
 
-it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offerings with the new zonity selected", async (surface) => {
+it.each(["dialog", "page"] as const)("joins once as a resident by default from the %s and returns to Offerings", async (surface) => {
   await render(surface);
-  await act(async () => (element.querySelector('input[type="radio"]') as HTMLInputElement).click());
   await click("Request access");
   expect(api.join).not.toHaveBeenCalled();
-  await chooseMembershipType("non_resident");
+  await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+  expect(element.querySelector("select")?.selectedOptions[0].label).toBe("Resident");
   let finish!: (result: unknown) => void;
   api.join.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   await act(async () => {
@@ -138,7 +174,7 @@ it.each(["dialog", "page"] as const)("joins once from the %s and returns to Offe
     button.click(); button.click();
   });
   expect(api.join).toHaveBeenCalledTimes(1);
-  expect(api.join).toHaveBeenCalledWith("zone-1", 12, 77, "non_resident");
+  expect(api.join).toHaveBeenCalledWith("zone-1", 12, 77, "resident");
   api.memberships.mockResolvedValue({ memberships: [
     { zone_id: "other", name: "Another community" },
     { zone_id: zone.id, name: zone.name }
@@ -164,7 +200,6 @@ it("closes the picker and shows the pending membership type on Offerings", async
   api.join.mockResolvedValue({ zone_id: zone.id, status: "pending", approval_mode: "admin_review", membership_type: "resident" });
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
-  await chooseMembershipType();
   await click("Request access");
   expect(element.querySelector('[role="dialog"]')).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("Offerings");
@@ -177,7 +212,6 @@ it("keeps the picker open when the join request fails", async () => {
   api.join.mockRejectedValue(new ApplicationAuthError(409, "This request could not be submitted."));
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
-  await chooseMembershipType();
   await click("Request access");
   const dialog = element.querySelector('[role="dialog"]');
   expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe("This request could not be submitted.");
@@ -188,7 +222,6 @@ it("keeps other memberships usable while a new membership refresh is incomplete"
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "other", name: "Another community" }] });
   await render("page");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
-  await chooseMembershipType();
   await click("Request access");
   await open("/app");
   expect(element.querySelector("h2")?.textContent).toBe("Another community");
@@ -205,6 +238,7 @@ it("keeps other memberships usable while a new membership refresh is incomplete"
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
   await chooseMembershipType("non_resident");
   await click("Request access");
+  expect(api.join).toHaveBeenLastCalledWith(nextZone.id, 12, 77, "non_resident");
   await open("/app");
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
   expect(element.textContent).toContain("Your request to join Next community is awaiting approval.");
@@ -224,7 +258,6 @@ it("redirects an unauthenticated full-page join to sign-in with its return path"
   api.session.mockRejectedValue(new ApplicationAuthError(401, "Sign in first."));
   await render("page");
   await act(async () => (element.querySelector('input[type="radio"]') as HTMLInputElement).click());
-  await chooseMembershipType();
   await click("Request access");
   expect(api.join).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith(`/app/login?next=${encodeURIComponent("/app/discover?token=invite")}`);
@@ -242,14 +275,65 @@ it("ignores a discovery response after navigating away", async () => {
   let finish!: (result: unknown) => void;
   api.nearby.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   await render("page");
-  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" session={{} as Session} />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app" authenticated />));
   await act(async () => finish({ zones: [zone] }));
   expect(element.textContent).not.toContain("Nearby community");
 });
 
 it("keeps unregistered offering paths out of the discovery/landing fallback", async () => {
-  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings/definition-only/settings" session={{} as Session} />));
+  await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings/definition-only/settings" authenticated />));
   expect(element.textContent).toContain("Offering page not found");
   expect(api.memberships).not.toHaveBeenCalled();
   expect(api.nearby).not.toHaveBeenCalled();
+});
+
+
+it("opens a sole provider’s menu directly without requesting the provider’s items twice", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.menus.mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }], items: [{ id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", price_minor: 4000, currency: "INR" }] });
+  await open("/app/offerings/water-can");
+  expect(element.textContent).toContain("Local Waters");
+  expect(element.textContent).toContain("20 L");
+  expect(element.querySelector('[aria-label="Providers"]')).toBeNull();
+  expect(commerce.menu).not.toHaveBeenCalled();
+});
+
+it("keeps several providers selectable on the same menu page", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const providers = ["First supplier", "Second supplier", "Third supplier", "Fourth supplier"].map((name, index) => ({ name: "Water cans", offering_slug: "water-can", provider_id: String(index), provider_name: name }));
+  commerce.menus.mockResolvedValue({ menus: providers, items: [] });
+  commerce.menu.mockResolvedValue({ menus: providers.slice(1, 2), items: [{ id: "bottle", product_id: "bottle", name: "Water bottle", description: "Delivery", price_minor: 5000, currency: "INR" }] });
+  await open("/app/offerings/water-can");
+  expect(commerce.menu).not.toHaveBeenCalled();
+  await click("All providers");
+  expect(Array.from(element.querySelectorAll("option"), option => option.textContent)).toContain("Fourth supplier");
+  await click("Second supplier");
+  expect(commerce.menu).toHaveBeenCalledWith("north", "water-can", "1", "", expect.any(AbortSignal));
+  expect(element.textContent).toContain("Water bottle");
+});
+
+
+it("refreshes Activity after checkout even when its previous result was empty", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const group = { provider_id: "one", provider_name: "Local Waters", currency: "INR", total_minor: 4000, quote: "quote", available: true };
+  commerce.cart.mockResolvedValueOnce({ version: 1, groups: [group], lines: [{ id: "refill", name: "Refill", provider_id: "one", quantity: 1, price_minor: 4000, currency: "INR", available: true }] });
+  commerce.checkout.mockImplementation(async () => {
+    commerce.activity.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_name: "Local Waters", created_at: "2026-12-10T00:00:00Z", offering_name: "Water cans", status: "submitted", currency: "INR", total_minor: 4000, lines: [] }] });
+    return { id: "receipt-1" };
+  });
+  await open("/app/activity");
+  expect(element.textContent).toContain("No activity yet");
+  await open("/app/cart");
+  await click("Review order");
+  const details = element.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(details, "Unit A");
+    details.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Place order");
+  expect(commerce.checkout).toHaveBeenCalledWith("north", group, expect.any(String), "Unit A");
+  await open("/app/activity");
+  expect(element.textContent).toContain("Local Waters");
+  expect(element.textContent).toContain("Water cans · Submitted");
+  expect(element.textContent).not.toContain("No activity yet");
 });

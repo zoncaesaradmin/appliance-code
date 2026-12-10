@@ -31,3 +31,43 @@ CREATE INDEX IF NOT EXISTS offering_zonity_coverage_geo_zone_idx ON offering_zon
 
 CREATE INDEX IF NOT EXISTS offering_orders_user_idx ON offering_orders (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS offering_orders_account_provider_idx ON offering_orders (operator_account_id, provider_id);
+
+CREATE TABLE IF NOT EXISTS offering_menu_products (
+    id text PRIMARY KEY, operator_account_id text NOT NULL, provider_id text NOT NULL,
+    catalog_slug text NOT NULL, name text NOT NULL, description text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS offering_menu_variants (
+    item_id text PRIMARY KEY REFERENCES offering_offerings(id),
+    product_id text NOT NULL REFERENCES offering_menu_products(id), label text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS offering_menu_variants_product_idx ON offering_menu_variants (product_id, item_id);
+CREATE INDEX IF NOT EXISTS offering_menu_products_scope_idx ON offering_menu_products (operator_account_id, provider_id, catalog_slug, id);
+CREATE TABLE IF NOT EXISTS offering_menu_price_history (
+    item_id text NOT NULL REFERENCES offering_menu_variants(item_id), version bigint NOT NULL,
+    actor_id text NOT NULL, old_price bigint NOT NULL, new_price bigint NOT NULL,
+    old_currency text NOT NULL, new_currency text NOT NULL, changed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (item_id, version)
+);
+CREATE TABLE IF NOT EXISTS offering_menu_carts (
+    account_id text NOT NULL, user_id text NOT NULL, zone_id text NOT NULL,
+    version bigint NOT NULL DEFAULT 0, PRIMARY KEY (account_id, user_id, zone_id)
+);
+CREATE TABLE IF NOT EXISTS offering_menu_cart_lines (
+    account_id text NOT NULL, user_id text NOT NULL, zone_id text NOT NULL,
+    item_id text NOT NULL REFERENCES offering_menu_variants(item_id), quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 1000),
+    PRIMARY KEY (account_id, user_id, zone_id, item_id),
+    FOREIGN KEY (account_id, user_id, zone_id) REFERENCES offering_menu_carts(account_id,user_id,zone_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS offering_purchases (
+    id text PRIMARY KEY, account_id text NOT NULL, user_id text NOT NULL, provider_id text NOT NULL,
+    zone_id text NOT NULL, request_key text NOT NULL, quote text NOT NULL,
+    currency text NOT NULL, provider_name text NOT NULL, fulfillment_details text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (account_id,user_id,request_key)
+);
+CREATE INDEX IF NOT EXISTS offering_purchases_customer_idx ON offering_purchases (account_id,user_id,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS offering_purchases_provider_idx ON offering_purchases (account_id,provider_id,created_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS offering_purchase_orders (
+    order_id text PRIMARY KEY REFERENCES offering_orders(id), purchase_id text NOT NULL REFERENCES offering_purchases(id),
+    catalog_slug text NOT NULL, UNIQUE (purchase_id,catalog_slug)
+);

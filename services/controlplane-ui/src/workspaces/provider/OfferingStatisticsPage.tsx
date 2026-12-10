@@ -9,7 +9,6 @@ import {
 } from "../../offerings/ProviderStatistics";
 import { useResource } from "../../platform/useResource";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
-import { ResourceLink } from "../../platform/ResourceLink";
 import { orderStatistics, useProviderOrderStatistics } from "./orderStatistics";
 
 export function OfferingStatisticsPage(props: { providerID: string; slug: string }) {
@@ -21,7 +20,6 @@ export function OfferingStatisticsPage(props: { providerID: string; slug: string
 
   return (
     <section className="mobile-workspace__page">
-      <div><ResourceLink href="/provider">Back to dashboard</ResourceLink></div>
       <h1>{offering ? `${offering.name} statistics` : "Offering statistics"}</h1>
       <ResourceState {...catalog} label="offerings" />
       {offering && (dashboard
@@ -46,7 +44,7 @@ function OrderStatisticsDetail({ offeringSlug, providerID }: { offeringSlug: str
     <>
       <ResourceState {...resource} label="order statistics" />
       {report && (report.commerce_enabled
-        ? <OfferingStatisticsDetail statistics={orderStatistics(row, report.reporting_time_zone)} />
+        ? <OfferingStatisticsDetail statistics={orderStatistics(row, offeringSlug)} />
         : <p>Order reporting is unavailable on this appliance.</p>)}
     </>
   );

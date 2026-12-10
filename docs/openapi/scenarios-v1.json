@@ -2,6 +2,17 @@
   "schemaVersion": 1,
   "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
   "operations": {
+    "findProviderMenuZonities": {"owner":"offering-svc","statuses":[200,403]},
+    "searchIdentityZonities": {"owner":"geo-data-api","statuses":[200,401]},
+    "listCustomerMenus": {"owner":"offering-svc","statuses":[200,403]},
+    "readOfferingCart": {"owner":"offering-svc","statuses":[200,403]},
+    "changeOfferingCart": {"owner":"offering-svc","statuses":[204,403]},
+    "listCustomerPurchases": {"owner":"offering-svc","statuses":[200,403]},
+    "checkoutOfferingCart": {"owner":"offering-svc","statuses":[201,403]},
+    "getProviderMenu": {"owner":"offering-svc","statuses":[200,403]},
+    "saveProviderMenuItem": {"owner":"offering-svc","statuses":[200,403]},
+    "listProviderWork": {"owner":"offering-svc","statuses":[200,403]},
+    "updateProviderWork": {"owner":"offering-svc","statuses":[204,403]},
     "getOperatorOverview": {"owner": "offering-svc", "statuses": [200, 403]},
     "getInternalProviderStatistics": {"owner": "provider-svc", "statuses": [200, 403]},
     "issueRegistryAccessToken": {

@@ -34,6 +34,7 @@ export type RequestOptions = {
   credentials?: RequestCredentials;
   signal?: AbortSignal;
   accessToken?: string;
+  idempotencyKey?: string;
 };
 
 /** Audience adapters supply credentials; this transport never reads session storage. */
@@ -41,6 +42,7 @@ export async function requestJSON<T>(baseURL: string, path: string, options: Req
   const headers = new Headers({ Accept: "application/json", "X-Request-ID": randomUUID() });
   if (options.rawBody !== undefined) headers.set("Content-Type", options.contentType || "application/yaml");
   else if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
   if (options.accessToken) headers.set("Authorization", `Bearer ${options.accessToken}`);
   const timeout = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(120_000) : undefined;
   const signal = options.signal && timeout && typeof AbortSignal.any === "function"

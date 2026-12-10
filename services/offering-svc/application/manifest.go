@@ -17,6 +17,8 @@ func CompiledManifest(commerceEnabled bool) []Descriptor {
 		result = append(result, Descriptor{Name: "commerce", RequiredCapabilities: []string{"commerce"}, Audiences: []string{"customer", "provider", "operator"}, Dependencies: []string{"foundation"}, RoutePrefixes: []string{
 			"/api/offering/v1/offerings", "/api/offering/v1/orders", "/api/offering/v1/orders/",
 			"/api/provider/v1/offering/offerings/", "/api/operator/v1/offering-coverage/",
+			"/api/offering/v1/menus", "/api/offering/v1/cart", "/api/offering/v1/purchases",
+			"/api/provider/v1/offering/menu-items", "/api/provider/v1/offering/menu-zonities", "/api/provider/v1/offering/work",
 		}})
 	}
 	return result

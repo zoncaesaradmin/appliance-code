@@ -1,0 +1,248 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/offering-svc/internal/commerce"
+	"appliance-code/services/offering-svc/internal/foundation"
+)
+
+type MenuStore interface {
+	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
+	CustomerMenus(context.Context, string, string, string, string, string) (commerce.MenuPage, error)
+	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
+	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
+	Cart(context.Context, string, string) (commerce.CartView, error)
+	ChangeCart(context.Context, string, commerce.CartChange) error
+	CheckoutReplay(context.Context, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
+	Checkout(context.Context, string, string, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
+	Activity(context.Context, string, string) (commerce.WorkPage, error)
+	Work(context.Context, string, string, commerce.WorkQuery) (commerce.WorkPage, error)
+	SetWorkStatus(context.Context, string, string, string, string, string) error
+}
+
+func (h Handler) menuEnabled(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if h.Menus == nil {
+		servicehealth.WriteHTTPProblem(w, r, 404, "offering menu is unavailable")
+		return false
+	}
+	return true
+}
+func menuMethod(w http.ResponseWriter, r *http.Request, allowed string) {
+	w.Header().Set("Allow", allowed)
+	servicehealth.WriteHTTPProblem(w, r, 405, "method not allowed")
+}
+
+func (h Handler) customerMenus(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	if r.Method != http.MethodGet {
+		menuMethod(w, r, "GET")
+		return
+	}
+	q := r.URL.Query()
+	zone := q.Get("geo_zone_id")
+	if !h.admitCustomerZone(w, r, zone) {
+		return
+	}
+	page, err := h.Menus.CustomerMenus(r.Context(), zone, q.Get("offering_slug"), q.Get("provider_id"), q.Get("cursor"), q.Get("item_cursor"))
+	if !writeOfferingError(w, r, err) {
+		status(w, 200, page)
+	}
+}
+
+func (h Handler) customerCart(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := customerActor(w, r)
+	if !ok {
+		return
+	}
+	zone := r.URL.Query().Get("geo_zone_id")
+	switch r.Method {
+	case http.MethodGet:
+		if !h.admitCustomerZone(w, r, zone) {
+			return
+		}
+	case http.MethodPut:
+		var in commerce.CartChange
+		if decodeJSON(w, r, &in, 4096) != nil {
+			return
+		}
+		zone = in.Zone
+		if !h.admitCustomerZone(w, r, zone) {
+			return
+		}
+		if writeOfferingError(w, r, h.Menus.ChangeCart(r.Context(), actor, in)) {
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	default:
+		menuMethod(w, r, "GET, PUT")
+		return
+	}
+	out, err := h.Menus.Cart(r.Context(), actor, zone)
+	if !writeOfferingError(w, r, err) {
+		status(w, 200, out)
+	}
+}
+
+func (h Handler) customerPurchases(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := customerActor(w, r)
+	if !ok {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		list, err := h.Menus.Activity(r.Context(), actor, r.URL.Query().Get("cursor"))
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, list)
+		}
+	case http.MethodPost:
+		var in commerce.PurchaseInput
+		if decodeJSON(w, r, &in, 4096) != nil {
+			return
+		}
+		key := r.Header.Get("Idempotency-Key")
+		receipt, err := h.Menus.CheckoutReplay(r.Context(), actor, key, in)
+		if !errors.Is(err, foundation.ErrNotFound) {
+			if !writeOfferingError(w, r, err) {
+				status(w, 201, receipt)
+			}
+			return
+		}
+		if !h.admitCustomerZone(w, r, in.Zone) {
+			return
+		}
+		out, err := h.Menus.Checkout(r.Context(), actor, key, interactionHeader(r, "X-Appliance-Channel-Id", h.ChannelID), interactionHeader(r, "X-Appliance-Correlation-Id", newCorrelation()), in)
+		if !writeOfferingError(w, r, err) {
+			status(w, 201, out)
+		}
+	default:
+		menuMethod(w, r, "GET, POST")
+	}
+}
+
+func (h Handler) providerMenu(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		q := r.URL.Query()
+		provider := q.Get("provider_id")
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		items, next, err := h.Menus.ProviderMenu(foundation.WithOperatorAccount(r.Context(), account), actor, provider, q.Get("offering_slug"), q.Get("cursor"))
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, map[string]any{"items": items, "next_cursor": next})
+		}
+	case http.MethodPost:
+		var in commerce.MenuUpdate
+		if decodeJSON(w, r, &in, 32<<10) != nil {
+			return
+		}
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, in.ProviderID)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		out, err := h.Menus.SaveMenuItem(foundation.WithOperatorAccount(r.Context(), account), actor, in)
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, out)
+		}
+	default:
+		menuMethod(w, r, "GET, POST")
+	}
+}
+
+func (h Handler) providerWork(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		q := r.URL.Query()
+		provider := q.Get("provider_id")
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		out, err := h.Menus.Work(foundation.WithOperatorAccount(r.Context(), account), actor, provider, commerce.WorkQuery{Cursor: q.Get("cursor"), Slug: q.Get("offering_slug"), Status: q.Get("status")})
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, out)
+		}
+	case http.MethodPatch:
+		var in struct {
+			Provider string `json:"provider_id"`
+			ID       string `json:"order_id"`
+			From     string `json:"status"`
+			To       string `json:"next_status"`
+		}
+		if decodeJSON(w, r, &in, 4096) != nil {
+			return
+		}
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, in.Provider)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.SetWorkStatus(foundation.WithOperatorAccount(r.Context(), account), actor, in.Provider, in.ID, in.From, in.To)) {
+			w.WriteHeader(204)
+		}
+	default:
+		menuMethod(w, r, "GET, PATCH")
+	}
+}
+
+func (h Handler) providerMenuZonities(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodGet {
+		menuMethod(w, r, "GET")
+		return
+	}
+	query := r.URL.Query()
+	var offset int
+	if raw := query.Get("offset"); raw != "" {
+		var err error
+		offset, err = strconv.Atoi(raw)
+		if err != nil {
+			writeOfferingError(w, r, foundation.ErrInvalid)
+			return
+		}
+	}
+	provider := query.Get("provider_id")
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	page, err := h.Menus.MenuZonities(foundation.WithOperatorAccount(r.Context(), account), actor, provider, query.Get("q"), offset)
+	if !writeOfferingError(w, r, err) {
+		status(w, 200, page)
+	}
+}

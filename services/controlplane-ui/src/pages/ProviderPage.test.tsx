@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   updateProvider: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), zonities: vi.fn() }));
+vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
   return { offeringModules: createOfferingModuleRegistry([{
@@ -41,6 +43,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
+  commerce.work.mockResolvedValue({ orders: [] });
+  commerce.providerMenu.mockResolvedValue([]);
+  commerce.zonities.mockResolvedValue({ zonities: [], total: 0 });
   api.getProviderContext.mockResolvedValue(context);
   api.listOperatorOfferings.mockResolvedValue([]);
   api.listOrderStatistics.mockResolvedValue({ commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] });
@@ -107,8 +112,13 @@ it("shows scoped order metrics and a detail link in each dashboard card", async 
   expect(element.querySelector("h1")?.textContent).toBe("Water cans statistics");
   expect(element.textContent).toContain("Current order status");
   expect(element.textContent).toContain("All-time orders");
-  expect(element.textContent).toContain("Reporting time zone: UTC");
-  expect(element.textContent).toContain("Cancelled");
+  expect(element.textContent).not.toContain("Reporting time zone");
+  const [, statuses] = element.querySelectorAll(".offering-statistics__group");
+  expect(Array.from(statuses.querySelectorAll(":scope > ul > li .offering-statistics__row"), (row) => row.textContent))
+    .toEqual(["Pending6", "Submitted2", "Acknowledged1", "Accepted3", "Completed4", "Declined1", "Cancelled1"]);
+  expect(statuses.querySelector('a[href="/provider/work?offering=water&status=fulfilled"]')?.textContent).toBe("Completed4");
+  expect(statuses.querySelector("details")?.open).toBe(false);
+  expect(statuses.querySelector("summary")?.textContent).toBe("Pending6");
   expect(api.listOrderStatistics).toHaveBeenCalledTimes(1);
 });
 
@@ -453,4 +463,56 @@ it("retries tool failures without reloading unrelated resources", async () => {
   await click("button");
   expect(api.listProviderTools).toHaveBeenCalledTimes(2);
   expect(api.listOperatorOfferings).not.toHaveBeenCalled();
+});
+
+
+it("lets provider admins edit a menu price without opening the full item form", async () => {
+  const item = { id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: true, version: 1, zonities: ["zone-a"] };
+  commerce.providerMenu.mockResolvedValue([item]);
+  commerce.saveItem.mockResolvedValue({ ...item, price_minor: 4500, version: 2 });
+  await render("/provider/dashboard/water-can/menu");
+  await click('button[aria-label="Edit price for Refill 20 L"]');
+  expect(element.querySelector('input[name="name"]')).toBeNull();
+  const form = element.querySelector("form")!;
+  const price = form.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(price, "45");
+    price.dispatchEvent(new Event("input", { bubbles: true }));
+    form.requestSubmit();
+  });
+  expect(commerce.saveItem).toHaveBeenCalledWith({ ...item, price_minor: 4500 });
+  expect(element.textContent).toContain("Menu saved.");
+});
+
+
+it("filters the full Work queue when opening an order-status link", async () => {
+  window.history.replaceState(null, "", "/provider/work?offering=water-can&status=accepted");
+  try {
+    await render("/provider/work");
+    expect(commerce.work).toHaveBeenCalledWith(provider.id, { offering: "water-can", status: "accepted" }, "", expect.any(AbortSignal));
+    expect(element.textContent).toContain("No orders match these filters");
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});
+
+it("does not append a previous zonity search page after a new search", async () => {
+  let resolveOld!: (page: { zonities: { id: string; name: string }[]; total: number }) => void;
+  commerce.zonities.mockImplementation((_provider, query, offset) => query === "East"
+    ? Promise.resolve({ zonities: [{ id: "east", name: "East Court" }], total: 1 })
+    : offset === 0 ? Promise.resolve({ zonities: [{ id: "north", name: "North Court" }], total: 2 })
+    : new Promise(resolve => { resolveOld = resolve; }));
+  await render("/provider/dashboard/water-can/menu");
+  const press = async (text: string) => { await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === text)?.click()); };
+  await press("Add item");
+  await press("More zonities");
+  const input = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "East");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await press("Search zonities");
+  await act(async () => resolveOld({ zonities: [{ id: "west", name: "West Court" }], total: 2 }));
+  expect(element.textContent).toContain("Add East Court");
+  expect(element.textContent).not.toContain("West Court");
 });

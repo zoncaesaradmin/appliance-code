@@ -3,9 +3,10 @@ module appliance-code/services/offering-svc
 go 1.26.0
 
 require (
-	appliance-code/sdk/golang/testdb v0.0.0
 	appliance-code/sdk/golang/approval v0.0.0
 	appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000
+	appliance-code/sdk/golang/testdb v0.0.0
+	github.com/bkielbasa/go-ecommerce/backend v0.0.0-20261206214838-e744e09f6517
 	github.com/jackc/pgx/v5 v5.13.0
 	gopkg.in/yaml.v3 v3.0.1
 )
