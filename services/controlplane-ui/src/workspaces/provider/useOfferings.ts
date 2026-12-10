@@ -9,6 +9,10 @@ export function hasEnabledParticipation(item: CatalogOffering) {
   return item.participation?.status === "approved" && item.participation.enabled;
 }
 
+export function isEnabledMenuOffering(item: CatalogOffering) {
+  return item.menu_enabled && item.enabled && !item.participation?.suspended && hasEnabledParticipation(item);
+}
+
 export function useProviderOfferings(providerID: string) {
   const { canManage } = useProviderContext();
   const catalog = useResource(useCallback((signal: AbortSignal) => providerOfferingsClient.listOperatorOfferings(providerID, signal), [providerID]), { key: providerResources.offerings(providerID) });

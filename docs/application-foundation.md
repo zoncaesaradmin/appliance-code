@@ -109,10 +109,10 @@ the explicit local-code bootstrap mode remains available.
 Audience shells retain separate authentication and product surfaces. Provider
 context is resolved once; active provider role is explicit. Focused pages load
 only their resources and show distinct loading, empty, failure and read-only states.
-Enabled offerings and full operator catalog remain separate views. Shared menus,
-switches, feedback and semantic styles preserve branding without embedding business
-decisions in generic controls. The customer nearby-discovery entries share their
-controller while keeping dialog/full-page layouts.
+The provider’s Offerings page lists available offerings and existing enabled
+participation together. Shared menus, switches, feedback and semantic styles
+keep their branding and use the actions authorized by each domain. The customer
+nearby-discovery entries share a controller for the dialog and full-page layouts.
 
 Scoped clients share transport and generated wire types. Appliance administration
 remains available through its existing client/shell; provider features do not import

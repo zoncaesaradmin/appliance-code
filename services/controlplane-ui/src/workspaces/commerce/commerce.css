@@ -9,7 +9,7 @@
 .offering-menu-entry, .offering-menu-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--workspace-space-3, .75rem); }
 .offering-menu-entry, .offering-menu-product { padding: var(--workspace-space-4, 1rem); border: 1px solid var(--workspace-border, #e4d4cb); border-radius: var(--workspace-radius, .75rem); background: var(--workspace-surface, #fff); }
 .offering-menu-product { display: grid; gap: var(--workspace-space-3, .75rem); overflow-wrap: anywhere; }
-.offering-menu-product h2 { font-size: 1.125rem; }
+.offering-menu-product :is(h2, h3) { margin: 0; font-size: 1.125rem; }
 .offering-menu-product .offering-menu-row { padding-block: var(--workspace-space-2, .5rem); border-top: 1px solid var(--workspace-border, #e4d4cb); }
 .offering-menu-quantity, .offering-provider-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--workspace-space-2, .5rem); }
 .offering-provider-switch button { max-inline-size: 100%; overflow-wrap: anywhere; }

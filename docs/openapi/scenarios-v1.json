@@ -5,6 +5,8 @@
     "getProviderSettings": {"owner":"provider-svc","statuses":[200,403]},
     "updateProviderSettings": {"owner":"provider-svc","statuses":[200,400,403]},
     "findProviderMenuZonities": {"owner":"offering-svc","statuses":[200,403]},
+    "getProviderZonityCoverage": {"owner":"offering-svc","statuses":[200,403]},
+    "setProviderZonityCoverage": {"owner":"offering-svc","statuses":[204,403]},
     "searchIdentityZonities": {"owner":"geo-data-api","statuses":[200,401]},
     "listCustomerMenus": {"owner":"offering-svc","statuses":[200,403]},
     "readOfferingCart": {"owner":"offering-svc","statuses":[200,403]},

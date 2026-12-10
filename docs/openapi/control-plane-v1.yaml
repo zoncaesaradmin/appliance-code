@@ -3075,6 +3075,28 @@ components:
           type: string
         message:
           type: string
+    ProviderZonityCoverage:
+      type: object
+      required:
+        - enabled
+        - outside_range
+      properties:
+        enabled:
+          type: array
+          items:
+            type: object
+            required:
+              - zonity_id
+              - offering_slug
+            properties:
+              zonity_id:
+                type: string
+              offering_slug:
+                type: string
+        outside_range:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferingZonityOption'
     OfferingMenuItem:
       type: object
       required:
@@ -3110,6 +3132,9 @@ components:
           type: string
         published:
           type: boolean
+        has_coverage:
+          type: boolean
+          description: Whether the item has effective coverage. Set by provider menu responses.
         version:
           type: integer
         zonities:
@@ -9494,6 +9519,145 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/menu-zonities
+  /api/provider/v1/offering/zonity-coverage:
+    get:
+      operationId: getProviderZonityCoverage
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saved coverage and visible covered zonities outside the search range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderZonityCoverage'
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/zonity-coverage
+    put:
+      operationId: setProviderZonityCoverage
+      security:
+        - providerSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - provider_id
+                - offering_slug
+                - zonity_id
+                - enabled
+              properties:
+                provider_id:
+                  type: string
+                offering_slug:
+                  type: string
+                zonity_id:
+                  type: string
+                enabled:
+                  type: boolean
+      responses:
+        '204':
+          description: Coverage setting saved.
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/zonity-coverage
   /api/v1/operator/overview:
     get:
       operationId: getOperatorOverview

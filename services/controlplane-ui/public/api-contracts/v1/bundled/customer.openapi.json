@@ -687,6 +687,10 @@
           "published": {
             "type": "boolean"
           },
+          "has_coverage": {
+            "type": "boolean",
+            "description": "Whether the item has effective coverage. Set by provider menu responses."
+          },
           "version": {
             "type": "integer"
           },

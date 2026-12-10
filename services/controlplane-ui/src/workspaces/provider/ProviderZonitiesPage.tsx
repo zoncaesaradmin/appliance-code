@@ -1,45 +1,91 @@
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
+import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
+import { useAction, useResource } from "../../platform/useResource";
+import { commerceAPI, type Zonity } from "../commerce/api";
 import { useNearbyProviderZonities } from "../commerce/useNearbyProviderZonities";
-import type { ProviderSummary, ProviderZonitySearch } from "./api/types";
-import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
+import type { CatalogOffering, ProviderSummary, ProviderZonitySearch } from "./api/types";
+import { offeringStatus } from "./OfferingRow";
+import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
 
 export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }) {
   const search = provider.settings?.zonities?.search;
-  const { catalog } = useProviderOfferings(provider.id);
-  const menus = catalog.data?.filter(offering => offering.menu_enabled && offering.enabled &&
-    !offering.participation?.suspended && hasEnabledParticipation(offering));
-
   return <section className="mobile-workspace__page">
-    <h1>Zonities</h1>
-    {search ? <NearbyZonities provider={provider.id} search={search} /> : <div className="workspace-actions">
+    <h1 className="sr-only">Our Zonities</h1>
+    {search ? <ProviderZonityList providerID={provider.id} search={search} /> : <div className="workspace-actions">
       <ResourceLink href="/provider/settings">Set a provider location and serving radius</ResourceLink>
     </div>}
-    <ResourceState {...catalog} label="offering menus" />
-    {!!menus?.length && !catalog.error && <section className="offering-menu-stack" aria-labelledby="provider-coverage-heading">
-      <h2 id="provider-coverage-heading">Offering menu coverage</h2>
-      <ul className="provider-resource-list">
-        {menus.map(offering => <li className="workspace-resource" key={offering.slug}>
-          <ResourceLink href={`/provider/dashboard/${offering.slug}/zonities`}>{offering.name}</ResourceLink>
-        </li>)}
-      </ul>
-    </section>}
   </section>;
 }
 
-function NearbyZonities({ provider, search }: { provider: string; search: ProviderZonitySearch }) {
-  const { resource, options, hasMore, loadMore, loadingMore, pageError } = useNearbyProviderZonities(provider, search);
-  return <section className="offering-menu-stack" aria-labelledby="provider-nearby-heading">
-    <h2 id="provider-nearby-heading">Nearby zonities · {resource.data?.radius_km ?? search.radius_km} km</h2>
+function ProviderZonityList({ providerID, search }: { providerID: string; search: ProviderZonitySearch }) {
+  const { catalog, canManage } = useProviderOfferings(providerID);
+  const { resource, options, hasMore, loadMore, loadingMore, pageError } = useNearbyProviderZonities(providerID, search);
+  const coverage = useResource(signal => commerceAPI.providerZonityCoverage(providerID, signal), {
+    key: ["provider", "zonity-coverage", providerID, search.latitude, search.longitude, search.radius_km], staleTime: 0
+  });
+  const action = useAction();
+  const offerings = catalog.data?.filter(offering => offering.menu_enabled && (offering.enabled || offering.participation)) ?? [];
+  const configured = new Map<string, Set<string>>();
+  for (const entry of coverage.data?.enabled ?? []) {
+    const slugs = configured.get(entry.zonity_id) ?? new Set<string>();
+    slugs.add(entry.offering_slug);
+    configured.set(entry.zonity_id, slugs);
+  }
+
+  function setEnabled(zoneID: string, slug: string, enabled: boolean) {
+    if (action.working || coverage.error || !canManage) return;
+    void action.run(() => commerceAPI.setProviderZonityCoverage({ provider_id: providerID, zonity_id: zoneID, offering_slug: slug, enabled }), async () => {
+      await coverage.invalidate([["provider", "menu", providerID, slug]], false);
+      return coverage.reconcile();
+    }, "Coverage saved.", coverage.retry);
+  }
+
+  const ready = !!coverage.data && !!catalog.data && !coverage.error && !catalog.error;
+  const nearbyIDs = new Set(options.map(zone => zone.id));
+  const outside = coverage.data?.outside_range.filter(zone => !nearbyIDs.has(zone.id)).sort((a, b) =>
+    (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) || a.id.localeCompare(b.id)) ?? [];
+  const zonities = [...options, ...outside];
+  const disabled = action.working || !canManage || coverage.refreshing;
+  return <div className="offering-menu-stack">
     <ResourceState {...resource} label="nearby zonities" />
-    {!!options.length && <ul className="provider-resource-list">
-      {options.map(zone => <li className="workspace-resource provider-resource-row" key={zone.id}>
-        <strong>{zone.name}</strong>
-        {zone.distance_km !== undefined && <span className="workspace-muted">{zone.distance_km.toFixed(1)} km</span>}
-      </li>)}
+    <ResourceState {...catalog} label="offerings" />
+    <ResourceState {...coverage} label="zonity coverage" />
+    {ready && !!zonities.length && <ul className="provider-resource-list" aria-label="Zonities">
+      {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} offerings={offerings} configured={configured.get(zone.id)}
+        disabled={disabled} onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)} />)}
     </ul>}
-    {resource.data?.total === 0 && !resource.error && <p>No zonities in this search range.</p>}
-    {hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
+    {ready && resource.data?.total === 0 && !resource.error && !zonities.length && <p>No zonities in this search range.</p>}
+    {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
     {pageError && <p role="alert">{pageError}</p>}
-  </section>;
+    {action.error && <p className="workspace-feedback workspace-feedback--error" role="alert">{action.error}</p>}
+    {action.message && <span className="sr-only" role="status">{action.message}</span>}
+  </div>;
+}
+
+function ZonityCoverageRow({ zone, offerings, configured, disabled, onToggle }: {
+  zone: Zonity; offerings: CatalogOffering[]; configured?: Set<string>; disabled: boolean;
+  onToggle: (slug: string, enabled: boolean) => void;
+}) {
+  const enabledCount = offerings.filter(offering => configured?.has(offering.slug) && isEnabledMenuOffering(offering)).length;
+  return <li className="workspace-resource provider-zonity-card">
+    <details>
+      <summary className="provider-zonity-card__summary">
+        <strong>{zone.name}</strong>
+        <span className={`provider-offering-row__status ${enabledCount ? "workspace-status--success" : "workspace-muted"}`}>{enabledCount} enabled</span>
+      </summary>
+      {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Offerings in ${zone.name}`}>
+        {offerings.map(offering => {
+          const enabled = configured?.has(offering.slug) ?? false;
+          const available = isEnabledMenuOffering(offering);
+          const status = offeringStatus(offering);
+          return <li className="offering-menu-row" key={offering.slug}>
+            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Approved" ? "Enable offering first" : status.label}</p>}</div>
+            <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
+              onChange={() => onToggle(offering.slug, !enabled)} showState={false} />
+          </li>;
+        })}
+      </ul> : <p className="workspace-muted provider-zonity-card__offerings">No offerings are available.</p>}
+    </details>
+  </li>;
 }

@@ -129,7 +129,7 @@ func (s *PostgresStore) Cart(ctx context.Context, user, zone string) (CartView, 
 }
 
 func readCartLines(ctx context.Context, tx *sql.Tx, scope []any) ([]CartLine, error) {
-	q := `SELECT ` + menuColumns + `,c.quantity,(o.active AND o.status='published' AND EXISTS(SELECT 1 FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.geo_zone_id=$3 AND z.active AND NOT z.restricted)) FROM ` + menuTables + ` JOIN offering_menu_cart_lines c ON c.item_id=o.id WHERE c.account_id=$1 AND p.operator_account_id=$1 AND c.user_id=$2 AND c.zone_id=$3 ORDER BY o.id`
+	q := `SELECT ` + menuColumns + `,c.quantity,(o.active AND o.status='published' AND EXISTS(SELECT 1 FROM offering_effective_menu_coverage z WHERE z.item_id=o.id AND z.geo_zone_id=$3)) FROM ` + menuTables + ` JOIN offering_menu_cart_lines c ON c.item_id=o.id WHERE c.account_id=$1 AND p.operator_account_id=$1 AND c.user_id=$2 AND c.zone_id=$3 ORDER BY o.id`
 	rows, err := tx.QueryContext(ctx, q, scope...)
 	if err != nil {
 		return nil, err
@@ -206,7 +206,7 @@ func (s *PostgresStore) ChangeCart(ctx context.Context, user string, in CartChan
 	}
 	var chosen MenuItem
 	if in.Quantity > 0 {
-		chosen, err = lockOrderableItem(ctx, tx, scope, in.Item)
+		chosen, err = lockOrderableItem(ctx, tx, in.Zone, in.Item)
 		if err != nil {
 			return err
 		}
@@ -264,14 +264,27 @@ func bumpCart(ctx context.Context, tx *sql.Tx, scope []any) error {
 	return err
 }
 
-func lockOrderableItem(ctx context.Context, tx *sql.Tx, scope []any, id string) (MenuItem, error) {
+func lockOrderableItem(ctx context.Context, tx *sql.Tx, zone, id string) (MenuItem, error) {
 	var item MenuItem
-	err := scanMenuItem(tx.QueryRowContext(ctx, `SELECT `+menuColumns+` FROM `+menuTables+` JOIN offering_zonity_coverage z ON z.offering_id=o.id WHERE p.operator_account_id=$1 AND z.geo_zone_id=$2 AND z.active AND NOT z.restricted AND o.active AND o.status='published' AND o.id=$3 FOR SHARE OF p,o,v,z`, scope[0], scope[2], id), &item)
+	account := foundation.OperatorAccount(ctx)
+	err := scanMenuItem(tx.QueryRowContext(ctx, `SELECT `+menuColumns+` FROM `+menuTables+` WHERE p.operator_account_id=$1 AND o.active AND o.status='published' AND o.id=$2 FOR SHARE OF p,o,v`, account, id), &item)
 	if errors.Is(err, sql.ErrNoRows) {
 		return item, foundation.ErrNotFound
 	}
 	if err != nil {
 		return item, err
+	}
+	// Serialize admission with a coverage toggle even when the toggle creates
+	// the first stored setting for this offering and zonity.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))`, menuCoverageLockKey(account, item.ProviderID, item.Slug, zone)); err != nil {
+		return item, err
+	}
+	var covered bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM offering_effective_menu_coverage WHERE item_id=$1 AND geo_zone_id=$2)`, id, zone).Scan(&covered); err != nil {
+		return item, err
+	}
+	if !covered {
+		return item, foundation.ErrNotFound
 	}
 	return item, nil
 }
@@ -354,7 +367,7 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 		if line.ProviderID != in.Provider || line.Currency != in.Currency {
 			continue
 		}
-		item, err := lockOrderableItem(ctx, tx, scope, line.ID)
+		item, err := lockOrderableItem(ctx, tx, in.Zone, line.ID)
 		if err != nil {
 			if errors.Is(err, foundation.ErrNotFound) || errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrCatalogDisabled) {
 				return receipt, foundation.ErrConflict

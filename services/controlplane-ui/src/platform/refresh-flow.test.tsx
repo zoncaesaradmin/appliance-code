@@ -47,12 +47,11 @@ async function click(selector: string) { await act(async () => (element.querySel
 
 it("enables an offering with one write and one composed read, keeping warm route navigation local", async () => {
   await render("/provider/offerings");
-  await render("/provider/operator-offerings");
   expect(calls.filter((call) => call.path.endsWith("/operator-offerings"))).toHaveLength(1);
   await click("button.button--primary");
   expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
-  await render("/provider/offerings");
+  await render("/provider/operator-offerings");
   expect(Array.from(element.querySelectorAll(".provider-resource-list > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
   await render("/provider");
   expect(Array.from(element.querySelectorAll(".provider-offering-card h2"), (item) => item.textContent)).toEqual(["Sample service"]);

@@ -2,7 +2,7 @@ import { ResourceLink } from "../../platform/ResourceLink";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import type { CatalogOffering } from "./api/types";
 
-function offeringStatus(offering: CatalogOffering) {
+export function offeringStatus(offering: CatalogOffering) {
   const access = offering.participation;
   if (access?.suspended) return { label: "Suspended", tone: "error", hint: "The operator suspended this provider’s participation." };
   if (!offering.enabled) return { label: "Unavailable", tone: "error", hint: "Currently unavailable from the operator." };
@@ -18,19 +18,19 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
   canManage: boolean;
   saving: boolean;
   onToggle: (enabled: boolean) => void;
-  onRequest?: () => void;
+  onRequest: () => void;
   openPath?: string;
 }) {
   const access = offering.participation;
   const enabled = access?.enabled === true;
   const status = offeringStatus(offering);
-  const canRequest = canManage && onRequest && offering.authorized_actions.includes("request");
+  const canRequest = canManage && offering.authorized_actions.includes("request");
   const canToggle = canManage && offering.authorized_actions.includes(enabled ? "disable" : "enable");
   const reviewNote = access?.review_reason?.trim();
   const description = offering.description?.trim();
   return <li className="workspace-resource provider-resource-row provider-offering-row">
     <h2>{openPath ? <ResourceLink href={openPath} aria-label={`Open ${offering.name}`}>{offering.name}</ResourceLink> : offering.name}</h2>
-    <div className="provider-resource-row__controls">
+    <div className="provider-resource-row__controls" role="group" aria-label="Status">
       <span className={`provider-offering-row__status workspace-status--${status.tone}`} title={status.hint}>
         <span className={status.tone === "success" ? "provider-offering-row__active-label" : undefined}>{status.label}</span>
       </span>

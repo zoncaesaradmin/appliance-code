@@ -1,13 +1,13 @@
 import React from "react";
 import { useProviderContext } from "../workspaces/provider/ProviderContext";
-import { providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
+import { providerMenuRoute, providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
 import { ProviderProfilePage } from "../workspaces/provider/ProfilePage";
 import { ProviderSettingsPage } from "../workspaces/provider/ProviderSettingsPage";
 import { ProviderZonitiesPage } from "../workspaces/provider/ProviderZonitiesPage";
 import { ProviderHomePage } from "../workspaces/provider/HomePage";
 import { ProviderRolesPage, ProviderStaffPage } from "../workspaces/provider/StaffPage";
-import { EnabledOfferingsPage } from "../workspaces/provider/EnabledOfferingsPage";
-import { OfferingCatalogPage } from "../workspaces/provider/OfferingCatalogPage";
+import { ProviderOfferingsPage } from "../workspaces/provider/ProviderOfferingsPage";
+import { ProviderMenusPage } from "../workspaces/provider/ProviderMenusPage";
 import { ProviderToolsPage } from "../workspaces/provider/ToolsPage";
 import { OfferingStatisticsPage } from "../workspaces/provider/OfferingStatisticsPage";
 import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
@@ -19,7 +19,7 @@ import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountP
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
 export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const { provider, role } = useProviderContext();
-  const menu = /^\/provider\/dashboard\/([a-z][a-z0-9-]*)\/(menu|zonities)$/.exec(props.pathname);
+  const menu = providerMenuRoute(props.pathname);
   if (menu) {
     const zonities = menu[2] === "zonities";
     return provider?.active && role === "provider-admin"
@@ -36,18 +36,21 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }
   const route = providerRoute(props.pathname);
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
-  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} canEditMenu={role === "provider-admin" && provider.active} /> : <ProviderProfilePage />;
+  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
   if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile") return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
   if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;
+  if (route === "menus") return provider?.active && role === "provider-admin"
+    ? <ProviderMenusPage key={provider.id} providerID={provider.id} />
+    : <section className="mobile-workspace__page"><h1 className="sr-only">Offering menus</h1><p>Only provider admins can manage offering menus.</p></section>;
   if (route === "zonities") return provider?.active && role === "provider-admin"
     ? <ProviderZonitiesPage key={provider.id} provider={provider} />
-    : <section className="mobile-workspace__page"><h1>Zonities</h1><p>Only provider admins can manage zonities.</p></section>;
+    : <section className="mobile-workspace__page"><h1>Our Zonities</h1><p>Only provider admins can manage zonities.</p></section>;
   if (route === "tools") return <ProviderToolsPage key={provider?.id || "public"} />;
   if (!provider) return <section><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><a href="/provider">Complete profile</a></section>;
-  if ((route === "offerings" || route === "catalog") && (!provider.active || role !== "provider-admin")) {
+  if (route === "offerings" && (!provider.active || role !== "provider-admin")) {
     return <section className="mobile-workspace__page">
       <h1>Offerings</h1>
       <p>Only provider admins can manage this provider’s offerings.</p>
@@ -58,7 +61,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
     case "staff": return provider.active && role === "provider-admin"
       ? <ProviderStaffPage key={provider.id} provider={provider} />
       : <ProviderRolesPage />;
-    case "offerings": return <EnabledOfferingsPage key={provider.id} providerID={provider.id} />;
-    case "catalog": return <OfferingCatalogPage key={provider.id} providerID={provider.id} />;
+    case "offerings": return <ProviderOfferingsPage key={provider.id} providerID={provider.id} />;
   }
 }

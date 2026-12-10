@@ -27,6 +27,7 @@ type MenuItem struct {
 	Published   bool     `json:"published"`
 	Version     int64    `json:"version"`
 	Zones       []string `json:"zonities,omitempty"`
+	HasCoverage *bool    `json:"has_coverage,omitempty"`
 }
 
 type MenuUpdate struct {
@@ -69,26 +70,34 @@ func (s *PostgresStore) NearbyMenuZonities(ctx context.Context, actor, provider 
 			return ZonityPage{}, foundation.ErrInvalid
 		}
 	}
-	profiles, ok := s.policy.(interface {
-		ResolveProviderZonitySearch(context.Context, string, string) (string, *foundation.ZonitySearch, error)
-	})
-	if !ok {
-		return ZonityPage{}, foundation.ErrUnavailable
-	}
-	account, settings, err := profiles.ResolveProviderZonitySearch(ctx, actor, provider)
+	account, settings, err := s.resolveZonitySearch(ctx, actor, provider)
 	if err != nil {
 		return ZonityPage{}, err
 	}
 	if settings == nil {
 		return ZonityPage{Zonities: []ZonityOption{}}, nil
 	}
+	return s.nearbyMenuZonities(ctx, account, *settings, offset, selected)
+}
+
+func (s *PostgresStore) resolveZonitySearch(ctx context.Context, actor, provider string) (string, *foundation.ZonitySearch, error) {
+	profiles, ok := s.policy.(interface {
+		ResolveProviderZonitySearch(context.Context, string, string) (string, *foundation.ZonitySearch, error)
+	})
+	if !ok {
+		return "", nil, foundation.ErrUnavailable
+	}
+	return profiles.ResolveProviderZonitySearch(ctx, actor, provider)
+}
+
+func (s *PostgresStore) nearbyMenuZonities(ctx context.Context, account string, settings foundation.ZonitySearch, offset int, selected []string) (ZonityPage, error) {
 	geo, ok := s.zones.(interface {
 		Nearby(context.Context, string, foundation.ZonitySearch, int, []string) (ZonityPage, error)
 	})
 	if !ok {
 		return ZonityPage{}, foundation.ErrUnavailable
 	}
-	page, err := geo.Nearby(ctx, account, *settings, offset, selected)
+	page, err := geo.Nearby(ctx, account, settings, offset, selected)
 	page.RadiusKM = int(settings.RadiusKM)
 	return page, err
 }
@@ -144,9 +153,10 @@ func (s *PostgresStore) menuItems(ctx context.Context, provider, slug, zone, aft
 		return nil, "", foundation.ErrInvalid
 	}
 	const pageSize = 40
-	rows, err := s.db.QueryContext(ctx, `SELECT `+menuColumns+`,(SELECT COALESCE(json_agg(z.geo_zone_id ORDER BY z.geo_zone_id),'[]'::json) FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.active AND $4='') FROM `+menuTables+`
+	rows, err := s.db.QueryContext(ctx, `SELECT `+menuColumns+`,(SELECT COALESCE(json_agg(z.geo_zone_id ORDER BY z.geo_zone_id),'[]'::json) FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.active AND $4=''),
+		CASE WHEN $4='' THEN EXISTS(SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id) END FROM `+menuTables+`
 		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id>$5
-		AND ($4='' OR (o.active AND o.status='published' AND EXISTS(SELECT 1 FROM offering_zonity_coverage z WHERE z.offering_id=o.id AND z.geo_zone_id=$4 AND z.active AND NOT z.restricted)))
+		AND ($4='' OR (o.active AND o.status='published' AND EXISTS(SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$4)))
 		ORDER BY o.id LIMIT $6`, foundation.OperatorAccount(ctx), provider, slug, zone, after, pageSize+1)
 	if err != nil {
 		return nil, "", err
@@ -156,7 +166,7 @@ func (s *PostgresStore) menuItems(ctx context.Context, provider, slug, zone, aft
 	for rows.Next() {
 		var m MenuItem
 		var zones []byte
-		if err := rows.Scan(&m.ID, &m.ProductID, &m.Name, &m.Description, &m.Variant, &m.ProviderID, &m.Slug, &m.Price, &m.Currency, &m.Published, &m.Version, &zones); err != nil {
+		if err := rows.Scan(&m.ID, &m.ProductID, &m.Name, &m.Description, &m.Variant, &m.ProviderID, &m.Slug, &m.Price, &m.Currency, &m.Published, &m.Version, &zones, &m.HasCoverage); err != nil {
 			return nil, "", err
 		}
 		if err := json.Unmarshal(zones, &m.Zones); err != nil {
@@ -179,7 +189,7 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 	if err := validateOfferingInput(OfferingInput{ProviderID: m.ProviderID, CatalogSlug: m.Slug, Name: m.Name, Description: m.Description, PriceMinor: m.Price, Currency: m.Currency}); err != nil {
 		return m, err
 	}
-	if foundation.OperatorAccount(ctx) == "" || m.Price > 1_000_000_000 || utf8.RuneCountInString(m.Variant) > 80 || len(m.Zones) > 100 || (m.Published && len(m.Zones) == 0) || (m.ProductID != "" && !idPattern.MatchString(m.ProductID)) || (m.ID != "" && !idPattern.MatchString(m.ID)) || (m.ID == "" && m.Version != 0) {
+	if foundation.OperatorAccount(ctx) == "" || m.Price > 1_000_000_000 || utf8.RuneCountInString(m.Variant) > 80 || len(m.Zones) > 100 || (m.ProductID != "" && !idPattern.MatchString(m.ProductID)) || (m.ID != "" && !idPattern.MatchString(m.ID)) || (m.ID == "" && m.Version != 0) {
 		return m, foundation.ErrInvalid
 	}
 	if err := s.policy.AuthorizeProvider(ctx, actor, m.ProviderID, false, true); err != nil {
@@ -325,6 +335,14 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 	if _, err = tx.ExecContext(ctx, `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id) SELECT $1,unnest($2::text[]) ON CONFLICT (offering_id,geo_zone_id) DO UPDATE SET active=true`, m.ID, append([]string{}, m.Zones...)); err != nil {
 		return m, err
 	}
+	hasCoverage, err := menuItemHasCoverage(ctx, tx, m.ID)
+	if err != nil {
+		return m, err
+	}
+	if m.Published && !old.Published && !hasCoverage {
+		return m, foundation.ErrInvalid
+	}
+	m.HasCoverage = &hasCoverage
 	return m, tx.Commit()
 }
 
@@ -337,8 +355,8 @@ func (s *PostgresStore) CustomerMenus(ctx context.Context, zone, slug, provider,
 	const size = 25
 	cursor := after
 	for {
-		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT p.catalog_slug,p.provider_id,(p.catalog_slug||':'||p.provider_id) AS cursor FROM `+menuTables+` JOIN offering_zonity_coverage z ON z.offering_id=o.id
-		WHERE p.operator_account_id=$1 AND z.geo_zone_id=$2 AND z.active AND NOT z.restricted AND o.active AND o.status='published'
+		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT p.catalog_slug,p.provider_id,(p.catalog_slug||':'||p.provider_id) AS cursor FROM `+menuTables+` JOIN offering_effective_menu_coverage z ON z.item_id=o.id
+		WHERE p.operator_account_id=$1 AND z.geo_zone_id=$2 AND o.active AND o.status='published'
 		AND ($3='' OR p.catalog_slug=$3) AND ($4='' OR p.provider_id=$4) AND (p.catalog_slug||':'||p.provider_id)>$5 ORDER BY cursor LIMIT $6`, foundation.OperatorAccount(ctx), zone, slug, provider, cursor, size)
 		if err != nil {
 			return out, err

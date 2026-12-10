@@ -22,14 +22,14 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
                 { label: "Offerings", path: "/provider/offerings" },
-                { label: "Zonities", path: "/provider/zonities" },
+                { label: "Our Zonities", path: "/provider/zonities" },
                 { label: "Staff", path: "/provider/users" }
               ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),
               { label: "Settings", path: "/provider/settings" }
             ]}
             onLogout={props.onLogout}
           />
-          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation} activePath={providerNavigationPath(props.pathname)} />
+          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation(canManage)} activePath={providerNavigationPath(props.pathname)} />
           <main className="workspace-main">{content}</main>
         </div>
       )}>

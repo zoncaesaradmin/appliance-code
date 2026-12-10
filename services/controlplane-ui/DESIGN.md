@@ -38,8 +38,8 @@ routes and the console versus application palette boundaries remain unchanged.
 - The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
 - The operator landing page is state-based: offering-access requests needing review, active providers, and enabled offerings are the first-order signals. Provider profile completion is self-service; offering access and coverage remain separate workflows. Network-load failures stay inline and recoverable with a retry action.
-- The provider business-tools tab shows only the tools enabled for that provider. A deeper platform-tool catalog shows every supported tool and lets provider admins enable or disable provider-owned state. It is independent of the operator offering catalog; provider operators and viewers see the enabled result.
-- The provider offerings tab is an approved-service view. It must not present the complete operator catalog as if the provider could already serve every service. The deeper operator-offerings view is the discovery/request surface; the default policy approves and enables in one action, while a manual policy retains operator review.
+- The provider Tools tab opens the list of supported business tools with their saved status. Provider admins can enable or disable each tool. Business tools remain independent of operator offerings.
+- Account → Offerings opens one list of offerings for the selected provider. Cards show the saved provider setting and current platform access. The default policy approves and enables in one action. A manual policy retains operator review.
 - Authenticated provider users can review the read-only platform tool catalog before profile completion; completing the profile directly creates the provider-admin membership, while offering access and provider-owned state remain separate decisions.
 
 ## Provider foundation routes and contracts
@@ -69,8 +69,7 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 | `/provider/work` | Work; relies on resolved provider context | None |
 | `/provider/profile` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
-| `/provider/offerings` | Enabled participation; composed GET `/api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | PATCH `/api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}` |
-| `/provider/operator-offerings` | Operator-enabled definitions; same composed catalog read | Same enablement PATCH; POST `/api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
+| `/provider/offerings`, `/provider/operator-offerings` (bookmark alias) | Available offerings and enabled participation from the composed `GET /api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | `PATCH /api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}`, `POST /api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
 | `/provider/tools` and `/provider/tools/catalog` | Unified list in platform order; GET `/api/provider/v1/provider/providers/{id}/tools`, or GET `/api/provider/v1/provider/tools` before profile completion | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |
 
 Unknown paths render a not-found state instead of substring-matching another page.
@@ -121,17 +120,16 @@ after joining. The controller ignores superseded geolocation/search/join results
 prevents duplicate joins and treats failed searches as errors rather than no zones.
 Storage failures do not prevent discovery.
 
-Both provider offering lists use one compact, full-width row per offering.
+The provider Offerings page uses one compact, full-width card per offering.
 The name and brief description lead the row, with operator notes included in
-the description. The provider control and platform access status sit together
-on the right. The green active indicator keeps an accessible text label, with
+the description. The platform access indicator sits immediately to the left of
+the provider control at the right edge. The green active indicator keeps an accessible text label, with
 visible text on touch layouts. Pending review, declined access, suspension and
 operator unavailability have short visible labels. The status reflects access
 and provider enablement. The provider switch reflects the saved configuration;
 request, enable and disable controls follow `authorized_actions`. Disabled
-operator availability can still leave a provider's saved participation visible
-and disableable in the enabled-offerings view. The operator catalog lists
-operator-enabled definitions. Module links require the returned `open` action,
+operator availability can still leave a provider's enabled participation visible
+so the provider can turn it off if authorized. Module links require the returned `open` action,
 runnable metadata and a registered audience entry.
 
 `src/offerings/registry.ts` owns the small compiled offering navigation registry.
@@ -202,6 +200,10 @@ visual review remains part of integration; DOM tests do not certify visual contr
 - Use the shared page layout for a title, plain empty-state text, and an
   action group. Its grid supplies the space between those blocks. Reserve
   bordered surfaces for records, controls, or groups of related content.
+- When a tab or account-menu item names a collection, open its records directly.
+  Show available and enabled records in the same list when they share the same
+  controls. Put status and actions on each record. Keep a short empty state
+  and a screen-reader heading when the list is the whole page.
 - Use `--workspace-type-dialog` for dialog titles, `--workspace-type-body`
   for row labels and content, and `--workspace-type-caption` for supporting
   text. Keep page-wide heading defaults at low specificity so a component
@@ -391,10 +393,11 @@ Dashboard      Work      Tools                  Offerings     Activity
 | --- | --- |
 | Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
 | Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
-| Account → Offerings | Provider admins manage enabled offerings and use Browse offerings to request or enable another offering for the selected provider. |
+| Menus | Provider admins see each eligible offering’s menu and can add or edit its items and variants on the page. |
+| Account → Offerings | Provider admins see available and enabled offerings in one list. Each card shows the access status and the provider's authorized controls. |
 | Account → Staff | Provider admins see team roles and status. Add staff opens the current account-reference form. |
 | Account → My roles | Staff use the provider selector to see their own role for each provider they work with. |
-| Tools | Use and manage business tools for the active provider account. The page title is Business tools. |
+| Tools | See supported business tools and manage their status for the active provider account. |
 
 1. After OTP and provider context resolution, show Dashboard. An incomplete
    profile has one completion action. With several providers, show the
@@ -725,4 +728,8 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 ### Offering menu
 
-Use **Offering menu** for provider editing and menu screens. The offering name leads the customer page and the only provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.
+The provider’s **Menus** tab opens the menu editors for all eligible offerings. Each offering name leads its own section, with **Add item** and item-level controls in that section. The tab supplies the visible page label. Keep Dashboard focused on operating metrics.
+
+**Account → Our Zonities** opens the zonity list. Sort nearby results by distance and show the enabled-offering count on the right. Use green for a positive count and muted text for zero. Expand the zonity in place to show its offering switches. Keep coverage outside the configured radius reachable below nearby results.
+
+The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.

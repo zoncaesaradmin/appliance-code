@@ -15,6 +15,8 @@ import (
 type MenuStore interface {
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
+	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)
+	SetProviderMenuCoverage(context.Context, string, commerce.MenuCoverageChange) error
 	CustomerMenus(context.Context, string, string, string, string, string) (commerce.MenuPage, error)
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
@@ -38,6 +40,37 @@ func (h Handler) menuEnabled(w http.ResponseWriter, r *http.Request) bool {
 func menuMethod(w http.ResponseWriter, r *http.Request, allowed string) {
 	w.Header().Set("Allow", allowed)
 	servicehealth.WriteHTTPProblem(w, r, 405, "method not allowed")
+}
+
+func (h Handler) providerMenuCoverage(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		result, err := h.Menus.ProviderMenuCoverage(r.Context(), actor, r.URL.Query().Get("provider_id"))
+		if !writeOfferingError(w, r, err) {
+			status(w, http.StatusOK, result)
+		}
+	case http.MethodPut:
+		var change commerce.MenuCoverageChange
+		if decodeJSON(w, r, &change, 4<<10) != nil {
+			return
+		}
+		account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, change.ProviderID)
+		if writeOfferingError(w, r, err) {
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.SetProviderMenuCoverage(foundation.WithOperatorAccount(r.Context(), account), actor, change)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	default:
+		menuMethod(w, r, "GET, PUT")
+	}
 }
 
 func (h Handler) customerMenus(w http.ResponseWriter, r *http.Request) {

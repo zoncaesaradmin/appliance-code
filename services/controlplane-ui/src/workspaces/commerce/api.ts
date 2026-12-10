@@ -1,11 +1,11 @@
 import { requestJSON, type RequestOptions } from "../../platform/api/transport";
 import { collectPages } from "../../platform/api/pagination";
-import type { components } from "../../openapi-types";
+import type { components, operations } from "../../openapi-types";
 
 export type MenuItem = {
   id: string; product_id: string; name: string; description: string; variant: string;
   provider_id: string; offering_slug: string; price_minor: number; currency: string;
-  published: boolean; version: number; zonities?: string[];
+  published: boolean; version: number; zonities?: string[]; has_coverage?: boolean;
 };
 export type Zonity = components["schemas"]["OfferingZonityOption"];
 export type Menu = { provider_id: string; provider_name: string; offering_slug: string; name: string };
@@ -41,6 +41,8 @@ export const commerceAPI = {
     return { items: page.items, nextCursor: page.next_cursor };
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
+  providerZonityCoverage: (provider: string, signal: AbortSignal) => call<components["schemas"]["ProviderZonityCoverage"]>("provider", "zonity-coverage", { provider_id: provider }, { signal }),
+  setProviderZonityCoverage: (body: operations["setProviderZonityCoverage"]["requestBody"]["content"]["application/json"]) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body }),
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
   setStatus: (provider: string, item: Order, next: string) => call<void>("provider", "work", {}, { method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next } })

@@ -4373,6 +4373,39 @@
           }
         }
       },
+      "ProviderZonityCoverage": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "outside_range"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "zonity_id",
+                "offering_slug"
+              ],
+              "properties": {
+                "zonity_id": {
+                  "type": "string"
+                },
+                "offering_slug": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "outside_range": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingZonityOption"
+            }
+          }
+        }
+      },
       "OfferingMenuItem": {
         "type": "object",
         "required": [
@@ -4418,6 +4451,10 @@
           },
           "published": {
             "type": "boolean"
+          },
+          "has_coverage": {
+            "type": "boolean",
+            "description": "Whether the item has effective coverage. Set by provider menu responses."
           },
           "version": {
             "type": "integer"

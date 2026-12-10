@@ -64,10 +64,22 @@ func (contractZones) Search(context.Context, string, string, int) (commerce.Zoni
 
 func (contractZones) Nearby(_ context.Context, account string, search foundation.ZonitySearch, offset int, selected []string) (commerce.ZonityPage, error) {
 	if account != "operator-a" || search.Latitude == nil || *search.Latitude != 12.72 ||
-		search.Longitude == nil || *search.Longitude != 77.71 || offset != 1 || len(selected) != 1 || selected[0] != "zone-b" {
+		search.Longitude == nil || *search.Longitude != 77.71 {
 		return commerce.ZonityPage{}, foundation.ErrInvalid
 	}
 	page := commerce.ZonityPage{Zonities: []commerce.ZonityOption{}, Total: 1}
+	if offset == 0 {
+		for _, id := range selected {
+			if id == "zone-b" {
+				distance := 21.0
+				page.Selected = append(page.Selected, commerce.ZonityOption{ID: id, Name: "South Court", DistanceKM: &distance})
+			}
+		}
+		return page, nil
+	}
+	if offset != 1 || len(selected) != 1 || selected[0] != "zone-b" {
+		return commerce.ZonityPage{}, foundation.ErrInvalid
+	}
 	if search.RadiusKM == 20 {
 		page.Zonities = []commerce.ZonityOption{{ID: "zone-b", Name: "South Court"}}
 		page.Total++
@@ -315,16 +327,36 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		return string(body)
 	}
-	create := func(slug, variant, product string) commerce.MenuItem {
+	create := func(slug, variant, product string, zonities []string) commerce.MenuItem {
 		t.Helper()
-		input := commerce.MenuItem{ProductID: product, Name: "Refill", Description: "Ready to order", Variant: variant, Price: 4000, Currency: "INR", ProviderID: contractProvider, Slug: slug, Published: true, Zones: []string{"zone-a"}}
+		input := commerce.MenuItem{ProductID: product, Name: "Refill", Description: "Ready to order", Variant: variant, Price: 4000, Currency: "INR", ProviderID: contractProvider, Slug: slug, Published: true, Zones: zonities}
 		var saved commerce.MenuItem
 		decode(success("POST", menu, encode(input), "provider", 200), &saved)
 		return saved
 	}
-	first := create("contract-fixture", "20 L", "")
-	variant := create("contract-fixture", "10 L", first.ProductID)
-	second := create("contract-second", "", "")
+	const zonityCoverage = "/api/provider/v1/offering/zonity-coverage"
+	setCoverage := func(slug, zone string, enabled bool) {
+		t.Helper()
+		change := commerce.MenuCoverageChange{ProviderID: contractProvider, MenuCoverageKey: commerce.MenuCoverageKey{Slug: slug, ZonityID: zone}, Enabled: &enabled}
+		success("PUT", zonityCoverage, encode(change), "provider", 204)
+	}
+	setCoverage("contract-second", "zone-a", true)
+	setCoverage("contract-second", "zone-b", true)
+	var savedCoverage commerce.MenuCoverageSettings
+	decode(success("GET", zonityCoverage+"?provider_id="+contractProvider, "", "provider", 200), &savedCoverage)
+	if len(savedCoverage.Enabled) != 2 || len(savedCoverage.OutsideRange) != 1 || savedCoverage.OutsideRange[0].ID != "zone-b" {
+		t.Fatalf("unexpected provider coverage before creating items: %+v", savedCoverage)
+	}
+	decode(success("GET", zonityCoverage+"?provider_id="+contractOtherProvider, "", "provider", 200), &savedCoverage)
+	if len(savedCoverage.Enabled) != 0 {
+		t.Fatalf("coverage crossed providers: %+v", savedCoverage)
+	}
+	first := create("contract-fixture", "20 L", "", []string{"zone-a"})
+	variant := create("contract-fixture", "10 L", first.ProductID, []string{"zone-a"})
+	second := create("contract-second", "", "", nil)
+	if second.HasCoverage == nil || !*second.HasCoverage {
+		t.Fatal("new menu item did not inherit offering coverage")
+	}
 	success("GET", menu+"?provider_id="+contractProvider+"&offering_slug=contract-fixture", "", "provider", 200)
 	var listing commerce.MenuPage
 	decode(success("GET", menus, "", "customer", 200), &listing)
@@ -349,6 +381,20 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	state := readCart()
 	checkout := commerce.PurchaseInput{Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: state.Groups[0].Quote, Details: "Building A, flat 12"}
+	setCoverage("contract-fixture", "zone-a", false)
+	decode(success("GET", menus, "", "customer", 200), &listing)
+	if len(listing.Menus) != 0 || len(listing.Items) != 0 {
+		t.Fatalf("disabling coverage left legacy variants orderable: %+v", listing)
+	}
+	var unavailable commerce.CartView
+	decode(success("GET", cart+"?geo_zone_id=zone-a", "", "customer", 200), &unavailable)
+	for _, line := range unavailable.Lines {
+		if line.Available != (line.Slug == "contract-second") {
+			t.Fatalf("disabling coverage affected another offering: %+v", unavailable)
+		}
+	}
+	request("POST", purchases, encode(checkout), "customer", 409)
+	setCoverage("contract-fixture", "zone-a", true)
 	first.Price = 5000
 	zones.unavailable = true
 	decode(success("POST", menu, encode(first), "provider", 200), &first)
@@ -434,6 +480,12 @@ func TestOfferingHTTPContract(t *testing.T) {
 	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-b&offering_slug=contract-fixture", "", "customer", 200), &listing)
 	if len(listing.Menus) != 0 {
 		t.Fatalf("menu crossed zonity boundaries: %+v", listing)
+	}
+	setCoverage("contract-fixture", "zone-b", true)
+	success("DELETE", coverage, "", "operator", 204)
+	decode(success("GET", "/api/offering/v1/menus?geo_zone_id=zone-b&offering_slug=contract-fixture", "", "customer", 200), &listing)
+	if len(listing.Items) != 1 || listing.Items[0].ID != variant.ID {
+		t.Fatalf("offering coverage bypassed a restriction or failed to reach a variant: %+v", listing)
 	}
 	add(other.ID, 1, 3)
 	add(first.ID, 1, 4)

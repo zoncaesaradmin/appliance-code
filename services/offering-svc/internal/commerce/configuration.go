@@ -263,8 +263,20 @@ func (s *PostgresStore) DeleteCoverage(ctx context.Context, actor, id, zone stri
 	// Removal must work even if availability/participation or the external zone
 	// was disabled. Operator restrictions retain a tombstone against re-creation.
 	if operator {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id,active,restricted)
-			VALUES($1,$2,NOT EXISTS(SELECT 1 FROM offering_menu_variants WHERE item_id=$1),true) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=true`, id, zone)
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		// Menu admission locks the item even when it inherits coverage and has no zone row.
+		if _, err := tx.ExecContext(ctx, `SELECT id FROM offering_offerings WHERE id=$1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO offering_zonity_coverage(offering_id,geo_zone_id,active,restricted)
+			VALUES($1,$2,NOT EXISTS(SELECT 1 FROM offering_menu_variants WHERE item_id=$1),true) ON CONFLICT(offering_id,geo_zone_id) DO UPDATE SET restricted=true`, id, zone); err != nil {
+			return err
+		}
+		return tx.Commit()
 	} else {
 		_, err = s.db.ExecContext(ctx, `UPDATE offering_zonity_coverage SET active=false WHERE offering_id=$1 AND geo_zone_id=$2`, id, zone)
 	}

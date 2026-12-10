@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
 const loadStatistics = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), nearbyZonities: vi.fn() }));
+const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
@@ -47,6 +47,7 @@ beforeEach(() => {
   commerce.work.mockResolvedValue({ orders: [] });
   commerce.providerMenu.mockResolvedValue([]);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [], total: 0 });
+  commerce.providerZonityCoverage.mockResolvedValue({ enabled: [], outside_range: [] });
   api.getProviderContext.mockResolvedValue(context);
   api.listOperatorOfferings.mockResolvedValue([]);
   api.listOrderStatistics.mockResolvedValue({ commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] });
@@ -225,19 +226,19 @@ it("keeps the editable profile on its own route", async () => {
   expect(element.textContent).toContain("Provider profile");
 });
 
-it("keeps the catalog action during loading, failure, retry and empty success", async () => {
+it("uses one direct list with distinct loading, failure and empty states", async () => {
   let reject!: (reason: Error) => void;
   api.listOperatorOfferings.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; })).mockResolvedValueOnce([]);
   await render("/provider/offerings");
-  expect(element.textContent).toContain("Loading operator offerings");
-  expect(element.querySelector('a[href="/provider/operator-offerings"]')).not.toBeNull();
-  expect(element.textContent).not.toContain("No offerings are enabled");
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offerings");
+  expect(element.textContent).toContain("Loading offerings");
+  expect(element.textContent).not.toContain("No offerings are available.");
   await act(async () => reject(new Error("Catalog unavailable")));
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Catalog unavailable");
-  expect(element.textContent).not.toContain("No offerings are enabled");
+  expect(element.textContent).not.toContain("No offerings are available.");
   await click("button");
-  expect(element.textContent).toContain("No offerings are enabled");
-  expect(element.querySelector('a[href="/provider/operator-offerings"]')).not.toBeNull();
+  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("No offerings are available.");
+  expect(element.querySelector(".mobile-workspace__page :is(a, button)")).toBeNull();
 });
 
 it("keeps enabled participation visible and disableable when operator availability is off", async () => {
@@ -249,14 +250,22 @@ it("keeps enabled participation visible and disableable when operator availabili
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", false);
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(0);
-  expect(element.textContent).toContain("Browse offerings");
+  expect(element.textContent).toContain("No offerings are available.");
 });
 
-it("shows one row only for enabled participation", async () => {
-  api.listOperatorOfferings.mockResolvedValue([offering(), offering({ slug: "other", name: "Other", participation: access({ enabled: false }), authorized_actions: ["enable"] })]);
+it("shows enabled and disabled offerings in one list on both routes", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    offering(),
+    offering({ slug: "other", name: "Other", participation: access({ enabled: false }), authorized_actions: ["enable"] })
+  ]);
+  const names = () => Array.from(element.querySelectorAll(".provider-offering-row h2"), heading => heading.textContent);
   await render("/provider/offerings");
-  expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
-  expect(element.textContent).not.toContain("Other");
+  expect(names()).toEqual(["Sample", "Other"]);
+  expect(Array.from(element.querySelectorAll('[role="switch"]'), control => control.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
+  await render("/provider/operator-offerings");
+  expect(names()).toEqual(["Sample", "Other"]);
+  expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
 });
 
 it.each(["provider-viewer", "provider-operator", undefined])("blocks direct management links for %s while keeping dashboard offerings", async (role) => {
@@ -274,7 +283,7 @@ it.each(["provider-viewer", "provider-operator", undefined])("blocks direct mana
 
 it("uses authorized actions rather than inferring permission from approved state", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering({ participation: access({ enabled: false }), authorized_actions: [] })]);
-  await render("/provider/operator-offerings");
+  await render("/provider/offerings");
   expect((element.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
   expect(element.textContent).not.toContain("Request approval");
 });
@@ -282,7 +291,7 @@ it("uses authorized actions rather than inferring permission from approved state
 it("requests and enables participation in one action when approval is automatic", async () => {
   api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: undefined, authorized_actions: ["request"] })]).mockResolvedValueOnce([offering({ participation: access({ status: "approved", enabled: true }), authorized_actions: ["disable"] })]);
   api.requestProviderOfferingAccess.mockResolvedValue(access({ status: "approved", enabled: true }));
-  await render("/provider/operator-offerings");
+  await render("/provider/offerings");
   expect(element.querySelector('[role="switch"]')).toBeNull();
   await click('.provider-offering-row .provider-resource-row__controls button');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
@@ -294,7 +303,7 @@ it("requests and enables participation in one action when approval is automatic"
 it("keeps saved switch state when enablement fails", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering({ participation: access({ enabled: false }), authorized_actions: ["enable"] })]);
   api.setProviderOfferingAccess.mockRejectedValue(new Error("Enable failed"));
-  await render("/provider/operator-offerings");
+  await render("/provider/offerings");
   await click('[role="switch"]');
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Enable failed");
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
@@ -303,7 +312,7 @@ it("keeps saved switch state when enablement fails", async () => {
 it("enables approved participation and reloads its authoritative composed switch state", async () => {
   api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: access({ enabled: false }), authorized_actions: ["enable"] })]).mockResolvedValueOnce([offering()]);
   api.setProviderOfferingAccess.mockResolvedValue(access());
-  await render("/provider/operator-offerings");
+  await render("/provider/offerings");
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", true);
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
@@ -317,9 +326,12 @@ it("does not advertise runnable definitions without registered UI implementation
   expect(element.textContent).not.toContain("Catalog definition only");
 });
 
-it("shows only operator-enabled definitions in the available catalog", async () => {
-  api.listOperatorOfferings.mockResolvedValue([offering({ enabled: false }), offering({ slug: "available", name: "Available" })]);
-  await render("/provider/operator-offerings");
+it("omits unavailable offerings with no enabled participation", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ enabled: false, participation: undefined, authorized_actions: [] }),
+    offering({ slug: "available", name: "Available" })
+  ]);
+  await render("/provider/offerings");
   expect(element.querySelectorAll(".provider-offering-row")).toHaveLength(1);
   expect(element.textContent).toContain("Available");
 });
@@ -332,7 +344,7 @@ it("shows platform access and the saved provider setting independently in compac
     offering({ slug: "suspended", name: "Suspended offering", participation: access({ suspended: true }) }),
     offering({ slug: "available", name: "Available offering", participation: access({ enabled: false }), authorized_actions: ["enable"] })
   ]);
-  await render("/provider/operator-offerings");
+  await render("/provider/offerings");
   const rows = Array.from(element.querySelectorAll(".provider-offering-row"));
   expect(rows.map(row => row.querySelector(".provider-offering-row__status")?.textContent)).toEqual(["Active", "Pending review", "Declined", "Suspended", "Approved"]);
   expect(rows[0].querySelector(".provider-offering-row__status")?.getAttribute("title")).toContain("Approved by the operator");
@@ -499,11 +511,26 @@ it("retries tool failures without reloading unrelated resources", async () => {
 });
 
 
-it("lets provider admins edit a menu price without opening the full item form", async () => {
+it("shows all eligible offering menus directly and scopes add and price edits to each offering", async () => {
   const item = { id: "refill", product_id: "refill", name: "Refill", description: "Water delivery", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: true, version: 1, zonities: ["zone-a"] };
-  commerce.providerMenu.mockResolvedValue([item]);
-  commerce.saveItem.mockResolvedValue({ ...item, price_minor: 4500, version: 2 });
-  await render("/provider/dashboard/water-can/menu");
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ slug: "water-can", name: "Water can", menu_enabled: true }),
+    offering({ slug: "laundry", name: "Laundry", menu_enabled: true }),
+    offering({ slug: "suspended", menu_enabled: true, participation: access({ suspended: true }) }),
+    offering({ slug: "disabled", menu_enabled: true, participation: access({ enabled: false }) }),
+    offering({ slug: "no-menu" })
+  ]);
+  commerce.providerMenu.mockImplementation(async (_providerID, slug) => slug === "water-can" ? [item] : []);
+  commerce.saveItem.mockImplementation(async input => ({ ...input, id: input.id || "wash", product_id: input.product_id || "wash", version: input.version + 1 }));
+
+  await render("/provider");
+  expect(element.querySelector('[href="/provider/dashboard/water-can/menu"]')).toBeNull();
+  expect(commerce.providerMenu).not.toHaveBeenCalled();
+  await render("/provider/menus");
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offering menus");
+  expect(Array.from(element.querySelectorAll(".provider-menu-sections > li h2"), heading => heading.textContent)).toEqual(["Water can", "Laundry"]);
+  expect(commerce.providerMenu.mock.calls.map(([id, slug]) => [id, slug])).toEqual([[provider.id, "water-can"], [provider.id, "laundry"]]);
+
   await click('button[aria-label="Edit price for Refill 20 L"]');
   expect(element.querySelector('input[name="name"]')).toBeNull();
   const form = element.querySelector("form")!;
@@ -515,6 +542,37 @@ it("lets provider admins edit a menu price without opening the full item form", 
   });
   expect(commerce.saveItem).toHaveBeenCalledWith({ ...item, price_minor: 4500 });
   expect(element.textContent).toContain("Menu saved.");
+
+  await click('button[aria-label="Add item to Laundry"]');
+  const addForm = element.querySelector("form")!;
+  await act(async () => {
+    addForm.querySelector<HTMLInputElement>('input[name="name"]')!.value = "Wash and fold";
+    addForm.querySelector<HTMLTextAreaElement>("textarea")!.value = "Laundry by the bag";
+    const priceField = addForm.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(priceField, "120");
+    priceField.dispatchEvent(new Event("input", { bubbles: true }));
+    addForm.requestSubmit();
+  });
+  expect(commerce.saveItem).toHaveBeenLastCalledWith(expect.objectContaining({
+    provider_id: provider.id, offering_slug: "laundry", name: "Wash and fold", price_minor: 12000, published: false
+  }));
+  expect(element.querySelector(".provider-menu-sections > li:last-child h3")?.textContent).toBe("Wash and fold");
+});
+
+it("protects menu management and skips menu reads when commerce is unavailable", async () => {
+  api.listOperatorOfferings.mockResolvedValue([offering({ menu_enabled: true })]);
+  api.listOrderStatistics.mockResolvedValue({ commerce_enabled: false, reporting_time_zone: "UTC", offerings: [] });
+  await render("/provider/menus");
+  expect(element.textContent).toContain("Offering menus are unavailable on this appliance.");
+  expect(commerce.providerMenu).not.toHaveBeenCalled();
+});
+
+it("blocks staff from loading the Menus page by URL", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, role: "provider-operator" });
+  await render("/provider/menus");
+  expect(element.textContent).toContain("Only provider admins");
+  expect(api.listOperatorOfferings).not.toHaveBeenCalled();
+  expect(commerce.providerMenu).not.toHaveBeenCalled();
 });
 
 
@@ -580,15 +638,15 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.textContent).toContain("Settings saved.");
 
   await render("/provider/zonities");
-  expect(element.querySelector("h1")?.textContent).toBe("Zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Our Zonities");
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
-  expect(element.textContent).toContain("Nearby zonities · 35 km");
-  expect(element.querySelector("li strong")?.textContent).toBe("North Court");
-  expect(element.querySelector("li span")?.textContent).toBe("25.0 km");
+  expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
+  expect(element.querySelector("summary span")?.textContent).toBe("0 enabled");
+  expect(element.textContent).not.toContain("25.0 km");
 });
 
-it("pages through nearby zonities and links to eligible menu coverage editors", async () => {
+it("expands zonities into scoped switches, updates counts after saving, and preserves paging", async () => {
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "water-can", name: "Water can", menu_enabled: true }),
@@ -599,13 +657,29 @@ it("pages through nearby zonities and links to eligible menu coverage editors", 
     total: 2,
     zonities: offset === 0 ? [{ id: "near", name: "Near Court", distance_km: 2 }] : [{ id: "far", name: "Far Court", distance_km: 5 }]
   }));
+  const outside = { id: "outside", name: "Outside Court", distance_km: 30 };
+  const closerOutside = { id: "closer-outside", name: "West Court", distance_km: 25 };
+  const enabled = ["near", outside.id, closerOutside.id].map(zonity_id => ({ zonity_id, offering_slug: "water-can" }));
+  const outside_range = [outside, closerOutside];
+  commerce.providerZonityCoverage.mockResolvedValueOnce({ enabled, outside_range })
+    .mockResolvedValueOnce({ enabled: [...enabled, { zonity_id: "near", offering_slug: "laundry" }], outside_range });
   await render("/provider/zonities");
-  await click("button");
+  const near = element.querySelector<HTMLDetailsElement>("details")!;
+  expect(near.open).toBe(false);
+  expect(near.querySelector("summary span.workspace-status--success")?.textContent).toBe("1 enabled");
+  await act(async () => near.querySelector("summary")?.click());
+  expect(near.open).toBe(true);
+  expect(near.querySelector<HTMLButtonElement>('[aria-label="Enable Delivery in Near Court"]')?.disabled).toBe(true);
+  await click('[aria-label="Enable Laundry in Near Court"]');
+  expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
+  expect(near.querySelector("summary span")?.textContent).toBe("2 enabled");
+  expect(near.querySelector('[aria-label="Disable Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
-  expect(Array.from(element.querySelectorAll("li strong"), item => item.textContent)).toEqual(["Near Court", "Far Court"]);
-  expect(Array.from(element.querySelectorAll("li a"), item => item.getAttribute("href"))).toEqual([
-    "/provider/dashboard/water-can/zonities", "/provider/dashboard/laundry/zonities"
-  ]);
+  const list = element.querySelector('ul[aria-label="Zonities"]')!;
+  expect(Array.from(list.querySelectorAll("summary strong"), item => item.textContent)).toEqual(["Near Court", "Far Court", "West Court", "Outside Court"]);
+  expect(list.querySelector("summary span.workspace-muted")?.textContent).toBe("0 enabled");
+  expect(element.querySelector("h2")).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
 });
 

@@ -38,8 +38,13 @@ it("keeps operational offering pages highlighted under Dashboard", async () => {
   });
 
   const nav = element.querySelector('nav[aria-label="Provider workspace"]');
-  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Tools"]);
+  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Menus", "Tools"]);
   expect(nav?.querySelector('[aria-current="page"]')?.textContent).toBe("Dashboard");
+});
+
+it.each(["/provider/menus", "/provider/dashboard/water-can/menu"])("highlights Menus for %s", async (pathname) => {
+  await act(async () => root.render(<ProviderShell pathname={pathname} onLogout={vi.fn()} />));
+  expect(element.querySelector('nav [aria-current="page"]')?.textContent).toBe("Menus");
 });
 
 it("switches between admin links and My roles with the selected provider", async () => {
@@ -54,6 +59,7 @@ it("switches between admin links and My roles with the selected provider", async
   const menuZonities = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/zonities"]');
   const menuStaff = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/users"]');
   const menuRoles = () => element.querySelector<HTMLAnchorElement>('.workspace-header__menu a[href="/provider/roles"]');
+  const menusTab = () => element.querySelector('nav a[href="/provider/menus"]');
   const choose = async (id: string) => {
     await act(async () => {
       const select = element.querySelector("select")!;
@@ -66,11 +72,13 @@ it("switches between admin links and My roles with the selected provider", async
   expect(menuZonities()).toBeNull();
   expect(menuStaff()).toBeNull();
   expect(menuRoles()?.textContent).toBe("My roles");
+  expect(menusTab()).toBeNull();
   await choose(admin.id);
   expect(trigger.textContent).toContain(admin.name);
   expect(menuStaff()?.textContent).toBe("Staff");
-  expect(menuZonities()?.textContent).toBe("Zonities");
+  expect(menuZonities()?.textContent).toBe("Our Zonities");
   expect(menuRoles()).toBeNull();
+  expect(menusTab()?.textContent).toBe("Menus");
   await act(async () => menuOffering()!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/offerings");
   await act(async () => trigger.click());
@@ -79,6 +87,7 @@ it("switches between admin links and My roles with the selected provider", async
   expect(menuOffering()).toBeNull();
   expect(menuZonities()).toBeNull();
   expect(menuStaff()).toBeNull();
+  expect(menusTab()).toBeNull();
   await act(async () => menuRoles()!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/roles");
 });
@@ -97,7 +106,7 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   await act(async () => trigger.click());
   const choices = () => Array.from(element.querySelectorAll<HTMLElement>(".workspace-header__menu a, .workspace-header__menu button"));
-  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Zonities", "Staff", "Settings", "Sign out"]);
+  expect(choices().map((item) => item.textContent)).toEqual(["Profile", "Offerings", "Our Zonities", "Staff", "Settings", "Sign out"]);
   expect(element.querySelector('nav a[href="/provider/zonities"]')).toBeNull();
   await act(async () => element.querySelector("main")!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(choices()).toEqual([]);
@@ -106,7 +115,7 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   expect(navigate).toHaveBeenCalledWith("/provider/settings");
 
   await act(async () => trigger.click());
-  await act(async () => choices().find((item) => item.textContent === "Zonities")!.click());
+  await act(async () => choices().find((item) => item.textContent === "Our Zonities")!.click());
   expect(navigate).toHaveBeenCalledWith("/provider/zonities");
 
   await act(async () => trigger.click());
