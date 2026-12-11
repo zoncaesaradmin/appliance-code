@@ -33,30 +33,27 @@ func TestReadInternalTokenFile(t *testing.T) {
 }
 
 func TestConfigureFileProxyCredentials(t *testing.T) {
-	dir := t.TempDir()
-	geoToken, setupToken := strings.Repeat("g", minimumInternalTokenLength), strings.Repeat("s", minimumInternalTokenLength)
-	cfg := config.Config{GeoInternalTokenFile: filepath.Join(dir, "geo"), ZonitySetupTokenFile: filepath.Join(dir, "setup")}
+	geoToken := strings.Repeat("g", minimumInternalTokenLength)
+	cfg := config.Config{GeoInternalTokenFile: filepath.Join(t.TempDir(), "geo")}
 	geo := appliance.ModuleDescriptor{Name: appliance.ModuleNameGeoDataAPI}
-	setup := appliance.ModuleDescriptor{Name: appliance.ModuleNameZonitySetup}
-	proxies := []httpapi.ServiceProxyRegistration{{Name: geo.Name}, {Name: setup.Name}}
+	proxies := []httpapi.ServiceProxyRegistration{{Name: geo.Name}}
 	if err := configureFileProxyCredentials(cfg, nil, proxies); err != nil {
-		t.Fatalf("disabled modules tried to read a token: %v", err)
+		t.Fatalf("disabled module tried to read a token: %v", err)
 	}
-	if err := configureFileProxyCredentials(cfg, []appliance.ModuleDescriptor{setup}, proxies); err == nil {
-		t.Fatal("enabled setup accepted a missing credential")
+	modules := []appliance.ModuleDescriptor{geo}
+	if err := configureFileProxyCredentials(cfg, modules, proxies); err == nil {
+		t.Fatal("enabled Geo accepted a missing credential")
 	}
-	for path, token := range map[string]string{cfg.GeoInternalTokenFile: geoToken, cfg.ZonitySetupTokenFile: setupToken} {
-		if err := os.WriteFile(path, []byte(token), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := configureFileProxyCredentials(cfg, []appliance.ModuleDescriptor{setup}, proxies[:1]); err == nil {
-		t.Fatal("enabled setup accepted a missing route registration")
-	}
-	if err := configureFileProxyCredentials(cfg, []appliance.ModuleDescriptor{geo, setup}, proxies); err != nil {
+	if err := os.WriteFile(cfg.GeoInternalTokenFile, []byte(geoToken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if proxies[0].InternalToken != geoToken || proxies[1].InternalToken != setupToken {
-		t.Fatal("proxied services did not receive their own configured credentials")
+	if err := configureFileProxyCredentials(cfg, modules, nil); err == nil {
+		t.Fatal("enabled Geo accepted a missing route registration")
+	}
+	if err := configureFileProxyCredentials(cfg, modules, proxies); err != nil {
+		t.Fatal(err)
+	}
+	if proxies[0].InternalToken != geoToken {
+		t.Fatal("Geo proxy did not receive its configured credential")
 	}
 }

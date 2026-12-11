@@ -9,7 +9,7 @@ const worldView = { latitude: 0, longitude: 0 };
 
 export function ProviderZonityLocation({ location, onChange, disabled }: {
   location?: MapLocation;
-  onChange: (location?: MapLocation) => void;
+  onChange: (location: MapLocation) => void;
   disabled: boolean;
 }) {
   const [map, setMap] = useState<{ pin?: MapLocation }>();
@@ -22,6 +22,7 @@ export function ProviderZonityLocation({ location, onChange, disabled }: {
       </Suspense>
       <div className="workspace-actions">
         <button type="button" className="button button--secondary" disabled={disabled || !map.pin} onClick={() => {
+          if (!map.pin) return;
           onChange(map.pin);
           setMap(undefined);
         }}>Use this location</button>
@@ -32,7 +33,6 @@ export function ProviderZonityLocation({ location, onChange, disabled }: {
         void locate.run(readCurrentLocation, coords => onChange({ latitude: coords.latitude, longitude: coords.longitude }), "");
       }}>Use current location</button>
       <button type="button" className="button button--secondary" disabled={disabled || locate.working} onClick={() => setMap({})}>Choose on map</button>
-      {location && <button type="button" className="button button--secondary" disabled={disabled || locate.working} onClick={() => onChange(undefined)}>Show all Zonities</button>}
     </div>}
     {locate.working && <p role="status">Reading location…</p>}
     <ActionFeedback {...locate} working={false} />

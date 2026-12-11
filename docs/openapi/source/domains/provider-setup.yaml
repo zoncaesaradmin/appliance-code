@@ -1,60 +1,8 @@
 paths:
-  # Declare the direct private operation before the public upstream alias for exchange matching.
-  /internal/v1/zonity-setup/initial-admin:
-    post:
-      operationId: provisionProxiedInitialZonityAdmin
-      summary: Apply a verified control-plane Zonity setup request
-      security: [{zonitySetupProxyAuth: []}]
-      x-zon:
-        owner: application-identity
-        visibility: private
-        audiences: [service]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/zonity-setup/initial-admin}
-      requestBody: {$ref: '#/components/requestBodies/InitialZonityAdmin'}
-      responses:
-        '200': {$ref: '#/components/responses/InitialZonityAdmin'}
-        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '403': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '415': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
-  /api/v1/zonity-setup/initial-admin:
-    post:
-      operationId: provisionInitialZonityAdmin
-      summary: Assign the first internal-management administrator for a Zonity
-      description: >-
-        An appliance administrator with geo.write may assign an eligible application user to a
-        Zonity owned by the caller's operator account. Use the application user ID from
-        the provider session context. A repeated assignment to the same active user
-        succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to
-        internal provider setup and leaves customer join approval policy in effect.
-      security: [{bearerAuth: []}]
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [console]
-        permissions: [geo.write]
-        capability: application-identity
-        upstreamPath: /internal/v1/zonity-setup/initial-admin
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/zonity-setup/initial-admin}
-      requestBody: {$ref: '#/components/requestBodies/InitialZonityAdmin'}
-      responses:
-        '200': {$ref: '#/components/responses/InitialZonityAdmin'}
-        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '415': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '502': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
-  /internal/v1/zonity-admin-access:
+  /internal/v1/provider-zonities:
     get:
-      operationId: verifyZonityAdminAccess
-      summary: Verify active internal-management authority for a Zonity
+      operationId: getOwnedProviderZonity
+      summary: Validate the provider claimant and resolve an owned Zonity
       security: [{internalProviderAuth: []}]
       x-zon:
         owner: application-identity
@@ -62,23 +10,21 @@ paths:
         audiences: [service]
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/zonity-admin-access}
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities}
       parameters:
-        - name: operator_account_id
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[a-z][a-z0-9.-]{1,62}$'}
-        - name: application_user_id
-          in: query
-          required: true
-          schema: {$ref: '#/components/schemas/ZonityAdminUserID'}
+        - $ref: '#/components/parameters/ProviderZonityAccount'
         - name: zonity_id
           in: query
           required: true
           schema: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+        - name: application_user_id
+          in: query
+          required: true
+          description: Signed-in provider identity forwarded by the provider service.
+          schema: {type: string, pattern: '^[0-9a-f]{32}$'}
       responses:
         '200':
-          description: Verified Zonity identity.
+          description: Authoritative Zonity identity.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ManagedProviderZonity'}
@@ -86,11 +32,11 @@ paths:
         '403': {$ref: '#/components/responses/ProviderSetupFailure'}
         '404': {$ref: '#/components/responses/ProviderSetupFailure'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
-  /internal/v1/zonity-admin-access/eligible-zonities:
+  /internal/v1/provider-zonities/nearby:
     get:
-      operationId: listVerifiedProviderZonities
-      summary: List active Zonity management assignments for a provider identity
-      description: Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied, returns nearby assignments within 10 km, ordered nearest first.
+      operationId: listNearbyOwnedProviderZonities
+      summary: List nearby Zonities owned by a provider's operator account
+      description: Returns a distance-ordered page of owned Zonities within 10 km.
       security: [{internalProviderAuth: []}]
       x-zon:
         owner: application-identity
@@ -98,44 +44,32 @@ paths:
         audiences: [service]
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/zonity-admin-access/eligible-zonities}
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/nearby}
       parameters:
-        - name: operator_account_id
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[a-z][a-z0-9.-]{1,62}$'}
-        - name: application_user_id
-          in: query
-          required: true
-          schema: {$ref: '#/components/schemas/ZonityAdminUserID'}
-        - {name: latitude, in: query, schema: {type: number, minimum: -90, maximum: 90}}
-        - {name: longitude, in: query, schema: {type: number, minimum: -180, maximum: 180}}
+        - $ref: '#/components/parameters/ProviderZonityAccount'
+        - {name: latitude, in: query, required: true, schema: {type: number, minimum: -90, maximum: 90}}
+        - {name: longitude, in: query, required: true, schema: {type: number, minimum: -180, maximum: 180}}
+        - $ref: '#/components/parameters/ProviderZonityOffset'
       responses:
         '200': {$ref: '#/components/responses/ManagedProviderZonities'}
         '400': {$ref: '#/components/responses/ProviderSetupFailure'}
         '403': {$ref: '#/components/responses/ProviderSetupFailure'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
 components:
-  securitySchemes:
-    zonitySetupProxyAuth:
-      type: apiKey
-      in: header
-      name: X-Appliance-Internal-Auth
-      description: Dedicated credential installed for the control-plane Zonity setup proxy.
-  requestBodies:
-    InitialZonityAdmin:
+  parameters:
+    ProviderZonityAccount:
+      name: operator_account_id
+      in: query
       required: true
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/InitialZonityAdmin'}
+      schema: {type: string, pattern: '^[a-z][a-z0-9.-]{1,62}$'}
+    ProviderZonityOffset:
+      name: offset
+      in: query
+      description: Offset returned by the previous result page.
+      schema: {type: integer, minimum: 0, default: 0}
   responses:
-    InitialZonityAdmin:
-      description: Confirmed active assignment for the Zonity.
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/InitialZonityAdmin'}
     ManagedProviderZonities:
-      description: Collection of verified Zonities.
+      description: Nearby Zonity page with adjacent offsets when available.
       content:
         application/json:
           schema:
@@ -146,22 +80,14 @@ components:
               zonities:
                 type: array
                 items: {$ref: '#/components/schemas/ManagedProviderZonity'}
+              next_offset: {type: integer, minimum: 0}
+              previous_offset: {type: integer, minimum: 0}
     ProviderSetupFailure:
       description: The provider or Zonity setup request could not be completed.
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
-    InitialZonityAdmin:
-      type: object
-      additionalProperties: false
-      required: [zonity_id, application_user_id]
-      properties:
-        zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
-        application_user_id: {$ref: '#/components/schemas/ZonityAdminUserID'}
-    ZonityAdminUserID:
-      type: string
-      pattern: '^[0-9a-f]{32}$'
     ProviderSetupZonityID:
       type: string
       format: uuid

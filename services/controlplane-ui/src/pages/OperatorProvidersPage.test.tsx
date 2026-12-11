@@ -41,7 +41,7 @@ it("shows request details and submits the trimmed reviewer reason with its versi
 
 it("toggles one eligible provider type and includes every pair and version in the replacement", async () => {
   const catalog = [
-    { slug: "sample", name: "Sample", provider_type: "external", enabled: false, authorized_actions: ["set_availability"], version: 5 },
+    { slug: "sample", name: "Sample", description: "A sample service.", provider_type: "external", enabled: false, authorized_actions: ["set_availability"], version: 5 },
     { slug: "sample", name: "Sample", provider_type: "internal", enabled: false, authorized_actions: ["set_availability"], version: 9 },
     { slug: "other", name: "Other", provider_type: "internal", enabled: true, authorized_actions: [], version: 4 }
   ];
@@ -50,6 +50,7 @@ it("toggles one eligible provider type and includes every pair and version in th
   await act(async () => root.render(<OperatorProvidersPage pathname="/operator/offerings" />));
   const external = element.querySelector('section[aria-label="External provider"]')!;
   const internal = element.querySelector('section[aria-label="Internal provider"]')!;
+  expect(external.querySelector("li")?.textContent).toBe("SampleDisabled");
   expect(external.querySelectorAll('[role="switch"]')).toHaveLength(1);
   expect(internal.querySelectorAll('[role="switch"]')).toHaveLength(2);
   await act(async () => external.querySelector<HTMLButtonElement>('[role="switch"]')!.click());

@@ -41,7 +41,7 @@ func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.Service.ownedZonity(r.Context(), account, zone); err != nil {
-		if errors.Is(err, errZonityAdminNotFound) {
+		if errors.Is(err, errOwnedZonityNotFound) {
 			authError(w, r, http.StatusNotFound, "This Zonity is no longer available for new bills.")
 		} else {
 			authError(w, r, http.StatusServiceUnavailable, "Zonity verification is unavailable.")

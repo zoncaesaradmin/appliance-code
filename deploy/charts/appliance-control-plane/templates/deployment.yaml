@@ -44,10 +44,6 @@ spec:
             - configMapRef:
                 name: {{ include "appliance-control-plane.fullname" . }}-config
           env:
-            {{- if eq (include "appliance-control-plane.zonitySetupEnabled" .) "true" }}
-            - name: APPLIANCE_ZONITY_SETUP_TOKEN_FILE
-              value: /var/run/appliance/zonity-setup/token
-            {{- end }}
             - name: APPLIANCE_BLOB_STORAGE_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
@@ -131,18 +127,7 @@ spec:
               subPath: token
               readOnly: true
             {{- end }}
-            {{- if eq (include "appliance-control-plane.zonitySetupEnabled" .) "true" }}
-            - name: zonity-setup-token
-              mountPath: /var/run/appliance/zonity-setup
-              readOnly: true
-            {{- end }}
       volumes:
-        {{- if eq (include "appliance-control-plane.zonitySetupEnabled" .) "true" }}
-        - name: zonity-setup-token
-          secret:
-            secretName: zonity-setup-auth
-            defaultMode: 0440
-        {{- end }}
         - name: tmp
           emptyDir: {}
         - name: appliance-logs

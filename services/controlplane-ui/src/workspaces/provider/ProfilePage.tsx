@@ -38,6 +38,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
   const [type, setType] = useState<ProviderType>(hasExternalProvider ? "internal" : "external");
   const [location, setLocation] = useState<MapLocation>();
   const [zonityID, setZonityID] = useState("");
+  const [offset, setOffset] = useState(0);
   const baseline = useRef({ name: provider?.name ?? "", description: provider?.description ?? "" });
   useEffect(() => {
     const previous = baseline.current;
@@ -47,14 +48,25 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
     baseline.current = next;
   }, [provider?.name, provider?.description]);
 
+  const internalProfile = provider?.provider_type === "internal";
   const choosingZonity = !provider && type === "internal";
-  const eligible = useResource(signal => choosingZonity ? providerClient.listInternalProviderZonities(location, signal) : Promise.resolve([]), {
-    key: choosingZonity ? [...providerResources.internalProviderZonities, location?.latitude ?? null, location?.longitude ?? null] : ["provider", "profile-no-zonity"],
+  const searchLocation = choosingZonity ? location : undefined;
+  const eligible = useResource(signal => searchLocation ? providerClient.listInternalProviderZonities(searchLocation, offset, signal) : Promise.resolve({ zonities: [] }), {
+    key: searchLocation ? [...providerResources.internalProviderZonities, searchLocation.latitude, searchLocation.longitude, offset] : ["provider", "profile-no-zonity"],
   });
-  const selected = eligible.data?.find(zonity => zonity.id === zonityID);
+  const page = eligible.data;
+  const previousOffset = page?.previous_offset;
+  const nextOffset = page?.next_offset;
+  const hasAdjacentPage = previousOffset !== undefined || nextOffset !== undefined;
+  const selected = page?.zonities.find(zonity => zonity.id === zonityID);
+  const pageBusy = action.working || eligible.refreshing || !!eligible.error;
+  function changePage(newOffset: number) {
+    setZonityID("");
+    setOffset(newOffset);
+  }
   const readOnly = Boolean(provider && !canManage);
-  const canSave = !readOnly && !action.working && Boolean(name.trim()) &&
-    (!choosingZonity || (!!selected && !eligible.error && !eligible.refreshing));
+  const canSave = !readOnly && !action.working &&
+    (choosingZonity ? !!selected && !pageBusy : internalProfile || Boolean(name.trim()));
 
   return <>
     {provider && <ReadOnlyNotice canManage={canManage} />}
@@ -63,10 +75,8 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
       if (!canSave) return;
       const profile = { name: name.trim(), description: description.trim() };
       const save = () => {
-        if (provider) return providerClient.updateProvider(provider.id, profile);
-        if (selected && choosingZonity) return providerClient.createInternalProvider({
-          ...profile, description: profile.description || undefined, zonity_id: selected.id
-        });
+        if (choosingZonity && selected) return providerClient.createInternalProvider({ zonity_id: selected.id });
+        if (provider) return providerClient.updateProvider(provider.id, internalProfile ? { description: profile.description } : profile);
         return providerClient.createProvider(profile);
       };
       void action.run(save, saved => {
@@ -76,17 +86,24 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
           updateProfile(saved);
         } else {
           onCreated?.();
-          return Promise.all([refresh(), choosingZonity && eligible.invalidate([providerResources.internalProviderZonities], false)]);
+          return Promise.all([
+            refresh(choosingZonity ? saved.id : undefined),
+            choosingZonity && eligible.invalidate([providerResources.internalProviderZonities], false),
+          ]);
         }
-      }, "Provider profile saved.", choosingZonity ? () => Promise.all([refresh(), eligible.retry()]) : refresh);
+      }, choosingZonity ? "Request approved." : "Provider profile saved.",
+      choosingZonity ? () => Promise.all([refresh(), eligible.retry()]) : () => refresh());
     }}>
-      <label className="workspace-field">Name
-        <input className="workspace-input" value={name} onChange={event => setName(event.target.value)} required maxLength={160} readOnly={readOnly} />
-      </label>
-      <label className="workspace-field">Description (optional)
-        <textarea className="workspace-input" value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={2000} readOnly={readOnly} />
-      </label>
+      {!choosingZonity && <>
+        {!internalProfile && <label className="workspace-field">Name
+          <input className="workspace-input" value={name} onChange={event => setName(event.target.value)} required maxLength={160} readOnly={readOnly} />
+        </label>}
+        <label className="workspace-field">Description (optional)
+          <textarea className="workspace-input" value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={2000} readOnly={readOnly} />
+        </label>
+      </>}
       {provider ? <dl className="workspace-details">
+        {internalProfile && <div><dt>Name</dt><dd>{provider.name}</dd></div>}
         <div><dt>Provider type</dt><dd>{provider.provider_type === "internal" ? "Internal provider" : "External provider"}</dd></div>
         {!!provider.managed_zonities?.length && <div><dt>Managed Zonity</dt><dd>{provider.managed_zonities.map(zone => zone.name).join(", ")}</dd></div>}
       </dl> : <label className="workspace-field">Provider type
@@ -99,19 +116,33 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
         </select>
       </label>}
       {choosingZonity && <>
-        <ProviderZonityLocation location={location} disabled={action.working} onChange={next => { setLocation(next); setZonityID(""); }} />
-        <ResourceState {...eligible} label="Zonities" />
-        {eligible.data?.length ? <label className="workspace-field">Managed Zonity
-          <select className="workspace-input" required value={selected?.id ?? ""} disabled={action.working || eligible.refreshing || !!eligible.error}
+        <ProviderZonityLocation location={location} disabled={action.working} onChange={next => {
+          if (offset === 0 && next.latitude === location?.latitude && next.longitude === location.longitude) {
+            void eligible.retry();
+            return;
+          }
+          changePage(0);
+          setLocation(next);
+        }} />
+        {searchLocation && <ResourceState {...eligible} label="Zonities" />}
+        {searchLocation && (page?.zonities.length ? <label className="workspace-field">Managed Zonity
+          <select className="workspace-input" required value={selected?.id ?? ""} disabled={pageBusy}
             onChange={event => setZonityID(event.target.value)}>
             <option value="">Choose a Zonity</option>
-            {eligible.data.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+            {page.zonities.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
           </select>
-        </label> : eligible.data && !eligible.error && !eligible.refreshing &&
-          <p className="workspace-muted">{location ? "No nearby Zonities available." : "No Zonities available to manage."}</p>}
+        </label> : page && !eligible.error && !eligible.refreshing &&
+          <p className="workspace-muted">{hasAdjacentPage ? "No available Zonities on this page." : "No nearby Zonities available to manage."}</p>)}
+        {searchLocation && hasAdjacentPage &&
+          <div className="workspace-actions">
+            {previousOffset !== undefined && <button type="button" className="button button--secondary"
+              disabled={pageBusy} onClick={() => changePage(previousOffset)}>Previous Zonities</button>}
+            {nextOffset !== undefined && <button type="button" className="button button--secondary"
+              disabled={pageBusy} onClick={() => changePage(nextOffset)}>More Zonities</button>}
+          </div>}
       </>}
       <div className="workspace-actions">
-        {!readOnly && <button className="button button--primary" type="submit" disabled={!canSave}>Save provider profile</button>}
+        {!readOnly && <button className="button button--primary" type="submit" disabled={!canSave}>{choosingZonity ? "Request to manage" : "Save provider profile"}</button>}
         {onCancel && <button className="button button--secondary" type="button" disabled={action.working} onClick={onCancel}>Cancel</button>}
       </div>
       <ActionFeedback {...action} />

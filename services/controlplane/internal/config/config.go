@@ -51,7 +51,6 @@ type Config struct {
 	ArtifactServerAllowFake  bool                     `json:"artifactServerAllowFake"`
 	ServiceRegistry          serviceregistry.Registry `json:"serviceRegistry"`
 	GeoInternalTokenFile     string                   `json:"-"`
-	ZonitySetupTokenFile     string                   `json:"-"`
 	FilesObjectPrefix        string                   `json:"filesObjectPrefix"`
 	FilesTransferTimeout     time.Duration            `json:"filesTransferTimeout"`
 	FilesMaxUploadBytes      int64                    `json:"filesMaxUploadBytes"`
@@ -240,7 +239,6 @@ func applyEnv(cfg *Config, env map[string]string) error {
 	str("INTERNAL_ADDR", &cfg.InternalAddr)
 	str("DATA_DIR", &cfg.DataDir)
 	str("GEO_INTERNAL_TOKEN_FILE", &cfg.GeoInternalTokenFile)
-	str("ZONITY_SETUP_TOKEN_FILE", &cfg.ZonitySetupTokenFile)
 	str("BOOTSTRAP_CONFIGURATION_PAYLOAD_PATH", &cfg.BootstrapConfigurationPayloadPath)
 	str("DATABASE_DRIVER", &cfg.Database.Driver)
 	str("DATABASE_DSN", &cfg.Database.DSN)

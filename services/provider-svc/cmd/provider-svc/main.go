@@ -72,7 +72,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	ready := servicehealth.SchemaReadiness(initialized, db.PingContext)
 	options := httpapi.Handler{Store: store, Ready: ready, InternalAuth: internalAuth}
 	if identityURL := os.Getenv("PROVIDER_SVC_IDENTITY_URL"); identityURL != "" {
-		options.ZonityAdmin, err = httpapi.NewHTTPZonityAdminVerifier(identityURL, internalAuth)
+		options.ZonityCatalog, err = httpapi.NewHTTPProviderZonityCatalog(identityURL, internalAuth)
 		if err != nil {
 			return err
 		}

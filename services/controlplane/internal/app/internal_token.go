@@ -12,29 +12,21 @@ import (
 )
 
 func configureFileProxyCredentials(cfg config.Config, modules []appliance.ModuleDescriptor, proxies []httpapi.ServiceProxyRegistration) error {
-	for _, entry := range []struct{ module, path string }{
-		{appliance.ModuleNameGeoDataAPI, cfg.GeoInternalTokenFile},
-		{appliance.ModuleNameZonitySetup, cfg.ZonitySetupTokenFile},
-	} {
-		if !appliance.ModuleEnabled(modules, entry.module) {
-			continue
-		}
-		token, err := readInternalTokenFile(entry.path)
-		if err != nil {
-			return fmt.Errorf("configure %s proxy: %w", entry.module, err)
-		}
-		found := false
-		for i := range proxies {
-			if proxies[i].Name == entry.module {
-				proxies[i].InternalToken = token
-				found = true
-			}
-		}
-		if !found {
-			return fmt.Errorf("configure %s proxy: module has no service registration", entry.module)
+	const module = appliance.ModuleNameGeoDataAPI
+	if !appliance.ModuleEnabled(modules, module) {
+		return nil
+	}
+	token, err := readInternalTokenFile(cfg.GeoInternalTokenFile)
+	if err != nil {
+		return fmt.Errorf("configure %s proxy: %w", module, err)
+	}
+	for i := range proxies {
+		if proxies[i].Name == module {
+			proxies[i].InternalToken = token
+			return nil
 		}
 	}
-	return nil
+	return fmt.Errorf("configure %s proxy: module has no service registration", module)
 }
 
 const minimumInternalTokenLength = 32

@@ -53,13 +53,12 @@ preferences. The default approval policy completes provider approval and
 enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
 
-Standard registration creates an external provider. A verified Zonity administrator
-can create an internal provider for the Zonity. One active internal provider can
-manage a Zonity, and its provider admins and staff use the existing provider roles.
-The first management administrator is assigned through the console's Zonity setup
-API. The caller must be an appliance administrator with `geo.write` and have the
-Zonity in their account scope. The assignment is independent of customer membership
-approval.
+Standard registration creates an external provider. An authenticated provider user
+can request to manage a nearby Zonity owned by the user's operator account. The
+current policy approves the claim automatically and records it with the new
+provider, Zonity link and first provider administrator in one transaction.
+Each Zonity can have one active internal provider. The team uses the existing
+provider roles, and customer join approval retains its own policy.
 The provider service supplies the type and managed Zonity to the offering service
 through its authenticated access API. Offering admission uses that provider type
 and the operator's saved availability for it.

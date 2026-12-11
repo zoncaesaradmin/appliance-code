@@ -9,8 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"appliance-code/sdk/golang/testdb"
-
 	"appliance-code/services/controlplane/internal/logging"
 )
 
@@ -155,20 +153,20 @@ func TestOperatorOutreachRequiresMembership(t *testing.T) {
 	}
 }
 
-func TestZonitySetupProxyRequiresGeoWrite(t *testing.T) {
-	const body = `{"zonity_id":"53efcd7e-c95b-4c5a-a94b-6f7df0b937ae","application_user_id":"22222222222222222222222222222222"}`
+func TestGeoWriteProxyUsesTrustedPrincipalAndCredential(t *testing.T) {
+	const body = `{"name":"Terrace Commons"}`
 	key := strings.Repeat("s", 48)
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.URL.Path != "/internal/v1/zonity-setup/initial-admin" ||
+		if r.URL.Path != "/api/v1/geo/editor/rpc/save_zone" ||
 			r.Header.Get("X-Appliance-Internal-Auth") != key ||
 			r.Header.Get("X-Appliance-Operator-Account-ID") != "default-operator-account" ||
 			r.Header.Get("X-Appliance-Operator-User-ID") != "bootstrap-admin" ||
-			r.Header.Get("X-Appliance-Auth-Audience") != "console" ||
+			r.Header.Get("X-Appliance-Auth-Audience") != "customer" ||
 			r.Header.Get("X-Appliance-Scopes") != "geo.write" ||
 			r.Header.Get("X-Appliance-Roles") != "administrator" {
-			t.Error("Zonity setup proxy did not pass its trusted credential and actor scope")
+			t.Error("Geo write proxy did not pass its trusted credential and actor scope")
 		}
 		requestBody, err := io.ReadAll(r.Body)
 		if err != nil || string(requestBody) != body {
@@ -183,11 +181,11 @@ func TestZonitySetupProxyRequiresGeoWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	route := ServiceProxyRoute{
-		Method: http.MethodPost, ExternalPath: "/api/v1/zonity-setup/initial-admin",
-		UpstreamPath: "/internal/v1/zonity-setup/initial-admin", Permission: "geo.write",
+		Method: http.MethodPost, ExternalPath: "/api/v1/geo/editor/rpc/save_zone",
+		UpstreamPath: "/api/v1/geo/editor/rpc/save_zone", Permission: "geo.write",
 	}
 	handler, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{
-		Name: "zonity-setup", BaseURL: upstream.URL, InternalToken: key,
+		Name: "geo-data-api", BaseURL: upstream.URL, InternalToken: key,
 	}, route)
 	if err != nil {
 		t.Fatal(err)
@@ -213,12 +211,13 @@ func TestZonitySetupProxyRequiresGeoWrite(t *testing.T) {
 		if tc.principal != nil {
 			r = r.WithContext(context.WithValue(r.Context(), principalCtxKey{}, *tc.principal))
 		}
-		w := testdb.TraceHTTP(t, handler, r)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
 		if w.Code != tc.status {
-			t.Fatalf("Zonity setup proxy status %d, expected %d: %s", w.Code, tc.status, w.Body)
+			t.Fatalf("Geo write proxy status %d, expected %d: %s", w.Code, tc.status, w.Body)
 		}
 	}
 	if got := calls.Load(); got != 1 {
-		t.Fatalf("Zonity setup reached upstream %d times, expected once", got)
+		t.Fatalf("Geo write reached upstream %d times, expected once", got)
 	}
 }

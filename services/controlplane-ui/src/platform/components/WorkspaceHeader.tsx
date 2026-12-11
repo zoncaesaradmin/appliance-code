@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../ResourceLink";
+import { useAccountMenu } from "./useAccountMenu";
 import "./workspace-header.css";
 
 export type WorkspaceAccountLink = { label: string; path: string };
@@ -14,29 +15,12 @@ export function WorkspaceHeader(props: {
   accountLinks: readonly WorkspaceAccountLink[];
   onLogout: () => Promise<void>;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const menu = useAccountMenu(props.pathname);
   const [signingOut, setSigningOut] = useState(false);
-  const accountButton = useRef<HTMLButtonElement>(null);
-  const accountWrap = useRef<HTMLDivElement>(null);
-  const menuID = useId();
-  useEffect(() => setExpanded(false), [props.pathname]);
-  useEffect(() => {
-    if (!expanded) return;
-    function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !accountWrap.current?.contains(event.target)) setExpanded(false);
-    }
-    document.addEventListener("pointerdown", dismissOutside);
-    return () => document.removeEventListener("pointerdown", dismissOutside);
-  }, [expanded]);
-
-  function closeAccount() {
-    setExpanded(false);
-    accountButton.current?.focus();
-  }
 
   async function signOut() {
     setSigningOut(true);
-    closeAccount();
+    menu.close(true);
     try {
       await props.onLogout();
     } finally {
@@ -46,7 +30,7 @@ export function WorkspaceHeader(props: {
 
   return (
     <header className="workspace-header-frame workspace-header">
-      <ResourceLink className="workspace-header__home" href={props.home.path} aria-label={props.home.label} onClick={() => setExpanded(false)}>
+      <ResourceLink className="workspace-header__home" href={props.home.path} aria-label={props.home.label} onClick={() => menu.close()}>
         <img src={props.home.logo} width={40} height={40} alt="" />
       </ResourceLink>
       <div className="workspace-header__actions">
@@ -56,40 +40,28 @@ export function WorkspaceHeader(props: {
           href={props.notificationsPath}
           aria-label="Notifications"
           aria-current={props.pathname === props.notificationsPath ? "page" : undefined}
-          onClick={() => setExpanded(false)}
+          onClick={() => menu.close()}
         >
           <Icon name="alerts" />
         </ResourceLink>
-        <div
-          className="workspace-header__account-wrap"
-          ref={accountWrap}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
-          }}
-          onKeyDown={(event) => {
-            if (expanded && event.key === "Escape") {
-              event.preventDefault();
-              closeAccount();
-            }
-          }}
-        >
+        <div className="workspace-header__account-wrap" {...menu.wrapperProps}>
           <button
             className="workspace-header__account"
             type="button"
-            ref={accountButton}
+            ref={menu.trigger}
             aria-label={props.accountName ? `${props.accountName} account` : "Account"}
-            aria-expanded={expanded}
-            aria-controls={expanded ? menuID : undefined}
+            aria-expanded={menu.expanded}
+            aria-controls={menu.expanded ? menu.menuID : undefined}
             title={props.accountName}
-            onClick={() => setExpanded((open) => !open)}
+            onClick={menu.toggle}
           >
             <strong>{props.accountName || "Account"}</strong>
             <span className="workspace-header__chevron" aria-hidden="true">⌄</span>
           </button>
-          {expanded && (
-            <div id={menuID} className="workspace-header__menu" role="group" aria-label="Account options">
+          {menu.expanded && (
+            <div id={menu.menuID} className="workspace-header__menu" role="group" aria-label="Account options">
               {props.accountLinks.map(({ label, path }) => (
-                <ResourceLink key={path} href={path} onClick={closeAccount}
+                <ResourceLink key={path} href={path} onClick={() => menu.close(true)}
                   aria-current={path === props.pathname ? "page" : undefined}>{label}</ResourceLink>
               ))}
               <button type="button" onClick={() => void signOut()} disabled={signingOut}>

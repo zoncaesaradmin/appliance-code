@@ -90,16 +90,6 @@
             }
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
       }
     },
     "securitySchemes": {
@@ -218,6 +208,16 @@
         "required": true,
         "schema": {
           "type": "string"
+        }
+      },
+      "ProviderZonityOffset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Offset returned by the previous result page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
         }
       }
     },
@@ -759,18 +759,8 @@
           }
         }
       },
-      "InitialZonityAdmin": {
-        "description": "Confirmed active assignment for the Zonity.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
-      },
       "ManagedProviderZonities": {
-        "description": "Collection of verified Zonities.",
+        "description": "Nearby Zonity page with adjacent offsets when available.",
         "content": {
           "application/json": {
             "schema": {
@@ -785,6 +775,14 @@
                   "items": {
                     "$ref": "#/components/schemas/ManagedProviderZonity"
                   }
+                },
+                "next_offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "previous_offset": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -4960,26 +4958,6 @@
             "minimum": 0
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "zonity_id",
-          "application_user_id"
-        ],
-        "properties": {
-          "zonity_id": {
-            "$ref": "#/components/schemas/ProviderSetupZonityID"
-          },
-          "application_user_id": {
-            "$ref": "#/components/schemas/ZonityAdminUserID"
-          }
-        }
-      },
-      "ZonityAdminUserID": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{32}$"
       },
       "ProviderSetupZonityID": {
         "type": "string",

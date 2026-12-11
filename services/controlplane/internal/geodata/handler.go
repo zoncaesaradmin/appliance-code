@@ -450,6 +450,7 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 		http.Error(w, "invalid nearby zonity search", http.StatusBadRequest)
 		return
 	}
+	ownedOnly := r.URL.Query().Get("owned_only") == "true"
 	selected := make(map[string]bool, len(selectedIDs))
 	for _, id := range selectedIDs {
 		// Missing or retired IDs never match an account-visible zonity.
@@ -467,6 +468,9 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 	}
 	nearby, included := []option{}, []option{}
 	for _, zone := range stored {
+		if ownedOnly && zone.OperatorAccountID != account {
+			continue
+		}
 		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
 		item := option{ID: zone.ID, Name: zone.Name, DistanceKM: distance}
 		if distance <= radiusKM {

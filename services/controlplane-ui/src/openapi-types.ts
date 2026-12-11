@@ -2653,52 +2653,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/zonity-setup/initial-admin": {
+    "/internal/v1/provider-zonities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Apply a verified control-plane Zonity setup request */
-        post: operations["provisionProxiedInitialZonityAdmin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/zonity-setup/initial-admin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assign the first internal-management administrator for a Zonity
-         * @description An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.
-         */
-        post: operations["provisionInitialZonityAdmin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/zonity-admin-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Verify active internal-management authority for a Zonity */
-        get: operations["verifyZonityAdminAccess"];
+        /** Validate the provider claimant and resolve an owned Zonity */
+        get: operations["getOwnedProviderZonity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2707,7 +2670,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/zonity-admin-access/eligible-zonities": {
+    "/internal/v1/provider-zonities/nearby": {
         parameters: {
             query?: never;
             header?: never;
@@ -2715,10 +2678,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List active Zonity management assignments for a provider identity
-         * @description Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied, returns nearby assignments within 10 km, ordered nearest first.
+         * List nearby Zonities owned by a provider's operator account
+         * @description Returns a distance-ordered page of owned Zonities within 10 km.
          */
-        get: operations["listVerifiedProviderZonities"];
+        get: operations["listNearbyOwnedProviderZonities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2843,7 +2806,7 @@ export interface paths {
         };
         /**
          * List Zonities available for internal provider setup
-         * @description Returns Zonities for which the caller has active management authority and which have no active internal provider. When a location is provided, both coordinates are required and results within 10 km are ordered nearest first. An account without matches receives an empty list.
+         * @description Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Zonities with an active internal provider are omitted, so a page may be empty even when a next offset is available.
          */
         get: operations["listEligibleProviderZonities"];
         put?: never;
@@ -2864,8 +2827,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an internal provider for a Zonity you administer
-         * @description Requires an active Zonity management assignment verified by application identity. The created organization uses the Zonity name returned by the authority in its managed_zonities link. The creator receives the provider-admin role. An active provider administrator with the same name and description can retry an existing claim. Conflicting claims receive HTTP 409.
+         * Request to manage a Zonity as an internal provider
+         * @description The current policy automatically approves requests for unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix "Administration". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.
          */
         post: operations["createInternalProvider"];
         delete?: never;
@@ -2904,6 +2867,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** @description A different name can be supplied for external providers only. */
         patch: operations["updateProviderProfile"];
         trace?: never;
     };
@@ -4406,11 +4370,6 @@ export interface components {
             radius_km?: number;
             total: number;
         };
-        InitialZonityAdmin: {
-            zonity_id: components["schemas"]["ProviderSetupZonityID"];
-            application_user_id: components["schemas"]["ZonityAdminUserID"];
-        };
-        ZonityAdminUserID: string;
         /** Format: uuid */
         ProviderSetupZonityID: string;
         ManagedProviderZonity: {
@@ -4809,16 +4768,7 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Confirmed active assignment for the Zonity. */
-        InitialZonityAdmin: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["InitialZonityAdmin"];
-            };
-        };
-        /** @description Collection of verified Zonities. */
+        /** @description Nearby Zonity page with adjacent offsets when available. */
         ManagedProviderZonities: {
             headers: {
                 [name: string]: unknown;
@@ -4826,6 +4776,8 @@ export interface components {
             content: {
                 "application/json": {
                     zonities: components["schemas"]["ManagedProviderZonity"][];
+                    next_offset?: number;
+                    previous_offset?: number;
                 };
             };
         };
@@ -4856,6 +4808,9 @@ export interface components {
         ProfileId: string;
         /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
         GeoIdentityAccount: string;
+        ProviderZonityAccount: string;
+        /** @description Offset returned by the previous result page. */
+        ProviderZonityOffset: number;
     };
     requestBodies: {
         OTPChallengeInput: {
@@ -4886,11 +4841,6 @@ export interface components {
                     /** @constant */
                     opt_in_confirmed: true;
                 };
-            };
-        };
-        InitialZonityAdmin: {
-            content: {
-                "application/json": components["schemas"]["InitialZonityAdmin"];
             };
         };
     };
@@ -8243,6 +8193,8 @@ export interface operations {
                 radius_km?: number;
                 /** @description Include details for up to 100 comma-separated account-visible IDs in distance mode. */
                 selected?: string;
+                /** @description Limit distance-ordered results to Zonities owned by the account. */
+                owned_only?: boolean;
             };
             header?: {
                 /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
@@ -11161,50 +11113,13 @@ export interface operations {
             503: components["responses"]["OutreachTextFailure"];
         };
     };
-    provisionProxiedInitialZonityAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: components["requestBodies"]["InitialZonityAdmin"];
-        responses: {
-            200: components["responses"]["InitialZonityAdmin"];
-            400: components["responses"]["ProviderSetupFailure"];
-            403: components["responses"]["ProviderSetupFailure"];
-            404: components["responses"]["ProviderSetupFailure"];
-            409: components["responses"]["ProviderSetupFailure"];
-            415: components["responses"]["ProviderSetupFailure"];
-            503: components["responses"]["ProviderSetupFailure"];
-        };
-    };
-    provisionInitialZonityAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: components["requestBodies"]["InitialZonityAdmin"];
-        responses: {
-            200: components["responses"]["InitialZonityAdmin"];
-            400: components["responses"]["ProviderSetupFailure"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["ProviderSetupFailure"];
-            409: components["responses"]["ProviderSetupFailure"];
-            415: components["responses"]["ProviderSetupFailure"];
-            502: components["responses"]["ProviderSetupFailure"];
-            503: components["responses"]["ProviderSetupFailure"];
-        };
-    };
-    verifyZonityAdminAccess: {
+    getOwnedProviderZonity: {
         parameters: {
             query: {
-                operator_account_id: string;
-                application_user_id: components["schemas"]["ZonityAdminUserID"];
+                operator_account_id: components["parameters"]["ProviderZonityAccount"];
                 zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                /** @description Signed-in provider identity forwarded by the provider service. */
+                application_user_id: string;
             };
             header?: never;
             path?: never;
@@ -11212,7 +11127,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Verified Zonity identity. */
+            /** @description Authoritative Zonity identity. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11227,13 +11142,14 @@ export interface operations {
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
-    listVerifiedProviderZonities: {
+    listNearbyOwnedProviderZonities: {
         parameters: {
             query: {
-                operator_account_id: string;
-                application_user_id: components["schemas"]["ZonityAdminUserID"];
-                latitude?: number;
-                longitude?: number;
+                operator_account_id: components["parameters"]["ProviderZonityAccount"];
+                latitude: number;
+                longitude: number;
+                /** @description Offset returned by the previous result page. */
+                offset?: components["parameters"]["ProviderZonityOffset"];
             };
             header?: never;
             path?: never;
@@ -11402,9 +11318,11 @@ export interface operations {
     };
     listEligibleProviderZonities: {
         parameters: {
-            query?: {
-                latitude?: number;
-                longitude?: number;
+            query: {
+                latitude: number;
+                longitude: number;
+                /** @description Offset returned by the previous result page. */
+                offset?: components["parameters"]["ProviderZonityOffset"];
             };
             header?: never;
             path?: never;
@@ -11433,13 +11351,11 @@ export interface operations {
             content: {
                 "application/json": {
                     zonity_id: components["schemas"]["ProviderSetupZonityID"];
-                    name: string;
-                    description?: string;
                 };
             };
         };
         responses: {
-            /** @description An existing matching claim by an active provider administrator. */
+            /** @description An existing claim for the Zonity by an active provider administrator. */
             200: {
                 headers: {
                     [name: string]: unknown;

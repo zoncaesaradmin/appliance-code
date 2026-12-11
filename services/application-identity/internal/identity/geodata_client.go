@@ -49,13 +49,7 @@ func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID s
 	query.Set("longitude", strconv.FormatFloat(longitude, 'f', -1, 64))
 	query.Set("radius_km", strconv.FormatFloat(radiusKM, 'f', -1, 64))
 	query.Set("limit", strconv.Itoa(limit))
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/internal/v1/geodata/zones/nearby?"+query.Encode(), nil)
-	if err != nil {
-		return nil, fmt.Errorf("create Geo nearby request: %w", err)
-	}
-	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
-	request.Header.Set("X-Application-Operator-Account-ID", operatorAccountID)
-	response, err := c.client.Do(request)
+	response, err := c.get(ctx, operatorAccountID, "/internal/v1/geodata/zones/nearby?"+query.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("request Geo nearby zones: %w", err)
 	}
@@ -81,13 +75,7 @@ func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, operatorAccountID, zone
 	if zoneID == "" || strings.Contains(zoneID, "/") {
 		return Zone{}, ErrInvalidZone
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/internal/v1/geodata/zones/"+url.PathEscape(zoneID), nil)
-	if err != nil {
-		return Zone{}, fmt.Errorf("create Geo zone request: %w", err)
-	}
-	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
-	request.Header.Set("X-Application-Operator-Account-ID", operatorAccountID)
-	response, err := c.client.Do(request)
+	response, err := c.get(ctx, operatorAccountID, "/internal/v1/geodata/zones/"+url.PathEscape(zoneID))
 	if err != nil {
 		return Zone{}, fmt.Errorf("request Geo zone: %w", err)
 	}
@@ -111,4 +99,59 @@ func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, operatorAccountID, zone
 
 func zoneVisibleToOperatorAccount(zone Zone, operatorAccountID string) bool {
 	return strings.TrimSpace(zone.OperatorAccountID) == strings.TrimSpace(operatorAccountID) || zone.AccessScope == "platform_shared"
+}
+
+func (c *HTTPGeoZoneReader) nearbyOwnedZonities(ctx context.Context, account string, latitude, longitude float64, offset int) (nearbyProviderZonityPage, error) {
+	const pageSize = 25
+	query := url.Values{
+		"latitude":   {strconv.FormatFloat(latitude, 'f', -1, 64)},
+		"longitude":  {strconv.FormatFloat(longitude, 'f', -1, 64)},
+		"radius_km":  {strconv.FormatFloat(onboardingRadiusKM, 'f', -1, 64)},
+		"limit":      {strconv.Itoa(pageSize)},
+		"offset":     {strconv.Itoa(offset)},
+		"owned_only": {"true"},
+	}
+	response, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+query.Encode())
+	if err != nil {
+		return nearbyProviderZonityPage{}, fmt.Errorf("search Geo provider Zonities: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nearbyProviderZonityPage{}, fmt.Errorf("Geo provider search returned HTTP %d", response.StatusCode)
+	}
+	var result struct {
+		Zonities []managedZonity `json:"zonities"`
+		Total    int             `json:"total"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result); err != nil {
+		return nearbyProviderZonityPage{}, fmt.Errorf("decode Geo provider search: %w", err)
+	}
+	if result.Zonities == nil || result.Total < len(result.Zonities) || len(result.Zonities) > pageSize {
+		return nearbyProviderZonityPage{}, errors.New("invalid Geo provider search page")
+	}
+	for _, zone := range result.Zonities {
+		if !zonityIDPattern.MatchString(zone.ID) || strings.TrimSpace(zone.Name) == "" {
+			return nearbyProviderZonityPage{}, errors.New("invalid Zonity in Geo provider search")
+		}
+	}
+	page := nearbyProviderZonityPage{Zonities: result.Zonities}
+	if offset > 0 {
+		previous := max(0, offset-pageSize)
+		page.PreviousOffset = &previous
+	}
+	if offset < result.Total && len(result.Zonities) < result.Total-offset {
+		next := offset + pageSize
+		page.NextOffset = &next
+	}
+	return page, nil
+}
+
+func (c *HTTPGeoZoneReader) get(ctx context.Context, operatorAccountID, path string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(c.key))
+	request.Header.Set("X-Application-Operator-Account-ID", operatorAccountID)
+	return c.client.Do(request)
 }

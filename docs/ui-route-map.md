@@ -53,7 +53,7 @@ image; product APIs remain owned and authorized by the control plane.
 | `/provider/dashboard/{slug}` | `OfferingStatisticsPage` | Provider session and enabled participation for the selected provider | Shared provider catalog and order statistics reads. Registered offering modules can supply their own authorized dashboard. | Shows day, month, all-time and status counts. Generic commerce uses UTC for reporting. |
 | `/provider/work` | `ProviderWork` | Provider session and selected-provider context | Provider offering catalog and `GET /api/provider/v1/offering/work` | The Work tab supplies the visible page label. An empty, unfiltered queue leaves the page body blank. |
 | `/provider/menus` | `ProviderMenusPage`, reached from the Menus tab | Admin of the selected provider | Provider catalog, commerce availability from order statistics, and provider menu items | Lists eligible offering menus directly. Add, edit, price and publication controls operate on each offering’s menu. |
-| `/provider/profile` and first-time `/provider` | `ProviderProfilePage` | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}`. Internal setup uses `GET /api/provider/v1/provider/eligible-zonities` and `POST /api/provider/v1/provider/internal-providers`. | One profile form for both provider types. Internal setup requires a Zonity the account can manage. The current location or a map pin filters that list to nearby Zonities. |
+| `/provider/profile` and first-time `/provider` | `ProviderProfilePage` | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}`. Internal setup uses `GET /api/provider/v1/provider/eligible-zonities` and `POST /api/provider/v1/provider/internal-providers`. | One profile form for both provider types. Internal setup pages through nearby, unclaimed Zonities using the current location or a map pin. The request is automatically approved and opens the new provider workspace. |
 | `/provider/settings`, `/provider/settings/zonities` (bookmark alias) | `ProviderSettingsPage`, reached from Account → Settings | Admin of the selected provider | `GET /api/provider/v1/provider/me`, `PATCH /api/provider/v1/provider/providers/{id}/settings` | One form for provider location and serving radius. The shared map or device location supplies the coordinates. Save validates the document and updates the active provider context. |
 | `/provider/zonities` | `ProviderZonitiesPage`, reached from Account → Zonities we serve or Zonities we manage | Admin of the selected provider | External providers use the provider catalog, nearby Zonity and offering coverage APIs. Internal providers use the managed Zonity data in the selected provider profile. | External providers manage offering coverage per nearby Zonity, with existing coverage outside the radius still accessible. Internal providers see the Zonity they manage. |
 | `/provider/notifications` | Notifications bell in the provider header | Provider session | No provider notification feed yet | Shows the provider notifications page. |
@@ -210,13 +210,11 @@ Offering calls use the existing offering-service ingress and audience bridges. S
 
 ### Monthly fee
 
-To set up a management team on a fresh appliance, the designated administrator
-first signs in to the provider workspace. Their authenticated
-`GET /api/provider/v1/auth/session` returns `application_user_id`. An appliance
-administrator with `geo.write` submits that ID and the owned `zonity_id` to
-`POST /api/v1/zonity-setup/initial-admin`. The designated administrator then uses
-**Provider type → Internal provider** in the provider profile.
-
+In the provider profile, choose **Internal provider**, use your current location or a
+map pin, and select a nearby Zonity. **Request to manage** sends the Zonity ID using
+the signed-in provider session. The provider name comes from the verified Zonity
+name with the suffix “Administration”. The current policy records the approved claim
+and creates the provider, Zonity link and first provider administrator together.
 | Workspace route | UI and backend calls | Behavior |
 | --- | --- | --- |
 | `/provider/offerings/monthly-fee` | `ProviderBilling`, `GET`, `POST` and `PATCH /api/provider/v1/applications/monthly-fee/bills` | Internal provider admins review the active roster and issue bills for their managed Zonity. Exclusions carry forward. Provider admins and authorized staff can record payments already received. |

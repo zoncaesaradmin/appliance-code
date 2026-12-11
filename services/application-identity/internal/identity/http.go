@@ -35,7 +35,6 @@ type HTTPHandler struct {
 	AllowedOrigin         string
 	ProviderAllowedOrigin string
 	InternalKey           []byte
-	ZonitySetupKey        string
 	ProviderInternalKey   string
 	// AuthServiceURL is the configured authentication boundary. Authentication
 	// routes are forwarded without reimplementing OTP or session behavior in
@@ -59,16 +58,12 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.customerAccess(w, r)
 		return
 	}
-	if r.URL.Path == "/internal/v1/zonity-setup/initial-admin" {
-		h.provisionInitialZonityAdmin(w, r)
+	if r.URL.Path == "/internal/v1/provider-zonities/nearby" {
+		h.nearbyProviderZonities(w, r)
 		return
 	}
-	if r.URL.Path == "/internal/v1/zonity-admin-access/eligible-zonities" {
-		h.listVerifiedProviderZonities(w, r)
-		return
-	}
-	if r.URL.Path == "/internal/v1/zonity-admin-access" {
-		h.verifyZonityAdmin(w, r)
+	if r.URL.Path == "/internal/v1/provider-zonities" {
+		h.getProviderZonity(w, r)
 		return
 	}
 	if r.URL.Path == "/internal/v1/billing-roster" {

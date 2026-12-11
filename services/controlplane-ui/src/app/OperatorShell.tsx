@@ -8,6 +8,7 @@ import "../platform/components/workspace-header.css";
 import "../workspaces/operator/shell.css";
 import { operatorNavigation as operatorPaths } from "../workspaces/operator/routes";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
+import { useAccountMenu } from "../platform/components/useAccountMenu";
 import { captureAuthSession } from "../auth";
 
 export function OperatorShell(props: Parameters<typeof OperatorShellContent>[0]) {
@@ -25,7 +26,7 @@ function OperatorShellContent(props: {
   onLogout: () => Promise<void>;
   onSignedOut: () => void;
 }): React.JSX.Element {
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const menu = useAccountMenu(props.pathname);
   const [signingOut, setSigningOut] = useState(false);
   const canManageUsers = isSystemAdministrator(props.session) || hasPermission(props.session, "operators.create");
 
@@ -50,12 +51,14 @@ function OperatorShellContent(props: {
         </button>
         <div className="operator-shell__header-actions">
           <span className="operator-shell__account-label">OPERATOR DESK</span>
-          <div className="operator-shell__user-wrap">
+          <div className="operator-shell__user-wrap" {...menu.wrapperProps}>
             <button
               className="operator-shell__user"
               type="button"
-              aria-expanded={userMenuOpen}
-              onClick={() => setUserMenuOpen((open) => !open)}
+              ref={menu.trigger}
+              aria-expanded={menu.expanded}
+              aria-controls={menu.expanded ? menu.menuID : undefined}
+              onClick={menu.toggle}
             >
               <span className="operator-shell__avatar" aria-hidden="true">{(props.session.displayName || props.session.username).slice(0, 1).toUpperCase()}</span>
               <span className="operator-shell__user-label">
@@ -64,11 +67,11 @@ function OperatorShellContent(props: {
               </span>
               <span className="operator-shell__chevron" aria-hidden="true">⌄</span>
             </button>
-            {userMenuOpen ? (
-              <div className="workspace-header__menu operator-shell__user-menu" role="group" aria-label="Account options">
-                <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/profile"); }}>Profile</button>
-                <button type="button" onClick={() => { setUserMenuOpen(false); navigate("/account/password"); }}>Change password</button>
-                <button type="button" disabled={signingOut} onClick={() => { setUserMenuOpen(false); void signOut(); }}>
+            {menu.expanded ? (
+              <div id={menu.menuID} className="workspace-header__menu operator-shell__user-menu" role="group" aria-label="Account options">
+                <button type="button" onClick={() => { menu.close(); navigate("/account/profile"); }}>Profile</button>
+                <button type="button" onClick={() => { menu.close(); navigate("/account/password"); }}>Change password</button>
+                <button type="button" disabled={signingOut} onClick={() => { menu.close(true); void signOut(); }}>
                   {signingOut ? "Signing out…" : "Sign out"}
                 </button>
               </div>

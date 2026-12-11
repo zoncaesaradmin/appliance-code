@@ -5664,66 +5664,6 @@
           }
         }
       }
-    },
-    "/api/v1/zonity-setup/initial-admin": {
-      "post": {
-        "operationId": "provisionInitialZonityAdmin",
-        "summary": "Assign the first internal-management administrator for a Zonity",
-        "description": "An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "x-zon": {
-          "owner": "application-identity",
-          "visibility": "public",
-          "audiences": [
-            "console"
-          ],
-          "permissions": [
-            "geo.write"
-          ],
-          "capability": "application-identity",
-          "upstreamPath": "/internal/v1/zonity-setup/initial-admin",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-setup/initial-admin"
-          }
-        },
-        "requestBody": {
-          "$ref": "./common.openapi.json#/components/requestBodies/InitialZonityAdmin"
-        },
-        "responses": {
-          "200": {
-            "$ref": "./common.openapi.json#/components/responses/InitialZonityAdmin"
-          },
-          "400": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "401": {
-            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "./common.openapi.json#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "409": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "415": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "502": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "503": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          }
-        }
-      }
     }
   }
 }

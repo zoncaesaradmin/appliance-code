@@ -32,18 +32,15 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/internal/v1/zonity-admin-access/eligible-zonities":
+		case "/internal/v1/provider-zonities/nearby":
 			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			zones := []map[string]string{}
-			if query.Get("application_user_id") == admin {
-				zones = append(zones, map[string]string{"id": zone, "name": "Terrace Commons"})
-			}
+			zones := []map[string]string{{"id": zone, "name": "Terrace Commons"}}
 			_ = json.NewEncoder(w).Encode(map[string]any{"zonities": zones})
-		case "/internal/v1/zonity-admin-access":
-			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey || query.Get("application_user_id") != admin {
+		case "/internal/v1/provider-zonities":
+			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
@@ -90,21 +87,22 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	ph.Set("Origin", "https://provider.example.test")
 	root := "/api/provider/v1/provider"
 	external := call(provider, "POST", root+"/providers", ph, map[string]string{"name": "Delivery business"}, 201)
-	claim := map[string]string{"name": "Terrace management", "zonity_id": zone}
+	claim := map[string]string{"zonity_id": zone}
 	other := headers("provider", member)
 	other.Set("Origin", ph.Get("Origin"))
-	call(provider, "POST", root+"/internal-providers", other, claim, 403)
-	eligible := call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
+	eligible := call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
 	if len(eligible["zonities"].([]any)) != 1 {
 		t.Fatalf("expected one eligible Zonity before setup: %+v", eligible)
 	}
 	internal := call(provider, "POST", root+"/internal-providers", ph, claim, 201)
-	eligible = call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
+	call(provider, "POST", root+"/internal-providers", other, claim, 409)
+	eligible = call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
 	if len(eligible["zonities"].([]any)) != 0 {
 		t.Fatalf("already managed Zonity still appeared in setup: %+v", eligible)
 	}
-	if external["provider_type"] != "external" || internal["provider_type"] != "internal" {
-		t.Fatalf("wrong types in provider responses: %v %v", external, internal)
+	if external["provider_type"] != "external" || internal["provider_type"] != "internal" ||
+		internal["name"] != "Terrace Commons Administration" {
+		t.Fatalf("unexpected provider profiles: %v %v", external, internal)
 	}
 	catalogPath := "/api/operator/v1/offerings"
 	catalog := call(offering, "GET", catalogPath, oh, nil, 200)

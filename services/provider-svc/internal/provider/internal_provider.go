@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	ErrZonityClaimed = errors.New("Zonity already has an active internal provider")
-	zonityIDPattern  = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	ErrZonityClaimed        = errors.New("Zonity already has an active internal provider")
+	ErrInternalProviderName = errors.New("the internal provider name is set from the Zonity name")
+	zonityIDPattern         = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
 
 type ManagedZonity struct {
@@ -21,26 +22,23 @@ type ManagedZonity struct {
 }
 
 type InternalProviderInput struct {
-	ZonityID    string `json:"zonity_id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ZonityID string `json:"zonity_id"`
 }
 
 func (in InternalProviderInput) Valid(actorID, accountID string) bool {
-	return ValidInternalProviderScope(actorID, accountID) &&
-		zonityIDPattern.MatchString(in.ZonityID) && strings.TrimSpace(in.Name) != "" &&
-		len(in.Name) <= 160 && len(in.Description) <= 2000
+	return ValidInternalProviderScope(actorID, accountID) && zonityIDPattern.MatchString(in.ZonityID)
 }
 
 func ValidInternalProviderScope(actorID, accountID string) bool {
 	return idPattern.MatchString(actorID) && operatorAccountIDPattern.MatchString(accountID)
 }
 
-// CreateInternalProvider records a link verified by application identity. The
+// CreateInternalProvider automatically approves a claim for a verified Zonity. The
 // partial unique index arbitrates concurrent claims and allows a replacement
 // when an earlier organization is inactive.
 func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, accountID string, in InternalProviderInput, zonity ManagedZonity) (Provider, bool, error) {
-	if !in.Valid(actorID, accountID) || zonity.ID != in.ZonityID || strings.TrimSpace(zonity.Name) == "" {
+	zonityName := strings.TrimSpace(zonity.Name)
+	if !in.Valid(actorID, accountID) || zonity.ID != in.ZonityID || zonityName == "" {
 		return Provider{}, false, ErrInvalid
 	}
 	id, err := newID()
@@ -60,17 +58,20 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	var item Provider
 	err = scanProvider(tx.QueryRowContext(ctx, `
 		INSERT INTO provider_providers(id,operator_account_id,name,description,provider_type,managed_zonities)
-		VALUES($1,$2,$3,$4,'internal',$5)
+		VALUES($1,$2,$3,'','internal',$4)
 		ON CONFLICT ((managed_zonities->0->>'id')) WHERE active AND provider_type='internal' DO NOTHING
 		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`,
-		id, accountID, strings.TrimSpace(in.Name), strings.TrimSpace(in.Description), links), &item)
+		id, accountID, zonityName+" Administration", links), &item)
 	if errors.Is(err, sql.ErrNoRows) {
-		return s.existingInternalProvider(ctx, tx, actorID, accountID, in)
+		return s.existingInternalProvider(ctx, tx, actorID, accountID, zonity.ID)
 	}
 	if err != nil {
 		return Provider{}, false, fmt.Errorf("create internal provider: %w", err)
 	}
 	if err := s.recordProviderCreation(ctx, tx, actorID, item.ID); err != nil {
+		return Provider{}, false, err
+	}
+	if err := s.audit(ctx, tx, actorID, item.ID, "provider.internal-claim.approved", "zonity", zonity.ID); err != nil {
 		return Provider{}, false, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -80,22 +81,19 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	return item, true, nil
 }
 
-func (s *PostgresStore) existingInternalProvider(ctx context.Context, tx *sql.Tx, actorID, accountID string, in InternalProviderInput) (Provider, bool, error) {
+func (s *PostgresStore) existingInternalProvider(ctx context.Context, tx *sql.Tx, actorID, accountID, zonityID string) (Provider, bool, error) {
 	var item Provider
 	err := scanProvider(tx.QueryRowContext(ctx, `
 		SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings,p.provider_type,p.managed_zonities
 		FROM provider_providers p
 		JOIN provider_memberships m ON m.provider_id=p.id AND m.active AND m.role='provider-admin'
 		WHERE p.managed_zonities->0->>'id'=$1 AND p.operator_account_id=$2 AND m.user_id=$3
-		  AND p.active AND p.provider_type='internal'`, in.ZonityID, accountID, actorID), &item)
+		  AND p.active AND p.provider_type='internal'`, zonityID, accountID, actorID), &item)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, false, ErrZonityClaimed
 	}
 	if err != nil {
 		return Provider{}, false, fmt.Errorf("read claimed Zonity provider: %w", err)
-	}
-	if item.Name != strings.TrimSpace(in.Name) || item.Description != strings.TrimSpace(in.Description) {
-		return Provider{}, false, ErrZonityClaimed
 	}
 	item.CreatedAt, item.UpdatedAt = item.CreatedAt.UTC(), item.UpdatedAt.UTC()
 	return item, false, nil
@@ -117,7 +115,7 @@ func (s *PostgresStore) UnclaimedZonities(ctx context.Context, zones []ManagedZo
 	ids := make([]string, 0, len(zones))
 	for _, zone := range zones {
 		if !zonityIDPattern.MatchString(zone.ID) || strings.TrimSpace(zone.Name) == "" {
-			return nil, errors.New("invalid Zonity in verified eligibility list")
+			return nil, errors.New("invalid Zonity in nearby list")
 		}
 		ids = append(ids, zone.ID)
 	}

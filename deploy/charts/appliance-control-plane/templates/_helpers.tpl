@@ -354,10 +354,6 @@ channel-integration
 {{- if and .Values.applicationServices.identity.enabled (has "application-identity" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
-{{- define "appliance-control-plane.zonitySetupEnabled" -}}
-{{- if and .Values.geo.enabled (has "geo-data-api" (.Values.config.enabledCapabilities | default (list))) (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") -}}true{{- end -}}
-{{- end -}}
-
 {{- define "appliance-control-plane.applicationAuthEnabled" -}}
 {{- if and (eq (include "appliance-control-plane.aceAppCoreEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}

@@ -427,3 +427,44 @@ func TestIdentityZonitySearchUsesProviderRangeAndPagesByDistance(t *testing.T) {
 		})
 	}
 }
+
+type ownedNearbyFixture struct{ nearbyFakeStore }
+
+func (ownedNearbyFixture) List(context.Context, string) (json.RawMessage, error) {
+	return json.RawMessage(`[
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Shared","operator_account_id":"operator-b","access_scope":"platform_shared","center_latitude":12.9,"center_longitude":77.6},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Nearest owned","operator_account_id":"operator-a","center_latitude":12.91,"center_longitude":77.6},
+		{"id":"33333333-3333-4333-8333-333333333333","name":"Next owned","operator_account_id":"operator-a","center_latitude":12.92,"center_longitude":77.6}
+	]`), nil
+}
+
+func TestNearbyOwnedSearchFiltersBeforePagination(t *testing.T) {
+	key := strings.Repeat("i", 32)
+	handler, err := NewHandlerWithSnapshotStoreAndIdentityToken(ownedNearbyFixture{}, "test-internal-token", nil, "", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		query string
+		name  string
+		total int
+	}{
+		{"", "Shared", 3},
+		{"&owned_only=true", "Nearest owned", 2},
+		{"&owned_only=true&offset=1", "Next owned", 2},
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?latitude=12.9&longitude=77.6&radius_km=10&limit=1"+tt.query, nil)
+		request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
+		request.Header.Set("X-Application-Operator-Account-ID", "operator-a")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		var result struct {
+			Zonities []struct{ Name string }
+			Total    int
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &result); response.Code != http.StatusOK || err != nil ||
+			result.Total != tt.total || len(result.Zonities) != 1 || result.Zonities[0].Name != tt.name {
+			t.Fatalf("query %q: got %d %s, %v", tt.query, response.Code, response.Body, err)
+		}
+	}
+}

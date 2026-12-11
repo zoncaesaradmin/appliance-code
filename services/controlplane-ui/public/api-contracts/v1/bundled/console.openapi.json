@@ -45,16 +45,6 @@
             }
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
       }
     },
     "securitySchemes": {
@@ -460,26 +450,6 @@
           "text/plain": {
             "schema": {
               "type": "string"
-            }
-          }
-        }
-      },
-      "InitialZonityAdmin": {
-        "description": "Confirmed active assignment for the Zonity.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
-      },
-      "ProviderSetupFailure": {
-        "description": "The provider or Zonity setup request could not be completed.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
             }
           }
         }
@@ -3030,31 +3000,6 @@
             "type": "string"
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "zonity_id",
-          "application_user_id"
-        ],
-        "properties": {
-          "zonity_id": {
-            "$ref": "#/components/schemas/ProviderSetupZonityID"
-          },
-          "application_user_id": {
-            "$ref": "#/components/schemas/ZonityAdminUserID"
-          }
-        }
-      },
-      "ZonityAdminUserID": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{32}$"
-      },
-      "ProviderSetupZonityID": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
       }
     }
   },
@@ -8694,66 +8639,6 @@
           },
           "503": {
             "$ref": "#/components/responses/OutreachTextFailure"
-          }
-        }
-      }
-    },
-    "/api/v1/zonity-setup/initial-admin": {
-      "post": {
-        "operationId": "provisionInitialZonityAdmin",
-        "summary": "Assign the first internal-management administrator for a Zonity",
-        "description": "An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "x-zon": {
-          "owner": "application-identity",
-          "visibility": "public",
-          "audiences": [
-            "console"
-          ],
-          "permissions": [
-            "geo.write"
-          ],
-          "capability": "application-identity",
-          "upstreamPath": "/internal/v1/zonity-setup/initial-admin",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-setup/initial-admin"
-          }
-        },
-        "requestBody": {
-          "$ref": "#/components/requestBodies/InitialZonityAdmin"
-        },
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/InitialZonityAdmin"
-          },
-          "400": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "409": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "415": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "502": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "503": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
           }
         }
       }

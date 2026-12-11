@@ -100,16 +100,6 @@
             }
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
       }
     },
     "securitySchemes": {
@@ -165,12 +155,6 @@
         "in": "header",
         "name": "X-Appliance-Internal-Auth",
         "description": "Supplied by control-plane proxy; current upstream enforces minimum trimmed length only. Private network isolation remains required."
-      },
-      "zonitySetupProxyAuth": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-Appliance-Internal-Auth",
-        "description": "Dedicated credential installed for the control-plane Zonity setup proxy."
       }
     },
     "parameters": {
@@ -285,6 +269,25 @@
         "schema": {
           "type": "string",
           "maxLength": 63
+        }
+      },
+      "ProviderZonityAccount": {
+        "name": "operator_account_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9.-]{1,62}$"
+        }
+      },
+      "ProviderZonityOffset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Offset returned by the previous result page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
         }
       }
     },
@@ -874,18 +877,8 @@
           }
         }
       },
-      "InitialZonityAdmin": {
-        "description": "Confirmed active assignment for the Zonity.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
-      },
       "ManagedProviderZonities": {
-        "description": "Collection of verified Zonities.",
+        "description": "Nearby Zonity page with adjacent offsets when available.",
         "content": {
           "application/json": {
             "schema": {
@@ -900,6 +893,14 @@
                   "items": {
                     "$ref": "#/components/schemas/ManagedProviderZonity"
                   }
+                },
+                "next_offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "previous_offset": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -5280,26 +5281,6 @@
           }
         }
       },
-      "InitialZonityAdmin": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "zonity_id",
-          "application_user_id"
-        ],
-        "properties": {
-          "zonity_id": {
-            "$ref": "#/components/schemas/ProviderSetupZonityID"
-          },
-          "application_user_id": {
-            "$ref": "#/components/schemas/ZonityAdminUserID"
-          }
-        }
-      },
-      "ZonityAdminUserID": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{32}$"
-      },
       "ProviderSetupZonityID": {
         "type": "string",
         "format": "uuid",
@@ -5551,6 +5532,15 @@
             "schema": {
               "type": "string",
               "maxLength": 12899
+            }
+          },
+          {
+            "name": "owned_only",
+            "in": "query",
+            "description": "Limit distance-ordered results to Zonities owned by the account.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -6790,60 +6780,10 @@
         }
       }
     },
-    "/internal/v1/zonity-setup/initial-admin": {
-      "post": {
-        "operationId": "provisionProxiedInitialZonityAdmin",
-        "summary": "Apply a verified control-plane Zonity setup request",
-        "security": [
-          {
-            "zonitySetupProxyAuth": []
-          }
-        ],
-        "x-zon": {
-          "owner": "application-identity",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "capability": "application-identity",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-setup/initial-admin"
-          }
-        },
-        "requestBody": {
-          "$ref": "#/components/requestBodies/InitialZonityAdmin"
-        },
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/InitialZonityAdmin"
-          },
-          "400": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "403": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "404": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "409": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "415": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "503": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          }
-        }
-      }
-    },
-    "/internal/v1/zonity-admin-access": {
+    "/internal/v1/provider-zonities": {
       "get": {
-        "operationId": "verifyZonityAdminAccess",
-        "summary": "Verify active internal-management authority for a Zonity",
+        "operationId": "getOwnedProviderZonity",
+        "summary": "Validate the provider claimant and resolve an owned Zonity",
         "security": [
           {
             "internalProviderAuth": []
@@ -6859,26 +6799,12 @@
           "capability": "application-identity",
           "implementation": {
             "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-admin-access"
+            "registration": "/internal/v1/provider-zonities"
           }
         },
         "parameters": [
           {
-            "name": "operator_account_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9.-]{1,62}$"
-            }
-          },
-          {
-            "name": "application_user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ZonityAdminUserID"
-            }
+            "$ref": "#/components/parameters/ProviderZonityAccount"
           },
           {
             "name": "zonity_id",
@@ -6887,11 +6813,21 @@
             "schema": {
               "$ref": "#/components/schemas/ProviderSetupZonityID"
             }
+          },
+          {
+            "name": "application_user_id",
+            "in": "query",
+            "required": true,
+            "description": "Signed-in provider identity forwarded by the provider service.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Verified Zonity identity.",
+            "description": "Authoritative Zonity identity.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6915,11 +6851,11 @@
         }
       }
     },
-    "/internal/v1/zonity-admin-access/eligible-zonities": {
+    "/internal/v1/provider-zonities/nearby": {
       "get": {
-        "operationId": "listVerifiedProviderZonities",
-        "summary": "List active Zonity management assignments for a provider identity",
-        "description": "Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied, returns nearby assignments within 10 km, ordered nearest first.",
+        "operationId": "listNearbyOwnedProviderZonities",
+        "summary": "List nearby Zonities owned by a provider's operator account",
+        "description": "Returns a distance-ordered page of owned Zonities within 10 km.",
         "security": [
           {
             "internalProviderAuth": []
@@ -6935,30 +6871,17 @@
           "capability": "application-identity",
           "implementation": {
             "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-admin-access/eligible-zonities"
+            "registration": "/internal/v1/provider-zonities/nearby"
           }
         },
         "parameters": [
           {
-            "name": "operator_account_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9.-]{1,62}$"
-            }
-          },
-          {
-            "name": "application_user_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ZonityAdminUserID"
-            }
+            "$ref": "#/components/parameters/ProviderZonityAccount"
           },
           {
             "name": "latitude",
             "in": "query",
+            "required": true,
             "schema": {
               "type": "number",
               "minimum": -90,
@@ -6968,11 +6891,15 @@
           {
             "name": "longitude",
             "in": "query",
+            "required": true,
             "schema": {
               "type": "number",
               "minimum": -180,
               "maximum": 180
             }
+          },
+          {
+            "$ref": "#/components/parameters/ProviderZonityOffset"
           }
         ],
         "responses": {

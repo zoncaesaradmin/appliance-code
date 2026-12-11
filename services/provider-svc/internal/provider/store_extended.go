@@ -53,11 +53,13 @@ func (s *PostgresStore) Update(ctx context.Context, actorID, providerID string, 
 		SET name=COALESCE(NULLIF($2,''), name), description=CASE WHEN $3 THEN $4 ELSE description END,
 		    settings=settings || COALESCE($5::jsonb, '{}'::jsonb),
 		    updated_at=now()
-		WHERE id=$1
+		WHERE id=$1 AND (provider_type <> 'internal' OR $2 = '' OR name = $2)
 		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`,
 		providerID, name, input.Description != nil, description, settings), &item)
+	// authorizeMutation already locked the active provider, so a rejected
+	// update here means a different name was supplied for an internal provider.
 	if errors.Is(err, sql.ErrNoRows) {
-		return Provider{}, ErrNotFound
+		return Provider{}, ErrInternalProviderName
 	}
 	if err != nil {
 		return Provider{}, fmt.Errorf("update provider: %w", err)

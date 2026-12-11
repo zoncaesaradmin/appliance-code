@@ -100,16 +100,6 @@
             }
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
       }
     },
     "securitySchemes": {
@@ -228,6 +218,16 @@
         "required": true,
         "schema": {
           "type": "string"
+        }
+      },
+      "ProviderZonityOffset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Offset returned by the previous result page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
         }
       }
     },
@@ -769,18 +769,8 @@
           }
         }
       },
-      "InitialZonityAdmin": {
-        "description": "Confirmed active assignment for the Zonity.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/InitialZonityAdmin"
-            }
-          }
-        }
-      },
       "ManagedProviderZonities": {
-        "description": "Collection of verified Zonities.",
+        "description": "Nearby Zonity page with adjacent offsets when available.",
         "content": {
           "application/json": {
             "schema": {
@@ -795,6 +785,14 @@
                   "items": {
                     "$ref": "#/components/schemas/ManagedProviderZonity"
                   }
+                },
+                "next_offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "previous_offset": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -4970,26 +4968,6 @@
             "minimum": 0
           }
         }
-      },
-      "InitialZonityAdmin": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "zonity_id",
-          "application_user_id"
-        ],
-        "properties": {
-          "zonity_id": {
-            "$ref": "#/components/schemas/ProviderSetupZonityID"
-          },
-          "application_user_id": {
-            "$ref": "#/components/schemas/ZonityAdminUserID"
-          }
-        }
-      },
-      "ZonityAdminUserID": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{32}$"
       },
       "ProviderSetupZonityID": {
         "type": "string",
@@ -14787,66 +14765,6 @@
         }
       }
     },
-    "/api/v1/zonity-setup/initial-admin": {
-      "post": {
-        "operationId": "provisionInitialZonityAdmin",
-        "summary": "Assign the first internal-management administrator for a Zonity",
-        "description": "An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "x-zon": {
-          "owner": "application-identity",
-          "visibility": "public",
-          "audiences": [
-            "console"
-          ],
-          "permissions": [
-            "geo.write"
-          ],
-          "capability": "application-identity",
-          "upstreamPath": "/internal/v1/zonity-setup/initial-admin",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/zonity-setup/initial-admin"
-          }
-        },
-        "requestBody": {
-          "$ref": "#/components/requestBodies/InitialZonityAdmin"
-        },
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/InitialZonityAdmin"
-          },
-          "400": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "409": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "415": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "502": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          },
-          "503": {
-            "$ref": "#/components/responses/ProviderSetupFailure"
-          }
-        }
-      }
-    },
     "/api/provider/v1/auth/capabilities": {
       "get": {
         "operationId": "getProviderAuthCapabilities",
@@ -15152,7 +15070,7 @@
       "get": {
         "operationId": "listEligibleProviderZonities",
         "summary": "List Zonities available for internal provider setup",
-        "description": "Returns Zonities for which the caller has active management authority and which have no active internal provider. When a location is provided, both coordinates are required and results within 10 km are ordered nearest first. An account without matches receives an empty list.",
+        "description": "Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Zonities with an active internal provider are omitted, so a page may be empty even when a next offset is available.",
         "security": [
           {
             "providerSession": []
@@ -15162,6 +15080,7 @@
           {
             "name": "latitude",
             "in": "query",
+            "required": true,
             "schema": {
               "type": "number",
               "minimum": -90,
@@ -15171,11 +15090,15 @@
           {
             "name": "longitude",
             "in": "query",
+            "required": true,
             "schema": {
               "type": "number",
               "minimum": -180,
               "maximum": 180
             }
+          },
+          {
+            "$ref": "#/components/parameters/ProviderZonityOffset"
           }
         ],
         "x-zon": {
@@ -15212,8 +15135,8 @@
     "/api/provider/v1/provider/internal-providers": {
       "post": {
         "operationId": "createInternalProvider",
-        "summary": "Create an internal provider for a Zonity you administer",
-        "description": "Requires an active Zonity management assignment verified by application identity. The created organization uses the Zonity name returned by the authority in its managed_zonities link. The creator receives the provider-admin role. An active provider administrator with the same name and description can retry an existing claim. Conflicting claims receive HTTP 409.",
+        "summary": "Request to manage a Zonity as an internal provider",
+        "description": "The current policy automatically approves requests for unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix \"Administration\". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.",
         "security": [
           {
             "providerSession": []
@@ -15244,21 +15167,11 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "zonity_id",
-                  "name"
+                  "zonity_id"
                 ],
                 "properties": {
                   "zonity_id": {
                     "$ref": "#/components/schemas/ProviderSetupZonityID"
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 2000
                   }
                 }
               }
@@ -15267,7 +15180,7 @@
         },
         "responses": {
           "200": {
-            "description": "An existing matching claim by an active provider administrator.",
+            "description": "An existing claim for the Zonity by an active provider administrator.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15601,6 +15514,7 @@
       },
       "patch": {
         "operationId": "updateProviderProfile",
+        "description": "A different name can be supplied for external providers only.",
         "security": [
           {
             "providerSession": []

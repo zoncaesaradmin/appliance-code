@@ -23,7 +23,6 @@ const (
 	ModuleNameInferenceRuntime   = "inference-runtime"
 	ModuleNameGeoDataAPI         = "geo-data-api"
 	ModuleNameGeoZoneEditor      = "geo-zone-editor"
-	ModuleNameZonitySetup        = "zonity-setup"
 )
 
 type ExecutionMode string

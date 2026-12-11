@@ -22,10 +22,10 @@ type Store interface {
 }
 
 type Handler struct {
-	Store        Store
-	Ready        func(context.Context) error
-	InternalAuth string
-	ZonityAdmin  zonityAdminVerifier
+	Store         Store
+	Ready         func(context.Context) error
+	InternalAuth  string
+	ZonityCatalog providerZonityCatalog
 }
 
 func New(h Handler) (http.Handler, error) {
@@ -138,6 +138,9 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrNotFound):
 		code, message = http.StatusNotFound, "provider not found"
 		problemCode = "not_found"
+	case errors.Is(err, provider.ErrInternalProviderName):
+		code, message = http.StatusConflict, "The internal provider name is set from the Zonity name."
+		problemCode = "internal_provider_name"
 	case errors.Is(err, provider.ErrZonityClaimed):
 		code, message = http.StatusConflict, "Zonity already has an active internal provider"
 		problemCode = "zonity_already_claimed"

@@ -77,7 +77,7 @@ export function OperatorOfferingCatalogPage() {
             <h4>{label}</h4>
             {rows.length ? <ul className="workspace-list">
               {rows.map((item) => <li key={rowKey(item)} className="workspace-resource workspace-resource__heading">
-                <div><strong>{item.name}</strong>{item.description && <p>{item.description}</p>}<p className="workspace-muted">{item.slug}</p></div>
+                <strong>{item.name}</strong>
                 <ToggleSwitch name={`${item.name} for ${label.toLowerCase()}s`} enabled={item.enabled}
                   disabled={action.working || !savedByKey.get(rowKey(item))?.authorized_actions.includes("set_availability")}
                   onChange={() => toggle(item)} />

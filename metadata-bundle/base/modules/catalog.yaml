@@ -34,15 +34,6 @@ modules:
       - {method: PUT, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: PATCH, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: DELETE, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
-  - name: zonity-setup
-    kind: platform
-    requiredCapabilities: [application-identity, geo-data-api]
-    executionMode: cluster-service
-    entitlementKey: application-identity
-    baseURL: http://identity.ace-apps.svc.cluster.local:8080
-    securityClass: restricted
-    routes:
-      - {method: POST, externalPath: /api/v1/zonity-setup/initial-admin, upstreamPath: /internal/v1/zonity-setup/initial-admin, permission: geo.write}
   - name: channel-integration
     kind: platform
     requiredCapabilities: [channel-integrations]

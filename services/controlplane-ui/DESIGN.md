@@ -67,7 +67,7 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 | --- | --- | --- |
 | `/provider` | Dashboard; provider context and the same composed catalog read as enabled offerings | None |
 | `/provider/work` | Work; relies on resolved provider context | None |
-| `/provider/profile` | Profile; uses the context profile only | POST `/api/provider/v1/provider/providers` for onboarding; PATCH `/api/provider/v1/provider/providers/{id}` for profile edits |
+| `/provider/profile` | Profile; uses provider context. Internal setup queries `GET /api/provider/v1/provider/eligible-zonities` after choosing a location. | POST `/api/provider/v1/provider/providers` for external registration, POST `/api/provider/v1/provider/internal-providers` for an internal claim, PATCH `/api/provider/v1/provider/providers/{id}` for edits. |
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings`, `/provider/operator-offerings` (bookmark alias) | Available offerings and enabled participation from the composed `GET /api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | `PATCH /api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}`, `POST /api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
 | `/provider/tools` and `/provider/tools/catalog` | Unified list in platform order; GET `/api/provider/v1/provider/providers/{id}/tools`, or GET `/api/provider/v1/provider/tools` before profile completion | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |

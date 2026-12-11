@@ -2568,7 +2568,7 @@
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /internal/v1/geodata/zones/search"
       },
-      "wireSha256": "b8816490c06f23f76e10d7216d100f583e8d6dd4b7e2f4e1d2014c43dab2a0da"
+      "wireSha256": "44763278c7019de405ac5faf96f18e345a9994abe1bd5ad47a45ed7b716545e5"
     },
     {
       "operationId": "sendOperatorZonityOnboarding",
