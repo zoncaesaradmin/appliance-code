@@ -18,6 +18,10 @@ ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS managed_zonities jsonb N
             AND COALESCE(btrim(managed_zonities->0->>'name'), '') <> ''
     END);
 
+-- The primary administrator is a standard provider-admin membership.
+ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS primary_admin_user_id text;
+ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS primary_admin_version bigint NOT NULL DEFAULT 0;
+
 CREATE UNIQUE INDEX IF NOT EXISTS provider_active_zonity_uidx
     ON provider_providers ((managed_zonities->0->>'id'))
     WHERE active AND provider_type = 'internal';

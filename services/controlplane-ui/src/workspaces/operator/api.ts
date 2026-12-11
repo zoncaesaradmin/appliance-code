@@ -5,6 +5,9 @@ import type { components, operations } from "../../openapi-types";
 import { collectPages } from "../../platform/api/pagination";
 
 type ProviderSummary = components["schemas"]["ProviderSummary"];
+export type OperatorZonityAdministrator = components["schemas"]["OperatorZonityAdministrator"];
+type OperatorZonityAdministratorPage = components["schemas"]["OperatorZonityAdministratorPage"];
+type AssignZonityAdministrator = operations["assignOperatorZonityAdministrator"]["requestBody"]["content"]["application/json"];
 
 export type OperatorCatalogOffering = CatalogOffering & { provider_type: ProviderType };
 type OperatorCatalogPage = Omit<FoundationCatalogPage, "offerings"> & { offerings: OperatorCatalogOffering[] };
@@ -16,6 +19,12 @@ export function createOperatorClient(baseURL = "") {
   return {
     getOverview: (signal?: AbortSignal) => request<components["schemas"]["OperatorOverview"]>("/overview", { signal }),
     listOperatorProviders: async (signal?: AbortSignal) => (await request<{ providers: ProviderSummary[] }>("/providers", { signal })).providers,
+    listZonityAdministrators: (term: string, offset: number, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ q: term, offset: String(offset) });
+      return request<OperatorZonityAdministratorPage>(`/providers/zonity-administrators?${query}`, { signal });
+    },
+    assignZonityAdministrator: (body: AssignZonityAdministrator) => request<OperatorZonityAdministrator>(
+      "/providers/zonity-administrators", { method: "PUT", body }),
     listOfferingCatalog: (signal?: AbortSignal) => collectPages(async (cursor) => {
       const page = await request<OperatorCatalogPage>(`/offerings?${new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}) })}`, { signal });
       return { items: page.offerings, nextCursor: page.next_cursor };

@@ -101,40 +101,44 @@ func zoneVisibleToOperatorAccount(zone Zone, operatorAccountID string) bool {
 	return strings.TrimSpace(zone.OperatorAccountID) == strings.TrimSpace(operatorAccountID) || zone.AccessScope == "platform_shared"
 }
 
-func (c *HTTPGeoZoneReader) nearbyOwnedZonities(ctx context.Context, account string, latitude, longitude float64, offset int) (nearbyProviderZonityPage, error) {
-	const pageSize = 25
+func (c *HTTPGeoZoneReader) nearbyOwnedZonities(ctx context.Context, account string, latitude, longitude float64, offset int) (providerZonityPage, error) {
 	query := url.Values{
-		"latitude":   {strconv.FormatFloat(latitude, 'f', -1, 64)},
-		"longitude":  {strconv.FormatFloat(longitude, 'f', -1, 64)},
-		"radius_km":  {strconv.FormatFloat(onboardingRadiusKM, 'f', -1, 64)},
-		"limit":      {strconv.Itoa(pageSize)},
-		"offset":     {strconv.Itoa(offset)},
-		"owned_only": {"true"},
+		"latitude":  {strconv.FormatFloat(latitude, 'f', -1, 64)},
+		"longitude": {strconv.FormatFloat(longitude, 'f', -1, 64)},
+		"radius_km": {strconv.FormatFloat(onboardingRadiusKM, 'f', -1, 64)},
 	}
+	return c.searchOwnedZonities(ctx, account, query, offset)
+}
+
+func (c *HTTPGeoZoneReader) searchOwnedZonities(ctx context.Context, account string, query url.Values, offset int) (providerZonityPage, error) {
+	const pageSize = 25
+	query.Set("limit", strconv.Itoa(pageSize))
+	query.Set("offset", strconv.Itoa(offset))
+	query.Set("owned_only", "true")
 	response, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+query.Encode())
 	if err != nil {
-		return nearbyProviderZonityPage{}, fmt.Errorf("search Geo provider Zonities: %w", err)
+		return providerZonityPage{}, fmt.Errorf("search Geo provider Zonities: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nearbyProviderZonityPage{}, fmt.Errorf("Geo provider search returned HTTP %d", response.StatusCode)
+		return providerZonityPage{}, fmt.Errorf("Geo provider search returned HTTP %d", response.StatusCode)
 	}
 	var result struct {
 		Zonities []managedZonity `json:"zonities"`
 		Total    int             `json:"total"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result); err != nil {
-		return nearbyProviderZonityPage{}, fmt.Errorf("decode Geo provider search: %w", err)
+		return providerZonityPage{}, fmt.Errorf("decode Geo provider search: %w", err)
 	}
 	if result.Zonities == nil || result.Total < len(result.Zonities) || len(result.Zonities) > pageSize {
-		return nearbyProviderZonityPage{}, errors.New("invalid Geo provider search page")
+		return providerZonityPage{}, errors.New("invalid Geo provider search page")
 	}
 	for _, zone := range result.Zonities {
 		if !zonityIDPattern.MatchString(zone.ID) || strings.TrimSpace(zone.Name) == "" {
-			return nearbyProviderZonityPage{}, errors.New("invalid Zonity in Geo provider search")
+			return providerZonityPage{}, errors.New("invalid Zonity in Geo provider search")
 		}
 	}
-	page := nearbyProviderZonityPage{Zonities: result.Zonities}
+	page := providerZonityPage{Zonities: result.Zonities}
 	if offset > 0 {
 		previous := max(0, offset-pageSize)
 		page.PreviousOffset = &previous

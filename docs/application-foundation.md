@@ -59,6 +59,12 @@ current policy approves the claim automatically and records it with the new
 provider, Zonity link and first provider administrator in one transaction.
 Each Zonity can have one active internal provider. The team uses the existing
 provider roles, and customer join approval retains its own policy.
+An operator with provider-management permission can assign an owned Zonity’s
+primary administrator by mobile number before the person signs in. The phone
+holder signs in through the standard provider OTP flow. For an existing internal
+provider, a transfer promotes the new administrator and revokes the outgoing
+primary administrator’s access to that provider in one transaction. It preserves
+the provider identity, offerings, and other staff memberships.
 The provider service supplies the type and managed Zonity to the offering service
 through its authenticated access API. Offering admission uses that provider type
 and the operator's saved availability for it.

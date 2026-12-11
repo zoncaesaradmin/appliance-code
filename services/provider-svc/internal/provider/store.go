@@ -172,7 +172,7 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
-	if err := s.recordProviderCreation(ctx, tx, actorID, item.ID); err != nil {
+	if err := s.recordProviderCreation(ctx, tx, actorID, actorID, item.ID); err != nil {
 		return Provider{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -237,9 +237,15 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 		return Membership{}, err
 	}
 	if input.Role != "provider-admin" {
-		var anotherAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM provider_memberships WHERE provider_id=$1 AND user_id<>$2 AND active AND role='provider-admin')`, providerID, input.UserID).Scan(&anotherAdmin); err != nil {
+		var primaryAdmin, anotherAdmin bool
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COALESCE(p.primary_admin_user_id=$2, false), EXISTS (
+				SELECT 1 FROM provider_memberships m WHERE m.provider_id=p.id AND m.user_id<>$2 AND m.active AND m.role='provider-admin'
+			) FROM provider_providers p WHERE p.id=$1`, providerID, input.UserID).Scan(&primaryAdmin, &anotherAdmin); err != nil {
 			return Membership{}, fmt.Errorf("check provider administrators: %w", err)
+		}
+		if primaryAdmin {
+			return Membership{}, ErrPrimaryProviderAdmin
 		}
 		if !anotherAdmin {
 			return Membership{}, ErrLastAdministrator

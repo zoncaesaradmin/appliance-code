@@ -438,7 +438,7 @@ func (ownedNearbyFixture) List(context.Context, string) (json.RawMessage, error)
 	]`), nil
 }
 
-func TestNearbyOwnedSearchFiltersBeforePagination(t *testing.T) {
+func TestOwnedZonitySearchFiltersBeforePagination(t *testing.T) {
 	key := strings.Repeat("i", 32)
 	handler, err := NewHandlerWithSnapshotStoreAndIdentityToken(ownedNearbyFixture{}, "test-internal-token", nil, "", key)
 	if err != nil {
@@ -449,11 +449,12 @@ func TestNearbyOwnedSearchFiltersBeforePagination(t *testing.T) {
 		name  string
 		total int
 	}{
-		{"", "Shared", 3},
-		{"&owned_only=true", "Nearest owned", 2},
-		{"&owned_only=true&offset=1", "Next owned", 2},
+		{"&latitude=12.9&longitude=77.6&radius_km=10", "Shared", 3},
+		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true", "Nearest owned", 2},
+		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true&offset=1", "Next owned", 2},
+		{"&owned_only=true&q=Next", "Next owned", 1},
 	} {
-		request := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?latitude=12.9&longitude=77.6&radius_km=10&limit=1"+tt.query, nil)
+		request := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?limit=1"+tt.query, nil)
 		request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
 		request.Header.Set("X-Application-Operator-Account-ID", "operator-a")
 		response := httptest.NewRecorder()

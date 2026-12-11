@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -82,11 +83,18 @@ func (v *HTTPProviderZonityCatalog) ListNearbyOwnedZonities(ctx context.Context,
 }
 
 func (v *HTTPProviderZonityCatalog) readIdentity(ctx context.Context, path string, query url.Values, out any) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.origin+path+"?"+query.Encode(), nil)
+	return v.requestIdentity(ctx, http.MethodGet, path+"?"+query.Encode(), nil, out)
+}
+
+func (v *HTTPProviderZonityCatalog) requestIdentity(ctx context.Context, method, path string, body []byte, out any) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, v.origin+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
 	}
 	req.Header.Set("X-Appliance-Internal-Auth", v.key)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := v.client.Do(req)
 	if err != nil {
 		return 0, err

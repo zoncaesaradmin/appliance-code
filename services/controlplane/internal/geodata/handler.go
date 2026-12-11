@@ -175,7 +175,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		if paged, ok := store.(PagedStore); ok {
 			zones, total, err = paged.Search(r.Context(), operatorAccountID, term, limit, offset)
 		} else {
-			zones, total, err = filterZonePage(store, r.Context(), operatorAccountID, term, limit, offset)
+			zones, total, err = filterZonePage(store, r.Context(), operatorAccountID, term, limit, offset, false)
 		}
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
@@ -207,10 +207,11 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 		var raw json.RawMessage
 		var total int
-		if paged, ok := store.(PagedStore); ok {
+		ownedOnly := r.URL.Query().Get("owned_only") == "true"
+		if paged, ok := store.(PagedStore); ok && !ownedOnly {
 			raw, total, err = paged.Search(r.Context(), account, term, limit, offset)
 		} else {
-			raw, total, err = filterZonePage(store, r.Context(), account, term, limit, offset)
+			raw, total, err = filterZonePage(store, r.Context(), account, term, limit, offset, ownedOnly)
 		}
 		type zone struct {
 			ID   string `json:"id"`
@@ -667,7 +668,7 @@ func pageParams(r *http.Request) (int, int, error) {
 	return limit, offset, nil
 }
 
-func filterZonePage(store Store, ctx context.Context, operatorAccountID, term string, limit, offset int) (json.RawMessage, int, error) {
+func filterZonePage(store Store, ctx context.Context, operatorAccountID, term string, limit, offset int, ownedOnly bool) (json.RawMessage, int, error) {
 	payload, err := store.List(ctx, operatorAccountID)
 	if err != nil {
 		return nil, 0, err
@@ -679,6 +680,9 @@ func filterZonePage(store Store, ctx context.Context, operatorAccountID, term st
 	term = strings.ToLower(term)
 	matches := make([]map[string]any, 0, len(all))
 	for _, zone := range all {
+		if owner, _ := zone["operator_account_id"].(string); ownedOnly && owner != operatorAccountID {
+			continue
+		}
 		name, _ := zone["name"].(string)
 		id, _ := zone["id"].(string)
 		description, _ := zone["description"].(string)

@@ -22,7 +22,7 @@ type managedZonity struct {
 	Name string `json:"name"`
 }
 
-type nearbyProviderZonityPage struct {
+type providerZonityPage struct {
 	Zonities       []managedZonity `json:"zonities"`
 	NextOffset     *int            `json:"next_offset,omitempty"`
 	PreviousOffset *int            `json:"previous_offset,omitempty"`
@@ -34,8 +34,7 @@ func (h HTTPHandler) providerZonityAccount(w http.ResponseWriter, r *http.Reques
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return "", false
 	}
-	if len(h.ProviderInternalKey) < 32 || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Appliance-Internal-Auth")), []byte(h.ProviderInternalKey)) != 1 {
-		authError(w, r, http.StatusForbidden, "Provider service authentication required.")
+	if !h.providerZonityServiceAuthorized(w, r) {
 		return "", false
 	}
 	account := r.URL.Query().Get("operator_account_id")
@@ -110,7 +109,7 @@ func (h HTTPHandler) nearbyProviderZonities(w http.ResponseWriter, r *http.Reque
 		offset = value
 	}
 	reader, ok := h.Service.geoZoneReader.(interface {
-		nearbyOwnedZonities(context.Context, string, float64, float64, int) (nearbyProviderZonityPage, error)
+		nearbyOwnedZonities(context.Context, string, float64, float64, int) (providerZonityPage, error)
 	})
 	if !ok {
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
@@ -137,4 +136,12 @@ func (s *Service) ownedZonity(ctx context.Context, account, id string) (Zone, er
 		return Zone{}, errOwnedZonityNotFound
 	}
 	return zone, nil
+}
+
+func (h HTTPHandler) providerZonityServiceAuthorized(w http.ResponseWriter, r *http.Request) bool {
+	if len(h.ProviderInternalKey) < 32 || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Appliance-Internal-Auth")), []byte(h.ProviderInternalKey)) != 1 {
+		authError(w, r, http.StatusForbidden, "Provider service authentication required.")
+		return false
+	}
+	return true
 }

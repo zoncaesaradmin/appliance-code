@@ -2455,6 +2455,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/providers/zonity-administrators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search owned Zonities and their internal provider assignments */
+        get: operations["listOperatorZonityAdministrators"];
+        /**
+         * Assign or replace the primary administrator for an owned Zonity
+         * @description Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.
+         */
+        put: operations["assignOperatorZonityAdministrator"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/provider-zonities/operator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve an owned Zonity page for operator provider administration */
+        get: operations["searchOperatorOwnedZonities"];
+        put?: never;
+        /**
+         * Verify Zonity ownership and resolve the proposed administrator's phone identity
+         * @description May reserve an identity for a new phone. Grants no session or provider membership.
+         */
+        post: operations["resolveOperatorZonityAdministrator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/overview": {
         parameters: {
             query?: never;
@@ -4369,6 +4411,19 @@ export interface components {
             selected?: components["schemas"]["OfferingZonityOption"][];
             radius_km?: number;
             total: number;
+        };
+        ZonityAdministratorPhone: string;
+        ZonityAdministratorRevision: string;
+        OperatorZonityAdministrator: {
+            id: components["schemas"]["ProviderSetupZonityID"];
+            name: string;
+            provider_name?: string;
+            revision: components["schemas"]["ZonityAdministratorRevision"];
+        };
+        OperatorZonityAdministratorPage: {
+            zonities: components["schemas"]["OperatorZonityAdministrator"][];
+            next_offset?: number;
+            previous_offset?: number;
         };
         /** Format: uuid */
         ProviderSetupZonityID: string;
@@ -8193,7 +8248,7 @@ export interface operations {
                 radius_km?: number;
                 /** @description Include details for up to 100 comma-separated account-visible IDs in distance mode. */
                 selected?: string;
-                /** @description Limit distance-ordered results to Zonities owned by the account. */
+                /** @description Limit results to Zonities owned by the account. */
                 owned_only?: boolean;
             };
             header?: {
@@ -10608,6 +10663,125 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listOperatorZonityAdministrators: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description Offset returned by the previous result page. */
+                offset?: components["parameters"]["ProviderZonityOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned Zonities, current internal provider names when assigned, and revisions for editing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorZonityAdministratorPage"];
+                };
+            };
+            400: components["responses"]["ProviderSetupFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    assignOperatorZonityAdministrator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                    phone: components["schemas"]["ZonityAdministratorPhone"];
+                    revision: components["schemas"]["ZonityAdministratorRevision"];
+                };
+            };
+        };
+        responses: {
+            /** @description Updated Zonity administrator assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorZonityAdministrator"];
+                };
+            };
+            400: components["responses"]["ProviderSetupFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProviderSetupFailure"];
+            409: components["responses"]["ProviderSetupFailure"];
+            415: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    searchOperatorOwnedZonities: {
+        parameters: {
+            query: {
+                operator_account_id: components["parameters"]["ProviderZonityAccount"];
+                q?: string;
+                /** @description Offset returned by the previous result page. */
+                offset?: components["parameters"]["ProviderZonityOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ManagedProviderZonities"];
+            400: components["responses"]["ProviderSetupFailure"];
+            403: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    resolveOperatorZonityAdministrator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operator_account_id: string;
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                    phone: components["schemas"]["ZonityAdministratorPhone"];
+                };
+            };
+        };
+        responses: {
+            /** @description Verified owned Zonity and canonical phone identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        zonity: components["schemas"]["ManagedProviderZonity"];
+                        application_user_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["ProviderSetupFailure"];
+            403: components["responses"]["ProviderSetupFailure"];
+            404: components["responses"]["ProviderSetupFailure"];
+            409: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
         };
     };
     getOperatorOverview: {

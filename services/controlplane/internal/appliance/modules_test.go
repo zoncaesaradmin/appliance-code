@@ -42,8 +42,13 @@ func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
 		t.Fatalf("missing operator offering routes: %v", required)
 	}
 	providers, ok := appliance.ModuleNamed(modules, "provider-svc")
-	if !ok || len(providers.Routes) != 1 || providers.Routes[0].UpstreamPath != "/api/operator/v1/providers" {
-		t.Fatalf("duplicate participation owner: %+v", providers)
+	if !ok || len(providers.Routes) != 3 {
+		t.Fatalf("unexpected provider routes: %+v", providers)
+	}
+	for _, route := range providers.Routes {
+		if route.Permission != "providers.manage" || route.UpstreamPath != strings.Replace(route.ExternalPath, "/api/v1/operator/", "/api/operator/v1/", 1) {
+			t.Fatalf("invalid operator provider route: %+v", route)
+		}
 	}
 }
 

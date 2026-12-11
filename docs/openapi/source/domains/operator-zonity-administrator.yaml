@@ -1,0 +1,157 @@
+paths:
+  /api/v1/operator/providers/zonity-administrators:
+    get:
+      operationId: listOperatorZonityAdministrators
+      summary: Search owned Zonities and their internal provider assignments
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - $ref: '#/components/parameters/ProviderZonityOffset'
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        capability: provider-management
+        upstreamPath: /api/operator/v1/providers/zonity-administrators
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/operator/v1/providers/zonity-administrators}
+      responses:
+        '200':
+          description: Owned Zonities, current internal provider names when assigned, and revisions for editing.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OperatorZonityAdministratorPage'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+    put:
+      operationId: assignOperatorZonityAdministrator
+      summary: Assign or replace the primary administrator for an owned Zonity
+      description: >-
+        Creates the internal provider with its standard provider-admin membership when necessary.
+        Replacement promotes the selected phone identity and revokes the previous primary administrator's
+        membership in this provider. Other provider memberships are preserved. The phone holder signs in
+        by OTP using the standard provider login. An outdated revision conflicts.
+      security: [{bearerAuth: []}]
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        capability: provider-management
+        upstreamPath: /api/operator/v1/providers/zonity-administrators
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/operator/v1/providers/zonity-administrators}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [zonity_id, phone, revision]
+              properties:
+                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+                phone: {$ref: '#/components/schemas/ZonityAdministratorPhone'}
+                revision: {$ref: '#/components/schemas/ZonityAdministratorRevision'}
+      responses:
+        '200':
+          description: Updated Zonity administrator assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OperatorZonityAdministrator'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '415': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+  /internal/v1/provider-zonities/operator:
+    get:
+      operationId: searchOperatorOwnedZonities
+      summary: Resolve an owned Zonity page for operator provider administration
+      security: [{internalProviderAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ProviderZonityAccount'
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - $ref: '#/components/parameters/ProviderZonityOffset'
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/operator}
+      responses:
+        '200': {$ref: '#/components/responses/ManagedProviderZonities'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '403': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+    post:
+      operationId: resolveOperatorZonityAdministrator
+      summary: Verify Zonity ownership and resolve the proposed administrator's phone identity
+      description: May reserve an identity for a new phone. Grants no session or provider membership.
+      security: [{internalProviderAuth: []}]
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/operator}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operator_account_id, zonity_id, phone]
+              properties:
+                operator_account_id: {type: string, pattern: '^[a-z][a-z0-9.-]{1,62}$'}
+                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+                phone: {$ref: '#/components/schemas/ZonityAdministratorPhone'}
+      responses:
+        '200':
+          description: Verified owned Zonity and canonical phone identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [zonity, application_user_id]
+                properties:
+                  zonity: {$ref: '#/components/schemas/ManagedProviderZonity'}
+                  application_user_id: {type: string, pattern: '^[0-9a-f]{32}$'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '403': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+components:
+  schemas:
+    ZonityAdministratorPhone:
+      type: string
+      pattern: '^\+[1-9][0-9]{7,14}$'
+    ZonityAdministratorRevision:
+      type: string
+      minLength: 1
+      maxLength: 64
+    OperatorZonityAdministrator:
+      type: object
+      additionalProperties: false
+      required: [id, name, revision]
+      properties:
+        id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+        name: {type: string, minLength: 1}
+        provider_name: {type: string, minLength: 1}
+        revision: {$ref: '#/components/schemas/ZonityAdministratorRevision'}
+    OperatorZonityAdministratorPage:
+      type: object
+      additionalProperties: false
+      required: [zonities]
+      properties:
+        zonities: {type: array, items: {$ref: '#/components/schemas/OperatorZonityAdministrator'}}
+        next_offset: {type: integer, minimum: 0}
+        previous_offset: {type: integer, minimum: 0}

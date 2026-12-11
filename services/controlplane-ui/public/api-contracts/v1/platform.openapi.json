@@ -8955,6 +8955,156 @@
         }
       }
     },
+    "/api/v1/operator/providers/zonity-administrators": {
+      "get": {
+        "operationId": "listOperatorZonityAdministrators",
+        "summary": "Search owned Zonities and their internal provider assignments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "$ref": "./common.openapi.json#/components/parameters/ProviderZonityOffset"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/zonity-administrators",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/zonity-administrators"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Owned Zonities, current internal provider names when assigned, and revisions for editing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/OperatorZonityAdministratorPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "assignOperatorZonityAdministrator",
+        "summary": "Assign or replace the primary administrator for an owned Zonity",
+        "description": "Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/zonity-administrators",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/zonity-administrators"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "zonity_id",
+                  "phone",
+                  "revision"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "$ref": "./common.openapi.json#/components/schemas/ProviderSetupZonityID"
+                  },
+                  "phone": {
+                    "$ref": "./common.openapi.json#/components/schemas/ZonityAdministratorPhone"
+                  },
+                  "revision": {
+                    "$ref": "./common.openapi.json#/components/schemas/ZonityAdministratorRevision"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Zonity administrator assignment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/OperatorZonityAdministrator"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          }
+        }
+      }
+    },
     "/api/v1/operator/overview": {
       "get": {
         "operationId": "getOperatorOverview",

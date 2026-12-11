@@ -62,6 +62,10 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.nearbyProviderZonities(w, r)
 		return
 	}
+	if r.URL.Path == "/internal/v1/provider-zonities/operator" {
+		h.operatorProviderZonities(w, r)
+		return
+	}
 	if r.URL.Path == "/internal/v1/provider-zonities" {
 		h.getProviderZonity(w, r)
 		return

@@ -52,6 +52,8 @@ modules:
     securityClass: restricted
     routes:
       - {method: GET, externalPath: "/api/v1/operator/providers", upstreamPath: "/api/operator/v1/providers", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/providers/zonity-administrators", upstreamPath: "/api/operator/v1/providers/zonity-administrators", permission: providers.manage}
+      - {method: PUT, externalPath: "/api/v1/operator/providers/zonity-administrators", upstreamPath: "/api/operator/v1/providers/zonity-administrators", permission: providers.manage}
   - name: offering-svc
     kind: platform
     requiredCapabilities: [provider-management]

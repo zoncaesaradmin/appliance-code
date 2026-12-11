@@ -66,6 +66,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/provider/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
+	mux.HandleFunc("/api/operator/v1/providers/zonity-administrators", h.operatorZonityAdministrators)
 	mux.HandleFunc("/internal/v1/providers/", h.providerAccess)
 	mux.HandleFunc("/internal/v1/provider-statistics", h.providerStatistics)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +139,12 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrNotFound):
 		code, message = http.StatusNotFound, "provider not found"
 		problemCode = "not_found"
+	case errors.Is(err, provider.ErrZonityAdministratorChanged):
+		code, message = http.StatusConflict, "The Zonity administrator changed. Review the latest assignment and try again."
+		problemCode = "zonity_administrator_changed"
+	case errors.Is(err, provider.ErrPrimaryProviderAdmin):
+		code, message = http.StatusConflict, "The operator manages the primary administrator for this Zonity."
+		problemCode = "primary_provider_administrator"
 	case errors.Is(err, provider.ErrInternalProviderName):
 		code, message = http.StatusConflict, "The internal provider name is set from the Zonity name."
 		problemCode = "internal_provider_name"

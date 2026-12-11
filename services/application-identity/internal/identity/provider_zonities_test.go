@@ -91,14 +91,14 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	call(path+"/nearby", url.Values{"latitude": {"12.9"}, "longitude": {"NaN"}}, key, http.StatusBadRequest)
 	query := url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}}
 	nearby := call(path+"/nearby", query, key, http.StatusOK)
-	var first nearbyProviderZonityPage
+	var first providerZonityPage
 	if err := json.Unmarshal(nearby.Body.Bytes(), &first); err != nil || len(first.Zonities) != 1 ||
 		first.Zonities[0].ID != ownedID || first.NextOffset == nil || *first.NextOffset != 25 || first.PreviousOffset != nil {
 		t.Fatalf("unexpected first nearby page: %s (%v)", nearby.Body, err)
 	}
 	query.Set("offset", "25")
 	nearby = call(path+"/nearby", query, key, http.StatusOK)
-	var second nearbyProviderZonityPage
+	var second providerZonityPage
 	if err := json.Unmarshal(nearby.Body.Bytes(), &second); err != nil || len(second.Zonities) != 1 ||
 		second.Zonities[0].ID != anotherID || second.NextOffset != nil || second.PreviousOffset == nil || *second.PreviousOffset != 0 {
 		t.Fatalf("unexpected second nearby page: %s (%v)", nearby.Body, err)

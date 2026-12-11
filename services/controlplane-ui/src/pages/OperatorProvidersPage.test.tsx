@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OperatorProvidersPage } from "./OperatorProvidersPage";
 
-const api = vi.hoisted(() => ({ listOperatorProviders: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn(), reviewOperatorOfferingAccessRequest: vi.fn() }));
+const api = vi.hoisted(() => ({ listOperatorProviders: vi.fn(), listZonityAdministrators: vi.fn(), assignZonityAdministrator: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn(), reviewOperatorOfferingAccessRequest: vi.fn() }));
 vi.mock("../workspaces/operator/api", () => ({ operatorClient: api }));
 let element: HTMLDivElement;
 let root: Root;
@@ -90,7 +90,7 @@ it("shows failed reads as errors and retries only the active resource", async ()
   await act(async () => root.render(<OperatorProvidersPage pathname="/operator/providers" />));
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Network unavailable");
   expect(element.textContent).not.toContain("No providers yet");
-  await act(async () => (element.querySelector('button') as HTMLButtonElement).click());
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "Retry provider network")!.click());
   expect(api.listOperatorProviders).toHaveBeenCalledTimes(2);
   expect(api.listOfferingCatalog).not.toHaveBeenCalled();
 });
@@ -112,4 +112,40 @@ it("uses opaque next/previous cursors without prefetching other operator resourc
   expect(api.listOperatorOfferingAccessRequests).toHaveBeenCalledTimes(2);
   expect(api.listOfferingCatalog).not.toHaveBeenCalled();
   expect(api.listOperatorProviders).not.toHaveBeenCalled();
+});
+
+it("assigns and transfers a Zonity administrator using the displayed revision", async () => {
+  const zone = { id: "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae", name: "Terrace Commons" };
+  const created = { ...zone, provider_name: "Terrace Commons Administration", revision: "provider:1" };
+  api.listZonityAdministrators.mockResolvedValue({ zonities: [{ ...zone, revision: "unassigned" }] });
+  api.assignZonityAdministrator.mockResolvedValueOnce(created).mockResolvedValueOnce({ ...created, revision: "provider:2" });
+
+  const click = async (text: string) => {
+    const button = [...element.querySelectorAll("button")].find(item => item.textContent === text)!;
+    await act(async () => button.click());
+  };
+  const enterPhone = async (phone: string) => {
+    const input = element.querySelector<HTMLInputElement>('input[type="tel"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, phone);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  await act(async () => root.render(<OperatorProvidersPage pathname="/operator/providers" />));
+  expect(api.listZonityAdministrators).not.toHaveBeenCalled();
+  await click("Zonity administrators");
+  await click("Assign");
+  await enterPhone("+19999990002");
+  await click("Assign administrator");
+  expect(api.assignZonityAdministrator).toHaveBeenNthCalledWith(1, { zonity_id: zone.id, phone: "+19999990002", revision: "unassigned" });
+  expect(element.textContent).toContain("Administrator assigned.");
+
+  await click("Transfer");
+  expect(element.textContent).toContain("The previous primary administrator will lose access");
+  await enterPhone("+19999990003");
+  await click("Transfer administrator");
+  expect(api.assignZonityAdministrator).toHaveBeenNthCalledWith(2, { zonity_id: zone.id, phone: "+19999990003", revision: "provider:1" });
+  expect(element.querySelector('input[type="tel"]')).toBeNull();
+  expect(element.textContent).toContain("Administrator transferred.");
 });

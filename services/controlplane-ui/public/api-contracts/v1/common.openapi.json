@@ -4959,6 +4959,63 @@
           }
         }
       },
+      "ZonityAdministratorPhone": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{7,14}$"
+      },
+      "ZonityAdministratorRevision": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "OperatorZonityAdministrator": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProviderSetupZonityID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "$ref": "#/components/schemas/ZonityAdministratorRevision"
+          }
+        }
+      },
+      "OperatorZonityAdministratorPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "zonities"
+        ],
+        "properties": {
+          "zonities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorZonityAdministrator"
+            }
+          },
+          "next_offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "previous_offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "ProviderSetupZonityID": {
         "type": "string",
         "format": "uuid",

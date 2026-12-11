@@ -41,34 +41,20 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	if !in.Valid(actorID, accountID) || zonity.ID != in.ZonityID || zonityName == "" {
 		return Provider{}, false, ErrInvalid
 	}
-	id, err := newID()
-	if err != nil {
-		return Provider{}, false, err
-	}
-	links, err := json.Marshal([]ManagedZonity{zonity})
-	if err != nil {
-		return Provider{}, false, fmt.Errorf("encode managed Zonity: %w", err)
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Provider{}, false, fmt.Errorf("begin internal provider: %w", err)
 	}
 	defer tx.Rollback()
 
-	var item Provider
-	err = scanProvider(tx.QueryRowContext(ctx, `
-		INSERT INTO provider_providers(id,operator_account_id,name,description,provider_type,managed_zonities)
-		VALUES($1,$2,$3,'','internal',$4)
-		ON CONFLICT ((managed_zonities->0->>'id')) WHERE active AND provider_type='internal' DO NOTHING
-		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`,
-		id, accountID, zonityName+" Administration", links), &item)
+	item, err := s.insertInternalProvider(ctx, tx, accountID, actorID, zonity, zonityName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s.existingInternalProvider(ctx, tx, actorID, accountID, zonity.ID)
 	}
 	if err != nil {
 		return Provider{}, false, fmt.Errorf("create internal provider: %w", err)
 	}
-	if err := s.recordProviderCreation(ctx, tx, actorID, item.ID); err != nil {
+	if err := s.recordProviderCreation(ctx, tx, actorID, actorID, item.ID); err != nil {
 		return Provider{}, false, err
 	}
 	if err := s.audit(ctx, tx, actorID, item.ID, "provider.internal-claim.approved", "zonity", zonity.ID); err != nil {
@@ -79,6 +65,25 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	}
 	item.CreatedAt, item.UpdatedAt = item.CreatedAt.UTC(), item.UpdatedAt.UTC()
 	return item, true, nil
+}
+
+func (s *PostgresStore) insertInternalProvider(ctx context.Context, tx *sql.Tx, accountID, adminID string, zonity ManagedZonity, zonityName string) (Provider, error) {
+	id, err := newID()
+	if err != nil {
+		return Provider{}, err
+	}
+	links, err := json.Marshal([]ManagedZonity{zonity})
+	if err != nil {
+		return Provider{}, fmt.Errorf("encode managed Zonity: %w", err)
+	}
+	var item Provider
+	err = scanProvider(tx.QueryRowContext(ctx, `
+		INSERT INTO provider_providers(id,operator_account_id,name,description,provider_type,managed_zonities,primary_admin_user_id,primary_admin_version)
+		VALUES($1,$2,$3,'','internal',$4,$5,1)
+		ON CONFLICT ((managed_zonities->0->>'id')) WHERE active AND provider_type='internal' DO NOTHING
+		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`,
+		id, accountID, zonityName+" Administration", links, adminID), &item)
+	return item, err
 }
 
 func (s *PostgresStore) existingInternalProvider(ctx context.Context, tx *sql.Tx, actorID, accountID, zonityID string) (Provider, bool, error) {
@@ -99,10 +104,10 @@ func (s *PostgresStore) existingInternalProvider(ctx context.Context, tx *sql.Tx
 	return item, false, nil
 }
 
-func (s *PostgresStore) recordProviderCreation(ctx context.Context, tx *sql.Tx, actorID, providerID string) error {
+func (s *PostgresStore) recordProviderCreation(ctx context.Context, tx *sql.Tx, actorID, adminID, providerID string) error {
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`,
-		providerID, actorID); err != nil {
+		providerID, adminID); err != nil {
 		return fmt.Errorf("create provider membership: %w", err)
 	}
 	return s.audit(ctx, tx, actorID, providerID, "provider.created", "provider", providerID)
