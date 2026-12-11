@@ -6919,7 +6919,7 @@
       "get": {
         "operationId": "listVerifiedProviderZonities",
         "summary": "List active Zonity management assignments for a provider identity",
-        "description": "Returns the owned and still existing Zonities for the scoped application user.",
+        "description": "Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied, returns nearby assignments within 10 km, ordered nearest first.",
         "security": [
           {
             "internalProviderAuth": []
@@ -6954,6 +6954,24 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ZonityAdminUserID"
+            }
+          },
+          {
+            "name": "latitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
             }
           }
         ],

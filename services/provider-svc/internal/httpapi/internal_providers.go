@@ -17,7 +17,7 @@ import (
 
 type zonityAdminVerifier interface {
 	VerifyZonityAdmin(context.Context, string, string, string) (provider.ManagedZonity, error)
-	ListVerifiedZonities(context.Context, string, string) ([]provider.ManagedZonity, error)
+	ListVerifiedZonities(context.Context, string, string, url.Values) ([]provider.ManagedZonity, error)
 }
 
 type HTTPZonityAdminVerifier struct {
@@ -62,12 +62,19 @@ func (v *HTTPZonityAdminVerifier) VerifyZonityAdmin(ctx context.Context, account
 	return zonity, nil
 }
 
-func (v *HTTPZonityAdminVerifier) ListVerifiedZonities(ctx context.Context, account, actor string) ([]provider.ManagedZonity, error) {
+func (v *HTTPZonityAdminVerifier) ListVerifiedZonities(ctx context.Context, account, actor string, filters url.Values) ([]provider.ManagedZonity, error) {
 	query := url.Values{"operator_account_id": {account}, "application_user_id": {actor}}
+	for _, field := range []string{"latitude", "longitude"} {
+		if filters.Has(field) {
+			query[field] = filters[field]
+		}
+	}
 	var response struct {
 		Zonities []provider.ManagedZonity `json:"zonities"`
 	}
-	if _, err := v.readIdentity(ctx, "/internal/v1/zonity-admin-access/eligible-zonities", query, &response); err != nil {
+	if code, err := v.readIdentity(ctx, "/internal/v1/zonity-admin-access/eligible-zonities", query, &response); code == http.StatusBadRequest {
+		return nil, provider.ErrInvalid
+	} else if err != nil {
 		return nil, err
 	}
 	if response.Zonities == nil {
@@ -174,7 +181,7 @@ func (h Handler) eligibleZonities(w http.ResponseWriter, r *http.Request) {
 		writeProviderError(w, r, provider.ErrUnavailable)
 		return
 	}
-	zones, err := h.ZonityAdmin.ListVerifiedZonities(r.Context(), account, actor)
+	zones, err := h.ZonityAdmin.ListVerifiedZonities(r.Context(), account, actor, r.URL.Query())
 	if writeProviderError(w, r, err) {
 		return
 	}

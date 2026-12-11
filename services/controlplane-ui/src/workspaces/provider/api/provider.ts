@@ -24,7 +24,10 @@ export function createProviderClient(baseURL = "") {
     getProviderContext: (providerID?: string, signal?: AbortSignal) => request<ProviderContext>(`${routes.context}${providerID ? `?${new URLSearchParams({ provider_id: providerID })}` : ""}`, { signal }),
     listProviders: async (signal?: AbortSignal) => (await request<{ providers: ProviderSummary[] }>(routes.providers, { signal })).providers,
     createProvider: (body: CreateProviderRequest) => request<ProviderSummary>(routes.providers, { method: "POST", body }),
-    listInternalProviderZonities: async (signal?: AbortSignal) => (await request<EligibleProviderZonities>(routes.eligibleZonities, { signal })).zonities,
+    listInternalProviderZonities: async (location?: { latitude: number; longitude: number }, signal?: AbortSignal) => {
+      const query = location ? `?${new URLSearchParams({ latitude: String(location.latitude), longitude: String(location.longitude) })}` : "";
+      return (await request<EligibleProviderZonities>(`${routes.eligibleZonities}${query}`, { signal })).zonities;
+    },
     createInternalProvider: (body: CreateInternalProviderRequest) => request<ProviderSummary>(routes.internalProviders, { method: "POST", body }),
     updateProvider: (id: string, body: UpdateProviderRequest) => request<ProviderSummary>(providerPath(routes.profile, id), { method: "PATCH", body }),
     updateSettings: (id: string, body: ProviderSettings) => request<ProviderSettings>(providerPath(routes.settings, id), { method: "PATCH", body }),

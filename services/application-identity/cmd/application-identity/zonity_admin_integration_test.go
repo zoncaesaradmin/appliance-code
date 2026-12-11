@@ -47,7 +47,7 @@ func TestZonityManagementBootstrapHTTP(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(identity.Zone{
 			ID: zone, Name: "Terrace Commons", ZoneType: identity.ZoneTypeResidential,
-			OperatorAccountID: account, AccessScope: "platform_shared",
+			OperatorAccountID: account, AccessScope: "platform_shared", Latitude: 12.9, Longitude: 77.6,
 		})
 	}))
 	defer geo.Close()
@@ -88,9 +88,13 @@ func TestZonityManagementBootstrapHTTP(t *testing.T) {
 			t.Fatalf("verification lost authoritative Zonity name: %s", w.Body)
 		}
 	}
-	list := func(key, owner, user string, wantStatus, wantCount int) {
+	list := func(key, owner, user string, wantStatus, wantCount int, position ...string) {
 		t.Helper()
 		query := url.Values{"operator_account_id": {owner}, "application_user_id": {user}}
+		if len(position) == 2 {
+			query.Set("latitude", position[0])
+			query.Set("longitude", position[1])
+		}
 		r := httptest.NewRequest(http.MethodGet, verifyPath+"/eligible-zonities?"+query.Encode(), nil)
 		r.Header.Set("X-Appliance-Internal-Auth", key)
 		w := testdb.TraceHTTP(t, handler, r)
@@ -124,6 +128,9 @@ func TestZonityManagementBootstrapHTTP(t *testing.T) {
 	verify(providerKey, account, member, http.StatusNotFound)
 	verify(providerKey, account, admin, http.StatusOK)
 	list(providerKey, account, admin, http.StatusOK, 1)
+	list(providerKey, account, admin, http.StatusOK, 1, "12.89", "77.60")
+	list(providerKey, account, admin, http.StatusOK, 0, "0", "0")
+	list(providerKey, account, admin, http.StatusBadRequest, 0, "91", "77.60")
 	list(providerKey, foreign, admin, http.StatusOK, 0)
 
 	join, err := store.CreateZoneJoinRequest(ctx, member, account, zone, identity.MembershipTypeResident, 12.9, 77.6, time.Now())

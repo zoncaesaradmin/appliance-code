@@ -9,8 +9,8 @@ export function offeringStatus(offering: CatalogOffering) {
   if (access?.status === "pending") return { label: "Pending review", tone: "warning", hint: "The operator is reviewing this request." };
   if (access?.status === "rejected") return { label: "Declined", tone: "error", hint: "The operator declined this request." };
   if (access?.status !== "approved") return { label: "Approval required", tone: "neutral", hint: "Approval is required before this provider can offer it." };
-  if (!access.enabled) return { label: "Approved", tone: "neutral", hint: "Approved by the operator. Provider enablement is off." };
-  return { label: "Active", tone: "success", hint: "Access is active. Approved by the operator and enabled by this provider." };
+  if (!access.enabled) return { label: "Disabled", tone: "neutral", hint: "This offering is disabled." };
+  return { label: "Active", tone: "success", hint: "This offering is active." };
 }
 
 export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, openPath }: {
@@ -26,14 +26,12 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
   const status = offeringStatus(offering);
   const canRequest = canManage && offering.authorized_actions.includes("request");
   const canToggle = canManage && offering.authorized_actions.includes(enabled ? "disable" : "enable");
-  const reviewNote = access?.review_reason?.trim();
+  const reviewNote = access?.reviewed_by !== "system:approval-policy" && access?.review_reason?.trim();
   const description = offering.description?.trim();
   return <li className="workspace-resource provider-resource-row provider-offering-row">
     <h2>{openPath ? <ResourceLink href={openPath} aria-label={`Open ${offering.name}`}>{offering.name}</ResourceLink> : offering.name}</h2>
     <div className="provider-resource-row__controls" role="group" aria-label="Status">
-      {status.label !== "Approval required" && <span className={`provider-offering-row__status workspace-status--${status.tone}`} title={status.hint}>
-        <span className={status.tone === "success" ? "provider-offering-row__active-label" : undefined}>{status.label}</span>
-      </span>}
+      {status.label !== "Approval required" && <span className={`provider-offering-row__status workspace-status--${status.tone}`} role="img" aria-label={status.label} title={status.hint} />}
       <ToggleSwitch name={offering.name} enabled={enabled} disabled={(!canToggle && !(canRequest && !enabled)) || saving} showState={false}
         onChange={() => { if (!enabled && canRequest) onRequest(); else onToggle(!enabled); }} />
     </div>

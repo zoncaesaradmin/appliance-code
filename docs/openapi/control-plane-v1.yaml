@@ -11286,7 +11286,9 @@ paths:
     get:
       operationId: listVerifiedProviderZonities
       summary: List active Zonity management assignments for a provider identity
-      description: Returns the owned and still existing Zonities for the scoped application user.
+      description: >-
+        Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied,
+        returns nearby assignments within 10 km, ordered nearest first.
       security:
         - internalProviderAuth: []
       x-zon:
@@ -11311,6 +11313,18 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/ZonityAdminUserID'
+        - name: latitude
+          in: query
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
       responses:
         '200':
           $ref: '#/components/responses/ManagedProviderZonities'
@@ -11528,9 +11542,23 @@ paths:
       summary: List Zonities available for internal provider setup
       description: >-
         Returns Zonities for which the caller has active management authority and which have no active
-        internal provider. An account without eligible Zonities receives an empty list.
+        internal provider. When a location is provided, both coordinates are required and results within 10 km
+        are ordered nearest first. An account without matches receives an empty list.
       security:
         - providerSession: []
+      parameters:
+        - name: latitude
+          in: query
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
       x-zon:
         owner: provider-svc
         visibility: public

@@ -2716,7 +2716,7 @@ export interface paths {
         };
         /**
          * List active Zonity management assignments for a provider identity
-         * @description Returns the owned and still existing Zonities for the scoped application user.
+         * @description Returns existing, owned Zonities for the scoped application user. If both coordinates are supplied, returns nearby assignments within 10 km, ordered nearest first.
          */
         get: operations["listVerifiedProviderZonities"];
         put?: never;
@@ -2843,7 +2843,7 @@ export interface paths {
         };
         /**
          * List Zonities available for internal provider setup
-         * @description Returns Zonities for which the caller has active management authority and which have no active internal provider. An account without eligible Zonities receives an empty list.
+         * @description Returns Zonities for which the caller has active management authority and which have no active internal provider. When a location is provided, both coordinates are required and results within 10 km are ordered nearest first. An account without matches receives an empty list.
          */
         get: operations["listEligibleProviderZonities"];
         put?: never;
@@ -11232,6 +11232,8 @@ export interface operations {
             query: {
                 operator_account_id: string;
                 application_user_id: components["schemas"]["ZonityAdminUserID"];
+                latitude?: number;
+                longitude?: number;
             };
             header?: never;
             path?: never;
@@ -11400,7 +11402,10 @@ export interface operations {
     };
     listEligibleProviderZonities: {
         parameters: {
-            query?: never;
+            query?: {
+                latitude?: number;
+                longitude?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

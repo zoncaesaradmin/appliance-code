@@ -3,8 +3,8 @@
   "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
   "operations": {
     "createInternalProvider": {"owner":"provider-svc","statuses":[200,201,403,409]},
-    "listEligibleProviderZonities": {"owner":"provider-svc","statuses":[200,403]},
-    "listVerifiedProviderZonities": {"owner":"application-identity","statuses":[200,403]},
+    "listEligibleProviderZonities": {"owner":"provider-svc","statuses":[200,400,403]},
+    "listVerifiedProviderZonities": {"owner":"application-identity","statuses":[200,400,403]},
     "provisionInitialZonityAdmin": {"owner":"application-identity","statuses":[200,403]},
     "provisionProxiedInitialZonityAdmin": {"owner":"application-identity","statuses":[200,403,404,409]},
     "verifyZonityAdminAccess": {"owner":"application-identity","statuses":[200,403,404]},

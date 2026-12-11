@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"database/sql"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -261,6 +263,17 @@ func (h HTTPHandler) listVerifiedProviderZonities(w http.ResponseWriter, r *http
 		authError(w, r, http.StatusBadRequest, "Invalid Zonity administrator scope.")
 		return
 	}
+	nearby := query.Has("latitude") || query.Has("longitude")
+	var latitude, longitude float64
+	if nearby {
+		var latErr, lonErr error
+		latitude, latErr = strconv.ParseFloat(query.Get("latitude"), 64)
+		longitude, lonErr = strconv.ParseFloat(query.Get("longitude"), 64)
+		if latErr != nil || lonErr != nil || !validCoordinates(latitude, longitude) {
+			authError(w, r, http.StatusBadRequest, "Choose a valid location.")
+			return
+		}
+	}
 	store, ok := h.zonityAdminStore()
 	if !ok {
 		authError(w, r, http.StatusServiceUnavailable, "Zonity verification is unavailable.")
@@ -271,7 +284,7 @@ func (h HTTPHandler) listVerifiedProviderZonities(w http.ResponseWriter, r *http
 		authError(w, r, http.StatusServiceUnavailable, "Zonity verification is unavailable.")
 		return
 	}
-	zones := make([]managedZonity, 0, len(ids))
+	matches := make([]Zone, 0, len(ids))
 	for _, id := range ids {
 		zone, err := h.Service.ownedZonity(r.Context(), account, id)
 		if errors.Is(err, errZonityAdminNotFound) {
@@ -281,6 +294,19 @@ func (h HTTPHandler) listVerifiedProviderZonities(w http.ResponseWriter, r *http
 			authError(w, r, http.StatusServiceUnavailable, "Zonity verification is unavailable.")
 			return
 		}
+		if nearby {
+			zone.Distance = haversineKM(latitude, longitude, zone.Latitude, zone.Longitude)
+			if zone.Distance > onboardingRadiusKM {
+				continue
+			}
+		}
+		matches = append(matches, zone)
+	}
+	if nearby {
+		slices.SortStableFunc(matches, func(a, b Zone) int { return cmp.Compare(a.Distance, b.Distance) })
+	}
+	zones := make([]managedZonity, 0, len(matches))
+	for _, zone := range matches {
 		zones = append(zones, managedZonity{ID: zone.ID, Name: zone.Name})
 	}
 	writeAuthJSON(w, http.StatusOK, map[string][]managedZonity{"zonities": zones})

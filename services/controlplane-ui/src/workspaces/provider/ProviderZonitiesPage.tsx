@@ -94,7 +94,7 @@ function ZonityCoverageRow({ zone, offerings, configured, disabled, onToggle }: 
           const available = isEnabledMenuOffering(offering);
           const status = offeringStatus(offering);
           return <li className="offering-menu-row" key={offering.slug}>
-            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Approved" ? "Enable offering first" : status.label}</p>}</div>
+            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable offering first" : status.label}</p>}</div>
             <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
               onChange={() => onToggle(offering.slug, !enabled)} showState={false} />
           </li>;

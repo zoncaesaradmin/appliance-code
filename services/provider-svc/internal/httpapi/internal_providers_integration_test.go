@@ -58,7 +58,11 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(verified)
 		case "/internal/v1/zonity-admin-access/eligible-zonities":
 			zones := []provider.ManagedZonity{}
-			if authorized {
+			if query.Get("latitude") == "91" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if authorized && (!query.Has("latitude") || (query.Get("latitude") == "12.9" && query.Get("longitude") == "77.6")) {
 				zones = append(zones, verified)
 			}
 			_ = json.NewEncoder(w).Encode(map[string][]provider.ManagedZonity{"zonities": zones})
@@ -92,9 +96,9 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		return w
 	}
 
-	eligible := func(user, audience string, want, count int) {
+	eligible := func(user, audience string, want, count int, filters ...string) {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodGet, "/api/provider/v1/provider/eligible-zonities", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/provider/v1/provider/eligible-zonities"+strings.Join(filters, ""), nil)
 		req.Header.Set("X-Appliance-Auth-Audience", audience)
 		req.Header.Set("X-Appliance-Operator-User-ID", user)
 		req.Header.Set("X-Appliance-Operator-Account-ID", account)
@@ -115,6 +119,9 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	eligible(outsider, "provider", http.StatusOK, 0)
 	eligible(badReply, "provider", http.StatusServiceUnavailable, 0)
 	eligible(admin, "provider", http.StatusOK, 1)
+	eligible(admin, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6")
+	eligible(admin, "provider", http.StatusOK, 0, "?latitude=0&longitude=0")
+	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=91&longitude=77.6")
 
 	external, err := store.Create(ctx, admin, provider.CreateInput{Name: "External business", OperatorAccountID: account})
 	if err != nil || external.ProviderType != "external" || external.ManagedZonities == nil || len(external.ManagedZonities) != 0 {

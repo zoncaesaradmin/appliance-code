@@ -281,7 +281,7 @@ it("creates a provider directly from a completed profile", async () => {
 it("keeps the editable profile on its own route", async () => {
   await render("/provider/profile");
   expect(element.querySelector("form")).not.toBeNull();
-  expect(element.textContent).toContain("Provider profile");
+  expect(element.querySelector("h1")?.textContent).toBe("Profile");
 });
 
 it("uses one direct list with distinct loading, failure and empty states", async () => {
@@ -353,7 +353,7 @@ it("requests and enables participation in one action when approval is automatic"
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
   await click('[role="switch"]');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
-  expect(element.querySelector(".provider-offering-row__status")?.textContent).toBe("Active");
+  expect(element.querySelector(".provider-offering-row__status")?.getAttribute("aria-label")).toBe("Active");
   expect(element.textContent).toContain("Sample enabled.");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
@@ -367,13 +367,21 @@ it("keeps saved switch state when enablement fails", async () => {
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
 });
 
-it("enables approved participation and reloads its authoritative composed switch state", async () => {
-  api.listOperatorOfferings.mockResolvedValueOnce([offering({ participation: access({ enabled: false }), authorized_actions: ["enable"] })]).mockResolvedValueOnce([offering()]);
-  api.setProviderOfferingAccess.mockResolvedValue(access());
+it("toggles approved participation and reloads the saved state without a visible status label", async () => {
+  const disabled = offering({ participation: access({ enabled: false }), authorized_actions: ["enable"] });
+  api.listOperatorOfferings.mockResolvedValueOnce([disabled]).mockResolvedValueOnce([offering()]).mockResolvedValueOnce([disabled]);
+  api.setProviderOfferingAccess.mockResolvedValueOnce(access()).mockResolvedValueOnce(access({ enabled: false }));
   await render("/provider/offerings");
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", true);
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
+  await click('[role="switch"]');
+  expect(api.setProviderOfferingAccess).toHaveBeenLastCalledWith(provider.id, "sample", false);
+  expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+  const dot = element.querySelector(".provider-offering-row__status");
+  expect(dot?.getAttribute("aria-label")).toBe("Disabled");
+  expect(dot?.textContent).toBe("");
+  expect(element.textContent).not.toContain("Approved");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
 
@@ -396,17 +404,20 @@ it("omits unavailable offerings with no enabled participation", async () => {
 
 it("shows platform access and the saved provider setting independently in compact rows", async () => {
   api.listOperatorOfferings.mockResolvedValue([
-    offering({ slug: "water-can", name: "Water cans", description: "Water delivery.", participation: access({ review_reason: "auto-approved by policy" }) }),
+    offering({ slug: "water-can", name: "Water cans", description: "Water delivery.", participation: access({ reviewed_by: "system:approval-policy", review_reason: "auto-approved by policy" }) }),
     offering({ slug: "pending", name: "Pending offering", participation: access({ status: "pending", enabled: false }), authorized_actions: [] }),
-    offering({ slug: "declined", name: "Declined offering", participation: access({ status: "rejected", enabled: false }), authorized_actions: ["request"] }),
+    offering({ slug: "declined", name: "Declined offering", participation: access({ status: "rejected", enabled: false, review_reason: "Supply a service area." }), authorized_actions: ["request"] }),
     offering({ slug: "suspended", name: "Suspended offering", participation: access({ suspended: true }) }),
     offering({ slug: "available", name: "Available offering", participation: access({ enabled: false }), authorized_actions: ["enable"] })
   ]);
   await render("/provider/offerings");
   const rows = Array.from(element.querySelectorAll(".provider-offering-row"));
-  expect(rows.map(row => row.querySelector(".provider-offering-row__status")?.textContent)).toEqual(["Active", "Pending review", "Declined", "Suspended", "Approved"]);
-  expect(rows[0].querySelector(".provider-offering-row__status")?.getAttribute("title")).toContain("Approved by the operator");
-  expect(rows[0].querySelector(".provider-offering-row__description")?.textContent).toBe("Water delivery. Operator note · auto-approved by policy");
+  const dots = rows.map(row => row.querySelector(".provider-offering-row__status"));
+  expect(dots.map(dot => dot?.textContent)).toEqual(["", "", "", "", ""]);
+  expect(dots.map(dot => dot?.getAttribute("aria-label"))).toEqual(["Active", "Pending review", "Declined", "Suspended", "Disabled"]);
+  expect(dots[0]?.classList.contains("workspace-status--success")).toBe(true);
+  expect(rows[0].querySelector(".provider-offering-row__description")?.textContent).toBe("Water delivery.");
+  expect(rows[2].querySelector(".provider-offering-row__description")?.textContent).toContain("Operator note · Supply a service area.");
   expect(rows[0].textContent).not.toContain("water-can");
   expect(rows[1].querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(true);
   expect(rows[2].querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");

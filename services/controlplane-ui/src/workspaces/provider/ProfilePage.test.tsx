@@ -5,6 +5,9 @@ import { ResourceBoundary } from "../../platform/ResourceBoundary";
 import { ProviderContextBoundary } from "./ProviderContext";
 import { ProviderProfilePage } from "./ProfilePage";
 
+vi.mock("../../components/LocationMap", () => ({ LocationMap: ({ onSelect }: { onSelect: (position: { latitude: number; longitude: number }) => void }) =>
+  <button type="button" onClick={() => onSelect({ latitude: 13, longitude: 77.6 })}>Pin this point</button> }));
+
 const contextPath = "/api/provider/v1/provider/me";
 const createPath = "/api/provider/v1/provider/internal-providers";
 const eligibilityPath = "/api/provider/v1/provider/eligible-zonities";
@@ -50,10 +53,11 @@ async function enterName(name: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-async function chooseZonity(id: string) {
-  const select = element.querySelector("select")!;
+async function choose(label: string, value: string) {
+  const field = [...element.querySelectorAll("label")].find(item => item.firstChild?.textContent === label)!;
+  const select = field.querySelector("select")!;
   await act(async () => {
-    select.value = id;
+    select.value = value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
@@ -73,16 +77,17 @@ it("creates from a verified selection and refreshes the profile using the provid
 
   await render();
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
-  await click("Set up an internal provider");
-  const select = element.querySelector("select")!;
-  expect(Array.from(select.options, (option) => option.textContent)).toEqual(["Choose an eligible Zonity", "North Court", "South Court"]);
-  expect(select.value).toBe("");
+  expect(element.querySelector("select")?.value).toBe("external");
   await enterName("  Court Services  ");
+  await choose("Provider type", "internal");
+  const select = element.querySelectorAll("select")[1];
+  expect(Array.from(select.options, (option) => option.textContent)).toEqual(["Choose a Zonity", "North Court", "South Court"]);
+  expect(select.value).toBe("");
   const submit = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   expect(submit.disabled).toBe(true);
 
-  await chooseZonity(zonities[1].id);
-  await click("Create internal provider");
+  await choose("Managed Zonity", zonities[1].id);
+  await click("Save provider profile");
   const writes = fetchMock.mock.calls.filter(([, init]) => init.method === "POST");
   expect(writes).toHaveLength(1);
   const [[path, init]] = writes;
@@ -109,7 +114,7 @@ it("allows external registration after an internal provider has been set up", as
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await click("Set up an external provider");
+  await click("Add provider");
   expect(element.querySelector<HTMLInputElement>("input")?.value).toBe("");
   await enterName("Water Delivery");
   await click("Save provider profile");
@@ -117,7 +122,7 @@ it("allows external registration after an internal provider has been set up", as
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0][1].body))).toEqual({ name: "Water Delivery", description: "" });
   expect([...element.querySelectorAll("option")].map(option => option.textContent)).toEqual(["Choose a provider", "Court Services", "Water Delivery"]);
-  expect(element.textContent).not.toContain("Set up an external provider");
+  expect(element.querySelectorAll("form")).toHaveLength(0);
 });
 
 it("shows eligibility failures separately from an empty list and leaves external setup available", async () => {
@@ -127,15 +132,14 @@ it("shows eligibility failures separately from an empty list and leaves external
     .mockResolvedValueOnce(json({ zonities: [] }));
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await click("Set up an internal provider");
+  await choose("Provider type", "internal");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Eligibility unavailable");
-  expect(element.textContent).not.toContain("No Zonities are currently eligible");
-  expect(element.querySelector("form")).toBeNull();
-  await click("Retry eligible Zonities");
-  expect(element.textContent).toContain("No Zonities are currently eligible");
-  expect(element.querySelector("dl")?.textContent).toBe("Your account referencestaff");
-  expect(element.querySelector("form")).toBeNull();
-  await click("Back to external provider setup");
+  expect(element.textContent).not.toContain("No Zonities available");
+  await click("Retry Zonities");
+  expect(element.textContent).toContain("No Zonities available to manage");
+  expect(element.textContent).not.toMatch(/appliance|account reference|\bstaff\b/i);
+  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  await choose("Provider type", "external");
   expect(element.querySelector("form")?.textContent).toContain("Save provider profile");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
 });
@@ -154,13 +158,40 @@ it("keeps the draft and requires a new selection when the chosen Zonity becomes 
   vi.stubGlobal("fetch", fetchMock);
 
   await render();
-  await click("Set up an internal provider");
-  await chooseZonity(zonities[0].id);
+  await choose("Provider type", "internal");
+  await choose("Managed Zonity", zonities[0].id);
   await enterName("Court Services");
-  await click("Create internal provider");
+  await click("Save provider profile");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("already has an internal provider");
   expect(element.querySelector("input")?.value).toBe("Court Services");
-  expect(element.querySelector("select")?.value).toBe("");
+  expect(element.querySelectorAll("select")[1]?.value).toBe("");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   expect(fetchMock.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
+});
+
+it("filters available Zonities by the current location and can show all again", async () => {
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === contextPath) return json(emptyContext);
+    if (path === eligibilityPath) return json({ zonities });
+    if (path === eligibilityPath + "?latitude=12.9&longitude=77.6") return json({ zonities: [zonities[1]] });
+    if (path === eligibilityPath + "?latitude=13&longitude=77.6") return json({ zonities: [] });
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (success: PositionCallback) => success({
+    coords: { latitude: 12.9, longitude: 77.6 }, timestamp: Date.now()
+  } as GeolocationPosition) } });
+  await render();
+  await choose("Provider type", "internal");
+  await enterName("Court Services");
+  await click("Use current location");
+  expect([...element.querySelectorAll("select")][1].textContent).toContain("South Court");
+  expect([...element.querySelectorAll("select")][1].textContent).not.toContain("North Court");
+  expect(element.querySelector("input")?.value).toBe("Court Services");
+  await click("Show all Zonities");
+  expect([...element.querySelectorAll("select")][1].textContent).toContain("North Court");
+  await click("Choose on map");
+  await click("Pin this point");
+  await click("Use this location");
+  expect(element.textContent).toContain("No nearby Zonities available");
 });

@@ -5,7 +5,7 @@ offerings:
     providerTypes: [external]
     name: Water can service
     menuEnabled: true
-    description: Delivery of drinking water cans to a Zonity.
+    description: Delivery to a Zonity.
   - slug: common-fund
     providerTypes: [external]
     name: Common fund

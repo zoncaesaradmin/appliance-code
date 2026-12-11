@@ -10168,10 +10168,30 @@
       "get": {
         "operationId": "listEligibleProviderZonities",
         "summary": "List Zonities available for internal provider setup",
-        "description": "Returns Zonities for which the caller has active management authority and which have no active internal provider. An account without eligible Zonities receives an empty list.",
+        "description": "Returns Zonities for which the caller has active management authority and which have no active internal provider. When a location is provided, both coordinates are required and results within 10 km are ordered nearest first. An account without matches receives an empty list.",
         "security": [
           {
             "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
           }
         ],
         "x-zon": {
