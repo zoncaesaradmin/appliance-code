@@ -74,6 +74,32 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 
 const zoneMembershipKind = "zone-membership"
 
+func (s *PostgresStore) activeMembershipOfType(ctx context.Context, userID string, membershipType MembershipType) (ActiveMembership, error) {
+	membership := ActiveMembership{MembershipType: membershipType}
+	err := s.db.QueryRowContext(ctx, `
+		SELECT operator_account_id, zone_id FROM identity_zone_memberships
+		WHERE user_id=$1 AND membership_type=$2 AND status='active'
+	`, userID, membershipType).Scan(&membership.OperatorAccountID, &membership.ZoneID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ActiveMembership{}, nil
+	}
+	if err != nil {
+		return ActiveMembership{}, fmt.Errorf("load active membership by type: %w", err)
+	}
+	return membership, nil
+}
+
+func (s *PostgresStore) revokeMissingMembership(ctx context.Context, userID string, membership ActiveMembership) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE identity_zone_memberships SET status='revoked'
+		WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND membership_type=$4 AND status='active'
+	`, userID, membership.OperatorAccountID, membership.ZoneID, membership.MembershipType)
+	if err != nil {
+		return fmt.Errorf("revoke membership in missing Zonity: %w", err)
+	}
+	return nil
+}
+
 func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, now time.Time) (JoinRequest, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

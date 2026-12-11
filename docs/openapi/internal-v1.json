@@ -4476,6 +4476,26 @@
           }
         }
       },
+      "MonthlyFeeRoster": {
+        "type": "object",
+        "required": [
+          "zonity_name",
+          "members"
+        ],
+        "properties": {
+          "zonity_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "members": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeMember"
+            }
+          }
+        }
+      },
       "MonthlyFeeMember": {
         "type": "object",
         "required": [
@@ -5602,6 +5622,15 @@
             }
           },
           {
+            "name": "ids",
+            "in": "query",
+            "description": "Restrict distance-mode results before pagination to up to 100 comma-separated Zonity IDs.",
+            "schema": {
+              "type": "string",
+              "maxLength": 3699
+            }
+          },
+          {
             "name": "owned_only",
             "in": "query",
             "description": "Limit results to Zonities owned by the account.",
@@ -6688,14 +6717,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Active members and masked phone suffixes.",
+            "description": "The verified Zonity name and active members with masked phone suffixes.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MonthlyFeeMember"
-                  }
+                  "$ref": "#/components/schemas/MonthlyFeeRoster"
                 }
               }
             }

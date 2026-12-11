@@ -20,9 +20,16 @@ export function ProviderProfilePage() {
     </div>}
     {creating
       ? <ProviderProfileForm key="new" onCancel={adding ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
-      : provider
-        ? <ProviderProfileForm key={provider.id} provider={provider} />
-        : <p>Choose a provider to view its profile.</p>}
+      : !provider
+        ? <p>Choose a provider to view its profile.</p>
+        : provider.provider_type === "internal"
+          ? <dl className="workspace-resource workspace-details">
+            <div><dt>Name</dt><dd>{provider.name}</dd></div>
+            <div><dt>Provider type</dt><dd>Internal provider</dd></div>
+            {!!provider.managed_zonities?.length &&
+              <div><dt>Managed Zonity</dt><dd>{provider.managed_zonities.map(zone => zone.name).join(", ")}</dd></div>}
+          </dl>
+          : <ProviderProfileForm key={provider.id} provider={provider} />}
   </section>;
 }
 
@@ -48,7 +55,6 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
     baseline.current = next;
   }, [provider?.name, provider?.description]);
 
-  const internalProfile = provider?.provider_type === "internal";
   const choosingZonity = !provider && type === "internal";
   const searchLocation = choosingZonity ? location : undefined;
   const eligible = useResource(signal => searchLocation ? providerClient.listInternalProviderZonities(searchLocation, offset, signal) : Promise.resolve({ zonities: [] }), {
@@ -66,7 +72,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
   }
   const readOnly = Boolean(provider && !canManage);
   const canSave = !readOnly && !action.working &&
-    (choosingZonity ? !!selected && !pageBusy : internalProfile || Boolean(name.trim()));
+    (choosingZonity ? !!selected && !pageBusy : Boolean(name.trim()));
 
   return <>
     {provider && <ReadOnlyNotice canManage={canManage} />}
@@ -75,8 +81,8 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
       if (!canSave) return;
       const profile = { name: name.trim(), description: description.trim() };
       const save = () => {
-        if (choosingZonity && selected) return providerClient.createInternalProvider({ zonity_id: selected.id });
-        if (provider) return providerClient.updateProvider(provider.id, internalProfile ? { description: profile.description } : profile);
+        if (choosingZonity && selected) return providerClient.createProvider({ provider_type: "internal", zonity_id: selected.id });
+        if (provider) return providerClient.updateProvider(provider.id, profile);
         return providerClient.createProvider(profile);
       };
       void action.run(save, saved => {
@@ -94,19 +100,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
       }, choosingZonity ? "Request approved." : "Provider profile saved.",
       choosingZonity ? () => Promise.all([refresh(), eligible.retry()]) : () => refresh());
     }}>
-      {!choosingZonity && <>
-        {!internalProfile && <label className="workspace-field">Name
-          <input className="workspace-input" value={name} onChange={event => setName(event.target.value)} required maxLength={160} readOnly={readOnly} />
-        </label>}
-        <label className="workspace-field">Description (optional)
-          <textarea className="workspace-input" value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={2000} readOnly={readOnly} />
-        </label>
-      </>}
-      {provider ? <dl className="workspace-details">
-        {internalProfile && <div><dt>Name</dt><dd>{provider.name}</dd></div>}
-        <div><dt>Provider type</dt><dd>{provider.provider_type === "internal" ? "Internal provider" : "External provider"}</dd></div>
-        {!!provider.managed_zonities?.length && <div><dt>Managed Zonity</dt><dd>{provider.managed_zonities.map(zone => zone.name).join(", ")}</dd></div>}
-      </dl> : <label className="workspace-field">Provider type
+      {!provider && <label className="workspace-field">Provider type
         <select className="workspace-input" value={type} disabled={action.working} onChange={event => {
           setType(event.target.value === "internal" ? "internal" : "external");
           setZonityID("");
@@ -115,6 +109,17 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
           <option value="internal">Internal provider</option>
         </select>
       </label>}
+      {!choosingZonity && <>
+        <label className="workspace-field">Name
+          <input className="workspace-input" value={name} onChange={event => setName(event.target.value)} required maxLength={160} readOnly={readOnly} />
+        </label>
+        <label className="workspace-field">Description (optional)
+          <textarea className="workspace-input" value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={2000} readOnly={readOnly} />
+        </label>
+      </>}
+      {provider && <dl className="workspace-details">
+        <div><dt>Provider type</dt><dd>External provider</dd></div>
+      </dl>}
       {choosingZonity && <>
         <p className="workspace-muted">Join the Zonity in the customer app before requesting to manage it.</p>
         <ProviderZonityLocation location={location} disabled={action.working} onChange={next => {

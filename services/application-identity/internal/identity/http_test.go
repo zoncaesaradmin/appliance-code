@@ -127,3 +127,33 @@ func TestProviderForwardAuthRejectsCustomerSession(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
 	}
 }
+
+func TestProviderProfileCreationRequiresProviderOrigin(t *testing.T) {
+	const origin = "https://provider.example.test"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"application_user_id":"0123456789abcdef0123456789abcdef","operator_account_id":"default-operator-account","audience":"provider","channel_id":"provider-web","auth_method":"mobile_otp"}`)
+	}))
+	defer upstream.Close()
+	handler := HTTPHandler{AuthServiceURL: upstream.URL, AuthClient: upstream.Client(), ProviderAllowedOrigin: origin}
+	for _, test := range []struct {
+		method string
+		origin string
+		status int
+	}{
+		{http.MethodPost, origin, http.StatusOK},
+		{http.MethodPost, "", http.StatusForbidden},
+		{http.MethodPost, "https://other.example.test", http.StatusForbidden},
+		{http.MethodGet, "", http.StatusOK},
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
+		request.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
+		request.Header.Set("X-Forwarded-Method", test.method)
+		request.Header.Set("X-Forwarded-Uri", "/api/provider/v1/provider/providers")
+		request.Header.Set("Origin", test.origin)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != test.status {
+			t.Errorf("%s with origin %q: got %d, want %d", test.method, test.origin, response.Code, test.status)
+		}
+	}
+}

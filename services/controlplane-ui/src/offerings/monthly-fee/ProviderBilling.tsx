@@ -13,40 +13,29 @@ function currentMonth() {
 
 export function ProviderBilling() {
   const { provider } = useProviderContext();
-  return provider?.active ? <BillingWorkspace provider={provider.id} /> : <p>Complete your provider profile to manage monthly bills.</p>;
+  if (!provider?.active) return <p>Complete your provider profile to manage monthly bills.</p>;
+  if (provider.provider_type !== "internal") return <p>Monthly bills are available to internal providers.</p>;
+  return <BillingWorkspace key={provider.id} provider={provider.id} />;
 }
 
 function BillingWorkspace({ provider }: { provider: string }) {
-  const [zone, setZone] = useState("");
   const [month, setMonth] = useState(currentMonth);
-  const overview = useResource(signal => monthlyFee.provider(provider, "", "", signal),
-    { key: ["provider", "monthly-fee", provider, "zonities"], staleTime: 0 });
   const action = useAction();
-  const zonities = overview.data?.zonities ?? [];
   return <section className="mobile-workspace__page monthly-billing">
     <h1>Monthly bills</h1>
     <div className="monthly-bill-line">
-      <label className="workspace-field">Zonity
-        <select className="workspace-input" value={zone} disabled={action.working} onChange={event => setZone(event.target.value)}>
-          <option value="">Choose a Zonity</option>
-          {zonities.map(item => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " · inactive"}</option>)}
-        </select>
-      </label>
       <label className="workspace-field">Billing month
         <input className="workspace-input" type="month" value={month} disabled={action.working} onChange={event => setMonth(event.target.value)} />
       </label>
     </div>
-    <ResourceState {...overview} label="billing Zonities" />
     <ActionFeedback {...action} />
-    {overview.data && !overview.error && !zonities.some(item => item.active) &&
-      <p>Link this internal provider to a Zonity to issue new bills.</p>}
-    {zone && month && <BillingPeriod key={`${zone}:${month}`} provider={provider} zone={zone} month={month} action={action} />}
+    {month && <BillingPeriod key={month} provider={provider} month={month} action={action} />}
   </section>;
 }
 
-function BillingPeriod({ provider, zone, month, action }: { provider: string; zone: string; month: string; action: ReturnType<typeof useAction> }) {
-  const resource = useResource(signal => monthlyFee.provider(provider, zone, month, signal),
-    { key: ["provider", "monthly-fee", provider, zone, month], staleTime: 0 });
+function BillingPeriod({ provider, month, action }: { provider: string; month: string; action: ReturnType<typeof useAction> }) {
+  const resource = useResource(signal => monthlyFee.provider(provider, month, signal),
+    { key: ["provider", "monthly-fee", provider, month], staleTime: 0 });
   const view = resource.data;
   const working = action.working || resource.refreshing || Boolean(resource.error);
   return <>
@@ -59,7 +48,7 @@ function BillingPeriod({ provider, zone, month, action }: { provider: string; zo
         </div>
       : view.can_issue
         ? <IssueForm view={view} month={month} working={working}
-            issue={input => void action.run(() => monthlyFee.issue(provider, { ...input, zonity_id: zone, month, revision: view.revision }), resource.reconcile, "Bills issued.", resource.retry)} />
+            issue={input => void action.run(() => monthlyFee.issue(provider, { ...input, month, revision: view.revision }), resource.reconcile, "Bills issued.", resource.retry)} />
         : !resource.error && <p>No bills were issued for this month.</p>)}
   </>;
 }

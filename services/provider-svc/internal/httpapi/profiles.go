@@ -36,14 +36,37 @@ func (h Handler) providers(w http.ResponseWriter, r *http.Request) {
 		status(w, http.StatusOK, map[string]any{"providers": items})
 	case http.MethodPost:
 		var input struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
+			Name         *string `json:"name"`
+			Description  *string `json:"description"`
+			ProviderType string  `json:"provider_type"`
+			ZonityID     *string `json:"zonity_id"`
 		}
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		item, err := h.Store.Create(r.Context(), actor, provider.CreateInput{Name: input.Name, Description: input.Description,
-			OperatorAccountID: strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))})
+		account := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
+		switch input.ProviderType {
+		case "internal":
+			if input.ZonityID == nil || input.Name != nil || input.Description != nil {
+				writeProviderError(w, r, provider.ErrInvalid)
+				return
+			}
+			h.createInternalProvider(w, r, actor, account, provider.InternalProviderInput{ZonityID: *input.ZonityID})
+			return
+		case "", "external":
+			if input.Name == nil || input.ZonityID != nil {
+				writeProviderError(w, r, provider.ErrInvalid)
+				return
+			}
+		default:
+			writeProviderError(w, r, provider.ErrInvalid)
+			return
+		}
+		var description string
+		if input.Description != nil {
+			description = *input.Description
+		}
+		item, err := h.Store.Create(r.Context(), actor, provider.CreateInput{Name: *input.Name, Description: description, OperatorAccountID: account})
 		if writeProviderError(w, r, err) {
 			return
 		}

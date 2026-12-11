@@ -67,6 +67,7 @@
       ],
       "get": {
         "operationId": "getProviderMonthlyBilling",
+        "description": "The billing month uses the selected provider's linked Zonity when no Zonity ID is supplied.",
         "security": [
           {
             "providerSession": []
@@ -76,6 +77,7 @@
           {
             "name": "zonity_id",
             "in": "query",
+            "description": "Explicit Zonity scope for reading current or historical bills.",
             "schema": {
               "type": "string"
             }
@@ -161,6 +163,7 @@
       },
       "post": {
         "operationId": "issueMonthlyBills",
+        "description": "Issues bills for the selected internal provider's linked Zonity.",
         "security": [
           {
             "providerSession": []
@@ -173,7 +176,6 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "zonity_id",
                   "month",
                   "due_date",
                   "amount_minor",
@@ -183,7 +185,8 @@
                 ],
                 "properties": {
                   "zonity_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "If supplied, must match the internal provider's linked Zonity."
                   },
                   "month": {
                     "type": "string",
@@ -1939,94 +1942,6 @@
         }
       }
     },
-    "/api/provider/v1/provider/internal-providers": {
-      "post": {
-        "operationId": "createInternalProvider",
-        "summary": "Request to manage a Zonity as an internal provider",
-        "description": "The current policy automatically approves requests from active members of unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix \"Administration\". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "./common.openapi.json#/components/parameters/ApplicationOrigin"
-          }
-        ],
-        "x-zon": {
-          "owner": "provider-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/provider/internal-providers"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "zonity_id"
-                ],
-                "properties": {
-                  "zonity_id": {
-                    "$ref": "./common.openapi.json#/components/schemas/ProviderSetupZonityID"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "An existing claim for the Zonity by an active provider administrator.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./common.openapi.json#/components/schemas/ProviderSummary"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Internal provider created.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "./common.openapi.json#/components/schemas/ProviderSummary"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "401": {
-            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "./common.openapi.json#/components/responses/Forbidden"
-          },
-          "409": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "415": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          },
-          "503": {
-            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
-          }
-        }
-      }
-    },
     "/api/provider/v1/provider/providers": {
       "get": {
         "operationId": "listProviderProfiles",
@@ -2119,10 +2034,15 @@
       },
       "post": {
         "operationId": "createProviderProfile",
-        "description": "Creates an external provider profile.",
+        "description": "Creates an external provider profile by default. For internal setup, an active member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active provider administrator can retry the same claim.",
         "security": [
           {
             "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/ApplicationOrigin"
           }
         ],
         "requestBody": {
@@ -2130,25 +2050,59 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "name"
-                ],
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "maxLength": 160
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "provider_type": {
+                        "const": "external"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 2000
+                      }
+                    }
                   },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 2000
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "provider_type",
+                      "zonity_id"
+                    ],
+                    "properties": {
+                      "provider_type": {
+                        "const": "internal"
+                      },
+                      "zonity_id": {
+                        "$ref": "./common.openapi.json#/components/schemas/ProviderSetupZonityID"
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }
         },
         "responses": {
+          "200": {
+            "description": "Existing internal provider for this administrator and Zonity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/ProviderSummary"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Successful response.",
             "content": {

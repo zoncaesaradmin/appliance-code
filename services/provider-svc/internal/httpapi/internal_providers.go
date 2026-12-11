@@ -128,26 +128,7 @@ type internalProviderStore interface {
 	UnclaimedZonities(context.Context, []provider.ManagedZonity) ([]provider.ManagedZonity, error)
 }
 
-func (h Handler) internalProviders(w http.ResponseWriter, r *http.Request) {
-	if !providerAudience(r) {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "provider audience required")
-		return
-	}
-	actor, ok := actorID(r)
-	if !ok {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
-		return
-	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	var input provider.InternalProviderInput
-	if !decodeJSON(w, r, &input) {
-		return
-	}
-	account := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
+func (h Handler) createInternalProvider(w http.ResponseWriter, r *http.Request, actor, account string, input provider.InternalProviderInput) {
 	if !input.Valid(actor, account) {
 		writeProviderError(w, r, provider.ErrInvalid)
 		return

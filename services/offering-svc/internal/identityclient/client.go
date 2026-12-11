@@ -91,15 +91,20 @@ type BillingMember struct {
 	PhoneSuffix string `json:"phone_suffix"`
 }
 
-func (Unavailable) BillingRoster(context.Context, string, string) ([]BillingMember, error) {
-	return nil, ErrUnavailable
+type BillingRoster struct {
+	ZonityName string          `json:"zonity_name"`
+	Members    []BillingMember `json:"members"`
 }
 
-func (c *Client) BillingRoster(ctx context.Context, account, zone string) ([]BillingMember, error) {
+func (Unavailable) BillingRoster(context.Context, string, string) (BillingRoster, error) {
+	return BillingRoster{}, ErrUnavailable
+}
+
+func (c *Client) BillingRoster(ctx context.Context, account, zone string) (BillingRoster, error) {
 	query := url.Values{"operator_account_id": {account}, "zonity_id": {zone}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/internal/v1/billing-roster?"+query.Encode(), nil)
 	if err != nil {
-		return nil, ErrUnavailable
+		return BillingRoster{}, ErrUnavailable
 	}
 	req.Header.Set("X-Application-Identity-Key", c.key)
 	if id := servicehealth.RequestID(ctx); id != "" {
@@ -107,25 +112,26 @@ func (c *Client) BillingRoster(ctx context.Context, account, zone string) ([]Bil
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, ErrUnavailable
+		return BillingRoster{}, ErrUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, ErrBillingZonityUnavailable
+		return BillingRoster{}, ErrBillingZonityUnavailable
 	}
 	if res.StatusCode == http.StatusConflict {
-		return nil, ErrRosterTooLarge
+		return BillingRoster{}, ErrRosterTooLarge
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, ErrUnavailable
+		return BillingRoster{}, ErrUnavailable
 	}
 	const limit = 512 << 10
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	var members []BillingMember
-	if err != nil || len(raw) > limit || json.Unmarshal(raw, &members) != nil || members == nil || len(members) > 2000 {
-		return nil, ErrUnavailable
+	var roster BillingRoster
+	if err != nil || len(raw) > limit || json.Unmarshal(raw, &roster) != nil ||
+		strings.TrimSpace(roster.ZonityName) == "" || strings.ContainsRune(roster.ZonityName, 0) || roster.Members == nil || len(roster.Members) > 2000 {
+		return BillingRoster{}, ErrUnavailable
 	}
-	return members, nil
+	return roster, nil
 }
 
 var (

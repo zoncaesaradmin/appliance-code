@@ -49,14 +49,14 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 		switch r.URL.Path {
 		case "/internal/v1/geodata/zones/search":
 			q := r.URL.Query()
-			if q.Get("radius_km") != "10" || q.Get("latitude") != "12.9" || q.Get("longitude") != "77.6" || q.Get("owned_only") != "true" || q.Get("limit") != "25" {
+			if q.Get("radius_km") != "10" || q.Get("latitude") != "12.9" || q.Get("longitude") != "77.6" || q.Get("owned_only") != "true" || q.Get("limit") != "25" || q.Get("ids") != ownedID {
 				t.Errorf("unexpected nearby query: %s", r.URL)
 			}
 			options := []managedZonity{{ID: ownedID, Name: owned.Name}}
 			if q.Get("offset") == "25" {
-				options = []managedZonity{{ID: anotherID, Name: another.Name}}
+				options = []managedZonity{}
 			}
-			data = map[string]any{"zonities": options, "total": 26}
+			data = map[string]any{"zonities": options, "total": 1}
 		case "/internal/v1/geodata/zones/" + ownedID:
 			data = owned
 		case "/internal/v1/geodata/zones/" + anotherID:
@@ -106,7 +106,7 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	nearby := call(path+"/nearby", query, key, http.StatusOK)
 	var first providerZonityPage
 	if err := json.Unmarshal(nearby.Body.Bytes(), &first); err != nil || len(first.Zonities) != 1 ||
-		first.Zonities[0].ID != ownedID || first.NextOffset == nil || *first.NextOffset != 25 || first.PreviousOffset != nil {
+		first.Zonities[0].ID != ownedID || first.NextOffset != nil || first.PreviousOffset != nil {
 		t.Fatalf("unexpected first nearby page: %s (%v)", nearby.Body, err)
 	}
 	query.Set("offset", "25")

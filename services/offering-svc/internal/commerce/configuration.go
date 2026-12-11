@@ -42,7 +42,7 @@ func (s *PostgresStore) CreateOffering(ctx context.Context, actorID string, inpu
 		return Offering{}, err
 	}
 	defer tx.Rollback()
-	if err := s.checkEligibilityTx(ctx, tx, input.ProviderID, input.CatalogSlug); err != nil {
+	if err := s.policy.CheckCommerce(ctx, tx, input.ProviderID, input.CatalogSlug); err != nil {
 		return Offering{}, err
 	}
 	id, err := newID()
@@ -109,7 +109,7 @@ func (s *PostgresStore) UpdateOffering(ctx context.Context, actorID, offeringID 
 		return Offering{}, err
 	}
 	defer tx.Rollback()
-	if err := s.checkEligibilityTx(ctx, tx, input.ProviderID, input.CatalogSlug); err != nil {
+	if err := s.policy.CheckCommerce(ctx, tx, input.ProviderID, input.CatalogSlug); err != nil {
 		return Offering{}, err
 	}
 	capabilities, _ := json.Marshal(input.Capabilities)
@@ -142,7 +142,7 @@ func (s *PostgresStore) SetOfferingStatus(ctx context.Context, actorID, offering
 	}
 	defer tx.Rollback()
 	if status == "published" {
-		if err := s.checkEligibilityTx(ctx, tx, current.ProviderID, current.CatalogSlug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, current.ProviderID, current.CatalogSlug); err != nil {
 			return Offering{}, err
 		}
 	}
@@ -224,7 +224,7 @@ func (s *PostgresStore) SetCoverage(ctx context.Context, actor, id, zone string,
 	}
 	defer tx.Rollback()
 	if !operator {
-		if err := s.checkEligibilityTx(ctx, tx, current.ProviderID, current.CatalogSlug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, current.ProviderID, current.CatalogSlug); err != nil {
 			return Coverage{}, err
 		}
 	}

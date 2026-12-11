@@ -103,7 +103,7 @@ func (s *PostgresStore) SetProviderMenuCoverage(ctx context.Context, actor strin
 	}
 	defer tx.Rollback()
 	if *change.Enabled {
-		if err := s.checkEligibilityTx(ctx, tx, change.ProviderID, change.Slug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, change.ProviderID, change.Slug); err != nil {
 			return err
 		}
 	}

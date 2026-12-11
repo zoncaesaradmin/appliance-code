@@ -1,12 +1,11 @@
 import { requestJSON, type RequestOptions } from "../../../platform/api/transport";
 import type { paths } from "../../../openapi-types";
-import type { AddProviderMemberRequest, BusinessTool, CreateInternalProviderRequest, CreateProviderRequest, EligibleProviderZonities, ProviderContext, ProviderMembership, ProviderSettings, ProviderSummary, ProviderTool, UpdateProviderRequest, SetProviderToolRequest } from "./types";
+import type { AddProviderMemberRequest, BusinessTool, CreateProviderRequest, EligibleProviderZonities, ProviderContext, ProviderMembership, ProviderSettings, ProviderSummary, ProviderTool, UpdateProviderRequest, SetProviderToolRequest } from "./types";
 
 // Use the checked templates themselves to construct URLs, rather than repeating suffixes.
 const routes = {
   context: "/api/provider/v1/provider/me",
   providers: "/api/provider/v1/provider/providers",
-  internalProviders: "/api/provider/v1/provider/internal-providers",
   eligibleZonities: "/api/provider/v1/provider/eligible-zonities",
   profile: "/api/provider/v1/provider/providers/{providerID}",
   settings: "/api/provider/v1/provider/providers/{providerID}/settings",
@@ -29,7 +28,6 @@ export function createProviderClient(baseURL = "") {
       if (offset > 0) query.set("offset", String(offset));
       return request<EligibleProviderZonities>(`${routes.eligibleZonities}?${query}`, { signal });
     },
-    createInternalProvider: (body: CreateInternalProviderRequest) => request<ProviderSummary>(routes.internalProviders, { method: "POST", body }),
     updateProvider: (id: string, body: UpdateProviderRequest) => request<ProviderSummary>(providerPath(routes.profile, id), { method: "PATCH", body }),
     updateSettings: (id: string, body: ProviderSettings) => request<ProviderSettings>(providerPath(routes.settings, id), { method: "PATCH", body }),
     listProviderMembers: async (id: string, signal?: AbortSignal) => (await request<{ members: ProviderMembership[] }>(providerPath(routes.members, id), { signal })).members,

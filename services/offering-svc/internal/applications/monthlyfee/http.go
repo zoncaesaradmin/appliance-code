@@ -25,7 +25,7 @@ type Policy interface {
 }
 
 type Roster interface {
-	BillingRoster(context.Context, string, string) ([]identityclient.BillingMember, error)
+	BillingRoster(context.Context, string, string) (identityclient.BillingRoster, error)
 }
 
 type Service struct {

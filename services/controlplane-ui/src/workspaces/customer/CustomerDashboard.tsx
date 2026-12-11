@@ -1,14 +1,12 @@
 import { BillsDueCard } from "../../offerings/monthly-fee/CustomerBills";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
-import { useResource } from "../../platform/useResource";
 import { OfferingMetrics } from "../../offerings/ProviderStatistics";
-import { commerceAPI } from "../commerce/api";
-import { customerResources } from "./resources";
+import { useCustomerPurchases } from "./useCustomerPurchases";
 import "./dashboard.css";
 
 export function CustomerDashboard() {
-  const activity = useResource(signal => commerceAPI.activity("", signal), { key: customerResources.orders, staleTime: 0 });
+  const activity = useCustomerPurchases();
   const summary = activity.data?.summary;
   return <section className="mobile-workspace__page customer-dashboard">
     <h1 className="sr-only">Dashboard</h1>
@@ -22,6 +20,6 @@ export function CustomerDashboard() {
         { id: "completed", label: "Completed", value: summary.completed }
       ]} />
     </ResourceLink>}
-    {activity.data && !activity.error && !summary && <p className="workspace-muted">Order summary is unavailable.</p>}
+    {!activity.error && (activity.data === null || (activity.data && !summary)) && <p className="workspace-muted">Order summary is unavailable.</p>}
   </section>;
 }

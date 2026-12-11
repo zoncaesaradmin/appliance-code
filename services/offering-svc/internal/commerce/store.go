@@ -110,13 +110,18 @@ type Order struct {
 	Lines             []OrderLine `json:"lines"`
 }
 
+type commercePolicy interface {
+	AuthorizeProvider(context.Context, string, string, bool, bool) error
+	CheckCommerce(context.Context, *sql.Tx, string, string) error
+}
+
 type PostgresStore struct {
 	db     *sql.DB
-	policy foundation.AccessPolicy
+	policy commercePolicy
 	zones  ZoneDirectory
 }
 
-func NewPostgresStore(db *sql.DB, policy foundation.AccessPolicy, zones ZoneDirectory) (*PostgresStore, error) {
+func NewPostgresStore(db *sql.DB, policy commercePolicy, zones ZoneDirectory) (*PostgresStore, error) {
 	if db == nil {
 		return nil, errors.New("missing offering database")
 	}
@@ -147,7 +152,7 @@ func (s *PostgresStore) ListOfferings(ctx context.Context, geoZoneID string, lim
 		// Close each page's SQL rows before consulting another owner. This also
 		// works with a single-connection pool and keeps candidate memory bounded.
 		for _, item := range candidates {
-			if err := s.policy.Check(ctx, item.ProviderID, item.CatalogSlug); err != nil {
+			if err := s.policy.CheckCommerce(ctx, nil, item.ProviderID, item.CatalogSlug); err != nil {
 				if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrCatalogDisabled) || errors.Is(err, foundation.ErrNotFound) {
 					continue
 				}
@@ -290,7 +295,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		order.Lines = append(order.Lines, OrderLine{LineNumber: i + 1, OfferingID: item.ID, OfferingName: item.Name, UnitPriceMinor: item.PriceMinor, Quantity: line.Quantity, LineTotalMinor: lineTotal})
 	}
 	for _, slug := range slices.Sorted(maps.Keys(slugs)) {
-		if err := s.checkEligibilityTx(ctx, tx, providerID, slug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, providerID, slug); err != nil {
 			if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrCatalogDisabled) {
 				return Order{}, foundation.ErrNotFound
 			}
@@ -321,13 +326,6 @@ func insertOrder(ctx context.Context, tx *sql.Tx, order *Order) error {
 		}
 	}
 	return nil
-}
-
-func (s *PostgresStore) checkEligibilityTx(ctx context.Context, tx *sql.Tx, provider, slug string) error {
-	if policy, ok := s.policy.(foundation.TransactionEligibility); ok {
-		return policy.CheckTx(ctx, tx, provider, slug)
-	}
-	return s.policy.Check(ctx, provider, slug)
 }
 
 func (s *PostgresStore) GetOrder(ctx context.Context, userID, orderID string) (Order, error) {

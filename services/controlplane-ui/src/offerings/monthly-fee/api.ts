@@ -15,8 +15,8 @@ function billing<T>(audience: "customer" | "provider", params: Record<string, st
 export const monthlyFee = {
   bills: (cursor: number | undefined, signal?: AbortSignal) =>
     billing<components["schemas"]["MonthlyFeeCustomerPage"]>("customer", cursor ? { cursor: String(cursor) } : {}, { signal }),
-  provider: (provider: string, zone: string, month: string, signal: AbortSignal) =>
-    billing<BillingView>("provider", zone ? { provider_id: provider, zonity_id: zone, month } : { provider_id: provider }, { signal }),
+  provider: (provider: string, month: string, signal: AbortSignal) =>
+    billing<BillingView>("provider", { provider_id: provider, month }, { signal }),
   issue: (provider: string, body: IssueInput) => billing<void>("provider", { provider_id: provider }, { method: "POST", body }),
   record: (provider: string, body: PaymentInput) => billing<void>("provider", { provider_id: provider }, { method: "PATCH", body })
 };

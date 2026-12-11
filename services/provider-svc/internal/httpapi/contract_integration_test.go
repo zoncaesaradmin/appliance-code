@@ -31,6 +31,7 @@ func TestProviderHTTPContract(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "https://provider.example.test")
 		r.Header.Set("X-Appliance-Operator-User-ID", actor)
 		r.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
 		r.Header.Set("X-Appliance-Auth-Audience", audience)

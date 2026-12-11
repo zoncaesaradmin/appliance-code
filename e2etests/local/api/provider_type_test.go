@@ -50,7 +50,10 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			_ = json.NewEncoder(w).Encode([]map[string]string{{"id": member, "phone_suffix": "1234"}})
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"zonity_name": "Terrace Commons East",
+				"members":     []map[string]string{{"id": member, "phone_suffix": "1234"}},
+			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -91,15 +94,15 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 		t.Fatalf("setup without a location should return an empty list: %+v", initial)
 	}
 	external := call(provider, "POST", root+"/providers", ph, map[string]string{"name": "Delivery business"}, 201)
-	claim := map[string]string{"zonity_id": zone}
+	claim := map[string]string{"provider_type": "internal", "zonity_id": zone}
 	other := headers("provider", member)
 	other.Set("Origin", ph.Get("Origin"))
 	eligible := call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
 	if len(eligible["zonities"].([]any)) != 1 {
 		t.Fatalf("expected one eligible Zonity before setup: %+v", eligible)
 	}
-	internal := call(provider, "POST", root+"/internal-providers", ph, claim, 201)
-	call(provider, "POST", root+"/internal-providers", other, claim, 409)
+	internal := call(provider, "POST", root+"/providers", ph, claim, 201)
+	call(provider, "POST", root+"/providers", other, claim, 409)
 	eligible = call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
 	if len(eligible["zonities"].([]any)) != 0 {
 		t.Fatalf("already managed Zonity still appeared in setup: %+v", eligible)
@@ -120,16 +123,20 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": external["id"]}, 403)
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": internal["id"]}, 201)
 	billing := "/api/provider/v1/applications/monthly-fee/bills?provider_id=" + internal["id"].(string)
-	preview := call(offering, "GET", billing+"&zonity_id="+zone+"&month=2026-12", ph, nil, 200)
+	preview := call(offering, "GET", billing+"&month=2026-12", ph, nil, 200)
 	if preview["can_issue"] != true || len(preview["recipients"].([]any)) != 1 {
 		t.Fatalf("expected one eligible recipient: %+v", preview)
 	}
 	call(offering, "POST", billing, ph, map[string]any{
-		"zonity_id": zone, "month": "2026-12", "due_date": "2026-12-31", "description": "Monthly fee",
+		"month": "2026-12", "due_date": "2026-12-31", "description": "Monthly fee",
 		"amount_minor": 12000, "revision": preview["revision"], "excluded": []string{},
 	}, 204)
 	activity := call(offering, "GET", "/api/customer/v1/applications/monthly-fee/bills", headers("customer", member), nil, 200)
 	if activity["due_count"] != float64(1) {
 		t.Fatalf("member did not receive the bill: %+v", activity)
+	}
+	bills := activity["bills"].([]any)
+	if len(bills) != 1 || bills[0].(map[string]any)["zonity_name"] != "Terrace Commons East" {
+		t.Fatalf("bill does not use the verified Zonity name: %+v", activity)
 	}
 }

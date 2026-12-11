@@ -13,12 +13,6 @@ type AccessPolicy interface {
 	Check(context.Context, string, string) error
 }
 
-// TransactionEligibility is an optional same-database adapter for applications
-// that need admission checks to share their write transaction.
-type TransactionEligibility interface {
-	CheckTx(context.Context, *sql.Tx, string, string) error
-}
-
 type operatorKey struct{}
 
 // WithOperatorAccount carries a scope established by authentication, never a
@@ -143,6 +137,15 @@ func (s *PostgresStore) Check(ctx context.Context, provider, slug string) error 
 }
 
 func (s *PostgresStore) CheckTx(ctx context.Context, tx *sql.Tx, provider, slug string) error {
+	return s.checkParticipation(ctx, tx, provider, slug, false)
+}
+
+// CheckCommerce adds the catalog's generic commerce capability to participation admission.
+func (s *PostgresStore) CheckCommerce(ctx context.Context, tx *sql.Tx, provider, slug string) error {
+	return s.checkParticipation(ctx, tx, provider, slug, true)
+}
+
+func (s *PostgresStore) checkParticipation(ctx context.Context, tx *sql.Tx, provider, slug string, requireMenu bool) error {
 	access, err := s.activeProvider(ctx, provider)
 	if err != nil {
 		return err
@@ -154,7 +157,15 @@ func (s *PostgresStore) CheckTx(ctx context.Context, tx *sql.Tx, provider, slug 
 		q = tx
 	}
 	var ok bool
-	err = q.QueryRowContext(ctx, `SELECT true FROM offering_participations p JOIN offering_access_requests r ON r.id=p.current_request_id AND r.status='approved' JOIN offering_operator_catalog c ON c.operator_account_id=p.operator_account_id AND c.catalog_slug=p.catalog_slug AND c.enabled AND c.provider_type=$4 JOIN offering_catalog d ON d.slug=p.catalog_slug AND $4=ANY(d.provider_types) WHERE p.provider_id=$1 AND p.catalog_slug=$2 AND p.operator_account_id=$3 AND p.enabled AND NOT p.suspended FOR SHARE OF p,r,c`, provider, slug, OperatorAccount(ctx), access.Type()).Scan(&ok)
+	err = q.QueryRowContext(ctx, `SELECT true
+		FROM offering_participations p
+		JOIN offering_access_requests r ON r.id=p.current_request_id AND r.status='approved'
+		JOIN offering_operator_catalog c ON c.operator_account_id=p.operator_account_id
+			AND c.catalog_slug=p.catalog_slug AND c.enabled AND c.provider_type=$4
+		JOIN offering_catalog d ON d.slug=p.catalog_slug AND $4=ANY(d.provider_types)
+		WHERE p.provider_id=$1 AND p.catalog_slug=$2 AND p.operator_account_id=$3
+			AND p.enabled AND NOT p.suspended AND (NOT $5::boolean OR d.menu_enabled)
+		FOR SHARE OF p,r,c,d`, provider, slug, OperatorAccount(ctx), access.Type(), requireMenu).Scan(&ok)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrForbidden
 	}

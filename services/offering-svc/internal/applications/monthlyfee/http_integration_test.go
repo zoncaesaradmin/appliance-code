@@ -78,17 +78,18 @@ func (p *fixturePolicy) CheckTx(ctx context.Context, _ *sql.Tx, provider, slug s
 }
 
 type fixtureRoster struct {
+	name    string
 	members []identityclient.BillingMember
 	err     error
 }
 
-func (r *fixtureRoster) BillingRoster(context.Context, string, string) ([]identityclient.BillingMember, error) {
-	return r.members, r.err
+func (r *fixtureRoster) BillingRoster(context.Context, string, string) (identityclient.BillingRoster, error) {
+	return identityclient.BillingRoster{ZonityName: r.name, Members: r.members}, r.err
 }
 
 func TestMonthlyFeeWorkflow(t *testing.T) {
 	db := testdb.Start(t).Open(t, "")
-	roster := &fixtureRoster{members: []identityclient.BillingMember{{ID: payer, PhoneSuffix: "0101"}, {ID: excluded, PhoneSuffix: "0202"}}}
+	roster := &fixtureRoster{name: "Test Court", members: []identityclient.BillingMember{{ID: payer, PhoneSuffix: "0101"}, {ID: excluded, PhoneSuffix: "0202"}}}
 	policy := &fixturePolicy{managed: []foundation.ManagedZonity{{ID: "test-zone", Name: "Test Court"}}}
 	component := New(db, policy, roster).Component()
 	if component.Handlers["/api/operator/v1/applications/monthly-fee/zonities"] != nil {
@@ -132,7 +133,7 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	}
 	call("GET", providerPath+"&zonity_id=unlinked-zone&month=2026-12", "provider", provider, account, nil, 404, nil)
 
-	period := providerPath + "&zonity_id=test-zone&month=2026-12"
+	period := providerPath + "&month=2026-12"
 	call("GET", period, "customer", payer, account, nil, 403, nil)
 	call("GET", period, "provider", provider, "other-account", nil, 403, nil)
 	call("GET", period, "provider", provider, account, nil, 200, &work)
@@ -148,7 +149,7 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	if len(work.Recipients) != 2 || !work.CanIssue || work.Revision == "" {
 		t.Fatalf("preview: %+v", work)
 	}
-	input := IssueInput{Zonity: "test-zone", Month: "2026-12", DueDate: "2026-12-31", Amount: 12500, Description: "Monthly service fee", Revision: work.Revision, Excluded: []string{excluded}}
+	input := IssueInput{Month: "2026-12", DueDate: "2026-12-31", Amount: 12500, Description: "Monthly service fee", Revision: work.Revision, Excluded: []string{excluded}}
 	call("POST", providerPath, "provider", staff, account, input, 403, nil)
 	wrongMonth := input
 	wrongMonth.Month, wrongMonth.DueDate = "2027-01", "2027-01-31"
@@ -159,12 +160,14 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	roster.members = append(roster.members, identityclient.BillingMember{ID: another, PhoneSuffix: "0303"})
 	call("POST", providerPath, "provider", provider, account, input, 409, nil)
 	roster.members = roster.members[:2]
-	policy.managed[0].Name = "Renamed Court"
+	roster.name = "Renamed Court"
 	outside := input
 	outside.Zonity = "unlinked-zone"
 	call("POST", providerPath, "provider", provider, account, outside, 403, nil)
 	call("POST", providerPath, "provider", provider, account, input, 204, nil)
-	call("POST", providerPath, "provider", provider, account, input, 409, nil)
+	explicit := input
+	explicit.Zonity = "test-zone"
+	call("POST", providerPath, "provider", provider, account, explicit, 409, nil)
 	call("GET", customerPath, "provider", provider, account, nil, 403, nil)
 	call("GET", customerPath, "customer", excluded, account, nil, 200, &member)
 	if len(member.Bills) != 0 {
@@ -194,13 +197,14 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 		member.Bills[0].Reference == nil || *member.Bills[0].Reference != "Receipt 123" {
 		t.Fatalf("payment missing: %+v", member)
 	}
-	nextPeriod := providerPath + "&zonity_id=test-zone&month=2027-01"
+	nextPeriod := providerPath + "&month=2027-01"
 	call("GET", nextPeriod, "provider", provider, account, nil, 200, &work)
 	if len(work.Recipients) != 2 || !work.Recipients[1].Excluded {
 		t.Fatalf("exclusion did not carry forward: %+v", work)
 	}
 	wrongMonth.Revision = work.Revision
 	roster.err = identityclient.ErrBillingZonityUnavailable
+	call("POST", providerPath, "provider", provider, account, input, 409, nil)
 	call("POST", providerPath, "provider", provider, account, wrongMonth, 404, nil)
 	call("GET", nextPeriod, "provider", provider, account, nil, 404, nil)
 	call("GET", period, "provider", provider, account, nil, 200, &work)
@@ -215,6 +219,13 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	if len(work.Bills) != 0 || len(work.Recipients) != 2 || !work.Recipients[1].Excluded {
 		t.Fatalf("invalid request changed the batch or exclusions: %+v", work)
 	}
+	roster.name = "Court Gardens"
+	wrongMonth.Excluded = []string{excluded}
+	call("POST", providerPath, "provider", provider, account, wrongMonth, 204, nil)
+	call("GET", customerPath, "customer", payer, account, nil, 200, &member)
+	if len(member.Bills) != 2 || member.Bills[0].Zonity != "Court Gardens" || member.Bills[1].Zonity != "Renamed Court" {
+		t.Fatalf("bills did not preserve the Zonity name at issuance: %+v", member)
+	}
 	policy.availabilityErr = foundation.ErrUnavailable
 	call("GET", period, "provider", provider, account, nil, 200, &work)
 	if len(work.Bills) != 1 || work.CanIssue {
@@ -226,5 +237,9 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	call("GET", period, "provider", staff, account, nil, 200, &work)
 	if len(work.Bills) != 1 || work.CanIssue {
 		t.Fatalf("historical bills should survive removing the managed Zonity link: %+v", work)
+	}
+	call("GET", period+"&zonity_id=test-zone", "provider", staff, account, nil, 200, &work)
+	if len(work.Bills) != 1 || work.CanIssue {
+		t.Fatalf("explicit historical billing query should remain available: %+v", work)
 	}
 }

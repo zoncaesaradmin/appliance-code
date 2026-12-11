@@ -19,9 +19,11 @@ import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountP
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
 export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const { provider, role } = useProviderContext();
+  const internal = provider?.provider_type === "internal";
   const menu = providerMenuRoute(props.pathname);
   if (menu) {
     const zonities = menu[2] === "zonities";
+    if (zonities && internal) return <ProviderProfilePage key={provider.id} />;
     return provider?.active && role === "provider-admin"
       ? <ProviderMenu key={`${provider.id}:${menu[1]}:${menu[2]}`} provider={provider.id} slug={menu[1]} zonities={zonities} search={provider.settings?.zonities?.search} />
       : <section className="mobile-workspace__page"><h1>{zonities ? "Zonities" : "Offering menu"}</h1><p>Only provider admins can manage this offering.</p></section>;
@@ -38,7 +40,8 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
   if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1 className="sr-only">Work</h1></section>;
-  if (route === "profile") return <ProviderProfilePage key={provider?.id || "new"} />;
+  if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
+    return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
   if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;

@@ -335,6 +335,34 @@ it("opens a sole provider’s menu directly without requesting the provider’s 
   expect(commerce.menu).not.toHaveBeenCalled();
 });
 
+it("shows refreshed prices when reopening a sole provider's menu", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const menus = [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }];
+  const item = { id: "refill", product_id: "refill", name: "Refill", variant: "20 L", price_minor: 4000, currency: "INR" };
+  commerce.menus.mockResolvedValueOnce({ menus, items: [item] });
+  await open("/app/offerings/water-can");
+  const price = () => element.querySelector(".customer-menu-product__details")?.textContent;
+  expect(price()).toContain("40.00");
+  await open("/app/settings");
+  commerce.menus.mockResolvedValueOnce({ menus, items: [{ ...item, price_minor: 5000 }] });
+  await open("/app/offerings/water-can");
+  expect(price()).toContain("50.00");
+  expect(price()).not.toContain("40.00");
+  expect(commerce.menus).toHaveBeenCalledTimes(2);
+  expect(commerce.menu).not.toHaveBeenCalled();
+});
+
+it("distinguishes an unavailable offering menu from an empty provider list", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.menus.mockRejectedValueOnce(new ApiError(404, "Unavailable"));
+  await open("/app/offerings/water-can");
+  expect(element.textContent).toContain("Offerings are unavailable right now.");
+  expect(element.textContent).not.toContain("No providers have an offering menu");
+  await open("/app/settings");
+  await open("/app/offerings/water-can");
+  expect(element.textContent).toContain("No providers have an offering menu");
+});
+
 it("keeps several providers selectable on the same menu page", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   const providers = ["First supplier", "Second supplier", "Third supplier", "Fourth supplier"].map((name, index) => ({ name: "Water cans", offering_slug: "water-can", provider_id: String(index), provider_name: name }));
@@ -550,7 +578,7 @@ it("uses the selected zonity for the header count and handles unavailable orderi
 });
 
 
-it("opens the dashboard at home with accurate order highlights and a link to activity", async () => {
+it("opens the dashboard with accurate order highlights and shares the first page with Activity", async () => {
   commerce.activity.mockResolvedValue({ orders: [], next_cursor: "more", summary: { total: 42, in_progress: 3, completed: 36 } });
   await openShell("/app");
   expect(element.querySelector('nav a[href="/app"]')?.getAttribute("aria-current")).toBe("page");
@@ -558,6 +586,9 @@ it("opens the dashboard at home with accurate order highlights and a link to act
   const card = element.querySelector('main a[href="/app/activity"]')!;
   expect(card.textContent).toContain("Orders");
   expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["42", "3", "36"]);
+  await openShell("/app/activity");
+  expect(element.querySelector('main button')?.textContent).toBe("More orders");
+  await openShell("/app");
   expect(commerce.activity).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal));
 });
 
@@ -565,10 +596,27 @@ it("shows zero order counts on a new account and never treats errors as zero", a
   await open("/app");
   expect(Array.from(element.querySelectorAll("dd"), n => n.textContent)).toEqual(["0", "0", "0"]);
   commerce.activity.mockRejectedValue(new Error("Unavailable"));
-  await open("/app/activity");
-  await open("/app");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000);
+  try {
+    await open("/app/settings");
+    await open("/app");
+  } finally {
+    clock.mockRestore();
+  }
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("order summary");
   expect(element.querySelectorAll("dd")).toHaveLength(0);
+  expect(commerce.activity).toHaveBeenCalledTimes(2);
+});
+
+it("shares the unavailable purchase state between Dashboard and Activity", async () => {
+  commerce.activity.mockRejectedValue(new ApiError(404, "Unavailable"));
+  await open("/app");
+  expect(element.textContent).toContain("Order summary is unavailable.");
+  expect(element.querySelectorAll("dd")).toHaveLength(0);
+  await open("/app/activity");
+  expect(element.textContent).toContain("Order activity is unavailable");
+  expect(element.textContent).not.toContain("No activity yet");
+  expect(commerce.activity).toHaveBeenCalledOnce();
 });
 
 it("reports billing errors without hiding the dashboard order summary", async () => {

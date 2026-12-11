@@ -17,9 +17,10 @@ paths:
       - {name: provider_id, in: query, required: true, schema: {type: string}}
     get:
       operationId: getProviderMonthlyBilling
+      description: The billing month uses the selected provider's linked Zonity when no Zonity ID is supplied.
       security: [{providerSession: []}]
       parameters:
-        - {name: zonity_id, in: query, schema: {type: string}}
+        - {name: zonity_id, in: query, description: Explicit Zonity scope for reading current or historical bills., schema: {type: string}}
         - {name: month, in: query, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
       responses:
         '200': {description: The internal provider’s managed and historical billing Zonities and the selected month's recipients or issued bills., content: {application/json: {schema: {$ref: '#/components/schemas/MonthlyFeeProviderView'}}}}
@@ -32,6 +33,7 @@ paths:
       x-zon: {owner: offering-svc, application: monthly-fee, visibility: public, audiences: [provider], permissions: [], capabilities: [provider-management, application-identity, application-auth], implementation: {file: services/offering-svc/internal/applications/monthlyfee/http.go, registration: /api/provider/v1/applications/monthly-fee/bills}}
     post:
       operationId: issueMonthlyBills
+      description: Issues bills for the selected internal provider's linked Zonity.
       security: [{providerSession: []}]
       requestBody:
         required: true
@@ -39,9 +41,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [zonity_id, month, due_date, amount_minor, description, revision, excluded]
+              required: [month, due_date, amount_minor, description, revision, excluded]
               properties:
-                zonity_id: {type: string}
+                zonity_id: {type: string, description: "If supplied, must match the internal provider's linked Zonity."}
                 month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
                 due_date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
                 amount_minor: {type: integer, minimum: 1, maximum: 1000000000, description: Amount in paise.}
@@ -90,7 +92,7 @@ paths:
         - {name: operator_account_id, in: query, required: true, schema: {type: string}}
         - {name: zonity_id, in: query, required: true, schema: {type: string}}
       responses:
-        '200': {description: Active members and masked phone suffixes., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeMember'}}}}}
+        '200': {description: The verified Zonity name and active members with masked phone suffixes., content: {application/json: {schema: {$ref: '#/components/schemas/MonthlyFeeRoster'}}}}
         '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: The Zonity no longer exists in the billing account., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
@@ -99,6 +101,12 @@ paths:
       x-zon: {owner: application-identity, visibility: private, audiences: [service], permissions: [], implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/billing-roster}}
 components:
   schemas:
+    MonthlyFeeRoster:
+      type: object
+      required: [zonity_name, members]
+      properties:
+        zonity_name: {type: string, minLength: 1}
+        members: {type: array, maxItems: 2000, items: {$ref: '#/components/schemas/MonthlyFeeMember'}}
     MonthlyFeeMember:
       type: object
       required: [id, phone_suffix]

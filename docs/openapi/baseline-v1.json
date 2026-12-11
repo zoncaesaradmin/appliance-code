@@ -381,7 +381,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers"
       },
-      "wireSha256": "df28609fe0b79a4daad5238744c1cbad3cc03497ee2d28c68c34210c8fea1e9a"
+      "wireSha256": "b6d93c03e036d331ff41ea2607695fe9af96110211f987787911ccddf3db91a1"
     },
     {
       "operationId": "createRegistryGrant",
@@ -2568,7 +2568,7 @@
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /internal/v1/geodata/zones/search"
       },
-      "wireSha256": "44763278c7019de405ac5faf96f18e345a9994abe1bd5ad47a45ed7b716545e5"
+      "wireSha256": "d7b376b6c88e9d8d79b32c2ee7f34ab1293d5c5fc410a6d10bab62b2f830d33a"
     },
     {
       "operationId": "sendOperatorZonityOnboarding",

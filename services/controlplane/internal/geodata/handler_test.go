@@ -452,6 +452,7 @@ func TestOwnedZonitySearchFiltersBeforePagination(t *testing.T) {
 		{"&latitude=12.9&longitude=77.6&radius_km=10", "Shared", 3},
 		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true", "Nearest owned", 2},
 		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true&offset=1", "Next owned", 2},
+		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true&ids=33333333-3333-4333-8333-333333333333,11111111-1111-4111-8111-111111111111", "Next owned", 1},
 		{"&owned_only=true&q=Next", "Next owned", 1},
 	} {
 		request := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?limit=1"+tt.query, nil)

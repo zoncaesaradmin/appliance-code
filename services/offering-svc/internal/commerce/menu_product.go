@@ -114,7 +114,7 @@ func (s *PostgresStore) SaveMenuProduct(ctx context.Context, actor string, in Me
 		return nil, err
 	}
 	defer tx.Rollback()
-	if err := s.checkEligibilityTx(ctx, tx, in.ProviderID, in.Slug); err != nil {
+	if err := s.policy.CheckCommerce(ctx, tx, in.ProviderID, in.Slug); err != nil {
 		return nil, err
 	}
 

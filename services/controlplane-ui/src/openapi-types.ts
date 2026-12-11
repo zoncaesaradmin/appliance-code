@@ -2302,8 +2302,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description The billing month uses the selected provider's linked Zonity when no Zonity ID is supplied. */
         get: operations["getProviderMonthlyBilling"];
         put?: never;
+        /** @description Issues bills for the selected internal provider's linked Zonity. */
         post: operations["issueMonthlyBills"];
         delete?: never;
         options?: never;
@@ -2859,26 +2861,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/provider/v1/provider/internal-providers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Request to manage a Zonity as an internal provider
-         * @description The current policy automatically approves requests from active members of unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix "Administration". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.
-         */
-        post: operations["createInternalProvider"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/provider/v1/provider/providers": {
         parameters: {
             query?: never;
@@ -2888,7 +2870,7 @@ export interface paths {
         };
         get: operations["listProviderProfiles"];
         put?: never;
-        /** @description Creates an external provider profile. */
+        /** @description Creates an external provider profile by default. For internal setup, an active member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active provider administrator can retry the same claim. */
         post: operations["createProviderProfile"];
         delete?: never;
         options?: never;
@@ -4213,6 +4195,10 @@ export interface components {
             supportedCapable: boolean;
             advertisedName?: string;
             message?: string;
+        };
+        MonthlyFeeRoster: {
+            zonity_name: string;
+            members: components["schemas"]["MonthlyFeeMember"][];
         };
         MonthlyFeeMember: {
             id: string;
@@ -8251,6 +8237,8 @@ export interface operations {
                 radius_km?: number;
                 /** @description Include details for up to 100 comma-separated account-visible IDs in distance mode. */
                 selected?: string;
+                /** @description Restrict distance-mode results before pagination to up to 100 comma-separated Zonity IDs. */
+                ids?: string;
                 /** @description Limit results to Zonities owned by the account. */
                 owned_only?: boolean;
             };
@@ -9008,6 +8996,7 @@ export interface operations {
         parameters: {
             query: {
                 provider_id: string;
+                /** @description Explicit Zonity scope for reading current or historical bills. */
                 zonity_id?: string;
                 month?: string;
             };
@@ -9076,7 +9065,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    zonity_id: string;
+                    /** @description If supplied, must match the internal provider's linked Zonity. */
+                    zonity_id?: string;
                     month: string;
                     due_date: string;
                     /** @description Amount in paise. */
@@ -9227,13 +9217,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active members and masked phone suffixes. */
+            /** @description The verified Zonity name and active members with masked phone suffixes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MonthlyFeeMember"][];
+                    "application/json": components["schemas"]["MonthlyFeeRoster"];
                 };
             };
             /** @description Invalid request. */
@@ -11519,50 +11509,6 @@ export interface operations {
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
-    createInternalProvider: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Must exactly equal the configured origin for this audience. */
-                Origin: components["parameters"]["ApplicationOrigin"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
-                };
-            };
-        };
-        responses: {
-            /** @description An existing claim for the Zonity by an active provider administrator. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProviderSummary"];
-                };
-            };
-            /** @description Internal provider created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProviderSummary"];
-                };
-            };
-            400: components["responses"]["ProviderSetupFailure"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["ProviderSetupFailure"];
-            415: components["responses"]["ProviderSetupFailure"];
-            503: components["responses"]["ProviderSetupFailure"];
-        };
-    };
     listProviderProfiles: {
         parameters: {
             query?: never;
@@ -11626,19 +11572,37 @@ export interface operations {
     createProviderProfile: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
+                    /** @constant */
+                    provider_type?: "external";
                     name: string;
                     description?: string;
+                } | {
+                    /** @constant */
+                    provider_type: "internal";
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
                 };
             };
         };
         responses: {
+            /** @description Existing internal provider for this administrator and Zonity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSummary"];
+                };
+            };
             /** @description Successful response. */
             201: {
                 headers: {

@@ -205,6 +205,10 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			writeNearbyZonitySearch(w, r, store, account, limit, offset)
 			return
 		}
+		if r.URL.Query().Has("ids") {
+			http.Error(w, "zone ID filtering requires a radius", http.StatusBadRequest)
+			return
+		}
 		var raw json.RawMessage
 		var total int
 		ownedOnly := r.URL.Query().Get("owned_only") == "true"
@@ -443,15 +447,28 @@ func nearbyCoordinates(r *http.Request, maxRadiusKM float64) (float64, float64, 
 
 func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store, account string, limit, offset int) {
 	latitude, longitude, radiusKM, err := nearbyCoordinates(r, 100)
+	var filterIDs []string
+	if ids := r.URL.Query().Get("ids"); ids != "" {
+		filterIDs = strings.Split(ids, ",")
+	}
 	var selectedIDs []string
 	if ids := r.URL.Query().Get("selected"); ids != "" {
 		selectedIDs = strings.Split(ids, ",")
 	}
-	if err != nil || len(selectedIDs) > 100 {
+	if err != nil || len(selectedIDs) > 100 || len(filterIDs) > 100 {
 		http.Error(w, "invalid nearby zonity search", http.StatusBadRequest)
 		return
 	}
 	ownedOnly := r.URL.Query().Get("owned_only") == "true"
+	filter := make(map[string]bool, len(filterIDs))
+	for _, id := range filterIDs {
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed.String() != id {
+			http.Error(w, "invalid zone ID filter", http.StatusBadRequest)
+			return
+		}
+		filter[id] = true
+	}
 	selected := make(map[string]bool, len(selectedIDs))
 	for _, id := range selectedIDs {
 		// Missing or retired IDs never match an account-visible zonity.
@@ -474,7 +491,7 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 		}
 		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
 		item := option{ID: zone.ID, Name: zone.Name, DistanceKM: distance}
-		if distance <= radiusKM {
+		if distance <= radiusKM && (len(filter) == 0 || filter[zone.ID]) {
 			nearby = append(nearby, item)
 		}
 		if selected[zone.ID] {

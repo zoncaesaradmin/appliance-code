@@ -142,18 +142,24 @@ func (h HTTPHandler) nearbyProviderZonities(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if len(memberships) == 0 {
+	var memberZonities []string
+	for _, membership := range memberships {
+		if zonityIDPattern.MatchString(membership.ZoneID) {
+			memberZonities = append(memberZonities, membership.ZoneID)
+		}
+	}
+	if len(memberZonities) == 0 {
 		writeAuthJSON(w, http.StatusOK, providerZonityPage{Zonities: []managedZonity{}})
 		return
 	}
 	reader, ok := h.Service.geoZoneReader.(interface {
-		nearbyOwnedZonities(context.Context, string, float64, float64, int) (providerZonityPage, error)
+		nearbyOwnedZonities(context.Context, string, float64, float64, []string, int) (providerZonityPage, error)
 	})
 	if !ok {
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
 		return
 	}
-	page, err := reader.nearbyOwnedZonities(r.Context(), account, latitude, longitude, offset)
+	page, err := reader.nearbyOwnedZonities(r.Context(), account, latitude, longitude, memberZonities, offset)
 	if err != nil {
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
 		return

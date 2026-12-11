@@ -23,7 +23,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		outsider    = "33333333333333333333333333333333"
 		invalidZone = "44444444-4444-4444-4444-444444444444"
 		zone        = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
-		path        = "/api/provider/v1/provider/internal-providers"
+		path        = "/api/provider/v1/provider/providers"
 		origin      = "https://provider.example.test"
 	)
 	ctx := t.Context()
@@ -113,7 +113,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 
 	call := func(user, scope, audience, zonityID string, want int) *httptest.ResponseRecorder {
 		t.Helper()
-		return request(http.MethodPost, path, user, scope, audience, `{"zonity_id":"`+zonityID+`"}`, want)
+		return request(http.MethodPost, path, user, scope, audience, `{"provider_type":"internal","zonity_id":"`+zonityID+`"}`, want)
 	}
 	eligible := func(user, audience string, want, count int, filters ...string) eligibleZonityPage {
 		t.Helper()
@@ -156,7 +156,9 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	call(admin, "invalid account", "provider", zone, http.StatusBadRequest)
 	call(admin, account, "provider", invalidZone, http.StatusServiceUnavailable)
 	call("", account, "provider", zone, http.StatusUnauthorized)
-	request(http.MethodPost, path, admin, account, "provider", `{"zonity_id":"`+zone+`","name":"Impersonated name"}`, http.StatusBadRequest)
+	request(http.MethodPost, path, admin, account, "provider", `{"provider_type":"internal"}`, http.StatusBadRequest)
+	request(http.MethodPost, path, admin, account, "provider", `{"name":"External business","zonity_id":"`+zone+`"}`, http.StatusBadRequest)
+	request(http.MethodPost, path, admin, account, "provider", `{"provider_type":"internal","zonity_id":"`+zone+`","name":"Impersonated name"}`, http.StatusBadRequest)
 	created := call(admin, account, "provider", zone, http.StatusCreated)
 	var item provider.Provider
 	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {

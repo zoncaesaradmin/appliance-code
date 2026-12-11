@@ -7,7 +7,7 @@ import { ProviderBilling } from "./ProviderBilling";
 const api = vi.hoisted(() => ({ provider: vi.fn(), issue: vi.fn() }));
 vi.mock("./api", () => ({ monthlyFee: api }));
 vi.mock("../../workspaces/provider/ProviderContext", () => ({
-  useProviderContext: () => ({ provider: { id: "provider-one", active: true } })
+  useProviderContext: () => ({ provider: { id: "provider-one", active: true, provider_type: "internal" } })
 }));
 
 it("keeps bill details and recipient edits but asks for a new review after the roster changes", async () => {
@@ -16,8 +16,8 @@ it("keeps bill details and recipient edits but asks for a new review after the r
   const second = { id: "member-two", phone_suffix: "0202", excluded: false };
   let recipients = [first, second];
   let revision = "original";
-  api.provider.mockImplementation(async (_provider, zone) => ({
-    zonities, bills: [], recipients: zone ? recipients : [], revision, can_issue: Boolean(zone), can_record: true
+  api.provider.mockImplementation(async () => ({
+    zonities, bills: [], recipients, revision, can_issue: true, can_record: true
   }));
   api.issue.mockImplementationOnce(async () => {
     recipients = [first, second, { id: "member-three", phone_suffix: "0303", excluded: false }];
@@ -42,14 +42,12 @@ it("keeps bill details and recipient edits but asks for a new review after the r
 
   try {
     await act(async () => root.render(<ProviderBilling />));
-    await act(async () => {
-      const zone = container.querySelector("select")!;
-      zone.value = "north";
-      zone.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const month = container.querySelector<HTMLInputElement>('input[type="month"]')!.value;
+    expect(container.querySelector("select")).toBeNull();
+    expect(api.provider).toHaveBeenCalledTimes(1);
+    expect(api.provider).toHaveBeenCalledWith("provider-one", month, expect.any(AbortSignal));
     await act(async () => {
       input('input[type="number"]', "120");
-      const month = container.querySelector<HTMLInputElement>('input[type="month"]')!.value;
       input('input[type="date"]', month + "-20");
       container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     });
@@ -57,6 +55,9 @@ it("keeps bill details and recipient edits but asks for a new review after the r
     expect(container.textContent).toContain("Issue 1 bill");
     await act(async () => click("Issue bills"));
     expect(api.issue).toHaveBeenCalledTimes(1);
+    expect(api.issue).toHaveBeenCalledWith("provider-one", {
+      month, due_date: month + "-20", amount_minor: 12_000, description: "Monthly fee", excluded: [first.id], revision: "original"
+    });
     expect(container.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe("120");
     expect(container.textContent).toContain("Recipients · 2 of 3");
     expect([...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((input) => input.checked)).toEqual([false, true, true]);
@@ -68,14 +69,14 @@ it("keeps bill details and recipient edits but asks for a new review after the r
   }
 });
 
-it("keeps the Zonity picker and draft usable after a failed period refresh", async () => {
-  const zonities = [{ id: "north", name: "North Court", active: true }, { id: "south", name: "South Court", active: true }];
+it("keeps the month picker and draft usable after a failed period refresh", async () => {
+  const zonities = [{ id: "north", name: "North Court", active: true }];
   const preview = {
     zonities, bills: [], can_issue: true, can_record: true, revision: "original",
     recipients: [{ id: "member-one", phone_suffix: "0101", excluded: false }]
   };
-  api.provider.mockImplementation(async (_provider, zone) => {
-    if (zone === "south") throw new ApiError(503, "Could not load South Court");
+  api.provider.mockImplementation(async (_provider, month) => {
+    if (month === "2099-02") throw new ApiError(503, "Could not load February bills");
     return preview;
   });
   api.issue.mockImplementationOnce(async () => {
@@ -85,19 +86,19 @@ it("keeps the Zonity picker and draft usable after a failed period refresh", asy
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  async function select(zone: string) {
+  async function selectMonth(month: string) {
     await act(async () => {
-      const field = container.querySelector("select")!;
-      field.value = zone;
-      field.dispatchEvent(new Event("change", { bubbles: true }));
+      const field = container.querySelector<HTMLInputElement>('input[type="month"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, month);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
   try {
     await act(async () => root.render(<ProviderBilling />));
-    await select("south");
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("South Court");
-    expect([...container.querySelectorAll("option")].map(option => option.value)).toEqual(["", "north", "south"]);
-    await select("north");
+    await selectMonth("2099-02");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("February bills");
+    expect(container.querySelector<HTMLInputElement>('input[type="month"]')?.disabled).toBe(false);
+    await selectMonth("2099-01");
     await act(async () => {
       const month = container.querySelector<HTMLInputElement>('input[type="month"]')!.value;
       for (const [type, value] of [["number", "120"], ["date", month + "-20"]]) {

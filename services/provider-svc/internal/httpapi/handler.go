@@ -62,7 +62,6 @@ func New(h Handler) (http.Handler, error) {
 	})
 	mux.HandleFunc("/api/provider/v1/provider/me", h.me)
 	mux.HandleFunc("/api/provider/v1/provider/tools", h.toolCatalog)
-	mux.HandleFunc("/api/provider/v1/provider/internal-providers", h.internalProviders)
 	mux.HandleFunc("/api/provider/v1/provider/eligible-zonities", h.eligibleZonities)
 	mux.HandleFunc("/api/provider/v1/provider/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)

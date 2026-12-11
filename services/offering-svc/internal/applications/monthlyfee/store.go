@@ -32,13 +32,12 @@ type Scope struct {
 	ManagedZonities []foundation.ManagedZonity
 }
 
-func (s Scope) managedZonityName(id string) string {
-	for _, zone := range s.ManagedZonities {
-		if zone.ID == id {
-			return zone.Name
-		}
+func (s Scope) linkedZonity() (foundation.ManagedZonity, bool) {
+	if len(s.ManagedZonities) != 1 {
+		return foundation.ManagedZonity{}, false
 	}
-	return ""
+	zone := s.ManagedZonities[0]
+	return zone, zoneID.MatchString(zone.ID) && strings.TrimSpace(zone.Name) != ""
 }
 
 type Zonity struct {
@@ -74,7 +73,7 @@ type Preview struct {
 }
 
 type IssueInput struct {
-	Zonity      string   `json:"zonity_id"`
+	Zonity      string   `json:"zonity_id,omitempty"`
 	Month       string   `json:"month"`
 	DueDate     string   `json:"due_date"`
 	Amount      int64    `json:"amount_minor"`
@@ -157,56 +156,67 @@ type queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *Service) recipients(ctx context.Context, q queryer, scope Scope, zone, period string) ([]Recipient, string, error) {
-	members, err := s.roster.BillingRoster(ctx, scope.Account, zone)
+type billingSelection struct {
+	recipients []Recipient
+	revision   string
+	zonityName string
+}
+
+func (s *Service) recipients(ctx context.Context, q queryer, scope Scope, zone, period string) (billingSelection, error) {
+	roster, err := s.roster.BillingRoster(ctx, scope.Account, zone)
 	if err != nil {
-		return nil, "", err
+		return billingSelection{}, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT user_id FROM monthly_fee_exclusions
 		WHERE account_id=$1 AND provider_id=$2 AND zonity_id=$3`, scope.Account, scope.Provider, zone)
 	if err != nil {
-		return nil, "", err
+		return billingSelection{}, err
 	}
 	defer rows.Close()
 	excluded := map[string]bool{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			return nil, "", err
+			return billingSelection{}, err
 		}
 		excluded[id] = true
 	}
 	if err := rows.Err(); err != nil {
-		return nil, "", err
+		return billingSelection{}, err
 	}
-	recipients := make([]Recipient, 0, len(members))
+	recipients := make([]Recipient, 0, len(roster.Members))
 	hash := sha256.New()
 	fmt.Fprintf(hash, "%q %q %q %q\n", scope.Account, scope.Provider, zone, period)
 	seen := map[string]bool{}
-	for _, member := range members {
+	for _, member := range roster.Members {
 		if !memberID.MatchString(member.ID) || seen[member.ID] {
-			return nil, "", foundation.ErrUnavailable
+			return billingSelection{}, foundation.ErrUnavailable
 		}
 		seen[member.ID] = true
 		recipients = append(recipients, Recipient{BillingMember: member, Excluded: excluded[member.ID]})
 		fmt.Fprintf(hash, "%q %q %t\n", member.ID, member.PhoneSuffix, excluded[member.ID])
 	}
-	return recipients, hex.EncodeToString(hash.Sum(nil)), nil
+	return billingSelection{recipients: recipients, revision: hex.EncodeToString(hash.Sum(nil)), zonityName: roster.ZonityName}, nil
 }
 
 func (s *Service) Preview(ctx context.Context, scope Scope, zone, month string, canManage bool) (Preview, error) {
 	out := Preview{Recipients: []Recipient{}, Bills: []Bill{}}
+	linked, hasLink := scope.linkedZonity()
+	if zone == "" && hasLink {
+		zone = linked.ID
+	}
 	period, err := monthDate(month)
-	if err != nil || !zoneID.MatchString(zone) {
+	if err != nil || (zone != "" && !zoneID.MatchString(zone)) {
 		return out, foundation.ErrInvalid
 	}
-	out.Bills, err = s.bills(ctx, `WHERE b.account_id=$1 AND b.provider_id=$2 AND b.zonity_id=$3 AND b.month=$4 ORDER BY r.id`, true,
+	// Without a current link, the month still resolves against this provider's issued bills.
+	out.Bills, err = s.bills(ctx, `WHERE b.account_id=$1 AND b.provider_id=$2 AND ($3='' OR b.zonity_id=$3) AND b.month=$4 ORDER BY r.id`, true,
 		scope.Account, scope.Provider, zone, period)
-	if err != nil || len(out.Bills) > 0 {
+	if err != nil || len(out.Bills) > 0 || zone == "" {
 		return out, err
 	}
-	if scope.managedZonityName(zone) == "" {
-		// A former Zonity can remain selectable for historical bills in other months.
+	if !hasLink || linked.ID != zone {
+		// Explicit reads of a former Zonity can still access its issued bills.
 		var historical bool
 		err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM monthly_fee_batches WHERE account_id=$1 AND provider_id=$2 AND zonity_id=$3)`,
 			scope.Account, scope.Provider, zone).Scan(&historical)
@@ -224,9 +234,13 @@ func (s *Service) Preview(ctx context.Context, scope Scope, zone, month string, 
 		}
 		return out, err
 	}
+	selection, err := s.recipients(ctx, s.db, scope, zone, period)
+	if err != nil {
+		return out, err
+	}
 	out.CanIssue = true
-	out.Recipients, out.Revision, err = s.recipients(ctx, s.db, scope, zone, period)
-	return out, err
+	out.Recipients, out.Revision = selection.recipients, selection.revision
+	return out, nil
 }
 
 func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName string, input IssueInput) error {
@@ -234,13 +248,13 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 	due, dueErr := time.Parse(time.DateOnly, input.DueDate)
 	input.Description = strings.TrimSpace(input.Description)
 	if err != nil || dueErr != nil || due.Format(time.DateOnly) != input.DueDate || input.DueDate < period ||
-		!zoneID.MatchString(input.Zonity) || len(input.Revision) != 64 || input.Amount < 1 || input.Amount > 1_000_000_000 ||
+		(input.Zonity != "" && !zoneID.MatchString(input.Zonity)) || len(input.Revision) != 64 || input.Amount < 1 || input.Amount > 1_000_000_000 ||
 		input.Description == "" || strings.ContainsRune(input.Description, 0) || utf8.RuneCountInString(input.Description) > 200 || input.Excluded == nil || len(input.Excluded) > 2000 {
 		return foundation.ErrInvalid
 	}
 	ctx = foundation.WithOperatorAccount(ctx, scope.Account)
-	zoneName := scope.managedZonityName(input.Zonity)
-	if providerName == "" || zoneName == "" {
+	zone, hasLink := scope.linkedZonity()
+	if providerName == "" || !hasLink || (input.Zonity != "" && input.Zonity != zone.ID) {
 		return foundation.ErrForbidden
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -252,25 +266,25 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 		return err
 	}
 	// Serialize issue previews and saved exclusions across months for this provider and Zonity.
-	lock := "monthly-fee:" + scope.Account + ":" + scope.Provider + ":" + input.Zonity
+	lock := "monthly-fee:" + scope.Account + ":" + scope.Provider + ":" + zone.ID
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, lock); err != nil {
 		return err
 	}
-	var batch int64
-	err = tx.QueryRowContext(ctx, `INSERT INTO monthly_fee_batches(account_id,provider_id,zonity_id,zonity_name,provider_name,month,due_date,amount_minor,description,issued_by)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(account_id,provider_id,zonity_id,month) DO NOTHING RETURNING id`,
-		scope.Account, scope.Provider, input.Zonity, zoneName, providerName, period, input.DueDate, input.Amount, input.Description, actor).Scan(&batch)
-	if errors.Is(err, sql.ErrNoRows) {
+	var issued bool
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM monthly_fee_batches
+		WHERE account_id=$1 AND provider_id=$2 AND zonity_id=$3 AND month=$4)`,
+		scope.Account, scope.Provider, zone.ID, period).Scan(&issued)
+	if err != nil {
+		return err
+	}
+	if issued {
 		return foundation.ErrConflict
 	}
+	selection, err := s.recipients(ctx, tx, scope, zone.ID, period)
 	if err != nil {
 		return err
 	}
-	recipients, revision, err := s.recipients(ctx, tx, scope, input.Zonity, period)
-	if err != nil {
-		return err
-	}
-	if revision != input.Revision {
+	if selection.revision != input.Revision {
 		return foundation.ErrConflict
 	}
 	skipped := map[string]bool{}
@@ -278,7 +292,7 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 		skipped[id] = true
 	}
 	payers, suffixes, excluded, included := []string{}, []string{}, []string{}, []string{}
-	for _, member := range recipients {
+	for _, member := range selection.recipients {
 		if skipped[member.ID] {
 			excluded = append(excluded, member.ID)
 		} else {
@@ -292,13 +306,23 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 	if len(payers) == 0 || len(excluded) != len(skipped) || len(input.Excluded) != len(skipped) {
 		return foundation.ErrInvalid
 	}
+	var batch int64
+	err = tx.QueryRowContext(ctx, `INSERT INTO monthly_fee_batches(account_id,provider_id,zonity_id,zonity_name,provider_name,month,due_date,amount_minor,description,issued_by)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(account_id,provider_id,zonity_id,month) DO NOTHING RETURNING id`,
+		scope.Account, scope.Provider, zone.ID, selection.zonityName, providerName, period, input.DueDate, input.Amount, input.Description, actor).Scan(&batch)
+	if errors.Is(err, sql.ErrNoRows) {
+		return foundation.ErrConflict
+	}
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM monthly_fee_exclusions WHERE account_id=$1 AND provider_id=$2 AND zonity_id=$3 AND user_id=ANY($4::text[])`,
-		scope.Account, scope.Provider, input.Zonity, included); err != nil {
+		scope.Account, scope.Provider, zone.ID, included); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO monthly_fee_exclusions(account_id,provider_id,zonity_id,user_id)
 		SELECT $1,$2,$3,id FROM unnest($4::text[]) AS members(id) ON CONFLICT DO NOTHING`,
-		scope.Account, scope.Provider, input.Zonity, excluded); err != nil {
+		scope.Account, scope.Provider, zone.ID, excluded); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO monthly_fee_bills(batch_id,account_id,user_id,phone_suffix)

@@ -601,7 +601,10 @@ it("edits each offering's items in one form with independent variant prices and 
   await render("/provider");
   expect(element.querySelector('[href="/provider/dashboard/water-can/menu"]')).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
+  api.listOrderStatistics.mockClear();
+  api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
   await render("/provider/menus");
+  expect(api.listOrderStatistics).not.toHaveBeenCalled();
   expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offering menus");
   const cards = [...element.querySelectorAll(".provider-menu-sections > li.workspace-resource")];
   expect(cards.map(card => card.querySelector("header h2")?.textContent)).toEqual(["Water can", "Laundry"]);
@@ -677,12 +680,25 @@ it("edits each offering's items in one form with independent variant prices and 
   expect(cards.map(card => card.querySelector(".provider-menu-count")?.textContent)).toEqual(["1 item", "1 item"]);
 });
 
-it("protects menu management and skips menu reads when commerce is unavailable", async () => {
+it("shows an unavailable menu as a failure without reporting zero items or enabling edits", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering({ menu_enabled: true })]);
-  api.listOrderStatistics.mockResolvedValue({ commerce_enabled: false, reporting_time_zone: "UTC", offerings: [] });
+  const { commerceAPI } = await vi.importActual<typeof import("../workspaces/commerce/api")>("../workspaces/commerce/api");
+  const fetchMenu = vi.fn().mockResolvedValue(new Response("Not found", { status: 404 }));
+  vi.stubGlobal("fetch", fetchMenu);
+  commerce.providerMenu.mockImplementation(commerceAPI.providerMenu);
   await render("/provider/menus");
-  expect(element.textContent).toContain("Offering menus are unavailable on this appliance.");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("This offering menu is unavailable.");
+  expect(element.textContent).not.toContain("0 items");
+  expect(element.textContent).not.toContain("Add item");
+  expect(commerce.providerMenu).toHaveBeenCalledOnce();
+  expect(api.listOrderStatistics).not.toHaveBeenCalled();
+});
+
+it("skips menu reads when the provider has no enabled menu offerings", async () => {
+  await render("/provider/menus");
+  expect(element.textContent).toContain("No offering menus are enabled for this provider.");
   expect(commerce.providerMenu).not.toHaveBeenCalled();
+  expect(api.listOrderStatistics).not.toHaveBeenCalled();
 });
 
 it("blocks staff from loading the Menus page by URL", async () => {
@@ -865,13 +881,13 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   expect(commerce.providerMenu).not.toHaveBeenCalled();
 });
 
-it("shows verified links for an internal provider without looking up nearby Zonities", async () => {
+it.each(["/provider/zonities", "/provider/dashboard/water-can/zonities", "/provider/settings", "/provider/settings/zonities"])("shows Profile for an internal provider at the old %s bookmark", async path => {
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{
     ...provider, provider_type: "internal", managed_zonities: [{ id: "north", name: "North Court" }]
   }] });
-  await render("/provider/zonities");
-  expect(element.querySelector("h1")?.textContent).toBe("Zonities we manage");
-  expect(element.querySelector('ul[aria-label="Managed Zonities"]')?.textContent).toBe("North Court");
+  await render(path);
+  expect(element.querySelector("h1")?.textContent).toBe("Profile");
+  expect(Array.from(element.querySelectorAll("dl dd"), item => item.textContent)).toContain("North Court");
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
   expect(commerce.providerZonityCoverage).not.toHaveBeenCalled();
 });

@@ -182,9 +182,41 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	// latitude/longitude are the user's selected join location. They may come
 	// from browser GPS or from a custom map pin; joining does not require a
 	// second current-location lookup.
-	request, err := store.CreateZoneJoinRequest(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zoneID, membershipType, latitude, longitude, s.now())
+	request, err := s.joinWithMembershipLimit(ctx, store, principal, zoneID, membershipType, latitude, longitude)
 	request.DistanceKM = distance
 	return request, principal, err
+}
+
+type membershipLimitStore interface {
+	activeMembershipOfType(context.Context, string, MembershipType) (ActiveMembership, error)
+	revokeMissingMembership(context.Context, string, ActiveMembership) error
+}
+
+func (s *Service) joinWithMembershipLimit(ctx context.Context, store OnboardingStore, principal Principal, zoneID string, membershipType MembershipType, latitude, longitude float64) (JoinRequest, error) {
+	userID, account := principal.ApplicationUserID, principal.OperatorAccountID
+	requestedAt := s.now()
+	request, err := store.CreateZoneJoinRequest(ctx, userID, account, zoneID, membershipType, latitude, longitude, requestedAt)
+	limited, ok := store.(membershipLimitStore)
+	if !errors.Is(err, ErrMembershipLimit) || !ok {
+		return request, err
+	}
+	blocking, err := limited.activeMembershipOfType(ctx, userID, membershipType)
+	if err != nil {
+		return JoinRequest{}, err
+	}
+	if blocking.ZoneID != "" {
+		if _, err := s.geoZoneReader.GetZone(ctx, blocking.OperatorAccountID, blocking.ZoneID); !errors.Is(err, ErrGeoZoneNotFound) {
+			if err == nil {
+				return JoinRequest{}, ErrMembershipLimit
+			}
+			return JoinRequest{}, err
+		}
+		if err := limited.revokeMissingMembership(ctx, userID, blocking); err != nil {
+			return JoinRequest{}, err
+		}
+	}
+	// The write rechecks the membership limit under the existing user lock.
+	return store.CreateZoneJoinRequest(ctx, userID, account, zoneID, membershipType, latitude, longitude, requestedAt)
 }
 
 // RequestZoneCreation records a request only. It deliberately has no method

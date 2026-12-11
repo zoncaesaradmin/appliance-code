@@ -61,7 +61,7 @@ func TestPostgresCommerce(t *testing.T) {
 		}
 		ctx := foundation.WithOperatorAccount(t.Context(), commerceAccount)
 		commerceExec(t, db, `INSERT INTO offering_provider_refs(provider_id) VALUES($1)`, commerceProvider)
-		commerceExec(t, db, `INSERT INTO offering_catalog(slug,name) VALUES('commerce-test','Commerce fixture')`)
+		commerceExec(t, db, `INSERT INTO offering_catalog(slug,name,menu_enabled) VALUES('commerce-test','Commerce fixture',true)`)
 		commerceExec(t, db, `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled) VALUES($1,'commerce-test',true)`, commerceAccount)
 		commerceExec(t, db, `INSERT INTO offering_access_requests(id,provider_id,catalog_slug,operator_account_id,status,requested_by) VALUES('66666666666666666666666666666666',$1,'commerce-test',$2,'approved',$3)`, commerceProvider, commerceAccount, commerceUser)
 		commerceExec(t, db, `INSERT INTO offering_participations(provider_id,catalog_slug,operator_account_id,current_request_id,enabled,suspended) VALUES($1,'commerce-test',$2,'66666666666666666666666666666666',true,false)`, commerceProvider, commerceAccount)
@@ -108,6 +108,40 @@ func TestPostgresCommerce(t *testing.T) {
 		if _, err := s.GetOrder(ctx, "77777777777777777777777777777777", order.ID); !errors.Is(err, foundation.ErrNotFound) {
 			t.Fatalf("other user read: %v", err)
 		}
+	})
+
+	t.Run("billing-only catalog blocks generic sales and keeps order history", func(t *testing.T) {
+		s, directory, ctx := fixture(t)
+		directory.access.Role = "provider-admin"
+		prior := commerceInput()
+		previousOrder, err := s.CreateOrder(ctx, commerceUser, prior)
+		if err != nil {
+			t.Fatal(err)
+		}
+		commerceExec(t, s.db, `UPDATE offering_catalog SET menu_enabled=false WHERE slug='commerce-test'`)
+		if _, err := s.CreateOffering(ctx, commerceUser, OfferingInput{
+			ProviderID: commerceProvider, CatalogSlug: "commerce-test", Name: "New listing", Currency: "INR",
+		}, false); !errors.Is(err, foundation.ErrForbidden) {
+			t.Fatalf("create billing-only listing: %v", err)
+		}
+		if _, err := s.SetOfferingStatus(ctx, commerceUser, commerceFirst, "published", false); !errors.Is(err, foundation.ErrForbidden) {
+			t.Fatalf("publish billing-only listing: %v", err)
+		}
+		if items, err := s.ListOfferings(ctx, "zone-a", 10); err != nil || len(items) != 0 {
+			t.Fatalf("billing-only listings: %+v, %v", items, err)
+		}
+		next := commerceInput()
+		next.IdempotencyKey = "another-order"
+		if _, err := s.CreateOrder(ctx, commerceUser, next); !errors.Is(err, foundation.ErrNotFound) {
+			t.Fatalf("order billing-only listing: %v", err)
+		}
+		if order, err := s.GetOrder(ctx, commerceUser, previousOrder.ID); err != nil || order.ID != previousOrder.ID {
+			t.Fatalf("historical order: %+v, %v", order, err)
+		}
+		if order, err := s.CreateOrder(ctx, commerceUser, prior); err != nil || order.ID != previousOrder.ID {
+			t.Fatalf("historical order replay: %+v, %v", order, err)
+		}
+		commerceCounts(t, s.db, 1, 2, 1)
 	})
 
 	t.Run("discovery fills limit after ineligible candidates", func(t *testing.T) {

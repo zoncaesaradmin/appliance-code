@@ -19,7 +19,6 @@ export type {
 export type BusinessTool = components["schemas"]["BusinessTool"];
 export type ProviderTool = components["schemas"]["ProviderTool"];
 export type CreateProviderRequest = operations["createProviderProfile"]["requestBody"]["content"]["application/json"];
-export type CreateInternalProviderRequest = operations["createInternalProvider"]["requestBody"]["content"]["application/json"];
 export type UpdateProviderRequest = operations["updateProviderProfile"]["requestBody"]["content"]["application/json"];
 export type AddProviderMemberRequest = operations["addProviderMember"]["requestBody"]["content"]["application/json"];
 export type SetProviderToolRequest = operations["setProviderTool"]["requestBody"]["content"]["application/json"];

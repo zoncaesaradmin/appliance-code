@@ -138,8 +138,10 @@ func TestBillingRosterWire(t *testing.T) {
 		body   string
 		want   error
 	}{
-		{"active members", 200, `[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phone_suffix":"0101"}]`, nil},
-		{"empty roster", 200, "[]", nil},
+		{"active members", 200, `{"zonity_name":"Terrace Commons","members":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phone_suffix":"0101"}]}`, nil},
+		{"empty roster", 200, `{"zonity_name":"Terrace Commons","members":[]}`, nil},
+		{"missing Zonity name", 200, `{"members":[]}`, ErrUnavailable},
+		{"missing members", 200, `{"zonity_name":"Terrace Commons"}`, ErrUnavailable},
 		{"unexpected null", 200, "null", ErrUnavailable},
 		{"oversized payload", 200, strings.Repeat(" ", (512<<10)+1), ErrUnavailable},
 		{"batch limit", 409, "", ErrRosterTooLarge},
@@ -162,12 +164,12 @@ func TestBillingRosterWire(t *testing.T) {
 				t.Fatal(err)
 			}
 			observed, err := servicehealth.ObserveRequests(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				members, err := client.BillingRoster(req.Context(), "operator-1", "zone-1")
+				roster, err := client.BillingRoster(req.Context(), "operator-1", "zone-1")
 				if !errors.Is(err, tt.want) {
 					t.Errorf("got %v want %v", err, tt.want)
 				}
-				if tt.name == "active members" && (len(members) != 1 || members[0].PhoneSuffix != "0101") {
-					t.Errorf("wrong roster: %+v", members)
+				if tt.name == "active members" && (roster.ZonityName != "Terrace Commons" || len(roster.Members) != 1 || roster.Members[0].PhoneSuffix != "0101") {
+					t.Errorf("wrong roster: %+v", roster)
 				}
 			}), slog.New(slog.NewTextHandler(io.Discard, nil)))
 			if err != nil {

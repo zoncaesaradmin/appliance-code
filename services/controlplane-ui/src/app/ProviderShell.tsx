@@ -23,10 +23,10 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
                 { label: "Offerings", path: "/provider/offerings" },
-                { label: provider?.provider_type === "internal" ? "Zonities we manage" : "Zonities we serve", path: "/provider/zonities" },
+                ...(provider?.provider_type !== "internal" ? [{ label: "Zonities we serve", path: "/provider/zonities" }] : []),
                 { label: "Staff", path: "/provider/users" }
               ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),
-              { label: "Settings", path: "/provider/settings" }
+              ...(provider?.provider_type !== "internal" ? [{ label: "Settings", path: "/provider/settings" }] : [])
             ]}
             onLogout={props.onLogout}
           />

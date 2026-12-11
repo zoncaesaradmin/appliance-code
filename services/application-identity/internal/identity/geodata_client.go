@@ -101,11 +101,12 @@ func zoneVisibleToOperatorAccount(zone Zone, operatorAccountID string) bool {
 	return strings.TrimSpace(zone.OperatorAccountID) == strings.TrimSpace(operatorAccountID) || zone.AccessScope == "platform_shared"
 }
 
-func (c *HTTPGeoZoneReader) nearbyOwnedZonities(ctx context.Context, account string, latitude, longitude float64, offset int) (providerZonityPage, error) {
+func (c *HTTPGeoZoneReader) nearbyOwnedZonities(ctx context.Context, account string, latitude, longitude float64, ids []string, offset int) (providerZonityPage, error) {
 	query := url.Values{
 		"latitude":  {strconv.FormatFloat(latitude, 'f', -1, 64)},
 		"longitude": {strconv.FormatFloat(longitude, 'f', -1, 64)},
 		"radius_km": {strconv.FormatFloat(onboardingRadiusKM, 'f', -1, 64)},
+		"ids":       {strings.Join(ids, ",")},
 	}
 	return c.searchOwnedZonities(ctx, account, query, offset)
 }

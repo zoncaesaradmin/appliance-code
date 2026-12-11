@@ -228,52 +228,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
-  /api/provider/v1/provider/internal-providers:
-    post:
-      operationId: createInternalProvider
-      summary: Request to manage a Zonity as an internal provider
-      description: >-
-        The current policy automatically approves requests from active members of unclaimed Zonities
-        owned by the signed-in provider's operator account. Approval creates the provider, Zonity link,
-        and creator's provider-admin membership together. The provider name is generated from the
-        verified Zonity name with the suffix "Administration". An active provider administrator
-        can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.
-      security: [{providerSession: []}]
-      parameters:
-        - $ref: '#/components/parameters/ApplicationOrigin'
-      x-zon:
-        owner: provider-svc
-        visibility: public
-        audiences: [provider]
-        permissions: []
-        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/internal-providers}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [zonity_id]
-              properties:
-                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
-      responses:
-        '200':
-          description: An existing claim for the Zonity by an active provider administrator.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ProviderSummary'}
-        '201':
-          description: Internal provider created.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ProviderSummary'}
-        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '415': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
   /api/provider/v1/provider/providers:
     get:
       operationId: listProviderProfiles
@@ -332,25 +286,40 @@ paths:
           registration: /api/provider/v1/provider/providers
     post:
       operationId: createProviderProfile
-      description: Creates an external provider profile.
+      description: >-
+        Creates an external provider profile by default. For internal setup, an active member
+        of an unclaimed Zonity in the provider's operator account can request to manage it.
+        The request is auto-approved and the name is generated from the Zonity. An active
+        provider administrator can retry the same claim.
       security:
         - providerSession: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - name
-              properties:
-                name:
-                  type: string
-                  maxLength: 160
-                description:
-                  type: string
-                  maxLength: 2000
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [name]
+                  properties:
+                    provider_type: {const: external}
+                    name: {type: string, maxLength: 160}
+                    description: {type: string, maxLength: 2000}
+                - type: object
+                  additionalProperties: false
+                  required: [provider_type, zonity_id]
+                  properties:
+                    provider_type: {const: internal}
+                    zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
       responses:
+        '200':
+          description: Existing internal provider for this administrator and Zonity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderSummary'}
         '201':
           description: Successful response.
           content:

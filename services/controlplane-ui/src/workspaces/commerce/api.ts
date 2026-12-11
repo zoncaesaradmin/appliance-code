@@ -1,4 +1,4 @@
-import { requestJSON, type RequestOptions } from "../../platform/api/transport";
+import { ApiError, requestJSON, type RequestOptions } from "../../platform/api/transport";
 import { collectPages } from "../../platform/api/pagination";
 import type { components, operations } from "../../openapi-types";
 
@@ -40,8 +40,13 @@ export const commerceAPI = {
   saveFeedback: (body: operations["saveCustomerOrderFeedback"]["requestBody"]["content"]["application/json"]) => call<void>("customer", "purchases", {}, { method: "PATCH", body }),
   activity: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor }, { signal }),
   providerMenu: (provider: string, slug: string, signal?: AbortSignal) => collectPages(async cursor => {
-    const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
-    return { items: page.items, nextCursor: page.next_cursor };
+    try {
+      const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
+      return { items: page.items, nextCursor: page.next_cursor };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) throw new ApiError(error.status, "This offering menu is unavailable.", error.code, error.requestId);
+      throw error;
+    }
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   providerZonityCoverage: (provider: string, signal: AbortSignal) => call<components["schemas"]["ProviderZonityCoverage"]>("provider", "zonity-coverage", { provider_id: provider }, { signal }),

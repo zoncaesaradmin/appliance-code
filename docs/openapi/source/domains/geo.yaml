@@ -136,6 +136,7 @@ paths:
         - {name: longitude, in: query, description: Required with radius_km., schema: {type: number, minimum: -180, maximum: 180}}
         - {name: radius_km, in: query, description: Select distance-ordered search around the supplied coordinates., schema: {type: number, exclusiveMinimum: 0, maximum: 100}}
         - {name: selected, in: query, description: Include details for up to 100 comma-separated account-visible IDs in distance mode., schema: {type: string, maxLength: 12899}}
+        - {name: ids, in: query, description: Restrict distance-mode results before pagination to up to 100 comma-separated Zonity IDs., schema: {type: string, maxLength: 3699}}
         - {name: owned_only, in: query, description: Limit results to Zonities owned by the account., schema: {type: boolean, default: false}}
       responses:
         '200': {description: Scoped zonity names and total count., content: {application/json: {schema: {$ref: '#/components/schemas/OfferingZonityPage'}}}}

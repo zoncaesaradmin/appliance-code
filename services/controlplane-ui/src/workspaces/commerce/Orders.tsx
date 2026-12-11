@@ -4,9 +4,10 @@ import { ApiError } from "../../platform/api/transport";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { useAction, useResource } from "../../platform/useResource";
 import { customerResources } from "../customer/resources";
+import { useCustomerPurchases } from "../customer/useCustomerPurchases";
 import { providerResources } from "../provider/resources";
 import { useProviderOfferings } from "../provider/useOfferings";
-import { commerceAPI, money, type Order, type WorkFilters } from "./api";
+import { commerceAPI, money, type Order, type OrderPage, type WorkFilters } from "./api";
 import "./commerce.css";
 
 const labels: Record<string, string> = { submitted: "Submitted", acknowledged: "Acknowledged", accepted: "Accepted", declined: "Declined", fulfilled: "Completed", cancelled: "Cancelled" };
@@ -20,21 +21,31 @@ export function ProviderWork({ provider, canFulfill }: { provider: string; canFu
   const requested = query.get("status") ?? "";
   const [filters, setFilters] = useState<WorkFilters>({ offering: query.get("offering") ?? "", status: Object.hasOwn(labels, requested) ? requested : "" });
   const offerings = new Map(catalog.data?.map(item => [item.slug, item.name]));
-  return <OrderList key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} filters={filters} offerings={offerings} onFilter={setFilters} />;
-}
-
-export function OrderList({ provider, canFulfill = false, filters = allOrders, offerings, onFilter }: {
-  provider?: string; canFulfill?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
-}) {
-  const keys = provider ? ["provider", "orders", provider, filters.offering, filters.status] : customerResources.orders;
-  const load = (cursor = "", signal?: AbortSignal) => provider ? commerceAPI.work(provider, filters, cursor, signal) : commerceAPI.activity(cursor, signal);
-  const resource = useResource(async signal => {
+  const load = (cursor: string, signal?: AbortSignal) => commerceAPI.work(provider, filters, cursor, signal);
+  const resource = useResource<OrderPage | null>(async signal => {
     try { return await load("", signal); }
     catch (error) {
       if (error instanceof ApiError && error.status === 404) return { orders: [], next_cursor: undefined };
       throw error;
     }
-  }, { key: keys, staleTime: 0 });
+  }, { key: ["provider", "orders", provider, filters.offering, filters.status], staleTime: 0 });
+  return <OrderListContent key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} filters={filters} offerings={offerings} onFilter={setFilters} resource={resource} loadMore={load} />;
+}
+
+export function OrderList() {
+  const resource = useCustomerPurchases();
+  if (resource.data === null && !resource.error) return <section className="mobile-workspace__page offering-menu-stack">
+    <h1 className="sr-only">Activity</h1>
+    <ResourceState {...resource} label="activity" />
+    <p className="workspace-muted">Order activity is unavailable on this appliance.</p>
+  </section>;
+  return <OrderListContent resource={resource} loadMore={commerceAPI.activity} />;
+}
+
+function OrderListContent({ resource, loadMore, provider, canFulfill = false, filters = allOrders, offerings, onFilter }: {
+  resource: ReturnType<typeof useCustomerPurchases>; loadMore: (cursor: string) => Promise<OrderPage>;
+  provider?: string; canFulfill?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
+}) {
   const [more, setMore] = useState<Order[]>([]);
   const [after, setAfter] = useState<string | null>();
   const cursor = after === undefined ? resource.data?.next_cursor : after;
@@ -90,7 +101,7 @@ export function OrderList({ provider, canFulfill = false, filters = allOrders, o
         </div>
       </details>)}
     </section>)}
-    {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => load(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
+    {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
     {action.message && <p role="status">{action.message}</p>}
     {action.error && <p role="alert">{action.error}</p>}
   </section>;

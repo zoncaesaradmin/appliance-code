@@ -9,7 +9,7 @@ vi.mock("../../components/LocationMap", () => ({ LocationMap: ({ onSelect }: { o
   <button type="button" onClick={() => onSelect({ latitude: 13, longitude: 77.6 })}>Pin this point</button> }));
 
 const contextPath = "/api/provider/v1/provider/me";
-const createPath = "/api/provider/v1/provider/internal-providers";
+const createPath = "/api/provider/v1/provider/providers";
 const eligibilityPath = "/api/provider/v1/provider/eligible-zonities?latitude=12.9&longitude=77.6";
 const mapEligibilityPath = "/api/provider/v1/provider/eligible-zonities?latitude=13&longitude=77.6";
 const zonities = [
@@ -81,6 +81,8 @@ it("auto-approves a request for a nearby Zonity and refreshes the profile using 
 
   await render();
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
+  expect(Array.from(element.querySelectorAll("form label"), label => label.firstChild?.textContent))
+    .toEqual(["Provider type", "Name", "Description (optional)"]);
   expect(element.querySelector("select")?.value).toBe("external");
   await enterName("An unfinished external provider name");
   await choose("Provider type", "internal");
@@ -101,11 +103,12 @@ it("auto-approves a request for a nearby Zonity and refreshes the profile using 
   expect(path).toBe(createPath);
   expect(init.credentials).toBe("include");
   expect(new Headers(init.headers).has("Authorization")).toBe(false);
-  expect(JSON.parse(String(init.body))).toEqual({ zonity_id: zonities[1].id });
+  expect(JSON.parse(String(init.body))).toEqual({ provider_type: "internal", zonity_id: zonities[1].id });
   expect(fetchMock.mock.calls.filter(([path]) => path === contextPath)).toHaveLength(2);
   expect(element.querySelector("dl")?.textContent).toContain("Internal provider");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");
   expect(element.querySelector("dl")?.textContent).not.toContain("North Court");
+  expect(element.querySelector("form")).toBeNull();
 });
 
 it("allows external registration after an internal provider has been set up", async () => {
@@ -281,25 +284,18 @@ it("reloads the profile when an approved request loses its response", async () =
   expect(fetchMock.mock.calls.filter(([path]) => path === createPath)).toHaveLength(1);
 });
 
-it("displays the generated name and updates only the description for an internal provider", async () => {
-  const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
-    if (path === contextPath) return json({ ...emptyContext, providers: [internalProfile], role: "provider-admin" });
-    if (path === "/api/provider/v1/provider/providers/" + internalProfile.id && init.method === "PATCH") {
-      expect(JSON.parse(String(init.body))).toEqual({ description: "Resident services" });
-      return json({ ...internalProfile, description: "Resident services" });
-    }
+it("shows the saved internal profile without an editor, even when an old description exists", async () => {
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === contextPath) return json({
+      ...emptyContext, providers: [{ ...internalProfile, description: "Resident services" }], role: "provider-admin",
+    });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  expect(element.querySelector("dl")?.textContent).toContain("South Court Administration");
-  expect(element.querySelector("input")).toBeNull();
-  const description = element.querySelector("textarea")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(description, "Resident services");
-    description.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await click("Save provider profile");
-  expect(fetchMock.mock.calls.filter(([, init]) => init.method === "PATCH")).toHaveLength(1);
-  expect(element.textContent).toContain("Provider profile saved.");
+  expect(Array.from(element.querySelectorAll("dl dd"), item => item.textContent))
+    .toEqual(["South Court Administration", "Internal provider", "South Court"]);
+  expect(element.querySelector("form, textarea")).toBeNull();
+  expect(element.textContent).not.toMatch(/Resident services|Save provider profile/);
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
 });

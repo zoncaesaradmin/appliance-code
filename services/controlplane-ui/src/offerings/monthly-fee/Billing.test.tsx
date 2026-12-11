@@ -7,7 +7,9 @@ import { CustomerBills } from "./CustomerBills";
 
 const api = vi.hoisted(() => ({ provider: vi.fn(), issue: vi.fn(), bills: vi.fn() }));
 vi.mock("./api", () => ({ monthlyFee: api }));
-vi.mock("../../workspaces/provider/ProviderContext", () => ({ useProviderContext: () => ({ provider: { active: true, id: "provider" } }) }));
+vi.mock("../../workspaces/provider/ProviderContext", () => ({
+  useProviderContext: () => ({ provider: { active: true, id: "provider", provider_type: "internal" } })
+}));
 
 it("issues to the reviewed recipient selection and shows the issued bills", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -31,12 +33,7 @@ it("issues to the reviewed recipient selection and shows the issued bills", asyn
   };
   try {
     await act(async () => root.render(<ProviderBilling />));
-    await act(async () => {
-      setInput('input[type="month"]', "2026-12");
-      const select = element.querySelector("select")!;
-      select.value = "north";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await act(async () => setInput('input[type="month"]', "2026-12"));
     await act(async () => {
       setInput('input[type="number"]', "250");
       setInput('input[type="date"]', "2026-12-31");
@@ -48,7 +45,7 @@ it("issues to the reviewed recipient selection and shows the issued bills", asyn
     expect(element.textContent).toContain("Issue 1 bill for 2026-12");
     await submit();
     expect(api.issue).toHaveBeenCalledExactlyOnceWith("provider", {
-      amount_minor: 25000, due_date: "2026-12-31", description: "Monthly fee", excluded: ["member-b"], zonity_id: "north", month: "2026-12", revision: "reviewed"
+      amount_minor: 25000, due_date: "2026-12-31", description: "Monthly fee", excluded: ["member-b"], month: "2026-12", revision: "reviewed"
     });
     expect(element.textContent).toContain("Issued bills");
     await act(async () => root.render(<CustomerBills />));

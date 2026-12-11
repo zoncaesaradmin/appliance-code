@@ -146,8 +146,13 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	}))
 	defer auth.Close()
 	var zoneDeleted atomic.Bool
+	var zoneTemporarilyUnavailable atomic.Bool
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		zoneID := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+		if zoneID == "zone-fixture" && zoneTemporarilyUnavailable.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		if zoneID == "zone-fixture" && zoneDeleted.Load() {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -214,7 +219,7 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	rosterPath := "/internal/v1/billing-roster?operator_account_id=" + account + "&zonity_id=zone-fixture"
 	call("GET", rosterPath, "", false, 403)
 	roster := call("GET", rosterPath, "", true, 200)
-	if string(roster) != "[{\"id\":\""+user+"\",\"phone_suffix\":\"0001\"}]\n" {
+	if string(roster) != "{\"zonity_name\":\"Fixture zone\",\"members\":[{\"id\":\""+user+"\",\"phone_suffix\":\"0001\"}]}\n" {
 		t.Fatalf("unexpected billing roster: %s", roster)
 	}
 	call("GET", "/internal/v1/billing-roster?operator_account_id=other-account&zonity_id=zone-fixture", "", true, 404)
@@ -281,6 +286,18 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	}
 	call("POST", "/internal/v1/customer-access/check", input, true, 204)
 	call("POST", "/internal/v1/customer-access/check", strings.Replace(input, account, "other-account", 1), true, 403)
+	replacement := `{"zone_id":"zone-three","latitude":12.928,"longitude":77.6,"membership_type":"resident"}`
+	zoneTemporarilyUnavailable.Store(true)
+	call("POST", "/api/app/v1/onboarding/join", replacement, false, 503)
+	zoneTemporarilyUnavailable.Store(false)
+	call("POST", "/api/app/v1/onboarding/join", replacement, false, 409)
+	zoneDeleted.Store(true)
+	call("POST", "/api/app/v1/onboarding/join", replacement, false, 201)
+	call("POST", "/internal/v1/customer-access/check", input, true, 403)
+	if retained := readJoinRecord(); retained != original {
+		t.Fatalf("replacing a deleted Zonity changed the original join record: got %+v, want %+v", retained, original)
+	}
+	zoneDeleted.Store(false)
 	if _, err := db.Exec(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, user); err != nil {
 		t.Fatal(err)
 	}

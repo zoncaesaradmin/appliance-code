@@ -48,6 +48,7 @@ func foundationHTTP(t *testing.T, manual bool) {
 		return http.Header{"X-Appliance-Operator-User-Id": {user}, "X-Appliance-Operator-Account-Id": {"operator-fixture"}, "X-Appliance-Auth-Audience": {audience}, "X-Appliance-Scopes": {"providers.manage"}}
 	}
 	ph := headers("provider", actor)
+	ph.Set("Origin", "https://provider.example.test")
 	oh := headers("operator", "22222222222222222222222222222222")
 	call := func(c *apiverify.Client, method, path string, h http.Header, body any, want int) map[string]any {
 		t.Helper()

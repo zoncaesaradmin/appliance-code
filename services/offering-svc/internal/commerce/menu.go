@@ -215,7 +215,7 @@ func (s *PostgresStore) SaveMenuItem(ctx context.Context, actor string, input Me
 	var old MenuItem
 	isNew := m.ID == ""
 	if m.Published || isNew {
-		if err := s.checkEligibilityTx(ctx, tx, m.ProviderID, m.Slug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, m.ProviderID, m.Slug); err != nil {
 			return m, err
 		}
 	}
@@ -384,7 +384,7 @@ func (s *PostgresStore) CustomerMenus(ctx context.Context, zone, slug, provider,
 			return out, err
 		}
 		for _, m := range batch {
-			if err = s.policy.Check(ctx, m.ProviderID, m.Slug); err != nil {
+			if err = s.policy.CheckCommerce(ctx, nil, m.ProviderID, m.Slug); err != nil {
 				if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrNotFound) || errors.Is(err, foundation.ErrCatalogDisabled) {
 					continue
 				}

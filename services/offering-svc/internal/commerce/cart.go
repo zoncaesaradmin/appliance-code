@@ -105,7 +105,7 @@ func (s *PostgresStore) Cart(ctx context.Context, user, zone string) (CartView, 
 		if !m.Available {
 			continue
 		}
-		if err = s.policy.Check(ctx, m.ProviderID, m.Slug); err != nil {
+		if err = s.policy.CheckCommerce(ctx, nil, m.ProviderID, m.Slug); err != nil {
 			if !errors.Is(err, foundation.ErrForbidden) && !errors.Is(err, foundation.ErrNotFound) && !errors.Is(err, foundation.ErrCatalogDisabled) {
 				return CartView{}, err
 			}
@@ -210,7 +210,7 @@ func (s *PostgresStore) ChangeCart(ctx context.Context, user string, in CartChan
 		if err != nil {
 			return err
 		}
-		if err = s.checkEligibilityTx(ctx, tx, chosen.ProviderID, chosen.Slug); err != nil {
+		if err = s.policy.CheckCommerce(ctx, tx, chosen.ProviderID, chosen.Slug); err != nil {
 			return err
 		}
 	}
@@ -355,7 +355,7 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 		}
 	}
 	for _, slug := range slices.Sorted(maps.Keys(eligibility)) {
-		if err := s.checkEligibilityTx(ctx, tx, in.Provider, slug); err != nil {
+		if err := s.policy.CheckCommerce(ctx, tx, in.Provider, slug); err != nil {
 			if errors.Is(err, foundation.ErrForbidden) || errors.Is(err, foundation.ErrNotFound) || errors.Is(err, foundation.ErrCatalogDisabled) {
 				return receipt, foundation.ErrConflict
 			}

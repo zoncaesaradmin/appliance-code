@@ -40,7 +40,8 @@ func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
 		authError(w, r, http.StatusServiceUnavailable, "Membership roster unavailable.")
 		return
 	}
-	if _, err := h.Service.ownedZonity(r.Context(), account, zone); err != nil {
+	verifiedZone, err := h.Service.ownedZonity(r.Context(), account, zone)
+	if err != nil {
 		if errors.Is(err, errOwnedZonityNotFound) {
 			authError(w, r, http.StatusNotFound, "This Zonity is no longer available for new bills.")
 		} else {
@@ -57,7 +58,10 @@ func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusConflict, "This Zonity exceeds the supported billing batch size.")
 		return
 	}
-	writeAuthJSON(w, http.StatusOK, members)
+	writeAuthJSON(w, http.StatusOK, struct {
+		ZonityName string          `json:"zonity_name"`
+		Members    []billingMember `json:"members"`
+	}{ZonityName: verifiedZone.Name, Members: members})
 }
 
 func (s *PostgresStore) listBillingMembers(ctx context.Context, account, zone string) ([]billingMember, error) {

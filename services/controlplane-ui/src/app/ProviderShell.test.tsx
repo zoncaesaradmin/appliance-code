@@ -122,3 +122,14 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   await act(async () => choices().find((item) => item.textContent === "Sign out")!.click());
   expect(onLogout).toHaveBeenCalledTimes(1);
 });
+
+it("keeps Profile available and hides location and coverage controls for an internal provider", async () => {
+  getProviderContext.mockResolvedValue({
+    providers: [{ ...admin, provider_type: "internal" }], selected_provider_id: admin.id, role: "provider-admin"
+  });
+  await act(async () => root.render(<ProviderShell pathname="/provider" onLogout={vi.fn()} />));
+  await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
+  expect(element.querySelector('.workspace-header__menu a[href="/provider/profile"]')).not.toBeNull();
+  expect(element.querySelector('.workspace-header__menu a[href="/provider/zonities"]')).toBeNull();
+  expect(element.querySelector('.workspace-header__menu a[href="/provider/settings"]')).toBeNull();
+});
