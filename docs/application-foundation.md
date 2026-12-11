@@ -101,6 +101,23 @@ contributions, bookings, or another lifecycle; it need not define an order,
 price, payment, product, provider coverage or delivery state. Optional foundation
 capabilities are consumed only where its design needs them.
 
+## Planned customer Zonity profile completion
+
+Let signed-in customers complete or update their profile for each Zonity they
+belong to. The form should collect their full profile details, including a
+location and the residential unit for that Zonity. Reuse the existing location
+picker for current location and map selection. Base the completion indicator on
+the required details saved for that membership.
+
+Use [`unitlocator`](../sdk/golang/unitlocator/README.md) in the backend to
+validate the residential unit's premise and portion codes and format its display
+label. Keep both codes as strings so leading zeroes are preserved. For example,
+premise `T12A` and portion `008` display as `T12A-008`. Store the
+membership's unit association by stable unit ID. Application identity owns the
+membership update and checks that the unit belongs to the selected Zonity.
+
+Implementation is deferred.
+
 ## Adding a future application
 
 Follow the [module authoring contract](application-module-authoring.md) for compiled
