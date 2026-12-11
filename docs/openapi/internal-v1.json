@@ -289,6 +289,16 @@
           "minimum": 0,
           "default": 0
         }
+      },
+      "ProviderZonityMember": {
+        "name": "application_user_id",
+        "in": "query",
+        "required": true,
+        "description": "Canonical application identity whose active membership is checked.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
       }
     },
     "responses": {
@@ -6797,7 +6807,7 @@
       "post": {
         "operationId": "resolveOperatorZonityAdministrator",
         "summary": "Verify Zonity ownership and resolve the proposed administrator's phone identity",
-        "description": "May reserve an identity for a new phone. Grants no session or provider membership.",
+        "description": "Resolves the phone of an existing active member of the exact Zonity.",
         "security": [
           {
             "internalProviderAuth": []
@@ -6879,6 +6889,9 @@
             "$ref": "#/components/responses/ProviderSetupFailure"
           },
           "409": {
+            "$ref": "#/components/responses/ProviderSetupFailure"
+          },
+          "422": {
             "$ref": "#/components/responses/ProviderSetupFailure"
           },
           "503": {
@@ -6986,7 +6999,7 @@
     "/internal/v1/provider-zonities": {
       "get": {
         "operationId": "getOwnedProviderZonity",
-        "summary": "Validate the provider claimant and resolve an owned Zonity",
+        "summary": "Validate active membership and resolve an owned Zonity",
         "security": [
           {
             "internalProviderAuth": []
@@ -7018,14 +7031,7 @@
             }
           },
           {
-            "name": "application_user_id",
-            "in": "query",
-            "required": true,
-            "description": "Signed-in provider identity forwarded by the provider service.",
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{32}$"
-            }
+            "$ref": "#/components/parameters/ProviderZonityMember"
           }
         ],
         "responses": {
@@ -7048,6 +7054,9 @@
           "404": {
             "$ref": "#/components/responses/ProviderSetupFailure"
           },
+          "422": {
+            "$ref": "#/components/responses/ProviderSetupFailure"
+          },
           "503": {
             "$ref": "#/components/responses/ProviderSetupFailure"
           }
@@ -7057,8 +7066,8 @@
     "/internal/v1/provider-zonities/nearby": {
       "get": {
         "operationId": "listNearbyOwnedProviderZonities",
-        "summary": "List nearby Zonities owned by a provider's operator account",
-        "description": "Returns a distance-ordered page of owned Zonities within 10 km.",
+        "summary": "List nearby owned Zonities where the claimant is an active member",
+        "description": "Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.",
         "security": [
           {
             "internalProviderAuth": []
@@ -7080,6 +7089,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/ProviderZonityAccount"
+          },
+          {
+            "$ref": "#/components/parameters/ProviderZonityMember"
           },
           {
             "name": "latitude",
@@ -7113,6 +7125,9 @@
             "$ref": "#/components/responses/ProviderSetupFailure"
           },
           "403": {
+            "$ref": "#/components/responses/ProviderSetupFailure"
+          },
+          "404": {
             "$ref": "#/components/responses/ProviderSetupFailure"
           },
           "503": {

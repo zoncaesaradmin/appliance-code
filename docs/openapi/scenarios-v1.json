@@ -5,11 +5,11 @@
     "listOperatorZonityAdministrators": {"owner":"provider-svc","statuses":[200,403]},
     "assignOperatorZonityAdministrator": {"owner":"provider-svc","statuses":[200,403,409]},
     "searchOperatorOwnedZonities": {"owner":"application-identity","statuses":[200,403]},
-    "resolveOperatorZonityAdministrator": {"owner":"application-identity","statuses":[200,403,404,409]},
+    "resolveOperatorZonityAdministrator": {"owner":"application-identity","statuses":[200,403,404,409,422]},
     "createInternalProvider": {"owner":"provider-svc","statuses":[200,201,403,409]},
     "listEligibleProviderZonities": {"owner":"provider-svc","statuses":[200,400,403]},
     "listNearbyOwnedProviderZonities": {"owner":"application-identity","statuses":[200,400,403]},
-    "getOwnedProviderZonity": {"owner":"application-identity","statuses":[200,403,404]},
+    "getOwnedProviderZonity": {"owner":"application-identity","statuses":[200,403,404,422]},
     "listCustomerMonthlyBills": {"owner":"offering-svc","statuses":[200,403]},
     "getProviderMonthlyBilling": {"owner":"offering-svc","statuses":[200,403,404]},
     "issueMonthlyBills": {"owner":"offering-svc","statuses":[204,403,404,409]},
@@ -1582,7 +1582,8 @@
       "owner": "provider-svc",
       "statuses": [
         201,
-        403
+        403,
+        409
       ]
     },
     "listBusinessTools": {

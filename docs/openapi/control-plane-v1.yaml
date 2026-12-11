@@ -225,6 +225,14 @@ components:
         type: integer
         minimum: 0
         default: 0
+    ProviderZonityMember:
+      name: application_user_id
+      in: query
+      required: true
+      description: Canonical application identity whose active membership is checked.
+      schema:
+        type: string
+        pattern: ^[0-9a-f]{32}$
   responses:
     IdentityPrivateError:
       description: >-
@@ -10612,10 +10620,11 @@ paths:
       operationId: assignOperatorZonityAdministrator
       summary: Assign or replace the primary administrator for an owned Zonity
       description: >-
-        Creates the internal provider with its standard provider-admin membership when necessary. Replacement
-        promotes the selected phone identity and revokes the previous primary administrator's membership in
-        this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the
-        standard provider login. An outdated revision conflicts.
+        The selected phone must belong to an active member of the Zonity. Creates the internal provider with
+        its standard provider-admin membership when necessary. Replacement promotes the selected phone
+        identity and revokes the previous primary administrator's membership in this provider. Other provider
+        memberships are preserved. The phone holder signs in by OTP using the standard provider login. An
+        outdated revision conflicts.
       security:
         - bearerAuth: []
       x-zon:
@@ -10705,7 +10714,7 @@ paths:
     post:
       operationId: resolveOperatorZonityAdministrator
       summary: Verify Zonity ownership and resolve the proposed administrator's phone identity
-      description: May reserve an identity for a new phone. Grants no session or provider membership.
+      description: Resolves the phone of an existing active member of the exact Zonity.
       security:
         - internalProviderAuth: []
       x-zon:
@@ -10761,6 +10770,8 @@ paths:
         '404':
           $ref: '#/components/responses/ProviderSetupFailure'
         '409':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '422':
           $ref: '#/components/responses/ProviderSetupFailure'
         '503':
           $ref: '#/components/responses/ProviderSetupFailure'
@@ -11393,7 +11404,7 @@ paths:
   /internal/v1/provider-zonities:
     get:
       operationId: getOwnedProviderZonity
-      summary: Validate the provider claimant and resolve an owned Zonity
+      summary: Validate active membership and resolve an owned Zonity
       security:
         - internalProviderAuth: []
       x-zon:
@@ -11413,13 +11424,7 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/ProviderSetupZonityID'
-        - name: application_user_id
-          in: query
-          required: true
-          description: Signed-in provider identity forwarded by the provider service.
-          schema:
-            type: string
-            pattern: ^[0-9a-f]{32}$
+        - $ref: '#/components/parameters/ProviderZonityMember'
       responses:
         '200':
           description: Authoritative Zonity identity.
@@ -11433,13 +11438,15 @@ paths:
           $ref: '#/components/responses/ProviderSetupFailure'
         '404':
           $ref: '#/components/responses/ProviderSetupFailure'
+        '422':
+          $ref: '#/components/responses/ProviderSetupFailure'
         '503':
           $ref: '#/components/responses/ProviderSetupFailure'
   /internal/v1/provider-zonities/nearby:
     get:
       operationId: listNearbyOwnedProviderZonities
-      summary: List nearby Zonities owned by a provider's operator account
-      description: Returns a distance-ordered page of owned Zonities within 10 km.
+      summary: List nearby owned Zonities where the claimant is an active member
+      description: Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
       security:
         - internalProviderAuth: []
       x-zon:
@@ -11454,6 +11461,7 @@ paths:
           registration: /internal/v1/provider-zonities/nearby
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
+        - $ref: '#/components/parameters/ProviderZonityMember'
         - name: latitude
           in: query
           required: true
@@ -11475,6 +11483,8 @@ paths:
         '400':
           $ref: '#/components/responses/ProviderSetupFailure'
         '403':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '404':
           $ref: '#/components/responses/ProviderSetupFailure'
         '503':
           $ref: '#/components/responses/ProviderSetupFailure'
@@ -11686,21 +11696,21 @@ paths:
       summary: List Zonities available for internal provider setup
       description: >-
         Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied
-        location, ordered nearest first. Zonities with an active internal provider are omitted, so a page may
-        be empty even when a next offset is available.
+        location, ordered nearest first. Lists only Zonities where the caller is an active member and the
+        Zonity has no active internal provider. A page may be empty even when a next offset is available.
+        Before a location is chosen, omit both coordinates and the offset to receive an empty page. When
+        searching, supply both coordinates.
       security:
         - providerSession: []
       parameters:
         - name: latitude
           in: query
-          required: true
           schema:
             type: number
             minimum: -90
             maximum: 90
         - name: longitude
           in: query
-          required: true
           schema:
             type: number
             minimum: -180
@@ -11731,11 +11741,11 @@ paths:
       operationId: createInternalProvider
       summary: Request to manage a Zonity as an internal provider
       description: >-
-        The current policy automatically approves requests for unclaimed Zonities owned by the signed-in
-        provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin
-        membership together. The provider name is generated from the verified Zonity name with the suffix
-        "Administration". An active provider administrator can retry a claim for the same Zonity. Conflicting
-        claims receive HTTP 409.
+        The current policy automatically approves requests from active members of unclaimed Zonities owned by
+        the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's
+        provider-admin membership together. The provider name is generated from the verified Zonity name with
+        the suffix "Administration". An active provider administrator can retry a claim for the same Zonity.
+        Conflicting claims receive HTTP 409.
       security:
         - providerSession: []
       parameters:
@@ -12199,6 +12209,9 @@ paths:
           registration: /api/provider/v1/provider/providers/
     post:
       operationId: addProviderMember
+      description: >-
+        Granting the admin role for an internal provider requires an active membership in its managed Zonity
+        and an available administrator slot.
       security:
         - providerSession: []
       parameters:

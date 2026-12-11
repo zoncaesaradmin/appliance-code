@@ -122,7 +122,7 @@ func (h Handler) assignOperatorZonityAdministrator(w http.ResponseWriter, r *htt
 		servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "Enter a mobile number with its country code and select a Zonity.")
 		return
 	}
-	// Reject a stale edit before resolving a phone that may be new. The store
+	// Reject a stale edit before looking up the phone. The store
 	// checks again while holding the provider lock to cover concurrent writes.
 	current, err := store.ZonityAdministrators(r.Context(), account, []provider.ManagedZonity{{ID: input.ZonityID}})
 	if writeProviderError(w, r, err) {
@@ -142,6 +142,9 @@ func (h Handler) assignOperatorZonityAdministrator(w http.ResponseWriter, r *htt
 		return
 	case http.StatusConflict:
 		servicehealth.WriteHTTPProblem(w, r, http.StatusConflict, "This account is suspended.")
+		return
+	case http.StatusUnprocessableEntity:
+		writeProviderError(w, r, provider.ErrZonityMembershipRequired)
 		return
 	}
 	if writeProviderError(w, r, err) {

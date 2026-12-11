@@ -12,13 +12,23 @@ import (
 	"appliance-code/sdk/golang/testdb"
 )
 
-type claimUserStore struct{ DomainStore }
+type claimUserStore struct {
+	DomainStore
+	memberZone string
+}
 
 func (claimUserStore) GetOnboardingState(_ context.Context, actor string) (string, error) {
 	if actor == strings.Repeat("9", 32) {
 		return "suspended", nil
 	}
 	return "identified", nil
+}
+
+func (s claimUserStore) ListActiveMemberships(_ context.Context, actor, account string) ([]ActiveMembership, error) {
+	if actor == strings.Repeat("1", 32) && account == "operator-a" {
+		return []ActiveMembership{{ZoneID: s.memberZone}}, nil
+	}
+	return nil, nil
 }
 
 func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
@@ -49,6 +59,8 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 			data = map[string]any{"zonities": options, "total": 26}
 		case "/internal/v1/geodata/zones/" + ownedID:
 			data = owned
+		case "/internal/v1/geodata/zones/" + anotherID:
+			data = another
 		case "/internal/v1/geodata/zones/" + sharedID:
 			data = shared
 		default:
@@ -65,7 +77,7 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strings.Repeat("p", 48)
-	handler := HTTPHandler{Service: &Service{geoZoneReader: reader, store: claimUserStore{}}, ProviderInternalKey: key}
+	handler := HTTPHandler{Service: &Service{geoZoneReader: reader, store: claimUserStore{memberZone: ownedID}}, ProviderInternalKey: key}
 	call := func(endpoint string, query url.Values, credential string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		query.Set("operator_account_id", account)
@@ -79,7 +91,8 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	}
 	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("1", 32)}}, "unauthenticated", http.StatusForbidden)
 	call(path, url.Values{"zonity_id": {sharedID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusNotFound)
-	call(path, url.Values{"zonity_id": {anotherID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusNotFound)
+	call(path, url.Values{"zonity_id": {anotherID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusUnprocessableEntity)
+	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("2", 32)}}, key, http.StatusUnprocessableEntity)
 	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("9", 32)}}, key, http.StatusNotFound)
 	resolved := call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusOK)
 	var zone managedZonity
@@ -89,7 +102,7 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	call(path+"/nearby", url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}}, "unauthenticated", http.StatusForbidden)
 	call(path+"/nearby", url.Values{}, key, http.StatusBadRequest)
 	call(path+"/nearby", url.Values{"latitude": {"12.9"}, "longitude": {"NaN"}}, key, http.StatusBadRequest)
-	query := url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}}
+	query := url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}, "application_user_id": {strings.Repeat("1", 32)}}
 	nearby := call(path+"/nearby", query, key, http.StatusOK)
 	var first providerZonityPage
 	if err := json.Unmarshal(nearby.Body.Bytes(), &first); err != nil || len(first.Zonities) != 1 ||
@@ -99,8 +112,8 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	query.Set("offset", "25")
 	nearby = call(path+"/nearby", query, key, http.StatusOK)
 	var second providerZonityPage
-	if err := json.Unmarshal(nearby.Body.Bytes(), &second); err != nil || len(second.Zonities) != 1 ||
-		second.Zonities[0].ID != anotherID || second.NextOffset != nil || second.PreviousOffset == nil || *second.PreviousOffset != 0 {
+	if err := json.Unmarshal(nearby.Body.Bytes(), &second); err != nil || second.Zonities == nil || len(second.Zonities) != 0 ||
+		second.NextOffset != nil || second.PreviousOffset == nil || *second.PreviousOffset != 0 {
 		t.Fatalf("unexpected second nearby page: %s (%v)", nearby.Body, err)
 	}
 }

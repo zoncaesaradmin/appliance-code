@@ -3491,7 +3491,7 @@
       "get": {
         "operationId": "listEligibleProviderZonities",
         "summary": "List Zonities available for internal provider setup",
-        "description": "Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Zonities with an active internal provider are omitted, so a page may be empty even when a next offset is available.",
+        "description": "Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Lists only Zonities where the caller is an active member and the Zonity has no active internal provider. A page may be empty even when a next offset is available. Before a location is chosen, omit both coordinates and the offset to receive an empty page. When searching, supply both coordinates.",
         "security": [
           {
             "providerSession": []
@@ -3501,7 +3501,6 @@
           {
             "name": "latitude",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "number",
               "minimum": -90,
@@ -3511,7 +3510,6 @@
           {
             "name": "longitude",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "number",
               "minimum": -180,
@@ -3557,7 +3555,7 @@
       "post": {
         "operationId": "createInternalProvider",
         "summary": "Request to manage a Zonity as an internal provider",
-        "description": "The current policy automatically approves requests for unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix \"Administration\". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.",
+        "description": "The current policy automatically approves requests from active members of unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix \"Administration\". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.",
         "security": [
           {
             "providerSession": []
@@ -4305,6 +4303,7 @@
       },
       "post": {
         "operationId": "addProviderMember",
+        "description": "Granting the admin role for an internal provider requires an active membership in its managed Zonity and an available administrator slot.",
         "security": [
           {
             "providerSession": []

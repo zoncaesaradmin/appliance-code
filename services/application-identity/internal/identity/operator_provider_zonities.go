@@ -2,13 +2,13 @@ package identity
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 )
 
 var errSuspendedZonityAdministrator = errors.New("account is suspended")
@@ -82,16 +82,18 @@ func (h HTTPHandler) resolveOperatorZonityAdministrator(w http.ResponseWriter, r
 		return
 	}
 	store, ok := h.Service.store.(interface {
-		resolveZonityAdministrator(context.Context, string, string, time.Time) (string, error)
+		resolveZonityAdministrator(context.Context, string, string, string) (string, error)
 	})
 	if err != nil || !ok {
 		authError(w, r, http.StatusServiceUnavailable, "Administrator assignment is unavailable.")
 		return
 	}
-	userID, err := store.resolveZonityAdministrator(r.Context(), input.Account, input.Phone, h.Service.now())
+	userID, err := store.resolveZonityAdministrator(r.Context(), input.Account, zone.ID, input.Phone)
 	switch {
 	case errors.Is(err, errSuspendedZonityAdministrator):
 		authError(w, r, http.StatusConflict, "This account is suspended.")
+	case errors.Is(err, errZonityMembershipNeeded):
+		authError(w, r, http.StatusUnprocessableEntity, errZonityMembershipNeeded.Error())
 	case err != nil:
 		authError(w, r, http.StatusServiceUnavailable, "Administrator assignment is unavailable.")
 	default:
@@ -102,31 +104,28 @@ func (h HTTPHandler) resolveOperatorZonityAdministrator(w http.ResponseWriter, r
 	}
 }
 
-// This reserves the same identity used by mobile OTP. It does not create an
-// authenticated session or membership.
-func (s *PostgresStore) resolveZonityAdministrator(ctx context.Context, account, phone string, now time.Time) (string, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+func (s *PostgresStore) resolveZonityAdministrator(ctx context.Context, account, zonityID, phone string) (string, error) {
+	var userID, state string
+	var member bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT u.id, u.onboarding_state, EXISTS (
+			SELECT 1 FROM identity_zone_memberships m
+			WHERE m.user_id=u.id AND m.operator_account_id=a.id AND m.zone_id=$2 AND m.status='active'
+		)
+		FROM identity_users u
+		JOIN identity_operator_accounts a ON a.id=$1 AND a.status='active'
+		WHERE u.phone=$3`, account, zonityID, phone).Scan(&userID, &state, &member)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errZonityMembershipNeeded
+	}
 	if err != nil {
-		return "", fmt.Errorf("begin administrator identity lookup: %w", err)
+		return "", fmt.Errorf("resolve administrator membership: %w", err)
 	}
-	defer tx.Rollback()
-	var activeAccount string
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_operator_accounts WHERE id=$1 AND status='active' FOR SHARE`, account).Scan(&activeAccount); err != nil {
-		return "", fmt.Errorf("verify administrator account scope: %w", err)
-	}
-	userID, err := findOrCreateUser(ctx, tx, phone, now)
-	if err != nil {
-		return "", err
-	}
-	var state string
-	if err := tx.QueryRowContext(ctx, `SELECT onboarding_state FROM identity_users WHERE id=$1`, userID).Scan(&state); err != nil {
-		return "", fmt.Errorf("check administrator identity: %w", err)
+	if !member {
+		return "", errZonityMembershipNeeded
 	}
 	if state == "suspended" {
 		return "", errSuspendedZonityAdministrator
-	}
-	if err := tx.Commit(); err != nil {
-		return "", fmt.Errorf("commit administrator identity lookup: %w", err)
 	}
 	return userID, nil
 }

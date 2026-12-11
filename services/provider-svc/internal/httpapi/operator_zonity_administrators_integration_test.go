@@ -22,6 +22,10 @@ func TestOperatorAssignsAndTransfersZonityAdministrator(t *testing.T) {
 		firstAdmin   = "22222222222222222222222222222222"
 		newAdmin     = "33333333333333333333333333333333"
 		staff        = "44444444444444444444444444444444"
+		secondAdmin  = "55555555555555555555555555555555"
+		thirdAdmin   = "66666666666666666666666666666666"
+		extraAdmin   = "77777777777777777777777777777777"
+		nonmember    = "88888888888888888888888888888888"
 		zonityID     = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
 		claimedID    = "44444444-4444-4444-4444-444444444444"
 		externalPath = "/api/operator/v1/providers/zonity-administrators"
@@ -46,9 +50,28 @@ func TestOperatorAssignsAndTransfersZonityAdministrator(t *testing.T) {
 		t.Fatal(err)
 	}
 	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != identityOperatorZonitiesPath || r.Header.Get("X-Appliance-Internal-Auth") != key {
+		if r.Header.Get("X-Appliance-Internal-Auth") != key {
 			t.Error("unexpected identity request")
 			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == "/internal/v1/provider-zonities" && r.Method == http.MethodGet {
+			query := r.URL.Query()
+			if query.Get("operator_account_id") != account || query.Get("zonity_id") != claimed.ID {
+				t.Error("incorrect membership lookup scope")
+				http.NotFound(w, r)
+				return
+			}
+			if query.Get("application_user_id") == nonmember {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(claimed)
+			return
+		}
+		if r.URL.Path != identityOperatorZonitiesPath {
+			t.Errorf("unexpected identity path: %s", r.URL.Path)
+			http.NotFound(w, r)
 			return
 		}
 		if r.Method == http.MethodGet {
@@ -71,6 +94,10 @@ func TestOperatorAssignsAndTransfersZonityAdministrator(t *testing.T) {
 		}
 		if input["operator_account_id"] != account || input["zonity_id"] != zone.ID {
 			http.NotFound(w, r)
+			return
+		}
+		if input["phone"] == "+19999990008" {
+			w.WriteHeader(http.StatusUnprocessableEntity)
 			return
 		}
 		user := firstAdmin
@@ -117,8 +144,41 @@ func TestOperatorAssignsAndTransfersZonityAdministrator(t *testing.T) {
 		t.Fatalf("unexpected administrator list: %s (%v)", response.Body, err)
 	}
 	create := body(zonityID, "+19999990002", page.Zonities[0].Revision)
+	rejected := call(http.MethodPut, "operator", account, body(zonityID, "+19999990008", page.Zonities[0].Revision), http.StatusForbidden)
+	if !strings.Contains(rejected.Body.String(), "zonity_membership_required") {
+		t.Fatalf("operator assignment lacked membership guidance: %s", rejected.Body)
+	}
 	call(http.MethodPut, "operator", account, create, http.StatusOK)
 	call(http.MethodPut, "operator", account, create, http.StatusConflict)
+
+	postStaff := func(actor, user, role string) *httptest.ResponseRecorder {
+		t.Helper()
+		path := "/api/provider/v1/provider/providers/" + old.ID + "/users"
+		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"user_id":"`+user+`","role":"`+role+`"}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-Appliance-Auth-Audience", "provider")
+		request.Header.Set("X-Appliance-Operator-User-ID", actor)
+		return testdb.TraceHTTP(t, h, request)
+	}
+	addStaff := func(actor, user, role string, want int) string {
+		t.Helper()
+		recorder := postStaff(actor, user, role)
+		if recorder.Code != want {
+			t.Fatalf("staff status=%d want=%d: %s", recorder.Code, want, recorder.Body)
+		}
+		return recorder.Body.String()
+	}
+	addStaff(staff, secondAdmin, "provider-admin", http.StatusForbidden)
+	if problem := addStaff(firstAdmin, nonmember, "provider-admin", http.StatusForbidden); !strings.Contains(problem, "zonity_membership_required") {
+		t.Fatalf("staff promotion lacked membership guidance: %s", problem)
+	}
+	addStaff(firstAdmin, secondAdmin, "provider-admin", http.StatusCreated)
+	addStaff(firstAdmin, thirdAdmin, "provider-admin", http.StatusCreated)
+	addStaff(firstAdmin, secondAdmin, "provider-admin", http.StatusCreated)
+	if problem := addStaff(firstAdmin, extraAdmin, "provider-admin", http.StatusConflict); !strings.Contains(problem, "internal_admin_limit") {
+		t.Fatalf("fourth administrator conflict lacked limit: %s", problem)
+	}
+	call(http.MethodPut, "operator", account, body(claimedID, "+19999990008", page.Zonities[1].Revision), http.StatusForbidden)
 	transfer := body(claimedID, "+19999990003", page.Zonities[1].Revision)
 	response = call(http.MethodPut, "operator", account, transfer, http.StatusOK)
 	var saved provider.ZonityAdministrator
@@ -135,16 +195,27 @@ func TestOperatorAssignsAndTransfersZonityAdministrator(t *testing.T) {
 	if _, err := store.ResolveAccess(ctx, old.ID, firstAdmin); !errors.Is(err, provider.ErrForbidden) {
 		t.Fatalf("outgoing administrator retained provider access: %v", err)
 	}
-	for user, want := range map[string]string{newAdmin: "provider-admin", staff: "provider-operator"} {
+	for user, want := range map[string]string{newAdmin: "provider-admin", secondAdmin: "provider-admin", thirdAdmin: "provider-admin", staff: "provider-operator"} {
 		access, err := store.ResolveAccess(ctx, old.ID, user)
 		if err != nil || access.Role != want {
 			t.Fatalf("expected %s after transfer: %+v (%v)", want, access, err)
 		}
 	}
-	if _, err := store.AddMember(ctx, newAdmin, old.ID, provider.AddMemberInput{UserID: staff, Role: "provider-admin"}); err != nil {
-		t.Fatal(err)
+	if problem := addStaff(secondAdmin, newAdmin, "provider-viewer", http.StatusConflict); !strings.Contains(problem, "primary_provider_administrator") {
+		t.Fatalf("primary administrator demotion lacked guidance: %s", problem)
 	}
-	if _, err := store.AddMember(ctx, staff, old.ID, provider.AddMemberInput{UserID: newAdmin, Role: "provider-viewer"}); !errors.Is(err, provider.ErrPrimaryProviderAdmin) {
-		t.Fatalf("primary administrator can be replaced through the ordinary staff editor: %v", err)
+	addStaff(newAdmin, secondAdmin, "provider-viewer", http.StatusCreated)
+	results := make(chan int, 2)
+	for _, candidate := range []string{extraAdmin, secondAdmin} {
+		go func() {
+			results <- postStaff(newAdmin, candidate, "provider-admin").Code
+		}()
+	}
+	counts := map[int]int{}
+	for range 2 {
+		counts[<-results]++
+	}
+	if counts[http.StatusCreated] != 1 || counts[http.StatusConflict] != 1 {
+		t.Fatalf("only one concurrent promotion should fill the last slot: %v", counts)
 	}
 }

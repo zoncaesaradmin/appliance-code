@@ -75,8 +75,10 @@ export function OperatorZonityAdministrators() {
           {selected.provider_name && <p className="workspace-muted">The previous primary administrator will lose access to this provider.</p>}
           <label className="workspace-field">{selected.provider_name ? "New administrator mobile number" : "Administrator mobile number"}
             <input className="workspace-input" type="tel" inputMode="tel" autoComplete="off" placeholder="+91" maxLength={16}
-              value={phone} onChange={event => setPhone(event.target.value)} required disabled={working} />
+              value={phone} onChange={event => setPhone(event.target.value)} required disabled={working}
+              aria-describedby="zonity-administrator-membership" />
           </label>
+          <p id="zonity-administrator-membership" className="workspace-muted">Use the mobile number of an active member of this Zonity.</p>
           <div className="workspace-actions">
             <button type="submit" className="button button--primary" disabled={working || !!resource.error || !phonePattern.test(phone.trim())}>
               {selected.provider_name ? "Transfer administrator" : "Assign administrator"}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -15,6 +16,7 @@ var (
 	providerClaimUserIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	zonityIDPattern            = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 	errOwnedZonityNotFound     = errors.New("owned Zonity not found")
+	errZonityMembershipNeeded  = errors.New("an active membership in this Zonity is required")
 )
 
 type managedZonity struct {
@@ -26,6 +28,44 @@ type providerZonityPage struct {
 	Zonities       []managedZonity `json:"zonities"`
 	NextOffset     *int            `json:"next_offset,omitempty"`
 	PreviousOffset *int            `json:"previous_offset,omitempty"`
+}
+
+type providerZonityMemberStore interface {
+	GetOnboardingState(context.Context, string) (string, error)
+	ListActiveMemberships(context.Context, string, string) ([]ActiveMembership, error)
+}
+
+func (h HTTPHandler) providerZonityMemberships(w http.ResponseWriter, r *http.Request, account, userID string) ([]ActiveMembership, bool) {
+	if !providerClaimUserIDPattern.MatchString(userID) {
+		authError(w, r, http.StatusBadRequest, "Invalid application user.")
+		return nil, false
+	}
+	store, ok := h.Service.store.(providerZonityMemberStore)
+	if !ok {
+		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
+		return nil, false
+	}
+	state, err := store.GetOnboardingState(r.Context(), userID)
+	if errors.Is(err, sql.ErrNoRows) || state == "suspended" {
+		authError(w, r, http.StatusNotFound, "This account is unavailable for provider setup.")
+		return nil, false
+	}
+	if err != nil {
+		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
+		return nil, false
+	}
+	memberships, err := store.ListActiveMemberships(r.Context(), userID, account)
+	if err != nil {
+		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
+		return nil, false
+	}
+	return memberships, true
+}
+
+func hasProviderZonityMembership(memberships []ActiveMembership, zonityID string) bool {
+	return slices.ContainsFunc(memberships, func(membership ActiveMembership) bool {
+		return membership.ZoneID == zonityID
+	})
 }
 
 func (h HTTPHandler) providerZonityAccount(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -56,24 +96,12 @@ func (h HTTPHandler) getProviderZonity(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	id, actor := query.Get("zonity_id"), query.Get("application_user_id")
-	if !zonityIDPattern.MatchString(id) || !providerClaimUserIDPattern.MatchString(actor) {
+	if !zonityIDPattern.MatchString(id) {
 		authError(w, r, http.StatusBadRequest, "Invalid request to manage a Zonity.")
 		return
 	}
-	store, ok := h.Service.store.(interface {
-		GetOnboardingState(context.Context, string) (string, error)
-	})
+	memberships, ok := h.providerZonityMemberships(w, r, account, actor)
 	if !ok {
-		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
-		return
-	}
-	state, err := store.GetOnboardingState(r.Context(), actor)
-	if errors.Is(err, sql.ErrNoRows) || state == "suspended" {
-		authError(w, r, http.StatusNotFound, "This account is unavailable for provider setup.")
-		return
-	}
-	if err != nil {
-		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
 		return
 	}
 	zone, err := h.Service.ownedZonity(r.Context(), account, id)
@@ -82,6 +110,8 @@ func (h HTTPHandler) getProviderZonity(w http.ResponseWriter, r *http.Request) {
 		authError(w, r, http.StatusNotFound, "This Zonity is unavailable for provider setup.")
 	case err != nil:
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
+	case !hasProviderZonityMembership(memberships, id):
+		authError(w, r, http.StatusUnprocessableEntity, errZonityMembershipNeeded.Error())
 	default:
 		writeAuthJSON(w, http.StatusOK, managedZonity{ID: zone.ID, Name: zone.Name})
 	}
@@ -108,6 +138,14 @@ func (h HTTPHandler) nearbyProviderZonities(w http.ResponseWriter, r *http.Reque
 		}
 		offset = value
 	}
+	memberships, ok := h.providerZonityMemberships(w, r, account, query.Get("application_user_id"))
+	if !ok {
+		return
+	}
+	if len(memberships) == 0 {
+		writeAuthJSON(w, http.StatusOK, providerZonityPage{Zonities: []managedZonity{}})
+		return
+	}
 	reader, ok := h.Service.geoZoneReader.(interface {
 		nearbyOwnedZonities(context.Context, string, float64, float64, int) (providerZonityPage, error)
 	})
@@ -120,6 +158,9 @@ func (h HTTPHandler) nearbyProviderZonities(w http.ResponseWriter, r *http.Reque
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
 		return
 	}
+	page.Zonities = slices.DeleteFunc(page.Zonities, func(zone managedZonity) bool {
+		return !hasProviderZonityMembership(memberships, zone.ID)
+	})
 	writeAuthJSON(w, http.StatusOK, page)
 }
 

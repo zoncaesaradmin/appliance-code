@@ -116,6 +116,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
         </select>
       </label>}
       {choosingZonity && <>
+        <p className="workspace-muted">Join the Zonity in the customer app before requesting to manage it.</p>
         <ProviderZonityLocation location={location} disabled={action.working} onChange={next => {
           if (offset === 0 && next.latitude === location?.latitude && next.longitude === location.longitude) {
             void eligible.retry();

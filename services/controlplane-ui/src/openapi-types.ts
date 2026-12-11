@@ -2466,7 +2466,7 @@ export interface paths {
         get: operations["listOperatorZonityAdministrators"];
         /**
          * Assign or replace the primary administrator for an owned Zonity
-         * @description Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.
+         * @description The selected phone must belong to an active member of the Zonity. Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.
          */
         put: operations["assignOperatorZonityAdministrator"];
         post?: never;
@@ -2488,7 +2488,7 @@ export interface paths {
         put?: never;
         /**
          * Verify Zonity ownership and resolve the proposed administrator's phone identity
-         * @description May reserve an identity for a new phone. Grants no session or provider membership.
+         * @description Resolves the phone of an existing active member of the exact Zonity.
          */
         post: operations["resolveOperatorZonityAdministrator"];
         delete?: never;
@@ -2702,7 +2702,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Validate the provider claimant and resolve an owned Zonity */
+        /** Validate active membership and resolve an owned Zonity */
         get: operations["getOwnedProviderZonity"];
         put?: never;
         post?: never;
@@ -2720,8 +2720,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List nearby Zonities owned by a provider's operator account
-         * @description Returns a distance-ordered page of owned Zonities within 10 km.
+         * List nearby owned Zonities where the claimant is an active member
+         * @description Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
          */
         get: operations["listNearbyOwnedProviderZonities"];
         put?: never;
@@ -2848,7 +2848,7 @@ export interface paths {
         };
         /**
          * List Zonities available for internal provider setup
-         * @description Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Zonities with an active internal provider are omitted, so a page may be empty even when a next offset is available.
+         * @description Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Lists only Zonities where the caller is an active member and the Zonity has no active internal provider. A page may be empty even when a next offset is available. Before a location is chosen, omit both coordinates and the offset to receive an empty page. When searching, supply both coordinates.
          */
         get: operations["listEligibleProviderZonities"];
         put?: never;
@@ -2870,7 +2870,7 @@ export interface paths {
         put?: never;
         /**
          * Request to manage a Zonity as an internal provider
-         * @description The current policy automatically approves requests for unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix "Administration". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.
+         * @description The current policy automatically approves requests from active members of unclaimed Zonities owned by the signed-in provider's operator account. Approval creates the provider, Zonity link, and creator's provider-admin membership together. The provider name is generated from the verified Zonity name with the suffix "Administration". An active provider administrator can retry a claim for the same Zonity. Conflicting claims receive HTTP 409.
          */
         post: operations["createInternalProvider"];
         delete?: never;
@@ -2940,6 +2940,7 @@ export interface paths {
         };
         get: operations["listProviderMembers"];
         put?: never;
+        /** @description Granting the admin role for an internal provider requires an active membership in its managed Zonity and an available administrator slot. */
         post: operations["addProviderMember"];
         delete?: never;
         options?: never;
@@ -4866,6 +4867,8 @@ export interface components {
         ProviderZonityAccount: string;
         /** @description Offset returned by the previous result page. */
         ProviderZonityOffset: number;
+        /** @description Canonical application identity whose active membership is checked. */
+        ProviderZonityMember: string;
     };
     requestBodies: {
         OTPChallengeInput: {
@@ -10781,6 +10784,7 @@ export interface operations {
             403: components["responses"]["ProviderSetupFailure"];
             404: components["responses"]["ProviderSetupFailure"];
             409: components["responses"]["ProviderSetupFailure"];
+            422: components["responses"]["ProviderSetupFailure"];
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
@@ -11292,8 +11296,8 @@ export interface operations {
             query: {
                 operator_account_id: components["parameters"]["ProviderZonityAccount"];
                 zonity_id: components["schemas"]["ProviderSetupZonityID"];
-                /** @description Signed-in provider identity forwarded by the provider service. */
-                application_user_id: string;
+                /** @description Canonical application identity whose active membership is checked. */
+                application_user_id: components["parameters"]["ProviderZonityMember"];
             };
             header?: never;
             path?: never;
@@ -11313,6 +11317,7 @@ export interface operations {
             400: components["responses"]["ProviderSetupFailure"];
             403: components["responses"]["ProviderSetupFailure"];
             404: components["responses"]["ProviderSetupFailure"];
+            422: components["responses"]["ProviderSetupFailure"];
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
@@ -11320,6 +11325,8 @@ export interface operations {
         parameters: {
             query: {
                 operator_account_id: components["parameters"]["ProviderZonityAccount"];
+                /** @description Canonical application identity whose active membership is checked. */
+                application_user_id: components["parameters"]["ProviderZonityMember"];
                 latitude: number;
                 longitude: number;
                 /** @description Offset returned by the previous result page. */
@@ -11334,6 +11341,7 @@ export interface operations {
             200: components["responses"]["ManagedProviderZonities"];
             400: components["responses"]["ProviderSetupFailure"];
             403: components["responses"]["ProviderSetupFailure"];
+            404: components["responses"]["ProviderSetupFailure"];
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
@@ -11492,9 +11500,9 @@ export interface operations {
     };
     listEligibleProviderZonities: {
         parameters: {
-            query: {
-                latitude: number;
-                longitude: number;
+            query?: {
+                latitude?: number;
+                longitude?: number;
                 /** @description Offset returned by the previous result page. */
                 offset?: components["parameters"]["ProviderZonityOffset"];
             };

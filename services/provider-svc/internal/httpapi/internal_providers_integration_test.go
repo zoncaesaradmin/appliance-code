@@ -43,8 +43,8 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 			return
 		}
 		query := r.URL.Query()
-		if r.URL.Path == "/internal/v1/provider-zonities/nearby" && query.Has("application_user_id") {
-			t.Error("nearby searches must not depend on Zonity administrator assignments")
+		if query.Get("application_user_id") == "" {
+			t.Error("missing application user for the membership check")
 		}
 		if query.Get("zonity_id") == invalidZone || query.Get("latitude") == "1" {
 			_, _ = w.Write([]byte(`{}`))
@@ -58,6 +58,10 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 				http.NotFound(w, r)
 				return
 			}
+			if query.Get("application_user_id") == outsider {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(verified)
 		case "/internal/v1/provider-zonities/nearby":
 			page := eligibleZonityPage{Zonities: []provider.ManagedZonity{}}
@@ -65,7 +69,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			if authorized && query.Get("latitude") == "12.9" && query.Get("longitude") == "77.6" {
+			if authorized && query.Get("application_user_id") != outsider && query.Get("latitude") == "12.9" && query.Get("longitude") == "77.6" {
 				if query.Get("offset") == "25" {
 					previous := 0
 					page.PreviousOffset = &previous
@@ -130,9 +134,13 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		return result
 	}
 	eligible(admin, "operator", http.StatusForbidden, 0)
-	eligible(outsider, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6")
+	eligible(outsider, "provider", http.StatusOK, 0, "?latitude=12.9&longitude=77.6&application_user_id="+admin)
 	eligible(admin, "provider", http.StatusServiceUnavailable, 0, "?latitude=1&longitude=77.6")
-	eligible(admin, "provider", http.StatusBadRequest, 0)
+	eligible(admin, "provider", http.StatusOK, 0)
+	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=12.9")
+	eligible(admin, "provider", http.StatusBadRequest, 0, "?longitude=77.6")
+	eligible(admin, "provider", http.StatusBadRequest, 0, "?offset=25")
+	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=%zz&longitude=%zz")
 	eligible("", "provider", http.StatusUnauthorized, 0)
 	eligible(admin, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6")
 	eligible(admin, "provider", http.StatusOK, 0, "?latitude=0&longitude=0")
@@ -144,6 +152,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	}
 	call(admin, account, "operator", zone, http.StatusForbidden)
 	call(admin, "other-account", "provider", zone, http.StatusForbidden)
+	call(outsider, account, "provider", zone, http.StatusForbidden)
 	call(admin, "invalid account", "provider", zone, http.StatusBadRequest)
 	call(admin, account, "provider", invalidZone, http.StatusServiceUnavailable)
 	call("", account, "provider", zone, http.StatusUnauthorized)
@@ -170,7 +179,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		t.Fatalf("claim retry changed the existing profile: %s (%v)", retried.Body, err)
 	}
 	call(staff, account, "provider", zone, http.StatusConflict)
-	call(outsider, account, "provider", zone, http.StatusConflict)
+	call(outsider, account, "provider", zone, http.StatusForbidden)
 	first := eligible(admin, "provider", http.StatusOK, 0, "?latitude=12.9&longitude=77.6")
 	second := eligible(admin, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6&offset=25")
 	if first.NextOffset == nil || *first.NextOffset != 25 || second.PreviousOffset == nil || *second.PreviousOffset != 0 {

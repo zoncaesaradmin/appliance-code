@@ -54,14 +54,17 @@ enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
 
 Standard registration creates an external provider. An authenticated provider user
-can request to manage a nearby Zonity owned by the user's operator account. The
+can request to manage a nearby Zonity where they are an active member and
+the user's operator account owns the Zonity. The
 current policy approves the claim automatically and records it with the new
 provider, Zonity link and first provider administrator in one transaction.
 Each Zonity can have one active internal provider. The team uses the existing
-provider roles, and customer join approval retains its own policy.
+provider roles, with up to three active administrators. Additional admins are
+appointed through Staff and must be active members of the managed Zonity.
+Customer join approval retains its own policy.
 An operator with provider-management permission can assign an owned Zonity’s
-primary administrator by mobile number before the person signs in. The phone
-holder signs in through the standard provider OTP flow. For an existing internal
+primary administrator by the mobile number of an active Zonity member. The
+member signs in through the standard provider OTP flow. For an existing internal
 provider, a transfer promotes the new administrator and revokes the outgoing
 primary administrator’s access to that provider in one transaction. It preserves
 the provider identity, offerings, and other staff memberships.

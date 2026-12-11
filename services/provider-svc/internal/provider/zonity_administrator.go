@@ -118,6 +118,9 @@ func (s *PostgresStore) AssignZonityAdministrator(ctx context.Context, operatorI
 		if state.userID == adminID && state.version > 0 {
 			return ZonityAdministrator{ManagedZonity: zone, ProviderName: state.name, Revision: state.revision()}, nil
 		}
+		if err := checkInternalAdminLimit(ctx, tx, state.providerID, adminID, state.userID); err != nil {
+			return ZonityAdministrator{}, err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')
 			ON CONFLICT(provider_id,user_id) DO UPDATE SET role='provider-admin', active=true`, state.providerID, adminID); err != nil {

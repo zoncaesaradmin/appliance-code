@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -136,6 +137,9 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrForbidden):
 		code, message = http.StatusForbidden, "provider access forbidden"
 		problemCode = "forbidden"
+	case errors.Is(err, provider.ErrZonityMembershipRequired):
+		code, message = http.StatusForbidden, "The administrator must be an active member of this Zonity."
+		problemCode = "zonity_membership_required"
 	case errors.Is(err, provider.ErrNotFound):
 		code, message = http.StatusNotFound, "provider not found"
 		problemCode = "not_found"
@@ -157,6 +161,10 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrLastAdministrator):
 		code, message = http.StatusConflict, "provider must retain an active administrator"
 		problemCode = "last_administrator"
+	case errors.Is(err, provider.ErrInternalAdminLimit):
+		code = http.StatusConflict
+		message = fmt.Sprintf("This Zonity can have up to %d active administrators.", provider.MaxInternalProviderAdmins)
+		problemCode = "internal_admin_limit"
 	}
 	servicehealth.WriteProblem(w, r, code, problemCode, http.StatusText(code), message)
 	return true

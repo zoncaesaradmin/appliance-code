@@ -21,14 +21,14 @@ func (h Handler) members(w http.ResponseWriter, r *http.Request, actor, provider
 		}
 		status(w, http.StatusOK, map[string]any{"members": items})
 	case http.MethodPost:
-		var input struct {
-			UserID string `json:"user_id"`
-			Role   string `json:"role"`
-		}
+		var input provider.AddMemberInput
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		item, err := h.Store.AddMember(r.Context(), actor, providerID, provider.AddMemberInput{UserID: input.UserID, Role: input.Role})
+		if h.ZonityCatalog != nil {
+			input.ValidateZonityMembership = h.ZonityCatalog.ValidateZonityClaim
+		}
+		item, err := h.Store.AddMember(r.Context(), actor, providerID, input)
 		if writeProviderError(w, r, err) {
 			return
 		}

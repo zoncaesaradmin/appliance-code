@@ -18,7 +18,7 @@ import (
 
 type providerZonityCatalog interface {
 	ValidateZonityClaim(context.Context, string, string, string) (provider.ManagedZonity, error)
-	ListNearbyOwnedZonities(context.Context, string, url.Values) (eligibleZonityPage, error)
+	ListNearbyOwnedZonities(context.Context, string, string, url.Values) (eligibleZonityPage, error)
 }
 
 type HTTPProviderZonityCatalog struct {
@@ -50,9 +50,12 @@ func (v *HTTPProviderZonityCatalog) ValidateZonityClaim(ctx context.Context, acc
 	query := url.Values{"operator_account_id": {account}, "zonity_id": {zonityID}, "application_user_id": {actor}}
 	var zonity provider.ManagedZonity
 	code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities", query, &zonity)
-	// 404 is identity's denial. A rejected service credential is a dependency failure.
-	if code == http.StatusNotFound {
+	// A rejected service credential is a dependency failure.
+	switch code {
+	case http.StatusNotFound:
 		return provider.ManagedZonity{}, provider.ErrForbidden
+	case http.StatusUnprocessableEntity:
+		return provider.ManagedZonity{}, provider.ErrZonityMembershipRequired
 	}
 	if err != nil {
 		return provider.ManagedZonity{}, err
@@ -63,17 +66,22 @@ func (v *HTTPProviderZonityCatalog) ValidateZonityClaim(ctx context.Context, acc
 	return zonity, nil
 }
 
-func (v *HTTPProviderZonityCatalog) ListNearbyOwnedZonities(ctx context.Context, account string, filters url.Values) (eligibleZonityPage, error) {
-	query := url.Values{"operator_account_id": {account}}
+func (v *HTTPProviderZonityCatalog) ListNearbyOwnedZonities(ctx context.Context, account, actor string, filters url.Values) (eligibleZonityPage, error) {
+	query := url.Values{"operator_account_id": {account}, "application_user_id": {actor}}
 	for _, field := range []string{"latitude", "longitude", "offset"} {
 		if filters.Has(field) {
 			query[field] = filters[field]
 		}
 	}
 	var response eligibleZonityPage
-	if code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities/nearby", query, &response); code == http.StatusBadRequest {
+	code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities/nearby", query, &response)
+	if code == http.StatusBadRequest {
 		return eligibleZonityPage{}, provider.ErrInvalid
-	} else if err != nil {
+	}
+	if code == http.StatusNotFound {
+		return eligibleZonityPage{}, provider.ErrForbidden
+	}
+	if err != nil {
 		return eligibleZonityPage{}, err
 	}
 	if response.Zonities == nil {
@@ -193,7 +201,16 @@ func (h Handler) eligibleZonities(w http.ResponseWriter, r *http.Request) {
 		writeProviderError(w, r, provider.ErrUnavailable)
 		return
 	}
-	page, err := h.ZonityCatalog.ListNearbyOwnedZonities(r.Context(), account, r.URL.Query())
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeProviderError(w, r, provider.ErrInvalid)
+		return
+	}
+	if !query.Has("latitude") && !query.Has("longitude") && !query.Has("offset") {
+		status(w, http.StatusOK, eligibleZonityPage{Zonities: []provider.ManagedZonity{}})
+		return
+	}
+	page, err := h.ZonityCatalog.ListNearbyOwnedZonities(r.Context(), account, actor, query)
 	if writeProviderError(w, r, err) {
 		return
 	}

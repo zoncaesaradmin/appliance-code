@@ -53,11 +53,6 @@ type CreateInput struct {
 	OperatorAccountID string `json:"-"`
 }
 
-type AddMemberInput struct {
-	UserID string `json:"user_id"`
-	Role   string `json:"role"`
-}
-
 type UpdateInput struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
@@ -236,7 +231,11 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 	if err := s.authorizeMutation(ctx, tx, actorID, providerID); err != nil {
 		return Membership{}, err
 	}
-	if input.Role != "provider-admin" {
+	if input.Role == "provider-admin" {
+		if err := checkInternalAdminGrant(ctx, tx, providerID, input); err != nil {
+			return Membership{}, err
+		}
+	} else {
 		var primaryAdmin, anotherAdmin bool
 		if err := tx.QueryRowContext(ctx, `
 			SELECT COALESCE(p.primary_admin_user_id=$2, false), EXISTS (

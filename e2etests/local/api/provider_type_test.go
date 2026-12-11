@@ -86,6 +86,10 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	ph, oh := headers("provider", admin), headers("operator", staff)
 	ph.Set("Origin", "https://provider.example.test")
 	root := "/api/provider/v1/provider"
+	initial := call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
+	if zones, ok := initial["zonities"].([]any); !ok || len(zones) != 0 {
+		t.Fatalf("setup without a location should return an empty list: %+v", initial)
+	}
 	external := call(provider, "POST", root+"/providers", ph, map[string]string{"name": "Delivery business"}, 201)
 	claim := map[string]string{"zonity_id": zone}
 	other := headers("provider", member)

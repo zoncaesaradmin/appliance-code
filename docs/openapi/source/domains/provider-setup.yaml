@@ -2,7 +2,7 @@ paths:
   /internal/v1/provider-zonities:
     get:
       operationId: getOwnedProviderZonity
-      summary: Validate the provider claimant and resolve an owned Zonity
+      summary: Validate active membership and resolve an owned Zonity
       security: [{internalProviderAuth: []}]
       x-zon:
         owner: application-identity
@@ -17,11 +17,7 @@ paths:
           in: query
           required: true
           schema: {$ref: '#/components/schemas/ProviderSetupZonityID'}
-        - name: application_user_id
-          in: query
-          required: true
-          description: Signed-in provider identity forwarded by the provider service.
-          schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+        - $ref: '#/components/parameters/ProviderZonityMember'
       responses:
         '200':
           description: Authoritative Zonity identity.
@@ -31,12 +27,13 @@ paths:
         '400': {$ref: '#/components/responses/ProviderSetupFailure'}
         '403': {$ref: '#/components/responses/ProviderSetupFailure'}
         '404': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '422': {$ref: '#/components/responses/ProviderSetupFailure'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
   /internal/v1/provider-zonities/nearby:
     get:
       operationId: listNearbyOwnedProviderZonities
-      summary: List nearby Zonities owned by a provider's operator account
-      description: Returns a distance-ordered page of owned Zonities within 10 km.
+      summary: List nearby owned Zonities where the claimant is an active member
+      description: Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
       security: [{internalProviderAuth: []}]
       x-zon:
         owner: application-identity
@@ -47,6 +44,7 @@ paths:
         implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/nearby}
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
+        - $ref: '#/components/parameters/ProviderZonityMember'
         - {name: latitude, in: query, required: true, schema: {type: number, minimum: -90, maximum: 90}}
         - {name: longitude, in: query, required: true, schema: {type: number, minimum: -180, maximum: 180}}
         - $ref: '#/components/parameters/ProviderZonityOffset'
@@ -54,6 +52,7 @@ paths:
         '200': {$ref: '#/components/responses/ManagedProviderZonities'}
         '400': {$ref: '#/components/responses/ProviderSetupFailure'}
         '403': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
 components:
   parameters:
@@ -67,6 +66,12 @@ components:
       in: query
       description: Offset returned by the previous result page.
       schema: {type: integer, minimum: 0, default: 0}
+    ProviderZonityMember:
+      name: application_user_id
+      in: query
+      required: true
+      description: Canonical application identity whose active membership is checked.
+      schema: {type: string, pattern: '^[0-9a-f]{32}$'}
   responses:
     ManagedProviderZonities:
       description: Nearby Zonity page with adjacent offsets when available.

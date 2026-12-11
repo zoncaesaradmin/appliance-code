@@ -152,6 +152,27 @@ it("shows eligibility failures separately from an empty list and leaves external
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
 });
 
+it("opens first-time internal setup without searching and explains the membership requirement", async () => {
+  const fetchMock = vi.fn(async (path: string) => {
+    if (path === contextPath) return json(emptyContext);
+    if (path === mapEligibilityPath) return json({ zonities: [] });
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  await render();
+  await choose("Provider type", "internal");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
+  expect(element.querySelector('[role="alert"]')).toBeNull();
+  expect(element.textContent).toContain("Join the Zonity in the customer app before requesting to manage it.");
+  await click("Choose on map");
+  await click("Pin this point");
+  await click("Use this location");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, mapEligibilityPath]);
+  expect(element.querySelector('[role="alert"]')).toBeNull();
+  expect(element.textContent).toContain("No nearby Zonities available to manage.");
+  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+});
+
 it("requires a new selection when the chosen Zonity becomes ineligible", async () => {
   let claimed = false;
   const fetchMock = vi.fn(async (path: string, init: RequestInit) => {

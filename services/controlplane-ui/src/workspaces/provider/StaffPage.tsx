@@ -47,6 +47,8 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
             <option value="provider-admin">{roleLabels["provider-admin"]}</option>
           </select>
         </label>
+        {provider.provider_type === "internal" && role === "provider-admin" &&
+          <p className="workspace-resource__meta">Admins must be active members of the Zonity this provider manages.</p>}
         <button className="button button--primary" disabled={action.working} type="submit">Save staff member</button>
       </form>
     </div>}

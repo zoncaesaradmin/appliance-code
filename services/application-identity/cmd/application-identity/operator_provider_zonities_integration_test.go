@@ -17,7 +17,9 @@ func TestOperatorZonityAdministratorPhoneIdentity(t *testing.T) {
 	const (
 		account   = identity.DefaultOperatorAccountID
 		phone     = "+19999990101"
+		memberID  = "11111111111111111111111111111111"
 		zonityID  = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
+		otherID   = "55555555-5555-5555-5555-555555555555"
 		foreignID = "44444444-4444-4444-4444-444444444444"
 		path      = "/internal/v1/provider-zonities/operator"
 	)
@@ -80,10 +82,33 @@ func TestOperatorZonityAdministratorPhoneIdentity(t *testing.T) {
 	call(http.MethodGet, searchURL, key, "", http.StatusOK)
 	call(http.MethodPost, path, "", body(zonityID), http.StatusForbidden)
 	call(http.MethodPost, path, key, body(foreignID), http.StatusNotFound)
+	call(http.MethodPost, path, key, body(zonityID), http.StatusUnprocessableEntity)
 	var count int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity_users WHERE phone=$1`, phone).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("a rejected assignment reserved a phone: %d %v", count, err)
 	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity_users (id, phone, created_at) VALUES ($1,$2,now())`, memberID, phone); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zones (id, operator_account_id, created_at) VALUES ($1,$3,now()),($2,$3,now())`, zonityID, otherID, account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zone_join_requests
+		(user_id,operator_account_id,zone_id,status,approval_mode,requested_at) VALUES ($1,$2,$3,'pending','admin_review',now())`, memberID, account, zonityID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zone_memberships
+		(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES
+		($1,$2,$3,'active',now(),'resident'),($1,$2,$4,'revoked',now(),'non_resident')`, memberID, account, otherID, zonityID); err != nil {
+		t.Fatal(err)
+	}
+	claimURL := "/internal/v1/provider-zonities?operator_account_id=" + account + "&zonity_id=" + zonityID + "&application_user_id=" + memberID
+	call(http.MethodGet, claimURL, key, "", http.StatusUnprocessableEntity)
+	call(http.MethodPost, path, key, body(zonityID), http.StatusUnprocessableEntity)
+	if _, err := db.ExecContext(ctx, `UPDATE identity_zone_memberships SET status='active' WHERE user_id=$1 AND zone_id=$2`, memberID, zonityID); err != nil {
+		t.Fatal(err)
+	}
+	call(http.MethodGet, claimURL, key, "", http.StatusOK)
 	first := call(http.MethodPost, path, key, body(zonityID), http.StatusOK)
 	retry := call(http.MethodPost, path, key, body(zonityID), http.StatusOK)
 	if retry.Body.String() != first.Body.String() {
@@ -92,7 +117,7 @@ func TestOperatorZonityAdministratorPhoneIdentity(t *testing.T) {
 	var result struct {
 		UserID string `json:"application_user_id"`
 	}
-	if err := json.Unmarshal(first.Body.Bytes(), &result); err != nil || len(result.UserID) != 32 {
+	if err := json.Unmarshal(first.Body.Bytes(), &result); err != nil || result.UserID != memberID {
 		t.Fatalf("phone identity was not resolved: %s %v", first.Body, err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM identity_sessions WHERE user_id=$1`, result.UserID).Scan(&count); err != nil || count != 0 {

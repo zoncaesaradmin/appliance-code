@@ -704,7 +704,7 @@
       "put": {
         "operationId": "assignOperatorZonityAdministrator",
         "summary": "Assign or replace the primary administrator for an owned Zonity",
-        "description": "Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.",
+        "description": "The selected phone must belong to an active member of the Zonity. Creates the internal provider with its standard provider-admin membership when necessary. Replacement promotes the selected phone identity and revokes the previous primary administrator's membership in this provider. Other provider memberships are preserved. The phone holder signs in by OTP using the standard provider login. An outdated revision conflicts.",
         "security": [
           {
             "bearerAuth": []

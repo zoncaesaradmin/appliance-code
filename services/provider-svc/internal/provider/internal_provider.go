@@ -11,10 +11,22 @@ import (
 )
 
 var (
-	ErrZonityClaimed        = errors.New("Zonity already has an active internal provider")
-	ErrInternalProviderName = errors.New("the internal provider name is set from the Zonity name")
-	zonityIDPattern         = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	ErrZonityClaimed            = errors.New("Zonity already has an active internal provider")
+	ErrInternalProviderName     = errors.New("the internal provider name is set from the Zonity name")
+	ErrZonityMembershipRequired = errors.New("an active membership in this Zonity is required")
+	ErrInternalAdminLimit       = errors.New("internal provider administrator limit reached")
+	zonityIDPattern             = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
+
+const MaxInternalProviderAdmins = 3
+
+type zonityMembershipValidator func(ctx context.Context, accountID, userID, zonityID string) (ManagedZonity, error)
+
+type AddMemberInput struct {
+	UserID                   string                    `json:"user_id"`
+	Role                     string                    `json:"role"`
+	ValidateZonityMembership zonityMembershipValidator `json:"-"`
+}
 
 type ManagedZonity struct {
 	ID   string `json:"id"`
@@ -65,6 +77,53 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	}
 	item.CreatedAt, item.UpdatedAt = item.CreatedAt.UTC(), item.UpdatedAt.UTC()
 	return item, true, nil
+}
+
+func checkInternalAdminGrant(ctx context.Context, tx *sql.Tx, providerID string, input AddMemberInput) error {
+	var accountID, zonityID string
+	err := tx.QueryRowContext(ctx, `
+		SELECT operator_account_id, COALESCE(managed_zonities->0->>'id', '')
+		FROM provider_providers WHERE id=$1 AND provider_type='internal'
+	`, providerID).Scan(&accountID, &zonityID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read internal provider scope: %w", err)
+	}
+	if !idPattern.MatchString(input.UserID) {
+		return ErrZonityMembershipRequired
+	}
+	if err := checkInternalAdminLimit(ctx, tx, providerID, input.UserID, ""); err != nil {
+		return err
+	}
+	if input.ValidateZonityMembership == nil || zonityID == "" {
+		return ErrUnavailable
+	}
+	zone, err := input.ValidateZonityMembership(ctx, accountID, input.UserID, zonityID)
+	if err != nil {
+		return err
+	}
+	if zone.ID != zonityID {
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// The caller holds the provider lock. Count the admins who will remain alongside
+// the incoming admin, excluding the outgoing admin on a primary transfer.
+func checkInternalAdminLimit(ctx context.Context, tx *sql.Tx, providerID, incomingID, outgoingID string) error {
+	var remaining int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT count(*) FROM provider_memberships
+		WHERE provider_id=$1 AND active AND role='provider-admin' AND user_id<>$2 AND user_id<>$3
+	`, providerID, incomingID, outgoingID).Scan(&remaining); err != nil {
+		return fmt.Errorf("count internal provider administrators: %w", err)
+	}
+	if remaining >= MaxInternalProviderAdmins {
+		return ErrInternalAdminLimit
+	}
+	return nil
 }
 
 func (s *PostgresStore) insertInternalProvider(ctx context.Context, tx *sql.Tx, accountID, adminID string, zonity ManagedZonity, zonityName string) (Provider, error) {
