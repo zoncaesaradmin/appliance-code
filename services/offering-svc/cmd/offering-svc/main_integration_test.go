@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -34,21 +35,29 @@ func TestProductionCompositionAgreement(t *testing.T) {
 		}
 	}
 	cluster := testdb.Start(t)
-	for _, commerceEnabled := range []bool{false, true} {
-		name := "foundation"
-		if commerceEnabled {
-			name = "commerce"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, tt := range []struct {
+		name                    string
+		commerce, geo, identity bool
+	}{
+		{"billing without Geo", false, false, true},
+		{"commerce without billing", true, true, false},
+		{"billing without commerce", false, true, true},
+		{"commerce and billing", true, true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
-			t.Setenv("OFFERING_SVC_GEO_URL", "http://geo.invalid")
-			t.Setenv("OFFERING_SVC_GEO_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32))))
-			t.Setenv("OFFERING_SVC_IDENTITY_URL", "")
-			t.Setenv("OFFERING_SVC_IDENTITY_KEY", "")
-			if !commerceEnabled {
-				t.Setenv("OFFERING_SVC_GEO_URL", "")
-				t.Setenv("OFFERING_SVC_GEO_KEY", "")
+			billingEnabled := tt.identity
+			geoOrigin, geoKey, identityOrigin, identityKey := "", "", "", ""
+			if tt.geo {
+				geoOrigin, geoKey = "http://geo.invalid", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
 			}
+			if tt.identity {
+				identityOrigin, identityKey = "http://identity.invalid", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("i", 32)))
+			}
+			t.Setenv("OFFERING_SVC_GEO_URL", geoOrigin)
+			t.Setenv("OFFERING_SVC_GEO_KEY", geoKey)
+			t.Setenv("OFFERING_SVC_IDENTITY_URL", identityOrigin)
+			t.Setenv("OFFERING_SVC_IDENTITY_KEY", identityKey)
 			var initialized atomic.Bool
 			var runtime *application.Runtime
 			ready := servicehealth.SchemaReadiness(&initialized, func(ctx context.Context) error {
@@ -58,19 +67,23 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				return runtime.Ready(ctx)
 			})
 			var err error
-			runtime, err = composeRuntime(db, compositionDirectory{}, approval.Policy{}, commerceEnabled, ready)
+			runtime, err = composeRuntime(db, compositionDirectory{}, approval.Policy{}, tt.commerce, ready)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(runtime.Manifest(), application.CompiledManifest(commerceEnabled)) {
-				t.Fatal("production runtime differs from exported compiled manifest")
+			want := application.CoreManifest(tt.commerce)
+			if billingEnabled {
+				want = application.CompiledManifest(tt.commerce)
 			}
-			if len(runtime.CatalogModules()) != 0 {
-				t.Fatal("generic infrastructure registered as offering implementation")
+			if !reflect.DeepEqual(runtime.Manifest(), want) {
+				t.Fatal("production runtime differs from the manifest for configured dependencies")
 			}
 			handler := httpapi.Scoped(runtime)
-			request := func(path string) *httptest.ResponseRecorder {
-				r := httptest.NewRequest("GET", path, nil)
+			request := func(method, path string, body []byte) *httptest.ResponseRecorder {
+				r := httptest.NewRequest(method, path, bytes.NewReader(body))
+				if body != nil {
+					r.Header.Set("Content-Type", "application/json")
+				}
 				r.Header.Set("X-Appliance-Auth-Audience", "operator")
 				r.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
 				r.Header.Set("X-Appliance-Operator-User-ID", "11111111111111111111111111111111")
@@ -82,7 +95,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				}
 				return testdb.TraceHTTP(t, handler, r)
 			}
-			if w := request("/health/ready"); w.Code != 503 {
+			if w := request("GET", "/health/ready", nil); w.Code != 503 {
 				t.Fatal("runtime ready before initialization", w)
 			}
 			for i := 0; i < 2; i++ {
@@ -91,10 +104,10 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				}
 			}
 			initialized.Store(true)
-			if w := request("/health/ready"); w.Code != 200 {
+			if w := request("GET", "/health/ready", nil); w.Code != 200 {
 				t.Fatal("initialized runtime unavailable", w)
 			}
-			w := request("/api/operator/v1/offerings")
+			w := request("GET", "/api/operator/v1/offerings", nil)
 			if w.Code != 200 {
 				t.Fatal(w)
 			}
@@ -110,19 +123,42 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				t.Fatal("production definitions not seeded")
 			}
 			for _, item := range catalog.Offerings {
-				if item.Runnable || item.Enabled {
+				if item.Runnable != (billingEnabled && item.Slug == "monthly-fee") || item.Enabled {
 					t.Fatalf("catalog alone enabled implementation: %+v", item)
+				}
+			}
+			if billingEnabled && !tt.geo {
+				updates := make([]map[string]any, 0, len(catalog.Offerings))
+				for _, item := range catalog.Offerings {
+					updates = append(updates, map[string]any{"slug": item.Slug, "enabled": item.Slug == "monthly-fee", "version": item.Version})
+				}
+				body, err := json.Marshal(map[string]any{"offerings": updates})
+				if err != nil {
+					t.Fatal(err)
+				}
+				w := request("PUT", "/api/operator/v1/offerings", body)
+				if w.Code != 200 {
+					t.Fatalf("could not enable monthly fee without Geo: %s", w.Body.String())
+				}
+				var saved foundation.CatalogPage
+				if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil {
+					t.Fatal(err)
+				}
+				for _, item := range saved.Offerings {
+					if item.Slug == "monthly-fee" && (!item.Enabled || !item.Runnable) {
+						t.Fatalf("monthly fee did not retain its enablement: %+v", item)
+					}
 				}
 			}
 			var commerceTables bool
 			if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('offering_orders') IS NOT NULL AND to_regclass('offering_offerings') IS NOT NULL`).Scan(&commerceTables); err != nil {
 				t.Fatal(err)
 			}
-			if commerceTables != commerceEnabled {
+			if commerceTables != tt.commerce {
 				t.Fatal("commerce schema capability mismatch")
 			}
-			if !commerceEnabled {
-				if w := request("/api/offering/v1/orders"); w.Code != 404 {
+			if !tt.commerce {
+				if w := request("GET", "/api/offering/v1/orders", nil); w.Code != 404 {
 					t.Fatal("commerce route leaked", w)
 				}
 			}

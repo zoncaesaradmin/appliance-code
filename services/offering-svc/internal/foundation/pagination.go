@@ -27,9 +27,10 @@ type RequestPage struct {
 }
 
 type pagePosition struct {
-	Key string    `json:"key"`
-	ID  string    `json:"id"`
-	At  time.Time `json:"at,omitempty"`
+	Key          string    `json:"key"`
+	ID           string    `json:"id"`
+	ProviderType string    `json:"provider_type,omitempty"`
+	At           time.Time `json:"at,omitempty"`
 }
 
 func (q PageQuery) validated() (PageQuery, error) {

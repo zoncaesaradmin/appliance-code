@@ -2277,6 +2277,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customer/v1/applications/monthly-fee/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCustomerMonthlyBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/applications/monthly-fee/bills": {
+        parameters: {
+            query: {
+                provider_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProviderMonthlyBilling"];
+        put?: never;
+        post: operations["issueMonthlyBills"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["recordMonthlyBillPayment"];
+        trace?: never;
+    };
+    "/internal/v1/billing-roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMonthlyBillingRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/offering/v1/menus": {
         parameters: {
             query?: never;
@@ -2532,9 +2582,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List platform offering catalog entries */
+        /** List platform offering catalog entries by eligible provider type */
         get: operations["listOfferingCatalog"];
-        /** Replace enabled state for the platform offering catalog */
+        /** Replace enabled state for each offering and eligible provider type */
         put: operations["updateOfferingCatalog"];
         post?: never;
         delete?: never;
@@ -2597,6 +2647,80 @@ export interface paths {
          * @description Requires base64 encoding of the configured 32-byte outreach key, constant-time comparison. Uses the same opt-in, channel selection and delivery flow as operator outreach.
          */
         post: operations["sendPrivateZonityOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/zonity-setup/initial-admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a verified control-plane Zonity setup request */
+        post: operations["provisionProxiedInitialZonityAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zonity-setup/initial-admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign the first internal-management administrator for a Zonity
+         * @description An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.
+         */
+        post: operations["provisionInitialZonityAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/zonity-admin-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify active internal-management authority for a Zonity */
+        get: operations["verifyZonityAdminAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/zonity-admin-access/eligible-zonities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active Zonity management assignments for a provider identity
+         * @description Returns the owned and still existing Zonities for the scoped application user.
+         */
+        get: operations["listVerifiedProviderZonities"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2710,6 +2834,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/provider/eligible-zonities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Zonities available for internal provider setup
+         * @description Returns Zonities for which the caller has active management authority and which have no active internal provider. An account without eligible Zonities receives an empty list.
+         */
+        get: operations["listEligibleProviderZonities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/provider/internal-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an internal provider for a Zonity you administer
+         * @description Requires an active Zonity management assignment verified by application identity. The created organization uses the Zonity name returned by the authority in its managed_zonities link. The creator receives the provider-admin role. An active provider administrator with the same name and description can retry an existing claim. Conflicting claims receive HTTP 409.
+         */
+        post: operations["createInternalProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/provider/providers": {
         parameters: {
             query?: never;
@@ -2719,6 +2883,7 @@ export interface paths {
         };
         get: operations["listProviderProfiles"];
         put?: never;
+        /** @description Creates an external provider profile. */
         post: operations["createProviderProfile"];
         delete?: never;
         options?: never;
@@ -3226,6 +3391,9 @@ export interface components {
             longitude: number;
         };
         ProviderSummary: {
+            provider_type: components["schemas"]["ProviderType"];
+            /** @description Zonities linked through verified internal-management authorization. Empty for an external provider. */
+            managed_zonities: components["schemas"]["ManagedProviderZonity"][];
             id: string;
             operator_account_id: string;
             name: string;
@@ -3329,6 +3497,9 @@ export interface components {
             updated_at?: string;
         };
         ProviderAccess: {
+            provider_type: components["schemas"]["ProviderType"];
+            /** @description Zonities linked through verified internal-management authorization. Empty for an external provider. */
+            managed_zonities: components["schemas"]["ManagedProviderZonity"][];
             provider_id: string;
             operator_account_id: string;
             name: string;
@@ -3361,7 +3532,10 @@ export interface components {
             requests: components["schemas"]["OfferingAccessRequest"][];
             next_cursor?: string;
         };
+        /** @enum {string} */
+        ProviderType: "external" | "internal";
         CatalogOffering: {
+            provider_type?: components["schemas"]["ProviderType"];
             slug: string;
             name: string;
             description: string;
@@ -4033,6 +4207,48 @@ export interface components {
             advertisedName?: string;
             message?: string;
         };
+        MonthlyFeeMember: {
+            id: string;
+            phone_suffix: string;
+        };
+        MonthlyFeeRecipient: {
+            id: string;
+            phone_suffix: string;
+            excluded: boolean;
+        };
+        MonthlyFeeBill: {
+            id: number;
+            month: string;
+            due_date: string;
+            /** @description Amount in paise. */
+            amount_minor: number;
+            description: string;
+            provider_name: string;
+            zonity_name: string;
+            /** Format: date-time */
+            paid_at?: string;
+            payment_reference?: string;
+            phone_suffix?: string;
+            member_ref?: string;
+        };
+        MonthlyFeeCustomerPage: {
+            bills: components["schemas"]["MonthlyFeeBill"][];
+            due_count: number;
+            next_cursor?: number;
+        };
+        MonthlyFeeZonity: {
+            id: string;
+            name: string;
+            active: boolean;
+        };
+        MonthlyFeeProviderView: {
+            zonities: components["schemas"]["MonthlyFeeZonity"][];
+            can_issue: boolean;
+            can_record: boolean;
+            recipients: components["schemas"]["MonthlyFeeRecipient"][];
+            revision: string;
+            bills: components["schemas"]["MonthlyFeeBill"][];
+        };
         ProviderMenuProductUpdate: {
             provider_id: string;
             offering_slug: string;
@@ -4189,6 +4405,17 @@ export interface components {
             selected?: components["schemas"]["OfferingZonityOption"][];
             radius_km?: number;
             total: number;
+        };
+        InitialZonityAdmin: {
+            zonity_id: components["schemas"]["ProviderSetupZonityID"];
+            application_user_id: components["schemas"]["ZonityAdminUserID"];
+        };
+        ZonityAdminUserID: string;
+        /** Format: uuid */
+        ProviderSetupZonityID: string;
+        ManagedProviderZonity: {
+            id: components["schemas"]["ProviderSetupZonityID"];
+            name: string;
         };
     };
     responses: {
@@ -4582,6 +4809,35 @@ export interface components {
                 "text/plain": string;
             };
         };
+        /** @description Confirmed active assignment for the Zonity. */
+        InitialZonityAdmin: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["InitialZonityAdmin"];
+            };
+        };
+        /** @description Collection of verified Zonities. */
+        ManagedProviderZonities: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    zonities: components["schemas"]["ManagedProviderZonity"][];
+                };
+            };
+        };
+        /** @description The provider or Zonity setup request could not be completed. */
+        ProviderSetupFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description Must exactly equal the configured origin for this audience. */
@@ -4630,6 +4886,11 @@ export interface components {
                     /** @constant */
                     opt_in_confirmed: true;
                 };
+            };
+        };
+        InitialZonityAdmin: {
+            content: {
+                "application/json": components["schemas"]["InitialZonityAdmin"];
             };
         };
     };
@@ -8691,6 +8952,317 @@ export interface operations {
             };
         };
     };
+    listCustomerMonthlyBills: {
+        parameters: {
+            query?: {
+                cursor?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer's issued bills and unpaid count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyFeeCustomerPage"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProviderMonthlyBilling: {
+        parameters: {
+            query: {
+                provider_id: string;
+                zonity_id?: string;
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The internal provider’s managed and historical billing Zonities and the selected month's recipients or issued bills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyFeeProviderView"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The selected Zonity is unavailable for new bills or has no issued bill history. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Member roster exceeds the billing limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    issueMonthlyBills: {
+        parameters: {
+            query: {
+                provider_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zonity_id: string;
+                    month: string;
+                    due_date: string;
+                    /** @description Amount in paise. */
+                    amount_minor: number;
+                    description: string;
+                    revision: string;
+                    excluded: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Issued one bill per included recipient and saved the exclusions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The selected Zonity is unavailable for new bills. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The month was issued already or the recipient preview is stale or too large. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported media type. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recordMonthlyBillPayment: {
+        parameters: {
+            query: {
+                provider_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bill_id: number;
+                    payment_reference: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded a payment already received outside the appliance. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The bill is unavailable or another payment reference is already recorded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported media type. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMonthlyBillingRoster: {
+        parameters: {
+            query: {
+                operator_account_id: string;
+                zonity_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active members and masked phone suffixes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyFeeMember"][];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The Zonity no longer exists in the billing account. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Member roster exceeds the billing limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listCustomerMenus: {
         parameters: {
             query: {
@@ -10487,6 +11059,8 @@ export interface operations {
                 "application/json": {
                     offerings: {
                         slug: string;
+                        /** @description Required when the offering supports more than one provider type. */
+                        provider_type?: components["schemas"]["ProviderType"];
                         enabled: boolean;
                         /** Format: int64 */
                         version: number;
@@ -10585,6 +11159,90 @@ export interface operations {
             415: components["responses"]["OutreachTextFailure"];
             502: components["responses"]["OutreachTextFailure"];
             503: components["responses"]["OutreachTextFailure"];
+        };
+    };
+    provisionProxiedInitialZonityAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["InitialZonityAdmin"];
+        responses: {
+            200: components["responses"]["InitialZonityAdmin"];
+            400: components["responses"]["ProviderSetupFailure"];
+            403: components["responses"]["ProviderSetupFailure"];
+            404: components["responses"]["ProviderSetupFailure"];
+            409: components["responses"]["ProviderSetupFailure"];
+            415: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    provisionInitialZonityAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["InitialZonityAdmin"];
+        responses: {
+            200: components["responses"]["InitialZonityAdmin"];
+            400: components["responses"]["ProviderSetupFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProviderSetupFailure"];
+            409: components["responses"]["ProviderSetupFailure"];
+            415: components["responses"]["ProviderSetupFailure"];
+            502: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    verifyZonityAdminAccess: {
+        parameters: {
+            query: {
+                operator_account_id: string;
+                application_user_id: components["schemas"]["ZonityAdminUserID"];
+                zonity_id: components["schemas"]["ProviderSetupZonityID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified Zonity identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedProviderZonity"];
+                };
+            };
+            400: components["responses"]["ProviderSetupFailure"];
+            403: components["responses"]["ProviderSetupFailure"];
+            404: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    listVerifiedProviderZonities: {
+        parameters: {
+            query: {
+                operator_account_id: string;
+                application_user_id: components["schemas"]["ZonityAdminUserID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ManagedProviderZonities"];
+            400: components["responses"]["ProviderSetupFailure"];
+            403: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
         };
     };
     getProviderAuthCapabilities: {
@@ -10738,6 +11396,68 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listEligibleProviderZonities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ManagedProviderZonities"];
+            400: components["responses"]["ProviderSetupFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ProviderSetupFailure"];
+        };
+    };
+    createInternalProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                    name: string;
+                    description?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description An existing matching claim by an active provider administrator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSummary"];
+                };
+            };
+            /** @description Internal provider created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSummary"];
+                };
+            };
+            400: components["responses"]["ProviderSetupFailure"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["ProviderSetupFailure"];
+            415: components["responses"]["ProviderSetupFailure"];
+            503: components["responses"]["ProviderSetupFailure"];
         };
     };
     listProviderProfiles: {

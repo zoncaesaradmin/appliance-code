@@ -77,9 +77,10 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 	}
 	var input struct {
 		Offerings []struct {
-			Slug    string `json:"slug"`
-			Enabled *bool  `json:"enabled"`
-			Version *int64 `json:"version"`
+			Slug         string `json:"slug"`
+			ProviderType string `json:"provider_type"`
+			Enabled      *bool  `json:"enabled"`
+			Version      *int64 `json:"version"`
 		} `json:"offerings"`
 	}
 	if err := decodeJSON(w, r, &input, 64<<10); err != nil {
@@ -95,7 +96,7 @@ func (h Handler) operatorOfferings(w http.ResponseWriter, r *http.Request) {
 			servicehealth.WriteHTTPProblem(w, r, http.StatusBadRequest, "each offering enabled state and version are required")
 			return
 		}
-		updates = append(updates, foundation.CatalogUpdate{Slug: strings.TrimSpace(item.Slug), Enabled: *item.Enabled, Version: *item.Version})
+		updates = append(updates, foundation.CatalogUpdate{Slug: strings.TrimSpace(item.Slug), ProviderType: item.ProviderType, Enabled: *item.Enabled, Version: *item.Version})
 	}
 	items, err := h.Catalog.SetCatalogEnabledBulk(r.Context(), actor, updates, true)
 	if writeOfferingError(w, r, err) {

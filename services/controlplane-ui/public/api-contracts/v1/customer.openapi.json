@@ -996,6 +996,82 @@
         }
       }
     },
+    "/api/customer/v1/applications/monthly-fee/bills": {
+      "get": {
+        "operationId": "listCustomerMonthlyBills",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer's issued bills and unpaid count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MonthlyFeeCustomerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/customer/v1/applications/monthly-fee/bills"
+          }
+        }
+      }
+    },
     "/api/offering/v1/menus": {
       "get": {
         "operationId": "listCustomerMenus",

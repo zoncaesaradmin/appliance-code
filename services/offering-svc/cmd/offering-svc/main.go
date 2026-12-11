@@ -17,6 +17,7 @@ import (
 
 	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/offering-svc/internal/applications/monthlyfee"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
 	"appliance-code/services/offering-svc/internal/geoclient"
@@ -112,7 +113,12 @@ func getenv(name, fallback string) string {
 	return fallback
 }
 
-func customerAccessChecker(origin, key string) (httpapi.CustomerAccessChecker, error) {
+type customerIdentity interface {
+	httpapi.CustomerAccessChecker
+	monthlyfee.Roster
+}
+
+func customerAccessChecker(origin, key string) (customerIdentity, error) {
 	if origin == "" && key == "" {
 		return identityclient.Unavailable{}, nil
 	}
@@ -145,7 +151,13 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 	if err != nil {
 		return nil, errors.New("invalid offering catalog")
 	}
-	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(application.CompiledManifest(commerceEnabled)))
+	geoOrigin, identityOrigin := os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_IDENTITY_URL")
+	billingEnabled := identityOrigin != ""
+	manifest := application.CoreManifest(commerceEnabled)
+	if billingEnabled {
+		manifest = append(manifest, application.MonthlyFeeDescriptor())
+	}
+	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(manifest))
 	if err != nil {
 		return nil, errors.New("invalid compiled offering registry")
 	}
@@ -154,20 +166,26 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		return nil, errors.New("cannot initialize offering store")
 	}
 	h := httpapi.Handler{Catalog: base, Participation: base, Ready: ready}
+	var zones *geoclient.Client
+	var identity customerIdentity
 	if commerceEnabled {
-		zones, err := geoclient.New(os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_GEO_KEY"))
+		zones, err = geoclient.New(geoOrigin, os.Getenv("OFFERING_SVC_GEO_KEY"))
 		if err != nil {
-			return nil, errors.New("invalid coverage GeoData configuration")
+			return nil, errors.New("invalid GeoData configuration")
 		}
+	}
+	if commerceEnabled || billingEnabled {
+		identity, err = customerAccessChecker(identityOrigin, os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	if commerceEnabled {
 		store, err := commerce.NewPostgresStore(db, base, zones)
 		if err != nil {
 			return nil, errors.New("cannot initialize commerce store")
 		}
-		customerAccess, err := customerAccessChecker(os.Getenv("OFFERING_SVC_IDENTITY_URL"), os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
-		if err != nil {
-			return nil, err
-		}
-		h.Listings, h.Orders, h.Menus, h.CustomerAccess = store, store, store, customerAccess
+		h.Listings, h.Orders, h.Menus, h.CustomerAccess = store, store, store, identity
 		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
 	}
 	components, err := httpapi.Components(h, commerceEnabled)
@@ -181,6 +199,9 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		case "commerce":
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}
+	}
+	if billingEnabled {
+		components = append(components, monthlyfee.New(db, base, identity).Component())
 	}
 	runtime, err := application.New(definitions, components)
 	if err != nil {

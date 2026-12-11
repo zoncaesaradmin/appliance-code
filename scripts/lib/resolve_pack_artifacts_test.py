@@ -76,8 +76,6 @@ class ResolvePackArtifactsTest(unittest.TestCase):
         self.assertIn("postgis-image", arts)
 
     def test_application_profile_packs_supply_auth_and_provider_runtime(self):
-        # provider-core now selects app-stack for application identity; packs
-        # provide artifacts; provider-core selects the existing OTP consumer.
         arts = self._resolve("foundation", "provider-stack", "app-stack")
         self.assertTrue({
             "postgis-image", "offering-svc-image", "provider-svc-image",

@@ -129,3 +129,61 @@ func TestCustomerAccessBoundsDeadlineAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBillingRosterWire(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+	}{
+		{"active members", 200, `[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phone_suffix":"0101"}]`, nil},
+		{"empty roster", 200, "[]", nil},
+		{"unexpected null", 200, "null", ErrUnavailable},
+		{"oversized payload", 200, strings.Repeat(" ", (512<<10)+1), ErrUnavailable},
+		{"batch limit", 409, "", ErrRosterTooLarge},
+		{"deleted Zonity", 404, "", ErrBillingZonityUnavailable},
+		{"denied", 403, "", ErrUnavailable},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "GET" || r.URL.Path != "/internal/v1/billing-roster" ||
+					r.URL.Query().Get("operator_account_id") != "operator-1" || r.URL.Query().Get("zonity_id") != "zone-1" ||
+					r.Header.Get("X-Application-Identity-Key") != key || r.Header.Get("Cookie") != "" || r.Header.Get("X-Request-ID") != "billing-request-1" {
+					t.Error("wrong private roster request")
+				}
+				w.WriteHeader(tt.status)
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			defer server.Close()
+			client, err := New(server.URL, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			observed, err := servicehealth.ObserveRequests(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				members, err := client.BillingRoster(req.Context(), "operator-1", "zone-1")
+				if !errors.Is(err, tt.want) {
+					t.Errorf("got %v want %v", err, tt.want)
+				}
+				if tt.name == "active members" && (len(members) != 1 || members[0].PhoneSuffix != "0101") {
+					t.Errorf("wrong roster: %+v", members)
+				}
+			}), slog.New(slog.NewTextHandler(io.Discard, nil)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			inbound := httptest.NewRequest("GET", "/api/provider/v1/applications/monthly-fee/bills", nil)
+			inbound.Header.Set("X-Request-ID", "billing-request-1")
+			observed.ServeHTTP(httptest.NewRecorder(), inbound)
+		})
+	}
+	client, err := New("http://identity.test", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })
+	if _, err := client.BillingRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+}

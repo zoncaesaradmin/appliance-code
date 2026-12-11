@@ -57,6 +57,7 @@ func NewPostgresStoreWithPolicy(db *sql.DB, providers ProviderDirectory, modules
 }
 
 type CatalogOffering struct {
+	ProviderType      string         `json:"provider_type,omitempty"`
 	Slug              string         `json:"slug"`
 	Name              string         `json:"name"`
 	Description       string         `json:"description"`
@@ -70,9 +71,10 @@ type CatalogOffering struct {
 }
 
 type CatalogUpdate struct {
-	Slug    string
-	Enabled bool
-	Version int64
+	ProviderType string
+	Slug         string
+	Enabled      bool
+	Version      int64
 }
 
 func newID() (string, error) {

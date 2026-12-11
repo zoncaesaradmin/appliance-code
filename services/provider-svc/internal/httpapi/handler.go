@@ -25,6 +25,7 @@ type Handler struct {
 	Store        Store
 	Ready        func(context.Context) error
 	InternalAuth string
+	ZonityAdmin  zonityAdminVerifier
 }
 
 func New(h Handler) (http.Handler, error) {
@@ -60,6 +61,8 @@ func New(h Handler) (http.Handler, error) {
 	})
 	mux.HandleFunc("/api/provider/v1/provider/me", h.me)
 	mux.HandleFunc("/api/provider/v1/provider/tools", h.toolCatalog)
+	mux.HandleFunc("/api/provider/v1/provider/internal-providers", h.internalProviders)
+	mux.HandleFunc("/api/provider/v1/provider/eligible-zonities", h.eligibleZonities)
 	mux.HandleFunc("/api/provider/v1/provider/providers", h.providers)
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
@@ -135,6 +138,9 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrNotFound):
 		code, message = http.StatusNotFound, "provider not found"
 		problemCode = "not_found"
+	case errors.Is(err, provider.ErrZonityClaimed):
+		code, message = http.StatusConflict, "Zonity already has an active internal provider"
+		problemCode = "zonity_already_claimed"
 	case errors.Is(err, provider.ErrConflict):
 		code, message = http.StatusConflict, "provider profile already exists"
 		problemCode = "provider_exists"

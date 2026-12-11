@@ -396,24 +396,25 @@ func TestFoundationCustomerAccessTransportAndOTPComposition(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name, caps string
-		customer   bool
+		geo        bool
 	}{
-		{"provider-core", "base,automations,lan-discovery,files,channel-integrations,application-auth,application-identity,provider-management", false},
-		{"application-core", "base,commerce,channel-integrations,application-auth,application-identity,provider-management", true},
+		{"application services without Geo", "base,channel-integrations,application-auth,application-identity,provider-management", false},
+		{"application-core", "base,commerce,channel-integrations,application-auth,application-identity,provider-management,geo-data-api", true},
+		{"billing without commerce", "base,channel-integrations,application-auth,application-identity,provider-management,geo-data-api", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			docs := renderChart(t, append(foundationArgs("ace-apps"), "--set", "config.enabledCapabilities={"+tt.caps+"}", "--set", "applicationServices.auth.deliveryMode=event")...)
+			docs := renderChartAs(t, "appliance-ace-apps", append(foundationArgs("ace-apps"),
+				"--set", "config.enabledCapabilities={"+tt.caps+"}", "--set", "applicationServices.auth.deliveryMode=event",
+				"--set", "geo.enabled="+fmt.Sprint(tt.geo), "--set", "database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64))...)
 			offering := foundationEnv(foundationContainer(t, docs, "offering-svc"))
-			if (offering["OFFERING_SVC_IDENTITY_URL"] != nil) != tt.customer || (offering["OFFERING_SVC_IDENTITY_KEY"] != nil) != tt.customer {
-				t.Fatal("identity client configuration does not match customer composition")
+			if offering["OFFERING_SVC_IDENTITY_URL"]["value"] != "http://identity.ace-apps.svc.cluster.local:8080" {
+				t.Fatal("wrong identity origin")
 			}
-			if tt.customer {
-				if offering["OFFERING_SVC_IDENTITY_URL"]["value"] != "http://identity.ace-apps.svc.cluster.local:8080" {
-					t.Fatal("wrong identity origin")
-				}
-				if fmt.Sprint(at(offering["OFFERING_SVC_IDENTITY_KEY"], "valueFrom", "secretKeyRef")) != "map[key:internal-key name:application-identity-secrets]" {
-					t.Fatal("identity credential differs from identity's base64 internal key")
-				}
+			if fmt.Sprint(at(offering["OFFERING_SVC_IDENTITY_KEY"], "valueFrom", "secretKeyRef")) != "map[key:internal-key name:application-identity-secrets]" {
+				t.Fatal("identity credential differs from identity's base64 internal key")
+			}
+			if (offering["OFFERING_SVC_GEO_URL"] != nil) != tt.geo {
+				t.Fatal("Geo client configuration does not match the deployed Geo workload")
 			}
 			offeringPolicy := findByKindAndName(docs, "NetworkPolicy", "offering-svc-allow")
 			identityPolicy := findByKindAndName(docs, "NetworkPolicy", "identity-allow")
@@ -431,8 +432,9 @@ func TestFoundationCustomerAccessTransportAndOTPComposition(t *testing.T) {
 				if raw["kind"] != "IngressRoute" {
 					continue
 				}
-				if strings.Contains(fmt.Sprint(at(raw, "spec", "routes")), "/internal/v1/customer-access/") {
-					t.Fatal("private customer admission exposed to browser")
+				routes := fmt.Sprint(at(raw, "spec", "routes"))
+				if strings.Contains(routes, "/internal/v1/customer-access/") || strings.Contains(routes, "/internal/v1/billing-roster") {
+					t.Fatal("private identity API exposed to browser")
 				}
 			}
 			local := renderChart(t, append(foundationArgs("ace-apps"), "--set", "config.enabledCapabilities={"+tt.caps+"}", "--set", "applicationServices.auth.deliveryMode=local")...)

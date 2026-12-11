@@ -1,3 +1,4 @@
+import { BillsDueCard } from "../../offerings/monthly-fee/CustomerBills";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { useResource } from "../../platform/useResource";
@@ -11,6 +12,7 @@ export function CustomerDashboard() {
   const summary = activity.data?.summary;
   return <section className="mobile-workspace__page customer-dashboard">
     <h1 className="sr-only">Dashboard</h1>
+    <BillsDueCard />
     <ResourceState {...activity} label="order summary" />
     {summary && !activity.error && <ResourceLink className="workspace-resource customer-dashboard__orders" href="/app/activity" aria-label="View order activity">
       <div className="customer-dashboard__heading"><h2>Orders</h2><span aria-hidden="true">›</span></div>

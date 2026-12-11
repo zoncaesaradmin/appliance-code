@@ -38,6 +38,10 @@ spec:
                 secretKeyRef:
                   name: provider-internal-auth
                   key: auth
+            {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+            - name: PROVIDER_SVC_IDENTITY_URL
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.identity.service.port | int) | quote }}
+            {{- end }}
             - name: PROVIDER_SVC_APPLICATION_LOG_PATH
               value: /data/zon/logs/provider-svc/application.log
           ports:

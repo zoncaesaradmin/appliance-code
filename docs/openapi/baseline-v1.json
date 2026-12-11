@@ -381,7 +381,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers"
       },
-      "wireSha256": "88918b473a824c707d40ac8b3cd035531743787ff7191111f68b9933daf5f03d"
+      "wireSha256": "df28609fe0b79a4daad5238744c1cbad3cc03497ee2d28c68c34210c8fea1e9a"
     },
     {
       "operationId": "createRegistryGrant",
@@ -1282,7 +1282,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/me"
       },
-      "wireSha256": "7a9f3c5178cc2e5e03132f5fc6041e885c0491230a5953925344ffd5459e76fc"
+      "wireSha256": "a87d4d56be52e65dc4e150a66c4ce4c4e38efbb8ee63160030a1395510f74717"
     },
     {
       "operationId": "getProviderProfile",
@@ -1298,7 +1298,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers/"
       },
-      "wireSha256": "80946d7e195650dff11c35e76c934977d7bddef144f49d4f2d595d64465751a3"
+      "wireSha256": "fda139ad94bf5e4f0827b2bf7e92035ccccd82f9c775783376754ce670f57a8a"
     },
     {
       "operationId": "getProviderSession",
@@ -1731,7 +1731,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "80800c410cf3b3275aa97b2b1c7871c00f1e477416e613521c7eedc0fd943692"
+      "wireSha256": "73e54e93ee93ed597f9beb3dfe86779de608551b0aba5c56785c1b1e28a47bcd"
     },
     {
       "operationId": "listOperatorOfferingAccessRequests",
@@ -1798,7 +1798,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/providers"
       },
-      "wireSha256": "6862446937720c716fc5a63de1aff8224cb853726043101f37b1d53369e46353"
+      "wireSha256": "ac0b44a1ee6a01ab8eac6532563ca9e10d8709dbf1c7704bb93c3023e01f6c1a"
     },
     {
       "operationId": "listOperators",
@@ -1893,7 +1893,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/operator-offerings"
       },
-      "wireSha256": "e0953ddfc015c51b41e90f536ae1d439e1b760d78dbacf7d81fd771cb56ab1f0"
+      "wireSha256": "b889c20944df3a9b09d021e16449a73577fccb90d8b84958787e6c898f25c331"
     },
     {
       "operationId": "listProviderProfiles",
@@ -1909,7 +1909,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers"
       },
-      "wireSha256": "edb6d2b7150250368be0f1d851f1ceaa94124392be07edf71d537af2b6ff8243"
+      "wireSha256": "f2de3243fcfffd5f30c9808d200140b409d9dc8bc69732ca242480f86cefed5e"
     },
     {
       "operationId": "listProviderTools",
@@ -2387,7 +2387,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/internal/v1/providers/"
       },
-      "wireSha256": "56a925f6dae0b032ce2d92ff2fde79d865a29976beb7b46813b061aa377f45cd"
+      "wireSha256": "68f352fe437d08893e9f0dacadde6c73d1efa8f8f736031b483a265ba378234c"
     },
     {
       "operationId": "restoreHostSystemBackup",
@@ -2717,7 +2717,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/operator/v1/offerings"
       },
-      "wireSha256": "528025440abbda191a289a806cc0441419f4ed66a92a025f58964fcad825d490"
+      "wireSha256": "1be27463bc6591e8c6a5a49efdcfd490955c05d802aa5f7168076bf162ef724d"
     },
     {
       "operationId": "updateOperator",
@@ -2766,7 +2766,7 @@
         "file": "services/provider-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/provider/providers/"
       },
-      "wireSha256": "f894b3b0314dfbc090c0d37c02e45ab920d110cc9bef10fcbbd33723c249ac9e"
+      "wireSha256": "cf1a9649bf101786f8a71fed41b82856b7a75a56dae728b4a73bb83ee1b89e29"
     },
     {
       "operationId": "updateProviderSettings",

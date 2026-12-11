@@ -9,8 +9,10 @@ import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { resetDomStorage } from "../test/domStorage";
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
+const billing = vi.hoisted(() => ({ bills: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), saveFeedback: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
+vi.mock("../offerings/monthly-fee/api", () => ({ monthlyFee: billing }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
@@ -32,6 +34,7 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 12, longitude: 77, accuracy: 10 } }));
+  billing.bills.mockResolvedValue({ bills: [], due_count: 0 });
   commerce.menus.mockResolvedValue({ menus: [], items: [] });
   commerce.activity.mockResolvedValue({ orders: [], summary: { total: 0, in_progress: 0, completed: 0 } });
   commerce.cart.mockResolvedValue({ version: 0, lines: [], groups: [] });
@@ -566,6 +569,14 @@ it("shows zero order counts on a new account and never treats errors as zero", a
   await open("/app");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("order summary");
   expect(element.querySelectorAll("dd")).toHaveLength(0);
+});
+
+it("reports billing errors without hiding the dashboard order summary", async () => {
+  billing.bills.mockRejectedValue(new ApiError(503, "Billing temporarily unavailable"));
+  await open("/app");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Billing temporarily unavailable");
+  expect(element.querySelector('a[href="/app/activity"]')?.textContent).toContain("Orders");
+  expect(element.querySelector('a[href="/app/bills"]')).toBeNull();
 });
 
 it("shows compact receipt headers and indented details without customer instructions", async () => {

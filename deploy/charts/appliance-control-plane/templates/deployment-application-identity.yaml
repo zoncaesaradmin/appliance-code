@@ -61,6 +61,16 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.applicationServices.identity.secretName | quote }}
                   key: {{ .Values.applicationServices.identity.internalKey | quote }}
+            {{- if eq (include "appliance-control-plane.zonitySetupEnabled" .) "true" }}
+            - name: APPLICATION_IDENTITY_ZONITY_SETUP_KEY
+              valueFrom:
+                secretKeyRef: {name: zonity-setup-auth, key: token}
+            {{- end }}
+            {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+            - name: APPLICATION_IDENTITY_PROVIDER_INTERNAL_KEY
+              valueFrom:
+                secretKeyRef: {name: provider-internal-auth, key: auth}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.applicationServices.identity.service.port }}

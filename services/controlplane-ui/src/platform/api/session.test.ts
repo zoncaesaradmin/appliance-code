@@ -22,7 +22,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("session generation across the broad and scoped clients", () => {
   it.each([
     { name: "broad", run: () => broad.createOperatorUser({ username: "new-user", password: "test-password" }) },
-    { name: "scoped", run: () => scoped.updateOfferingCatalog([{ slug: "sample", enabled: true, version: 0 }]) }
+    { name: "scoped", run: () => scoped.updateOfferingCatalog([{ slug: "sample", provider_type: "external", enabled: true, version: 0 }]) }
   ])("never replays an old $name mutation as a new identity after a late 401", async ({ run }) => {
     const response = deferred<Response>();
     const fetchMock = vi.fn().mockReturnValue(response.promise);

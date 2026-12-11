@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApplicationWorkspacePage } from "./ApplicationWorkspacePage";
@@ -6,7 +6,10 @@ import { useCustomerOfferingContext } from "../workspaces/customer/OfferingConte
 
 const api = vi.hoisted(() => ({ memberships: vi.fn() }));
 vi.mock("../lib/applicationAuth", () => ({ applicationAuth: api }));
-vi.mock("../offerings/registry", () => ({ offeringModules: { resolve: (path: string) => path.startsWith("/app/offerings/test") ? { Component: Fixture } : undefined } }));
+vi.mock("../offerings/registry", () => ({ offeringModules: { resolve: (path: string) => {
+  if (path === "/app/offerings/account-fixture") return { Component: () => <p>Account history</p>, customerScope: "account" };
+  return path === "/app/offerings/test" ? { Component: Fixture } : undefined;
+} } }));
 function Fixture() {
   const zonity = useCustomerOfferingContext();
   return <p>Selected: {zonity.name}</p>;
@@ -40,4 +43,11 @@ it("does not open a module when membership loading fails", async () => {
   await open("/app/offerings/test");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Unavailable");
   expect(element.textContent).not.toContain("Selected:");
+});
+
+
+it("opens account-scoped offering history after leaving a zonity", async () => {
+  await open("/app/offerings/account-fixture");
+  expect(element.textContent).toContain("Account history");
+  expect(api.memberships).not.toHaveBeenCalled();
 });

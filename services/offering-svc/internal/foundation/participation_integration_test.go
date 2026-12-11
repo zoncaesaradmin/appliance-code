@@ -22,12 +22,13 @@ const (
 )
 
 type foundationDirectory struct {
-	role string
-	err  error
+	providerType string
+	role         string
+	err          error
 }
 
 func (d *foundationDirectory) Resolve(_ context.Context, _, provider string) (ProviderAccess, error) {
-	return ProviderAccess{ProviderID: provider, OperatorAccountID: fixtureAccount, Name: "Fixture", Role: d.role, Active: true}, d.err
+	return ProviderAccess{ProviderID: provider, OperatorAccountID: fixtureAccount, Name: "Fixture", ProviderType: d.providerType, Role: d.role, Active: true}, d.err
 }
 
 func TestPostgresFoundation(t *testing.T) {
@@ -54,6 +55,50 @@ func TestPostgresFoundation(t *testing.T) {
 		}
 		return item
 	}
+	t.Run("type policy separates visibility, availability and participation", func(t *testing.T) {
+		s, directory, ctx := fixture(t)
+		foundationExec(t, s.db, `UPDATE offering_catalog SET provider_types=ARRAY['external','internal'] WHERE slug='fixture-app'`)
+		foundationExec(t, s.db, `UPDATE offering_catalog SET provider_types=ARRAY['internal'] WHERE slug='fixture-other'`)
+		all, err := s.ListCatalog(ctx, fixtureReviewer, true)
+		if err != nil || len(all) != 3 {
+			t.Fatalf("catalog pairs: %+v, %v", all, err)
+		}
+		first, err := s.ListCatalogPage(ctx, fixtureReviewer, true, PageQuery{Limit: 1})
+		if err != nil || len(first.Offerings) != 1 || first.NextCursor == "" {
+			t.Fatalf("first pair: %+v, %v", first, err)
+		}
+		second, err := s.ListCatalogPage(ctx, fixtureReviewer, true, PageQuery{Limit: 1, Cursor: first.NextCursor})
+		if err != nil || len(second.Offerings) != 1 || second.Offerings[0].Slug != first.Offerings[0].Slug ||
+			second.Offerings[0].ProviderType == first.Offerings[0].ProviderType {
+			t.Fatalf("pagination skipped or repeated a provider type: %+v, %v", second, err)
+		}
+		updates := make([]CatalogUpdate, 0, len(all))
+		for _, row := range all {
+			updates = append(updates, CatalogUpdate{Slug: row.Slug, ProviderType: row.ProviderType,
+				Enabled: row.ProviderType == InternalProvider, Version: row.Version})
+		}
+		if _, err := s.SetCatalogEnabledBulk(ctx, fixtureReviewer, updates, true); err != nil {
+			t.Fatal(err)
+		}
+		external, err := s.ListProviderCatalog(ctx, fixtureActor, fixtureProvider, PageQuery{})
+		if err != nil || len(external.Offerings) != 1 || external.Offerings[0].Enabled {
+			t.Fatalf("external catalog: %+v, %v", external, err)
+		}
+		if _, err := s.RequestOfferingAccess(ctx, fixtureActor, fixtureProvider, "fixture-other", ""); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("external provider requested an internal offering: %v", err)
+		}
+		if _, err := s.RequestOfferingAccess(ctx, fixtureActor, fixtureProvider, "fixture-app", ""); !errors.Is(err, ErrCatalogDisabled) {
+			t.Fatalf("internal availability was shared with external providers: %v", err)
+		}
+		directory.providerType = InternalProvider
+		internal, err := s.ListProviderCatalog(ctx, fixtureActor, fixtureProvider, PageQuery{})
+		if err != nil || len(internal.Offerings) != 2 || !internal.Offerings[0].Enabled || !internal.Offerings[1].Enabled {
+			t.Fatalf("internal catalog: %+v, %v", internal, err)
+		}
+		if _, err := s.RequestOfferingAccess(ctx, fixtureActor, fixtureProvider, "fixture-other", ""); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("foundation initializes without commerce", func(t *testing.T) {
 		s, _, ctx := fixture(t)
 		if err := EnsureSchema(ctx, s.db); err != nil {
@@ -384,7 +429,7 @@ func TestPostgresFoundation(t *testing.T) {
 			t.Fatalf("disabled activation: %v", err)
 		}
 		foundationExec(t, s.db, `ALTER TABLE offering_operator_catalog RENAME TO unavailable_catalog`)
-		if err := s.requireEnabledCatalog(ctx, "fixture-app"); !errors.Is(err, ErrUnavailable) {
+		if err := s.requireEnabledCatalog(ctx, "fixture-app", ExternalProvider); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("database failure hidden: %v", err)
 		}
 	})

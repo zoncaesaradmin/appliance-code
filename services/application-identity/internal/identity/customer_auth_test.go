@@ -52,6 +52,8 @@ func TestCustomerForwardAuthBodyless(t *testing.T) {
 		{name: "menu discovery", method: "GET", uri: "/api/offering/v1/menus?geo_zone_id=zone-1", cookie: "customer", want: 200},
 		{name: "cart changes require origin", method: "PUT", uri: "/api/offering/v1/cart", cookie: "customer", want: 403},
 		{name: "customer checkout", method: "POST", uri: "/api/offering/v1/purchases", cookie: "customer", origin: "https://app.example", want: 200},
+		{name: "customer monthly bills", method: "GET", uri: "/api/customer/v1/applications/monthly-fee/bills", cookie: "customer", want: 200},
+		{name: "customer cannot issue provider bills", method: "POST", uri: "/api/provider/v1/applications/monthly-fee/bills", cookie: "customer", origin: "https://app.example", want: 403},
 		{name: "customer order feedback", method: "PATCH", uri: "/api/offering/v1/purchases", cookie: "customer", origin: "https://app.example", want: 200},
 		{name: "order feedback rejects other origins", method: "PATCH", uri: "/api/offering/v1/purchases", cookie: "customer", origin: "https://other.example", want: 403},
 		{name: "order feedback requires customer cookie", method: "PATCH", uri: "/api/offering/v1/purchases", origin: "https://app.example", want: 401},

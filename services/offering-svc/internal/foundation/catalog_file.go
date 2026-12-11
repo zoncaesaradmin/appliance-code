@@ -19,10 +19,11 @@ type catalogFile struct {
 }
 
 type catalogDefinition struct {
-	Slug        string `yaml:"slug"`
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
-	MenuEnabled bool   `yaml:"menuEnabled"`
+	Slug          string   `yaml:"slug"`
+	Name          string   `yaml:"name"`
+	Description   string   `yaml:"description"`
+	MenuEnabled   bool     `yaml:"menuEnabled"`
+	ProviderTypes []string `yaml:"providerTypes"`
 }
 
 func loadCatalogDefinitions() ([]catalogDefinition, error) {
@@ -44,6 +45,16 @@ func loadCatalogDefinitions() ([]catalogDefinition, error) {
 		}
 		if _, exists := seen[item.Slug]; exists {
 			return nil, fmt.Errorf("duplicate offering catalog entry %q", item.Slug)
+		}
+		types := map[string]bool{}
+		for _, providerType := range item.ProviderTypes {
+			if !validProviderType(providerType) || types[providerType] {
+				return nil, fmt.Errorf("invalid or repeated provider type for offering %q", item.Slug)
+			}
+			types[providerType] = true
+		}
+		if len(types) == 0 {
+			return nil, fmt.Errorf("missing provider types for offering %q", item.Slug)
 		}
 		seen[item.Slug] = struct{}{}
 	}

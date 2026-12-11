@@ -28,7 +28,6 @@ The current signed catalog defines these profiles:
 | --- | --- |
 | `core` | `base`, `automations`, `lan-discovery`, `files` |
 | `application-core` | `base`, `commerce`, `channel-integrations`, `application-identity`, `application-auth`, `provider-management`, `geo-spatial-store`, `geo-data-api`, `geo-basemap`, `geo-zone-editor` |
-| `provider-core` | `base`, `automations`, `lan-discovery`, `files`, `application-auth`, `provider-management` |
 | `storage-landns` | `base`, `automations`, `lan-discovery`, `files`, `artifact`, `dns` |
 | `training` | `base`, `automations`, `lan-discovery`, `files`, `video`, `guest-access`, `focus-content`, `plaintext-http` |
 | `private-ai` | `base`, `automations`, `lan-discovery`, `inference` |

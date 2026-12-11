@@ -39,14 +39,28 @@ it("shows request details and submits the trimmed reviewer reason with its versi
   expect(api.reviewOperatorOfferingAccessRequest).toHaveBeenCalledWith("request-1", { status: "rejected", reason: "Needs more information", version: 12 });
 });
 
-it("retains all known catalog row versions in the atomic replacement", async () => {
-  const catalog = [{ slug: "sample", name: "Sample", enabled: false, authorized_actions: ["set_availability"], version: 5 }, { slug: "other", name: "Other", enabled: true, authorized_actions: ["set_availability"], version: 9 }];
+it("toggles one eligible provider type and includes every pair and version in the replacement", async () => {
+  const catalog = [
+    { slug: "sample", name: "Sample", provider_type: "external", enabled: false, authorized_actions: ["set_availability"], version: 5 },
+    { slug: "sample", name: "Sample", provider_type: "internal", enabled: false, authorized_actions: ["set_availability"], version: 9 },
+    { slug: "other", name: "Other", provider_type: "internal", enabled: true, authorized_actions: [], version: 4 }
+  ];
   api.listOfferingCatalog.mockResolvedValue(catalog);
   api.updateOfferingCatalog.mockResolvedValue(catalog);
   await act(async () => root.render(<OperatorProvidersPage pathname="/operator/offerings" />));
-  await act(async () => (element.querySelector('[aria-label="Enable Sample"]') as HTMLButtonElement).click());
+  const external = element.querySelector('section[aria-label="External provider"]')!;
+  const internal = element.querySelector('section[aria-label="Internal provider"]')!;
+  expect(external.querySelectorAll('[role="switch"]')).toHaveLength(1);
+  expect(internal.querySelectorAll('[role="switch"]')).toHaveLength(2);
+  await act(async () => external.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  expect(internal.querySelector('[aria-label="Enable Sample for internal providers"]')?.getAttribute("aria-checked")).toBe("false");
+  expect(internal.querySelector<HTMLButtonElement>('[aria-label="Disable Other for internal providers"]')?.disabled).toBe(true);
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Save service catalog")?.click());
-  expect(api.updateOfferingCatalog).toHaveBeenCalledWith([{ slug: "sample", enabled: true, version: 5 }, { slug: "other", enabled: true, version: 9 }]);
+  expect(api.updateOfferingCatalog).toHaveBeenCalledWith([
+    { slug: "sample", provider_type: "external", enabled: true, version: 5 },
+    { slug: "sample", provider_type: "internal", enabled: false, version: 9 },
+    { slug: "other", provider_type: "internal", enabled: true, version: 4 }
+  ]);
 });
 
 it("loads only the resource displayed by each exact operator route", async () => {

@@ -368,9 +368,21 @@
           "description",
           "active",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "provider_type",
+          "managed_zonities"
         ],
         "properties": {
+          "provider_type": {
+            "$ref": "#/components/schemas/ProviderType"
+          },
+          "managed_zonities": {
+            "type": "array",
+            "description": "Zonities linked through verified internal-management authorization. Empty for an external provider.",
+            "items": {
+              "$ref": "#/components/schemas/ManagedProviderZonity"
+            }
+          },
           "id": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
@@ -464,6 +476,13 @@
           }
         }
       },
+      "ProviderType": {
+        "type": "string",
+        "enum": [
+          "external",
+          "internal"
+        ]
+      },
       "CatalogOffering": {
         "type": "object",
         "required": [
@@ -477,6 +496,9 @@
           "authorized_actions"
         ],
         "properties": {
+          "provider_type": {
+            "$ref": "#/components/schemas/ProviderType"
+          },
           "slug": {
             "type": "string",
             "minLength": 2,
@@ -1031,6 +1053,28 @@
           "compressedBytes": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ProviderSetupZonityID": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "ManagedProviderZonity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProviderSetupZonityID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -2282,7 +2326,7 @@
     },
     "/api/v1/operator/offerings": {
       "get": {
-        "summary": "List platform offering catalog entries",
+        "summary": "List platform offering catalog entries by eligible provider type",
         "operationId": "listOfferingCatalog",
         "parameters": [
           {
@@ -2333,7 +2377,7 @@
         }
       },
       "put": {
-        "summary": "Replace enabled state for the platform offering catalog",
+        "summary": "Replace enabled state for each offering and eligible provider type",
         "operationId": "updateOfferingCatalog",
         "requestBody": {
           "required": true,
@@ -2361,6 +2405,10 @@
                           "minLength": 2,
                           "maxLength": 64,
                           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                        },
+                        "provider_type": {
+                          "$ref": "#/components/schemas/ProviderType",
+                          "description": "Required when the offering supports more than one provider type."
                         },
                         "enabled": {
                           "type": "boolean"

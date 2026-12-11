@@ -6563,6 +6563,410 @@
         }
       }
     },
+    "/api/customer/v1/applications/monthly-fee/bills": {
+      "get": {
+        "operationId": "listCustomerMonthlyBills",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer's issued bills and unpaid count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MonthlyFeeCustomerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/customer/v1/applications/monthly-fee/bills"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/monthly-fee/bills": {
+      "parameters": [
+        {
+          "name": "provider_id",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getProviderMonthlyBilling",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The internal provider’s managed and historical billing Zonities and the selected month's recipients or issued bills.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MonthlyFeeProviderView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The selected Zonity is unavailable for new bills or has no issued bill history.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Member roster exceeds the billing limit."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/provider/v1/applications/monthly-fee/bills"
+          }
+        }
+      },
+      "post": {
+        "operationId": "issueMonthlyBills",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "zonity_id",
+                  "month",
+                  "due_date",
+                  "amount_minor",
+                  "description",
+                  "revision",
+                  "excluded"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "type": "string"
+                  },
+                  "month": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}$"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "amount_minor": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000,
+                    "description": "Amount in paise."
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "excluded": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Issued one bill per included recipient and saved the exclusions."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The selected Zonity is unavailable for new bills.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The month was issued already or the recipient preview is stale or too large."
+          },
+          "413": {
+            "description": "Request too large."
+          },
+          "415": {
+            "description": "Unsupported media type."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/provider/v1/applications/monthly-fee/bills"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "recordMonthlyBillPayment",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bill_id",
+                  "payment_reference"
+                ],
+                "properties": {
+                  "bill_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "payment_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded a payment already received outside the appliance."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "The bill is unavailable or another payment reference is already recorded."
+          },
+          "413": {
+            "description": "Request too large."
+          },
+          "415": {
+            "description": "Unsupported media type."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/provider/v1/applications/monthly-fee/bills"
+          }
+        }
+      }
+    },
     "/api/offering/v1/menus": {
       "get": {
         "operationId": "listCustomerMenus",
@@ -9181,7 +9585,7 @@
     },
     "/api/v1/operator/offerings": {
       "get": {
-        "summary": "List platform offering catalog entries",
+        "summary": "List platform offering catalog entries by eligible provider type",
         "operationId": "listOfferingCatalog",
         "parameters": [
           {
@@ -9232,7 +9636,7 @@
         }
       },
       "put": {
-        "summary": "Replace enabled state for the platform offering catalog",
+        "summary": "Replace enabled state for each offering and eligible provider type",
         "operationId": "updateOfferingCatalog",
         "requestBody": {
           "required": true,
@@ -9260,6 +9664,10 @@
                           "minLength": 2,
                           "maxLength": 64,
                           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                        },
+                        "provider_type": {
+                          "$ref": "./common.openapi.json#/components/schemas/ProviderType",
+                          "description": "Required when the offering supports more than one provider type."
                         },
                         "enabled": {
                           "type": "boolean"
@@ -9391,6 +9799,66 @@
           },
           "503": {
             "$ref": "./common.openapi.json#/components/responses/OutreachTextFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/zonity-setup/initial-admin": {
+      "post": {
+        "operationId": "provisionInitialZonityAdmin",
+        "summary": "Assign the first internal-management administrator for a Zonity",
+        "description": "An appliance administrator with geo.write may assign an eligible application user to a Zonity owned by the caller's operator account. Use the application user ID from the provider session context. A repeated assignment to the same active user succeeds. Another assignment to the same Zonity conflicts. This grant is scoped to internal provider setup and leaves customer join approval policy in effect.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "console"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "application-identity",
+          "upstreamPath": "/internal/v1/zonity-setup/initial-admin",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/internal/v1/zonity-setup/initial-admin"
+          }
+        },
+        "requestBody": {
+          "$ref": "./common.openapi.json#/components/requestBodies/InitialZonityAdmin"
+        },
+        "responses": {
+          "200": {
+            "$ref": "./common.openapi.json#/components/responses/InitialZonityAdmin"
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "502": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
           }
         }
       }
@@ -9696,6 +10164,145 @@
         }
       }
     },
+    "/api/provider/v1/provider/eligible-zonities": {
+      "get": {
+        "operationId": "listEligibleProviderZonities",
+        "summary": "List Zonities available for internal provider setup",
+        "description": "Returns Zonities for which the caller has active management authority and which have no active internal provider. An account without eligible Zonities receives an empty list.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/provider/eligible-zonities"
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "./common.openapi.json#/components/responses/ManagedProviderZonities"
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/provider/internal-providers": {
+      "post": {
+        "operationId": "createInternalProvider",
+        "summary": "Create an internal provider for a Zonity you administer",
+        "description": "Requires an active Zonity management assignment verified by application identity. The created organization uses the Zonity name returned by the authority in its managed_zonities link. The creator receives the provider-admin role. An active provider administrator with the same name and description can retry an existing claim. Conflicting claims receive HTTP 409.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/provider/internal-providers"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "zonity_id",
+                  "name"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "$ref": "./common.openapi.json#/components/schemas/ProviderSetupZonityID"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An existing matching claim by an active provider administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/ProviderSummary"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Internal provider created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/ProviderSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/ProviderSetupFailure"
+          }
+        }
+      }
+    },
     "/api/provider/v1/provider/providers": {
       "get": {
         "operationId": "listProviderProfiles",
@@ -9788,6 +10395,7 @@
       },
       "post": {
         "operationId": "createProviderProfile",
+        "description": "Creates an external provider profile.",
         "security": [
           {
             "providerSession": []

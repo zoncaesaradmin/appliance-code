@@ -2,12 +2,15 @@ apiVersion: offering.zon/v1
 kind: OfferingCatalog
 offerings:
   - slug: water-can
+    providerTypes: [external]
     name: Water can service
     menuEnabled: true
     description: Delivery of drinking water cans to a Zonity.
   - slug: common-fund
+    providerTypes: [external]
     name: Common fund
     description: Shared community contribution managed through the service network.
   - slug: monthly-fee
+    providerTypes: [internal]
     name: Monthly fee
     description: Recurring community or service fee collected through the service network.

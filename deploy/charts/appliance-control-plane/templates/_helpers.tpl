@@ -325,7 +325,7 @@ channel-integration
 {{- if and .Values.applicationServices.offeringSvc.enabled (has "commerce" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
-{{/* Offering foundation is also needed by provider-only operator workflows. */}}
+{{/* Offering foundation serves provider management as well as commerce. */}}
 {{- define "appliance-control-plane.offeringEnabled" -}}
 {{- if and .Values.applicationServices.offeringSvc.enabled (or (has "commerce" (.Values.config.enabledCapabilities | default (list))) (has "provider-management" (.Values.config.enabledCapabilities | default (list)))) -}}true{{- end -}}
 {{- end -}}
@@ -352,6 +352,10 @@ channel-integration
 {{- define "appliance-control-plane.identityName" -}}identity{{- end -}}
 {{- define "appliance-control-plane.applicationIdentityEnabled" -}}
 {{- if and .Values.applicationServices.identity.enabled (has "application-identity" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.zonitySetupEnabled" -}}
+{{- if and .Values.geo.enabled (has "geo-data-api" (.Values.config.enabledCapabilities | default (list))) (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") -}}true{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.applicationAuthEnabled" -}}

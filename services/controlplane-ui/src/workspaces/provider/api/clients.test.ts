@@ -90,10 +90,14 @@ it("sends review versions and catalog row versions without changing provider ena
   saveAuth({ accessToken: "operator-token", refreshToken: "refresh", accessExpiresAt: "" });
   const api = createOperatorClient();
   await expect(api.reviewOperatorOfferingAccessRequest("request/one", { status: "approved", reason: "Reviewed", version: 7 })).resolves.toMatchObject({ enabled: true, version: 8 });
-  await api.updateOfferingCatalog([{ slug: "sample", enabled: true, version: 4 }]);
+  const updates = [
+    { slug: "sample", provider_type: "external", enabled: true, version: 4 },
+    { slug: "sample", provider_type: "internal", enabled: false, version: 2 }
+  ] as const;
+  await api.updateOfferingCatalog([...updates]);
   expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/operator/offering-access-requests/request%2Fone");
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ status: "approved", reason: "Reviewed", version: 7 });
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ offerings: [{ slug: "sample", enabled: true, version: 4 }] });
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ offerings: updates });
   expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer operator-token");
 });
 
@@ -119,11 +123,13 @@ it("collects every catalog cursor for provider cards and atomic operator catalog
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(json({ offerings: [{ slug: "first" }], next_cursor: "provider-next" }))
     .mockResolvedValueOnce(json({ offerings: [{ slug: "second" }] }))
-    .mockResolvedValueOnce(json({ offerings: [{ slug: "one", version: 1 }], next_cursor: "operator-next" }))
-    .mockResolvedValueOnce(json({ offerings: [{ slug: "two", version: 2 }] }));
+    .mockResolvedValueOnce(json({ offerings: [{ slug: "one", provider_type: "external", version: 1 }], next_cursor: "operator-next" }))
+    .mockResolvedValueOnce(json({ offerings: [{ slug: "one", provider_type: "internal", version: 2 }] }));
   vi.stubGlobal("fetch", fetchMock);
   await expect(createProviderOfferingsClient().listOperatorOfferings("provider-1")).resolves.toEqual([{ slug: "first" }, { slug: "second" }]);
-  await expect(createOperatorClient().listOfferingCatalog()).resolves.toEqual([{ slug: "one", version: 1 }, { slug: "two", version: 2 }]);
+  await expect(createOperatorClient().listOfferingCatalog()).resolves.toEqual([
+    { slug: "one", provider_type: "external", version: 1 }, { slug: "one", provider_type: "internal", version: 2 }
+  ]);
   expect(fetchMock.mock.calls[1][0]).toContain("provider_id=provider-1&limit=100&cursor=provider-next");
   expect(fetchMock.mock.calls[3][0]).toBe("/api/v1/operator/offerings?limit=100&cursor=operator-next");
 });

@@ -138,7 +138,11 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 			if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil {
 				t.Fatal(err)
 			}
-			if len(page.Offerings) != len(definitions) || page.NextCursor != "" {
+			wantDefinitions := len(definitions)
+			if audience == "provider" {
+				wantDefinitions-- // The fixture is external. Monthly fee is internal.
+			}
+			if len(page.Offerings) != wantDefinitions || page.NextCursor != "" {
 				t.Fatalf("catalog definitions missing: %+v", page)
 			}
 			seen := map[string]bool{}
@@ -148,7 +152,7 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 					t.Fatalf("implementation and availability conflated: %+v", item)
 				}
 			}
-			if !seen[descriptor.CatalogSlug] || !seen["monthly-fee"] {
+			if !seen[descriptor.CatalogSlug] || seen["monthly-fee"] != (audience == "operator") {
 				t.Fatalf("missing implemented or definition-only offering: %+v", page)
 			}
 		})

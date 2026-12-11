@@ -27,14 +27,16 @@ var (
 )
 
 type Provider struct {
-	ID                string    `json:"id"`
-	Name              string    `json:"name"`
-	OperatorAccountID string    `json:"operator_account_id"`
-	Description       string    `json:"description"`
-	Active            bool      `json:"active"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
-	Settings          Settings  `json:"settings"`
+	ID                string          `json:"id"`
+	Name              string          `json:"name"`
+	OperatorAccountID string          `json:"operator_account_id"`
+	Description       string          `json:"description"`
+	Active            bool            `json:"active"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+	Settings          Settings        `json:"settings"`
+	ProviderType      string          `json:"provider_type"`
+	ManagedZonities   []ManagedZonity `json:"managed_zonities"`
 }
 
 type Membership struct {
@@ -115,7 +117,7 @@ func (s *PostgresStore) List(ctx context.Context, actorID string) ([]Provider, e
 	if !actorIDPattern.MatchString(actorID) {
 		return nil, fmt.Errorf("%w: actor", ErrInvalid)
 	}
-	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings,p.provider_type,p.managed_zonities FROM provider_providers p`
 	args := []any{}
 	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$1 AND m.active`
 	args = append(args, actorID)
@@ -158,20 +160,19 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 		return Provider{}, err
 	}
 	var existingID string
-	if err := tx.QueryRowContext(ctx, `SELECT provider_id FROM provider_memberships WHERE user_id=$1 AND active ORDER BY created_at,provider_id LIMIT 1`, actorID).Scan(&existingID); err == nil {
+	if err := tx.QueryRowContext(ctx, `SELECT m.provider_id FROM provider_memberships m
+		JOIN provider_providers p ON p.id=m.provider_id AND p.provider_type='external'
+		WHERE m.user_id=$1 AND m.active ORDER BY m.created_at,m.provider_id LIMIT 1`, actorID).Scan(&existingID); err == nil {
 		return Provider{}, ErrConflict
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, fmt.Errorf("check provider membership: %w", err)
 	}
 	var item Provider
-	err = scanProvider(tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)), &item)
+	err = scanProvider(tx.QueryRowContext(ctx, `INSERT INTO provider_providers(id,operator_account_id,name,description) VALUES($1,$2,$3,$4) RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`, id, strings.TrimSpace(input.OperatorAccountID), strings.TrimSpace(input.Name), strings.TrimSpace(input.Description)), &item)
 	if err != nil {
 		return Provider{}, fmt.Errorf("create provider: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_memberships(provider_id,user_id,role) VALUES($1,$2,'provider-admin')`, item.ID, actorID); err != nil {
-		return Provider{}, fmt.Errorf("create provider membership: %w", err)
-	}
-	if err := s.audit(ctx, tx, actorID, item.ID, "provider.created", "provider", item.ID); err != nil {
+	if err := s.recordProviderCreation(ctx, tx, actorID, item.ID); err != nil {
 		return Provider{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -186,7 +187,7 @@ func (s *PostgresStore) Get(ctx context.Context, actorID, providerID string) (Pr
 	if !actorIDPattern.MatchString(actorID) || !idPattern.MatchString(providerID) {
 		return Provider{}, ErrNotFound
 	}
-	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings FROM provider_providers p`
+	query := `SELECT p.id,p.operator_account_id,p.name,p.description,p.active,p.created_at,p.updated_at,p.settings,p.provider_type,p.managed_zonities FROM provider_providers p`
 	args := []any{providerID}
 	query += ` JOIN provider_memberships m ON m.provider_id=p.id AND m.user_id=$2 AND m.active`
 	args = append(args, actorID)

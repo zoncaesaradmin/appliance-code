@@ -43,7 +43,7 @@ func (s *PostgresStore) Overview(ctx context.Context, actor string) (OperatorOve
 	defer tx.Rollback()
 	err = tx.QueryRowContext(ctx, `SELECT
  (SELECT count(*) FROM offering_access_requests r JOIN offering_participations p ON p.current_request_id=r.id AND p.operator_account_id=r.operator_account_id AND p.provider_id=r.provider_id AND p.catalog_slug=r.catalog_slug WHERE r.operator_account_id=$1 AND r.status='pending'),
- (SELECT count(*) FROM offering_operator_catalog WHERE operator_account_id=$1 AND enabled)`, account).Scan(&result.PendingRequestCount, &result.EnabledOfferingCount)
+ (SELECT count(DISTINCT c.catalog_slug) FROM offering_operator_catalog c JOIN offering_catalog d ON d.slug=c.catalog_slug AND c.provider_type=ANY(d.provider_types) WHERE c.operator_account_id=$1 AND c.enabled)`, account).Scan(&result.PendingRequestCount, &result.EnabledOfferingCount)
 	if err != nil {
 		return result, err
 	}

@@ -49,13 +49,16 @@ func encodeSettings(schema *jsonschema.Schema, settings Settings) ([]byte, error
 }
 
 func scanProvider(row interface{ Scan(...any) error }, item *Provider) error {
-	var settings []byte
+	var settings, managedZonities []byte
 	if err := row.Scan(&item.ID, &item.OperatorAccountID, &item.Name, &item.Description,
-		&item.Active, &item.CreatedAt, &item.UpdatedAt, &settings); err != nil {
+		&item.Active, &item.CreatedAt, &item.UpdatedAt, &settings, &item.ProviderType, &managedZonities); err != nil {
 		return err
 	}
 	if err := json.Unmarshal(settings, &item.Settings); err != nil {
 		return fmt.Errorf("decode provider settings: %w", err)
+	}
+	if err := json.Unmarshal(managedZonities, &item.ManagedZonities); err != nil {
+		return fmt.Errorf("decode managed Zonities: %w", err)
 	}
 	return nil
 }

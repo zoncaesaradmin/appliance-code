@@ -47,15 +47,15 @@ image; product APIs remain owned and authorized by the control plane.
 | `/admin/users` | General control-plane user administration | Appliance administrator bearer session | `/api/v1/users` | Creates and lists ordinary control-plane users without operator-account membership |
 | `/operator/providers` | Provider administration | Existing operator bearer session | `/api/v1/operator/providers` | Lists and manages providers created through direct profile completion |
 | `/operator/providers/requests` | Provider offering access requests | Existing operator bearer session | `/api/v1/operator/offering-access-requests` | Reviews provider requests for operator-enabled offerings |
-| `/operator/offerings` | `OperatorOfferingCatalogPage` / `useOfferingCatalog` | Existing operator bearer session | `GET`, `PUT /api/v1/operator/offerings` | Enables or disables the complete versioned platform catalog atomically |
+| `/operator/offerings` | `OperatorOfferingCatalogPage` / `useOfferingCatalog` | Existing operator bearer session | `GET`, `PUT /api/v1/operator/offerings` | Groups eligible offering rows by provider type and saves all slug, provider type, and version pairs in one atomic replacement. |
 | `/provider/login` | Provider workspace React entry | Provider OTP session; explicit `/provider/...` paths also work on a LAN IP | `/api/provider/v1/auth/otp/*` followed by provider APIs | Opens the provider workspace at `/provider`; provider management remains provider-scoped and coverage is optional |
 | `/provider` | `ProviderContextBoundary` and `ProviderHomePage` | Provider session | `GET /api/provider/v1/provider/me`, provider catalog, and `GET /api/provider/v1/offering/order-statistics` | Shows one statistics card per enabled offering for the selected provider. Each card links to its reporting detail. |
 | `/provider/dashboard/{slug}` | `OfferingStatisticsPage` | Provider session and enabled participation for the selected provider | Shared provider catalog and order statistics reads. Registered offering modules can supply their own authorized dashboard. | Shows day, month, all-time and status counts. Generic commerce uses UTC for reporting. |
 | `/provider/work` | `ProviderWork` | Provider session and selected-provider context | Provider offering catalog and `GET /api/provider/v1/offering/work` | The Work tab supplies the visible page label. An empty, unfiltered queue leaves the page body blank. |
 | `/provider/menus` | `ProviderMenusPage`, reached from the Menus tab | Admin of the selected provider | Provider catalog, commerce availability from order statistics, and provider menu items | Lists eligible offering menus directly. Add, edit, price and publication controls operate on each offering’s menu. |
-| `/provider/profile` | Provider profile page, reached from the signed-in account menu | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` | Shows the editable business profile; sign out is beside it in the account menu |
+| `/provider/profile` and first-time `/provider` | `ProviderProfilePage` and `InternalProviderOnboarding` | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}`. Internal setup uses `GET /api/provider/v1/provider/eligible-zonities` and `POST /api/provider/v1/provider/internal-providers`. | Shows the provider type and, for internal providers, their managed Zonities. Internal setup requires selecting a verified eligible Zonity. |
 | `/provider/settings`, `/provider/settings/zonities` (bookmark alias) | `ProviderSettingsPage`, reached from Account → Settings | Admin of the selected provider | `GET /api/provider/v1/provider/me`, `PATCH /api/provider/v1/provider/providers/{id}/settings` | One form for provider location and serving radius. The shared map or device location supplies the coordinates. Save validates the document and updates the active provider context. |
-| `/provider/zonities` | `ProviderZonitiesPage`, reached from Account → Zonities we serve | Admin of the selected provider | Provider catalog, `GET /api/provider/v1/offering/menu-zonities?nearby=true`, and `GET`, `PUT /api/provider/v1/offering/zonity-coverage` | Shows nearby zonities in distance order with saved enabled-offering counts. Expanding a row shows switches scoped to that zonity. Row actions stop or restart service while retaining offering settings. Existing coverage outside the radius remains accessible. |
+| `/provider/zonities` | `ProviderZonitiesPage`, reached from Account → Zonities we serve or Zonities we manage | Admin of the selected provider | External providers use the provider catalog, nearby Zonity and offering coverage APIs. Internal providers use the managed Zonity data in the selected provider profile. | External providers manage offering coverage per nearby Zonity, with existing coverage outside the radius still accessible. Internal providers see the Zonity they manage. |
 | `/provider/notifications` | Notifications bell in the provider header | Provider session | No provider notification feed yet | Shows the provider notifications page. |
 | `/provider/users` | Staff, reached from the provider admin’s Account menu | Admin of the selected provider | `GET`, `POST /api/provider/v1/provider/providers/{providerID}/users` | Shows readable team roles and statuses. Add staff opens the existing account-reference form. Other roles see My roles. |
 | `/provider/roles` | My roles in the staff Account menu | Provider audience session | `GET /api/provider/v1/provider/me?provider_id={providerID}` via the shared provider selector | Shows the signed-in user’s role for the selected provider. Each provider is selectable independently. |
@@ -207,3 +207,24 @@ contracts remain in the categorized OpenAPI sources and generated bundles.
 | `/provider/work` | `GET`, `PATCH /api/provider/v1/offering/work` | Selected provider. Filter the full queue by offering or status. Provider admins and operators may progress individual orders. |
 
 Offering calls use the existing offering-service ingress and audience bridges. See the [Offering menu plan](offering-menu-plan.md) for domain ownership and the checkout scope.
+
+### Monthly fee
+
+To set up a management team on a fresh appliance, the designated administrator
+first signs in to the provider workspace. Their authenticated
+`GET /api/provider/v1/auth/session` returns `application_user_id`. An appliance
+administrator with `geo.write` submits that ID and the owned `zonity_id` to
+`POST /api/v1/zonity-setup/initial-admin`. The designated administrator then uses
+**Set up an internal provider** in the provider workspace.
+
+| Workspace route | UI and backend calls | Behavior |
+| --- | --- | --- |
+| `/provider/offerings/monthly-fee` | `ProviderBilling`, `GET`, `POST` and `PATCH /api/provider/v1/applications/monthly-fee/bills` | Internal provider admins review the active roster and issue bills for their managed Zonity. Exclusions carry forward. Provider admins and authorized staff can record payments already received. |
+| `/app`, `/app/bills` and `/app/offerings/monthly-fee` | `BillsDueCard` and `CustomerBills`, `GET /api/customer/v1/applications/monthly-fee/bills` | Shows bills issued to the signed-in customer, including payment status. Issuance delivers the bill in the app. |
+| Offering service to identity | `GET /internal/v1/billing-roster` | The private service call returns active member IDs and phone suffixes for the billing provider’s account and Zonity. |
+
+The operator makes Monthly fee available for the internal provider type. The
+internal provider enables its participation and bills members of its managed
+Zonity. Application identity supplies the active member roster. Turning off
+offering participation blocks new issuance and preserves issued bills and
+recorded payments.

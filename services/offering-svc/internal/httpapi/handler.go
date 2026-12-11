@@ -107,7 +107,7 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 		register("/api/operator/v1/offering-coverage/", h.operatorCoverage)
 	}
 	components := []application.Component{}
-	for _, d := range application.CompiledManifest(commerceEnabled) {
+	for _, d := range application.CoreManifest(commerceEnabled) {
 		routes := map[string]http.Handler{}
 		for _, prefix := range d.RoutePrefixes {
 			if handlers[prefix] == nil {

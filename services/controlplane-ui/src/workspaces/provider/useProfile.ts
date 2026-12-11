@@ -3,8 +3,9 @@ import { providerClient } from "./api/provider";
 import type { ProviderSummary } from "./api/types";
 import { useProviderContext } from "./ProviderContext";
 
-export function useProviderProfile() {
-  const { provider, canManage, refresh, updateProfile } = useProviderContext();
+export function useProviderProfile(createExternal: boolean) {
+  const { provider: selected, canManage, refresh, updateProfile } = useProviderContext();
+  const provider = createExternal ? undefined : selected;
   const action = useAction();
   function save(request: { name: string; description: string }, onSaved: (saved: ProviderSummary) => void) {
     return action.run(() => provider ? providerClient.updateProvider(provider.id, request) : providerClient.createProvider(request), (saved) => {

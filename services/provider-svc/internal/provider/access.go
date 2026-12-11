@@ -11,12 +11,14 @@ import (
 // Access is the provider-owned authorization projection consumed by other services.
 // It contains no credentials or storage-specific membership records.
 type Access struct {
-	ProviderID        string    `json:"provider_id"`
-	OperatorAccountID string    `json:"operator_account_id"`
-	Name              string    `json:"name"`
-	Role              string    `json:"role,omitempty"`
-	Active            bool      `json:"active"`
-	Settings          *Settings `json:"settings,omitempty"`
+	ProviderID        string          `json:"provider_id"`
+	OperatorAccountID string          `json:"operator_account_id"`
+	Name              string          `json:"name"`
+	Role              string          `json:"role,omitempty"`
+	Active            bool            `json:"active"`
+	Settings          *Settings       `json:"settings,omitempty"`
+	ProviderType      string          `json:"provider_type"`
+	ManagedZonities   []ManagedZonity `json:"managed_zonities"`
 }
 
 func (s *PostgresStore) ResolveAccess(ctx context.Context, providerID, actorID string) (Access, error) {
@@ -24,12 +26,16 @@ func (s *PostgresStore) ResolveAccess(ctx context.Context, providerID, actorID s
 		return Access{}, ErrForbidden
 	}
 	var a Access
-	err := s.db.QueryRowContext(ctx, `SELECT id,operator_account_id,name,active FROM provider_providers WHERE id=$1`, providerID).Scan(&a.ProviderID, &a.OperatorAccountID, &a.Name, &a.Active)
+	var managedZonities []byte
+	err := s.db.QueryRowContext(ctx, `SELECT id,operator_account_id,name,active,provider_type,managed_zonities FROM provider_providers WHERE id=$1`, providerID).Scan(&a.ProviderID, &a.OperatorAccountID, &a.Name, &a.Active, &a.ProviderType, &managedZonities)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Access{}, ErrNotFound
 	}
 	if err != nil {
 		return Access{}, fmt.Errorf("resolve provider: %w", err)
+	}
+	if err := json.Unmarshal(managedZonities, &a.ManagedZonities); err != nil {
+		return Access{}, fmt.Errorf("decode managed Zonities: %w", err)
 	}
 	if actorID != "" {
 		if !a.Active {
@@ -58,7 +64,7 @@ func (s *PostgresStore) ListOperator(ctx context.Context, accountID string) ([]P
 	if !operatorAccountIDPattern.MatchString(accountID) {
 		return nil, ErrForbidden
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,operator_account_id,name,description,active,created_at,updated_at,settings FROM provider_providers WHERE operator_account_id=$1 ORDER BY created_at,id`, accountID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities FROM provider_providers WHERE operator_account_id=$1 ORDER BY created_at,id`, accountID)
 	if err != nil {
 		return nil, err
 	}

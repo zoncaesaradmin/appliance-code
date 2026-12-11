@@ -13,7 +13,14 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actor string, operator 
 	if !operator || !actorIDPattern.MatchString(actor) || OperatorAccount(ctx) == "" {
 		return nil, ErrForbidden
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT d.slug,d.name,d.description,d.menu_enabled,COALESCE(c.enabled,false),COALESCE(c.version,0),COALESCE(c.updated_at,d.updated_at) FROM offering_catalog d LEFT JOIN offering_operator_catalog c ON c.catalog_slug=d.slug AND c.operator_account_id=$1 ORDER BY d.slug`, OperatorAccount(ctx))
+	return s.listCatalog(ctx, "")
+}
+
+func (s *PostgresStore) listCatalog(ctx context.Context, providerType string) ([]CatalogOffering, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT d.slug,d.name,d.description,d.menu_enabled,t.provider_type,COALESCE(c.enabled,false),COALESCE(c.version,0),COALESCE(c.updated_at,d.updated_at)
+		FROM offering_catalog d CROSS JOIN LATERAL unnest(d.provider_types) AS t(provider_type)
+		LEFT JOIN offering_operator_catalog c ON c.catalog_slug=d.slug AND c.operator_account_id=$1 AND c.provider_type=t.provider_type
+		WHERE ($2='' OR t.provider_type=$2) ORDER BY d.slug,t.provider_type`, OperatorAccount(ctx), providerType)
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +28,7 @@ func (s *PostgresStore) ListCatalog(ctx context.Context, actor string, operator 
 	items := make([]CatalogOffering, 0)
 	for rows.Next() {
 		var i CatalogOffering
-		if err := rows.Scan(&i.Slug, &i.Name, &i.Description, &i.MenuEnabled, &i.Enabled, &i.Version, &i.UpdatedAt); err != nil {
+		if err := rows.Scan(&i.Slug, &i.Name, &i.Description, &i.MenuEnabled, &i.ProviderType, &i.Enabled, &i.Version, &i.UpdatedAt); err != nil {
 			return nil, err
 		}
 		i.Runnable = s.modules.Describe(i.Slug).Runnable
@@ -45,18 +52,21 @@ func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actor string,
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "offering-catalog:"+account); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT slug FROM offering_catalog ORDER BY slug`)
+	rows, err := tx.QueryContext(ctx, `SELECT slug,provider_type FROM offering_catalog CROSS JOIN LATERAL unnest(provider_types) AS t(provider_type)`)
 	if err != nil {
 		return nil, err
 	}
-	known := map[string]bool{}
+	type catalogKey struct{ slug, providerType string }
+	known := map[catalogKey]bool{}
+	types := map[string][]string{}
 	for rows.Next() {
-		var slug string
-		if err = rows.Scan(&slug); err != nil {
+		var key catalogKey
+		if err := rows.Scan(&key.slug, &key.providerType); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		known[slug] = false
+		known[key] = false
+		types[key.slug] = append(types[key.slug], key.providerType)
 	}
 	err = rows.Err()
 	rows.Close()
@@ -66,24 +76,36 @@ func (s *PostgresStore) SetCatalogEnabledBulk(ctx context.Context, actor string,
 	if len(known) != len(updates) {
 		return nil, ErrConflict
 	}
-	// Checkout and catalog replacement take availability locks in slug order.
+	// Lock each pair in catalog order. Omitted types are unambiguous only for single-type offerings.
 	ordered := slices.Clone(updates)
-	slices.SortFunc(ordered, func(a, b CatalogUpdate) int { return strings.Compare(a.Slug, b.Slug) })
-	for _, u := range ordered {
-		seen, exists := known[u.Slug]
+	for i := range ordered {
+		u := &ordered[i]
+		if u.ProviderType == "" && len(types[u.Slug]) == 1 {
+			u.ProviderType = types[u.Slug][0]
+		}
+		key := catalogKey{u.Slug, u.ProviderType}
+		seen, exists := known[key]
 		if !exists || seen {
 			return nil, ErrInvalid
 		}
-		known[u.Slug] = true
+		known[key] = true
+	}
+	slices.SortFunc(ordered, func(a, b CatalogUpdate) int {
+		if bySlug := strings.Compare(a.Slug, b.Slug); bySlug != 0 {
+			return bySlug
+		}
+		return strings.Compare(a.ProviderType, b.ProviderType)
+	})
+	for _, u := range ordered {
 		var version int64
-		err = tx.QueryRowContext(ctx, `SELECT version FROM offering_operator_catalog WHERE operator_account_id=$1 AND catalog_slug=$2 FOR UPDATE`, account, u.Slug).Scan(&version)
+		err = tx.QueryRowContext(ctx, `SELECT version FROM offering_operator_catalog WHERE operator_account_id=$1 AND catalog_slug=$2 AND provider_type=$3 FOR UPDATE`, account, u.Slug, u.ProviderType).Scan(&version)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
 		if version != u.Version {
 			return nil, ErrConflict
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled,version) VALUES($1,$2,$3,1) ON CONFLICT(operator_account_id,catalog_slug) DO UPDATE SET enabled=EXCLUDED.enabled,version=offering_operator_catalog.version+1,updated_at=now()`, account, u.Slug, u.Enabled); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,provider_type,enabled,version) VALUES($1,$2,$3,$4,1) ON CONFLICT(operator_account_id,catalog_slug,provider_type) DO UPDATE SET enabled=EXCLUDED.enabled,version=offering_operator_catalog.version+1,updated_at=now()`, account, u.Slug, u.ProviderType, u.Enabled); err != nil {
 			return nil, err
 		}
 	}
@@ -100,11 +122,11 @@ type rowQuery interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (s *PostgresStore) requireEnabledCatalog(ctx context.Context, slug string) error {
-	return s.requireEnabledCatalogTx(ctx, nil, slug)
+func (s *PostgresStore) requireEnabledCatalog(ctx context.Context, slug, providerType string) error {
+	return s.requireEnabledCatalogTx(ctx, nil, slug, providerType)
 }
 
-func (s *PostgresStore) requireEnabledCatalogTx(ctx context.Context, tx *sql.Tx, slug string) error {
+func (s *PostgresStore) requireEnabledCatalogTx(ctx context.Context, tx *sql.Tx, slug, providerType string) error {
 	if OperatorAccount(ctx) == "" {
 		return ErrForbidden
 	}
@@ -112,19 +134,24 @@ func (s *PostgresStore) requireEnabledCatalogTx(ctx context.Context, tx *sql.Tx,
 	if tx != nil {
 		q = tx
 	}
-	var exists bool
-	if err := q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM offering_catalog WHERE slug=$1)`, strings.TrimSpace(slug)).Scan(&exists); err != nil {
-		return fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	if !exists {
+	var eligible bool
+	err := q.QueryRowContext(ctx, `SELECT $2=ANY(provider_types) FROM offering_catalog WHERE slug=$1`,
+		strings.TrimSpace(slug), providerType).Scan(&eligible)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
-	query := `SELECT enabled FROM offering_operator_catalog WHERE catalog_slug=$1 AND operator_account_id=$2`
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	if !eligible {
+		return ErrForbidden
+	}
+	query := `SELECT enabled FROM offering_operator_catalog WHERE catalog_slug=$1 AND operator_account_id=$2 AND provider_type=$3`
 	if tx != nil {
 		query += ` FOR SHARE`
 	}
 	var enabled bool
-	err := q.QueryRowContext(ctx, query, strings.TrimSpace(slug), OperatorAccount(ctx)).Scan(&enabled)
+	err = q.QueryRowContext(ctx, query, strings.TrimSpace(slug), OperatorAccount(ctx), providerType).Scan(&enabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrCatalogDisabled
 	}

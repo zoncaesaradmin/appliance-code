@@ -1,0 +1,7 @@
+.monthly-billing { display: grid; gap: var(--workspace-space-4, 1rem); min-inline-size: 0; }
+.monthly-billing :is(h1, h2, p) { margin-block: 0; }
+.monthly-billing h2 { font-size: 1.125rem; }
+.monthly-bill-line, .monthly-bill-link { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--workspace-space-3, .75rem); }
+.monthly-bill-line > .workspace-field { flex: 1 1 12rem; }
+.monthly-fee-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.monthly-bill-link { align-items: center; text-decoration: none; }

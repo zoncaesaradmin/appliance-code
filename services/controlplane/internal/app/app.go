@@ -72,23 +72,9 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 		return nil, fmt.Errorf("reconcile persisted configuration: %w", err)
 	}
 	proxyRegistrations := httpapi.RegistrationsFromRegistry(cfg.ServiceRegistry)
-	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameGeoDataAPI) {
-		geoToken, tokenErr := readInternalTokenFile(cfg.GeoInternalTokenFile)
-		if tokenErr != nil {
-			services.DB.Close()
-			return nil, fmt.Errorf("configure geo data API proxy: %w", tokenErr)
-		}
-		found := false
-		for i := range proxyRegistrations {
-			if proxyRegistrations[i].Name == appliance.ModuleNameGeoDataAPI {
-				proxyRegistrations[i].InternalToken = geoToken
-				found = true
-			}
-		}
-		if !found {
-			services.DB.Close()
-			return nil, errors.New("configure geo data API proxy: geo module has no service registration")
-		}
+	if err := configureFileProxyCredentials(cfg, services.Modules, proxyRegistrations); err != nil {
+		services.DB.Close()
+		return nil, err
 	}
 	if appliance.ModuleEnabled(services.Modules, appliance.ModuleNameChannelIntegration) {
 		found := false

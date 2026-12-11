@@ -1,0 +1,153 @@
+paths:
+  /api/customer/v1/applications/monthly-fee/bills:
+    get:
+      operationId: listCustomerMonthlyBills
+      security: [{customerSession: []}]
+      parameters:
+        - {name: cursor, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The customer's issued bills and unpaid count., content: {application/json: {schema: {$ref: '#/components/schemas/MonthlyFeeCustomerPage'}}}}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {description: Billing dependency unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon: {owner: offering-svc, application: monthly-fee, visibility: public, audiences: [customer], permissions: [], capabilities: [provider-management, application-identity, application-auth], implementation: {file: services/offering-svc/internal/applications/monthlyfee/http.go, registration: /api/customer/v1/applications/monthly-fee/bills}}
+  /api/provider/v1/applications/monthly-fee/bills:
+    parameters:
+      - {name: provider_id, in: query, required: true, schema: {type: string}}
+    get:
+      operationId: getProviderMonthlyBilling
+      security: [{providerSession: []}]
+      parameters:
+        - {name: zonity_id, in: query, schema: {type: string}}
+        - {name: month, in: query, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
+      responses:
+        '200': {description: The internal provider’s managed and historical billing Zonities and the selected month's recipients or issued bills., content: {application/json: {schema: {$ref: '#/components/schemas/MonthlyFeeProviderView'}}}}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: The selected Zonity is unavailable for new bills or has no issued bill history., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: Member roster exceeds the billing limit.}
+        '503': {description: Billing dependency unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon: {owner: offering-svc, application: monthly-fee, visibility: public, audiences: [provider], permissions: [], capabilities: [provider-management, application-identity, application-auth], implementation: {file: services/offering-svc/internal/applications/monthlyfee/http.go, registration: /api/provider/v1/applications/monthly-fee/bills}}
+    post:
+      operationId: issueMonthlyBills
+      security: [{providerSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zonity_id, month, due_date, amount_minor, description, revision, excluded]
+              properties:
+                zonity_id: {type: string}
+                month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+                due_date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+                amount_minor: {type: integer, minimum: 1, maximum: 1000000000, description: Amount in paise.}
+                description: {type: string, minLength: 1, maxLength: 200}
+                revision: {type: string, pattern: '^[0-9a-f]{64}$'}
+                excluded: {type: array, maxItems: 2000, uniqueItems: true, items: {type: string}}
+      responses:
+        '204': {description: Issued one bill per included recipient and saved the exclusions.}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: The selected Zonity is unavailable for new bills., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: The month was issued already or the recipient preview is stale or too large.}
+        '413': {description: Request too large.}
+        '415': {description: Unsupported media type.}
+        '503': {description: Billing dependency unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon: {owner: offering-svc, application: monthly-fee, visibility: public, audiences: [provider], permissions: [], capabilities: [provider-management, application-identity, application-auth], implementation: {file: services/offering-svc/internal/applications/monthlyfee/http.go, registration: /api/provider/v1/applications/monthly-fee/bills}}
+    patch:
+      operationId: recordMonthlyBillPayment
+      security: [{providerSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bill_id, payment_reference]
+              properties:
+                bill_id: {type: integer, minimum: 1}
+                payment_reference: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        '204': {description: Recorded a payment already received outside the appliance.}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The bill is unavailable or another payment reference is already recorded.}
+        '413': {description: Request too large.}
+        '415': {description: Unsupported media type.}
+        '503': {description: Billing dependency unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon: {owner: offering-svc, application: monthly-fee, visibility: public, audiences: [provider], permissions: [], capabilities: [provider-management, application-identity, application-auth], implementation: {file: services/offering-svc/internal/applications/monthlyfee/http.go, registration: /api/provider/v1/applications/monthly-fee/bills}}
+  /internal/v1/billing-roster:
+    get:
+      operationId: getMonthlyBillingRoster
+      security: [{internalIdentityAuth: []}]
+      parameters:
+        - {name: operator_account_id, in: query, required: true, schema: {type: string}}
+        - {name: zonity_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Active members and masked phone suffixes., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeMember'}}}}}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: The Zonity no longer exists in the billing account., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: Member roster exceeds the billing limit.}
+        '503': {description: Billing dependency unavailable., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon: {owner: application-identity, visibility: private, audiences: [service], permissions: [], implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/billing-roster}}
+components:
+  schemas:
+    MonthlyFeeMember:
+      type: object
+      required: [id, phone_suffix]
+      properties:
+        id: {type: string}
+        phone_suffix: {type: string}
+    MonthlyFeeRecipient:
+      type: object
+      required: [id, phone_suffix, excluded]
+      properties:
+        id: {type: string}
+        phone_suffix: {type: string}
+        excluded: {type: boolean}
+    MonthlyFeeBill:
+      type: object
+      required: [id, month, due_date, amount_minor, description, provider_name, zonity_name]
+      properties:
+        id: {type: integer}
+        month: {type: string}
+        due_date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        amount_minor: {type: integer, description: Amount in paise.}
+        description: {type: string}
+        provider_name: {type: string}
+        zonity_name: {type: string}
+        paid_at: {type: string, format: date-time}
+        payment_reference: {type: string}
+        phone_suffix: {type: string}
+        member_ref: {type: string}
+    MonthlyFeeCustomerPage:
+      type: object
+      required: [bills, due_count]
+      properties:
+        bills: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeBill'}}
+        due_count: {type: integer}
+        next_cursor: {type: integer}
+    MonthlyFeeZonity:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+    MonthlyFeeProviderView:
+      type: object
+      required: [zonities, can_issue, can_record, recipients, revision, bills]
+      properties:
+        zonities: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeZonity'}}
+        can_issue: {type: boolean}
+        can_record: {type: boolean}
+        recipients: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeRecipient'}}
+        revision: {type: string}
+        bills: {type: array, items: {$ref: '#/components/schemas/MonthlyFeeBill'}}

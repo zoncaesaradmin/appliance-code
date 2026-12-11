@@ -40,6 +40,27 @@ spec:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
+    {{- if eq (include "appliance-control-plane.zonitySetupEnabled" .) "true" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
+    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.applicationServices.identity.service.port }}
+    {{- end }}
   egress:
     - to:
         - namespaceSelector:

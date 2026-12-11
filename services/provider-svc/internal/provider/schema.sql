@@ -8,6 +8,20 @@ CREATE TABLE IF NOT EXISTS provider_providers (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS settings jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS provider_type text NOT NULL DEFAULT 'external'
+    CHECK (provider_type IN ('external', 'internal'));
+ALTER TABLE provider_providers ADD COLUMN IF NOT EXISTS managed_zonities jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (CASE provider_type
+        WHEN 'external' THEN managed_zonities = '[]'::jsonb
+        WHEN 'internal' THEN CASE WHEN jsonb_typeof(managed_zonities) = 'array' THEN jsonb_array_length(managed_zonities) = 1 ELSE false END
+            AND COALESCE(managed_zonities->0->>'id', '') ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+            AND COALESCE(btrim(managed_zonities->0->>'name'), '') <> ''
+    END);
+
+CREATE UNIQUE INDEX IF NOT EXISTS provider_active_zonity_uidx
+    ON provider_providers ((managed_zonities->0->>'id'))
+    WHERE active AND provider_type = 'internal';
+
 
 CREATE TABLE IF NOT EXISTS provider_memberships (
     provider_id text NOT NULL REFERENCES provider_providers(id) ON DELETE CASCADE,

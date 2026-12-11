@@ -31,13 +31,44 @@ func OperatorAccount(ctx context.Context) string {
 	return id
 }
 
+const (
+	ExternalProvider = "external"
+	InternalProvider = "internal"
+)
+
+func validProviderType(value string) bool {
+	return value == ExternalProvider || value == InternalProvider
+}
+
+type ManagedZonity struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type ProviderAccess struct {
 	ProviderID        string            `json:"provider_id"`
 	OperatorAccountID string            `json:"operator_account_id"`
 	Name              string            `json:"name"`
+	ProviderType      string            `json:"provider_type"`
+	ManagedZonities   []ManagedZonity   `json:"managed_zonities"`
 	Role              string            `json:"role,omitempty"`
 	Active            bool              `json:"active"`
 	Settings          *ProviderSettings `json:"settings,omitempty"`
+}
+
+func (a ProviderAccess) Type() string {
+	if a.ProviderType == "" {
+		return ExternalProvider
+	}
+	return a.ProviderType
+}
+
+func (a ProviderAccess) CanManage() bool {
+	return a.Role == "provider-admin"
+}
+
+func (a ProviderAccess) CanFulfill() bool {
+	return a.CanManage() || a.Role == "provider-operator"
 }
 
 type ProviderSettings struct {
@@ -77,8 +108,13 @@ func (s *PostgresStore) AuthorizeProvider(ctx context.Context, actor, provider s
 }
 
 func (s *PostgresStore) ResolveProviderAccount(ctx context.Context, actor, provider string) (string, error) {
-	access, err := s.providerAccess(ctx, actor, provider, false, false)
+	access, err := s.ResolveProviderAccess(ctx, actor, provider)
 	return access.OperatorAccountID, err
+}
+
+// ResolveProviderAccess establishes active membership and verifies operator ownership.
+func (s *PostgresStore) ResolveProviderAccess(ctx context.Context, actor, provider string) (ProviderAccess, error) {
+	return s.providerAccess(ctx, actor, provider, false, false)
 }
 
 func (s *PostgresStore) providerAccess(ctx context.Context, actor, provider string, operator, write bool) (ProviderAccess, error) {
@@ -93,10 +129,10 @@ func (s *PostgresStore) providerAccess(ctx context.Context, actor, provider stri
 	if err != nil {
 		return a, err
 	}
-	if a.ProviderID != provider || !a.Active || a.OperatorAccountID == "" || (OperatorAccount(ctx) != "" && a.OperatorAccountID != OperatorAccount(ctx)) {
+	if a.ProviderID != provider || !validProviderType(a.Type()) || !a.Active || a.OperatorAccountID == "" || (OperatorAccount(ctx) != "" && a.OperatorAccountID != OperatorAccount(ctx)) {
 		return a, ErrForbidden
 	}
-	if !operator && write && a.Role != "provider-admin" {
+	if !operator && write && !a.CanManage() {
 		return a, ErrForbidden
 	}
 	return a, nil
@@ -107,7 +143,8 @@ func (s *PostgresStore) Check(ctx context.Context, provider, slug string) error 
 }
 
 func (s *PostgresStore) CheckTx(ctx context.Context, tx *sql.Tx, provider, slug string) error {
-	if err := s.CheckProvider(ctx, provider); err != nil {
+	access, err := s.activeProvider(ctx, provider)
+	if err != nil {
 		return err
 	}
 	var q interface {
@@ -117,7 +154,7 @@ func (s *PostgresStore) CheckTx(ctx context.Context, tx *sql.Tx, provider, slug 
 		q = tx
 	}
 	var ok bool
-	err := q.QueryRowContext(ctx, `SELECT true FROM offering_participations p JOIN offering_access_requests r ON r.id=p.current_request_id AND r.status='approved' JOIN offering_operator_catalog c ON c.operator_account_id=p.operator_account_id AND c.catalog_slug=p.catalog_slug AND c.enabled WHERE p.provider_id=$1 AND p.catalog_slug=$2 AND p.operator_account_id=$3 AND p.enabled AND NOT p.suspended FOR SHARE OF p,r,c`, provider, slug, OperatorAccount(ctx)).Scan(&ok)
+	err = q.QueryRowContext(ctx, `SELECT true FROM offering_participations p JOIN offering_access_requests r ON r.id=p.current_request_id AND r.status='approved' JOIN offering_operator_catalog c ON c.operator_account_id=p.operator_account_id AND c.catalog_slug=p.catalog_slug AND c.enabled AND c.provider_type=$4 JOIN offering_catalog d ON d.slug=p.catalog_slug AND $4=ANY(d.provider_types) WHERE p.provider_id=$1 AND p.catalog_slug=$2 AND p.operator_account_id=$3 AND p.enabled AND NOT p.suspended FOR SHARE OF p,r,c`, provider, slug, OperatorAccount(ctx), access.Type()).Scan(&ok)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrForbidden
 	}
@@ -131,17 +168,22 @@ func (s *PostgresStore) CheckTx(ctx context.Context, tx *sql.Tx, provider, slug 
 }
 
 func (s *PostgresStore) CheckProvider(ctx context.Context, provider string) error {
+	_, err := s.activeProvider(ctx, provider)
+	return err
+}
+
+func (s *PostgresStore) activeProvider(ctx context.Context, provider string) (ProviderAccess, error) {
 	if OperatorAccount(ctx) == "" {
-		return ErrForbidden
+		return ProviderAccess{}, ErrForbidden
 	}
 	a, err := s.providers.Resolve(ctx, "", provider)
 	if err != nil {
-		return err
+		return a, err
 	}
-	if a.ProviderID != provider || !a.Active || a.OperatorAccountID != OperatorAccount(ctx) {
-		return ErrForbidden
+	if a.ProviderID != provider || !validProviderType(a.Type()) || !a.Active || a.OperatorAccountID != OperatorAccount(ctx) {
+		return a, ErrForbidden
 	}
-	return nil
+	return a, nil
 }
 
 var ErrForbidden = errors.New("offering access forbidden")
@@ -158,11 +200,11 @@ func (s *PostgresStore) ProviderDisplayName(ctx context.Context, id string) (str
 }
 
 func (s *PostgresStore) AuthorizeFulfillment(ctx context.Context, actor, provider string) error {
-	a, err := s.providerAccess(ctx, actor, provider, false, false)
+	a, err := s.ResolveProviderAccess(ctx, actor, provider)
 	if err != nil {
 		return err
 	}
-	if a.Role != "provider-admin" && a.Role != "provider-operator" {
+	if !a.CanFulfill() {
 		return ErrForbidden
 	}
 	return nil

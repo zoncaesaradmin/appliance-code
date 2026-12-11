@@ -70,7 +70,14 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	initialized := new(atomic.Bool)
 	ready := servicehealth.SchemaReadiness(initialized, db.PingContext)
-	handler, err := httpapi.New(httpapi.Handler{Store: store, Ready: ready, InternalAuth: internalAuth})
+	options := httpapi.Handler{Store: store, Ready: ready, InternalAuth: internalAuth}
+	if identityURL := os.Getenv("PROVIDER_SVC_IDENTITY_URL"); identityURL != "" {
+		options.ZonityAdmin, err = httpapi.NewHTTPZonityAdminVerifier(identityURL, internalAuth)
+		if err != nil {
+			return err
+		}
+	}
+	handler, err := httpapi.New(options)
 	if err != nil {
 		return errors.New("cannot initialize provider HTTP handler")
 	}

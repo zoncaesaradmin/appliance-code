@@ -1268,7 +1268,7 @@
     },
     "/api/v1/operator/offerings": {
       "get": {
-        "summary": "List platform offering catalog entries",
+        "summary": "List platform offering catalog entries by eligible provider type",
         "operationId": "listOfferingCatalog",
         "parameters": [
           {
@@ -1319,7 +1319,7 @@
         }
       },
       "put": {
-        "summary": "Replace enabled state for the platform offering catalog",
+        "summary": "Replace enabled state for each offering and eligible provider type",
         "operationId": "updateOfferingCatalog",
         "requestBody": {
           "required": true,
@@ -1347,6 +1347,10 @@
                           "minLength": 2,
                           "maxLength": 64,
                           "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                        },
+                        "provider_type": {
+                          "$ref": "./common.openapi.json#/components/schemas/ProviderType",
+                          "description": "Required when the offering supports more than one provider type."
                         },
                         "enabled": {
                           "type": "boolean"

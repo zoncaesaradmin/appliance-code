@@ -89,7 +89,7 @@ func (s *PostgresStore) RequestOfferingAccess(ctx context.Context, actor, provid
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, provider+":"+slug); err != nil {
 		return AccessRequest{}, err
 	}
-	if err := s.requireEnabledCatalogTx(ctx, tx, slug); err != nil {
+	if err := s.requireEnabledCatalogTx(ctx, tx, slug, access.Type()); err != nil {
 		return AccessRequest{}, err
 	}
 	current, err := scanAccess(tx.QueryRowContext(ctx, accessSelect+` WHERE r.provider_id=$1 AND r.catalog_slug=$2 AND r.operator_account_id=$3 AND p.current_request_id=r.id FOR UPDATE OF r,p`, provider, slug, OperatorAccount(ctx)))
@@ -175,7 +175,7 @@ func (s *PostgresStore) SetOfferingAccess(ctx context.Context, actor, provider, 
 	}
 	defer tx.Rollback()
 	if enabled {
-		if err := s.requireEnabledCatalogTx(ctx, tx, slug); err != nil {
+		if err := s.requireEnabledCatalogTx(ctx, tx, slug, access.Type()); err != nil {
 			return AccessRequest{}, err
 		}
 	}
@@ -235,7 +235,11 @@ func (s *PostgresStore) ReviewOfferingAccess(ctx context.Context, actor, id stri
 		return item, err
 	}
 	if changed && d.Status == approval.Approved {
-		if err := s.requireEnabledCatalogTx(ctx, tx, item.CatalogSlug); err != nil {
+		access, err := s.activeProvider(ctx, item.ProviderID)
+		if err != nil {
+			return item, err
+		}
+		if err := s.requireEnabledCatalogTx(ctx, tx, item.CatalogSlug, access.Type()); err != nil {
 			return item, err
 		}
 	}

@@ -641,6 +641,77 @@
           }
         }
       },
+      "MonthlyFeeBill": {
+        "type": "object",
+        "required": [
+          "id",
+          "month",
+          "due_date",
+          "amount_minor",
+          "description",
+          "provider_name",
+          "zonity_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "description": "Amount in paise."
+          },
+          "description": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "zonity_name": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "phone_suffix": {
+            "type": "string"
+          },
+          "member_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "MonthlyFeeCustomerPage": {
+        "type": "object",
+        "required": [
+          "bills",
+          "due_count"
+        ],
+        "properties": {
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeBill"
+            }
+          },
+          "due_count": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": "integer"
+          }
+        }
+      },
       "OfferingMenuItem": {
         "type": "object",
         "required": [
@@ -2053,6 +2124,82 @@
           "implementation": {
             "file": "services/application-identity/internal/identity/http.go",
             "registration": "/api/app/v1/onboarding/zone-requests"
+          }
+        }
+      }
+    },
+    "/api/customer/v1/applications/monthly-fee/bills": {
+      "get": {
+        "operationId": "listCustomerMonthlyBills",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer's issued bills and unpaid count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyFeeCustomerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "application": "monthly-fee",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "provider-management",
+            "application-identity",
+            "application-auth"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/applications/monthlyfee/http.go",
+            "registration": "/api/customer/v1/applications/monthly-fee/bills"
           }
         }
       }

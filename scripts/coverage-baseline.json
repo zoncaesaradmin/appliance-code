@@ -61,6 +61,7 @@
     "appliance-code/services/offering-svc/cmd/offering-svc": {"covered": 8, "statements": 67, "percent": 11.940299, "floor": 10},
     "appliance-code/services/offering-svc/application": {"covered": 111, "statements": 115, "percent": 96.521739, "floor": 95},
     "appliance-code/services/offering-svc/cmd/module-manifest": {"covered": 3, "statements": 6, "percent": 50.0, "floor": 50},
+    "appliance-code/services/offering-svc/internal/applications/monthlyfee": {"covered": 227, "statements": 324, "percent": 70.061728, "floor": 70},
     "appliance-code/services/offering-svc/internal/commerce": {"covered": 193, "statements": 356, "percent": 54.213483, "floor": 50},
     "appliance-code/services/offering-svc/internal/foundation": {"covered": 412, "statements": 520, "percent": 79.230769, "floor": 75},
     "appliance-code/services/offering-svc/internal/geoclient": {"covered": 31, "statements": 38, "percent": 81.578947, "floor": 80},

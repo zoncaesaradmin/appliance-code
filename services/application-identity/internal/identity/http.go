@@ -35,6 +35,8 @@ type HTTPHandler struct {
 	AllowedOrigin         string
 	ProviderAllowedOrigin string
 	InternalKey           []byte
+	ZonitySetupKey        string
+	ProviderInternalKey   string
 	// AuthServiceURL is the configured authentication boundary. Authentication
 	// routes are forwarded without reimplementing OTP or session behavior in
 	// this service. It may be an in-cluster URL or a deployment-time external
@@ -55,6 +57,22 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/internal/v1/customer-access/check" {
 		h.customerAccess(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/zonity-setup/initial-admin" {
+		h.provisionInitialZonityAdmin(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/zonity-admin-access/eligible-zonities" {
+		h.listVerifiedProviderZonities(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/zonity-admin-access" {
+		h.verifyZonityAdmin(w, r)
+		return
+	}
+	if r.URL.Path == "/internal/v1/billing-roster" {
+		h.billingRoster(w, r)
 		return
 	}
 	if r.URL.Path == "/internal/v1/customer-auth/check" {
@@ -217,7 +235,7 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 			authError(w, r, http.StatusBadRequest, "Invalid request target.")
 			return
 		}
-		if application || uri.Path == "/api/provider/v1/offering/menu-items" || uri.Path == "/api/provider/v1/offering/work" {
+		if application || uri.Path == "/api/provider/v1/provider/internal-providers" || uri.Path == "/api/provider/v1/offering/menu-items" || uri.Path == "/api/provider/v1/offering/work" {
 			method := r.Header.Get("X-Forwarded-Method")
 			if !applicationMethod(method) {
 				authError(w, r, http.StatusForbidden, "Provider route is not available.")

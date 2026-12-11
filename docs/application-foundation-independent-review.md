@@ -49,10 +49,11 @@ These fixes use the existing runtimes and fresh schemas. The review does not
 introduce application behavior or a migration framework, and it does not execute
 runtime hot fixes or destructive installation.
 
-Provider-core now selects the existing channel-integration service, so its install
-configuration must supply the existing channel runtime-file input. The default
-event delivery mode needs a configured platform delivery channel. Explicit local
-OTP mode retains local code delivery; it does not require a WhatsApp send.
+The former `provider-core` profile was later removed. The
+`application-core` profile supplies the channel-integration service. Its
+default event delivery mode needs the existing channel runtime-file input
+and a configured delivery channel. Explicit local OTP mode uses local code
+delivery.
 
 ## Follow-up opportunity
 

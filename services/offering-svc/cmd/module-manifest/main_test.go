@@ -19,12 +19,13 @@ func TestWriteManifest(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest.Components) != 2 || len(manifest.CatalogSlugs) == 0 {
+	if len(manifest.CatalogSlugs) == 0 {
 		t.Fatal(out.String())
 	}
 	for _, d := range manifest.Components {
-		if d.CatalogSlug != "" {
-			t.Fatal("catalog offering advertised as implemented")
+		if d.CatalogSlug == "monthly-fee" {
+			return
 		}
 	}
+	t.Fatal("monthly fee is missing from the compiled manifest")
 }

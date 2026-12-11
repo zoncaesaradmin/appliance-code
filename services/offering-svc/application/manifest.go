@@ -1,10 +1,20 @@
 package application
 
-// CompiledManifest is the production backend ownership seam for UI/catalog/API
-// consistency checks. These components implement generic platform APIs, not any
-// production catalog offering. New offering implementations must be compiled,
-// constructed and validated by New before advertising runnable availability.
+// CompiledManifest describes the generic platform components and the applications
+// constructed by the production composition root.
 func CompiledManifest(commerceEnabled bool) []Descriptor {
+	return append(CoreManifest(commerceEnabled), MonthlyFeeDescriptor())
+}
+
+func MonthlyFeeDescriptor() Descriptor {
+	return Descriptor{Name: "monthly-fee", CatalogSlug: "monthly-fee",
+		Audiences: []string{"customer", "provider"}, Dependencies: []string{"foundation"},
+		RequiredCapabilities: []string{"provider-management", "application-identity", "application-auth"},
+		RoutePrefixes: []string{"/api/customer/v1/applications/monthly-fee/bills",
+			"/api/provider/v1/applications/monthly-fee/bills"}}
+}
+
+func CoreManifest(commerceEnabled bool) []Descriptor {
 	result := []Descriptor{{Name: "foundation", Audiences: []string{"provider", "operator"}, Dependencies: []string{}, RoutePrefixes: []string{
 		"/health/live", "/health/ready", "/api/offering/v1/release",
 		"/api/provider/v1/offering/operator-offerings", "/api/provider/v1/offering/operator-offerings/",

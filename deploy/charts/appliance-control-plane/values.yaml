@@ -545,7 +545,7 @@ applicationServices:
     # Customer ingress requires commerce plus identity/auth and uses identity's
     # customer session ForwardAuth boundary.
     # When Geo is enabled, coverage reads reuse identity.secretName/internalKey
-    # as base64 X-Application-Identity-Key; provider-only profiles omit Geo config.
+    # as base64 X-Application-Identity-Key when the Geo workload is configured.
     # Installer prepares /data/zon/logs/offering-svc (10014:10014, mode 2755),
     # preserves it across upgrades, and includes it in storage diagnostics.
     enabled: false

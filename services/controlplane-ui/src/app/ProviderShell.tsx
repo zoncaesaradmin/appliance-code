@@ -12,7 +12,7 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
   const { tabVisit, visitTab } = useWorkspaceTabVisit();
   return (
     <ResourceBoundary audience="provider">
-      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles"} layout={(content, { provider, canManage, hasProviders }) => (
+      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
           <WorkspaceHeader
             pathname={props.pathname}
@@ -23,7 +23,7 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
                 { label: "Offerings", path: "/provider/offerings" },
-                { label: "Zonities we serve", path: "/provider/zonities" },
+                { label: provider?.provider_type === "internal" ? "Zonities we manage" : "Zonities we serve", path: "/provider/zonities" },
                 { label: "Staff", path: "/provider/users" }
               ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),
               { label: "Settings", path: "/provider/settings" }

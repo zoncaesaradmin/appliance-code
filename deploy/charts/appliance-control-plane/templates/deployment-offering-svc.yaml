@@ -44,7 +44,7 @@ spec:
                   name: {{ .Values.applicationServices.identity.secretName | quote }}
                   key: {{ .Values.applicationServices.identity.internalKey | quote }}
             {{- end }}
-            {{- if eq (include "appliance-control-plane.customerOfferingEnabled" .) "true" }}
+            {{- if or (eq (include "appliance-control-plane.customerOfferingEnabled" .) "true") (eq (include "appliance-control-plane.compiledApplicationsEnabled" .) "true") }}
             - name: OFFERING_SVC_IDENTITY_URL
               value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.identity.service.port | int) | quote }}
             - name: OFFERING_SVC_IDENTITY_KEY

@@ -54,7 +54,7 @@ func (s *PostgresStore) Update(ctx context.Context, actorID, providerID string, 
 		    settings=settings || COALESCE($5::jsonb, '{}'::jsonb),
 		    updated_at=now()
 		WHERE id=$1
-		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings`,
+		RETURNING id,operator_account_id,name,description,active,created_at,updated_at,settings,provider_type,managed_zonities`,
 		providerID, name, input.Description != nil, description, settings), &item)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Provider{}, ErrNotFound

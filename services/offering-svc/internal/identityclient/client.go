@@ -85,3 +85,50 @@ func (c *Client) Check(ctx context.Context, userID, accountID, zoneID string) er
 type Unavailable struct{}
 
 func (Unavailable) Check(context.Context, string, string, string) error { return ErrUnavailable }
+
+type BillingMember struct {
+	ID          string `json:"id"`
+	PhoneSuffix string `json:"phone_suffix"`
+}
+
+func (Unavailable) BillingRoster(context.Context, string, string) ([]BillingMember, error) {
+	return nil, ErrUnavailable
+}
+
+func (c *Client) BillingRoster(ctx context.Context, account, zone string) ([]BillingMember, error) {
+	query := url.Values{"operator_account_id": {account}, "zonity_id": {zone}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/internal/v1/billing-roster?"+query.Encode(), nil)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	req.Header.Set("X-Application-Identity-Key", c.key)
+	if id := servicehealth.RequestID(ctx); id != "" {
+		req.Header.Set("X-Request-ID", id)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, ErrBillingZonityUnavailable
+	}
+	if res.StatusCode == http.StatusConflict {
+		return nil, ErrRosterTooLarge
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, ErrUnavailable
+	}
+	const limit = 512 << 10
+	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	var members []BillingMember
+	if err != nil || len(raw) > limit || json.Unmarshal(raw, &members) != nil || members == nil || len(members) > 2000 {
+		return nil, ErrUnavailable
+	}
+	return members, nil
+}
+
+var (
+	ErrBillingZonityUnavailable = errors.New("Zonity is no longer available for new bills")
+	ErrRosterTooLarge           = errors.New("Zonity exceeds the supported billing batch size")
+)

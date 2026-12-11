@@ -139,9 +139,21 @@ func TestCompositionLifecycleAndManifest(t *testing.T) {
 	if !errors.Is(runtime.Initialize(t.Context()), unavailable) || len(calls) != 0 {
 		t.Fatal("dependent initialized after failure")
 	}
-	for _, d := range application.CompiledManifest(true) {
+	for _, d := range application.CoreManifest(true) {
 		if d.CatalogSlug != "" {
 			t.Fatal("production offering implementation added")
+		}
+	}
+}
+
+func TestMonthlyFeeManifestIsIndependentOfCommerce(t *testing.T) {
+	if got := application.MonthlyFeeDescriptor().Audiences; !reflect.DeepEqual(got, []string{"customer", "provider"}) {
+		t.Fatalf("monthly fee audiences: %v", got)
+	}
+	for _, enabled := range []bool{false, true} {
+		modules := application.CatalogModules(application.CompiledManifest(enabled))
+		if len(modules) != 1 || modules[0].CatalogSlug() != "monthly-fee" {
+			t.Fatal("monthly billing must be independent of the generic commerce module")
 		}
 	}
 }
@@ -190,7 +202,7 @@ func TestRequiredCapabilitiesImmutability(t *testing.T) {
 		})
 	}
 	for _, enabled := range []bool{false, true} {
-		for _, d := range application.CompiledManifest(enabled) {
+		for _, d := range application.CoreManifest(enabled) {
 			if d.Name == "commerce" {
 				if !reflect.DeepEqual(d.RequiredCapabilities, []string{"commerce"}) {
 					t.Fatal("commerce requirement missing", d)
@@ -201,7 +213,7 @@ func TestRequiredCapabilitiesImmutability(t *testing.T) {
 			}
 		}
 	}
-	for _, d := range application.CompiledManifest(true) {
+	for _, d := range application.CoreManifest(true) {
 		if d.Name == "commerce" && !reflect.DeepEqual(d.RequiredCapabilities, []string{"commerce"}) {
 			t.Fatal("compiled manifest retained capability alias", d)
 		}

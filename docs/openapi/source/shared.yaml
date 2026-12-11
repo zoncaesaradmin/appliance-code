@@ -808,7 +808,16 @@ components:
         - active
         - created_at
         - updated_at
+        - provider_type
+        - managed_zonities
       properties:
+        provider_type:
+          $ref: '#/components/schemas/ProviderType'
+        managed_zonities:
+          type: array
+          description: Zonities linked through verified internal-management authorization. Empty for an external provider.
+          items:
+            $ref: '#/components/schemas/ManagedProviderZonity'
         id:
           type: string
           pattern: ^[0-9a-f]{32}$
@@ -1072,7 +1081,16 @@ components:
         - operator_account_id
         - name
         - active
+        - provider_type
+        - managed_zonities
       properties:
+        provider_type:
+          $ref: '#/components/schemas/ProviderType'
+        managed_zonities:
+          type: array
+          description: Zonities linked through verified internal-management authorization. Empty for an external provider.
+          items:
+            $ref: '#/components/schemas/ManagedProviderZonity'
         provider_id:
           type: string
         operator_account_id:
@@ -1135,6 +1153,9 @@ components:
             $ref: '#/components/schemas/OfferingAccessRequest'
         next_cursor:
           type: string
+    ProviderType:
+      type: string
+      enum: [external, internal]
     CatalogOffering:
       type: object
       required:
@@ -1147,6 +1168,8 @@ components:
         - updated_at
         - authorized_actions
       properties:
+        provider_type:
+          $ref: '#/components/schemas/ProviderType'
         slug:
           type: string
           minLength: 2

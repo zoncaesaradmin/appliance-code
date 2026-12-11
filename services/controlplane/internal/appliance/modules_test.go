@@ -8,46 +8,42 @@ import (
 )
 
 func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
-	for _, profile := range []string{"application-core", "provider-core"} {
-		t.Run(profile, func(t *testing.T) {
-			resolved, err := appliance.ResolveProfile(profile)
-			if err != nil {
-				t.Fatal(err)
-			}
-			catalog, err := appliance.DevelopmentModuleCatalog()
-			if err != nil {
-				t.Fatal(err)
-			}
-			modules := appliance.ResolveModules(resolved, appliance.AlwaysEntitled{}, catalog)
-			offering, ok := appliance.ModuleNamed(modules, "offering-svc")
-			if !ok || offering.EntitlementKey != "provider-management" {
-				t.Fatalf("operator offering routes unavailable: %+v", offering)
-			}
-			required := map[string]bool{
-				"GET /api/v1/operator/overview":                       true,
-				"GET /api/v1/operator/offering-access-requests":       true,
-				"POST /api/v1/operator/offering-access-requests/{id}": true,
-				"GET /api/v1/operator/offerings":                      true,
-				"PUT /api/v1/operator/offerings":                      true,
-				"GET /api/v1/operator/offering-coverage/{path...}":    true,
-				"PUT /api/v1/operator/offering-coverage/{path...}":    true,
-				"DELETE /api/v1/operator/offering-coverage/{path...}": true,
-			}
-			for _, route := range offering.Routes {
-				key := route.Method + " " + route.ExternalPath
-				if !required[key] || route.Permission != "providers.manage" || route.UpstreamPath != strings.Replace(route.ExternalPath, "/api/v1/operator/", "/api/operator/v1/", 1) {
-					t.Fatalf("invalid operator offering route: %+v", route)
-				}
-				delete(required, key)
-			}
-			if len(required) != 0 {
-				t.Fatalf("missing operator offering routes: %v", required)
-			}
-			providers, ok := appliance.ModuleNamed(modules, "provider-svc")
-			if !ok || len(providers.Routes) != 1 || providers.Routes[0].UpstreamPath != "/api/operator/v1/providers" {
-				t.Fatalf("duplicate participation owner: %+v", providers)
-			}
-		})
+	resolved, err := appliance.ResolveProfile("application-core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := appliance.DevelopmentModuleCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules := appliance.ResolveModules(resolved, appliance.AlwaysEntitled{}, catalog)
+	offering, ok := appliance.ModuleNamed(modules, "offering-svc")
+	if !ok || offering.EntitlementKey != "provider-management" {
+		t.Fatalf("operator offering routes unavailable: %+v", offering)
+	}
+	required := map[string]bool{
+		"GET /api/v1/operator/overview":                       true,
+		"GET /api/v1/operator/offering-access-requests":       true,
+		"POST /api/v1/operator/offering-access-requests/{id}": true,
+		"GET /api/v1/operator/offerings":                      true,
+		"PUT /api/v1/operator/offerings":                      true,
+		"GET /api/v1/operator/offering-coverage/{path...}":    true,
+		"PUT /api/v1/operator/offering-coverage/{path...}":    true,
+		"DELETE /api/v1/operator/offering-coverage/{path...}": true,
+	}
+	for _, route := range offering.Routes {
+		key := route.Method + " " + route.ExternalPath
+		if !required[key] || route.Permission != "providers.manage" || route.UpstreamPath != strings.Replace(route.ExternalPath, "/api/v1/operator/", "/api/operator/v1/", 1) {
+			t.Fatalf("invalid operator offering route: %+v", route)
+		}
+		delete(required, key)
+	}
+	if len(required) != 0 {
+		t.Fatalf("missing operator offering routes: %v", required)
+	}
+	providers, ok := appliance.ModuleNamed(modules, "provider-svc")
+	if !ok || len(providers.Routes) != 1 || providers.Routes[0].UpstreamPath != "/api/operator/v1/providers" {
+		t.Fatalf("duplicate participation owner: %+v", providers)
 	}
 }
 

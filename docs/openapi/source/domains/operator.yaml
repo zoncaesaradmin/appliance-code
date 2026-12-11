@@ -403,7 +403,7 @@ paths:
           registration: /api/operator/v1/offering-coverage/
   /api/v1/operator/offerings:
     get:
-      summary: List platform offering catalog entries
+      summary: List platform offering catalog entries by eligible provider type
       operationId: listOfferingCatalog
       parameters:
         - $ref: '#/components/parameters/FoundationLimit'
@@ -434,7 +434,7 @@ paths:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/operator/v1/offerings
     put:
-      summary: Replace enabled state for the platform offering catalog
+      summary: Replace enabled state for each offering and eligible provider type
       operationId: updateOfferingCatalog
       requestBody:
         required: true
@@ -460,6 +460,9 @@ paths:
                         minLength: 2
                         maxLength: 64
                         pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+                      provider_type:
+                        $ref: '#/components/schemas/ProviderType'
+                        description: Required when the offering supports more than one provider type.
                       enabled:
                         type: boolean
                       version:

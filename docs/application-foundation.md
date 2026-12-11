@@ -45,12 +45,33 @@ without SQL can use the regular interface.
 
 ## State and approval boundaries
 
-Definitions describe supported application concepts. Operator availability is
-saved separately per operator account. Provider participation owns enabled state
+Definitions describe supported application concepts and list their eligible provider
+types. Operator availability is saved for each eligible type within an operator
+account. Provider participation owns enabled state
 and references a distinct approval request. Decisions do not replace provider
 preferences. The default approval policy completes provider approval and
 enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
+
+Standard registration creates an external provider. A verified Zonity administrator
+can create an internal provider for the Zonity. One active internal provider can
+manage a Zonity, and its provider admins and staff use the existing provider roles.
+The first management administrator is assigned through the console's Zonity setup
+API. The caller must be an appliance administrator with `geo.write` and have the
+Zonity in their account scope. The assignment is independent of customer membership
+approval.
+The provider service supplies the type and managed Zonity to the offering service
+through its authenticated access API. Offering admission uses that provider type
+and the operator's saved availability for it.
+
+The initial catalog makes Water can service and Common fund available to external
+providers and Monthly fee available to internal providers. For Monthly fee, an
+internal provider admin can issue a bill to eligible active members of a managed
+Zonity. Application identity confirms the Zonity still belongs to the billing
+account and supplies its active roster. The provider can review and
+exclude recipients before issuing each batch. Issued bills and recorded payments
+remain available to their authorized audiences. Payment recording tracks funds
+received outside the application.
 
 The approval SDK contains pure, domain-neutral decision validation and replay/
 version mechanics. Domains authorize the actor, validate current target state,
@@ -97,12 +118,11 @@ offering runtime and signed UI image; it does not require a pod, installer branc
 profile/capability, or ingress rule per application. Deployment extraction requires
 a concrete operational reason and a separate cross-repository contract review.
 
-Supported profiles resolve the whole dependency chain: commerce requires provider
-management, and provider management requires application identity/authentication.
-The provider-only profile includes its provider-cookie authentication bridge and
-offering runtime and platform OTP delivery consumer without enabling customer commerce
-or Geo product workflows. Event OTP delivery requires configured platform delivery;
-the explicit local-code bootstrap mode remains available.
+The `application-core` profile resolves the full application dependency chain.
+Commerce uses provider management, which requires application identity and
+authentication. The profile includes the provider-cookie bridge, offering
+runtime, and platform OTP delivery consumer. Event OTP delivery requires a
+configured channel. Explicit local-code bootstrap remains available.
 
 ## UI and API organization
 

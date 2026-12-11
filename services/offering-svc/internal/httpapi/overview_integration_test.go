@@ -91,7 +91,7 @@ func TestOperatorOverviewOwnerQueryBudget(t *testing.T) {
 			if err := foundation.EnsureSchema(t.Context(), db); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled) VALUES('operator-a','water-can',true),('operator-a','common-fund',false),('operator-b','common-fund',true),('operator-b','monthly-fee',true)`); err != nil {
+			if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,provider_type,enabled) VALUES('operator-a','water-can','external',true),('operator-a','common-fund','external',false),('operator-b','common-fund','external',true),('operator-b','monthly-fee','internal',true)`); err != nil {
 				t.Fatal(err)
 			}
 			// Other-account rows, decided requests and old history must not enter counts.

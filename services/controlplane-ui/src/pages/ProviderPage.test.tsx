@@ -21,6 +21,9 @@ vi.mock("../offerings/registry", async (original) => {
   const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
   return { offeringModules: createOfferingModuleRegistry([{
     slug: "stats-fixture", entries: { provider: () => null }, providerDashboard: { loadStatistics }
+  }, {
+    slug: "billing-fixture", entries: { provider: () => <p>Billing fixture</p> },
+    providerHomeLink: { label: "Monthly bills", keepAfterDisable: true }
   }]) };
 });
 vi.mock("../workspaces/provider/api/provider", () => ({ providerClient: api }));
@@ -60,6 +63,21 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
+
+it("keeps an approved standalone offering reachable when disabled", async () => {
+  api.listOperatorOfferings.mockResolvedValue([
+    offering({ slug: "billing-fixture", name: "Monthly fee", runnable: true, participation: access({ enabled: false }) }),
+    offering({ slug: "disabled-menu", name: "Disabled menu", participation: access({ enabled: false }) })
+  ]);
+  await render("/provider");
+  const billing = element.querySelector('a[aria-label="Monthly fee · Monthly bills"]');
+  expect(billing?.getAttribute("href")).toBe("/provider/offerings/billing-fixture");
+  expect(api.listOrderStatistics).not.toHaveBeenCalled();
+  expect(billing?.closest("li")?.textContent).toContain("Disabled");
+  expect(element.textContent).not.toContain("Disabled menu");
+  await render("/provider/offerings/billing-fixture");
+  expect(element.textContent).toContain("Billing fixture");
+});
 
 it("opens each provider tab at its main view and closes an unsaved menu edit when reselected", async () => {
   api.listOperatorOfferings.mockResolvedValue([offering({ name: "Water can", menu_enabled: true })]);
@@ -834,6 +852,17 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   expect(list.querySelectorAll('summary [aria-label="0 enabled offerings"]')).toHaveLength(1);
   expect(element.querySelector("h2")).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
+});
+
+it("shows verified links for an internal provider without looking up nearby Zonities", async () => {
+  api.getProviderContext.mockResolvedValue({ ...context, providers: [{
+    ...provider, provider_type: "internal", managed_zonities: [{ id: "north", name: "North Court" }]
+  }] });
+  await render("/provider/zonities");
+  expect(element.querySelector("h1")?.textContent).toBe("Zonities we manage");
+  expect(element.querySelector('ul[aria-label="Managed Zonities"]')?.textContent).toBe("North Court");
+  expect(commerce.nearbyZonities).not.toHaveBeenCalled();
+  expect(commerce.providerZonityCoverage).not.toHaveBeenCalled();
 });
 
 it("requires a saved location before discovering nearby zonities", async () => {

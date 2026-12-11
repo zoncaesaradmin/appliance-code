@@ -7,7 +7,7 @@ import "./provider.css";
 import { providerResources } from "./resources";
 import { useResourceClient } from "../../platform/ResourceBoundary";
 
-type ActiveProvider = { provider?: ProviderSummary; providerCount: number; userID: string; role?: string; canManage: boolean; refresh: () => Promise<unknown>; updateProfile: (profile: ProviderSummary) => void; updateSettings: (id: string, settings: ProviderSettings) => void };
+type ActiveProvider = { provider?: ProviderSummary; providerCount: number; hasExternalProvider: boolean; userID: string; role?: string; canManage: boolean; refresh: () => Promise<unknown>; updateProfile: (profile: ProviderSummary) => void; updateSettings: (id: string, settings: ProviderSettings) => void };
 const Context = createContext<ActiveProvider | undefined>(undefined);
 
 export function ProviderContextBoundary(props: {
@@ -24,6 +24,7 @@ export function ProviderContextBoundary(props: {
     if (resource.data) setChoices(resource.data.providers);
   }, [resource.data]);
   const providers = resource.data?.providers ?? choices;
+  const hasExternalProvider = providers.some((item) => item.provider_type !== "internal");
   const selectedID = resource.data?.selected_provider_id;
   const provider = selectedID ? providers.find((item) => item.id === selectedID) : providers.length === 1 ? providers[0] : undefined;
   const inconsistent = !!resource.data && (!!(selectedID && !provider) || !!(selection && selectedID !== selection));
@@ -52,7 +53,7 @@ export function ProviderContextBoundary(props: {
     {inconsistent && <p role="alert">Provider context is incomplete. Choose a provider to continue.</p>}
     {needsSelection && !props.allowUnselectedProvider && <p>Choose a provider to open its workspace.</p>}
     {(inconsistent || (resource.error && selection !== undefined)) && <button type="button" className="button button--secondary" onClick={() => { if (selection === undefined) void resource.retry(); else { void resource.invalidate([providerResources.contexts], false); setSelection(undefined); } }}>Reload providers</button>}
-    {resource.data && !inconsistent && (!needsSelection || props.allowUnselectedProvider) && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, providerCount: providers.length, userID: resource.data.user_id, role, canManage, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile, updateSettings }}>{props.children}</Context.Provider>}
+    {resource.data && !inconsistent && (!needsSelection || props.allowUnselectedProvider) && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, providerCount: providers.length, hasExternalProvider, userID: resource.data.user_id, role, canManage, refresh: () => cache ? cache.invalidate([providerResources.contexts]) : resource.retry(), updateProfile, updateSettings }}>{props.children}</Context.Provider>}
   </>;
   return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, canManage, hasProviders: providers.length > 0 }) : content;
 }

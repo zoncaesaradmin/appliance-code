@@ -43,6 +43,16 @@ ALTER TABLE identity_zone_join_requests
     ADD COLUMN IF NOT EXISTS membership_type text CHECK (membership_type IN ('resident', 'non_resident'));
 CREATE TABLE IF NOT EXISTS identity_zone_admins (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), assigned_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_admins_zone_status_idx ON identity_zone_admins (zone_id, status);
+-- Internal provider management is independent of customer join review.
+CREATE TABLE IF NOT EXISTS identity_zonity_management_admins (
+	zone_id text PRIMARY KEY REFERENCES identity_zones (id),
+	operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id),
+	user_id text NOT NULL REFERENCES identity_users (id),
+	status text NOT NULL CHECK (status IN ('active', 'revoked')),
+	assigned_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS identity_zonity_management_user_idx
+	ON identity_zonity_management_admins (operator_account_id, user_id, zone_id) WHERE status='active';
 CREATE TABLE IF NOT EXISTS identity_zone_memberships (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), joined_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_memberships_zone_status_idx ON identity_zone_memberships (zone_id, status);
 ALTER TABLE identity_zone_memberships
@@ -68,6 +78,7 @@ INSERT INTO identity_operator_accounts (id, display_name, status, created_at) VA
 
 type config struct {
 	environment, address, databaseURL, origin, providerOrigin, authServiceURL, geoServiceURL string
+	zonitySetupKey, providerInternalKey                                                      string
 	rateKey, internalKey                                                                     []byte
 	proxies                                                                                  []netip.Prefix
 }
@@ -119,6 +130,19 @@ func loadConfig(get func(string) string) (config, error) {
 			return config{}, fmt.Errorf("%s must be base64-encoded and at least 32 bytes", entry.name)
 		}
 		*entry.dst = decoded
+	}
+	c.zonitySetupKey = get("APPLICATION_IDENTITY_ZONITY_SETUP_KEY")
+	c.providerInternalKey = get("APPLICATION_IDENTITY_PROVIDER_INTERNAL_KEY")
+	for _, entry := range []struct{ name, key string }{
+		{"APPLICATION_IDENTITY_ZONITY_SETUP_KEY", c.zonitySetupKey},
+		{"APPLICATION_IDENTITY_PROVIDER_INTERNAL_KEY", c.providerInternalKey},
+	} {
+		if entry.key != "" && len(entry.key) < 32 {
+			return config{}, fmt.Errorf("%s must be at least 32 bytes", entry.name)
+		}
+	}
+	if c.zonitySetupKey != "" && subtle.ConstantTimeCompare([]byte(c.zonitySetupKey), []byte(c.providerInternalKey)) == 1 {
+		return config{}, errors.New("Zonity setup and provider internal keys must be distinct")
 	}
 	if subtle.ConstantTimeCompare(c.rateKey, c.internalKey) == 1 {
 		return config{}, errors.New("identity internal key must be distinct from the rate key")
@@ -223,7 +247,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, ProviderAllowedOrigin: c.providerOrigin, InternalKey: c.internalKey, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
+	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, ProviderAllowedOrigin: c.providerOrigin, InternalKey: c.internalKey, ZonitySetupKey: c.zonitySetupKey, ProviderInternalKey: c.providerInternalKey, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
 	router.Set(auth)
 	initialized.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"identity\",\"event\":\"database_ready\",\"message\":\"identity database ready\"}")

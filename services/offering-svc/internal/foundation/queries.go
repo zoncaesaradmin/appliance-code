@@ -26,7 +26,7 @@ func (s *PostgresStore) ListProviderCatalog(ctx context.Context, actor, provider
 		return CatalogPage{}, err
 	}
 	ctx = WithOperatorAccount(ctx, a.OperatorAccountID)
-	items, err := s.ListCatalog(ctx, actor, true)
+	items, err := s.listCatalog(ctx, a.Type())
 	if err != nil {
 		return CatalogPage{}, err
 	}
@@ -74,17 +74,17 @@ func catalogPage(items []CatalogOffering, q PageQuery, key string) (CatalogPage,
 	if err != nil {
 		return CatalogPage{}, err
 	}
-	if p.ID != "" && !ValidCatalogSlug(p.ID) {
+	if p.ID != "" && (!ValidCatalogSlug(p.ID) || !validProviderType(p.ProviderType)) {
 		return CatalogPage{}, ErrInvalid
 	}
 	page := CatalogPage{Offerings: []CatalogOffering{}}
 	for _, item := range items {
-		if item.Slug <= p.ID || (q.Enabled != nil && item.Enabled != *q.Enabled) || (q.Status != "" && (item.Participation == nil || string(item.Participation.Status) != q.Status)) {
+		if (item.Slug < p.ID || (item.Slug == p.ID && item.ProviderType <= p.ProviderType)) || (q.Enabled != nil && item.Enabled != *q.Enabled) || (q.Status != "" && (item.Participation == nil || string(item.Participation.Status) != q.Status)) {
 			continue
 		}
 		if len(page.Offerings) == q.Limit {
 			last := page.Offerings[len(page.Offerings)-1]
-			page.NextCursor = encodePosition(pagePosition{Key: key, ID: last.Slug})
+			page.NextCursor = encodePosition(pagePosition{Key: key, ID: last.Slug, ProviderType: last.ProviderType})
 			break
 		}
 		page.Offerings = append(page.Offerings, item)
@@ -170,9 +170,9 @@ func (s *PostgresStore) decorateAccess(ctx context.Context, actor string, operat
 		}
 		if operator && item.Status == approval.Pending {
 			item.AuthorizedActions = append(item.AuthorizedActions, "reject")
-			if err := s.requireEnabledCatalog(ctx, item.CatalogSlug); err == nil {
+			if err := s.requireEnabledCatalog(ctx, item.CatalogSlug, a.Type()); err == nil {
 				item.AuthorizedActions = append(item.AuthorizedActions, "approve")
-			} else if !errors.Is(err, ErrCatalogDisabled) && !errors.Is(err, ErrNotFound) {
+			} else if !errors.Is(err, ErrForbidden) && !errors.Is(err, ErrCatalogDisabled) && !errors.Is(err, ErrNotFound) {
 				return err
 			}
 		}
@@ -180,9 +180,9 @@ func (s *PostgresStore) decorateAccess(ctx context.Context, actor string, operat
 			if item.Enabled {
 				item.AuthorizedActions = append(item.AuthorizedActions, "disable")
 			} else if !item.Suspended {
-				if err := s.requireEnabledCatalog(ctx, item.CatalogSlug); err == nil {
+				if err := s.requireEnabledCatalog(ctx, item.CatalogSlug, a.Type()); err == nil {
 					item.AuthorizedActions = append(item.AuthorizedActions, "enable")
-				} else if !errors.Is(err, ErrCatalogDisabled) && !errors.Is(err, ErrNotFound) {
+				} else if !errors.Is(err, ErrForbidden) && !errors.Is(err, ErrCatalogDisabled) && !errors.Is(err, ErrNotFound) {
 					return err
 				}
 			}

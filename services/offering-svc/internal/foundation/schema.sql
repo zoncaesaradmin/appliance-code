@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS offering_catalog (
     name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
     description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
     menu_enabled boolean NOT NULL DEFAULT false,
+    provider_types text[] NOT NULL DEFAULT ARRAY['external'] CHECK (cardinality(provider_types)>0 AND provider_types <@ ARRAY['external','internal']),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -11,10 +12,11 @@ ALTER TABLE offering_catalog ADD COLUMN IF NOT EXISTS menu_enabled boolean NOT N
 CREATE TABLE IF NOT EXISTS offering_operator_catalog (
     operator_account_id text NOT NULL,
     catalog_slug text NOT NULL REFERENCES offering_catalog(slug),
+    provider_type text NOT NULL DEFAULT 'external' CHECK (provider_type IN ('external','internal')),
     enabled boolean NOT NULL DEFAULT false,
     version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (operator_account_id, catalog_slug)
+    PRIMARY KEY (operator_account_id, catalog_slug, provider_type)
 );
 
 CREATE TABLE IF NOT EXISTS offering_access_requests (

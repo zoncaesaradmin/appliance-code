@@ -9,6 +9,17 @@ import { offeringStatus } from "./OfferingRow";
 import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
 
 export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }) {
+  if (provider.provider_type === "internal") {
+    const zonities = provider.managed_zonities ?? [];
+    return <section className="mobile-workspace__page">
+      <h1>Zonities we manage</h1>
+      {zonities.length
+        ? <ul className="provider-resource-list" aria-label="Managed Zonities">
+            {zonities.map(zone => <li className="workspace-resource" key={zone.id}><strong>{zone.name}</strong></li>)}
+          </ul>
+        : <p>No Zonities are linked to this provider.</p>}
+    </section>;
+  }
   const search = provider.settings?.zonities?.search;
   return <section className="mobile-workspace__page">
     <h1>Zonities we serve</h1>

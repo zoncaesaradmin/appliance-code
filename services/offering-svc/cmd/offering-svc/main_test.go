@@ -112,8 +112,13 @@ func TestCustomerAccessComposition(t *testing.T) {
 			if tt.valid && access == nil {
 				t.Fatal("missing explicit dependency")
 			}
-			if tt.unavailable && !errors.Is(access.Check(t.Context(), "customer-1", "operator-1", "zone-1"), identityclient.ErrUnavailable) {
-				t.Fatal("provider-only adapter permitted admission")
+			if tt.unavailable {
+				if !errors.Is(access.Check(t.Context(), "customer-1", "operator-1", "zone-1"), identityclient.ErrUnavailable) {
+					t.Fatal("provider-only adapter permitted admission")
+				}
+				if _, err := access.BillingRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, identityclient.ErrUnavailable) {
+					t.Fatal("provider-only adapter returned a billing roster")
+				}
 			}
 		})
 	}

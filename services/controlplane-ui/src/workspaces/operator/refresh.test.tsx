@@ -10,7 +10,7 @@ import { operatorResources } from "./resources";
 const api = vi.hoisted(() => ({ getOverview: vi.fn(), listOperatorProviders: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn() }));
 vi.mock("./api", () => ({ operatorClient: api }));
 let element: HTMLDivElement, root: Root, cache: ResourceClient;
-const catalog = (version: number, enabled = false) => [{ slug: "sample", name: "Sample", enabled, version, authorized_actions: ["set_availability"] }];
+const catalog = (version: number, enabled = false) => [{ slug: "sample", name: "Sample", provider_type: "external", enabled, version, authorized_actions: ["set_availability"] }];
 function Capture() { cache = useResourceClient()!; return null; }
 async function render(home = false) { await act(async () => root.render(<ResourceBoundary><Capture />{home ? <OperatorHomePage /> : <OperatorOfferingCatalogPage />}</ResourceBoundary>)); }
 async function click(text: string) { await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === text)?.click()); }
@@ -27,15 +27,19 @@ afterEach(() => { act(() => root.unmount()); element.remove(); });
 it("keeps dirty edits paired with their original version until explicit conflict resolution", async () => {
   await render();
   await act(async () => (element.querySelector('[role="switch"]') as HTMLButtonElement).click());
-  api.listOfferingCatalog.mockResolvedValue(catalog(2));
+  const newRow = { ...catalog(7)[0], provider_type: "internal" };
+  api.listOfferingCatalog.mockResolvedValue([...catalog(2), newRow]);
   await act(async () => { await cache.invalidate([operatorResources.catalog]); });
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   const save = Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Save service catalog")!;
   expect(save.disabled).toBe(true);
   await click("Keep edits on latest catalog");
-  api.updateOfferingCatalog.mockResolvedValue(catalog(3, true));
+  api.updateOfferingCatalog.mockResolvedValue([...catalog(3, true), newRow]);
   await click("Save service catalog");
-  expect(api.updateOfferingCatalog).toHaveBeenCalledWith([{ slug: "sample", enabled: true, version: 2 }]);
+  expect(api.updateOfferingCatalog).toHaveBeenCalledWith([
+    { slug: "sample", provider_type: "external", enabled: true, version: 2 },
+    { slug: "sample", provider_type: "internal", enabled: false, version: 7 }
+  ]);
   expect(api.listOfferingCatalog).toHaveBeenCalledTimes(2);
   expect(element.textContent).toContain("Catalog is up to date");
 });

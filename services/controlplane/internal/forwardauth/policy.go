@@ -100,6 +100,9 @@ func RequiredPermission(host, method, rawURI string) Decision {
 // AudienceFor returns the trusted application audience for an authenticated
 // request. It is derived from the route, never accepted from a browser header.
 func AudienceFor(host, rawURI string) string {
+	if strings.HasPrefix(normalizedPath(rawURI), "/api/v1/zonity-setup/") {
+		return "console"
+	}
 	if strings.HasPrefix(normalizedPath(rawURI), "/api/v1/operator/") || normalizedPath(rawURI) == "/api/v1/outreach/zonity-onboarding" {
 		return "operator"
 	}

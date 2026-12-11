@@ -201,6 +201,73 @@ paths:
         implementation:
           file: services/provider-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/provider/me
+  /api/provider/v1/provider/eligible-zonities:
+    get:
+      operationId: listEligibleProviderZonities
+      summary: List Zonities available for internal provider setup
+      description: >-
+        Returns Zonities for which the caller has active management authority and
+        which have no active internal provider. An account without eligible Zonities receives an empty list.
+      security: [{providerSession: []}]
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/eligible-zonities}
+      responses:
+        '200': {$ref: '#/components/responses/ManagedProviderZonities'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+  /api/provider/v1/provider/internal-providers:
+    post:
+      operationId: createInternalProvider
+      summary: Create an internal provider for a Zonity you administer
+      description: >-
+        Requires an active Zonity management assignment verified by application identity.
+        The created organization uses the Zonity name returned by the authority in its managed_zonities link.
+        The creator receives the provider-admin role. An active provider administrator with the same
+        name and description can retry an existing claim. Conflicting claims receive HTTP 409.
+      security: [{providerSession: []}]
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      x-zon:
+        owner: provider-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/internal-providers}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [zonity_id, name]
+              properties:
+                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+                name: {type: string, minLength: 1, maxLength: 160}
+                description: {type: string, maxLength: 2000}
+      responses:
+        '200':
+          description: An existing matching claim by an active provider administrator.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderSummary'}
+        '201':
+          description: Internal provider created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderSummary'}
+        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '415': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
   /api/provider/v1/provider/providers:
     get:
       operationId: listProviderProfiles
@@ -259,6 +326,7 @@ paths:
           registration: /api/provider/v1/provider/providers
     post:
       operationId: createProviderProfile
+      description: Creates an external provider profile.
       security:
         - providerSession: []
       requestBody:
