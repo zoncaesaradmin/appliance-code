@@ -89,6 +89,9 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 .provider-menu-sections { gap: var(--workspace-space-4); }
 
 .workspace-resource.provider-zonity-card { padding: 0 var(--workspace-space-4); }
+.provider-coverage__context { justify-content: space-between; }
+.provider-zonity-card__name { display: grid; gap: var(--workspace-space-1); padding-block: var(--workspace-space-2); }
+.provider-zonity-card__summary:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .provider-zonity-card__row > details { min-width: 0; }
 
 .provider-zonity-card__summary {

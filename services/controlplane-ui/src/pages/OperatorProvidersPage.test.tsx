@@ -28,7 +28,7 @@ it("sends the displayed request version for review", async () => {
 it("shows request details and submits the trimmed reviewer reason with its version", async () => {
   api.listOperatorOfferingAccessRequests.mockResolvedValue({ requests: [{ id: "request-1", provider_id: "provider-1", operator_account_id: "operator-one", catalog_slug: "sample", requested_by: "staff", requested_at: "2026-12-08", authorized_actions: ["approve", "reject"], status: "pending", enabled: false, version: 12 }] });
   await act(async () => root.render(<OperatorProvidersPage pathname="/operator/providers/requests" />));
-  expect(element.querySelector("summary")?.textContent).toBe("Request details");
+  expect(element.querySelector("summary")?.textContent).toContain("Review request");
   expect(element.textContent).toContain("operator-one");
   const input = element.querySelector("textarea")!;
   await act(async () => {
@@ -50,7 +50,8 @@ it("toggles one eligible provider type and includes every pair and version in th
   await act(async () => root.render(<OperatorProvidersPage pathname="/operator/offerings" />));
   const external = element.querySelector('section[aria-label="External provider"]')!;
   const internal = element.querySelector('section[aria-label="Internal provider"]')!;
-  expect(external.querySelector("li")?.textContent).toBe("SampleDisabled");
+  expect(external.querySelector("li strong")?.textContent).toBe("Sample");
+  expect(external.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
   expect(external.querySelectorAll('[role="switch"]')).toHaveLength(1);
   expect(internal.querySelectorAll('[role="switch"]')).toHaveLength(2);
   await act(async () => external.querySelector<HTMLButtonElement>('[role="switch"]')!.click());

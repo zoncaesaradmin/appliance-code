@@ -23,7 +23,7 @@ export function useOfferingRequests(cursor?: string) {
           cache?.invalidate([operatorResources.overview])
         ]);
       },
-      `Offering access ${status}.`, reconcile, request.id
+      `Offering access ${status} for ${request.provider_name || request.provider_id}.`, reconcile, request.id
     );
   }
   return { requests, action, review };

@@ -7,7 +7,10 @@ import { OperatorOfferingCatalogPage } from "../workspaces/operator/CatalogPage"
 
 export function OperatorProvidersPage(props: { pathname: string }): React.JSX.Element {
   const route = operatorRoute(props.pathname);
+  if (route === "providers") return <OperatorProviderNetworkPage />;
+  if (route === "requests") return <OperatorOfferingRequestsPage />;
+  if (route === "offerings") return <OperatorOfferingCatalogPage />;
   return <PageFrame title="Operator" eyebrow="OPERATOR" description="Manage providers, offering access, and the platform service catalog for this appliance." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
-    {route === "providers" ? <OperatorProviderNetworkPage /> : route === "requests" ? <OperatorOfferingRequestsPage /> : route === "offerings" ? <OperatorOfferingCatalogPage /> : <p role="alert">Operator page not found.</p>}
+    <p role="alert">Operator page not found.</p>
   </PageFrame>;
 }

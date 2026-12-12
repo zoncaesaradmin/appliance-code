@@ -15,8 +15,10 @@ import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferin
 import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
 import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
+import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
 import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import "../platform/components/workspace-dialog.css";
+import "../workspaces/customer/offerings.css";
 
 function zonityLabel(membership: ActiveMembership) {
   return membership.membership_type ? `${membership.name} · ${membershipTypeLabels[membership.membership_type]}` : membership.name;
@@ -93,7 +95,13 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
   return <section className="mobile-workspace__page">
     <ResourceState {...membership} label="zonity memberships" />
     {memberships && !membership.error && (selected
-      ? <CustomerOfferingContext membership={selected}><props.Component key={zonityKey(selected)} pathname={props.pathname} /></CustomerOfferingContext>
+      ? <>
+        {props.Component === CustomerMenu && <div className="customer-offerings__scope">
+          <div className="workspace-scope"><span className="workspace-scope__label">Your locality</span><strong className="workspace-scope__name">{selected.name}</strong></div>
+          <ResourceLink className="workspace-inline-link" href="/app/offerings">Back to offerings</ResourceLink>
+        </div>}
+        <CustomerOfferingContext membership={selected}><props.Component key={zonityKey(selected)} pathname={props.pathname} /></CustomerOfferingContext>
+      </>
       : <div className="mobile-workspace__section"><h1>Choose a zonity</h1>
         {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a zonity to use offerings.</p>}
         <ResourceLink className="button button--secondary" href="/app/offerings">Back to offerings</ResourceLink>
@@ -139,26 +147,29 @@ function ApplicationLandingPage({ selection, onSelectZonity, onJoined }: {
   useEffect(() => {
     if (selection.key && memberships && !memberships.some((item) => zonityKey(item) === selection.key)) onSelectZonity("");
   }, [memberships, selection.key, onSelectZonity]);
-  return <section className="mobile-workspace__page">
-    <h1 className="sr-only">Offerings</h1>
-    <ResourceState {...membership} label="zonity memberships" />
-    {(!!memberships?.length || canFindZonity) && (
-      <section className="mobile-workspace__section">
-        {memberships && <>
-          {memberships.length > 1 && (
-            <label className="workspace-field">Zonity
-              <select className="workspace-input" value={selected ? zonityKey(selected) : ""} onChange={(event) => onSelectZonity(event.target.value)}>
-                {!selected && <option value="">Choose a zonity</option>}
-                {memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}
-              </select>
-            </label>
-          )}
-          {selected ? <CustomerMenus key={zonityKey(selected)} zone={selected.zone_id} account={selected.operator_account_id} />
-            : <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
-        </>}
-        {canFindZonity && <button className="button button--primary" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity</button>}
-      </section>
-    )}
+  const verified = !membership.error && selected;
+  return <section className="mobile-workspace__page customer-offerings" aria-labelledby="customer-services-heading">
+    {!membership.error && !!memberships?.length && <div className="customer-offerings__scope">
+      {verified && <div className="workspace-scope">
+        <span className="workspace-scope__label">Your locality</span>
+        <ResourceLink className="workspace-scope__name workspace-inline-link" href={customerMembershipStatusPath}
+          aria-label={`${verified.name}, view My Zonities`}>{verified.name}</ResourceLink>
+      </div>}
+      {memberships.length > 1 && <label className="workspace-field">{verified ? "Change locality" : "Locality"}
+        <select className="workspace-input" value={verified ? zonityKey(verified) : ""} onChange={event => onSelectZonity(event.target.value)}>
+          {!verified && <option value="">Choose a zonity</option>}
+          {memberships.map(item => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}
+        </select>
+      </label>}
+    </div>}
+    <div className="customer-offerings__directory">
+      <h1 id="customer-services-heading">Services near you</h1>
+      <ResourceState {...membership} label="zonity memberships" />
+      {verified ? <CustomerMenus key={zonityKey(verified)} zone={verified.zone_id} account={verified.operator_account_id} />
+        : memberships && !membership.error && <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
+      {canFindZonity && <div><button className="button button--primary" type="button" onClick={() => setJoinDialogOpen(true)}>Find a zonity</button></div>}
+    </div>
+    {verified && <ActiveOrderSummary zone={verified.zone_id} />}
     {joinDialogOpen && <NearbyJoinDialog onClose={() => setJoinDialogOpen(false)} onJoined={(result) => {
       setJoinDialogOpen(false);
       onJoined(result);

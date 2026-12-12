@@ -47,6 +47,21 @@ For workspace UI, follow the typography and spacing rules in
 `services/controlplane-ui/DESIGN.md`. Reuse the existing workspace tokens and
 component styles for titles, rows and action groups.
 
+### Frontend workflow
+
+- Start with [the UX guide](docs/frontend-ux.md) and the nearest journey or route
+  contract. For a significant change, record the actor, visible scope, primary
+  action, first viewport, data source, and applicable states before editing.
+- Use the existing workspace shell, semantic tokens and primitives. Look in the
+  dev showcase before creating another variant. When a defect recurs, correct
+  its shared owner and verify the affected consumers.
+- For visible or interactive changes, run the affected route with synthetic
+  fixtures, exercise the main action and recovery, and inspect actual captures
+  at the relevant narrow and wide sizes. Use the browser workflow in
+  `services/controlplane-ui/verification/README.md`. Report remaining visual,
+  accessibility or device gaps. Keep browser dependencies and fixtures local
+  to verification and outside production assets.
+
 ## Collections and selection
 
 - Model repeatable domain entities as collections even when the first deployment

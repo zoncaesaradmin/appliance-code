@@ -1,113 +1,87 @@
-import React from "react";
+import { EmptyState } from "../components";
+import { ResourceLink } from "../platform/ResourceLink";
+import { ResourceState } from "../platform/components/AsyncFeedback";
+import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
 import { useResource } from "../platform/useResource";
-import { operatorClient as client } from "../workspaces/operator/api";
-import { navigate } from "../lib/navigate";
+import { operatorClient } from "../workspaces/operator/api";
 import { operatorResources } from "../workspaces/operator/resources";
+import "../workspaces/operator/overview.css";
 
-function formatRequestDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? "Recently" : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
+const shortcuts = [
+  { href: "/operator/providers", title: "Providers", detail: "View providers and manage Zonity administrators." },
+  { href: "/operator/offerings", title: "Offering catalog", detail: "Set service availability by provider type." }
+];
 
-export function OperatorHomePage(): React.JSX.Element {
-  const overview = useResource(client.getOverview, { key: operatorResources.overview, staleTime: 15_000 });
-  const { data, error, loading } = overview;
-  const requests = data?.recent_pending_requests || [];
+export function OperatorHomePage() {
+  const overview = useResource(operatorClient.getOverview, { key: operatorResources.overview, staleTime: 15_000 });
+  const { data, error, refreshing } = overview;
+  const requests = data?.recent_pending_requests ?? [];
 
-  return (
-    <section className="operator-home">
-      <div className="operator-home__hero">
-        <div>
-          <span className="operator-home__eyebrow">OPERATOR DESK / TODAY</span>
-          <h1>Make the next service ready.</h1>
-          <p>Your working view of providers, offerings, and the communities they serve. Pick up the next item that needs a decision.</p>
-        </div>
-        <div className="operator-home__hero-note">
-          <span className="operator-home__signal-dot" aria-hidden="true" />
-          <div>
-            <strong>Operator Dashboard</strong>
-            <span>Provider operations only</span>
+  return <section className="operator-workspace-page">
+    <WorkspacePageHeading title="Overview" />
+    <div className="operator-overview">
+      <section className="operator-overview__section" aria-labelledby="overview-pending">
+        <div className="operator-overview__queue-heading">
+          <div className="operator-overview__queue-title">
+            <h2 id="overview-pending">Pending requests</h2>
+            {data && <span className="operator-overview__count">{data.pending_request_count.toLocaleString()}</span>}
           </div>
+          <ResourceLink href="/operator/providers/requests" className="button button--primary">Open request queue</ResourceLink>
         </div>
-      </div>
-
-      {error ? (
-        <div className="operator-home__error" role="alert">
-          <div>
-            <strong>We couldn’t load your operator dashboard.</strong>
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={() => void overview.retry()}>Try again</button>
-        </div>
-      ) : null}
-
-      <div className="operator-home__brief" aria-label="Operator Dashboard summary">
-        <article className="operator-home__brief-lead">
-          <span className="operator-home__eyebrow">OPEN WORK</span>
-          <strong>{data?.pending_request_count ?? "—"}</strong>
-          <span>offering access requests need a decision</span>
-        </article>
-        <article className="operator-home__brief-item">
-          <span>Providers live</span>
-          <strong>{data?.provider_count ?? "—"}</strong>
-          <small>{data && !data.provider_statistics_available ? "Provider count unavailable" : "active provider profiles"}</small>
-        </article>
-        <article className="operator-home__brief-item">
-          <span>Offerings on</span>
-          <strong>{data?.enabled_offering_count ?? "—"}</strong>
-          <small>ready for provider claims</small>
-        </article>
-        <button type="button" className="operator-home__brief-action" onClick={() => navigate("/operator/providers/requests")}>
-          Open request queue <span aria-hidden="true">→</span>
-        </button>
-      </div>
-
-      <div className="operator-home__work-grid">
-        <section className="operator-work-panel operator-work-panel--queue">
-          <div className="operator-work-panel__heading">
+        <ResourceState {...overview} label="overview" />
+        {data && error && <p className="workspace-muted">Requests and counts are from the last successful load.</p>}
+        {data && requests.length > 0 && <>
+          {data.pending_request_count > requests.length &&
+            <p className="workspace-muted">Showing the {requests.length} most recent requests.</p>}
+          <ul className="workspace-list operator-workspace-list" aria-label="Recent pending offering requests">
+            {requests.map(request => {
+              const requestedAt = new Date(request.requested_at);
+              return <li key={request.id} className="workspace-resource operator-overview__request">
+                <div>
+                  <strong>{request.provider_name || request.provider_id}</strong>
+                  <p className="workspace-muted">{request.catalog_slug}</p>
+                </div>
+                {!Number.isNaN(requestedAt.valueOf()) && <time dateTime={request.requested_at} className="workspace-muted">
+                  {requestedAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                </time>}
+              </li>;
+            })}
+          </ul>
+        </>}
+        {data && requests.length === 0 && !error && !refreshing && <EmptyState message={data.pending_request_count === 0
+          ? "No pending offering access requests."
+          : "No recent requests to preview. Open the queue to review pending requests."} />}
+      </section>
+      <div className="operator-overview__aside">
+        <nav className="operator-overview__section" aria-labelledby="overview-shortcuts">
+          <h2 id="overview-shortcuts">Shortcuts</h2>
+          <ul className="workspace-list operator-workspace-list">
+            {shortcuts.map(({ href, title, detail }) => <li key={href}>
+              <ResourceLink href={href} className="workspace-resource operator-overview__shortcut">
+                <div>
+                  <strong>{title}</strong>
+                  <p className="workspace-muted">{detail}</p>
+                </div>
+                <span aria-hidden="true">→</span>
+              </ResourceLink>
+            </li>)}
+          </ul>
+        </nav>
+        {data && <section className="operator-overview__section" aria-labelledby="overview-network">
+          <h2 id="overview-network">Network summary</h2>
+          <dl className="operator-overview__summary">
             <div>
-              <span className="operator-home__eyebrow">NEXT UP</span>
-              <h2>Offering access</h2>
+              <dt>Active providers</dt>
+              <dd>{data.provider_statistics_available && data.provider_count !== null
+                ? data.provider_count.toLocaleString() : "Unavailable"}</dd>
             </div>
-            <button type="button" className="operator-link" onClick={() => navigate("/operator/providers/requests")}>Open queue <span aria-hidden="true">→</span></button>
-          </div>
-          {loading ? <p className="operator-home__muted">Checking the network…</p> : null}
-          {data && requests.length === 0 ? <p className="operator-home__empty"><strong>Nothing is waiting.</strong><span>New offering access requests will appear here when providers ask to serve an enabled service.</span></p> : null}
-          {data && requests.length > 0 ? (
-            <div className="operator-request-list">
-              {requests.map((request) => (
-                <button type="button" className="operator-request-row" key={request.id} onClick={() => navigate("/operator/providers/requests")}>
-                  <span className="operator-request-row__marker" aria-hidden="true" />
-                  <span className="operator-request-row__body">
-                    <strong>{request.provider_name || request.provider_id}</strong>
-                    <small>{request.catalog_slug} · {formatRequestDate(request.requested_at)}</small>
-                  </span>
-                  <span className="operator-request-row__arrow" aria-hidden="true">→</span>
-                </button>
-              ))}
+            <div>
+              <dt>Enabled offerings</dt>
+              <dd>{data.enabled_offering_count.toLocaleString()}</dd>
             </div>
-          ) : null}
-        </section>
-
-        <section className="operator-work-panel operator-work-panel--moves">
-          <span className="operator-home__eyebrow">SHORTCUTS</span>
-          <h2>Keep the network ready</h2>
-          <button type="button" className="operator-action" onClick={() => navigate("/operator/providers/requests")}>
-            <span><strong>Review offering access</strong><small>Approve or reject provider service requests</small></span><span aria-hidden="true">↗</span>
-          </button>
-          <button type="button" className="operator-action" onClick={() => navigate("/operator/offerings")}>
-            <span><strong>Shape the service catalog</strong><small>Enable the services providers can claim</small></span><span aria-hidden="true">↗</span>
-          </button>
-          <button type="button" className="operator-action" onClick={() => navigate("/operator/providers")}>
-            <span><strong>Check provider network</strong><small>See active provider profiles and current status</small></span><span aria-hidden="true">↗</span>
-          </button>
-        </section>
+          </dl>
+        </section>}
       </div>
-
-      <div className="operator-home__footer-note">
-        <span className="operator-home__footer-rule" aria-hidden="true" />
-        <p>Access and coverage are separate decisions. A provider can be active before serving its first Zonity.</p>
-      </div>
-    </section>
-  );
+    </div>
+  </section>;
 }

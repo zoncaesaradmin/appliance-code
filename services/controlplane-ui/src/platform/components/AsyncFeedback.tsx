@@ -9,5 +9,5 @@ export function ResourceState(props: { loading: boolean; refreshing?: boolean; d
 }
 
 export function ActionFeedback(props: { working: boolean; error: string; message: string }) {
-  return <>{props.working && <p role="status">Saving…</p>}{props.error && <p className="workspace-feedback workspace-feedback--error" role="alert">{props.error}</p>}{props.message && <p className="workspace-feedback" role="status">{props.message}</p>}</>;
+  return <>{props.working && !props.error && !props.message && <p role="status">Saving…</p>}{props.error && <p className="workspace-feedback workspace-feedback--error" role="alert">{props.error}</p>}{props.message && <p className="workspace-feedback" role="status">{props.message}</p>}</>;
 }

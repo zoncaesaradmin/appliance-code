@@ -1,0 +1,68 @@
+.operator-provider-section {
+  display: grid;
+  gap: var(--workspace-space-3);
+}
+
+.operator-provider-section h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.operator-assignments {
+  padding-block-end: var(--workspace-space-4);
+  border-block-end: 1px solid var(--workspace-border);
+}
+
+.workspace-form.operator-assignments__search {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--workspace-space-2);
+  margin: 0;
+}
+
+.operator-workspace-page .operator-assignments__search .button { min-block-size: 3.125rem; }
+
+.workspace-resource.operator-provider-row,
+.workspace-resource.operator-assignment-row {
+  padding: var(--workspace-space-3) var(--workspace-space-4);
+}
+
+.operator-assignment-row__heading,
+.operator-assignment-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--workspace-space-2) var(--workspace-space-4);
+}
+
+.operator-provider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--workspace-space-2);
+}
+
+.operator-assignment-row__heading { justify-content: space-between; }
+.operator-provider-row > div,
+.operator-assignment-row__heading > div:first-child { min-inline-size: 0; }
+
+.workspace-resource.operator-provider-row p,
+.operator-assignment-row__heading p { margin-block: var(--workspace-space-1) 0; }
+
+.workspace-form.operator-assignment-form {
+  gap: var(--workspace-space-2);
+  margin-block: var(--workspace-space-3) 0;
+  padding-block-start: var(--workspace-space-3);
+  border-block-start: 1px solid var(--workspace-border);
+}
+
+.workspace-resource .operator-assignment-form p { margin: 0; }
+.operator-assignment-form__warning { color: var(--state-warning); }
+.operator-assignment-form > div > .workspace-feedback { margin-block-end: var(--workspace-space-2); }
+.operator-assignment-row > .workspace-feedback { margin-block: var(--workspace-space-2) 0; }
+
+@media (max-width: 34rem) {
+  .operator-assignment-form .workspace-actions { gap: var(--workspace-space-2); }
+  .operator-assignment-form .workspace-actions .button { padding-inline: var(--workspace-space-3); }
+}

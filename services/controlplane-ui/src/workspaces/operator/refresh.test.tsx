@@ -47,24 +47,38 @@ it("keeps dirty edits paired with their original version until explicit conflict
 it("loads dashboard counts with one bounded read and distinguishes an unavailable owner from zero", async () => {
   api.getOverview.mockResolvedValueOnce({ pending_request_count: 300, enabled_offering_count: 2, provider_count: null, provider_statistics_available: false, recent_pending_requests: [] });
   await render(true);
-  const counts = () => Array.from(element.querySelectorAll(".operator-home__brief strong")).map((item) => item.textContent);
-  expect(counts()).toEqual(["300", "—", "2"]);
-  expect(element.textContent).toContain("Provider count unavailable");
+  const counts = () => Array.from(element.querySelectorAll('[aria-labelledby="overview-network"] dd')).map((item) => item.textContent);
+  expect(counts()).toEqual(["Unavailable", "2"]);
   expect(api.getOverview).toHaveBeenCalledTimes(1);
   expect(api.listOperatorProviders).not.toHaveBeenCalled();
   expect(api.listOperatorOfferingAccessRequests).not.toHaveBeenCalled();
   expect(api.listOfferingCatalog).not.toHaveBeenCalled();
   await act(async () => { await cache.invalidate([operatorResources.overview]); });
-  expect(counts()).toEqual(["300", "125", "2"]);
+  expect(counts()).toEqual(["125", "2"]);
 });
 
 it("retries the overview without traversing providers or request pages", async () => {
   api.getOverview.mockRejectedValueOnce(new Error("Overview unavailable"));
   await render(true);
   expect(element.textContent).toContain("Overview unavailable");
-  await click("Try again");
+  await click("Retry overview");
   expect(api.getOverview).toHaveBeenCalledTimes(2);
   expect(api.listOperatorProviders).not.toHaveBeenCalled();
   expect(api.listOperatorOfferingAccessRequests).not.toHaveBeenCalled();
   expect(api.listOfferingCatalog).not.toHaveBeenCalled();
+});
+
+it("marks retained counts after a refresh failure and suppresses the successful empty state", async () => {
+  api.getOverview.mockResolvedValueOnce({ pending_request_count: 0, enabled_offering_count: 2, provider_count: 0,
+    provider_statistics_available: true, recent_pending_requests: [] });
+  await render(true);
+  expect(element.textContent).toContain("No pending offering access requests.");
+  api.getOverview.mockRejectedValueOnce(new Error("Overview unavailable"));
+  await act(async () => { await cache.invalidate([operatorResources.overview]); });
+  expect(element.textContent).toContain("Requests and counts are from the last successful load.");
+  expect(element.textContent).not.toContain("No pending offering access requests.");
+  expect(element.querySelector('[aria-labelledby="overview-network"] dd')?.textContent).toBe("0");
+  await click("Retry overview");
+  expect(element.textContent).not.toContain("last successful load");
+  expect(api.getOverview).toHaveBeenCalledTimes(3);
 });

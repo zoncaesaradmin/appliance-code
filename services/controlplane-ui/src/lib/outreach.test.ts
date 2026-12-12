@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOutreachPhones } from "./outreach";
+import { ApiError } from "../platform/api/transport";
+import { isOutreachRejection, parseOutreachPhones } from "./outreach";
 
 describe("parseOutreachPhones", () => {
   it("accepts comma- and newline-separated digits-only international numbers", () => {
@@ -24,5 +25,16 @@ describe("parseOutreachPhones", () => {
       invalid: [],
       duplicates: ["919008098363"]
     });
+  });
+});
+
+describe("isOutreachRejection", () => {
+  it("distinguishes rejection before submission from an uncertain response", () => {
+    expect(isOutreachRejection(new ApiError(400, "channel is unavailable\n"))).toBe(true);
+    expect(isOutreachRejection(new ApiError(502, "outreach preparation is unavailable"))).toBe(true);
+    expect(isOutreachRejection(new ApiError(503, "outreach is unavailable"))).toBe(true);
+    expect(isOutreachRejection(new ApiError(502, "outreach delivery failed"))).toBe(false);
+    expect(isOutreachRejection(new ApiError(503, "A response could not be confirmed"))).toBe(false);
+    expect(isOutreachRejection(new ApiError(0, "Connection lost"))).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { randomUUID } from "../../lib/randomUUID";
 import type { MenuItem, MenuProductUpdate } from "./api";
 
@@ -23,12 +23,14 @@ function minorPrice(price: string, currency: string) {
   return Number.isSafeInteger(amount) && amount <= 1_000_000_000 ? amount : undefined;
 }
 
-export function MenuProductEditor({ items, provider, slug, heading: Heading, disabled, onSave, onSaveVariant, onClose }: {
+export function MenuProductEditor({ items, provider, slug, heading: Heading, disabled, saving, feedback, onSave, onSaveVariant, onClose }: {
   items?: MenuItem[];
   provider: string;
   slug: string;
   heading: "h2" | "h3";
   disabled: boolean;
+  saving: boolean;
+  feedback?: ReactNode;
   onSave: (input: MenuProductUpdate) => void;
   onSaveVariant?: (input: MenuItem, onSaved: (saved: MenuItem) => void) => void;
   onClose: () => void;
@@ -41,6 +43,11 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
     price: String(variant.price_minor / 10 ** minorDigits(variant.currency)), currency: variant.currency
   })) ?? [{ key: "variant-0", name: "", price: "", currency: "INR" }]);
   const [error, setError] = useState("");
+  const savedVersions = new Map(items?.map(variant => [variant.id, variant.version]));
+  const savedDraft = variants.flatMap(variant => variant.item ? [variant.item] : []);
+  const changed = !!items && (items.length !== savedDraft.length ||
+    savedDraft.some(variant => savedVersions.get(variant.id) !== variant.version));
+  const blocked = disabled || changed;
 
   function updateVariant(key: string, values: Partial<VariantDraft>) {
     setVariants(current => current.map(row => row.key === key ? { ...row, ...values } : row));
@@ -53,7 +60,7 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled) return;
+    if (blocked) return;
     setError("");
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") ?? "").trim();
@@ -93,7 +100,7 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
 
   return <form className={item ? "offering-menu-stack" : "offering-menu-product offering-menu-stack"} onSubmit={submit}>
     <Heading>{item ? "Edit item" : "Add item"}</Heading>
-    <fieldset className="offering-menu-stack offering-menu-fields" disabled={disabled}>
+    <fieldset className="offering-menu-stack offering-menu-fields" disabled={blocked}>
       <label className="workspace-field">Item name
         <input autoFocus className="workspace-input" name="name" defaultValue={item?.name} required maxLength={160} />
       </label>
@@ -128,12 +135,13 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
         </div>)}
         <div><button type="button" className="button button--secondary" aria-label="Add another variant" onClick={addVariant}>Add another</button></div>
       </fieldset>
-      <div className="offering-menu-quantity">
-        <button type="submit" className="button button--primary">Save item</button>
-        <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
-      </div>
     </fieldset>
+    <div className="offering-menu-quantity">
+      <button type="submit" className="button button--primary" disabled={blocked}>Save item</button>
+      <button type="button" className="button button--secondary" onClick={onClose} disabled={saving}>Cancel</button>
+    </div>
     {error && <p role="alert">{error}</p>}
+    {changed ? <p role="alert">This item changed. Reopen it before saving again.</p> : feedback}
   </form>;
 }
 

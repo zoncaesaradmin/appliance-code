@@ -39,14 +39,14 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   const route = providerRoute(props.pathname);
   if (!route) return <section><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
-  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1 className="sr-only">Work</h1></section>;
+  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} businessName={provider.name} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="mobile-workspace__page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
     return <ProviderProfilePage key={provider?.id || "new"} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
   if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;
   if (route === "menus") return provider?.active && role === "provider-admin"
-    ? <ProviderMenusPage key={provider.id} providerID={provider.id} />
+    ? <ProviderMenusPage key={provider.id} provider={provider} />
     : <section className="mobile-workspace__page"><h1 className="sr-only">Offering menus</h1><p>Only provider admins can manage offering menus.</p></section>;
   if (route === "zonities") return provider?.active && role === "provider-admin"
     ? <ProviderZonitiesPage key={provider.id} provider={provider} />

@@ -45,10 +45,10 @@ export function RouteView(props: {
     return <OperatorProvidersPage pathname={props.pathname} />;
   }
   if (props.pathname === "/operator/users" || props.pathname.startsWith("/operator/users/")) {
-    return <OperatorUsersPage pathname={props.pathname} />;
+    return <OperatorUsersPage pathname={props.pathname} permissions={props.session.permissions} />;
   }
-  if (props.pathname.startsWith("/operator/outreach")) {
-    return <OutreachPage pathname={props.pathname} />;
+  if (props.pathname === "/operator/outreach" || props.pathname.startsWith("/operator/outreach/")) {
+    return <OutreachPage pathname={props.pathname} permissions={props.session.permissions} />;
   }
   if (props.pathname.startsWith("/account")) {
     return (

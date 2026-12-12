@@ -54,6 +54,8 @@ it("applies two independent review completions and suppresses a duplicate row wr
   expect(requests.action.workingFor("one")).toBe(true); expect(requests.action.workingFor("two")).toBe(false);
   await act(async () => { finish.one({ ...request("one"), status: "approved", version: 2 }); await first; });
   expect(requests.requests.data?.requests.map((item) => item.status)).toEqual(["approved", "rejected"]);
+  expect(requests.action.feedbackFor("one").message).toContain("approved");
+  expect(requests.action.feedbackFor("two").message).toContain("rejected");
   expect(overview).toHaveBeenCalledTimes(3); expect(api.listOperatorOfferingAccessRequests).toHaveBeenCalledTimes(1);
   expect(providerRead).toHaveBeenCalledTimes(1);
 });

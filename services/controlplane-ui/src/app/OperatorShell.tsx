@@ -1,22 +1,17 @@
 import React, { useState } from "react";
 import { navigate } from "../lib/navigate";
-import { isSystemAdministrator } from "../navigation";
 import { RouteView } from "../shell/RouteView";
 import type { Session } from "../types";
 import "../platform/components/workspace.css";
 import "../platform/components/workspace-header.css";
 import "../workspaces/operator/shell.css";
-import { operatorNavigation as operatorPaths } from "../workspaces/operator/routes";
+import { canSendOutreach, operatorNavigation as operatorPaths, operatorUserAccess } from "../workspaces/operator/routes";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { useAccountMenu } from "../platform/components/useAccountMenu";
 import { captureAuthSession } from "../auth";
 
 export function OperatorShell(props: Parameters<typeof OperatorShellContent>[0]) {
   return <ResourceBoundary audience={`operator:${props.session.operatorUserId}`} key={`${props.session.operatorUserId}:${captureAuthSession().generation}`}><OperatorShellContent {...props} /></ResourceBoundary>;
-}
-
-function hasPermission(session: Session, permission: string): boolean {
-  return session.permissions.some((item) => item.trim().toLowerCase() === permission);
 }
 
 function OperatorShellContent(props: {
@@ -28,7 +23,8 @@ function OperatorShellContent(props: {
 }): React.JSX.Element {
   const menu = useAccountMenu(props.pathname);
   const [signingOut, setSigningOut] = useState(false);
-  const canManageUsers = isSystemAdministrator(props.session) || hasPermission(props.session, "operators.create");
+  const userAccess = operatorUserAccess(props.session.permissions);
+  const outreachAccess = canSendOutreach(props.session.permissions);
 
   async function signOut(): Promise<void> {
     setSigningOut(true);
@@ -42,8 +38,8 @@ function OperatorShellContent(props: {
   return (
     <div className="operator-shell">
       <header className="workspace-header-frame operator-shell__header">
-        <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")} aria-label="Operator workspace home">
-          <img className="operator-shell__logo" src="/logo-circle.png" alt="Zonited" />
+        <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")}>
+          <img className="operator-shell__logo" src="/logo-circle.png" alt="" />
           <span>
             <strong>Zonited</strong>
             <small>Operator Dashboard</small>
@@ -82,7 +78,7 @@ function OperatorShellContent(props: {
 
       <nav className="operator-shell__nav" aria-label="Operator workspace">
         <div className="operator-shell__nav-inner">
-          {operatorPaths.map((entry) => {
+          {operatorPaths.filter(entry => entry.path !== "/operator/outreach" || outreachAccess).map((entry) => {
             const active = props.pathname === entry.path;
             return (
               <button
@@ -96,7 +92,7 @@ function OperatorShellContent(props: {
               </button>
             );
           })}
-          {canManageUsers ? (
+          {userAccess.canRead || userAccess.canCreate ? (
             <button
               type="button"
               className={props.pathname.startsWith("/operator/users") ? "operator-shell__tab operator-shell__tab--active" : "operator-shell__tab"}

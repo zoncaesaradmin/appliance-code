@@ -155,8 +155,8 @@ it("shows a partial profile and an activity empty state without links to offerin
 
   await open("/app/activity");
   const activity = element.querySelector(".mobile-workspace__page")!;
-  expect(activity.querySelector("h1.sr-only")?.textContent).toBe("Activity");
-  expect(Array.from(activity.querySelectorAll(":scope > :not(.sr-only)"), child => [child.tagName, child.textContent])).toEqual([["P", "No activity yet."]]);
+  expect(activity.querySelector("h1")?.textContent).toBe("Activity");
+  expect(Array.from(activity.children, child => [child.tagName, child.textContent])).toEqual([["H1", "Activity"], ["P", "No activity yet."]]);
   expect(api.memberships).toHaveBeenCalledOnce();
 });
 

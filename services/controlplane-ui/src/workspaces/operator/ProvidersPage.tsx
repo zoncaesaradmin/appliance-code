@@ -1,22 +1,40 @@
 import React, { useState } from "react";
-import { Card, EmptyState } from "../../components";
+import { EmptyState } from "../../components";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { useResource } from "../../platform/useResource";
 import { operatorClient } from "./api";
 import { StatusBadge } from "../../platform/components/StatusBadge";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { operatorResources } from "./resources";
 import { OperatorZonityAdministrators } from "./ZonityAdministrators";
+import "./providers.css";
 
 export function OperatorProviderNetworkPage() {
   const providers = useResource(operatorClient.listOperatorProviders, { key: operatorResources.providers });
   const [managingZonities, setManagingZonities] = useState(false);
-  return <Card title="Provider network" subtitle="Provider identity is independent of offering participation and coverage.">
-    <div className="workspace-actions">
-      <button className="button button--secondary" type="button" aria-expanded={managingZonities}
-        onClick={() => setManagingZonities(open => !open)}>Zonity administrators</button>
+  return <section className="operator-workspace-page">
+    <WorkspacePageHeading title="Providers">
+      <button className="button button--secondary" type="button" aria-expanded={managingZonities} aria-controls="operator-zonity-administrators"
+        onClick={() => setManagingZonities(open => !open)}>{managingZonities ? "Close assignments" : "Zonity administrators"}</button>
+    </WorkspacePageHeading>
+    <div id="operator-zonity-administrators" hidden={!managingZonities}>
+      {managingZonities && <OperatorZonityAdministrators />}
     </div>
-    {managingZonities && <OperatorZonityAdministrators />}
-    <ResourceState {...providers} label="provider network" />
-    {providers.data && (providers.data.length ? <div className="workspace-list">{providers.data.map((provider) => <div key={provider.id} className="workspace-resource workspace-resource__heading"><div><strong>{provider.name}</strong><p>{provider.description || "No description"}</p></div><StatusBadge status={provider.active ? "active" : "inactive"} label={provider.active ? "Active" : "Inactive"} /></div>)}</div> : <EmptyState message="No providers yet." />)}
-  </Card>;
+    <section aria-labelledby="operator-provider-network" className="operator-provider-section">
+      <h2 id="operator-provider-network">Provider network</h2>
+      <ResourceState {...providers} label="provider network" />
+      {!!providers.data?.length && <ul className="workspace-list operator-workspace-list">
+        {providers.data.map((provider) => <li key={provider.id} className="workspace-resource operator-provider-row">
+          <div>
+            <strong>{provider.name}</strong>
+            <p className="workspace-muted">{provider.provider_type === "internal" ? "Internal provider" : "External provider"}</p>
+            {provider.managed_zonities?.map(zonity => <p key={zonity.id} className="workspace-muted">{zonity.name}</p>)}
+            {provider.description && <p className="workspace-muted">{provider.description}</p>}
+          </div>
+          <StatusBadge status={provider.active ? "active" : "inactive"} label={provider.active ? "Active" : "Inactive"} />
+        </li>)}
+      </ul>}
+      {providers.data?.length === 0 && !providers.error && !providers.refreshing && <EmptyState message="No providers yet." />}
+    </section>
+  </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ResourceLink } from "../../platform/ResourceLink";
-import { ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
 import { ApiError } from "../../platform/api/transport";
 import { randomUUID } from "../../lib/randomUUID";
@@ -154,42 +155,67 @@ export function CustomerCart() {
   const { resource, action, update } = useCart(zone, membership.operator_account_id ?? "");
   const checkout = useAction();
   const keys = useRef(new Map<string, string>());
-  const [reviewed, setReviewed] = useState("");
+  const [reviewed, setReviewed] = useState<{ groupKey: string; quote: string }>();
   const [detailsByGroup, setDetailsByGroup] = useState<Record<string, string>>({});
   const [priceChanged, setPriceChanged] = useState(false);
   const previousPrices = useRef(new Map<string, string>());
   const status = useRef<HTMLParagraphElement>(null);
+  const problem = useRef<HTMLParagraphElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (checkout.message) status.current?.focus(); }, [checkout.message]);
-  return <div className="offering-menu-stack">
-    <h1 className="sr-only">Cart</h1>
+  useEffect(() => { if (priceChanged && checkout.error) problem.current?.focus(); }, [checkout.error, priceChanged]);
+  useEffect(() => { if (reviewed) reviewHeading.current?.focus(); }, [reviewed]);
+  const busy = action.working || checkout.working || resource.refreshing || !!resource.error;
+  return <div className="offering-menu-stack customer-checkout">
+    <WorkspacePageHeading title="Cart" scope={{ label: "Your locality", name: membership.name }}>
+      <ResourceLink className="workspace-inline-link" href="/app/offerings">Continue browsing</ResourceLink>
+    </WorkspacePageHeading>
     <ResourceState {...resource} label="cart" />
+    <ActionFeedback working={action.working} error={action.error} message="" />
+    {checkout.working && !checkout.message && <p role="status">Placing order…</p>}
+    {checkout.error && <p className="workspace-feedback workspace-feedback--error" ref={problem} tabIndex={-1} role="alert">
+      {priceChanged ? "Your cart, prices, or availability changed. Review the updated order before placing it." : checkout.error}
+    </p>}
+    {checkout.message && <p className="workspace-feedback customer-checkout__confirmation" ref={status} tabIndex={-1} role="status">
+      {checkout.message} <ResourceLink className="workspace-inline-link" href="/app/activity">View activity</ResourceLink>
+    </p>}
     {resource.data === null && <p>Ordering is unavailable on this appliance.</p>}
-    {resource.data?.lines.length === 0 && !resource.error && <p>Your cart is empty.</p>}
+    {resource.data?.lines.length === 0 && !resource.error && !checkout.message && <p>Your cart is empty.</p>}
     {resource.data?.groups.map(group => {
       const groupKey = `${group.provider_id}:${group.currency}`;
+      const reviewing = reviewed?.groupKey === groupKey && reviewed.quote === group.quote;
       const details = detailsByGroup[groupKey] ?? "";
       const lines = resource.data?.lines.filter(line => line.provider_id === group.provider_id && line.currency === group.currency) ?? [];
       return <section className="offering-menu-product offering-menu-stack" key={groupKey}>
         <h2>{group.provider_name || "Provider order"}</h2>
         <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row" key={line.id}>
-          <div><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available ? money(line.price_minor, line.currency) : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div></div>
-          <Quantity label={line.name} value={line.quantity} disabled={action.working || checkout.working || !!resource.error || !line.available} onChange={qty => { setReviewed(""); update(line.id, qty); }} />
-          {!line.available && <button type="button" className="button button--secondary" disabled={action.working || checkout.working} onClick={() => update(line.id, 0)}>Remove</button>}
+          <div><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
+            ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`
+            : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div></div>
+          <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={qty => { setReviewed(undefined); update(line.id, qty); }} />
+          {!line.available && <button type="button" className="button button--secondary" disabled={busy} onClick={() => update(line.id, 0)}>Remove</button>}
         </li>)}</ul>
-        {reviewed === group.quote && <label className="workspace-field">Additional instructions (optional)
-          <textarea className="workspace-input" value={details} maxLength={300} onChange={event => { const value = event.target.value; setDetailsByGroup(current => ({ ...current, [groupKey]: value })); }} />
-        </label>}
-        <div className="offering-menu-row"><strong>{money(group.total_minor, group.currency)}</strong>
-          {reviewed !== group.quote ? <button type="button" className="button button--secondary" disabled={!group.available || action.working || checkout.working || !!resource.error} onClick={() => { setReviewed(group.quote); setPriceChanged(false); }}>Review order</button>
-            : <button type="button" className="button button--primary" disabled={!group.available || action.working || checkout.working || !!resource.error} onClick={() => {
+        {reviewing && <div className="customer-checkout__review">
+          <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>
+          <label className="workspace-field">Additional instructions (optional)
+            <textarea className="workspace-input" value={details} maxLength={300} disabled={checkout.working} onChange={event => { const value = event.target.value; setDetailsByGroup(current => ({ ...current, [groupKey]: value })); }} />
+          </label>
+        </div>}
+        <div className="offering-menu-row customer-checkout__total"><div><span className="workspace-muted">Order total</span><br /><strong>{money(group.total_minor, group.currency)}</strong></div>
+          {!reviewing ? <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={() => {
+            checkout.clearFeedback();
+            setReviewed({ groupKey, quote: group.quote });
+            setPriceChanged(false);
+          }}>Review order</button>
+            : <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={() => {
               const intent = JSON.stringify([group.quote, details.trim()]);
               const key = keys.current.get(intent) ?? randomUUID(); keys.current.set(intent, key);
               previousPrices.current = new Map(lines.map(line => [line.id, `${line.currency}:${line.price_minor}`]));
               void checkout.run(async () => {
                 try { return await commerceAPI.checkout(zone, group, key, details.trim()); }
-                catch (error) { if (error instanceof ApiError && error.status === 409) { setReviewed(""); setPriceChanged(true); } throw error; }
+                catch (error) { if (error instanceof ApiError && error.status === 409) { setReviewed(undefined); setPriceChanged(true); } throw error; }
               }, async () => {
-                setReviewed("");
+                setReviewed(undefined);
                 await resource.invalidate([customerResources.orders], false, false);
                 return await resource.reconcile();
               }, "Order placed.", async () => {
@@ -200,7 +226,5 @@ export function CustomerCart() {
         </div>
       </section>;
     })}
-    {(action.error || checkout.error) && <p role="alert">{priceChanged ? "Your cart, prices, or availability changed. Review the updated order before placing it." : action.error || checkout.error}</p>}
-    {checkout.message && <p ref={status} tabIndex={-1} role="status">{checkout.message} <ResourceLink href="/app/activity">View activity</ResourceLink></p>}
   </div>;
 }

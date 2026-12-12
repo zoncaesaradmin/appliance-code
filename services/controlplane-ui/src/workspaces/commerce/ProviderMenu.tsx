@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import { RowActionsMenu } from "../../components/RowActionsMenu";
 import { ResourceLink } from "../../platform/ResourceLink";
-import { ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, money, type MenuItem, type MenuProductUpdate } from "./api";
@@ -27,14 +27,27 @@ export function ProviderMenu(props: ProviderMenuScope) {
   </section>;
 }
 
-export function ProviderMenuContent({ provider, slug, zonities, search, offeringName }: ProviderMenuScope & { offeringName?: string }) {
+export function ProviderMenuContent({ provider, slug, zonities, search, offeringName, catalogUnconfirmed }: ProviderMenuScope & {
+  offeringName?: string; catalogUnconfirmed?: boolean;
+}) {
   const resource = useResource(signal => commerceAPI.providerMenu(provider, slug, signal), { key: ["provider", "menu", provider, slug] });
   const [editor, setEditor] = useState<{ productID?: string }>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const action = useAction();
+  const stale = !!resource.error || !!resource.refreshing || !!catalogUnconfirmed;
+  const feedback = <ActionFeedback {...action} />;
+  function openEditor(next: { productID?: string }) {
+    action.clearFeedback();
+    setEditor(next);
+  }
+  function closeEditor() {
+    action.clearFeedback();
+    setEditor(undefined);
+  }
   const ItemHeading = offeringName ? "h3" : "h2";
   const products = new Map<string, MenuItem[]>();
   for (const item of resource.data ?? []) products.set(item.product_id, [...products.get(item.product_id) ?? [], item]);
+  const missingEditorItem = !!editor?.productID && !!resource.data && !products.has(editor.productID);
   function save(input: MenuItem, onSaved?: (saved: MenuItem) => void) {
     void action.run(() => commerceAPI.saveItem(input), saved => {
       resource.update(current => current.map(item => {
@@ -49,7 +62,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
       try {
         return await commerceAPI.saveProduct(input);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) throw new Error("This item changed. Reopen it before saving again.");
+        if (error instanceof ApiError && error.status === 409) throw new ApiError(409, "This item changed. Reopen it before saving again.");
         throw error;
       }
     }, ({ items }) => {
@@ -75,12 +88,17 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
         <span className="workspace-muted provider-menu-count">{products.size} {products.size === 1 ? "item" : "items"}</span>
         <button type="button" className="button button--primary"
           aria-label={offeringName ? `Add item to ${offeringName}` : undefined}
-          onClick={() => setEditor({})} disabled={action.working || !!editor}>Add item</button>
+          onClick={() => openEditor({})} disabled={stale || action.working || !!editor}>Add item</button>
       </div>}
     </header>}
     <ResourceState {...resource} label="offering menu" />
-    {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={action.working} onSave={save} search={search} /> : <>
-      {editor && !editor.productID && <MenuProductEditor provider={provider} slug={slug} heading={ItemHeading} disabled={action.working} onSave={saveProduct} onClose={() => setEditor(undefined)} />}
+    {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={stale || action.working} onSave={save} search={search} /> : <>
+      {editor && !editor.productID && <MenuProductEditor provider={provider} slug={slug} heading={ItemHeading}
+        disabled={stale || action.working} saving={action.working} feedback={feedback} onSave={saveProduct} onClose={closeEditor} />}
+      {missingEditorItem && <div className="workspace-feedback" role="alert">
+        <p>This item is no longer in the menu.</p>
+        <button type="button" className="button button--secondary" onClick={closeEditor}>Close editor</button>
+      </div>}
       {!!products.size && <ul className="offering-menu-list provider-menu-items" aria-label={offeringName ? `${offeringName} items` : "Menu items"}>{[...products].map(([id, items]) => {
         const product = items.find(item => item.id === id) ?? items[0];
         const editing = editor?.productID === id;
@@ -99,8 +117,8 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
               <span className="provider-menu-item__price">{from && <span className="sr-only">From </span>}{money(minimum, product.currency)}{from && <span aria-hidden="true">+</span>}</span>
             </button>
             <RowActionsMenu label={`Actions for ${product.name}`} actions={[
-              { id: "edit", label: "Edit", disabled: action.working || !!editor, onSelect: () => setEditor({ productID: id }) },
-              { id: "delete", label: "Delete item", disabled: action.working || !!editor, onSelect: () => deleteProduct(id, product.name) }
+              { id: "edit", label: "Edit", disabled: stale || action.working || !!editor, onSelect: () => openEditor({ productID: id }) },
+              { id: "delete", label: "Delete item", disabled: stale || action.working || !!editor, onSelect: () => deleteProduct(id, product.name) }
             ]} />
           </div>
           <div id={detailsID} className="provider-menu-item__details" hidden={!isExpanded}>
@@ -111,13 +129,12 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
           </div>
           {items.some(item => !item.published) && <p className="workspace-muted">Some variants are paused. Edit the item to publish them.</p>}
           {editing && <div id={editorID} className="offering-menu-product">
-            <MenuProductEditor items={items} provider={provider} slug={slug} heading={ItemHeading} disabled={action.working}
-              onSave={saveProduct} onSaveVariant={save} onClose={() => setEditor(undefined)} />
+            <MenuProductEditor items={items} provider={provider} slug={slug} heading={ItemHeading} disabled={stale || action.working}
+              saving={action.working} feedback={feedback} onSave={saveProduct} onSaveVariant={save} onClose={closeEditor} />
           </div>}
         </li>;
       })}</ul>}
     </>)}
-    {action.message && <p role="status">{action.message}</p>}
-    {action.error && <p role="alert">{action.error}</p>}
+    {!editor && feedback}
   </div>;
 }

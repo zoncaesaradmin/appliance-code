@@ -32,39 +32,70 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>, option
   return { ...state, retry, reconcile, revalidate, update, setData, invalidate: client.invalidate.bind(client) };
 }
 
+type ActionOutcome = { error?: string; message?: string };
+type ActionFeedbackState = {
+  byKey: Map<string, ActionOutcome>;
+  errorKey?: string;
+  messageKey?: string;
+};
+
 export function useAction() {
   const scope = useResourceClient();
   const active = useRef(false);
   const busy = useRef(new Set<string>());
   const [workingKeys, setWorkingKeys] = useState<Set<string>>(new Set());
   const working = workingKeys.size > 0;
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<ActionFeedbackState>(() => ({ byKey: new Map() }));
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+
+  function record(key: string, kind: keyof ActionOutcome, value: string) {
+    setFeedback(current => {
+      const byKey = new Map(current.byKey);
+      byKey.set(key, { ...byKey.get(key), [kind]: value });
+      return { ...current, byKey, [kind === "error" ? "errorKey" : "messageKey"]: key };
+    });
+  }
+
+  function clearFeedback(key?: string) {
+    setFeedback(current => {
+      const byKey = key === undefined ? new Map<string, ActionOutcome>() : new Map(current.byKey);
+      if (key !== undefined) byKey.delete(key);
+      return { byKey };
+    });
+  }
+
   async function run<T>(action: () => Promise<T>, onSuccess: (result: T) => unknown, success: string | ((result: T) => string), reconcileOnError?: () => unknown, key = "form") {
     if (busy.current.has(key)) return;
     busy.current.add(key);
-    setWorkingKeys(new Set(busy.current)); setError(""); setMessage("");
+    setWorkingKeys(new Set(busy.current)); clearFeedback(key);
     try {
       const result = await action();
       if (scope && !scope.current()) return;
       if (scope || active.current) {
-        if (active.current) setMessage(typeof success === "function" ? success(result) : success);
+        if (active.current) record(key, "message", typeof success === "function" ? success(result) : success);
+        const refreshError = "Saved, but the latest view could not be loaded. Refresh the affected section.";
         try {
           const refreshed = await onSuccess(result);
-          if (active.current && reconciliationFailed(refreshed)) setError("Saved, but the latest view could not be loaded. Refresh the affected section.");
+          if (active.current && reconciliationFailed(refreshed)) record(key, "error", refreshError);
         } catch {
-          if (active.current) setError("Saved, but the latest view could not be loaded. Refresh the affected section.");
+          if (active.current) record(key, "error", refreshError);
         }
       }
     } catch (reason) {
       if (scope && !scope.current()) return;
-      if (active.current) setError(reason instanceof Error ? reason.message : "Request failed.");
+      if (active.current) record(key, "error", reason instanceof Error ? reason.message : "Request failed.");
       await reconcileMutationFailure(reason, scope, reconcileOnError);
     } finally {
       busy.current.delete(key);
       if (active.current) setWorkingKeys(new Set(busy.current));
     }
   }
-  return { working, workingFor: (key: string) => workingKeys.has(key), error, message, run };
+  const { byKey, errorKey, messageKey } = feedback;
+  return {
+    working, workingFor: (key: string) => workingKeys.has(key),
+    feedbackFor: (key: string) => ({ error: byKey.get(key)?.error ?? "", message: byKey.get(key)?.message ?? "" }),
+    error: (errorKey === undefined ? "" : byKey.get(errorKey)?.error) ?? "", errorKey,
+    message: (messageKey === undefined ? "" : byKey.get(messageKey)?.message) ?? "", messageKey,
+    run, clearFeedback
+  };
 }

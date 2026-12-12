@@ -127,8 +127,8 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/work");
   const workPage = element.querySelector(".mobile-workspace__page")!;
-  expect(workPage.querySelector("h1.sr-only")?.textContent).toBe("Work");
-  expect(workPage.querySelector(":scope > :not(.sr-only)")).toBeNull();
+  expect(workPage.querySelector("h1")?.textContent).toBe("Work");
+  expect(workPage.textContent).toContain("No work orders yet.");
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
@@ -605,7 +605,7 @@ it("edits each offering's items in one form with independent variant prices and 
   api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
   await render("/provider/menus");
   expect(api.listOrderStatistics).not.toHaveBeenCalled();
-  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offering menus");
+  expect(element.querySelector("h1")?.textContent).toBe("Offering menus");
   const cards = [...element.querySelectorAll(".provider-menu-sections > li.workspace-resource")];
   expect(cards.map(card => card.querySelector("header h2")?.textContent)).toEqual(["Water can", "Laundry"]);
   expect(cards[0].querySelector("header button")?.textContent).toBe("Add item");
@@ -863,14 +863,14 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   const near = element.querySelector<HTMLDetailsElement>("details")!;
   expect(near.open).toBe(false);
   expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
-  expect(near.querySelector('[aria-label="1 enabled offering"]')?.textContent).toBe("1");
+  expect(near.querySelector('[aria-label="1 enabled offering"]')?.textContent).toBe("1 enabled");
   await act(async () => near.querySelector("summary")?.click());
   expect(near.open).toBe(true);
   expect(near.querySelector<HTMLButtonElement>('[aria-label="Enable Delivery in Near Court"]')?.disabled).toBe(true);
   await click('[aria-label="Enable Laundry in Near Court"]');
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
   expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
-  expect(near.querySelector('[aria-label="2 enabled offerings"]')?.textContent).toBe("2");
+  expect(near.querySelector('[aria-label="2 enabled offerings"]')?.textContent).toBe("2 enabled");
   expect(near.querySelector('[aria-label="Disable Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
   await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);

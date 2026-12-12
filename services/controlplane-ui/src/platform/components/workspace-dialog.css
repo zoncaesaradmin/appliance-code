@@ -31,6 +31,21 @@
   width: min(70rem, 100%);
 }
 
+dialog.workspace-dialog:not([open]) {
+  display: none;
+}
+
+dialog.workspace-dialog {
+  --dialog-inset-top: max(var(--workspace-space-4), env(safe-area-inset-top));
+  --dialog-inset-bottom: max(var(--workspace-space-4), env(safe-area-inset-bottom));
+  width: min(38rem, calc(100% - 2 * var(--workspace-space-4)));
+  margin: auto;
+}
+
+dialog.workspace-dialog::backdrop {
+  background: rgba(59, 44, 44, 0.48);
+}
+
 .workspace-dialog__header {
   display: flex;
   align-items: flex-start;

@@ -30,3 +30,14 @@ export function parseOutreachPhones(value: string): ParsedOutreachPhones {
 
   return { phones, invalid, duplicates };
 }
+import { ApiError } from "../platform/api/transport";
+
+
+/** Only errors known to precede channel submission can be retried from this batch. */
+export function isOutreachRejection(reason: unknown): boolean {
+  if (!(reason instanceof ApiError)) return false;
+  const detail = reason.detail.trim();
+  return reason.status === 400 || reason.status === 415 ||
+    (reason.status === 503 && detail === "outreach is unavailable") ||
+    (reason.status === 502 && detail === "outreach preparation is unavailable");
+}

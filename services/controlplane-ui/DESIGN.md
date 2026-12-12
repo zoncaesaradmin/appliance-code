@@ -34,7 +34,7 @@ routes and the console versus application palette boundaries remain unchanged.
 - Primary action: resolve provider access and keep the offering catalog ready for service
 - Adjectives: grounded, decisive, local, accountable
 - Aesthetic essence: warm operations desk / provider network ledger / quiet urgency
-- Signature move: a single dark service brief with open work, live provider count, enabled offering count, and one request-queue action replaces appliance telemetry and generic dashboard cards as the landing-page focus
+- Signature move: a compact burgundy pending count and one queue action sit above the recent requests, with service-network shortcuts and supporting counts nearby
 - The operator shell is used by local operator-member sessions. It must not show appliance readiness, DNS, build, profile, or capability details; those remain in the administrator shell.
 - The bootstrap/system administrator keeps the existing appliance console and can reach operator administration from that context. Operator-member navigation exposes only application workflows needed for provider and offering operations.
 - The operator landing page is state-based: offering-access requests needing review, active providers, and enabled offerings are the first-order signals. Provider profile completion is self-service; offering access and coverage remain separate workflows. Network-load failures stay inline and recoverable with a retry action.
@@ -84,9 +84,8 @@ become available again. Failed reads never imply disabled/unapproved participati
 Operator `/operator/providers`, `/operator/providers/requests` and
 `/operator/offerings` dispatch to separate provider-network, approval-queue and
 catalog pages. Each loads only its own resource, aborts superseded reads and
-distinguishes loading/failure from successful-empty results. The overview alone
-composes all three resources because it displays all three summaries; failed
-overview reads show unavailable counts rather than an empty queue or zero counts.
+distinguishes loading/failure from successful-empty results. The overview uses a
+single bounded server projection of request, provider and offering data.
 Operator navigation uses exact paths, so the provider-network tab is not also
 active on the offering-request route. Approval controls render only the returned
 `approve`/`reject` actions, retain an optional reviewer reason after errors, and show
@@ -94,6 +93,44 @@ request/audit details and reusable status badges. The queue uses opaque next/pre
 cursors; complete catalog editing and overview counts consume all cursors so an
 atomic replacement cannot silently omit unseen entries. Intermediate-page failures
 fail the complete resource rather than displaying a partial list as complete.
+
+Offering requests and the catalog reuse the workspace heading, status, fields,
+switches and feedback. Request rows lead with provider, offering and status. A
+keyboard-operable disclosure opens the reason, authorized decision controls and
+audit details. Decision feedback follows the affected row. Catalog groups keep
+saved availability visible alongside pending edits, and conflict recovery asks
+staff to keep eligible edits on the current version or discard the draft.
+Narrow operator navigation wraps so the active section stays visible.
+
+The Providers screen uses the same page heading, compact rows and status badges.
+The network shows provider type, active status and linked Zonities from the
+provider summary. Zonity administrator search opens on demand. The inline form
+keeps the selected Zonity, current provider and transfer warning together.
+Membership errors preserve the typed number beside the row. A changed revision
+requires an explicit review before another write. Opening the form focuses the
+number field, and cancel or successful save returns focus to the row action.
+
+Overview uses the shared heading, compact rows, link and resource feedback
+patterns. Pending work comes first. The provider and offering names in the
+preview wrap on phone widths. One queue link leads to the review screen, and
+the Providers and Offering catalog shortcuts remain available during a failed
+read. Counts follow the shortcuts on phones. Retry reloads the overview and a
+failed refresh labels retained data as the last successful result.
+
+Operator users uses the shared heading, compact rows and status badges. The
+Team list leads with the login username and adds a distinct display name when
+present. The add form opens on demand for sessions with creation permission
+and focuses the username. A rejected create keeps the masked form open.
+Confirmation clears the credentials and returns focus to the add control.
+If refreshing the list fails after a confirmed creation, the new row remains
+in a previously loaded list and retry fetches the list again.
+
+Customer outreach uses the shared operator heading, form fields, feedback,
+list rows and status badges. Channel selection sits in an optional disclosure
+and consent is tied to the current recipient list.
+Results show channel acceptance and eligibility skips alongside confirmed
+rejections and unconfirmed responses. Retry keeps earlier outcomes visible and
+targets only requests rejected before channel submission.
 
 ## Resource freshness and palette boundaries
 
@@ -196,6 +233,35 @@ visual review remains part of integration; DOM tests do not certify visual contr
 | R14 / R17 | Provider tests mocked an all-purpose facade and documented mixed route behavior | Scoped client/page/controller tests and this route/API mapping; backend real-handler/database verification remains integration-owned |
 
 ## Workspace spacing and typography
+
+### Shared workspace foundations
+
+The customer direction is a calm, locality-first service directory. The
+provider direction is a compact work queue with explicit business context.
+Use the same visual language for controls and feedback. The operator shell
+keeps its desktop-oriented navigation and denser decision surfaces. Keep
+appliance administrator colors scoped to that console.
+
+| Role | Existing token or convention |
+| --- | --- |
+| Canvas, surface, text | `--workspace-bg`, `--workspace-surface`, `--workspace-ink` over Warm Cream, white, and Espresso |
+| Action and quiet surface | `--workspace-primary` in Burgundy, `--workspace-secondary` in Pale Sage, and `--workspace-focus` in Deep Sage |
+| Status | `--state-success`, `--state-warning`, `--state-error`, `--state-info`; use readable labels as well as color |
+| Type | Offline workspace font stack. 1rem body, 0.875rem caption, compact 1.125rem record titles, fluid 1.625–2.25rem page titles and `--workspace-type-dialog` |
+| Spacing | Existing quarter-rem `--workspace-space-*` steps, small gaps within a record and larger gaps between tasks |
+| Shape and elevation | `--workspace-radius` for records, a larger radius for dialog surfaces. Use borders for ordinary lists and reserve elevation for shells and overlays that need separation |
+| Targets and icons | `--workspace-touch-min` for 44px controls, existing 24-unit `Icon` set with names for icon-only controls |
+| Responsive layout | Workspace navigation moves to the bottom at 680px and below. Let labels wrap, allow filter rows to flow into one column, and test reflow at 320 CSS px |
+
+Use a full-row link for navigation, native disclosure for an order's details,
+and buttons for writes. Keep one prominent write in an action group. Use
+`ResourceState` for a read and `ActionFeedback` for a write. Distinguish
+successful empty, unavailable, and failed reads. Show visible focus and retain
+stable action names during refresh. Add a component state to the dev showcase
+when its example helps other workflows use the correct variant.
+
+See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
+[browser workflow](verification/README.md) for review.
 
 - Use the `--workspace-space-*` scale in `workspace.css`. It is based on
   quarter-rem steps. Pair a label and its supporting text with
@@ -755,6 +821,49 @@ The offering name leads the customer page and a sole provider’s name can sit d
 
 The customer home is a compact order summary, with checkout totals, in-progress and completed counts linking to Activity. Counts come from the complete customer history, grouped like Activity; errors remain visible instead of becoming zero. Offerings remains a separate primary tab.
 
-Customer Activity uses compact receipt cards: order reference and local date/time in the header, with provider and item details indented beneath each offering. Delivery instructions stay off the customer summary; provider work retains them.
+On Offerings, keep the full locality name above the visible service heading as
+a wrapping link to My Zonities. Show the existing selection control when
+several memberships are eligible. Place a confirmed active order from the current locality below
+the service rows. Keep price and fulfillment descriptions on detail when the
+directory response does not supply them. Offerings and its detail view keep
+the same session scope.
 
-Customer Activity offers optional feedback on completed offering orders. A rating, an order-not-served report, or a note may be submitted without requiring customer confirmation. Provider work shows the submitted feedback; provider operators may complete orders while viewer roles remain read-only.
+### Pilot visual review
+
+Reviewed the fixture renders at 360, 390, 768 and 1440 CSS px. The first service
+and the full locality stay visible at 360px across the normal, active-order and
+long-name cases. On Work, the business and collapsed status are scannable
+before expanding instructions. Visual review led to a separate provider byline
+on narrow service details and the primary fulfillment action first in its
+group. Chromium checks cover 320px reflow and scoped axe scans. Physical device
+and installed-PWA verification are separate from these captures.
+
+## Commerce screens
+
+Customer Activity uses a visible page title and compact receipt cards. The
+order reference and local date/time stay in the header, and each expandable
+service row shows its status as text. Provider and item details sit inside the
+row. Delivery instructions stay off the customer summary; provider work
+retains them.
+
+Customer Activity offers optional feedback on completed offering orders.
+Failed feedback keeps the draft open with inline feedback. Provider work
+shows submitted feedback; operators may complete orders and viewers remain
+read-only.
+
+The cart, Menus, and coverage screens use a shared heading with explicit
+locality or business scope. In checkout, separate the provider total from
+unit prices and focus the review heading after Review order. A changed quote
+gets a focused recovery message and a fresh review. Keep notes with their
+provider group and offer Activity after confirmation.
+
+Menus keeps long item names readable at phone widths and shows save feedback
+in the editor. Coverage shows the configured radius, a textual enabled count,
+and an outside-radius label for existing coverage. Put write feedback with the
+affected zonity and let the switch show the server-confirmed state.
+
+Reviewed before and after captures for the four routes at 360px and 1440px.
+The review separated unit prices from totals, moved save and coverage feedback
+to the affected controls, and promoted the previously hidden screen headings.
+The browser suite exercises 320px reflow, scoped axe checks, and recoverable
+read and write errors.
