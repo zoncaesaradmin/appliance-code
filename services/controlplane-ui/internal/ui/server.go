@@ -21,6 +21,14 @@ type Config struct {
 	OperatorHost             string
 	CustomerHost             string
 	WorkspaceHostsConfigured bool
+	CompiledApplications     string
+	MiniAppNavigation        string
+}
+
+type miniAppNavigation struct {
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Audiences []string `json:"audiences"`
 }
 
 type controlPlane interface {
@@ -38,6 +46,8 @@ type Server struct {
 	providerIndexPath string
 	assetsRoot        string
 	assets            http.Handler
+	applications      []string
+	miniApps          []miniAppNavigation
 }
 
 func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, error) {
@@ -51,6 +61,18 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 		cfg.StaticDir = "dist"
 	}
 	staticDir := filepath.Clean(cfg.StaticDir)
+	var applications []string
+	if cfg.CompiledApplications != "" {
+		if err := json.Unmarshal([]byte(cfg.CompiledApplications), &applications); err != nil || applications == nil {
+			return nil, errors.New("APPLIANCE_UI_COMPILED_APPLICATIONS must be a JSON array of IDs")
+		}
+	}
+	var miniApps []miniAppNavigation
+	if cfg.MiniAppNavigation != "" {
+		if err := json.Unmarshal([]byte(cfg.MiniAppNavigation), &miniApps); err != nil || miniApps == nil {
+			return nil, errors.New("APPLIANCE_UI_MINI_APPS must be a JSON array of app navigation entries")
+		}
+	}
 	cfg.WorkspaceHostsConfigured = cfg.WorkspaceHostsConfigured || cfg.CustomerHost != "" || cfg.ProviderHost != "" || cfg.OperatorHost != ""
 	server := &Server{
 		cfg:               cfg,
@@ -62,6 +84,8 @@ func New(cfg Config, cp controlPlane, logger uilogging.Logger) (http.Handler, er
 		providerIndexPath: filepath.Join(staticDir, "provider.html"),
 		assetsRoot:        staticDir,
 		assets:            http.FileServer(http.Dir(staticDir)),
+		applications:      applications,
+		miniApps:          miniApps,
 	}
 
 	mux := http.NewServeMux()
@@ -195,6 +219,14 @@ func (s *Server) hostMetadata(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write(append(append([]byte("window.ZON_WORKSPACE_HOSTS="), policy...), []byte(";\n")...))
+	if s.applications != nil {
+		selection, _ := json.Marshal(s.applications)
+		_, _ = w.Write(append(append([]byte("window.ZON_COMPILED_APPLICATIONS="), selection...), []byte(";\n")...))
+	}
+	if len(s.miniApps) != 0 {
+		navigation, _ := json.Marshal(s.miniApps)
+		_, _ = w.Write(append(append([]byte("window.ZON_MINI_APPS="), navigation...), []byte(";\n")...))
+	}
 	_, _ = w.Write(script)
 }
 

@@ -36,17 +36,22 @@ func TestProductionCompositionAgreement(t *testing.T) {
 	}
 	cluster := testdb.Start(t)
 	for _, tt := range []struct {
-		name                    string
-		commerce, geo, identity bool
+		name                             string
+		commerce, geo, identity, billing bool
 	}{
-		{"billing without Geo", false, false, true},
-		{"commerce without billing", true, true, false},
-		{"billing without commerce", false, true, true},
-		{"commerce and billing", true, true, true},
+		{"billing without Geo", false, false, true, true},
+		{"commerce without identity", true, true, false, false},
+		{"commerce and identity without billing", true, true, true, false},
+		{"billing without commerce", false, true, true, true},
+		{"commerce and billing", true, true, true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
-			billingEnabled := tt.identity
+			selection := `[]`
+			if tt.billing {
+				selection = `["monthly-fee"]`
+			}
+			t.Setenv("OFFERING_SVC_COMPILED_APPLICATIONS", selection)
 			geoOrigin, geoKey, identityOrigin, identityKey := "", "", "", ""
 			if tt.geo {
 				geoOrigin, geoKey = "http://geo.invalid", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
@@ -72,7 +77,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := application.CoreManifest(tt.commerce)
-			if billingEnabled {
+			if tt.billing {
 				want = application.CompiledManifest(tt.commerce)
 			}
 			if !reflect.DeepEqual(runtime.Manifest(), want) {
@@ -88,7 +93,9 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				r.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
 				r.Header.Set("X-Appliance-Operator-User-ID", "11111111111111111111111111111111")
 				r.Header.Set("X-Appliance-Scopes", "providers.manage")
-				if strings.HasPrefix(path, "/health/") {
+				// Absence tests exercise the fallback router for a composition
+				// without billing. Its 404 is not an exchange with the bill API.
+				if strings.HasPrefix(path, "/health/") || (!tt.billing && strings.Contains(path, "/applications/monthly-fee/")) {
 					w := httptest.NewRecorder()
 					handler.ServeHTTP(w, r)
 					return w
@@ -123,11 +130,11 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				t.Fatal("production definitions not seeded")
 			}
 			for _, item := range catalog.Offerings {
-				if item.Runnable != (billingEnabled && item.Slug == "monthly-fee") || item.Enabled {
+				if item.Runnable != (tt.billing && item.Slug == "monthly-fee") || item.Enabled {
 					t.Fatalf("catalog alone enabled implementation: %+v", item)
 				}
 			}
-			if billingEnabled && !tt.geo {
+			if tt.billing && !tt.geo {
 				updates := make([]map[string]any, 0, len(catalog.Offerings))
 				for _, item := range catalog.Offerings {
 					updates = append(updates, map[string]any{"slug": item.Slug, "enabled": item.Slug == "monthly-fee", "version": item.Version})
@@ -156,6 +163,24 @@ func TestProductionCompositionAgreement(t *testing.T) {
 			}
 			if commerceTables != tt.commerce {
 				t.Fatal("commerce schema capability mismatch")
+			}
+			var billingTables bool
+			if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('monthly_fee_bills') IS NOT NULL OR to_regclass('monthly_fee_batches') IS NOT NULL`).Scan(&billingTables); err != nil {
+				t.Fatal(err)
+			}
+			if billingTables != tt.billing {
+				t.Fatal("billing schema did not follow the declared selection")
+			}
+			for _, path := range []string{"/api/customer/v1/applications/monthly-fee/bills", "/api/provider/v1/applications/monthly-fee/bills"} {
+				// The operator fixture has the wrong audience. It reaches the app's
+				// authorization only when that app is installed.
+				want := 404
+				if tt.billing {
+					want = 403
+				}
+				if w := request("GET", path, nil); w.Code != want {
+					t.Fatalf("%s returned %d, want %d: %s", path, w.Code, want, w.Body)
+				}
 			}
 			if !tt.commerce {
 				if w := request("GET", "/api/offering/v1/orders", nil); w.Code != 404 {

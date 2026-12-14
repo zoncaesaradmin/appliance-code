@@ -177,12 +177,13 @@ so the provider can turn it off if authorized. Module links require the returned
 runnable metadata and a registered audience entry.
 
 `src/offerings/registry.ts` owns the small compiled offering navigation registry.
-Registrations contain only a validated stable slug and customer/provider page
-components receiving `{pathname}`; no commerce or zonity data is required. Duplicate
-and invalid slugs fail registry construction. Registrations are currently empty.
-`/provider/offerings/{slug}/...` and `/app/offerings/{slug}/...` resolve through this
-registry before workspace fallback; unregistered entries render not found. A future
-module registers its page without adding a branch to either workspace root.
+Registrations declare a stable slug, page components by audience, and any account
+link, existing route alias, or dashboard contribution. The workspace bootstrap
+supplies the signed chart's resolved selection. Monthly Bills registers `/app/bills`
+and the due card through that registry. An omitted module's reserved routes show
+the offering-not-found view. Ordinary catalog entries can still resolve through
+generic commerce. Duplicate IDs and aliases that collide with other workspace
+pages are rejected during registration.
 Catalog `runnable` is independent of availability and participation. The offering
 name links to its workspace only when a runnable module has a matching provider
 UI registration and the provider has the `open` action.

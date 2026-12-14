@@ -1,0 +1,188 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.miniAppsEnabled" .) "true") }}
+{{- $root := . }}
+{{- $namespace := include "appliance-control-plane.appsNamespace" . }}
+{{- $names := dict }}
+{{- $uids := dict }}
+{{- range .Values.miniApps }}
+{{- $app := . }}
+{{- $name := printf "mini-app-%s" .id }}
+{{- $uid := printf "%d" (int .runAsUser) }}
+{{- if or (hasKey $names .id) (hasKey $uids $uid) (has .id ($root.Values.config.compiledApplications | default (list))) (not (hasPrefix (printf "registry.local/%s@sha256:" $name) .imageReference)) }}
+{{- fail (printf "invalid or overlapping standalone mini-app descriptor: %s" .id) }}
+{{- end }}
+{{- if not $root.Values.placement.nodeName }}
+{{- fail "standalone mini-app storage requires the bootstrap node name" }}
+{{- end }}
+{{- if not (and $root.Values.ingress.enabled $root.Values.ingress.forwardAuth.enabled) }}
+{{- fail "standalone mini-app APIs require the platform ingress and session authentication" }}
+{{- end }}
+{{- $_ := set $names .id true }}
+{{- $_ := set $uids $uid true }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $name }}
+spec:
+  capacity: {storage: 1Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  local:
+    path: {{ printf "/data/zon/mini-apps/%s" .id | quote }}
+  {{- include "appliance-control-plane.pvNodeAffinity" $root }}
+  claimRef:
+    namespace: {{ $namespace }}
+    name: {{ $name }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  storageClassName: ""
+  volumeName: {{ $name }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: {{ $name }}}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "appliance-control-plane.podNodeName" $root }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $uid }}
+        runAsGroup: {{ $uid }}
+        fsGroup: {{ $uid }}
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: {{ .imageReference | quote }}
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - name: ZON_APP_LOG_PATH
+              value: {{ printf "/data/zon/logs/%s/application.log" $name | quote }}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/zon-app}
+            - {name: logs, mountPath: {{ printf "/data/zon/logs/%s" $name | quote }}}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: {{ $name }}}
+        - name: logs
+          hostPath:
+            path: {{ printf "/data/zon/logs/%s" $name | quote }}
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  selector: {app.kubernetes.io/name: {{ $name }}}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+      ports: [{protocol: TCP, port: 8080}]
+  egress: []
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-strip-credentials
+  namespace: {{ $namespace }}
+spec:
+  headers:
+    customRequestHeaders:
+      Cookie: ""
+      Authorization: ""
+    customResponseHeaders:
+      Set-Cookie: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-strip-identity
+  namespace: {{ $namespace }}
+spec:
+  headers:
+    customRequestHeaders:
+      {{- $trustedHeaders := include "appliance-control-plane.trustedAuthResponseHeaders" $root | fromYamlArray }}
+      {{- range uniq (append $trustedHeaders "X-Appliance-Channel-Id") }}
+      {{ . }}: ""
+      {{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  entryPoints: {{ toJson $root.Values.applicationServices.offeringSvc.ingress.entryPoints }}
+  routes:
+    {{- range .audiences }}
+    {{- $workspace := ternary "app" "provider" (eq . "customer") }}
+    - match: {{ printf "PathPrefix(`/%s/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $workspace $app.id }}
+      priority: 110
+      kind: Rule
+      middlewares:
+        - name: {{ $name }}-strip-credentials
+        - name: {{ $name }}-strip-identity
+      services: [{name: {{ $name }}, port: 8080}]
+    - match: {{ printf "PathPrefix(`/api/%s/v1/applications/%s/`)" . $app.id }}
+      priority: 110
+      kind: Rule
+      middlewares:
+        - name: {{ if eq . "customer" }}{{ include "appliance-control-plane.fullname" $root }}-customer-forward-auth{{ else }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" $root }}{{ end }}
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ $name }}-strip-credentials
+      services: [{name: {{ $name }}, port: 8080}]
+    {{- end }}
+  {{- if $root.Values.applicationServices.offeringSvc.ingress.tls.enabled }}
+  tls:
+    secretName: {{ $root.Values.applicationServices.offeringSvc.ingress.tlsSecretName }}
+  {{- end }}
+{{- end }}
+{{- end }}

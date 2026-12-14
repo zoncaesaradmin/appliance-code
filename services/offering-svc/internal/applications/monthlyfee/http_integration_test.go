@@ -226,6 +226,31 @@ func TestMonthlyFeeWorkflow(t *testing.T) {
 	if len(member.Bills) != 2 || member.Bills[0].Zonity != "Court Gardens" || member.Bills[1].Zonity != "Renamed Court" {
 		t.Fatalf("bills did not preserve the Zonity name at issuance: %+v", member)
 	}
+	const unissuedMonth = "2027-02"
+	unissuedPeriod := providerPath + "&month=" + unissuedMonth
+	call("GET", unissuedPeriod, "provider", provider, account, nil, 200, &work)
+	if !work.CanIssue || work.Revision == "" {
+		t.Fatalf("expected a valid preview before participation was disabled: %+v", work)
+	}
+	pendingIssue := IssueInput{Month: unissuedMonth, DueDate: "2027-02-28", Amount: 12500, Description: "Monthly service fee", Revision: work.Revision, Excluded: []string{excluded}}
+	policy.offeringEnabled = false
+	call("POST", providerPath, "provider", provider, account, pendingIssue, 403, nil)
+	call("GET", unissuedPeriod, "provider", provider, account, nil, 200, &work)
+	if work.CanIssue || len(work.Bills) != 0 {
+		t.Fatalf("disabled participation still allows new issuance: %+v", work)
+	}
+	call("GET", nextPeriod, "provider", staff, account, nil, 200, &work)
+	if len(work.Bills) != 1 || !work.CanRecord {
+		t.Fatalf("disabled participation blocked work on an existing bill: %+v", work)
+	}
+	call("PATCH", providerPath, "provider", staff, account, map[string]any{
+		"bill_id": work.Bills[0].ID, "payment_reference": "Receipt 456",
+	}, 204, nil)
+	call("GET", customerPath, "customer", payer, account, nil, 200, &member)
+	if len(member.Bills) != 2 || member.Due != 0 || member.Bills[0].PaidAt == nil {
+		t.Fatalf("disabled participation hid historical bills or payment: %+v", member)
+	}
+	policy.offeringEnabled = true
 	policy.availabilityErr = foundation.ErrUnavailable
 	call("GET", period, "provider", provider, account, nil, 200, &work)
 	if len(work.Bills) != 1 || work.CanIssue {

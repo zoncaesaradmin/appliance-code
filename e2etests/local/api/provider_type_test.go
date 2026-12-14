@@ -66,6 +66,7 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	offeringURL := startService(t, "offering-svc", "OFFERING_SVC", cluster.Open(t, ""), map[string]string{
 		"OFFERING_SVC_PROVIDER_URL": providerURL, "OFFERING_SVC_INTERNAL_AUTH": providerKey,
 		"OFFERING_SVC_IDENTITY_URL": identity.URL, "OFFERING_SVC_IDENTITY_KEY": billingKey, "OFFERING_SVC_COMMERCE_ENABLED": "false",
+		"OFFERING_SVC_COMPILED_APPLICATIONS": `["monthly-fee"]`,
 	})
 	provider, _ := apiverify.New(providerURL)
 	offering, _ := apiverify.New(offeringURL)

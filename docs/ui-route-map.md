@@ -223,6 +223,18 @@ and creates the provider, Zonity link and first provider administrator together.
 | `/app`, `/app/bills` and `/app/offerings/monthly-fee` | `BillsDueCard` and `CustomerBills`, `GET /api/customer/v1/applications/monthly-fee/bills` | Shows bills issued to the signed-in customer, including payment status. Issuance delivers the bill in the app. |
 | Offering service to identity | `GET /internal/v1/billing-roster` | The private service call returns active member IDs and phone suffixes for the billing provider’s account and Zonity. |
 
+The signed chart's resolved compiled application list reaches both
+`offering-svc` and the workspace bootstrap (`/host-metadata.js`). Omitting
+Monthly Bills removes its account and provider links, dashboard contribution,
+and API dispatch. Its old links show the offering-not-found page. The shared
+catalog, commerce paths, and customer/provider sign-in remain available.
+
+Customer and provider dashboards show links for their audience's selected
+standalone apps. `/app/mini-apps/{id}/` or `/provider/mini-apps/{id}/` serves
+the owning app's independently built document. It calls its declared
+`/api/{audience}/v1/applications/{id}/` routes through the existing session
+bridge. An omitted app contributes neither a link nor an ingress route.
+
 The operator makes Monthly fee available for the internal provider type. The
 internal provider enables its participation and bills members of its managed
 Zonity. Application identity supplies the active member roster. Turning off

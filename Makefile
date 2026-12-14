@@ -761,6 +761,7 @@ DEV_RUN = $(SUDO) $(CONTAINER_ENGINE) run --rm --privileged --device /dev/fuse \
 	-e TARGET_ARCH="$(PRODUCT_ARCH)" \
 	$(DEV_SSH_FLAGS) \
 	-v "$(CURDIR):/workspace$(DEV_VOLUME_OPTS)" \
+	$(if $(DEV_MINI_APP_INPUT_DIR),-v "$(DEV_MINI_APP_INPUT_DIR):/reviewed-mini-apps:ro") \
 	-v "$(DEV_CACHE_DIR)/go-build:$(DEV_CONTAINER_HOME)/.cache/go-build$(DEV_VOLUME_OPTS)" \
 	-v "$(DEV_CACHE_DIR)/go-mod:$(DEV_CONTAINER_HOME)/go/pkg/mod$(DEV_VOLUME_OPTS)" \
 	-v "$(DEV_CONTAINERS_USER_DIR):$(DEV_CONTAINER_HOME)/.local/share/containers$(DEV_VOLUME_OPTS)" \
@@ -874,7 +875,7 @@ test-foundation-integration:
 
 # Build has already installed the locked UI dependencies. Do not run npm ci
 # concurrently with consumers of node_modules.
-.PHONY: test-ui api-contract verify-api test-api-workflows test-coverage-tools
+.PHONY: test-ui api-contract verify-api test-api-workflows test-coverage-tools mini-app-kit
 test-ui:
 	cd $(UI_DIR) && npm run openapi:check
 	bash scripts/coverage-ui.sh
@@ -892,6 +893,11 @@ api-contract:
 	node --test scripts/check-application-modules.test.mjs
 	node --test scripts/check-ui-host-policy.test.mjs
 	node scripts/check-application-modules.mjs
+	node --test mini-apps/kit.test.mjs
+
+## mini-app-kit: build the portable app authoring kit using the locked API toolchain.
+mini-app-kit:
+	node scripts/package/build-mini-app-kit.mjs "$(OUT_DIR)"
 
 test-api-workflows:
 	$(MAKE) -C $(E2E_DIR) test-local

@@ -9,6 +9,11 @@ export const customerNavigation = [
   { label: "Activity", path: "/app/activity", icon: "files" }
 ] satisfies readonly WorkspaceDestination[];
 
+export const customerWorkspacePaths = [
+  ...customerNavigation.map(({ path }) => path), customerMembershipStatusPath, customerJoinResultPath,
+  "/app/account", "/app/cart", "/app/discover", "/app/login", "/app/notifications", "/app/settings"
+];
+
 export function customerNavigationPath(pathname: string): string {
   if (["/", "/app/", "/app/login"].includes(pathname)) return "/app";
   if (isCustomerOfferingsHome(pathname) || pathname === "/app/discover" || pathname === "/app/cart" || pathname.startsWith("/app/offerings/")) return "/app/offerings";

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"appliance-code/services/offering-svc/application"
 	"context"
 	"database/sql"
 	"errors"
@@ -17,6 +16,7 @@ import (
 
 	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/offering-svc/application"
 	"appliance-code/services/offering-svc/internal/applications/monthlyfee"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
@@ -152,11 +152,14 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		return nil, errors.New("invalid offering catalog")
 	}
 	geoOrigin, identityOrigin := os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_IDENTITY_URL")
-	billingEnabled := identityOrigin != ""
-	manifest := application.CoreManifest(commerceEnabled)
-	if billingEnabled {
-		manifest = append(manifest, application.MonthlyFeeDescriptor())
+	selected, err := application.SelectedApplications(os.Getenv("OFFERING_SVC_COMPILED_APPLICATIONS"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid OFFERING_SVC_COMPILED_APPLICATIONS: %w", err)
 	}
+	if len(selected) != 0 && identityOrigin == "" {
+		return nil, errors.New("compiled applications require the customer identity API")
+	}
+	manifest := append(application.CoreManifest(commerceEnabled), selected...)
 	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(manifest))
 	if err != nil {
 		return nil, errors.New("invalid compiled offering registry")
@@ -174,7 +177,7 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			return nil, errors.New("invalid GeoData configuration")
 		}
 	}
-	if commerceEnabled || billingEnabled {
+	if commerceEnabled || len(selected) != 0 {
 		identity, err = customerAccessChecker(identityOrigin, os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
 		if err != nil {
 			return nil, err
@@ -200,8 +203,17 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}
 	}
-	if billingEnabled {
-		components = append(components, monthlyfee.New(db, base, identity).Component())
+	constructors := map[string]func() application.Component{
+		monthlyfee.Slug: func() application.Component {
+			return monthlyfee.New(db, base, identity).Component()
+		},
+	}
+	for _, app := range selected {
+		construct, ok := constructors[app.Name]
+		if !ok {
+			return nil, fmt.Errorf("compiled application %q has no constructor", app.Name)
+		}
+		components = append(components, construct())
 	}
 	runtime, err := application.New(definitions, components)
 	if err != nil {

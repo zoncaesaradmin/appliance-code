@@ -1,9 +1,43 @@
 package application
 
-// CompiledManifest describes the generic platform components and the applications
-// constructed by the production composition root.
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// CompiledManifest is the complete inventory for OpenAPI and UI conformance.
 func CompiledManifest(commerceEnabled bool) []Descriptor {
-	return append(CoreManifest(commerceEnabled), MonthlyFeeDescriptor())
+	return append(CoreManifest(commerceEnabled), compiledApplications()...)
+}
+
+func compiledApplications() []Descriptor {
+	return []Descriptor{MonthlyFeeDescriptor()}
+}
+
+// SelectedApplications resolves the JSON list supplied by the product chart.
+// An unconfigured local process mounts no application implementations.
+func SelectedApplications(selection string) ([]Descriptor, error) {
+	if selection == "" {
+		return nil, nil
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(selection), &names); err != nil || names == nil {
+		return nil, fmt.Errorf("compiled application selection must be a JSON array of IDs")
+	}
+	available := make(map[string]Descriptor)
+	for _, app := range compiledApplications() {
+		available[app.Name] = app
+	}
+	selected := make([]Descriptor, 0, len(names))
+	for _, name := range names {
+		app, ok := available[name]
+		if !ok {
+			return nil, fmt.Errorf("unknown or duplicate compiled application %q", name)
+		}
+		delete(available, name)
+		selected = append(selected, app)
+	}
+	return selected, nil
 }
 
 func MonthlyFeeDescriptor() Descriptor {

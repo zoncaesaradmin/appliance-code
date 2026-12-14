@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compose, operations, root } from './api-contract/lib.mjs';
+import { compose, operations, root, yaml } from './api-contract/lib.mjs';
 
-export function checkAgreement(manifest, ui, spec) {
+export function checkAgreement(manifest, ui, spec, productSelection = []) {
   const known = new Set(manifest.catalog_slugs);
   const components = new Map(manifest.components.map((component) => [component.name, component]));
   const owns = (prefix, route) => route === prefix || (prefix.endsWith('/') && route.startsWith(prefix));
@@ -27,6 +27,9 @@ export function checkAgreement(manifest, ui, spec) {
   for (const module of manifest.components.filter((item) => item.catalog_slug)) {
     if (!known.has(module.catalog_slug) || modules.has(module.catalog_slug)) throw new Error('Unknown or duplicate compiled catalog module');
     modules.set(module.catalog_slug, module);
+  }
+  if (!Array.isArray(productSelection) || new Set(productSelection).size !== productSelection.length || productSelection.some(slug => !modules.has(slug))) {
+    throw new Error('Product selection contains an unknown or duplicate compiled application');
   }
   const seen = new Set();
   for (const entry of ui) {
@@ -62,6 +65,8 @@ export function checkAgreement(manifest, ui, spec) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const manifest = JSON.parse(execFileSync('go', ['run', '-mod=vendor', './cmd/module-manifest'], { cwd: `${root}/services/offering-svc`, env: { ...process.env, GOWORK: 'off', GOPROXY: 'off' }, encoding: 'utf8' }));
-  checkAgreement(manifest, JSON.parse(readFileSync(`${root}/services/controlplane-ui/src/offerings/modules.json`, 'utf8')), compose());
+  // Match Helm's last-value-wins handling of unrelated chart defaults.
+  const { config } = yaml.load(readFileSync(`${root}/deploy/charts/appliance-control-plane/values.yaml`, 'utf8'), { json: true });
+  checkAgreement(manifest, JSON.parse(readFileSync(`${root}/services/controlplane-ui/src/offerings/modules.json`, 'utf8')), compose(), config.compiledApplications ?? null);
   console.log('Compiled backend, catalog, UI and application API ownership agree');
 }

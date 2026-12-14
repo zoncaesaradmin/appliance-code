@@ -1,4 +1,5 @@
 import { offeringModules } from "../../offerings/registry";
+import { MiniAppLinks } from "../../offerings/MiniAppLinks";
 import type { CatalogOffering, ProviderOrderStatistics } from "./api/types";
 import { OfferingMetrics } from "../../offerings/ProviderStatistics";
 import { ResourceLink } from "../../platform/ResourceLink";
@@ -17,6 +18,7 @@ export function ProviderHomePage({ providerID }: { providerID: string }) {
   return (
     <section className="workspace-page">
       <h1 className="sr-only">Dashboard</h1>
+      <MiniAppLinks audience="provider" />
       <ResourceState {...catalog} label="offerings"
         empty={visible?.length === 0 ? "No offerings are enabled for this provider yet." : undefined} />
       {!!visible?.length && !catalog.error && <OfferingCards providerID={providerID} offerings={visible} />}

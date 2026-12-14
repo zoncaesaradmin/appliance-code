@@ -110,12 +110,17 @@ appCoreNamespace:
 # keys, TLS, etc.) are never templated by this chart; the installer/lifecycle
 # CLI creates them out of band and the chart only references their names,
 # per ADR 0005.
+miniApps: [] # standalone app descriptors projected by zonctl from the signed catalog
+
 config:
   applianceProfile: core
   # Derived by zonctl from the signed metadata profile. Helm consumes this
   # generic capability set for install-time RBAC and token mounts; it never
   # owns a separate profile or feature-policy mapping.
   enabledCapabilities: []
+  # Bundled compiled applications selected for the product. The chart only
+  # activates these in profiles that include the application prerequisites.
+  compiledApplications: [monthly-fee]
   # Product LAN instance label (single DNS label). zonctl sets this from
   # --appliance-name; FQDN is applianceName.dnsZoneName.
   applianceName: ""

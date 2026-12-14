@@ -89,6 +89,10 @@ Options:
                                    include in release-input.
   --extra-oci-image-reference REF  Repeatable canonical image reference for the
                                    corresponding --extra-oci-image.
+  --mini-app-input-dir DIR          Reviewed *.release.json, *.oci.tar and
+                                    *.openapi.json inputs named by app ID.
+                                    Optional compiled-applications.json selects
+                                    compiled apps for this signed input.
   --k3s-version VERSION            Pinned K3s version. Required.
   --deployment-topology TOPOLOGY   Required immutable deployment topology.
                                    The only currently accepted value is
@@ -160,6 +164,7 @@ OPEN_WEBUI_GATEWAY_IMAGE_REFERENCE=""
 INFERENCE_VERSION=""
 EXTRA_OCI_IMAGES=()
 EXTRA_OCI_IMAGE_REFERENCES=()
+MINI_APP_INPUT_DIR=""
 K3S_VERSION=""
 DEPLOYMENT_TOPOLOGY=""
 CHART_VERSION=""
@@ -310,6 +315,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --extra-oci-image-reference)
       EXTRA_OCI_IMAGE_REFERENCES+=("${2:-}")
+      shift 2
+      ;;
+    --mini-app-input-dir)
+      MINI_APP_INPUT_DIR="${2:?missing mini-app input directory}"
       shift 2
       ;;
     --k3s-version)
@@ -991,6 +1000,8 @@ if [[ ${#EXTRA_OCI_IMAGES[@]} -gt 0 ]]; then
   done
 fi
 
+MINI_APP_CATALOG=""
+
 mkdir -p "${TMP_DIR}/appliance-chart"
 cp -R "${CHART_DIR}/." "${TMP_DIR}/appliance-chart/"
 tar -C "${TMP_DIR}" -czf "${RELEASE_INPUT_DIR}/${CHART_ARCHIVE}" appliance-chart
@@ -1056,6 +1067,15 @@ copy_dir_or_empty "${SBOM_DIR}" "${RELEASE_INPUT_DIR}/sbom"
 copy_dir_or_empty "${PROVENANCE_DIR}" "${RELEASE_INPUT_DIR}/provenance"
 copy_dir_or_empty "${NOTICES_DIR}" "${RELEASE_INPUT_DIR}/notices"
 copy_dir_or_empty "${TESTS_DIR}" "${RELEASE_INPUT_DIR}/tests"
+if [[ -n "${MINI_APP_INPUT_DIR}" ]]; then
+  mini_app_entries="$(node "${SCRIPT_DIR}/stage-mini-apps.mjs" "${MINI_APP_INPUT_DIR}" "${RELEASE_INPUT_DIR}" "${TARGET_ARCH}")"
+  MINI_APP_CATALOG="mini-apps.json"
+  while IFS=$'\t' read -r archive ref; do
+    [[ -n "${archive}" ]] || continue
+    EXTRA_OCI_BASENAMES+=("${archive}")
+    EXTRA_OCI_IMAGE_REFERENCES+=("${ref}")
+  done <<<"${mini_app_entries}"
+fi
 
 {
   for file in \
@@ -1104,6 +1124,9 @@ copy_dir_or_empty "${TESTS_DIR}" "${RELEASE_INPUT_DIR}/tests"
     for extra_basename in "${EXTRA_OCI_BASENAMES[@]}"; do
       printf '%s  %s\n' "$(sha256_file "${RELEASE_INPUT_DIR}/${extra_basename}" | sed 's/^sha256://')" "${extra_basename}"
     done
+  fi
+  if [[ -n "${MINI_APP_CATALOG}" ]]; then
+    printf '%s  %s\n' "$(sha256_file "${RELEASE_INPUT_DIR}/${MINI_APP_CATALOG}" | sed 's/^sha256://')" "${MINI_APP_CATALOG}"
   fi
 } >"${RELEASE_INPUT_DIR}/${CHECKSUMS_BASENAME}"
 
@@ -1252,6 +1275,7 @@ cat >"${RELEASE_INPUT_DIR}/release-input.json" <<JSON
     "metadataBundle": $(render_file_artifact "${RELEASE_INPUT_DIR}/${METADATA_BUNDLE_BASENAME}" "${METADATA_BUNDLE_BASENAME}"),
 $(if [[ -n "${MESSAGE_BROKER_IMAGE}" ]]; then printf '    "messageBrokerImage": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${MESSAGE_BROKER_BASENAME}" "${MESSAGE_BROKER_BASENAME}" "${MESSAGE_BROKER_IMAGE_REFERENCE}")"; fi)
 $(if [[ -n "${POSTGRES_IMAGE}" ]]; then printf '    "postgresImage": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${POSTGRES_BASENAME}" "${POSTGRES_BASENAME}" "${POSTGRES_IMAGE_REFERENCE}")"; fi)
+$(if [[ -n "${MINI_APP_CATALOG}" ]]; then printf '    "miniAppCatalog": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${MINI_APP_CATALOG}" "${MINI_APP_CATALOG}")"; fi)
     "configurationSchema": $(render_file_artifact "${RELEASE_INPUT_DIR}/${CONFIG_SCHEMA_BASENAME}" "${CONFIG_SCHEMA_BASENAME}"),
     "compatibility": $(render_file_artifact "${RELEASE_INPUT_DIR}/${COMPATIBILITY_BASENAME}" "${COMPATIBILITY_BASENAME}"),
     "checksums": $(render_file_artifact "${RELEASE_INPUT_DIR}/${CHECKSUMS_BASENAME}" "${CHECKSUMS_BASENAME}"),

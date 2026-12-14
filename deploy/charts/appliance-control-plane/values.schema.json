@@ -12,6 +12,23 @@
     "service"
   ],
   "properties": {
+    "miniApps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["apiVersion", "id", "version", "title", "audiences", "runAsUser", "imageReference"],
+        "properties": {
+          "apiVersion": {"const": "zon.app/v1"},
+          "id": {"type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+          "version": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 60},
+          "audiences": {"type": "array", "uniqueItems": true, "minItems": 1, "items": {"enum": ["customer", "provider"]}},
+          "runAsUser": {"type": "integer", "minimum": 12000, "maximum": 12999},
+          "imageReference": {"type": "string", "pattern": "^registry\\.local/mini-app-[a-z0-9-]+@sha256:[0-9a-f]{64}$"}
+        }
+      }
+    },
     "replicaCount": {
       "type": "integer",
       "const": 1
@@ -320,6 +337,11 @@
         "applianceProfile": {
           "type": "string",
           "minLength": 1
+        },
+        "compiledApplications": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 64}
         },
         "applianceName": {
           "type": "string",

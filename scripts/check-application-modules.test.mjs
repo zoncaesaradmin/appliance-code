@@ -8,6 +8,12 @@ const ui = [{ slug: 'synthetic', audiences: ['provider'] }];
 const operation = { operationId: 'syntheticAction', 'x-zon': { application: 'synthetic', owner: 'offering-svc', audiences: ['provider'] }, responses: { 200: { description: 'OK' } } };
 const spec = { paths: { '/api/provider/v1/applications/synthetic/action': { get: operation } } };
 test('synthetic noncommercial registration agrees without promoting definitions', () => checkAgreement(manifest, ui, spec));
+test('product selection admits compiled implementations only', () => {
+  checkAgreement(manifest, ui, spec, ['synthetic']);
+  for (const selected of [['definition-only'], ['synthetic', 'synthetic'], null]) {
+    assert.throws(() => checkAgreement(manifest, ui, spec, selected), /Product selection/);
+  }
+});
 test('rejects unknown modules, audience drift, missing contracts and route ownership drift', () => {
   assert.throws(() => checkAgreement(manifest, [{ slug: 'definition-only', audiences: ['provider'] }], spec));
   assert.throws(() => checkAgreement(manifest, [{ slug: 'synthetic', audiences: ['operator'] }], spec));

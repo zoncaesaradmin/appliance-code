@@ -626,6 +626,41 @@ it("reports billing errors without hiding the dashboard order summary", async ()
   expect(element.querySelector('a[href="/app/bills"]')).toBeNull();
 });
 
+it("opens the existing Bills bookmark without a selected zonity", async () => {
+  billing.bills.mockResolvedValue({ bills: [{ id: 1, month: "2026-12", description: "Community fee", amount_minor: 12500, provider_name: "Local Services", zonity_name: "North Court", due_date: "2026-12-31" }], due_count: 1 });
+  await open("/app");
+  expect(element.querySelector('a[href="/app/bills"]')?.textContent).toContain("1 bill due");
+  await open("/app/bills");
+  expect(element.querySelector("h1")?.textContent).toBe("Bills");
+  expect(element.textContent).toContain("Community fee");
+  expect(api.memberships).not.toHaveBeenCalled();
+});
+
+it("omits Billing without issuing requests or handing its paths to commerce", async () => {
+  vi.stubGlobal("ZON_COMPILED_APPLICATIONS", []);
+  await openShell("/app");
+  await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
+  expect(element.querySelector('[aria-label="Account options"] a[href="/app/bills"]')).toBeNull();
+  expect(element.querySelector('main a[href="/app/activity"]')?.textContent).toContain("Orders");
+  for (const route of ["/app/bills", "/app/offerings/monthly-fee"]) {
+    await openShell(route);
+    expect(element.querySelector("main h1")?.textContent).toBe("Offering page not found");
+  }
+  expect(billing.bills).not.toHaveBeenCalled();
+  expect(commerce.menus).not.toHaveBeenCalled();
+});
+
+it("links only the selected customer mini-app documents", async () => {
+  vi.stubGlobal("ZON_MINI_APPS", [
+    { id: "fixture-notes", title: "Notes", audiences: ["customer"] },
+    { id: "fixture-roster", title: "Roster", audiences: ["provider"] }
+  ]);
+  await open("/app");
+  const links = Array.from(element.querySelectorAll('[aria-label="Mini apps"] a'));
+  expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/fixture-notes/"]);
+  expect(links[0].textContent).toBe("Notes");
+});
+
 it("shows compact receipt headers and indented details without customer instructions", async () => {
   commerce.activity.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_name: "Sravan Water", created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", status: "submitted", currency: "INR", total_minor: 6000, fulfillment_details: "Leave at the gate", lines: [{ line_number: 1, quantity: 2, offering_name: "Drinking water can · 20 L", line_total_minor: 6000 }] }] });
   await open("/app/activity");

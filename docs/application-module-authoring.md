@@ -1,5 +1,38 @@
 # Adding an application to the offering runtime
 
+## Independently built mini-apps
+
+Use `make mini-app-kit` after installing the repository's locked UI dependencies
+to generate the versioned kit archive under `.run/mini-app-kit/`. Distribute
+that archive to developers who work in their own repos. It includes a manifest
+schema, the supported platform session APIs, an OCI starter, a loopback fixture
+gateway and a validator. The archive is sufficient for the standalone build and
+fixture test with the app's standard toolchain.
+
+Product review accepts a descriptor, a pinned OCI archive and the app's OpenAPI
+document. The product export checks audience ownership and the archive's target
+architecture, pins and numeric user. `--mini-app-input-dir` on the existing
+release-input packager carries these inputs into the signed release. The
+installer enables selected standalone apps only on application-capable profiles.
+Their documents use `/app/mini-apps/<id>/` or `/provider/mini-apps/<id>/` and
+their API uses `/api/<audience>/v1/applications/<id>/` behind the corresponding
+session bridge. The gateway replaces identity headers on API requests, removes
+them from static routes, and strips browser credentials before forwarding to
+the private app service. The app cannot set browser cookies through the gateway.
+
+The v1 standalone template deploys one restricted pod with its own PVC and an
+allocated numeric UID/GID. Its PVC binds to the app-owned `2770` directory under
+`/data/zon/mini-apps/<id>/` on the bootstrap server. Logs under
+`/data/zon/logs/mini-app-<id>/` use mode `2755` and are the documented writable
+host mount exception. `zonctl` prepares both directories before applying the
+chart, and readiness checks app storage. Appliance backups currently exclude
+app-local volumes. Uninstall and backup-authorized reset preserve them, while
+factory reset with `--force-data-loss` clears them. Egress is denied and browser
+requests use the same-origin platform API when needed. Qualification covers
+fresh installs and interrupted fresh-install reruns.
+
+## Compiled applications
+
 The offering catalog describes supported concepts. It does not load code, grant
 access, or make an application runnable. Generic commerce remains a separate
 optional component; a future application does not need an order, price, payment,
@@ -29,6 +62,13 @@ reconstructs trusted identity/account headers with empty business scopes. The
 application must authorize its own operations; a valid session is not a business
 permission. Unknown applications remain runtime 404s. Operator application entry
 support awaits a defined consumer and its authorization contract.
+
+The product chart selects compiled apps through `config.compiledApplications`.
+The resolved list goes to `OFFERING_SVC_COMPILED_APPLICATIONS` as a JSON array.
+An empty list omits the implementation, its schema initialization and its
+application routes while leaving shared commerce and identity available. Use
+`["monthly-fee"]` explicitly when launching a billing-enabled offering service
+outside the chart. The identity URL configures the transport.
 
 The production manifest comes from `application.CompiledManifest`; local tooling
 exports it through `cmd/module-manifest`. Backend, catalog, UI and API agreement

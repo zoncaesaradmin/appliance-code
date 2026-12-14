@@ -20,6 +20,8 @@ type Config struct {
 	OperatorHost                string
 	CustomerHost                string
 	WorkspaceHostsConfigured    bool
+	CompiledApplications        string
+	MiniAppNavigation           string
 	LogLevel                    slog.Level
 }
 
@@ -40,6 +42,8 @@ func FromEnv() Config {
 		OperatorHost:                env("APPLIANCE_UI_OPERATOR_HOST", ""),
 		CustomerHost:                env("APPLIANCE_UI_CUSTOMER_HOST", ""),
 		WorkspaceHostsConfigured:    customerConfigured || providerConfigured || operatorConfigured,
+		CompiledApplications:        env("APPLIANCE_UI_COMPILED_APPLICATIONS", ""),
+		MiniAppNavigation:           env("APPLIANCE_UI_MINI_APPS", ""),
 		LogLevel:                    logLevel(env("APPLIANCE_UI_LOG_LEVEL", env("APPLIANCE_LOG_LEVEL", "debug"))),
 	}
 }

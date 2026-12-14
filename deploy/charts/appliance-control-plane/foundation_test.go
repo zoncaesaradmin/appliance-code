@@ -316,6 +316,50 @@ func TestFoundationCustomerForwardAuthAndLANRoutes(t *testing.T) {
 		t.Fatal("provider auth boundary changed")
 	}
 }
+
+func TestCompiledApplicationSelectionPreservesCommerce(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		selection string
+		installed bool
+	}{
+		{"selected", `["monthly-fee"]`, true},
+		{"omitted", `[]`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			docs := renderChart(t, append(foundationArgs("ace-apps"),
+				"--set", "config.enabledCapabilities={commerce,provider-management,application-identity,application-auth,channel-integrations}",
+				"--set-json", "config.compiledApplications="+tc.selection)...)
+			env := foundationEnv(foundationContainer(t, docs, "offering-svc"))
+			if env["OFFERING_SVC_COMPILED_APPLICATIONS"]["value"] != tc.selection || env["OFFERING_SVC_IDENTITY_URL"] == nil {
+				t.Fatal("application selection changed the shared commerce identity transport")
+			}
+			uiConfig := findByKindAndName(docs, "ConfigMap", "ui-server-config")
+			if at(uiConfig, "data", "APPLIANCE_UI_COMPILED_APPLICATIONS") != tc.selection {
+				t.Fatal("UI and offering service received different application selections")
+			}
+			route := findByKindAndName(docs, "IngressRoute", "offering-svc")
+			matches := map[string]string{}
+			for _, item := range at(route, "spec", "routes").([]any) {
+				rule := item.(map[string]any)
+				matches[rule["match"].(string)] = at(rule["middlewares"].([]any)[0].(map[string]any), "name").(string)
+			}
+			for prefix, auth := range map[string]string{
+				"PathPrefix(`/api/customer/v1/applications/`)": "controlplane-customer-forward-auth",
+				"PathPrefix(`/api/provider/v1/applications/`)": "controlplane-provider-forward-auth",
+			} {
+				if got, ok := matches[prefix]; ok != tc.installed || (ok && got != auth) {
+					t.Fatalf("%s auth=%q exists=%v; selected=%v", prefix, got, ok, tc.installed)
+				}
+			}
+			if matches["PathPrefix(`/api/offering/`)"] != "controlplane-customer-forward-auth" || matches["PathPrefix(`/api/provider/v1/offering/`)"] != "controlplane-provider-forward-auth" {
+				t.Fatal("route selection changed existing commerce")
+			}
+		})
+	}
+}
+
 func foundationAllows(policy map[string]any, direction, namespace, name string, port int) bool {
 	key := "to"
 	if direction == "ingress" {

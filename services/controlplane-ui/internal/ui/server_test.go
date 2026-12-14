@@ -101,6 +101,75 @@ func TestSharedHostDoesNotReactivateLegacyAudiencePrefix(t *testing.T) {
 	}
 }
 
+func TestCompiledApplicationSelectionMetadata(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "host-metadata.js"), "/* shared metadata */")
+	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, selection string
+		invalid         bool
+	}{
+		{"included", `["monthly-fee"]`, false},
+		{"omitted", `[]`, false},
+		{"malformed", `null`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, err := New(Config{StaticDir: root, CompiledApplications: tc.selection}, fakeControlPlane{}, logger)
+			if tc.invalid {
+				if err == nil {
+					t.Fatal("invalid application selection accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/host-metadata.js", nil))
+			if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), "window.ZON_COMPILED_APPLICATIONS="+tc.selection+";") {
+				t.Fatalf("application metadata: %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestMiniAppNavigationMetadata(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "host-metadata.js"), "/* shared metadata */")
+	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, config, want string }{
+		{"included", `[{"id":"fixture","title":"Notes","audiences":["customer"]}]`, `window.ZON_MINI_APPS=[{"id":"fixture","title":"Notes","audiences":["customer"]}];`},
+		{"omitted", `[]`, ``},
+		{"invalid", `null`, ``},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, err := New(Config{StaticDir: root, MiniAppNavigation: tc.config}, fakeControlPlane{}, logger)
+			if tc.name == "invalid" {
+				if err == nil {
+					t.Fatal("invalid mini-app navigation accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/host-metadata.js", nil))
+			if w.Code != 200 || !strings.Contains(w.Body.String(), tc.want) || (tc.want == "" && strings.Contains(w.Body.String(), "ZON_MINI_APPS")) {
+				t.Fatalf("unexpected mini-app metadata: %d %s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
 func (f fakeControlPlane) Ready(_ context.Context) (controlplane.Health, error) {
 	if f.readyErr != nil {
 		return controlplane.Health{}, f.readyErr

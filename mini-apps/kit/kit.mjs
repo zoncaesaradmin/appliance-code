@@ -1,0 +1,175 @@
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createReadStream, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const schema = JSON.parse(readFileSync(new URL("manifest.schema.json", import.meta.url), "utf8"));
+const fixtureSessions = {
+  customer: { audience: "customer", account: "fixture-a", user: "11111111111111111111111111111111" },
+  "customer-other-account": { audience: "customer", account: "fixture-b", user: "11111111111111111111111111111111" },
+  provider: { audience: "provider", account: "fixture-a", user: "22222222222222222222222222222222" },
+};
+
+export function validateManifest(manifest) {
+  const properties = schema.properties;
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
+      Object.keys(manifest).length !== schema.required.length || schema.required.some(key => !Object.hasOwn(manifest, key))) {
+    throw new Error("manifest fields do not match zon.app/v1");
+  }
+  for (const [key, rule] of Object.entries(properties)) {
+    const value = manifest[key];
+    if (rule.const !== undefined && value !== rule.const) throw new Error(`unsupported ${key}`);
+    if (rule.type === "string" && (typeof value !== "string" || value.trim() !== value || !new RegExp(rule.pattern).test(value) ||
+        (rule.minLength !== undefined && value.length < rule.minLength) || (rule.maxLength !== undefined && value.length > rule.maxLength))) {
+      throw new Error(`invalid ${key}`);
+    }
+    if (rule.type === "integer" && (!Number.isInteger(value) || value < rule.minimum || value > rule.maximum)) throw new Error(`invalid ${key}`);
+    if (rule.type === "array" && (!Array.isArray(value) || value.length < rule.minItems || new Set(value).size !== value.length ||
+        value.some(item => !rule.items.enum.includes(item)))) throw new Error(`invalid ${key}`);
+  }
+  return manifest;
+}
+
+export function entryPoints(manifest) {
+  return manifest.audiences.map(audience => ({
+    audience,
+    ui: `/${audience === "customer" ? "app" : "provider"}/mini-apps/${manifest.id}/`,
+    api: `/api/${audience}/v1/applications/${manifest.id}/`,
+  }));
+}
+
+function readOCIFile(archive, path) {
+  return execFileSync("tar", ["-xOf", resolve(archive), path], { maxBuffer: 2 * 1024 * 1024 });
+}
+
+export function validateAppContract(manifest, contract) {
+  const paths = Object.entries(contract?.paths ?? {});
+  const entries = entryPoints(manifest);
+  if (!/^3\.1\.\d+$/.test(contract?.openapi ?? "") || contract?.info?.version !== manifest.version || !paths.length) {
+    throw new Error("expected a nonempty OpenAPI 3.1 contract with the app version");
+  }
+  const seen = new Set();
+  for (const [path, operations] of paths) {
+    const owner = entries.find(entry => path.startsWith(entry.api));
+    if (!owner || path === owner.api || /[?#%\\]|\/\.{1,2}(?:\/|$)/.test(path)) throw new Error(`API path is outside its app audience: ${path}`);
+    for (const [method, operation] of Object.entries(operations)) {
+      if (method === "parameters") continue;
+      if (!["get", "head", "post", "put", "patch", "delete"].includes(method) || !operation.operationId || seen.has(operation.operationId)) {
+        throw new Error(`invalid or duplicate API operation: ${method} ${path}`);
+      }
+      const security = operation.security ?? contract.security;
+      const cookie = owner.audience === "customer" ? "__Host-app_session" : "__Host-provider_session";
+      if (!Array.isArray(security) || !security.length || security.some(requirement => !Object.keys(requirement).some(key => {
+        const scheme = contract.components?.securitySchemes?.[key];
+        return scheme?.type === "apiKey" && scheme.in === "cookie" && scheme.name === cookie;
+      }))) throw new Error(`API operation requires its audience session: ${method} ${path}`);
+      seen.add(operation.operationId);
+    }
+  }
+  if (!seen.size) throw new Error("app OpenAPI must declare a callable operation");
+}
+
+export async function describeArtifact(manifest, archive, architecture) {
+  if (!["amd64", "arm64"].includes(architecture)) throw new Error("architecture must be amd64 or arm64");
+  const repository = `registry.local/mini-app-${manifest.id}`;
+  const index = JSON.parse(readOCIFile(archive, "index.json"));
+  const image = index.manifests?.[0];
+  if (index.manifests?.length !== 1 || image.annotations?.["org.opencontainers.image.ref.name"] !== `${repository}:bundled` ||
+      !/^sha256:[a-f0-9]{64}$/.test(image.digest) || image.mediaType !== "application/vnd.oci.image.manifest.v1+json") {
+    throw new Error(`expected a single OCI manifest annotated ${repository}:bundled`);
+  }
+  const verifyJSON = digest => {
+    if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("invalid OCI descriptor digest");
+    const data = readOCIFile(archive, `blobs/sha256/${digest.slice(7)}`);
+    if (`sha256:${createHash("sha256").update(data).digest("hex")}` !== digest) throw new Error("OCI descriptor digest mismatch");
+    return JSON.parse(data);
+  };
+  const imageManifest = verifyJSON(image.digest);
+  const imageConfig = verifyJSON(imageManifest.config.digest);
+  if (imageConfig.os !== "linux" || imageConfig.architecture !== architecture ||
+      imageConfig.config?.User !== `${manifest.runAsUser}:${manifest.runAsUser}`) throw new Error("OCI platform or numeric user does not match the app manifest");
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(archive)) hash.update(chunk);
+  return { ...manifest, architecture, imageReference: `${repository}@${image.digest}`, archiveSha256: hash.digest("hex") };
+}
+
+// A loopback-only fixture gateway. Only its cookie may identify a test actor.
+// Production ingress reconstructs the same headers from real product sessions.
+export function fixtureGateway(manifest, backendPort) {
+  const entries = entryPoints(manifest);
+  return createServer((incoming, outgoing) => {
+    const path = (incoming.url ?? "").split("?", 1)[0];
+    const method = incoming.method;
+    const write = method !== "GET" && method !== "HEAD";
+    const origin = `http://127.0.0.1:${outgoing.socket?.localPort}`;
+    if (write && incoming.headers.origin !== origin) { outgoing.writeHead(403).end(); return; }
+
+    if (path.startsWith("/_zon/fixture-session/") && method === "POST") {
+      const name = path.slice("/_zon/fixture-session/".length);
+      if (!Object.hasOwn(fixtureSessions, name)) { outgoing.writeHead(404).end(); return; }
+      outgoing.writeHead(204, { "Set-Cookie": `zon_fixture=${name}; HttpOnly; SameSite=Strict; Path=/` }).end();
+      return;
+    }
+
+    const name = /(?:^|;\s*)zon_fixture=([a-z-]+)(?:;|$)/.exec(incoming.headers.cookie ?? "")?.[1];
+    const session = Object.hasOwn(fixtureSessions, name) ? fixtureSessions[name] : undefined;
+    if (method === "GET" && (path === "/api/app/v1/auth/session" || path === "/api/provider/v1/auth/session")) {
+      const audience = path.includes("/provider/") ? "provider" : "customer";
+      outgoing.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      outgoing.end(JSON.stringify({ authenticated: session?.audience === audience }));
+      return;
+    }
+    const entry = entries.find(item => path.startsWith(item.api) || path.startsWith(item.ui));
+    if (!entry) { outgoing.writeHead(404).end(); return; }
+    const apiRequest = path.startsWith(entry.api);
+    if (apiRequest && !session) { outgoing.writeHead(401).end(); return; }
+    if (apiRequest && session.audience !== entry.audience) { outgoing.writeHead(403).end(); return; }
+    if (!apiRequest && write) { outgoing.writeHead(405).end(); return; }
+    const headers = { ...incoming.headers };
+    for (const key of Object.keys(headers)) {
+      if (key.startsWith("x-appliance-") || key.startsWith("x-forwarded-") || key === "authorization" || key === "cookie" || key === "connection") delete headers[key];
+    }
+    if (apiRequest) {
+      headers["x-appliance-operator-user-id"] = session.user;
+      headers["x-appliance-operator-account-id"] = session.account;
+      headers["x-appliance-auth-audience"] = session.audience;
+      headers["x-appliance-auth-domain"] = "application";
+      headers["x-appliance-auth-method"] = "mobile_otp";
+      headers["x-appliance-channel-id"] = `${session.audience}-web`;
+    }
+    const proxied = request({ hostname: "127.0.0.1", port: backendPort, path: incoming.url, method, headers }, response => {
+      const responseHeaders = { ...response.headers };
+      delete responseHeaders["set-cookie"];
+      outgoing.writeHead(response.statusCode ?? 502, responseHeaders);
+      response.pipe(outgoing);
+    });
+    proxied.on("error", () => outgoing.writeHead(502).end());
+    incoming.pipe(proxied);
+  });
+}
+
+async function main() {
+  const [command, manifestPath, first, second, third] = process.argv.slice(2);
+  if (!["validate", "run", "package"].includes(command) || !manifestPath) throw new Error("Usage: node kit.mjs validate MANIFEST | run MANIFEST BACKEND_PORT [GATEWAY_PORT] | package MANIFEST ARCHIVE ARCH DESCRIPTOR");
+  const manifest = validateManifest(JSON.parse(readFileSync(manifestPath, "utf8")));
+  if (command === "validate") {
+    if (first) validateAppContract(manifest, JSON.parse(readFileSync(first, "utf8")));
+    console.log(JSON.stringify(entryPoints(manifest), null, 2));
+  }
+  if (command === "package" && first && second && third) {
+    writeFileSync(third, `${JSON.stringify(await describeArtifact(manifest, first, second), null, 2)}\n`, { flag: "wx" });
+  } else if (command === "package") {
+    throw new Error("package requires ARCHIVE ARCH DESCRIPTOR");
+  }
+  if (command === "run") {
+    const ports = [first, second ?? "8080"].map(Number);
+    if (ports.some(port => !Number.isInteger(port) || port < 1024 || port > 65535) || ports[0] === ports[1]) throw new Error("invalid fixture ports");
+    fixtureGateway(manifest, ports[0]).listen(ports[1], "127.0.0.1", () => console.log(`Mini-app fixture gateway at http://127.0.0.1:${ports[1]}`));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}

@@ -1,4 +1,3 @@
-import { CustomerBills, customerBillsPath } from "../offerings/monthly-fee/CustomerBills";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Card, LocationMap } from "../components";
 import { Icon } from "../components/Icon";
@@ -65,12 +64,11 @@ export function ApplicationWorkspacePage(props: {
   return props.layout ? props.layout(content, selection) : content;
 
   function renderPage() {
-    if (props.pathname === customerBillsPath) return <CustomerBills />;
     const module = offeringModules.resolve(props.pathname);
     if (module?.Component && module.customerScope === "account") return <module.Component pathname={props.pathname} />;
     if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
-    if (commercePage) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
+    if (commercePage && !module?.registered) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     if (module) return <section className="workspace-page"><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
     if (props.pathname === "/app/discover") {
       return <NearbyDiscoveryPage onJoined={finishJoin} />;

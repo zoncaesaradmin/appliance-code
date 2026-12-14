@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Zon mini-app manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "id", "version", "title", "audiences", "runAsUser"],
+  "properties": {
+    "apiVersion": {"const": "zon.app/v1"},
+    "id": {"type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^\\x00-\\x1f\\x7f]+$"},
+    "audiences": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["customer", "provider"]}},
+    "runAsUser": {"type": "integer", "minimum": 12000, "maximum": 12999}
+  }
+}

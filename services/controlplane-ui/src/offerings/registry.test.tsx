@@ -56,3 +56,21 @@ it("advertises dashboard statistics only for offerings with a provider entry", (
   expect(registry.providerDashboard("provider-dashboard")).toBe(dashboard);
   expect(registry.providerDashboard("customer-only")).toBeUndefined();
 });
+
+it("reserves app routes even when the signed selection omits their handlers", () => {
+  const Page = () => null;
+  const app = { slug: "synthetic", entries: { customer: Page, provider: Page }, customerDashboard: Page, customerAccountLink: { label: "Example", path: "/app/example" } };
+  expect(() => createOfferingModuleRegistry([{ ...app, customerAccountLink: { label: "Settings", path: "/app/settings" } }])).toThrow("alias");
+  let selected = [app.slug];
+  const registry = createOfferingModuleRegistry([app], () => selected);
+  expect(registry.customerDashboard()).toHaveLength(1);
+  expect(registry.customerAccountLinks()).toEqual([app.customerAccountLink]);
+  expect(registry.resolve(app.customerAccountLink.path)?.Component).toBe(Page);
+  selected = [];
+  expect(registry.customerDashboard()).toEqual([]);
+  expect(registry.customerAccountLinks()).toEqual([]);
+  for (const route of [app.customerAccountLink.path, "/app/offerings/synthetic", "/provider/offerings/synthetic"]) {
+    expect(registry.resolve(route)).toMatchObject({ registered: true, Component: undefined });
+  }
+  expect(registry.resolve("/app/offerings/water-can")?.registered).toBe(false);
+});
