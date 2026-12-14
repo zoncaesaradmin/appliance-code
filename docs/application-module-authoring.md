@@ -2,12 +2,18 @@
 
 ## Independently built mini-apps
 
-Use `make mini-app-kit` after installing the repository's locked UI dependencies
-to generate the versioned kit archive under `.run/mini-app-kit/`. Distribute
-that archive to developers who work in their own repos. It includes a manifest
-schema, the supported platform session APIs, an OCI starter, a loopback fixture
-gateway and a validator. The archive is sufficient for the standalone build and
-fixture test with the app's standard toolchain.
+The kit maintainer builds the archive from the appliance-code checkout.
+
+```sh
+npm ci --prefix services/controlplane-ui
+make mini-app-kit
+```
+
+Give developers `.run/mini-app-kit/zon-app-kit-v1.tar.gz`. The archive's
+[README](../mini-apps/kit/README.md) walks through the complete local workflow
+from an empty directory through fixture tests and an OCI submission. The
+developer uses the extracted kit and their app toolchain. The release team owns
+the signed bundle handoff described in the appliance-release Developer Guide.
 
 Product review accepts a descriptor, a pinned OCI archive and the app's OpenAPI
 document. The product export checks audience ownership and the archive's target
