@@ -4,6 +4,31 @@ import { accessibility, business, capture, expect, locality, longLocality, noOve
 const phone = { width: 360, height: 800 };
 const wide = { width: 1440, height: 900 };
 
+test("standalone mini-app links open only from their declared workspaces", async ({ page, arrange }) => {
+  await arrange({});
+  await page.addInitScript(() => Object.assign(window, {
+    ZON_COMPILED_APPLICATIONS: [],
+    ZON_MINI_APPS: [
+      { id: "private-notes", title: "Private notes", audiences: ["customer"] },
+      { id: "stock-notes", title: "Stock notes", audiences: ["provider"] }
+    ]
+  }));
+  await page.route(url => url.pathname === "/provider/mini-apps/stock-notes/", route => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><title>Stock notes</title><h1>Standalone stock notes</h1>"
+  }));
+
+  await page.goto("/app");
+  const apps = page.getByRole("region", { name: "Mini apps" });
+  await expect(apps.getByRole("link", { name: "Private notes" })).toHaveAttribute("href", "/app/mini-apps/private-notes/");
+  await expect(page.getByRole("link", { name: "Stock notes" })).toHaveCount(0);
+
+  await page.goto("/provider");
+  await expect(apps.getByRole("link", { name: "Stock notes" })).toHaveAttribute("href", "/provider/mini-apps/stock-notes/");
+  await expect(page.getByRole("link", { name: "Private notes" })).toHaveCount(0);
+  await apps.getByRole("link", { name: "Stock notes" }).click();
+  await expect(page.getByRole("heading", { name: "Standalone stock notes" })).toBeVisible();
+});
+
 for (const installed of [true, false]) {
   test(`monthly bills ${installed ? "included" : "omitted"} in the workspace selection`, async ({ page, arrange }) => {
     await arrange({});
@@ -30,6 +55,48 @@ for (const installed of [true, false]) {
     }
   });
 }
+
+test("Water Can stays discoverable and orderable without Monthly Bills", async ({ page, arrange }) => {
+  await arrange({});
+  await page.addInitScript(() => Object.assign(window, { ZON_COMPILED_APPLICATIONS: [] }));
+  const menu = { name: "Water can service", offering_slug: "water-can", provider_id: "terrace-water", provider_name: "Terrace Water" };
+  const refill = { id: "refill-20", product_id: "refill", name: "Water can refill", variant: "20 L",
+    price_minor: 4000, currency: "INR", provider_id: menu.provider_id, offering_slug: menu.offering_slug };
+  await page.route(url => url.pathname === "/api/offering/v1/menus", route => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("geo_zone_id")).toBe("greenwood");
+    return route.fulfill({ json: { menus: [menu], items: query.get("offering_slug") === menu.offering_slug ? [refill] : [] } });
+  });
+  let added = false;
+  await page.route(url => url.pathname === "/api/offering/v1/cart", route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toMatchObject({ geo_zone_id: "greenwood", item_id: refill.id, quantity: 1, version: 0 });
+      added = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: {
+      version: added ? 1 : 0,
+      lines: added ? [{ ...refill, quantity: 1, available: true }] : [],
+      groups: added ? [{ provider_id: menu.provider_id, provider_name: menu.provider_name, currency: "INR", total_minor: 4000, quote: "water-quote", available: true }] : []
+    } });
+  });
+  await page.setViewportSize(phone);
+  await page.goto("/app/offerings");
+  await page.getByRole("link", { name: "Water can service" }).click();
+  await expect(page).toHaveURL(/\/app\/offerings\/water-can$/);
+  await expect(page.getByRole("heading", { name: "Water can service (by Terrace Water)" })).toBeVisible();
+  await page.getByRole("button", { name: "Add Water can refill 20 L" }).click();
+  await expect(page.getByRole("group", { name: "Quantity for Water can refill 20 L" }).getByRole("status")).toHaveText("1");
+  await page.getByRole("link", { name: "Cart, 1 item", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Review order" })).toBeVisible();
+  await expect(page.getByText("Water can refill · 20 L", { exact: true })).toBeVisible();
+  await accessibility(page);
+  for (const viewport of [phone, wide]) {
+    await page.setViewportSize(viewport);
+    await noOverflow(page);
+    await capture(page, `water-can-cart-${viewport.width}`);
+  }
+});
 
 async function firstScreen(locator: Locator, page: Page) {
   await expect(locator).toBeVisible();

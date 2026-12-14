@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const schema = JSON.parse(readFileSync(new URL("manifest.schema.json", import.meta.url), "utf8"));
+const applicationMethods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
+const pathItemFields = new Set(["parameters", "summary", "description"]);
 const fixtureSessions = {
   customer: { audience: "customer", account: "fixture-a", user: "11111111111111111111111111111111" },
   "customer-other-account": { audience: "customer", account: "fixture-b", user: "11111111111111111111111111111111" },
@@ -22,7 +24,7 @@ export function validateManifest(manifest) {
     const value = manifest[key];
     if (rule.const !== undefined && value !== rule.const) throw new Error(`unsupported ${key}`);
     if (rule.type === "string" && (typeof value !== "string" || value.trim() !== value || !new RegExp(rule.pattern).test(value) ||
-        (rule.minLength !== undefined && value.length < rule.minLength) || (rule.maxLength !== undefined && value.length > rule.maxLength))) {
+        (rule.minLength !== undefined && [...value].length < rule.minLength) || (rule.maxLength !== undefined && [...value].length > rule.maxLength))) {
       throw new Error(`invalid ${key}`);
     }
     if (rule.type === "integer" && (!Number.isInteger(value) || value < rule.minimum || value > rule.maximum)) throw new Error(`invalid ${key}`);
@@ -44,6 +46,10 @@ function readOCIFile(archive, path) {
   return execFileSync("tar", ["-xOf", resolve(archive), path], { maxBuffer: 2 * 1024 * 1024 });
 }
 
+function canonicalPath(path) {
+  return !/[%\\\x00\r\n]/.test(path) && !path.includes("//") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(path);
+}
+
 export function validateAppContract(manifest, contract) {
   const paths = Object.entries(contract?.paths ?? {});
   const entries = entryPoints(manifest);
@@ -51,12 +57,16 @@ export function validateAppContract(manifest, contract) {
     throw new Error("expected a nonempty OpenAPI 3.1 contract with the app version");
   }
   const seen = new Set();
+  const coveredAudiences = new Set();
   for (const [path, operations] of paths) {
     const owner = entries.find(entry => path.startsWith(entry.api));
-    if (!owner || path === owner.api || /[?#%\\]|\/\.{1,2}(?:\/|$)/.test(path)) throw new Error(`API path is outside its app audience: ${path}`);
+    if (!owner || /[?#]/.test(path) || !canonicalPath(path)) throw new Error(`API path is outside its app audience or is not canonical: ${path}`);
+    if (!operations || typeof operations !== "object" || Array.isArray(operations)) throw new Error(`invalid API path item: ${path}`);
+    const before = seen.size;
     for (const [method, operation] of Object.entries(operations)) {
-      if (method === "parameters") continue;
-      if (!["get", "head", "post", "put", "patch", "delete"].includes(method) || !operation.operationId || seen.has(operation.operationId)) {
+      if (pathItemFields.has(method) || method.startsWith("x-")) continue;
+      if (method !== method.toLowerCase() || !applicationMethods.has(method.toUpperCase()) || typeof operation?.operationId !== "string" ||
+          !operation.operationId.trim() || seen.has(operation.operationId)) {
         throw new Error(`invalid or duplicate API operation: ${method} ${path}`);
       }
       const security = operation.security ?? contract.security;
@@ -67,8 +77,11 @@ export function validateAppContract(manifest, contract) {
       }))) throw new Error(`API operation requires its audience session: ${method} ${path}`);
       seen.add(operation.operationId);
     }
+    if (seen.size === before) throw new Error(`API path must declare a callable operation: ${path}`);
+    coveredAudiences.add(owner.audience);
   }
-  if (!seen.size) throw new Error("app OpenAPI must declare a callable operation");
+  const missing = manifest.audiences.filter(audience => !coveredAudiences.has(audience));
+  if (missing.length) throw new Error(`app OpenAPI is missing operations for ${missing.join(", ")}`);
 }
 
 export async function describeArtifact(manifest, archive, architecture) {
@@ -126,7 +139,15 @@ export function fixtureGateway(manifest, backendPort) {
     const apiRequest = path.startsWith(entry.api);
     if (apiRequest && !session) { outgoing.writeHead(401).end(); return; }
     if (apiRequest && session.audience !== entry.audience) { outgoing.writeHead(403).end(); return; }
-    if (!apiRequest && write) { outgoing.writeHead(405).end(); return; }
+    if (apiRequest && !applicationMethods.has(method)) { outgoing.writeHead(403).end(); return; }
+    if (apiRequest) {
+      try {
+        if (!canonicalPath(decodeURIComponent(path)) || /%2f/i.test(path)) throw new Error("invalid app path");
+      } catch {
+        outgoing.writeHead(400).end();
+        return;
+      }
+    } else if (write) { outgoing.writeHead(405).end(); return; }
     const headers = { ...incoming.headers };
     for (const key of Object.keys(headers)) {
       if (key.startsWith("x-appliance-") || key.startsWith("x-forwarded-") || key === "authorization" || key === "cookie" || key === "connection") delete headers[key];

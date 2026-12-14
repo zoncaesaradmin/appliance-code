@@ -126,10 +126,17 @@ func TestProductionCompositionAgreement(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(catalog.Offerings) != len(definitions) {
-				t.Fatal("production definitions not seeded")
+			wantCatalogCount := len(definitions)
+			if !tt.billing {
+				wantCatalogCount--
+			}
+			if len(catalog.Offerings) != wantCatalogCount {
+				t.Fatalf("catalog does not reflect the fresh selection: %+v", catalog.Offerings)
 			}
 			for _, item := range catalog.Offerings {
+				if !tt.billing && item.Slug == "monthly-fee" {
+					t.Fatalf("unselected billing left an operator catalog entry: %+v", item)
+				}
 				if item.Runnable != (tt.billing && item.Slug == "monthly-fee") || item.Enabled {
 					t.Fatalf("catalog alone enabled implementation: %+v", item)
 				}

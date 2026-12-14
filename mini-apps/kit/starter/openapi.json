@@ -1,0 +1,22 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Example notes", "version": "0.1.0"},
+  "paths": {
+    "/api/customer/v1/applications/example-notes/note": {
+      "get": {
+        "operationId": "getExampleNote",
+        "security": [{"customerSession": []}],
+        "responses": {
+          "200": {"description": "The current customer's note"},
+          "401": {"description": "Customer sign-in required"},
+          "403": {"description": "Access denied"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "customerSession": {"type": "apiKey", "in": "cookie", "name": "__Host-app_session"}
+    }
+  }
+}

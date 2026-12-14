@@ -22,9 +22,12 @@ test('dynamic host policy bypasses PWA caching and prior shell caches retire', a
   handlers.get('install')({ waitUntil }); await completion;
   assert(!precached.includes('/host-metadata.js'));
   assert.deepEqual(Array.from(precached), ['/offline.html', '/offline.css']);
-  let intercepted = false;
-  handlers.get('fetch')({ request: { method: 'GET', url: 'https://partners.example.test/host-metadata.js' }, respondWith() { intercepted = true; } });
-  assert.equal(intercepted, false);
+  for (const [path, mode] of [['/host-metadata.js', 'no-cors'], ['/app/mini-apps/pilot/', 'navigate'],
+    ['/provider/mini-apps/pilot/main.js', 'no-cors'], ['/api/customer/v1/applications/pilot/notes', 'cors']]) {
+    handlers.get('fetch')({ request: { method: 'GET', url: `https://partners.example.test${path}`, mode }, respondWith() {
+      assert.fail(`the shell worker must leave ${path} to the browser`);
+    } });
+  }
   handlers.get('activate')({ waitUntil }); await completion;
   assert.deepEqual(deleted, ['zonity-shell-v29', 'zonity-shell-v30']);
   for (const path of ['/app/login', '/provider/login', '/operator/login', '/geo/login']) {

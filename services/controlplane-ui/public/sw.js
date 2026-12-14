@@ -22,7 +22,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname === "/version" || url.pathname === "/host-metadata.js" || url.pathname.startsWith("/health/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/version" || url.pathname === "/host-metadata.js" || url.pathname.startsWith("/health/") ||
+      /^\/(?:app|provider)\/mini-apps(?:\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {

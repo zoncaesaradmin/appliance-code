@@ -5,27 +5,29 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"slices"
 )
 
 //go:embed schema.sql
 var schemaSQL string
 
 // EnsureSchema initializes the latest offering-owned tables in the appliance
-// PostgreSQL database. It is intentionally limited to the offering_* namespace.
-func EnsureSchema(ctx context.Context, db *sql.DB) error {
+// PostgreSQL database. Omitted catalog slugs are skipped when seeding and
+// existing offering records are preserved.
+func EnsureSchema(ctx context.Context, db *sql.DB, omittedCatalogSlugs ...string) error {
 	if db == nil {
 		return fmt.Errorf("offering schema: database is nil")
 	}
 	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
 		return fmt.Errorf("offering schema: create tables: %w", err)
 	}
-	if err := seedCatalog(ctx, db); err != nil {
+	if err := seedCatalog(ctx, db, omittedCatalogSlugs); err != nil {
 		return err
 	}
 	return nil
 }
 
-func seedCatalog(ctx context.Context, db *sql.DB) error {
+func seedCatalog(ctx context.Context, db *sql.DB, omitted []string) error {
 	items, err := loadCatalogDefinitions()
 	if err != nil {
 		return err
@@ -36,6 +38,9 @@ func seedCatalog(ctx context.Context, db *sql.DB) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, item := range items {
+		if slices.Contains(omitted, item.Slug) {
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO offering_catalog(slug,name,description,menu_enabled,provider_types)
 			VALUES($1,$2,$3,$4,$5)

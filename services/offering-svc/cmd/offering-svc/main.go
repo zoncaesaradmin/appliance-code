@@ -164,6 +164,12 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 	if err != nil {
 		return nil, errors.New("invalid compiled offering registry")
 	}
+	var omittedCatalogSlugs []string
+	for _, app := range application.CompiledManifest(commerceEnabled) {
+		if app.CatalogSlug != "" && !registry.Describe(app.CatalogSlug).Runnable {
+			omittedCatalogSlugs = append(omittedCatalogSlugs, app.CatalogSlug)
+		}
+	}
 	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, registry, policy)
 	if err != nil {
 		return nil, errors.New("cannot initialize offering store")
@@ -198,7 +204,7 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 	for i := range components {
 		switch components[i].Descriptor.Name {
 		case "foundation":
-			components[i].Initialize = func(ctx context.Context) error { return foundation.EnsureSchema(ctx, db) }
+			components[i].Initialize = func(ctx context.Context) error { return foundation.EnsureSchema(ctx, db, omittedCatalogSlugs...) }
 		case "commerce":
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}

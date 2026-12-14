@@ -1,8 +1,8 @@
 # Zon mini-app developer kit v1
 
 The kit runs from a local archive with Node.js, `tar`, and your app's normal
-build tools. The starter contains the manifest and an OCI Containerfile for a
-Linux executable. Create a repository for your app and copy in these two files.
+build tools. Copy the starter manifest, OpenAPI example, and OCI Containerfile
+for a Linux executable into your app repository.
 Assign a stable app ID and a numeric UID from the range agreed with the product
 maintainers. `node /path/to/kit/kit.mjs validate app.json` prints the owned routes.
 
@@ -19,8 +19,8 @@ maintainers. `node /path/to/kit/kit.mjs validate app.json` prints the owned rout
   `X-Appliance-Operator-User-ID`, and `X-Appliance-Operator-Account-ID`. The
   ingress replaces these headers with its authenticated values. Scope owned
   records to the account and user or an explicitly verified business grant.
-- Serve the checked-in `platform.openapi.json` operations from the platform
-  origin. Its `authenticated` session field is enough to choose the signed-in
+- Call the platform session endpoints described in `platform.openapi.json`.
+  Their `authenticated` session field is enough to choose the signed-in
   screen. Use `/app/login` or `/provider/login` for sign-in. Send JSON for
   writes so the browser supplies its same-origin `Origin` header.
 - The runtime runs the app as its numeric UID/GID, with a read-only root.
@@ -65,5 +65,6 @@ the pinned artifact through its signed release-input flow. The developer kit
 and its synthetic sessions are development artifacts.
 
 Use `node /path/to/kit/kit.mjs validate app.json openapi.json` to check your API
-prefixes and session requirements. Submit the three reviewed files as
+prefixes and session requirements. Define at least one callable operation for
+each declared audience. Submit the three reviewed files as
 `<id>.oci.tar`, `<id>.release.json`, and `<id>.openapi.json`.

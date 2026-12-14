@@ -736,6 +736,10 @@ DEV_ENSURE_VIM := command -v vim >/dev/null 2>&1 || { \
 # graphroot (~/.local/share/containers) lived only in the outer
 # container writable layer and exhausted nested disk on large builds.
 DEV_CONTAINER_HOME ?= /home/devcontainer
+# Export the reviewed input path literally and let the shell pass it as one
+# bind mount argument. It may contain characters meaningful to Make or Bash.
+override DEV_MINI_APP_INPUT_DIR := $(value DEV_MINI_APP_INPUT_DIR)
+export DEV_MINI_APP_INPUT_DIR
 # Forward host Git SSH credentials into the container when available.
 # Prefer the running ssh-agent socket; also mount ~/.ssh read-only so
 # key-file auth works without an agent. Without this, `git pull` inside
@@ -761,7 +765,7 @@ DEV_RUN = $(SUDO) $(CONTAINER_ENGINE) run --rm --privileged --device /dev/fuse \
 	-e TARGET_ARCH="$(PRODUCT_ARCH)" \
 	$(DEV_SSH_FLAGS) \
 	-v "$(CURDIR):/workspace$(DEV_VOLUME_OPTS)" \
-	$(if $(DEV_MINI_APP_INPUT_DIR),-v "$(DEV_MINI_APP_INPUT_DIR):/reviewed-mini-apps:ro") \
+	$(if $(DEV_MINI_APP_INPUT_DIR),-v "$${DEV_MINI_APP_INPUT_DIR}:/reviewed-mini-apps:ro") \
 	-v "$(DEV_CACHE_DIR)/go-build:$(DEV_CONTAINER_HOME)/.cache/go-build$(DEV_VOLUME_OPTS)" \
 	-v "$(DEV_CACHE_DIR)/go-mod:$(DEV_CONTAINER_HOME)/go/pkg/mod$(DEV_VOLUME_OPTS)" \
 	-v "$(DEV_CONTAINERS_USER_DIR):$(DEV_CONTAINER_HOME)/.local/share/containers$(DEV_VOLUME_OPTS)" \

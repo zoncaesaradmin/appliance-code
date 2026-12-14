@@ -19,6 +19,9 @@ their API uses `/api/<audience>/v1/applications/<id>/` behind the corresponding
 session bridge. The gateway replaces identity headers on API requests, removes
 them from static routes, and strips browser credentials before forwarding to
 the private app service. The app cannot set browser cookies through the gateway.
+The PWA shell leaves these paths to the browser. Reviewed app JavaScript runs
+on the workspace origin and can act with the browser's current audience
+session, so product review covers both the frontend and the image.
 
 The v1 standalone template deploys one restricted pod with its own PVC and an
 allocated numeric UID/GID. Its PVC binds to the app-owned `2770` directory under
@@ -30,6 +33,8 @@ app-local volumes. Uninstall and backup-authorized reset preserve them, while
 factory reset with `--force-data-loss` clears them. Egress is denied and browser
 requests use the same-origin platform API when needed. Qualification covers
 fresh installs and interrupted fresh-install reruns.
+`zonctl verify` checks the recorded workload's readiness, image pin, ingress
+route, bound claim and host-directory ownership on the bootstrap server.
 
 ## Compiled applications
 
@@ -66,7 +71,9 @@ support awaits a defined consumer and its authorization contract.
 The product chart selects compiled apps through `config.compiledApplications`.
 The resolved list goes to `OFFERING_SVC_COMPILED_APPLICATIONS` as a JSON array.
 An empty list omits the implementation, its schema initialization and its
-application routes while leaving shared commerce and identity available. Use
+application routes. Fresh catalog seeding also skips the omitted compiled app's
+operator and provider entry. Shared commerce and non-compiled offerings such
+as Water Can and Common fund keep their own entries. Use
 `["monthly-fee"]` explicitly when launching a billing-enabled offering service
 outside the chart. The identity URL configures the transport.
 

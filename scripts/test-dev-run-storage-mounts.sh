@@ -19,6 +19,7 @@ dry_run_dev_run() {
     CONTAINER_ENGINE=podman \
     DEV_STORAGE_DRIVER="${driver}" \
     DEV_CACHE_DIR=/tmp/appliance-code-dev-cache-test \
+    DEV_MINI_APP_INPUT_DIR= \
     DEV_VOLUME_OPTS= \
     SCRIPT=scripts/package/oci-pull.sh \
     dev-run 2>&1
@@ -38,6 +39,20 @@ assert_contains "${out}" '/tmp/appliance-code-dev-cache-test/containers/overlay/
 assert_contains "${out}" '/tmp/appliance-code-dev-cache-test/containers/overlay/system:/var/lib/containers'
 assert_contains "${out}" '/tmp/appliance-code-dev-cache-test/go-build:/home/devcontainer/.cache/go-build'
 assert_contains "${out}" 'mkdir -p "/tmp/appliance-code-dev-cache-test/go-build"'
+[[ "${out}" != *:/reviewed-mini-apps:ro* ]] || fail "default build mounted reviewed mini-app inputs"
+
+mount_fixture="$(mktemp -d)"
+trap 'rm -rf "${mount_fixture}"' EXIT
+cat >"${mount_fixture}/engine" <<'ENGINE'
+#!/usr/bin/env bash
+printf 'engine argv: <%s>\n' "$@"
+ENGINE
+chmod +x "${mount_fixture}/engine"
+reviewed="${mount_fixture}/reviewed \$notes"
+mkdir "${reviewed}"
+mount_out="$(make SUDO= CONTAINER_ENGINE="${mount_fixture}/engine" DEV_CACHE_DIR="${mount_fixture}/cache" \
+  DEV_MINI_APP_INPUT_DIR="${reviewed}" SCRIPT=scripts/package/oci-pull.sh dev-run)"
+assert_contains "${mount_out}" "engine argv: <${reviewed}:/reviewed-mini-apps:ro>"
 
 out="$(dry_run_dev_run vfs)"
 assert_contains "${out}" 'STORAGE_DRIVER="vfs"'
