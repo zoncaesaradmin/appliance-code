@@ -12,7 +12,7 @@ export function MembershipStatusShortcut({ pathname }: { pathname: string }) {
   const active = !membership.error && !!membership.data?.memberships.length;
   const label = active ? "Zonity membership status, active" : "Zonity membership status";
   return <ResourceLink
-    className={`workspace-header__icon-link${active ? " customer-membership-shortcut--active" : ""}`}
+    className={`workspace-icon-control workspace-header__icon-link${active ? " customer-membership-shortcut--active" : ""}`}
     href={customerMembershipStatusPath}
     aria-current={pathname === customerMembershipStatusPath ? "page" : undefined}
     aria-label={label}

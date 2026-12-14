@@ -42,7 +42,7 @@ export function OfferingStatisticsDetail({ statistics }: { statistics: ProviderO
   return (
     <div className="offering-statistics">
       {statistics.groups.map((group) => (
-        <section className="mobile-workspace__section offering-statistics__group" key={group.id}>
+        <section className="workspace-resource offering-statistics__group" key={group.id}>
           <h2>{group.title}</h2>
           <StatisticsRows metrics={group.metrics} />
         </section>

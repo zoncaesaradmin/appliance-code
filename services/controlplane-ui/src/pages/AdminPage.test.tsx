@@ -41,7 +41,7 @@ it.each([
   expect(element.querySelector("h1")?.textContent).toBe(title);
   expect(element.textContent).toContain(content);
   expect(element.querySelector(".workspace-page-frame")).not.toBeNull();
-  expect(element.querySelector(".provider-workspace, .operator-workspace")).toBeNull();
+  expect(element.querySelector(".provider-shell, .operator-shell")).toBeNull();
   if (!pathname.startsWith("/admin/host-services")) expect(api.getHostWifi).not.toHaveBeenCalled();
   if (!pathname.startsWith("/admin/licensing") && pathname !== "/admin/profiles") expect(api.getLicensingStatus).not.toHaveBeenCalled();
 });

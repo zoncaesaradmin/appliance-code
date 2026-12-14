@@ -10,7 +10,7 @@
     "preview": "node ./scripts/vite-preview.mjs",
     "typecheck": "tsc --noEmit",
     "test:ui": "vitest run --environment jsdom",
-    "test:browser": "npm --prefix verification/browser test",
+    "test:browser": "npm --prefix verification/browser test --",
     "coverage:ui": "vitest run --config vitest.coverage.mjs",
     "openapi:types": "openapi-typescript ../../docs/openapi/control-plane-v1.yaml -o src/openapi-types.ts",
     "openapi:check": "node ./scripts/check-openapi-types.mjs"

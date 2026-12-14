@@ -7,6 +7,9 @@ import { ApiError } from "../platform/api/transport";
 import { ApplicationAuthError } from "../lib/applicationAuth";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { resetDomStorage } from "../test/domStorage";
+import { stubNativeDialog } from "../test/nativeDialog";
+
+stubNativeDialog();
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
 const billing = vi.hoisted(() => ({ bills: vi.fn() }));
@@ -77,20 +80,15 @@ it("keeps nearby discovery available if the membership service fails", async () 
   expect(api.nearby).toHaveBeenCalledOnce();
 });
 
-it("keeps keyboard focus in the zonity dialog and returns it on Escape", async () => {
+it("returns focus to the opener when the browser cancels the zonity dialog", async () => {
   await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings" authenticated />));
   const trigger = Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes("Find a zonity"))!;
   trigger.focus();
   await click("Find a zonity");
-  const dialog = element.querySelector('[role="dialog"]')!;
-  expect(dialog.contains(document.activeElement)).toBe(true);
-  const first = dialog.querySelector<HTMLButtonElement>("button")!;
-  first.focus();
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true })));
-  expect(dialog.contains(document.activeElement)).toBe(true);
-  expect(document.activeElement).not.toBe(first);
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  const dialog = element.querySelector('dialog[open]')!;
+  expect(dialog.querySelector('button[aria-label="Close"]')).toBe(document.activeElement);
+  await act(async () => dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(element.querySelector('dialog')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
 
@@ -117,7 +115,7 @@ it("lists every zonity without picking the first and remembers the explicit choi
   expect(element.querySelector("h1")?.textContent).toBe("Activity");
   await open("/app/account");
   expect(Array.from(element.querySelectorAll("li > span:first-child"), (name) => name.textContent)).toEqual(["North Court", "South Court"]);
-  expect(element.querySelector(".customer-profile__membership-type")?.textContent).toBe("Non-resident");
+  expect(element.querySelector(".customer-profile__rows li .workspace-muted")?.textContent).toBe("Non-resident");
   expect(element.querySelector("progress")?.value).toBe(2);
   expect(element.querySelector(".customer-profile__progress strong")?.textContent).toBe("67%");
   await open("/app/offerings");
@@ -154,9 +152,10 @@ it("shows a partial profile and an activity empty state without links to offerin
   expect(element.querySelector('a[href="/app"]')).toBeNull();
 
   await open("/app/activity");
-  const activity = element.querySelector(".mobile-workspace__page")!;
+  const activity = element.querySelector(".workspace-page")!;
   expect(activity.querySelector("h1")?.textContent).toBe("Activity");
-  expect(Array.from(activity.children, child => [child.tagName, child.textContent])).toEqual([["H1", "Activity"], ["P", "No activity yet."]]);
+  expect(activity.querySelector('[role="status"]')?.textContent).toBe("No activity yet.");
+  expect(activity.querySelector("a")).toBeNull();
   expect(api.memberships).toHaveBeenCalledOnce();
 });
 
@@ -213,7 +212,7 @@ it.each(["dialog", "page"] as const)("joins once as a resident by default from t
   expect(navigate).toHaveBeenCalledExactlyOnceWith("/app/discover/result", true);
   expect(element.querySelector("h1.sr-only")?.textContent).toBe("Join result");
   expect(document.activeElement?.textContent).toBe(`You joined ${zone.name}.`);
-  expect(element.querySelector('[role="dialog"], input[type="radio"]')).toBeNull();
+  expect(element.querySelector('dialog, input[type="radio"]')).toBeNull();
   expect(element.textContent).toContain(`You joined ${zone.name}.`);
   expect(element.textContent).not.toContain("Choose a zonity");
   expect(element.textContent).not.toContain("Find a zonity");
@@ -233,7 +232,7 @@ it("closes the picker and shows the pending membership type on the join result p
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
   await click("Request access");
   await open("/app/discover/result");
-  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  expect(element.querySelector('dialog')).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("Join result");
   expect(element.querySelector('[role="status"]')?.textContent).toBe(`Your request to join ${zone.name} as a resident is awaiting approval.`);
   expect(element.textContent).not.toContain("Find a zonity");
@@ -246,7 +245,7 @@ it("keeps the picker open when the join request fails", async () => {
   await render("dialog");
   await act(async () => element.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
   await click("Request access");
-  const dialog = element.querySelector('[role="dialog"]');
+  const dialog = element.querySelector('dialog');
   expect(dialog?.querySelector('[role="alert"]')?.textContent).toBe("This request could not be submitted.");
   expect(dialog?.querySelector('input[type="radio"]:checked')).not.toBeNull();
 });
@@ -490,8 +489,8 @@ it("opens My Zonities from Account and offers the first join above the empty sta
   expect(api.nearby).not.toHaveBeenCalled();
   join.focus();
   await act(async () => join.click());
-  expect(element.querySelector('[role="dialog"] h2')?.textContent).toBe("Choose a zonity");
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(element.querySelector('dialog h2')?.textContent).toBe("Choose a zonity");
+  await act(async () => element.querySelector<HTMLButtonElement>('dialog button[aria-label="Close"]')!.click());
   expect(document.activeElement).toBe(join);
 });
 
@@ -506,11 +505,11 @@ it("lets an existing resident join another zonity from My Zonities and refreshes
   await openShell("/app/memberships");
   expect(element.querySelector("main tbody tr")?.textContent).toBe("North CourtResident");
   await click("Join a Zonity");
-  await act(async () => element.querySelector<HTMLInputElement>('[role="dialog"] input[type="radio"]')!.click());
+  await act(async () => element.querySelector<HTMLInputElement>('dialog input[type="radio"]')!.click());
   await chooseMembershipType("non_resident");
   await click("Request access");
   expect(api.join).toHaveBeenCalledExactlyOnceWith(zone.id, 12, 77, "non_resident");
-  expect(element.querySelector('[role="dialog"]')).toBeNull();
+  expect(element.querySelector('dialog')).toBeNull();
   expect(element.querySelector('main [role="status"]')?.textContent).toBe(`You joined ${zone.name}.`);
   await openShell("/app/memberships");
   expect(Array.from(element.querySelectorAll("main tbody tr"), row => Array.from(row.children, cell => cell.textContent))).toEqual([
@@ -630,7 +629,7 @@ it("reports billing errors without hiding the dashboard order summary", async ()
 it("shows compact receipt headers and indented details without customer instructions", async () => {
   commerce.activity.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_name: "Sravan Water", created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", status: "submitted", currency: "INR", total_minor: 6000, fulfillment_details: "Leave at the gate", lines: [{ line_number: 1, quantity: 2, offering_name: "Drinking water can · 20 L", line_total_minor: 6000 }] }] });
   await open("/app/activity");
-  const card = element.querySelector(".customer-order")!;
+  const card = element.querySelector(".order-receipt")!;
   expect(card.querySelector(".customer-order__header strong")?.textContent).toBe("Order RECEIPT-");
   expect(card.querySelector(".customer-order__header time")?.getAttribute("datetime")).toBe("2026-12-10T14:30:00Z");
   expect(card.querySelector(".customer-order__header")?.textContent).not.toContain("Sravan Water");

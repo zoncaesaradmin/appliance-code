@@ -39,12 +39,16 @@ it("keeps operational offering pages highlighted under Dashboard", async () => {
 
   const nav = element.querySelector('nav[aria-label="Provider workspace"]');
   expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Menus", "Tools"]);
-  expect(nav?.querySelector('[aria-current="page"]')?.textContent).toBe("Dashboard");
+  expect(nav?.querySelector('[aria-current="location"]')?.textContent).toBe("Dashboard");
 });
 
-it.each(["/provider/menus", "/provider/dashboard/water-can/menu"])("highlights Menus for %s", async (pathname) => {
+it.each([
+  ["/provider/menus", "page"],
+  ["/provider/dashboard/water-can/menu", "location"],
+  ["/provider/dashboard/water-can/zonities", "location"]
+])("highlights Menus for %s", async (pathname, current) => {
   await act(async () => root.render(<ProviderShell pathname={pathname} onLogout={vi.fn()} />));
-  expect(element.querySelector('nav [aria-current="page"]')?.textContent).toBe("Menus");
+  expect(element.querySelector(`nav[aria-label="Provider workspace"] [aria-current="${current}"]`)?.textContent).toBe("Menus");
 });
 
 it("switches between admin links and My roles with the selected provider", async () => {

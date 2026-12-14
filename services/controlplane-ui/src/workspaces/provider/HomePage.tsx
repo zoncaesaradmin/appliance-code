@@ -1,6 +1,5 @@
 import { offeringModules } from "../../offerings/registry";
 import type { CatalogOffering, ProviderOrderStatistics } from "./api/types";
-import { EmptyState } from "../../components";
 import { OfferingMetrics } from "../../offerings/ProviderStatistics";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "./components";
@@ -16,12 +15,11 @@ export function ProviderHomePage({ providerID }: { providerID: string }) {
     return hasEnabledParticipation(offering) || (offering.participation?.status === "approved" && entry?.keepAfterDisable);
   });
   return (
-    <section className="mobile-workspace__page provider-workspace">
+    <section className="workspace-page">
       <h1 className="sr-only">Dashboard</h1>
-      <ResourceState {...catalog} label="offerings" />
-      {visible && !catalog.error && (visible.length
-        ? <OfferingCards providerID={providerID} offerings={visible} />
-        : <EmptyState message="No offerings are enabled for this provider yet." />)}
+      <ResourceState {...catalog} label="offerings"
+        empty={visible?.length === 0 ? "No offerings are enabled for this provider yet." : undefined} />
+      {!!visible?.length && !catalog.error && <OfferingCards providerID={providerID} offerings={visible} />}
     </section>
   );
 }

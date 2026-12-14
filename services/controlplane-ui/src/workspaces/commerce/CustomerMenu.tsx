@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
-import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
 import { ApiError } from "../../platform/api/transport";
@@ -28,13 +29,13 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
   const offerings = new Map([...resource.data?.menus ?? [], ...extra].map(menu => [menu.offering_slug, menu.name]));
   const error = resource.error;
   return <div className="offering-menu-stack">
-    <ResourceState {...resource} error={error} label="offerings" />
+    <ResourceState {...resource} label="offerings"
+      empty={resource.data && !offerings.size && !cursor ? "No offerings are available in this zonity right now." : undefined} />
     {offerings.size > 0 ? <ul className="offering-menu-list">
       {[...offerings].map(([slug, name]) => <li key={slug}><ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{name}<span aria-hidden="true">›</span></ResourceLink></li>)}
-    </ul> : resource.data === null && !error ? <p>Offerings are unavailable right now.</p>
-      : resource.data && !error && <p>No offerings are available in this zonity right now.</p>}
+    </ul> : resource.data === null && !error && !resource.refreshing && <p>Offerings are unavailable right now.</p>}
     {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More offerings</button>}
-    {action.error && <p role="alert">{action.error}</p>}
+    <ActionFeedback {...action} workingLabel="Loading more offerings…" />
   </div>;
 }
 
@@ -54,11 +55,11 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
   const profile = directoryOptions.find(menu => menu.provider_id === provider);
   const sole = directory.data?.menus.length === 1 && !directory.data.next_cursor ? directory.data.menus[0] : undefined;
   const selected = sole ?? profile;
-  return <div className="offering-menu-stack">
-    <header><h1>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</h1></header>
-    <ResourceState {...directory} label="offering menu" />
+  return <div className="workspace-page">
+    <WorkspacePageHeading title={<>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</>} />
+    <ResourceState {...directory} label="offering menu"
+      empty={directory.data && !directoryOptions.length && !cursor ? "No providers have an offering menu in this zonity yet." : undefined} />
     {directory.data === null && !directory.error && <p>Offerings are unavailable right now.</p>}
-    {directory.data && !directory.error && !directoryOptions.length && <p>No providers have an offering menu in this zonity yet.</p>}
     {directoryOptions.length > 0 && !sole && <div className="offering-menu-stack" aria-label="Providers">
       <div className="offering-provider-switch">
         {directoryOptions.slice(0, 3).map(menu => <button type="button" key={menu.provider_id} className="button button--secondary" aria-pressed={menu.provider_id === profile?.provider_id} onClick={() => setProvider(menu.provider_id)}>{menu.provider_name}</button>)}
@@ -72,7 +73,7 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
           </select>
         </label>
         {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, slug, cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More providers</button>}
-        {action.error && <p role="alert">{action.error}</p>}
+        <ActionFeedback {...action} workingLabel="Loading more providers…" />
       </div>}
     </div>}
     {!directory.error && directory.data && (sole
@@ -112,13 +113,14 @@ function MenuItems({ menu, zone, scope, page }: MenuScope & { page: MenuPage }) 
   const quantities = new Map(resource.data?.lines.map(line => [line.id, line.quantity]));
   const canEdit = !!resource.data && !resource.error && !resource.refreshing && !action.working;
   return <div className="offering-menu-stack">
-    {resource.error && <ResourceState {...resource} label="cart" />}
-    {!products.size && <p>This provider has no items available here.</p>}
+    <ResourceState {...resource} label="cart" quiet />
+    {!products.size && !cursor && <FeedbackMessage tone="empty">This provider has no items available here.</FeedbackMessage>}
     <ul className="offering-menu-list">{[...products].map(([id, variants]) => <CustomerMenuProduct key={id} variants={variants} quantities={quantities} canEdit={canEdit} update={update} />)}</ul>
     {cursor && <button type="button" className="button button--secondary" disabled={moreAction.working} onClick={() => void moreAction.run(() => commerceAPI.menu(zone, menu.offering_slug, menu.provider_id, cursor), next => {
       setMore({ first: page, items: [...continuation?.items ?? [], ...next.items], next: next.next_item });
     }, "")}>More items</button>}
-    {(action.error || moreAction.error) && <p role="alert">{action.error || moreAction.error}</p>}
+    <ActionFeedback {...action} />
+    <ActionFeedback {...moreAction} workingLabel="Loading more items…" />
   </div>;
 }
 
@@ -140,12 +142,34 @@ function CustomerMenuProduct({ variants, quantities, canEdit, update }: {
   </li>;
 }
 
-function Quantity({ label, value, disabled, onChange }: { label: string; value: number; disabled: boolean; onChange: (value: number) => void }) {
-  if (value === 0) return <button className="button button--secondary" type="button" disabled={disabled} aria-label={`Add ${label}`} onClick={() => onChange(1)}>Add</button>;
+function Quantity({ label, value, disabled, onChange }: {
+  label: string; value: number; disabled: boolean; onChange: (value: number, trigger: HTMLButtonElement) => void;
+}) {
+  const add = useRef<HTMLButtonElement>(null);
+  const previous = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (previous.current && !previous.current.isConnected && document.activeElement === document.body) add.current?.focus();
+    if (!disabled) previous.current = null;
+  }, [value, disabled]);
+
+  function change(next: number, trigger: HTMLButtonElement) {
+    if (disabled || next > 1000) return;
+    if (document.activeElement === trigger) previous.current = trigger;
+    onChange(next, trigger);
+  }
+
+  if (value === 0) return <button ref={add} className="button button--secondary" type="button"
+    aria-disabled={disabled || undefined} aria-label={`Add ${label}`} onClick={event => change(1, event.currentTarget)}>Add</button>;
   return <div className="offering-menu-quantity" role="group" aria-label={`Quantity for ${label}`}>
-    <button className="button button--secondary" type="button" disabled={disabled} aria-label={`Remove one ${label}`} onClick={() => onChange(value - 1)}>−</button>
+    <button className="button button--secondary workspace-icon-control" type="button"
+      aria-disabled={disabled || undefined} aria-label={`Remove one ${label}`} title={`Remove one ${label}`} onClick={event => change(value - 1, event.currentTarget)}>
+      <Icon name="minus" />
+    </button>
     <output aria-live="polite">{value}</output>
-    <button className="button button--secondary" type="button" disabled={disabled || value >= 1000} aria-label={`Add one ${label}`} onClick={() => onChange(value + 1)}>+</button>
+    <button ref={add} className="button button--secondary workspace-icon-control" type="button"
+      aria-disabled={disabled || value >= 1000 || undefined} aria-label={`Add one ${label}`} title={`Add one ${label}`} onClick={event => change(value + 1, event.currentTarget)}>
+      <Icon name="plus" />
+    </button>
   </div>;
 }
 
@@ -162,25 +186,49 @@ export function CustomerCart() {
   const status = useRef<HTMLParagraphElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (checkout.message) status.current?.focus(); }, [checkout.message]);
   useEffect(() => { if (priceChanged && checkout.error) problem.current?.focus(); }, [checkout.error, priceChanged]);
   useEffect(() => { if (reviewed) reviewHeading.current?.focus(); }, [reviewed]);
+  useLayoutEffect(() => {
+    const trigger = removeTrigger.current;
+    if (!trigger) return;
+    if (!trigger.isConnected) {
+      removeTrigger.current = null;
+      if (document.activeElement === document.body) {
+        const heading = document.getElementById("customer-cart-heading");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      }
+    } else if (!action.working) {
+      removeTrigger.current = null;
+    }
+  }, [action.working, resource.data]);
+
+  function changeQuantity(id: string, quantity: number, trigger: HTMLButtonElement) {
+    if (quantity === 0 && document.activeElement === trigger) removeTrigger.current = trigger;
+    setReviewed(undefined);
+    update(id, quantity);
+  }
+
   const busy = action.working || checkout.working || resource.refreshing || !!resource.error;
-  return <div className="offering-menu-stack customer-checkout">
-    <WorkspacePageHeading title="Cart" scope={{ label: "Your locality", name: membership.name }}>
+  return <div className="workspace-page customer-checkout">
+    <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }}>
       <ResourceLink className="workspace-inline-link" href="/app/offerings">Continue browsing</ResourceLink>
     </WorkspacePageHeading>
-    <ResourceState {...resource} label="cart" />
+    <ResourceState {...resource} label="cart"
+      empty={resource.data?.lines.length === 0 && !checkout.message ? "Your cart is empty." : undefined} />
     <ActionFeedback working={action.working} error={action.error} message="" />
-    {checkout.working && !checkout.message && <p role="status">Placing order…</p>}
-    {checkout.error && <p className="workspace-feedback workspace-feedback--error" ref={problem} tabIndex={-1} role="alert">
+    {checkout.working && !checkout.message && <FeedbackMessage tone="pending">Placing order…</FeedbackMessage>}
+    {checkout.error && <FeedbackMessage tone="error" ref={problem} tabIndex={-1}>
       {priceChanged ? "Your cart, prices, or availability changed. Review the updated order before placing it." : checkout.error}
-    </p>}
-    {checkout.message && <p className="workspace-feedback customer-checkout__confirmation" ref={status} tabIndex={-1} role="status">
+    </FeedbackMessage>}
+    {checkout.message && <FeedbackMessage tone="success" className="customer-checkout__confirmation" ref={status} tabIndex={-1}>
       {checkout.message} <ResourceLink className="workspace-inline-link" href="/app/activity">View activity</ResourceLink>
-    </p>}
+    </FeedbackMessage>}
     {resource.data === null && <p>Ordering is unavailable on this appliance.</p>}
-    {resource.data?.lines.length === 0 && !resource.error && !checkout.message && <p>Your cart is empty.</p>}
     {resource.data?.groups.map(group => {
       const groupKey = `${group.provider_id}:${group.currency}`;
       const reviewing = reviewed?.groupKey === groupKey && reviewed.quote === group.quote;
@@ -188,12 +236,12 @@ export function CustomerCart() {
       const lines = resource.data?.lines.filter(line => line.provider_id === group.provider_id && line.currency === group.currency) ?? [];
       return <section className="offering-menu-product offering-menu-stack" key={groupKey}>
         <h2>{group.provider_name || "Provider order"}</h2>
-        <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row" key={line.id}>
-          <div><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
+        <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row customer-checkout__line" key={line.id}>
+          <div className="customer-checkout__item"><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
             ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`
             : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div></div>
-          <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={qty => { setReviewed(undefined); update(line.id, qty); }} />
-          {!line.available && <button type="button" className="button button--secondary" disabled={busy} onClick={() => update(line.id, 0)}>Remove</button>}
+          <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={(qty, trigger) => changeQuantity(line.id, qty, trigger)} />
+          {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line.id, 0, event.currentTarget); }}>Remove</button>}
         </li>)}</ul>
         {reviewing && <div className="customer-checkout__review">
           <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>

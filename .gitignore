@@ -37,6 +37,9 @@ dev-container/env
 # .idea/
 # .vscode/
 
+# macOS Finder metadata
+.DS_Store
+
 # Local run artifacts (each service module has its own bin/.run/data under it)
 bin/
 .run/

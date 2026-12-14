@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import type { MenuItem, MenuProductUpdate, Order } from "../../src/workspaces/commerce/api";
 import { operatorFixtures, type OperatorJourney } from "./operator-fixtures";
 import { operatorProviderFixtures } from "./operator-provider-fixtures";
@@ -39,6 +39,7 @@ type Scenario = {
   longName?: boolean;
   multipleZones?: boolean;
   activeOrder?: boolean;
+  pagedActivity?: "later-match" | "other-locality" | "all-completed";
   empty?: boolean;
   failRead?: boolean;
   failRefresh?: boolean;
@@ -48,6 +49,7 @@ type Scenario = {
   retryCheckout?: boolean;
   readOnly?: boolean;
   operator?: boolean;
+  fullOperatorNavigation?: boolean;
 };
 
 export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void> }>({
@@ -60,8 +62,9 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
       let failUpdate = !!scenario.failUpdate;
       let orderStatus = firstOrder.status;
       const { journey } = scenario;
-      let activity = journey === "activity" ? [{ ...firstOrder, status: "fulfilled" }]
+      let activity = journey === "activity" ? (scenario.empty ? [] : [{ ...firstOrder, status: "fulfilled" }])
         : scenario.activeOrder ? [{ ...firstOrder, status: "accepted" }] : [];
+      let failActivityContinuation = !!scenario.pagedActivity && !!scenario.failRefresh;
       let quantity = journey === "checkout" ? 1 : 0;
       let cartVersion = 1;
       let price = item.price_minor;
@@ -138,12 +141,32 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
                 items: zone === "greenwood" && slug === "laundry" ? [item] : []
               });
             }
-            case "/api/offering/v1/purchases":
+            case "/api/offering/v1/purchases": {
+              if (scenario.pagedActivity) {
+                const cursor = url.searchParams.get("cursor");
+                if (!cursor) {
+                  const inProgress = scenario.pagedActivity === "later-match" ? 2 : scenario.pagedActivity === "other-locality" ? 1 : 0;
+                  return reply({ orders: [{ ...secondOrder, status: inProgress ? "submitted" : "fulfilled" }],
+                    next_cursor: "older-receipts", summary: { total: 4, in_progress: inProgress, completed: 4 - inProgress } });
+                }
+                if (scenario.pagedActivity === "other-locality" && cursor === "older-receipts") {
+                  return reply({ orders: [{ ...firstOrder, status: "fulfilled" }] });
+                }
+                if (scenario.pagedActivity === "later-match" && cursor === "older-receipts") {
+                  if (failActivityContinuation) { failActivityContinuation = false; return unavailable(); }
+                  return reply({ orders: [{ ...firstOrder, id: "completed-order", status: "fulfilled" }], next_cursor: "oldest-active-receipt" });
+                }
+                if (scenario.pagedActivity === "later-match" && cursor === "oldest-active-receipt") {
+                  return reply({ orders: [{ ...firstOrder, status: "accepted" }], next_cursor: "older-completed-receipt" });
+                }
+                break;
+              }
               if (journey === "activity" && failRead) { failRead = false; return unavailable(); }
               return reply({ orders: activity, summary: {
                 total: activity.length, in_progress: activity.filter(order => order.status !== "fulfilled").length,
                 completed: activity.filter(order => order.status === "fulfilled").length
               } });
+            }
             case "/api/provider/v1/provider/me": {
               const choices = scenario.multipleBusinesses ? businesses : businesses.slice(0, 1);
               const providers = journey === "coverage" ? choices.map(choice => ({ ...choice, settings: { zonities: { search } } })) : choices;
@@ -181,9 +204,10 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
             case "/api/v1/auth/session":
               return reply({
                 operatorUserId: "fixture-operator", username: "fixture-operator", domain: "local", authMethod: "password",
-                permissions: ["providers.manage", ...(operatorUsers ? ["operators.read"] : []),
+                ...(scenario.fullOperatorNavigation ? { displayName: "Greenwood Service Network Coordinator" } : {}),
+                permissions: ["providers.manage", ...(operatorUsers || scenario.fullOperatorNavigation ? ["operators.read"] : []),
                   ...(operatorUsers && !scenario.readOnly ? ["operators.create"] : []),
-                  ...(outreach && !scenario.readOnly ? ["outreach.send"] : [])]
+                  ...((outreach && !scenario.readOnly) || scenario.fullOperatorNavigation ? ["outreach.send"] : [])]
               });
             case "/api/v1/operator/offerings":
               return reply({ offerings: [{ slug: "laundry", name: "Laundry pickup", description: "Laundry services", provider_type: "external", enabled: true, runnable: false, version: 1, updated_at: firstOrder.created_at, authorized_actions: ["set_availability"] }] });
@@ -252,6 +276,14 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
             return reply({ items });
           }
         }
+        if (journey === "menus" && method === "DELETE" && path === "/api/provider/v1/offering/menu-products") {
+          const body = request.postDataJSON();
+          if (!scenario.readOnly && body.provider_id === laundry.provider_id && body.offering_slug === laundry.offering_slug && body.product_id === item.product_id) {
+            if (failUpdate) { failUpdate = false; return unavailable(); }
+            menuItems = menuItems.filter(row => row.product_id !== body.product_id);
+            return route.fulfill({ status: 204 });
+          }
+        }
         if (journey === "coverage" && method === "PUT" && path === "/api/provider/v1/offering/zonity-coverage") {
           const body = request.postDataJSON();
           if (!scenario.readOnly && body.provider_id === laundry.provider_id && body.zonity_id === "greenwood" &&
@@ -285,11 +317,25 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
   }
 });
 
-export async function capture(page: Page, name: string) {
+export async function capture(page: Page, name: string, { fullPage = false } = {}) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const path = test.info().outputPath(`${name}.png`);
-  await page.screenshot({ path, animations: "disabled", caret: "hide" });
+  await page.screenshot({ path, fullPage, animations: "disabled", caret: "hide" });
   await test.info().attach(name, { path, contentType: "image/png" });
+}
+
+export async function expectIconControl(control: Locator, label: string) {
+  await expect(control).toHaveAccessibleName(label);
+  await expect(control).toHaveCSS("inline-size", "44px");
+  await expect(control).toHaveCSS("block-size", "44px");
+  const icon = control.locator(":scope > svg");
+  await expect(icon).toHaveAttribute("aria-hidden", "true");
+  await expect(icon).toHaveCSS("inline-size", "20px");
+  await expect(icon).toHaveCSS("block-size", "20px");
+  const target = (await control.boundingBox())!;
+  const glyph = (await icon.boundingBox())!;
+  expect(glyph.x + glyph.width / 2).toBeCloseTo(target.x + target.width / 2, 0);
+  expect(glyph.y + glyph.height / 2).toBeCloseTo(target.y + target.height / 2, 0);
 }
 
 export async function noOverflow(page: Page) {
@@ -298,10 +344,10 @@ export async function noOverflow(page: Page) {
   )).toBeLessThanOrEqual(1);
 }
 
-export async function accessibility(page: Page) {
-  const result = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
+export async function accessibility(page: Page, scope?: string) {
+  const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+  if (scope) builder.include(scope);
+  const result = await builder.analyze();
   expect(result.violations, JSON.stringify(result.violations.map(issue => ({
     id: issue.id, nodes: issue.nodes.map(node => node.target)
   })))).toEqual([]);

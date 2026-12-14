@@ -12,10 +12,12 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await expect(main.getByRole("heading", { level: 1, name: "Offering access requests" })).toBeVisible();
     const laundry = main.getByRole("listitem").filter({ hasText: "Greenwood Laundry" });
     const summary = laundry.locator("summary");
+    await expect(laundry.getByText("Pending", { exact: true })).toHaveClass(/workspace-status--warning/);
     await expect(summary).toBeInViewport();
     await expect(laundry.getByRole("button", { name: "Reject" })).toHaveCount(0);
     await noOverflow(page);
     await capture(page, `operator-requests-${size.width}`);
+    if (process.env.UI_COMPARE && size.width === 360) await expect(page).toHaveScreenshot("operator-requests-360.png");
 
     await summary.focus();
     await page.keyboard.press("Enter");
@@ -33,28 +35,28 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
       status: "rejected", version: 3, reason: "Please include your Saturday pickup hours."
     });
     await expect(laundry.getByRole("alert")).toContainText("Temporarily unavailable");
-    await expect(laundry.getByText("pending", { exact: true })).toBeVisible();
+    await expect(laundry.getByText("Pending", { exact: true })).toBeVisible();
     await expect(reason).toHaveValue("  Please include your Saturday pickup hours.  ");
     await laundry.getByRole("alert").scrollIntoViewIfNeeded();
     await capture(page, `operator-requests-retry-${size.width}`);
     await laundry.getByRole("button", { name: "Reload requests" }).click();
     await expect(reason).toHaveValue("  Please include your Saturday pickup hours.  ");
     await laundry.getByRole("button", { name: "Reject" }).click();
-    await expect(laundry.getByText("rejected", { exact: true })).toBeVisible();
+    await expect(laundry.getByText("Rejected", { exact: true })).toHaveClass(/workspace-status--error/);
     await expect(laundry.getByRole("status")).toContainText("Offering access rejected for Greenwood Laundry.");
     await expect(laundry.getByText("Please include your Saturday pickup hours.")).toBeVisible();
 
     const kitchen = main.getByRole("listitem").filter({ hasText: "East Courtyard Kitchen" });
     await kitchen.locator("summary").click();
     await kitchen.getByRole("button", { name: "Approve" }).click();
-    await expect(kitchen.getByText("approved", { exact: true })).toBeVisible();
+    await expect(kitchen.getByText("Approved", { exact: true })).toHaveClass(/workspace-status--success/);
     await main.getByRole("button", { name: "Next requests" }).click();
     const history = main.getByRole("listitem").filter({ hasText: "Lakeside Repairs" });
     await history.locator("summary").click();
     await expect(history.getByText("Reviewed by", { exact: true })).toBeVisible();
     await expect(history.getByRole("button", { name: /approve|reject/i })).toHaveCount(0);
     await main.getByRole("button", { name: "Previous requests" }).click();
-    await expect(laundry.getByText("rejected", { exact: true })).toBeVisible();
+    await expect(laundry.getByText("Rejected", { exact: true })).toBeVisible();
   });
 
   test(`operator catalog saves confirmed edits after a conflict at ${size.width}`, async ({ page, arrange }) => {
@@ -69,10 +71,12 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     const internal = main.getByRole("region", { name: "Internal provider" });
     const externalLaundry = external.getByRole("listitem").filter({ hasText: "Laundry pickup" });
     const externalSwitch = externalLaundry.getByRole("switch");
-    const internalSwitch = internal.getByRole("switch", { name: "Enable Laundry pickup for internal providers" });
+    const internalSwitch = internal.getByRole("switch", { name: "Laundry pickup for internal providers" });
     await expect(externalSwitch).toBeInViewport();
-    await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("button", { name: "Offerings", exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(internal.getByRole("switch", { name: "Disable Resident concierge for internal providers" })).toBeDisabled();
+    await expect(externalSwitch).toHaveCSS("min-block-size", "44px");
+    await expect(externalSwitch).toHaveCSS("gap", "8px");
+    await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Offerings", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(internal.getByRole("switch", { name: "Resident concierge for internal providers" })).toBeDisabled();
     await noOverflow(page);
     await capture(page, `operator-catalog-${size.width}`);
     if (size.width === 1440) await accessibility(page);
@@ -80,7 +84,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     const save = main.getByRole("button", { name: "Save service catalog" });
     const discard = main.getByRole("button", { name: "Discard edits" });
     await expect(save).toBeDisabled();
-    await externalSwitch.click();
+    await externalSwitch.press("Space");
     await expect(externalLaundry).toContainText("Saved as enabled · Will disable on save");
     await expect(internalSwitch).not.toBeChecked();
     await discard.click();
@@ -115,7 +119,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     ]);
     await expect(main.getByText("Service catalog saved.")).toBeVisible();
     await expect(externalSwitch).not.toBeChecked();
-    await expect(internal.getByRole("switch", { name: "Disable Laundry pickup for internal providers" })).toBeChecked();
+    await expect(internal.getByRole("switch", { name: "Laundry pickup for internal providers" })).toBeChecked();
     await expect(save).toBeDisabled();
   });
 }
@@ -128,7 +132,7 @@ for (const [journey, route] of [["requests", requestRoute], ["catalog", catalogR
     if (journey === "requests") {
       await page.locator("summary").filter({ hasText: "Greenwood Laundry" }).click();
     } else {
-      await expect(page.getByRole("switch", { name: "Disable Laundry pickup for external providers" })).toBeVisible();
+      await expect(page.getByRole("switch", { name: "Laundry pickup for external providers" })).toBeVisible();
     }
     await noOverflow(page);
     await accessibility(page);

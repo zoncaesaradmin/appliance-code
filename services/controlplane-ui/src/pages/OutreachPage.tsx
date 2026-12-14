@@ -15,13 +15,6 @@ type OutreachResult = {
   detail?: string;
 };
 
-const outcomeBadges = {
-  accepted: { status: "sent", label: "Accepted" },
-  skipped: { status: "skipped", label: "Skipped" },
-  rejected: { status: "failed", label: "Rejected" },
-  unconfirmed: { status: "pending", label: "Unconfirmed" }
-};
-
 const skipReasons = new Map([
   ["already_member", "This customer already belongs to a Zonity."],
   ["join_pending", "This customer has a pending join request."],
@@ -30,7 +23,7 @@ const skipReasons = new Map([
 
 export function OutreachPage({ pathname, permissions }: { pathname: string; permissions: readonly string[] }) {
   if (pathname !== "/operator/outreach") return <p role="alert">Operator page not found.</p>;
-  return <section className="operator-workspace-page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Customer outreach" />
     {canSendOutreach(permissions) ? <OutreachForm /> : <p role="alert">Your account does not have permission to send onboarding messages.</p>}
   </section>;
@@ -128,16 +121,15 @@ function OutreachForm() {
         </label>
         <p className="workspace-muted" id="outreach-channel-help">Leave blank when one customer channel is configured.</p>
       </details>
-      <label className="operator-outreach__consent">
-        <input ref={consentField} type="checkbox" required checked={confirmed} disabled={action.working}
+      <label className="workspace-choice">
+        <input className="workspace-choice__input" ref={consentField} type="checkbox" required checked={confirmed} disabled={action.working}
           onChange={event => { setConfirmed(event.target.checked); setInvalidField(undefined); }}
           aria-invalid={invalidField === "consent" || undefined}
           aria-describedby={invalidField === "consent" ? "outreach-consent-error" : undefined} />
         <span>Every recipient has opted in to this onboarding message.</span>
       </label>
       {invalidField === "consent" && <p className="workspace-feedback--error" id="outreach-consent-error" role="alert">Confirm recipient opt-in before sending.</p>}
-      <ActionFeedback working={false} message="" error={action.error} />
-      {action.working && <p role="status">Sending onboarding messages…</p>}
+      <ActionFeedback working={action.working} error={action.error} workingLabel="Sending onboarding messages…" />
       {parsed.phones.length > 0 && !parsed.invalid.length && !newPhones.length &&
         <p className="workspace-muted">These recipients already have results.</p>}
       <div className="workspace-actions">
@@ -147,7 +139,7 @@ function OutreachForm() {
         </button>
       </div>
     </form>
-    {results.size > 0 && <section className="operator-outreach__results" aria-labelledby="outreach-results-title">
+    {results.size > 0 && <section className="workspace-section" aria-labelledby="outreach-results-title">
       <h2 id="outreach-results-title">Send results</h2>
       <p role="status">
         {counts.accepted} accepted · {counts.skipped} skipped · {counts.rejected} rejected
@@ -155,12 +147,12 @@ function OutreachForm() {
       </p>
       {counts.accepted > 0 && <p className="workspace-muted">Accepted means WhatsApp took the message for processing.</p>}
       <ul className="workspace-list operator-workspace-list">
-        {[...results].map(([phone, result]) => <li className="workspace-resource operator-outreach__result" key={phone}>
+        {[...results].map(([phone, result]) => <li className="workspace-resource workspace-row" key={phone}>
           <div className="workspace-resource__heading">
-            <strong>+{phone}</strong>
-            <StatusBadge {...outcomeBadges[result.status]} />
+            <strong className="workspace-row__title">+{phone}</strong>
+            <StatusBadge status={result.status} tone={result.status === "accepted" ? "success" : undefined} />
           </div>
-          {result.detail && <p className="workspace-muted">{result.detail}</p>}
+          {result.detail && <p className="workspace-resource__meta">{result.detail}</p>}
         </li>)}
       </ul>
       {counts.unconfirmed > 0 && <p className="workspace-muted">Check the WhatsApp channel for unconfirmed messages before contacting those recipients again.</p>}

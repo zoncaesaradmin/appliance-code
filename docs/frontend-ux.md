@@ -40,7 +40,8 @@ service. At 360 × 800, the locality and first row are visible above the
 navigation. A confirmed order summary sits after the directory. The locality
 link wraps and opens My Zonities. Pricing and fulfillment appear on detail
 when backed by menu items. Verify navigation,
-the browser Back path, retry, and isolation between two memberships.
+the browser Back path, retry, and isolation between two memberships. Include
+an active order found on a later Activity page and a failed continuation.
 
 Use [Urban Company’s home](https://uc-investor-reports.s3.ap-southeast-1.amazonaws.com/Urban_Company_Management_Presentation_August_2026.pdf#page=28)
 for locality-first hierarchy, [Swiggy Café](https://yourstory.com/2024/09/swiggy-launches-cafe-for-15-min-snack-and-beverage-delivery)
@@ -69,7 +70,7 @@ server ordering.
 | Screen | First viewport and main action | Recovery and scope |
 | --- | --- | --- |
 | Overview | Operator staff see the pending request count and recent provider and offering names before secondary metrics. One clearly labeled action opens the request queue. Shortcuts lead to the provider network and platform offerings. | Read only the existing bounded operator overview. Show a clear retry when it fails, keep navigation usable, and distinguish a confirmed empty queue or unavailable provider count from zero. Mark retained results during a failed refresh. |
-| Providers | Operator staff scan the provider network by name, type and active status. Open Zonity administrators, find an owned Zonity, and assign or transfer access with an active member's mobile number. The row shows whether a provider is linked and names it before a transfer. | Read provider and Zonity records from their existing operator APIs. Distinguish empty results from failed reads, offer retry, and retain the number after a failed write. A changed assignment requires a fresh review of the current status before submitting again. |
+| Providers | Operator staff scan the provider network by name, type and active status. Open Zonity administrators, find an owned Zonity, and assign or transfer access with an active member's mobile number. The transfer dialog names the Zonity and states whose access will end. | Read provider and Zonity records from their existing operator APIs. Distinguish empty results from failed reads, offer retry, and retain the number after a failed write. A changed assignment requires a fresh review of the current status before submitting again. |
 | Offering access requests | Operator staff scan provider, offering and status, then expand one request to read its reason and take an authorized decision. Previous decisions and request identifiers are available in the same disclosure. | Read the existing operator queue with opaque cursors. Keep the decision reason after a failed write, announce the outcome beside the request, and update the status in place. Use the latest confirmed version and server-authorized actions. |
 | Offering catalog | Operator staff scan availability by provider type, change permitted switches and save the catalog together. Show saved availability alongside any pending change. | A failed read offers retry. Keep edits after a failed save. When newer versions arrive, show what is currently saved and let staff keep eligible edits against the latest catalog or discard them. |
 | Operator users | Staff with user-read access scan usernames and status for the current operator account. Staff with create access open Add operator user and enter the new user's login details. | Use the existing operator-user list and create API. Distinguish empty and failed reads, retain the masked form after a rejected write, and confirm creation before refreshing the list. A refresh failure after creation offers a list retry. |

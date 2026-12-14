@@ -15,7 +15,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
       }
     });
     await page.goto("/operator/offerings");
-    const tab = page.getByRole("navigation", { name: "Operator workspace" }).getByRole("button", { name: "Outreach", exact: true });
+    const tab = page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Outreach", exact: true });
     await tab.click();
     await expect(page).toHaveURL(/\/operator\/outreach$/);
     await expect(tab).toHaveAttribute("aria-current", "page");
@@ -80,12 +80,20 @@ test("operator outreach reflows at 320px and requires consent for an edited list
   const form = page.getByRole("form", { name: "Send onboarding message" });
   const phones = form.getByRole("textbox", { name: "Phone numbers" });
   const consent = form.getByRole("checkbox");
+  await form.getByRole("button", { name: "Send onboarding message" }).click();
+  await expect(phones).toBeFocused();
+  await expect(phones).toHaveAttribute("aria-invalid", "true");
+  await expect(phones).toHaveCSS("border-top-color", "rgb(180, 35, 24)");
+  await expect(consent).toHaveCSS("inline-size", "20px");
+  await expect(form.locator("label").filter({ has: page.getByRole("checkbox") })).toHaveCSS("min-block-size", "44px");
   await phones.fill(outreachPhones.accepted);
-  await consent.check();
+  await form.getByText("Every recipient has opted in to this onboarding message.").click();
+  await expect(consent).toBeChecked();
   await phones.fill(outreachPhones.skipped);
   await expect(consent).not.toBeChecked();
   await noOverflow(page);
   await accessibility(page);
+  await capture(page, "operator-outreach-controls-320", { fullPage: true });
 });
 
 test("operator outreach keeps the send form behind the existing permission", async ({ page, arrange }) => {
@@ -93,7 +101,7 @@ test("operator outreach keeps the send form behind the existing permission", asy
   await page.goto(outreachPath);
   await expect(page.getByRole("alert")).toContainText("Your account does not have permission");
   await expect(page.getByRole("form", { name: "Send onboarding message" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("button", { name: "Outreach", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Outreach", exact: true })).toHaveCount(0);
 });
 
 test("operator outreach stops queued sends after leaving the screen", async ({ page, arrange }) => {
@@ -113,7 +121,7 @@ test("operator outreach stops queued sends after leaving the screen", async ({ p
   expect(request.postDataJSON().phone).toBe(`+${outreachPhones.accepted}`);
   const next = page.waitForRequest(candidate => new URL(candidate.url()).pathname === outreachEndpoint, { timeout: 750 });
   const stopped = expect(next).rejects.toThrow(/timeout/i);
-  await page.getByRole("navigation", { name: "Operator workspace" }).getByRole("button", { name: "Offerings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Offerings", exact: true }).click();
   await expect(offerings).toBeVisible();
   expect((await request.response())?.status()).toBe(200);
   await stopped;

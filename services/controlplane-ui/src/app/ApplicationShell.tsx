@@ -3,6 +3,7 @@ import { customerBillsPath } from "../offerings/monthly-fee/CustomerBills";
 import { ApplicationWorkspacePage } from "../pages/ApplicationWorkspacePage";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
+import { WorkspaceMain, WorkspaceSkipLink } from "../platform/components/WorkspaceContent";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
 import { CartShortcut } from "../workspaces/customer/CartShortcut";
 import { MembershipStatusShortcut } from "../workspaces/customer/MembershipStatus";
@@ -15,6 +16,7 @@ export function ApplicationShell(props: { pathname: string; authenticated: boole
     <ResourceBoundary audience="customer">
       <ApplicationWorkspacePage pathname={props.pathname} authenticated={props.authenticated} layout={(page, selection) => (
         <div className="application-shell mobile-workspace">
+          <WorkspaceSkipLink />
           <WorkspaceHeader
             pathname={props.pathname}
             home={{ path: "/app", logo: "/logo-circle.png", label: "Zonited home" }}
@@ -31,9 +33,9 @@ export function ApplicationShell(props: { pathname: string; authenticated: boole
             ]}
             onLogout={props.onLogout}
           />
-          <WorkspaceNavigation label="Customer workspace" destinations={customerNavigation}
+          <WorkspaceNavigation label="Customer workspace" destinations={customerNavigation} pathname={props.pathname}
             activePath={customerNavigationPath(props.pathname)} onSelect={visitTab} />
-          <main className="workspace-main application-shell__main"><React.Fragment key={tabVisit}>{page}</React.Fragment></main>
+          <WorkspaceMain pathname={props.pathname}><React.Fragment key={tabVisit}>{page}</React.Fragment></WorkspaceMain>
         </div>
       )} />
     </ResourceBoundary>

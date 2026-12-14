@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ResourceLink } from "../../platform/ResourceLink";
 import type { ProviderZonitySearch } from "../provider/api/types";
-import { ResourceState } from "../../platform/components/AsyncFeedback";
+import { FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import type { MenuItem } from "./api";
 import { useNearbyProviderZonities } from "./useNearbyProviderZonities";
 
@@ -75,12 +75,11 @@ function ZonityPicker({ provider, search, saved, selected, onChange }: CoverageS
       <strong>Nearby zonities · {resource.data?.radius_km ?? search.radius_km} km</strong>
       <ResourceLink href="/provider/settings">Location settings</ResourceLink>
     </div>
-    <ResourceState {...resource} label="nearby zonities" />
+    <ResourceState {...resource} label="nearby zonities" empty={resource.data?.total === 0 ? "No zonities in this search range." : undefined} />
     {options.filter(zone => !selected.includes(zone.id)).map(zone => <button key={zone.id} type="button" className="button button--secondary" disabled={selected.length >= 100} onClick={() => onChange([...selected, zone.id])}>
       Add {zone.name}{zone.distance_km === undefined ? "" : ` · ${zone.distance_km.toFixed(1)} km`}
     </button>)}
     {hasMore && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
-    {resource.data?.total === 0 && !resource.error && <p>No zonities in this search range.</p>}
-    {pageError && <p role="alert">{pageError}</p>}
+    {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
   </div>;
 }

@@ -1,23 +1,27 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ResourceState, ActionFeedback } from "../platform/components/AsyncFeedback";
-import { StatusBadge } from "../platform/components/StatusBadge";
+import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
+import { WorkspaceDialog } from "../platform/components/WorkspaceDialog";
 import { ResourceLink } from "../platform/ResourceLink";
+import { RecoveryExamples } from "./RecoveryExamples";
 import "../styles.css";
 import "../platform/components/workspace.css";
 import "../platform/components/workspace-navigation.css";
-import "../platform/components/workspace-dialog.css";
 import "../workspaces/commerce/commerce.css";
 import "../workspaces/customer/offerings.css";
+import "./showcase.css";
 
 function Showcase() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState("Reconnect to load the latest state.");
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
   return <div className="application-shell mobile-workspace">
     <main className="workspace-main">
-      <div className="mobile-workspace__page">
-        <h1>Zonited UI showcase</h1>
-        <p>Development examples with synthetic data.</p>
+      <div className="workspace-page">
+        <WorkspacePageHeading title="Zonited UI showcase" />
+        <nav className="workspace-resource__heading" aria-label="Showcase sections">
+          <a className="workspace-inline-link" href="#showcase-controls">Controls</a>
+          <a className="workspace-inline-link" href="#showcase-reads">Read recovery</a>
+          <a className="workspace-inline-link" href="#showcase-writes">Write recovery</a>
+        </nav>
         <section className="workspace-resource workspace-list" aria-labelledby="showcase-controls">
           <h2 id="showcase-controls">Controls and scope</h2>
           <div className="workspace-scope">
@@ -27,36 +31,28 @@ function Showcase() {
           <label className="workspace-field">Business name
             <input className="workspace-input" defaultValue="Greenwood Laundry" />
           </label>
+          <label className="workspace-choice">
+            <input type="checkbox" className="workspace-choice__input" defaultChecked />
+            <span>Send order updates</span>
+          </label>
           <div className="workspace-actions">
-            <button className="button button--primary" type="button" onClick={() => dialog.current?.showModal()}>Open dialog</button>
+            <button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setOpener(event.currentTarget)}>Open dialog</button>
             <button className="button button--secondary" type="button" disabled>Unavailable action</button>
-            <ResourceLink className="workspace-inline-link" href="#showcase-feedback">See feedback</ResourceLink>
           </div>
-          <dialog ref={dialog} className="workspace-dialog" aria-labelledby="showcase-dialog-title">
-            <form method="dialog" className="workspace-form">
-              <h2 id="showcase-dialog-title">Choose a locality</h2>
-              <label className="workspace-field">Locality<select className="workspace-input"><option>Greenwood Residency</option></select></label>
-              <button className="button button--secondary">Close</button>
-            </form>
-          </dialog>
+          {opener && <WorkspaceDialog title="Choose a locality" size="compact" opener={opener} onDismiss={() => setOpener(null)} actions={<>
+            <button type="button" className="button button--primary" onClick={() => setOpener(null)}>Done</button>
+            <button type="button" className="button button--secondary" onClick={() => setOpener(null)}>Cancel</button>
+          </>}>
+            <label className="workspace-field">Locality<select className="workspace-input"><option>Greenwood Residency</option></select></label>
+          </WorkspaceDialog>}
         </section>
         <section className="customer-offerings workspace-list" aria-labelledby="showcase-rows">
           <h2 id="showcase-rows">Service row</h2>
           <div className="offering-menu-list">
-            <ResourceLink className="offering-menu-entry" href="#showcase-feedback">Laundry pickup <span aria-hidden="true">›</span></ResourceLink>
+            <ResourceLink className="offering-menu-entry" href="#showcase-writes">Laundry pickup <span aria-hidden="true">›</span></ResourceLink>
           </div>
         </section>
-        <section className="workspace-resource workspace-list" aria-labelledby="showcase-feedback">
-          <h2 id="showcase-feedback">Feedback</h2>
-          <ResourceState loading label="services" retry={() => undefined} />
-          <p className="workspace-muted">No work orders yet.</p>
-          <ResourceState loading={false} error={error} label="work" retry={() => setError("")} />
-          <ActionFeedback working={false} error="" message="Status updated." />
-          <div className="workspace-actions">
-            <StatusBadge status="pending" label="Awaiting review" />
-            <StatusBadge status="active" label="Enabled" />
-          </div>
-        </section>
+        <RecoveryExamples />
       </div>
     </main>
   </div>;

@@ -35,10 +35,10 @@ async function render(pathname = "/operator/providers/requests") {
 
 it("dismisses the account menu on outside clicks and navigation", async () => {
   await render();
-  const trigger = element.querySelector<HTMLButtonElement>(".operator-shell__user")!;
+  const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   const menu = () => element.querySelector('[aria-label="Account options"]');
   const outside = element.querySelector<HTMLButtonElement>("main button")!;
-  const offerings = [...element.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent === "Offerings")!;
+  const offerings = element.querySelector<HTMLAnchorElement>('nav a[href="/operator/offerings"]')!;
 
   await act(async () => trigger.click());
   expect(menu()?.id).toBe(trigger.getAttribute("aria-controls"));
@@ -64,9 +64,9 @@ it("dismisses the account menu on outside clicks and navigation", async () => {
 
 it("keeps the menu open when interacting inside and returns focus on Escape", async () => {
   await render();
-  const trigger = element.querySelector<HTMLButtonElement>(".operator-shell__user")!;
+  const trigger = element.querySelector<HTMLButtonElement>(".workspace-header__account")!;
   await act(async () => { trigger.focus(); trigger.click(); });
-  const profile = element.querySelector<HTMLButtonElement>('[aria-label="Account options"] button')!;
+  const profile = element.querySelector<HTMLAnchorElement>('[aria-label="Account options"] a[href="/account/profile"]')!;
   await act(async () => {
     profile.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     profile.focus();

@@ -7,6 +7,9 @@ import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext"
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { money } from "../workspaces/commerce/api";
 import type { CatalogOffering, OfferingAccessRequest } from "../workspaces/provider/api/types";
+import { stubNativeDialog } from "../test/nativeDialog";
+
+stubNativeDialog();
 
 const api = vi.hoisted(() => ({
   getProviderContext: vi.fn(), listOperatorOfferings: vi.fn(), listProviderOfferingAccess: vi.fn(), listOrderStatistics: vi.fn(),
@@ -126,7 +129,7 @@ it("loads context once and only the resource required by each route", async () =
   expect(element.textContent).not.toContain(provider.name);
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/work");
-  const workPage = element.querySelector(".mobile-workspace__page")!;
+  const workPage = element.querySelector(".workspace-page")!;
   expect(workPage.querySelector("h1")?.textContent).toBe("Work");
   expect(workPage.textContent).toContain("No work orders yet.");
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
@@ -295,8 +298,8 @@ it("uses one direct list with distinct loading, failure and empty states", async
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Catalog unavailable");
   expect(element.textContent).not.toContain("No offerings are available.");
   await click("button");
-  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("No offerings are available.");
-  expect(element.querySelector(".mobile-workspace__page :is(a, button)")).toBeNull();
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("No offerings are available.");
+  expect(element.querySelector(".workspace-page :is(a, button)")).toBeNull();
 });
 
 it("keeps enabled participation visible and disableable when operator availability is off", async () => {
@@ -304,7 +307,7 @@ it("keeps enabled participation visible and disableable when operator availabili
   api.setProviderOfferingAccess.mockResolvedValue(access({ enabled: false }));
   await render("/provider/offerings");
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(1);
-  expect(element.querySelector(".provider-offering-row__status")?.getAttribute("title")).toBe("Currently unavailable from the operator.");
+  expect(element.querySelector(".provider-offering-row .workspace-status")?.getAttribute("title")).toBe("Currently unavailable from the operator.");
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", false);
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(0);
@@ -320,7 +323,7 @@ it("shows enabled and disabled offerings in one list on both routes", async () =
   await render("/provider/offerings");
   expect(names()).toEqual(["Sample", "Other"]);
   expect(Array.from(element.querySelectorAll('[role="switch"]'), control => control.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
+  expect(element.querySelector(".workspace-page a")).toBeNull();
   await render("/provider/operator-offerings");
   expect(names()).toEqual(["Sample", "Other"]);
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
@@ -353,7 +356,7 @@ it("requests and enables participation in one action when approval is automatic"
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
   await click('[role="switch"]');
   expect(api.requestProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample");
-  expect(element.querySelector(".provider-offering-row__status")?.getAttribute("aria-label")).toBe("Active");
+  expect(element.querySelector(".provider-offering-row .workspace-status")?.textContent).toBe("Active");
   expect(element.textContent).toContain("Sample enabled.");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
@@ -367,7 +370,7 @@ it("keeps saved switch state when enablement fails", async () => {
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
 });
 
-it("toggles approved participation and reloads the saved state without a visible status label", async () => {
+it("toggles approved participation and reloads the saved state with a visible status label", async () => {
   const disabled = offering({ participation: access({ enabled: false }), authorized_actions: ["enable"] });
   api.listOperatorOfferings.mockResolvedValueOnce([disabled]).mockResolvedValueOnce([offering()]).mockResolvedValueOnce([disabled]);
   api.setProviderOfferingAccess.mockResolvedValueOnce(access()).mockResolvedValueOnce(access({ enabled: false }));
@@ -378,9 +381,8 @@ it("toggles approved participation and reloads the saved state without a visible
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenLastCalledWith(provider.id, "sample", false);
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
-  const dot = element.querySelector(".provider-offering-row__status");
-  expect(dot?.getAttribute("aria-label")).toBe("Disabled");
-  expect(dot?.textContent).toBe("");
+  const badge = element.querySelector(".provider-offering-row .workspace-status");
+  expect(badge?.textContent).toBe("Disabled");
   expect(element.textContent).not.toContain("Approved");
   expect(api.listProviderOfferingAccess).not.toHaveBeenCalled();
 });
@@ -412,10 +414,9 @@ it("shows platform access and the saved provider setting independently in compac
   ]);
   await render("/provider/offerings");
   const rows = Array.from(element.querySelectorAll(".provider-offering-row"));
-  const dots = rows.map(row => row.querySelector(".provider-offering-row__status"));
-  expect(dots.map(dot => dot?.textContent)).toEqual(["", "", "", "", ""]);
-  expect(dots.map(dot => dot?.getAttribute("aria-label"))).toEqual(["Active", "Pending review", "Declined", "Suspended", "Disabled"]);
-  expect(dots[0]?.classList.contains("workspace-status--success")).toBe(true);
+  const badges = rows.map(row => row.querySelector(".workspace-status"));
+  expect(badges.map(badge => badge?.textContent)).toEqual(["Active", "Pending review", "Declined", "Suspended", "Disabled"]);
+  expect(badges[0]?.classList.contains("workspace-status--success")).toBe(true);
   expect(rows[0].querySelector(".provider-offering-row__description")?.textContent).toBe("Water delivery.");
   expect(rows[2].querySelector(".provider-offering-row__description")?.textContent).toContain("Operator note · Supply a service area.");
   expect(rows[0].textContent).not.toContain("water-can");
@@ -485,10 +486,10 @@ it("shows the scoped role for each provider without fetching a staff roster", as
   });
   await choose(provider.id);
   expect(element.querySelector("h2")?.textContent).toBe(provider.name);
-  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Staff");
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("Staff");
   await choose(second.id);
   expect(element.querySelector("h2")?.textContent).toBe(second.name);
-  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Viewer");
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("Viewer");
   await render("/provider/users");
   expect(element.querySelector("h1")?.textContent).toBe("My roles");
   expect(api.listProviderMembers).not.toHaveBeenCalled();
@@ -522,7 +523,7 @@ it("reloads the selected provider role after saving staff so self-demotion remov
   expect(api.listProviderMembers).toHaveBeenCalledTimes(2);
   expect(element.querySelector("form")).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("My roles");
-  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Viewer");
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("Viewer");
   api.listOperatorOfferings.mockResolvedValue([offering({ authorized_actions: ["enable"], participation: access({ enabled: false }) })]);
   await render("/provider/operator-offerings");
   expect(element.textContent).toContain("Only provider admins");
@@ -536,20 +537,20 @@ it("lists supported tools in platform order with their provider status and toggl
   await render("/provider/tools");
   expect(element.querySelector("h1.sr-only")?.textContent).toBe("Tools");
   expect(element.textContent).not.toContain("Tool description");
-  const rows = Array.from(element.querySelectorAll(".provider-tool-row"));
+  const rows = Array.from(element.querySelectorAll('[aria-label="Business tools"] > li'));
   expect(rows.map(row => row.querySelector("h2")?.textContent)).toEqual(["Records", "Planning"]);
   expect(rows.map(row => row.querySelector(".workspace-status")?.textContent)).toEqual(["Enabled", "Disabled"]);
   expect(rows.map(row => row.querySelector('[aria-label="Status"] [role="switch"]')?.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
+  expect(element.querySelector(".workspace-page a")).toBeNull();
   await render("/provider/tools/catalog");
-  expect(element.querySelectorAll(".provider-tool-row")).toHaveLength(2);
+  expect(element.querySelectorAll('[aria-label="Business tools"] > li')).toHaveLength(2);
   expect(api.listProviderTools).toHaveBeenCalledTimes(1);
 });
 
 it("shows a concise empty state when the platform returns no tools", async () => {
   await render("/provider/tools");
-  const page = element.querySelector(".mobile-workspace__page")!;
-  expect(page.querySelector(":scope > p")?.textContent).toBe("No business tools are available.");
+  const page = element.querySelector(".workspace-page")!;
+  expect(page.querySelector(".workspace-feedback--empty")?.textContent).toBe("No business tools are available.");
   expect(page.querySelector("a")).toBeNull();
 });
 
@@ -725,18 +726,17 @@ it("confirms deleting an item and removes all its variants from the menu", async
   const item = { id: "refill", product_id: "refill", name: "Refill", description: "", variant: "20 L", provider_id: provider.id, offering_slug: "water-can", price_minor: 4000, currency: "INR", published: true, version: 1 };
   commerce.providerMenu.mockResolvedValue([item, { ...item, id: "small", variant: "10 L" }]);
   commerce.deleteProduct.mockResolvedValue(undefined);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-  try {
-    await render("/provider/dashboard/water-can/menu");
-    await click('button[aria-label="Actions for Refill"]');
-    await click('[role="menuitem"]:last-child');
-    expect(commerce.deleteProduct).not.toHaveBeenCalled();
-    await click('button[aria-label="Actions for Refill"]');
-    await click('[role="menuitem"]:last-child');
-    expect(commerce.deleteProduct).toHaveBeenCalledExactlyOnceWith(provider.id, "water-can", "refill");
-    expect(element.querySelector(".provider-menu-item-entry")).toBeNull();
-    expect(element.textContent).toContain("Item deleted.");
-  } finally { confirm.mockRestore(); }
+  await render("/provider/dashboard/water-can/menu");
+  await click('button[aria-label="Actions for Refill"]');
+  await click('[role="menuitem"]:last-child');
+  await click('dialog .button--secondary');
+  expect(commerce.deleteProduct).not.toHaveBeenCalled();
+  await click('button[aria-label="Actions for Refill"]');
+  await click('[role="menuitem"]:last-child');
+  await click('dialog .button--danger');
+  expect(commerce.deleteProduct).toHaveBeenCalledExactlyOnceWith(provider.id, "water-can", "refill");
+  expect(element.querySelector(".provider-menu-item-entry")).toBeNull();
+  expect(element.textContent).toContain("Item deleted.");
 });
 
 it("keeps draft item editing and zonity management on separate routes", async () => {
@@ -795,7 +795,7 @@ it("saves the provider settings document and uses the updated range on the stand
 
   await render("/provider/settings");
   expect(element.querySelector("h1")?.textContent).toBe("Settings");
-  expect(element.querySelector(".mobile-workspace__page a")).toBeNull();
+  expect(element.querySelector(".workspace-page a")).toBeNull();
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
   expect(element.querySelectorAll("form input")).toHaveLength(1);
   expect(element.textContent).toContain("12.720000°");
@@ -816,7 +816,7 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("form")).toBeNull();
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 0, [], expect.any(AbortSignal));
   expect(element.querySelector("summary strong")?.textContent).toBe("North Court");
-  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
+  expect(element.querySelector("summary .workspace-status--neutral")?.textContent).toBe("0 enabled");
   expect(element.textContent).not.toContain("25.0 km");
 });
 
@@ -829,16 +829,14 @@ it("uses offering switches to start and stop serving", async () => {
     .mockResolvedValueOnce({ enabled, outside_range: [] })
     .mockResolvedValueOnce({ enabled: [], outside_range: [] });
   await render("/provider/zonities");
-  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
-  expect(element.querySelector('[aria-label="0 enabled offerings"]')).not.toBeNull();
+  expect(element.querySelector("summary .workspace-status--neutral")?.textContent).toBe("0 enabled");
   expect(element.querySelector('button[aria-label="Actions for North Court"]')).toBeNull();
   await click("summary");
-  await click('[aria-label="Enable Water can in North Court"]');
+  await click('[role="switch"][aria-label="Water can in North Court"][aria-checked="false"]');
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "north", offering_slug: "water-can", enabled: true });
-  expect(element.querySelector("summary .workspace-status--success")).not.toBeNull();
-  expect(element.querySelector('[aria-label="1 enabled offering"]')).not.toBeNull();
-  await click('[aria-label="Disable Water can in North Court"]');
-  expect(element.querySelector("summary .workspace-status--error")).not.toBeNull();
+  expect(element.querySelector("summary .workspace-status--success")?.textContent).toBe("1 enabled");
+  await click('[role="switch"][aria-label="Water can in North Court"][aria-checked="true"]');
+  expect(element.querySelector("summary .workspace-status--neutral")?.textContent).toBe("0 enabled");
 });
 
 it("expands zonities into scoped switches, updates counts after saving, and preserves paging", async () => {
@@ -862,21 +860,19 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   await render("/provider/zonities");
   const near = element.querySelector<HTMLDetailsElement>("details")!;
   expect(near.open).toBe(false);
-  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
-  expect(near.querySelector('[aria-label="1 enabled offering"]')?.textContent).toBe("1 enabled");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("1 enabled");
   await act(async () => near.querySelector("summary")?.click());
   expect(near.open).toBe(true);
-  expect(near.querySelector<HTMLButtonElement>('[aria-label="Enable Delivery in Near Court"]')?.disabled).toBe(true);
-  await click('[aria-label="Enable Laundry in Near Court"]');
+  expect(near.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Delivery in Near Court"]')?.disabled).toBe(true);
+  await click('[role="switch"][aria-label="Laundry in Near Court"][aria-checked="false"]');
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
-  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("");
-  expect(near.querySelector('[aria-label="2 enabled offerings"]')?.textContent).toBe("2 enabled");
-  expect(near.querySelector('[aria-label="Disable Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
+  expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("2 enabled");
+  expect(near.querySelector('[aria-label="Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
   await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
   const list = element.querySelector('ul[aria-label="Zonities"]')!;
   expect(Array.from(list.querySelectorAll("summary strong"), item => item.textContent)).toEqual(["Near Court", "Far Court", "West Court", "Outside Court"]);
-  expect(list.querySelectorAll('summary [aria-label="0 enabled offerings"]')).toHaveLength(1);
+  expect(Array.from(list.querySelectorAll("summary .workspace-status--neutral"), badge => badge.textContent)).toEqual(["0 enabled"]);
   expect(element.querySelector("h2")).toBeNull();
   expect(commerce.providerMenu).not.toHaveBeenCalled();
 });

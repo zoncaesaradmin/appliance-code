@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { EmptyState } from "../../components";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { DecisionControls, type ReviewAction } from "../../platform/components/DecisionControls";
 import { StatusBadge } from "../../platform/components/StatusBadge";
@@ -17,9 +16,9 @@ function RequestReview(props: {
   const [reason, setReason] = useState("");
   const actions = request.authorized_actions.filter((action): action is ReviewAction => action === "approve" || action === "reject");
   return <details className="workspace-resource operator-offering-request">
-    <summary>
+    <summary className="workspace-row">
       <span className="operator-offering-request__title">
-        <strong>{request.provider_name || request.provider_id}</strong>
+        <strong className="workspace-row__title">{request.provider_name || request.provider_id}</strong>
         <span className="workspace-muted">{request.catalog_slug}</span>
       </span>
       <StatusBadge status={request.status} />
@@ -49,9 +48,10 @@ export function OperatorOfferingRequestsPage() {
   const { requests, action, review } = useOfferingRequests(cursor);
   const next = requests.data?.next_cursor;
   const pagingBlocked = action.working || requests.loading || requests.refreshing;
-  return <section className="operator-workspace-page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Offering access requests" description="Review which services providers can offer." />
-    <ResourceState {...requests} label="offering access requests" />
+    <ResourceState {...requests} label="offering access requests"
+      empty={requests.data?.requests.length === 0 ? "No offering access requests on this page." : undefined} />
     {action.error && !requests.data?.requests.some((request) => request.id === action.errorKey) &&
       <ActionFeedback working={false} error={action.error} message="" />}
     {!!requests.data?.requests.length && <ul className="workspace-list operator-workspace-list">
@@ -66,8 +66,6 @@ export function OperatorOfferingRequestsPage() {
         </li>;
       })}
     </ul>}
-    {requests.data && !requests.data.requests.length && !requests.error && !requests.refreshing &&
-      <EmptyState message="No offering access requests on this page." />}
     {(previous.length > 0 || next) && <nav className="workspace-actions" aria-label="Offering request pages">
       <button className="button button--secondary" type="button" disabled={!previous.length || pagingBlocked} onClick={() => {
         action.clearFeedback();

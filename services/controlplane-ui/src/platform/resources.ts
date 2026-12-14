@@ -64,7 +64,7 @@ export class ResourceClient {
     };
   }
   private stale(entry: Entry) { return entry.updated === 0 || this.now() - entry.updated >= entry.staleTime; }
-  async read(entry: Entry, force = false): Promise<void> {
+  async read(entry: Entry, force = false, { keepError = false } = {}): Promise<void> {
     if (!this.current()) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       entry.updated = 0;
@@ -85,7 +85,7 @@ export class ResourceClient {
     const controller = new AbortController();
     let timedOut = false;
     entry.controller = controller;
-    this.publish(entry, { ...entry.snapshot, error: undefined, loading: entry.snapshot.data === undefined, refreshing: entry.snapshot.data !== undefined });
+    this.publish(entry, { ...entry.snapshot, error: keepError ? entry.snapshot.error : undefined, loading: entry.snapshot.data === undefined, refreshing: entry.snapshot.data !== undefined });
     entry.flight = (async () => {
       await this.slot(force);
       const timer = setTimeout(() => { timedOut = true; controller.abort(new Error("The request timed out. Retry this section.")); }, entry.timeoutMs);
@@ -152,7 +152,7 @@ export class ResourceClient {
     for (const entry of this.entries.values()) {
       if (entry.listeners.size && this.stale(entry) && this.now() - entry.backgroundAt >= 10_000) {
         entry.backgroundAt = this.now();
-        void this.read(entry);
+        void this.read(entry, false, { keepError: true });
       }
     }
     this.prune();

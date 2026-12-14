@@ -24,7 +24,7 @@ export function ProviderSettingsPage() {
   const [mapPick, setMapPick] = useState<MapPick>();
   const [showLocationError, setShowLocationError] = useState(false);
 
-  return <section className="mobile-workspace__page">
+  return <section className="workspace-page">
     <h1>Settings</h1>
     {provider?.active && role === "provider-admin" ? <SettingsForm
       schema={settingsSchema}

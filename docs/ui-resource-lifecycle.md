@@ -72,7 +72,10 @@ to a newer version. A complete identity change remounts the scope and clears dra
 
 Expiry makes data stale; it does not start a polling timer. Focus, visibility and
 reconnect share one listener set. Only active, visible, stale resources refresh;
-background event bursts are throttled to ten seconds per key. Offline cards retain
+background event bursts are throttled to ten seconds per key. Keep an existing
+read error through passive revalidation so a Retry control remains available
+while the window regains focus. If a tap on Retry overlaps that read, attach
+focus recovery to the active read. Offline cards retain
 their data with an explicit warning; reconnect allows one catch-up read. No write
 is queued or replayed. Read errors have no automatic retry loop. Validation errors
 do not cause reads; shared actions reconcile known conflict, permission loss or

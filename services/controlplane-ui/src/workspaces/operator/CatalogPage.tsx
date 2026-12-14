@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { EmptyState } from "../../components";
-import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import type { OperatorCatalogOffering } from "./api";
@@ -68,23 +67,24 @@ export function OperatorOfferingCatalogPage() {
     action.clearFeedback();
   }
 
-  return <section className="operator-workspace-page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Platform offerings" description="Set availability by provider type. Changes take effect when you save the catalog." />
-    <ResourceState {...catalog} label="offering catalog" />
+    <ResourceState {...catalog} label="offering catalog"
+      empty={displayRows?.length === 0 ? "No platform offerings are available." : undefined} />
     {!!displayRows?.length && groups.map(({ type, label }) => {
       const rows = displayRows.filter((item) => item.provider_type === type);
-      return <section key={type} aria-label={label} className="operator-catalog-group">
+      return <section key={type} aria-label={label} className="workspace-section">
         <h2>{label}</h2>
         {rows.length ? <ul className="workspace-list operator-workspace-list">
           {rows.map((item) => {
             const saved = savedByKey.get(rowKey(item));
             const pending = draft?.changes.get(rowKey(item));
             const editable = saved?.authorized_actions.includes("set_availability");
-            return <li key={rowKey(item)} className="workspace-resource operator-catalog-row">
+            return <li key={rowKey(item)} className="workspace-resource workspace-row operator-catalog-row">
               <div>
-                <strong>{item.name}</strong>
-                {item.description && <p className="workspace-muted">{item.description}</p>}
-                {saved && !editable && <p className="workspace-muted">Read only</p>}
+                <strong className="workspace-row__title">{item.name}</strong>
+                {item.description && <p className="workspace-resource__meta">{item.description}</p>}
+                {saved && !editable && <p className="workspace-resource__meta">Read only</p>}
                 {pending !== undefined && <p className="operator-catalog-row__draft">
                   {saved ? `Saved as ${saved.enabled ? "enabled" : "disabled"} · ` : "Removed from the saved catalog · "}
                   {editable ? `Will ${pending ? "enable" : "disable"} on save` : "Edit cannot be applied"}
@@ -94,21 +94,19 @@ export function OperatorOfferingCatalogPage() {
                 disabled={unconfirmed || baselineChanged || !editable} onChange={() => toggle(item)} />
             </li>;
           })}
-        </ul> : <p className="workspace-muted">No offerings for this provider type.</p>}
+        </ul> : !catalog.error && !catalog.refreshing && <FeedbackMessage tone="empty">No offerings for this provider type.</FeedbackMessage>}
       </section>;
     })}
-    {displayRows && !displayRows.length && !catalog.error && !catalog.refreshing &&
-      <EmptyState message="No platform offerings are available." />}
     {!!displayRows?.length && <div className="operator-catalog-save">
       {baselineChanged && <div className="operator-catalog-conflict">
-        <p className="workspace-feedback workspace-feedback--error" role="alert">
+        <FeedbackMessage tone="error">
           The saved catalog changed. Review the saved values above. You can keep edits you still have permission to make.
-        </p>
+        </FeedbackMessage>
         <button className="button button--secondary" type="button" disabled={unconfirmed} onClick={rebase}>Keep edits on latest catalog</button>
       </div>}
       <div className="workspace-save-bar">
         <p>{draft ? `${draft.changes.size} unsaved ${draft.changes.size === 1 ? "change" : "changes"}`
-          : catalog.error ? "Catalog needs a refresh" : "Catalog is up to date"}</p>
+          : catalog.error ? "Catalog needs a refresh" : catalog.refreshing ? "Updating catalog…" : "Catalog is up to date"}</p>
         <div className="workspace-actions">
           {draft && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => {
             setDraft(undefined);

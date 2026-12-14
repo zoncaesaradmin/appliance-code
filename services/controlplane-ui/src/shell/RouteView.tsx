@@ -31,6 +31,7 @@ export function RouteView(props: {
   session: Session;
   capabilities: string[];
   onSignedOut: () => void;
+  operatorWorkspace?: boolean;
 }): React.JSX.Element {
   if (props.pathname === "/app" || props.pathname.startsWith("/app/")) {
     return <ApplicationWorkspacePage pathname={props.pathname} />;
@@ -56,6 +57,7 @@ export function RouteView(props: {
         pathname={props.pathname}
         session={props.session}
         onSignedOut={props.onSignedOut}
+        operatorWorkspace={props.operatorWorkspace}
       />
     );
   }

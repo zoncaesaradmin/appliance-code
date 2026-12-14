@@ -20,7 +20,7 @@ function ZonityCartShortcut({ current, membership }: { current: boolean; members
 
 function CartLink({ current, count = 0 }: { current: boolean; count?: number }) {
   const label = count ? `Cart, ${count} ${count === 1 ? "item" : "items"}` : "Cart";
-  return <ResourceLink className="workspace-header__icon-link customer-cart-shortcut" href="/app/cart" aria-label={label} title={label} aria-current={current ? "page" : undefined}>
+  return <ResourceLink className="workspace-icon-control workspace-header__icon-link customer-cart-shortcut" href="/app/cart" aria-label={label} title={label} aria-current={current ? "page" : undefined}>
     <Icon name="cart" />
     {count > 0 && <span className="customer-cart-shortcut__badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
   </ResourceLink>;

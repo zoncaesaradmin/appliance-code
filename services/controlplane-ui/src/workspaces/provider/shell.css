@@ -1,37 +1,5 @@
 /* The provider workspace shows one explicitly resolved provider at a time. */
 .provider-shell {
-  --provider-brand: #7f1d3d;
-  --provider-ink: #3b2c2c;
-  --provider-muted: #496d50;
-  min-height: 100vh;
-  background: var(--brand-background);
-  color: var(--provider-ink);
-}
-
-.provider-workspace {
-  display: grid;
-  gap: 1.5rem;
-}
-
-.provider-landing {
-  padding: clamp(1rem, 3vw, 2.5rem) 0 4rem;
-}
-
-.provider-landing__eyebrow {
-  margin: 0 0 0.75rem;
-  color: var(--provider-brand);
-  font-size: 0.72rem;
-  font-weight: 850;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.provider-landing h1 {
-  max-width: 18ch;
-  margin: 0;
-  color: var(--provider-ink);
-  font-size: clamp(2.7rem, 6vw, 5.5rem);
-  font-weight: 760;
-  letter-spacing: -0.07em;
-  line-height: 0.92;
+  background: var(--workspace-bg);
+  color: var(--workspace-ink);
 }

@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { RowActionsMenu } from "../../components/RowActionsMenu";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { WorkspaceDialog } from "../../platform/components/WorkspaceDialog";
+import { WorkspaceNavigation } from "../../platform/components/WorkspaceNavigation";
 import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, money, type MenuItem, type MenuProductUpdate } from "./api";
@@ -15,14 +17,12 @@ type ProviderMenuScope = { provider: string; slug: string; zonities?: boolean; s
 
 export function ProviderMenu(props: ProviderMenuScope) {
   const base = `/provider/dashboard/${props.slug}`;
-  return <section className="mobile-workspace__page offering-menu-stack">
-    <header>
+  return <section className="workspace-page">
+    <div className="workspace-section">
       <h1>{props.zonities ? "Zonities" : "Offering menu"}</h1>
-      <nav className="offering-management-tabs" aria-label="Offering management">
-        <ResourceLink href={`${base}/menu`} aria-current={!props.zonities ? "page" : undefined}>Menu</ResourceLink>
-        <ResourceLink href={`${base}/zonities`} aria-current={props.zonities ? "page" : undefined}>Zonities</ResourceLink>
-      </nav>
-    </header>
+      <WorkspaceNavigation label="Offering management" placement="inline" pathname={`${base}/${props.zonities ? "zonities" : "menu"}`}
+        destinations={[{ label: "Menu", path: `${base}/menu` }, { label: "Zonities", path: `${base}/zonities` }]} />
+    </div>
     <ProviderMenuContent {...props} />
   </section>;
 }
@@ -32,11 +32,25 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
 }) {
   const resource = useResource(signal => commerceAPI.providerMenu(provider, slug, signal), { key: ["provider", "menu", provider, slug] });
   const [editor, setEditor] = useState<{ productID?: string }>();
+  const editorOpener = useRef<HTMLButtonElement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; opener: HTMLButtonElement | null }>();
+  const deleteCancel = useRef<HTMLButtonElement>(null);
+  const menuHeader = useRef<HTMLElement>(null);
   const action = useAction();
   const stale = !!resource.error || !!resource.refreshing || !!catalogUnconfirmed;
   const feedback = <ActionFeedback {...action} />;
-  function openEditor(next: { productID?: string }) {
+  useLayoutEffect(() => {
+    if (editor || !editorOpener.current) return;
+    const opener = editorOpener.current;
+    editorOpener.current = null;
+    if (document.activeElement !== document.body) return;
+    const target = opener.isConnected && !opener.disabled ? opener : menuHeader.current;
+    target?.focus();
+  }, [editor]);
+
+  function openEditor(next: { productID?: string }, opener: HTMLButtonElement | null) {
+    editorOpener.current = opener;
     action.clearFeedback();
     setEditor(next);
   }
@@ -75,23 +89,31 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
       setEditor(undefined);
     }, "Menu saved.", resource.retry);
   }
-  function deleteProduct(id: string, name: string) {
-    if (!window.confirm(`Delete ${name} and all its variants?`)) return;
+  function confirmDelete() {
+    if (!pendingDelete || stale || action.working || !products.has(pendingDelete.id)) return;
+    const { id } = pendingDelete;
     void action.run(() => commerceAPI.deleteProduct(provider, slug, id), () => {
       resource.update(current => current.filter(item => item.product_id !== id));
+      setPendingDelete(undefined);
     }, "Item deleted.", resource.retry);
   }
+  function dismissDelete() {
+    setPendingDelete(undefined);
+    action.clearFeedback();
+  }
   return <div className="offering-menu-stack">
-    {(offeringName || (!zonities && resource.data)) && <header className="offering-menu-row provider-menu-card__header">
+    {(offeringName || (!zonities && resource.data)) && <header ref={menuHeader} tabIndex={-1}
+      aria-label={offeringName ? `${offeringName} menu` : "Offering menu"} className="offering-menu-row provider-menu-card__header">
       {offeringName && <h2>{offeringName}</h2>}
-      {!zonities && resource.data && <div className="offering-menu-quantity provider-menu-actions">
+      {!zonities && resource.data && <div className="workspace-actions provider-menu-actions">
         <span className="workspace-muted provider-menu-count">{products.size} {products.size === 1 ? "item" : "items"}</span>
         <button type="button" className="button button--primary"
           aria-label={offeringName ? `Add item to ${offeringName}` : undefined}
-          onClick={() => openEditor({})} disabled={stale || action.working || !!editor}>Add item</button>
+          onClick={event => openEditor({}, event.currentTarget)} disabled={stale || action.working || !!editor}>Add item</button>
       </div>}
     </header>}
-    <ResourceState {...resource} label="offering menu" />
+    <ResourceState {...resource} label="offering menu"
+      empty={!zonities && resource.data?.length === 0 ? "No menu items yet." : undefined} />
     {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={stale || action.working} onSave={save} search={search} /> : <>
       {editor && !editor.productID && <MenuProductEditor provider={provider} slug={slug} heading={ItemHeading}
         disabled={stale || action.working} saving={action.working} feedback={feedback} onSave={saveProduct} onClose={closeEditor} />}
@@ -116,9 +138,10 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
               <span className="provider-menu-item__name" title={product.name}>{product.name}</span>
               <span className="provider-menu-item__price">{from && <span className="sr-only">From </span>}{money(minimum, product.currency)}{from && <span aria-hidden="true">+</span>}</span>
             </button>
-            <RowActionsMenu label={`Actions for ${product.name}`} actions={[
-              { id: "edit", label: "Edit", disabled: stale || action.working || !!editor, onSelect: () => openEditor({ productID: id }) },
-              { id: "delete", label: "Delete item", disabled: stale || action.working || !!editor, onSelect: () => deleteProduct(id, product.name) }
+            <RowActionsMenu workspace label={`Actions for ${product.name}`} actions={[
+              { id: "edit", label: "Edit", disabled: stale || action.working || !!editor, onSelect: opener => openEditor({ productID: id }, opener) },
+              { id: "delete", label: "Delete item", danger: true, disabled: stale || action.working || !!editor,
+                onSelect: opener => { action.clearFeedback(); setPendingDelete({ id, name: product.name, opener }); } }
             ]} />
           </div>
           <div id={detailsID} className="provider-menu-item__details" hidden={!isExpanded}>
@@ -135,6 +158,16 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
         </li>;
       })}</ul>}
     </>)}
-    {!editor && feedback}
+    {!editor && !pendingDelete && feedback}
+    {pendingDelete && <WorkspaceDialog title="Delete menu item?" size="compact" opener={pendingDelete.opener}
+      fallbackFocus={menuHeader} initialFocus={deleteCancel} busy={action.working} onDismiss={dismissDelete}
+      description={<>This will delete <strong>{pendingDelete.name}</strong> and all its variants.</>}
+      actions={<>
+        <button type="button" className="button button--danger" disabled={stale || action.working || !products.has(pendingDelete.id)} onClick={confirmDelete}>Delete item</button>
+        <button type="button" className="button button--secondary" ref={deleteCancel} disabled={action.working} onClick={dismissDelete}>Cancel</button>
+      </>}>
+      <ActionFeedback {...action} workingLabel="Deleting item…" />
+      {resource.error && <ResourceState {...resource} label="offering menu" />}
+    </WorkspaceDialog>}
   </div>;
 }

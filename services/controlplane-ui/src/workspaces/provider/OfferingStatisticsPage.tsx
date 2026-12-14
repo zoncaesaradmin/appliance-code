@@ -19,7 +19,7 @@ export function OfferingStatisticsPage(props: { providerID: string; slug: string
   const dashboard = offering && providerModuleDashboard(offering);
 
   return (
-    <section className="mobile-workspace__page">
+    <section className="workspace-page">
       <h1>{offering ? `${offering.name} statistics` : "Offering statistics"}</h1>
       <ResourceState {...catalog} label="offerings" />
       {offering && (dashboard

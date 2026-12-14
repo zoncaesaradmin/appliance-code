@@ -2,6 +2,9 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OperatorProvidersPage } from "./OperatorProvidersPage";
+import { stubNativeDialog } from "../test/nativeDialog";
+
+stubNativeDialog();
 
 const api = vi.hoisted(() => ({ listOperatorProviders: vi.fn(), listZonityAdministrators: vi.fn(), assignZonityAdministrator: vi.fn(), listOfferingCatalog: vi.fn(), updateOfferingCatalog: vi.fn(), listOperatorOfferingAccessRequests: vi.fn(), reviewOperatorOfferingAccessRequest: vi.fn() }));
 vi.mock("../workspaces/operator/api", () => ({ operatorClient: api }));
@@ -55,8 +58,8 @@ it("toggles one eligible provider type and includes every pair and version in th
   expect(external.querySelectorAll('[role="switch"]')).toHaveLength(1);
   expect(internal.querySelectorAll('[role="switch"]')).toHaveLength(2);
   await act(async () => external.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
-  expect(internal.querySelector('[aria-label="Enable Sample for internal providers"]')?.getAttribute("aria-checked")).toBe("false");
-  expect(internal.querySelector<HTMLButtonElement>('[aria-label="Disable Other for internal providers"]')?.disabled).toBe(true);
+  expect(internal.querySelector('[aria-label="Sample for internal providers"]')?.getAttribute("aria-checked")).toBe("false");
+  expect(internal.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Other for internal providers"]')?.disabled).toBe(true);
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent === "Save service catalog")?.click());
   expect(api.updateOfferingCatalog).toHaveBeenCalledWith([
     { slug: "sample", provider_type: "external", enabled: true, version: 5 },

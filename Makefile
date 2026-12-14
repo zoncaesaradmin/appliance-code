@@ -879,6 +879,13 @@ test-ui:
 	cd $(UI_DIR) && npm run openapi:check
 	bash scripts/coverage-ui.sh
 
+.PHONY: verify-ui-browser
+## verify-ui-browser: run local Chromium journeys with locked dependencies and synthetic data.
+verify-ui-browser:
+	cd $(UI_DIR) && npm ci && npm --prefix verification/browser ci
+	cd $(UI_DIR) && npm --prefix verification/browser exec -- playwright install chromium
+	cd $(UI_DIR) && npm run test:browser
+
 api-contract:
 	node --test scripts/api-contract/*.test.mjs
 	node scripts/api-contract.mjs check

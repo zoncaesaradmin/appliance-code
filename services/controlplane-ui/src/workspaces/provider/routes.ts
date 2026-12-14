@@ -40,9 +40,14 @@ export function providerStatisticsSlug(pathname: string): string | undefined {
 }
 
 export function providerNavigationPath(pathname: string): string {
-  const menu = providerMenuRoute(pathname);
-  if (menu) return menu[2] === "zonities" ? "/provider/zonities" : menusDestination.path;
+  if (providerMenuRoute(pathname)) return menusDestination.path;
   if (pathname.startsWith("/provider/offerings/") || pathname.startsWith("/provider/dashboard/")) return "/provider";
   if (pathname === "/provider/tools/catalog") return "/provider/tools";
+  return pathname;
+}
+
+export function providerAccountPath(pathname: string): string {
+  if (pathname === "/provider/operator-offerings") return "/provider/offerings";
+  if (pathname === "/provider/settings/zonities") return "/provider/settings";
   return pathname;
 }

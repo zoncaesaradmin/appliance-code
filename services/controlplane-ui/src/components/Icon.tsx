@@ -10,6 +10,7 @@ export type IconName =
   | "cart"
   | "catalog"
   | "check-circle"
+  | "close"
   | "dns"
   | "files"
   | "help"
@@ -17,8 +18,10 @@ export type IconName =
   | "key"
   | "license"
   | "manage"
+  | "minus"
   | "more"
   | "pencil"
+  | "plus"
   | "profiles"
   | "search"
   | "session"
@@ -65,6 +68,12 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
           <circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none" />
         </svg>
       );
+    case "close":
+      return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+    case "minus":
+      return <svg {...common}><path d="M5 12h14" /></svg>;
+    case "plus":
+      return <svg {...common}><path d="M5 12h14m-7-7v14" /></svg>;
     case "pencil":
       return (
         <svg {...common}>

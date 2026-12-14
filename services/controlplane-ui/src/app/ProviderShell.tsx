@@ -1,8 +1,9 @@
 import React from "react";
 import { ProviderPage } from "../pages/ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
-import { providerNavigation, providerNavigationPath } from "../workspaces/provider/routes";
+import { providerAccountPath, providerNavigation, providerNavigationPath } from "../workspaces/provider/routes";
 import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
+import { WorkspaceMain, WorkspaceSkipLink } from "../platform/components/WorkspaceContent";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
 import "../platform/components/workspace.css";
 import "../workspaces/provider/shell.css";
@@ -14,11 +15,13 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
     <ResourceBoundary audience="provider">
       <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
+          <WorkspaceSkipLink />
           <WorkspaceHeader
             pathname={props.pathname}
             home={{ path: "/provider", logo: "/provider-logo-square.png", label: "Provider workspace home" }}
             notificationsPath="/provider/notifications"
             accountName={provider?.name}
+            accountPath={providerAccountPath(props.pathname)}
             accountLinks={[
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
@@ -30,9 +33,9 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
             ]}
             onLogout={props.onLogout}
           />
-          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation(canManage)}
+          <WorkspaceNavigation label="Provider workspace" destinations={providerNavigation(canManage)} pathname={props.pathname}
             activePath={providerNavigationPath(props.pathname)} onSelect={visitTab} />
-          <main className="workspace-main">{content}</main>
+          <WorkspaceMain pathname={props.pathname}>{content}</WorkspaceMain>
         </div>
       )}>
         <ProviderPage key={tabVisit} pathname={props.pathname} />

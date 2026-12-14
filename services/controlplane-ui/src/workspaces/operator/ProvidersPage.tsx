@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { EmptyState } from "../../components";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { useResource } from "../../platform/useResource";
 import { operatorClient } from "./api";
@@ -12,7 +11,7 @@ import "./providers.css";
 export function OperatorProviderNetworkPage() {
   const providers = useResource(operatorClient.listOperatorProviders, { key: operatorResources.providers });
   const [managingZonities, setManagingZonities] = useState(false);
-  return <section className="operator-workspace-page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Providers">
       <button className="button button--secondary" type="button" aria-expanded={managingZonities} aria-controls="operator-zonity-administrators"
         onClick={() => setManagingZonities(open => !open)}>{managingZonities ? "Close assignments" : "Zonity administrators"}</button>
@@ -20,21 +19,20 @@ export function OperatorProviderNetworkPage() {
     <div id="operator-zonity-administrators" hidden={!managingZonities}>
       {managingZonities && <OperatorZonityAdministrators />}
     </div>
-    <section aria-labelledby="operator-provider-network" className="operator-provider-section">
+    <section aria-labelledby="operator-provider-network" className="workspace-section">
       <h2 id="operator-provider-network">Provider network</h2>
-      <ResourceState {...providers} label="provider network" />
+      <ResourceState {...providers} label="provider network" empty={providers.data?.length === 0 ? "No providers yet." : undefined} />
       {!!providers.data?.length && <ul className="workspace-list operator-workspace-list">
-        {providers.data.map((provider) => <li key={provider.id} className="workspace-resource operator-provider-row">
+        {providers.data.map((provider) => <li key={provider.id} className="workspace-resource workspace-row operator-provider-row">
           <div>
-            <strong>{provider.name}</strong>
-            <p className="workspace-muted">{provider.provider_type === "internal" ? "Internal provider" : "External provider"}</p>
-            {provider.managed_zonities?.map(zonity => <p key={zonity.id} className="workspace-muted">{zonity.name}</p>)}
-            {provider.description && <p className="workspace-muted">{provider.description}</p>}
+            <strong className="workspace-row__title">{provider.name}</strong>
+            <p className="workspace-resource__meta">{provider.provider_type === "internal" ? "Internal provider" : "External provider"}</p>
+            {provider.managed_zonities?.map(zonity => <p key={zonity.id} className="workspace-resource__meta">{zonity.name}</p>)}
+            {provider.description && <p className="workspace-resource__meta">{provider.description}</p>}
           </div>
           <StatusBadge status={provider.active ? "active" : "inactive"} label={provider.active ? "Active" : "Inactive"} />
         </li>)}
       </ul>}
-      {providers.data?.length === 0 && !providers.error && !providers.refreshing && <EmptyState message="No providers yet." />}
     </section>
   </section>;
 }

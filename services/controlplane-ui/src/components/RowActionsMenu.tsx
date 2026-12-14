@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 export type RowAction = {
   id: string;
   label: string;
-  onSelect: () => void;
+  onSelect: (trigger: HTMLButtonElement | null) => void;
   disabled?: boolean;
   danger?: boolean;
 };
@@ -12,6 +12,7 @@ export type RowAction = {
 export function RowActionsMenu(props: {
   label: string;
   actions: RowAction[];
+  workspace?: boolean;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -32,24 +33,23 @@ export function RowActionsMenu(props: {
         setOpen(false);
       }
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
     document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
 
   return (
-    <div className="row-actions" ref={rootRef} onKeyDown={(event) => {
+    <div className="row-actions" ref={rootRef} onBlur={event => {
+      if (event.relatedTarget === triggerRef.current || !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={(event) => {
       if (!open) return;
-      if (event.key === "Tab") { setOpen(false); return; }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") || []);
@@ -60,8 +60,9 @@ export function RowActionsMenu(props: {
       <button
         type="button"
         ref={triggerRef}
-        className="row-actions__trigger"
+        className={props.workspace ? "row-actions__trigger button button--secondary workspace-icon-control" : "row-actions__trigger"}
         aria-label={props.label}
+        title={props.workspace ? props.label : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -70,10 +71,10 @@ export function RowActionsMenu(props: {
           if (!open && ["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); focusLast.current = event.key === "ArrowUp"; setOpen(true); }
         }}
       >
-        <Icon name="more" className="h-5 w-5" />
+        <Icon name="more" />
       </button>
       {open ? (
-        <div className="row-actions__menu menu" id={menuId} role="menu" ref={menuRef}>
+        <div className="row-actions__menu menu" id={menuId} role="menu" aria-label={props.label} ref={menuRef}>
           {props.actions.map((action) => (
             <button
               key={action.id}
@@ -85,7 +86,7 @@ export function RowActionsMenu(props: {
               onClick={() => {
                 setOpen(false);
                 triggerRef.current?.focus();
-                action.onSelect();
+                action.onSelect(triggerRef.current);
               }}
             >
               {action.label}

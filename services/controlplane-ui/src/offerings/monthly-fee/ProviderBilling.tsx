@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { StatusBadge } from "../../platform/components/StatusBadge";
 import { useAction, useResource } from "../../platform/useResource";
 import { useProviderContext } from "../../workspaces/provider/ProviderContext";
 import { billAmount } from "./CustomerBills";
@@ -21,7 +22,7 @@ export function ProviderBilling() {
 function BillingWorkspace({ provider }: { provider: string }) {
   const [month, setMonth] = useState(currentMonth);
   const action = useAction();
-  return <section className="mobile-workspace__page monthly-billing">
+  return <section className="workspace-page">
     <h1>Monthly bills</h1>
     <div className="monthly-bill-line">
       <label className="workspace-field">Billing month
@@ -39,7 +40,8 @@ function BillingPeriod({ provider, month, action }: { provider: string; month: s
   const view = resource.data;
   const working = action.working || resource.refreshing || Boolean(resource.error);
   return <>
-    <ResourceState {...resource} label="monthly bills" />
+    <ResourceState {...resource} label="monthly bills"
+      empty={view && !view.can_issue && view.bills.length === 0 ? "No bills were issued for this month." : undefined} />
     {view && (view.bills.length > 0
       ? <div className="monthly-billing">
           <h2>Issued bills · {view.bills.filter(bill => bill.paid_at).length} of {view.bills.length} paid</h2>
@@ -49,7 +51,7 @@ function BillingPeriod({ provider, month, action }: { provider: string; month: s
       : view.can_issue
         ? <IssueForm view={view} month={month} working={working}
             issue={input => void action.run(() => monthlyFee.issue(provider, { ...input, month, revision: view.revision }), resource.reconcile, "Bills issued.", resource.retry)} />
-        : !resource.error && <p>No bills were issued for this month.</p>)}
+        : null)}
   </>;
 }
 
@@ -105,7 +107,10 @@ function IssueReview({ view, month, issue, working, fields, change, excluded, ch
       <ul className="provider-resource-list">
         {view.recipients.filter(member => !search.trim() || member.phone_suffix.includes(search.trim()) || member.id.slice(-8).includes(search.trim().toLowerCase())).map(member => <li className="workspace-resource" key={member.id}>
           <label className="monthly-bill-line"><span>Phone ending {member.phone_suffix} · {member.id.slice(-8)}</span>
-            <span><input type="checkbox" checked={!excluded.has(member.id)} onChange={event => changeRecipient(member, !event.target.checked)} /> Include</span>
+            <span className="workspace-choice">
+              <input className="workspace-choice__input" type="checkbox" checked={!excluded.has(member.id)} onChange={event => changeRecipient(member, !event.target.checked)} />
+              <span>Include</span>
+            </span>
           </label>
         </li>)}
       </ul>
@@ -121,9 +126,9 @@ function IssueReview({ view, month, issue, working, fields, change, excluded, ch
 function PaymentRow({ bill, canRecord, working, save }: { bill: Bill; canRecord: boolean; working: boolean; save: (reference: string) => void }) {
   const [reference, setReference] = useState("");
   return <article className="workspace-resource monthly-billing">
-    <div className="monthly-bill-line"><strong>Bill #{bill.id} · Phone ending {bill.phone_suffix} · {bill.member_ref}</strong><span>{billAmount(bill.amount_minor)}</span></div>
-    {bill.paid_at ? <p className="workspace-status--success">Paid · {bill.payment_reference}</p> : <>
-      <p>Due <time dateTime={bill.due_date}>{bill.due_date}</time></p>
+    <div className="monthly-bill-line"><strong className="workspace-row__title">Bill #{bill.id} · Phone ending {bill.phone_suffix} · {bill.member_ref}</strong><span className="monthly-bill-amount">{billAmount(bill.amount_minor)}</span></div>
+    {bill.paid_at ? <div className="monthly-bill-line"><StatusBadge status="paid" /> <span className="workspace-muted">{bill.payment_reference}</span></div> : <>
+      <div className="monthly-bill-line"><StatusBadge status="due" /> <time dateTime={bill.due_date}>{bill.due_date}</time></div>
       {canRecord && <details><summary>Record payment received</summary>
         <form className="workspace-form" onSubmit={event => { event.preventDefault(); if (!working && reference.trim()) save(reference.trim()); }}>
           <label className="workspace-field">Payment reference<input className="workspace-input" required maxLength={100} value={reference} onChange={event => setReference(event.target.value)} /></label>

@@ -1,59 +1,51 @@
-.workspace-dialog-backdrop {
-  --dialog-inset-top: max(var(--workspace-space-4), env(safe-area-inset-top));
-  --dialog-inset-bottom: max(var(--workspace-space-4), env(safe-area-inset-bottom));
-  position: fixed;
-  inset: 0;
-  z-index: var(--workspace-layer-dialog);
-  display: grid;
-  place-items: center;
-  padding: var(--dialog-inset-top) max(var(--workspace-space-4), env(safe-area-inset-right))
-    var(--dialog-inset-bottom) max(var(--workspace-space-4), env(safe-area-inset-left));
-  background: rgba(59, 44, 44, 0.48);
-}
+:root:has(.workspace-dialog[open]) { overflow: hidden; }
 
 .workspace-dialog {
+  --dialog-inset-top: max(var(--workspace-space-4), env(safe-area-inset-top));
+  --dialog-inset-bottom: max(var(--workspace-space-4), env(safe-area-inset-bottom));
+  --dialog-inset-left: max(var(--workspace-space-4), env(safe-area-inset-left));
+  --dialog-inset-right: max(var(--workspace-space-4), env(safe-area-inset-right));
+  --dialog-max-height: calc(100dvh - var(--dialog-inset-top) - var(--dialog-inset-bottom));
+  --dialog-width: 38rem;
+  --dialog-padding: clamp(var(--workspace-space-4), 3vw, var(--workspace-space-8));
   --dialog-gap: clamp(var(--workspace-space-4), 0.875rem + 0.75vw, var(--workspace-space-6));
+  box-sizing: border-box;
+  inline-size: min(var(--dialog-width), calc(100% - var(--dialog-inset-left) - var(--dialog-inset-right)));
+  max-inline-size: none;
+  max-block-size: var(--dialog-max-height);
+  inset: var(--dialog-inset-top) var(--dialog-inset-right) var(--dialog-inset-bottom) var(--dialog-inset-left);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-dialog-radius);
+  background: var(--workspace-bg);
+  color: var(--workspace-ink);
+  box-shadow: 0 1.5rem 4rem rgb(59 44 44 / 22%);
+}
+
+.workspace-dialog--compact { --dialog-width: 28rem; }
+.workspace-dialog--wide { --dialog-width: 70rem; }
+.workspace-dialog::backdrop { background: rgb(59 44 44 / 48%); }
+
+.workspace-dialog__panel {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--dialog-gap);
-  width: min(38rem, 100%);
-  max-height: calc(100dvh - var(--dialog-inset-top) - var(--dialog-inset-bottom));
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: clamp(var(--workspace-space-4), 3vw, var(--workspace-space-8));
-  border: 1px solid var(--workspace-border);
-  border-radius: 1rem;
-  background: var(--workspace-bg);
-  box-shadow: 0 1.5rem 4rem rgba(59, 44, 44, 0.22);
+  max-block-size: calc(var(--dialog-max-height) - 2px);
+  padding: var(--dialog-padding);
 }
 
-.workspace-dialog--wide {
-  width: min(70rem, 100%);
-}
-
-dialog.workspace-dialog:not([open]) {
-  display: none;
-}
-
-dialog.workspace-dialog {
-  --dialog-inset-top: max(var(--workspace-space-4), env(safe-area-inset-top));
-  --dialog-inset-bottom: max(var(--workspace-space-4), env(safe-area-inset-bottom));
-  width: min(38rem, calc(100% - 2 * var(--workspace-space-4)));
-  margin: auto;
-}
-
-dialog.workspace-dialog::backdrop {
-  background: rgba(59, 44, 44, 0.48);
-}
-
-.workspace-dialog__header {
+.workspace-dialog__panel > .workspace-dialog__header {
   display: flex;
-  align-items: flex-start;
+  flex: none;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--workspace-space-4);
+  gap: var(--workspace-space-2);
 }
 
-.workspace-dialog__title {
+.workspace-dialog__header .workspace-dialog__title {
   margin: 0;
   color: var(--workspace-ink);
   font-size: var(--workspace-type-dialog);
@@ -63,59 +55,62 @@ dialog.workspace-dialog::backdrop {
 }
 
 .workspace-dialog__close {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: none;
   border: 1px solid var(--workspace-border);
-  border-radius: 50%;
   background: transparent;
   color: var(--workspace-primary);
   cursor: pointer;
-  font-size: 1.5rem;
-  line-height: 1;
 }
 
-.workspace-dialog__close:hover {
-  background: var(--workspace-secondary);
+.workspace-dialog__close:hover:not(:disabled) { background: var(--workspace-secondary); }
+.workspace-dialog__close:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.workspace-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: var(--workspace-space-3);
+  min-block-size: 0;
+  margin: calc(-1 * var(--workspace-space-1));
+  padding: var(--workspace-space-1);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.workspace-dialog__close:focus-visible {
-  outline: 2px solid var(--workspace-primary);
-  outline-offset: 2px;
-}
-
-.workspace-dialog__status {
-  margin: 0;
-  color: var(--workspace-secondary-ink);
-  line-height: 1.5;
-}
+.workspace-dialog__body > p { margin: 0; }
+.workspace-dialog__body > .workspace-dialog__form { gap: var(--workspace-space-3); margin: 0; }
+.workspace-dialog__form p { margin-block: 0; }
 
 .workspace-dialog__actions {
   display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--workspace-space-2);
 }
 
-.workspace-dialog__actions .button {
-  min-height: 2.75rem;
-  white-space: normal;
+.workspace-dialog__actions .button--danger {
+  background: var(--state-error);
+  color: var(--surface-default);
+}
+
+.workspace-dialog__actions .button--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--state-error), var(--workspace-ink) 16%);
 }
 
 @media (max-width: 680px) {
-  .workspace-dialog-backdrop {
-    padding: 0;
-  }
-
-  .workspace-dialog {
-    align-self: stretch;
-    width: 100%;
-    max-height: 100dvh;
-    padding: calc(var(--workspace-space-4) + env(safe-area-inset-top))
-      max(var(--workspace-space-4), env(safe-area-inset-right))
-      calc(var(--workspace-space-4) + env(safe-area-inset-bottom))
-      max(var(--workspace-space-4), env(safe-area-inset-left));
+  .workspace-dialog--mobile-full {
+    --dialog-max-height: 100dvh;
+    inline-size: 100%;
+    block-size: 100dvh;
+    inset: 0;
     border: 0;
     border-radius: 0;
   }
+
+  .workspace-dialog--mobile-full .workspace-dialog__panel {
+    block-size: 100%;
+    max-block-size: none;
+    padding: calc(var(--workspace-space-4) + env(safe-area-inset-top))
+      var(--dialog-inset-right) calc(var(--workspace-space-4) + env(safe-area-inset-bottom)) var(--dialog-inset-left);
+  }
+
+  .workspace-dialog--mobile-full .workspace-dialog__body { flex: 1; }
 }

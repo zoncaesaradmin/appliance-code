@@ -6,6 +6,15 @@ import { navigate } from "../lib/navigate";
 import type { APIToken, CreateTokenResponse, Session } from "../types";
 import { useResource } from "../platform/useResource";
 import { ResourceState } from "../platform/components/AsyncFeedback";
+import { WorkspaceNavigation } from "../platform/components/WorkspaceNavigation";
+import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
+
+const accountSections = [
+  { label: "Profile", path: "/account/profile" },
+  { label: "Session", path: "/account/session" },
+  { label: "Password", path: "/account/password" },
+  { label: "API Keys", path: "/account/api-keys" }
+];
 
 function activeTokens(tokens: APIToken[]): APIToken[] {
   return tokens.filter((token) => !token.revokedAt);
@@ -15,6 +24,7 @@ export function AccountPage(props: {
   pathname: string;
   session: Session;
   onSignedOut: () => void;
+  operatorWorkspace?: boolean;
 }): React.JSX.Element {
   const tokenRead = useResource((signal) => props.pathname === "/account/api-keys" ? client.listTokens(signal) : Promise.resolve([]), { key: ["console", "tokens", props.pathname === "/account/api-keys"] });
   const tokens = activeTokens(tokenRead.data || []);
@@ -146,23 +156,14 @@ export function AccountPage(props: {
     }
   }
 
-  return (
-    <PageFrame
-      title={props.session.username}
-      eyebrow="Account"
-      pathname={props.pathname}
-      onNavigate={navigate}
-      tabs={[
-        { label: "Profile", path: "/account/profile" },
-        { label: "Session", path: "/account/session" },
-        { label: "Password", path: "/account/password" },
-        { label: "API Keys", path: "/account/api-keys" }
-      ]}
-    >
+  const headingLevel = props.operatorWorkspace ? 2 : 3;
+  const content = (
+    <>
       {props.pathname === "/account/api-keys" ? (
         <div className="stack">
           <ResourceState {...tokenRead} label="API tokens" />
           <Card
+            headingLevel={headingLevel}
             title="Appliance CA certificate"
             subtitle="Download the private CA so CLI clients can trust HTTPS to this appliance"
           >
@@ -187,7 +188,7 @@ export function AccountPage(props: {
             ) : null}
           </Card>
           <div className="grid-two">
-            <Card title="Create API token" subtitle="Shown once at creation; 90-day lifetime; inherits your permissions">
+            <Card headingLevel={headingLevel} title="Create API token" subtitle="Shown once at creation; 90-day lifetime; inherits your permissions">
               <form className="stack-form" onSubmit={(event) => void createToken(event)}>
                 <label className="field">
                   <span>Token name</span>
@@ -227,7 +228,7 @@ export function AccountPage(props: {
                 </div>
               ) : null}
             </Card>
-            <Card title="Current API tokens" subtitle="Active tokens for this account">
+            <Card headingLevel={headingLevel} title="Current API tokens" subtitle="Active tokens for this account">
               {tokens.length === 0 ? (
                 <EmptyState message="No active API tokens yet. Create one to access the artifact server from a client." />
               ) : (
@@ -253,6 +254,7 @@ export function AccountPage(props: {
             </Card>
           </div>
           <Card
+            headingLevel={headingLevel}
             title="Artifact server access"
             subtitle="Use these API tokens as the password when logging registry clients into the appliance artifact server"
           >
@@ -269,7 +271,8 @@ export function AccountPage(props: {
           </Card>
         </div>
       ) : props.pathname === "/account/password" ? (
-        <Card title="Change password" subtitle="Update your local appliance password">
+        <Card headingLevel={headingLevel} className={props.operatorWorkspace ? "workspace-form-width" : undefined}
+          title="Change password" subtitle="Update your local appliance password">
           <form className="stack-form" onSubmit={(event) => void changePassword(event)}>
             <label className="field">
               <span>Current password</span>
@@ -312,7 +315,7 @@ export function AccountPage(props: {
           </form>
         </Card>
       ) : props.pathname === "/account/session" ? (
-        <Card title="Session information" subtitle="Details for the current interactive sign-in">
+        <Card headingLevel={headingLevel} title="Session information" subtitle="Details for the current interactive sign-in">
           <div className="detail-list">
             <div>
               <span>Username</span>
@@ -330,7 +333,7 @@ export function AccountPage(props: {
         </Card>
       ) : (
         <div className="grid-two">
-          <Card title="Profile" subtitle="Your operator account identity">
+          <Card headingLevel={headingLevel} title="Profile" subtitle="Your operator account identity">
             <div className="detail-list">
               <div>
                 <span>Display name</span>
@@ -350,7 +353,7 @@ export function AccountPage(props: {
               </div>
             </div>
           </Card>
-          <Card title="Permissions" subtitle="Resolved control-plane permissions">
+          <Card headingLevel={headingLevel} title="Permissions" subtitle="Resolved control-plane permissions">
             <div className="badge-row">
               {props.session.permissions.map((permission) => (
                 <span className="pill" key={permission}>
@@ -361,6 +364,15 @@ export function AccountPage(props: {
           </Card>
         </div>
       )}
-    </PageFrame>
+    </>
   );
+
+  if (props.operatorWorkspace) return <section className="workspace-page">
+    <WorkspacePageHeading title={props.session.username} eyebrow="Account" />
+    <WorkspaceNavigation label="Account sections" placement="inline" pathname={props.pathname} destinations={accountSections} />
+    {content}
+  </section>;
+
+  return <PageFrame title={props.session.username} eyebrow="Account" pathname={props.pathname}
+    onNavigate={navigate} tabs={accountSections}>{content}</PageFrame>;
 }

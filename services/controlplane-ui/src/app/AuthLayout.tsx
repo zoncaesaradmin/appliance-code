@@ -49,6 +49,7 @@ export function AuthLayout(props: {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
     try {
@@ -86,10 +87,12 @@ export function AuthLayout(props: {
   const isGeo = props.workspace === "geo";
   const isProvider = props.workspace === "provider";
   const isOperator = props.workspace === "operator";
+  const isOperatorLogin = isOperator && props.mode === "login";
+  const Welcome = isOperatorLogin ? "h1" : "p";
 
   return (
-    <div className="auth-layout">
-      <section className="auth-visual">
+    <div className={isOperatorLogin ? "auth-layout workspace-auth" : "auth-layout"}>
+      <section className="auth-visual" aria-hidden={isOperatorLogin || undefined}>
         <div className="auth-visual__panel">
           <span className="eyebrow">Zon</span>
           <h1>
@@ -133,11 +136,11 @@ export function AuthLayout(props: {
         <header className="auth-form__logo">
           <BrandMark size="lg" />
         </header>
-        <div className="auth-form__center">
+        <div className="auth-form__center" role={isOperatorLogin ? "main" : undefined}>
           <div className="auth-form__intro">
-            <p className="auth-form__welcome">
+            <Welcome className="auth-form__welcome">
               {isConsole ? "Operations Console" : isGeo ? "Geo-Zone" : isProvider ? "Provider Workspace" : isOperator ? "Operator Workspace" : "Welcome to Zonited"}
-            </p>
+            </Welcome>
             <p className="auth-form__version" aria-live="polite">
               {versionLabel}
             </p>
@@ -146,9 +149,10 @@ export function AuthLayout(props: {
             ) : null}
           </div>
             <form className="stack-form auth-form__fields" method="post" onSubmit={handleSubmit}>
-              <label className="field">
+              <label className={isOperatorLogin ? "workspace-field" : "field"}>
                 <span>{isOperator ? "Operator username" : "Username"}</span>
                 <input
+                  className={isOperatorLogin ? "workspace-input" : undefined}
                   name="username"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
@@ -156,9 +160,10 @@ export function AuthLayout(props: {
                   required
                 />
               </label>
-              <label className="field">
+              <label className={isOperatorLogin ? "workspace-field" : "field"}>
                 <span>{isOperator ? "Operator password" : "Password"}</span>
                 <input
+                  className={isOperatorLogin ? "workspace-input" : undefined}
                   name="password"
                   type="password"
                   value={password}
@@ -186,16 +191,18 @@ export function AuthLayout(props: {
                 </select>
               </label>
             ) : null}
-            <label className="checkbox-row">
+            <label className={isOperatorLogin ? "workspace-choice" : "checkbox-row"}>
               <input
+                className={isOperatorLogin ? "workspace-choice__input" : undefined}
                 type="checkbox"
                 checked={persistSession}
                 onChange={(event) => setPersistSession(event.target.checked)}
               />
               <span>Keep me signed in on this device</span>
             </label>
-            {error ? <div className="message message--error">{error}</div> : null}
-            <button className="button button--primary" disabled={submitting} type="submit">
+            {error ? <div className="message message--error" role={isOperatorLogin ? "alert" : undefined}>{error}</div> : null}
+            <button className="button button--primary" disabled={!isOperatorLogin && submitting}
+              aria-disabled={isOperatorLogin && submitting || undefined} type="submit">
               {submitting ? "Working..." : props.mode === "setup" ? "Create administrator" : isOperator ? "Sign in to operator workspace" : "Continue"}
             </button>
           </form>
@@ -223,11 +230,11 @@ export function AuthLayout(props: {
         </div>
         <footer className="auth-form__footer">
           <p className="auth-form__copyright">© {year} Zon. All rights reserved.</p>
-          <nav className="auth-form__legal" aria-label="Legal and support">
+          {!isOperatorLogin && <nav className="auth-form__legal" aria-label="Legal and support">
             <a href="#terms-and-conditions">Terms &amp; Conditions</a>
             <span aria-hidden="true">·</span>
             <a href="#help-center">Help Center</a>
-          </nav>
+          </nav>}
         </footer>
       </section>
     </div>

@@ -22,7 +22,7 @@ it("shows a failed operator-user read without a false empty state and retries", 
   expect(element.textContent).not.toContain("No operator users yet");
   await act(async () => Array.from(element.querySelectorAll("button")).find((button) => button.textContent?.includes("Retry operator users"))?.click());
   expect(element.textContent).toContain("Staff");
-  expect(element.textContent).toContain("active");
+  expect(element.textContent).toContain("Active");
 });
 
 it("does not load user administration for an unknown child route", async () => {

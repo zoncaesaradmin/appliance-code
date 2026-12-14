@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type * as maplibregl from "maplibre-gl";
+import { Icon } from "./Icon";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -263,8 +264,14 @@ function OfflineLocationMap(props: LocationMapProps): React.JSX.Element {
     })}
     {props.interactive ? <span className="application-location-map__selection-pin" aria-label="Selected location" /> : <span className="application-location-map__user" aria-label="Selected location" />}
     <div className="application-location-map__zoom" role="group" aria-label="Map zoom">
-      <button className="application-location-map__zoom-button" type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>+</button>
-      <button className="application-location-map__zoom-button" type="button" aria-label="Zoom out" disabled={zoom <= minimumZoom} onClick={(event) => changeZoom(-1, event)}>−</button>
+      <button className="workspace-icon-control application-location-map__zoom-button" type="button"
+        aria-label="Zoom in" title="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={(event) => changeZoom(1, event)}>
+        <Icon name="plus" />
+      </button>
+      <button className="workspace-icon-control application-location-map__zoom-button" type="button"
+        aria-label="Zoom out" title="Zoom out" disabled={zoom <= minimumZoom} onClick={(event) => changeZoom(-1, event)}>
+        <Icon name="minus" />
+      </button>
     </div>
     {props.interactive ? <span className="application-location-map__hint">Tap the map or use the arrow keys to move the pin</span> : null}
     <span className="application-location-map__label">{locationLabel} · z{zoom}</span>

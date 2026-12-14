@@ -77,6 +77,24 @@ for (const variant of [
   });
 }
 
+test("customer membership table keeps its headers and wraps a long Zonity at 320px", async ({ page, arrange }) => {
+  await arrange({ multipleZones: true, longName: true });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/app/memberships");
+  const table = page.getByRole("table", { name: "My Zonities" });
+  await expect(table.getByRole("columnheader", { name: "Zonity" })).toHaveAttribute("scope", "col");
+  await expect(table.getByRole("columnheader", { name: "Membership type" })).toHaveAttribute("scope", "col");
+  await expect(table.getByRole("rowheader", { name: longLocality })).toHaveAttribute("scope", "row");
+  await expect(table.getByRole("row").filter({ hasText: longLocality }).getByRole("cell", { name: "Resident", exact: true })).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "East Courtyard" }).getByRole("cell", { name: "Non-resident" })).toBeVisible();
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "customer-membership-table-320");
+  await page.setViewportSize(wide);
+  await noOverflow(page);
+  await capture(page, "customer-membership-table-1440");
+});
+
 test("customer recovers the directory in the same locality", async ({ page, arrange }) => {
   await arrange({ failRead: true });
   await page.setViewportSize(phone);
@@ -86,7 +104,7 @@ test("customer recovers the directory in the same locality", async ({ page, arra
   await expect(page.getByText("No offerings are available", { exact: false })).toHaveCount(0);
   await accessibility(page);
   await capture(page, "customer-360-retry");
-  await failure.getByRole("button", { name: "Retry offerings" }).press("Enter");
+  await page.getByRole("button", { name: "Retry offerings" }).press("Enter");
   await expect(page.getByRole("link", { name: "Laundry pickup" })).toBeVisible();
   await expect(page.getByText(locality, { exact: true })).toBeVisible();
   await expect(failure).toHaveCount(0);
@@ -107,6 +125,49 @@ test("customer selects an eligible locality and sees only its services and activ
   await expect(page.getByRole("link", { name: "Home-style meals" })).toBeVisible();
   await expect(laundry).toHaveCount(0);
   await expect(summary).toHaveCount(0);
+});
+
+test("customer finds a local active order on a later Activity page and retries a failed page", async ({ page, arrange }) => {
+  await arrange({ multipleZones: true, pagedActivity: "later-match", failRefresh: true });
+  const reads: (string | null)[] = [];
+  await page.route("**/api/offering/v1/purchases*", async route => {
+    reads.push(new URL(route.request().url()).searchParams.get("cursor"));
+    await route.fallback();
+  });
+  await page.setViewportSize(phone);
+  await page.goto("/app/offerings");
+  await page.getByRole("combobox", { name: "Locality", exact: true }).selectOption({ label: `${locality} · Resident` });
+  const summary = page.getByRole("complementary", { name: "Active order" });
+  const failure = page.getByRole("alert").filter({ hasText: "Could not load active order" });
+  await expect(failure).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Laundry pickup" })).toBeVisible();
+  await page.getByRole("button", { name: "Retry active order" }).click();
+  await expect(summary).toContainText("Laundry pickup");
+  await expect(summary).toContainText("Accepted");
+  expect(reads).toEqual([null, "older-receipts", "older-receipts", "oldest-active-receipt"]);
+  await capture(page, "customer-later-active-order-360");
+  await page.getByRole("combobox", { name: "Change locality" }).selectOption({ label: "East Courtyard · Non-resident" });
+  await expect(summary).toContainText("Home-style meals");
+  await expect(summary).not.toContainText("Laundry pickup");
+});
+
+test("customer keeps the active-order card hidden after exhausting history for their locality", async ({ page, arrange }) => {
+  await arrange({ pagedActivity: "other-locality" });
+  const lastPage = page.waitForResponse(response => response.url().endsWith("/purchases?cursor=older-receipts"));
+  await page.goto("/app/offerings");
+  await lastPage;
+  await expect(page.getByRole("link", { name: "Laundry pickup" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Active order" })).toHaveCount(0);
+});
+
+test("customer skips older Activity pages when the summary confirms no active orders", async ({ page, arrange }) => {
+  await arrange({ pagedActivity: "all-completed" });
+  const firstPage = page.waitForResponse(response => new URL(response.url()).pathname === "/api/offering/v1/purchases");
+  await page.goto("/app/offerings");
+  await firstPage;
+  await expect(page.getByRole("link", { name: "Laundry pickup" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Active order" })).toHaveCount(0);
 });
 
 test("customer sees distinct empty and offline states and reconnects", async ({ page, context, arrange }) => {
@@ -134,6 +195,8 @@ test("provider handles work and recovers a failed update without leaving the que
   await capture(page, "provider-360-queue");
   if (process.env.UI_COMPARE) await expect(page).toHaveScreenshot("provider-360.png");
   const offeringFilter = page.getByRole("combobox", { name: "Offering", exact: true });
+  await expect(offeringFilter).toHaveCSS("height", "44px");
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveCSS("height", "44px");
   await offeringFilter.selectOption({ label: "Laundry pickup" });
   await entry.focus();
   await expect(entry).toBeFocused();
@@ -153,6 +216,54 @@ test("provider handles work and recovers a failed update without leaving the que
   await page.setViewportSize(wide);
   await noOverflow(page);
   await capture(page, "provider-1440-accepted");
+});
+
+test("provider offerings show readable access badges alongside switches", async ({ page, arrange }) => {
+  await arrange();
+  const offering = { menu_enabled: true, enabled: true, runnable: false, authorized_actions: [], version: 1 };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => route.fulfill({ json: {
+    offerings: [
+      { ...offering, slug: "laundry", name: "Laundry pickup", participation: { status: "approved", enabled: true } },
+      { ...offering, slug: "repairs", name: "On-site appliance repairs and maintenance", participation: { status: "pending", enabled: false } },
+      { ...offering, slug: "meals", name: "Home-style meals", authorized_actions: ["request"] }
+    ]
+  } }));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/provider/offerings");
+  const main = page.getByRole("main");
+  const active = main.getByRole("listitem").filter({ hasText: "Laundry pickup" });
+  await expect(active.getByText("Active", { exact: true })).toHaveClass(/workspace-status--success/);
+  await expect(active.getByRole("switch")).toBeChecked();
+  const pending = main.getByRole("listitem").filter({ hasText: "On-site appliance repairs" });
+  await expect(pending.getByText("Pending review")).toHaveClass(/workspace-status--warning/);
+  await expect(pending.getByRole("switch")).toBeDisabled();
+  const notRequested = main.getByRole("listitem").filter({ hasText: "Home-style meals" });
+  await expect(notRequested.getByText("Approval required")).toHaveClass(/workspace-status--neutral/);
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-offering-badges-320");
+  await page.setViewportSize(wide);
+  await noOverflow(page);
+  await capture(page, "provider-offering-badges-1440");
+});
+
+test("provider profile keeps read-only fields sized and keyboard-focusable", async ({ page, arrange }) => {
+  await arrange({ readOnly: true });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/provider/profile");
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  const description = page.getByRole("textbox", { name: "Description (optional)" });
+  await expect(name).toHaveValue(business);
+  await expect(name).toHaveCSS("height", "44px");
+  await expect(name).toHaveAttribute("readonly", "");
+  await expect(name).toHaveCSS("background-color", "rgba(234, 217, 198, 0.48)");
+  await expect(description).toHaveAttribute("readonly", "");
+  await name.focus();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS("outline-color", "rgb(73, 109, 80)");
+  await expect(page.getByRole("button", { name: "Save provider profile" })).toHaveCount(0);
+  await noOverflow(page);
+  await capture(page, "provider-read-only-controls-320");
 });
 
 test("provider stays scoped when switching businesses and read-only roles", async ({ page, arrange }) => {
@@ -184,19 +295,61 @@ test("provider retry distinguishes load failure from a confirmed empty queue", a
   await expect(page.getByText("No work orders yet.")).toBeVisible();
 });
 
-test("showcase renders real primitives with dialog focus recovery and retry", async ({ page, arrange }) => {
+test("showcase renders real primitives and exercises shared recovery states", async ({ page, arrange }) => {
   await arrange();
   await page.setViewportSize(phone);
   await page.goto("/ui-showcase/");
   const opener = page.getByRole("button", { name: "Open dialog" });
-  await page.screenshot({ path: test.info().outputPath("showcase-full.png"), fullPage: true, animations: "disabled" });
+  await capture(page, "showcase-360", { fullPage: true });
+  await page.setViewportSize(wide);
+  await capture(page, "showcase-1440", { fullPage: true });
+  if (process.env.UI_COMPARE) await expect(page).toHaveScreenshot("showcase-1440.png", { fullPage: true });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await noOverflow(page);
+  await accessibility(page);
+  const updates = page.getByRole("checkbox", { name: "Send order updates" });
+  await updates.press("Space");
+  await expect(updates).not.toBeChecked();
   await opener.click();
   await expect(page.getByRole("dialog", { name: "Choose a locality" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Retry work" }).click();
+  const failedRead = page.getByRole("region", { name: "Failed read" });
+  await failedRead.getByRole("button", { name: "Retry work" }).click();
+  await expect(failedRead.getByRole("status")).toHaveText("Loaded work.");
+  await expect(failedRead.getByRole("heading")).toBeFocused();
+  const offline = page.getByRole("region", { name: "Offline" });
+  await offline.getByRole("button", { name: "Retry services" }).press("Enter");
+  await expect(offline.getByRole("status")).toHaveText("Loaded services.");
+
+  const rejected = page.getByRole("region", { name: "Write rejected" });
+  const instructions = rejected.getByRole("textbox", { name: "Pickup instructions" });
+  await expect(instructions).toHaveValue("Collect from the reception desk.");
+  await instructions.fill("Ring the bell at reception.");
+  await rejected.getByRole("button", { name: "Save instructions" }).click();
+  await expect(rejected.getByRole("status")).toHaveText("Instructions saved.");
+  await expect(instructions).toHaveValue("Ring the bell at reception.");
+
+  const conflict = page.getByRole("region", { name: "Version conflict" });
+  const save = conflict.getByRole("button", { name: "Save pickup point" });
+  await expect(save).toBeDisabled();
+  await conflict.getByRole("button", { name: "Use latest version" }).click();
+  await expect(conflict.getByRole("textbox")).toHaveValue("Entrance B");
+  await expect(conflict.getByRole("textbox")).toBeFocused();
+  await save.click();
+  await expect(conflict.getByRole("status")).toHaveText("Pickup point saved.");
+
+  const confirmed = page.getByRole("region", { name: "Saved with a failed refresh" });
+  const coverage = confirmed.getByRole("switch");
+  await expect(coverage).toBeChecked();
+  await expect(coverage).toBeDisabled();
+  await expect(confirmed.getByRole("status").filter({ hasText: "Coverage saved." })).toHaveText("Coverage saved.");
+  await confirmed.getByRole("button", { name: "Retry coverage" }).click();
+  await expect(coverage).toBeEnabled();
+  await expect(coverage).toBeChecked();
+  await expect(page.getByRole("region", { name: "Read-only access" }).getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await noOverflow(page);
-  await capture(page, "showcase-360-recovered");
+  await capture(page, "showcase-320-recovered", { fullPage: true });
 });

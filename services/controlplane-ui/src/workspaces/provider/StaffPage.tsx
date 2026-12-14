@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { EmptyState } from "../../components";
 import { StatusBadge } from "../../platform/components/StatusBadge";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import type { AddProviderMemberRequest, ProviderSummary } from "./api/types";
 import { ActionFeedback, ReadOnlyNotice, ResourceState } from "./components";
 import { useProviderStaff } from "./useStaff";
@@ -23,13 +23,12 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
   const [userID, setUserID] = useState("");
   const [role, setRole] = useState<AddProviderMemberRequest["role"]>("provider-operator");
   const [adding, setAdding] = useState(false);
-  return <section className="mobile-workspace__page">
-    <header className="workspace-resource__heading">
-      <h1>Staff</h1>
+  return <section className="workspace-page">
+    <WorkspacePageHeading title="Staff">
       {canManage && <button className="button button--primary" type="button" aria-expanded={adding} aria-controls="provider-add-staff" onClick={() => setAdding(current => !current)}>Add staff</button>}
-    </header>
+    </WorkspacePageHeading>
     <ReadOnlyNotice canManage={canManage} subject="staff" />
-    {canManage && <div id="provider-add-staff" className="mobile-workspace__section" hidden={!adding}>
+    {canManage && <div id="provider-add-staff" className="workspace-resource" hidden={!adding}>
       <form className="workspace-form" onSubmit={(event) => {
         event.preventDefault();
         void save({ user_id: userID.trim().toLowerCase(), role }, () => setUserID(""));
@@ -53,32 +52,32 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
       </form>
     </div>}
     <ActionFeedback {...action} />
-    <section aria-label="Team members">
-      <ResourceState {...members} label="provider staff" />
-      {members.data && (members.data.length ? <ul className="provider-resource-list">
+    <section className="workspace-section" aria-label="Team members">
+      <ResourceState {...members} label="provider staff" empty={members.data?.length === 0 ? "No provider staff yet." : undefined} />
+      {!!members.data?.length && <ul className="provider-resource-list">
         {members.data.map((member) => {
           const addedAt = Date.parse(member.created_at);
-          return <li className="workspace-resource workspace-resource__heading provider-staff__row" key={member.user_id}>
+          return <li className="workspace-resource workspace-row workspace-resource__heading" key={member.user_id}>
             <div>
-              <h2>{member.user_id === signedInUserID ? "You" : "Staff member"}</h2>
+              <h2 className="workspace-row__title">{member.user_id === signedInUserID ? "You" : "Staff member"}</h2>
               <p className="workspace-resource__meta">{roleLabel(member.role)}{Number.isFinite(addedAt) && <> · Added <time dateTime={member.created_at}>{memberDate.format(addedAt)}</time></>}</p>
             </div>
             <StatusBadge status={member.active ? "active" : "inactive"} label={member.active ? "Active" : "Inactive"} />
           </li>;
         })}
-      </ul> : <EmptyState message="No provider staff yet." />)}
+      </ul>}
     </section>
   </section>;
 }
 
 export function ProviderRolesPage() {
   const { provider, providerCount, role } = useProviderContext();
-  return <section className="mobile-workspace__page">
+  return <section className="workspace-page">
     <h1>My roles</h1>
-    {provider ? <section className="mobile-workspace__section workspace-resource__heading">
+    {provider ? <section className="workspace-resource workspace-row workspace-resource__heading">
       <div>
-        <h2>{provider.name}</h2>
-        <p>{roleLabel(role)}</p>
+        <h2 className="workspace-row__title">{provider.name}</h2>
+        <p className="workspace-resource__meta">{roleLabel(role)}</p>
       </div>
       {role && <StatusBadge status={provider.active ? "active" : "inactive"} label={provider.active ? "Active" : "Inactive"} />}
     </section> : <p>{providerCount ? "Choose a provider to see your role there." : "You aren’t on a provider team yet."}</p>}

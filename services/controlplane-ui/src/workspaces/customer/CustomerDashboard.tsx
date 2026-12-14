@@ -8,7 +8,7 @@ import "./dashboard.css";
 export function CustomerDashboard() {
   const activity = useCustomerPurchases();
   const summary = activity.data?.summary;
-  return <section className="mobile-workspace__page customer-dashboard">
+  return <section className="workspace-page customer-dashboard">
     <h1 className="sr-only">Dashboard</h1>
     <BillsDueCard />
     <ResourceState {...activity} label="order summary" />

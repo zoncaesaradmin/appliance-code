@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EmptyState } from "../components";
-import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
+import { ActionFeedback, FeedbackMessage, ResourceState } from "../platform/components/AsyncFeedback";
 import { StatusBadge } from "../platform/components/StatusBadge";
 import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
 import { operatorUserAccess } from "../workspaces/operator/routes";
@@ -10,7 +9,7 @@ import "../workspaces/operator/users.css";
 export function OperatorUsersPage({ pathname, permissions }: { pathname: string; permissions: readonly string[] }) {
   if (pathname !== "/operator/users") return <p role="alert">Operator page not found.</p>;
   const access = operatorUserAccess(permissions);
-  if (!access.canRead && !access.canCreate) return <section className="operator-workspace-page">
+  if (!access.canRead && !access.canCreate) return <section className="workspace-page">
     <WorkspacePageHeading title="Operator users" />
     <p role="alert">Your account does not have access to operator users.</p>
   </section>;
@@ -45,7 +44,7 @@ function OperatorUsersContent({ canRead, canCreate }: ReturnType<typeof operator
     setInvalidUsername(false);
   }
 
-  return <section className="operator-workspace-page operator-users">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Operator users" description="Users in the current operator account.">
       {canCreate && <button ref={addButton} type="button" className="button button--primary"
         aria-expanded={formOpen} aria-controls="operator-user-form" disabled={action.working}
@@ -81,7 +80,7 @@ function OperatorUsersContent({ canRead, canCreate }: ReturnType<typeof operator
         <p id="operator-username-hint" className="workspace-muted">
           Use 3–64 characters. Start with a letter and use letters, numbers, periods, underscores or hyphens.
         </p>
-        {invalidUsername && <p id="operator-username-error" role="alert" className="workspace-feedback--error">Enter a username.</p>}
+        {invalidUsername && <FeedbackMessage id="operator-username-error" tone="error">Enter a username.</FeedbackMessage>}
         <label className="workspace-field">Password
           <input className="workspace-input" type="password" value={password} onChange={event => {
             setPassword(event.target.value);
@@ -99,21 +98,20 @@ function OperatorUsersContent({ canRead, canCreate }: ReturnType<typeof operator
         </div>
       </form>}
     </section>}
-    {!formOpen && <ActionFeedback working={false} error={users.error ? "" : action.error} message={action.message} />}
-    {canRead && <section className="operator-users__list" aria-labelledby="operator-team-members">
+    {!formOpen && <ActionFeedback {...action} working={false} resourceReportsRefresh={canRead} />}
+    {canRead && <section className="workspace-section" aria-labelledby="operator-team-members">
       <h2 id="operator-team-members">Team members</h2>
-      <ResourceState {...users} label="operator users" />
+      <ResourceState {...users} label="operator users" empty={users.data?.length === 0 ? "No operator users yet." : undefined} />
       {!!users.data?.length && <ul className="workspace-list operator-workspace-list">{users.data.map(user =>
-        <li key={user.id} className="workspace-resource operator-users__row">
+        <li key={user.id} className="workspace-resource workspace-row operator-users__row">
           <div>
-            <strong>{user.username}</strong>
+            <strong className="workspace-row__title">{user.username}</strong>
             {user.displayName && user.displayName.trim().toLowerCase() !== user.username.toLowerCase() &&
-              <p className="workspace-muted">{user.displayName}</p>}
+              <p className="workspace-resource__meta">{user.displayName}</p>}
           </div>
           <StatusBadge status={user.state} />
         </li>
       )}</ul>}
-      {users.data?.length === 0 && !users.error && !users.refreshing && <EmptyState message="No operator users yet." />}
     </section>}
   </section>;
 }

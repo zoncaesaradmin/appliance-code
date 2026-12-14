@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { randomUUID } from "../../lib/randomUUID";
+import { FeedbackMessage } from "../../platform/components/AsyncFeedback";
 import type { MenuItem, MenuProductUpdate } from "./api";
 
 type VariantDraft = {
@@ -136,12 +137,12 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
         <div><button type="button" className="button button--secondary" aria-label="Add another variant" onClick={addVariant}>Add another</button></div>
       </fieldset>
     </fieldset>
-    <div className="offering-menu-quantity">
+    <div className="workspace-actions">
       <button type="submit" className="button button--primary" disabled={blocked}>Save item</button>
       <button type="button" className="button button--secondary" onClick={onClose} disabled={saving}>Cancel</button>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {changed ? <p role="alert">This item changed. Reopen it before saving again.</p> : feedback}
+    {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
+    {changed ? <FeedbackMessage tone="error">This item changed. Reopen it before saving again.</FeedbackMessage> : feedback}
   </form>;
 }
 

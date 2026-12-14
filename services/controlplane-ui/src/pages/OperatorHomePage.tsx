@@ -1,4 +1,3 @@
-import { EmptyState } from "../components";
 import { ResourceLink } from "../platform/ResourceLink";
 import { ResourceState } from "../platform/components/AsyncFeedback";
 import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
@@ -14,13 +13,13 @@ const shortcuts = [
 
 export function OperatorHomePage() {
   const overview = useResource(operatorClient.getOverview, { key: operatorResources.overview, staleTime: 15_000 });
-  const { data, error, refreshing } = overview;
+  const { data, error } = overview;
   const requests = data?.recent_pending_requests ?? [];
 
-  return <section className="operator-workspace-page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Overview" />
     <div className="operator-overview">
-      <section className="operator-overview__section" aria-labelledby="overview-pending">
+      <section className="workspace-section" aria-labelledby="overview-pending">
         <div className="operator-overview__queue-heading">
           <div className="operator-overview__queue-title">
             <h2 id="overview-pending">Pending requests</h2>
@@ -28,7 +27,9 @@ export function OperatorHomePage() {
           </div>
           <ResourceLink href="/operator/providers/requests" className="button button--primary">Open request queue</ResourceLink>
         </div>
-        <ResourceState {...overview} label="overview" />
+        <ResourceState {...overview} label="overview" empty={data && requests.length === 0
+          ? (data.pending_request_count === 0 ? "No pending offering access requests."
+            : "No recent requests to preview. Open the queue to review pending requests.") : undefined} />
         {data && error && <p className="workspace-muted">Requests and counts are from the last successful load.</p>}
         {data && requests.length > 0 && <>
           {data.pending_request_count > requests.length &&
@@ -36,10 +37,10 @@ export function OperatorHomePage() {
           <ul className="workspace-list operator-workspace-list" aria-label="Recent pending offering requests">
             {requests.map(request => {
               const requestedAt = new Date(request.requested_at);
-              return <li key={request.id} className="workspace-resource operator-overview__request">
+              return <li key={request.id} className="workspace-resource workspace-row operator-overview__request">
                 <div>
-                  <strong>{request.provider_name || request.provider_id}</strong>
-                  <p className="workspace-muted">{request.catalog_slug}</p>
+                  <strong className="workspace-row__title">{request.provider_name || request.provider_id}</strong>
+                  <p className="workspace-resource__meta">{request.catalog_slug}</p>
                 </div>
                 {!Number.isNaN(requestedAt.valueOf()) && <time dateTime={request.requested_at} className="workspace-muted">
                   {requestedAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
@@ -48,26 +49,23 @@ export function OperatorHomePage() {
             })}
           </ul>
         </>}
-        {data && requests.length === 0 && !error && !refreshing && <EmptyState message={data.pending_request_count === 0
-          ? "No pending offering access requests."
-          : "No recent requests to preview. Open the queue to review pending requests."} />}
       </section>
       <div className="operator-overview__aside">
-        <nav className="operator-overview__section" aria-labelledby="overview-shortcuts">
+        <nav className="workspace-section" aria-labelledby="overview-shortcuts">
           <h2 id="overview-shortcuts">Shortcuts</h2>
           <ul className="workspace-list operator-workspace-list">
             {shortcuts.map(({ href, title, detail }) => <li key={href}>
-              <ResourceLink href={href} className="workspace-resource operator-overview__shortcut">
+              <ResourceLink href={href} className="workspace-resource workspace-row operator-overview__shortcut">
                 <div>
-                  <strong>{title}</strong>
-                  <p className="workspace-muted">{detail}</p>
+                  <strong className="workspace-row__title">{title}</strong>
+                  <p className="workspace-resource__meta">{detail}</p>
                 </div>
                 <span aria-hidden="true">→</span>
               </ResourceLink>
             </li>)}
           </ul>
         </nav>
-        {data && <section className="operator-overview__section" aria-labelledby="overview-network">
+        {data && <section className="workspace-section" aria-labelledby="overview-network">
           <h2 id="overview-network">Network summary</h2>
           <dl className="operator-overview__summary">
             <div>

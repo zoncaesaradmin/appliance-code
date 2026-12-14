@@ -125,7 +125,7 @@ export function SettingsForm<T extends SettingsDocument>({ schema, section, valu
     setErrors({});
     onSave(settings);
   }
-  return <form className="mobile-workspace__section workspace-form" onSubmit={submit} noValidate>
+  return <form className="workspace-resource workspace-form" onSubmit={submit} noValidate>
     <fieldset className="settings-form__group" disabled={disabled}>
       <SettingsFields schema={group} path={path} id={id} draft={draft} errors={errors} setField={setField} renderGroup={renderGroup} />
       {Object.keys(errors).length > 0 && <p className="workspace-feedback workspace-feedback--error" role="alert">

@@ -1,13 +1,13 @@
-import React, { useState } from "react";
-import { navigate } from "../lib/navigate";
+import React from "react";
 import { RouteView } from "../shell/RouteView";
 import type { Session } from "../types";
 import "../platform/components/workspace.css";
-import "../platform/components/workspace-header.css";
 import "../workspaces/operator/shell.css";
 import { canSendOutreach, operatorNavigation as operatorPaths, operatorUserAccess } from "../workspaces/operator/routes";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
-import { useAccountMenu } from "../platform/components/useAccountMenu";
+import { WorkspaceMain, WorkspaceSkipLink } from "../platform/components/WorkspaceContent";
+import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
+import { WorkspaceNavigation, type WorkspaceDestination } from "../platform/components/WorkspaceNavigation";
 import { captureAuthSession } from "../auth";
 
 export function OperatorShell(props: Parameters<typeof OperatorShellContent>[0]) {
@@ -21,98 +21,37 @@ function OperatorShellContent(props: {
   onLogout: () => Promise<void>;
   onSignedOut: () => void;
 }): React.JSX.Element {
-  const menu = useAccountMenu(props.pathname);
-  const [signingOut, setSigningOut] = useState(false);
   const userAccess = operatorUserAccess(props.session.permissions);
   const outreachAccess = canSendOutreach(props.session.permissions);
-
-  async function signOut(): Promise<void> {
-    setSigningOut(true);
-    try {
-      await props.onLogout();
-    } finally {
-      setSigningOut(false);
-    }
-  }
+  const destinations: WorkspaceDestination[] = operatorPaths.filter(entry => entry.path !== "/operator/outreach" || outreachAccess);
+  if (userAccess.canRead || userAccess.canCreate) destinations.push({ path: "/operator/users", label: "Team" });
+  const activePath = props.pathname.startsWith("/operator/users/") ? "/operator/users" : props.pathname;
 
   return (
     <div className="operator-shell">
-      <header className="workspace-header-frame operator-shell__header">
-        <button className="operator-shell__brand" type="button" onClick={() => navigate("/operator")}>
-          <img className="operator-shell__logo" src="/logo-circle.png" alt="" />
-          <span>
-            <strong>Zonited</strong>
-            <small>Operator Dashboard</small>
-          </span>
-        </button>
-        <div className="operator-shell__header-actions">
-          <span className="operator-shell__account-label">OPERATOR DESK</span>
-          <div className="operator-shell__user-wrap" {...menu.wrapperProps}>
-            <button
-              className="operator-shell__user"
-              type="button"
-              ref={menu.trigger}
-              aria-expanded={menu.expanded}
-              aria-controls={menu.expanded ? menu.menuID : undefined}
-              onClick={menu.toggle}
-            >
-              <span className="operator-shell__avatar" aria-hidden="true">{(props.session.displayName || props.session.username).slice(0, 1).toUpperCase()}</span>
-              <span className="operator-shell__user-label">
-                <strong>{props.session.displayName || props.session.username}</strong>
-                <small>Operator user</small>
-              </span>
-              <span className="operator-shell__chevron" aria-hidden="true">⌄</span>
-            </button>
-            {menu.expanded ? (
-              <div id={menu.menuID} className="workspace-header__menu operator-shell__user-menu" role="group" aria-label="Account options">
-                <button type="button" onClick={() => { menu.close(); navigate("/account/profile"); }}>Profile</button>
-                <button type="button" onClick={() => { menu.close(); navigate("/account/password"); }}>Change password</button>
-                <button type="button" disabled={signingOut} onClick={() => { menu.close(true); void signOut(); }}>
-                  {signingOut ? "Signing out…" : "Sign out"}
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </header>
+      <WorkspaceSkipLink />
+      <div className="workspace-header-frame operator-shell__chrome">
+        <WorkspaceHeader pathname={props.pathname} tone="dark"
+          home={{ path: "/operator", logo: "/logo-circle.png", title: "Zonited", subtitle: "Operator Dashboard" }}
+          accountName={props.session.displayName || props.session.username} accountIcon
+          accountLinks={[
+            { label: "Profile", path: "/account/profile" },
+            { label: "Change password", path: "/account/password" }
+          ]}
+          onLogout={props.onLogout} />
+        <WorkspaceNavigation label="Operator workspace" placement="top" destinations={destinations}
+          pathname={props.pathname} activePath={activePath} />
+      </div>
 
-      <nav className="operator-shell__nav" aria-label="Operator workspace">
-        <div className="operator-shell__nav-inner">
-          {operatorPaths.filter(entry => entry.path !== "/operator/outreach" || outreachAccess).map((entry) => {
-            const active = props.pathname === entry.path;
-            return (
-              <button
-                key={entry.path}
-                type="button"
-                className={active ? "operator-shell__tab operator-shell__tab--active" : "operator-shell__tab"}
-                onClick={() => navigate(entry.path)}
-                aria-current={active ? "page" : undefined}
-              >
-                {entry.label}
-              </button>
-            );
-          })}
-          {userAccess.canRead || userAccess.canCreate ? (
-            <button
-              type="button"
-              className={props.pathname.startsWith("/operator/users") ? "operator-shell__tab operator-shell__tab--active" : "operator-shell__tab"}
-              onClick={() => navigate("/operator/users")}
-              aria-current={props.pathname.startsWith("/operator/users") ? "page" : undefined}
-            >
-              Team
-            </button>
-          ) : null}
-        </div>
-      </nav>
-
-      <main className="operator-shell__main">
+      <WorkspaceMain pathname={props.pathname}>
         <RouteView
           pathname={props.pathname}
           session={props.session}
           capabilities={props.capabilities}
           onSignedOut={props.onSignedOut}
+          operatorWorkspace
         />
-      </main>
+      </WorkspaceMain>
       <footer className="operator-shell__footer">
         <span>Zonited Operator Dashboard</span>
         <span>Provider access · offerings · coverage</span>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ResourceLink } from "../../platform/ResourceLink";
-import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
+import { StatusBadge } from "../../platform/components/StatusBadge";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, type Zonity } from "../commerce/api";
@@ -12,7 +13,7 @@ import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
 
 export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }) {
   const search = provider.settings?.zonities?.search;
-  return <section className="mobile-workspace__page">
+  return <section className="workspace-page">
     <WorkspacePageHeading title="Zonities we serve" scope={{ label: "Business", name: provider.name }} />
     {search ? <ProviderZonityList providerID={provider.id} search={search} /> : <div className="workspace-actions">
       <ResourceLink className="workspace-inline-link" href="/provider/settings">Set a provider location and serving radius</ResourceLink>
@@ -56,7 +57,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
   const zonities = [...options, ...outside];
   const outsideIDs = new Set(outside.map(zone => zone.id));
   const disabled = action.working || !canManage || !!coverage.error || coverage.refreshing || catalog.refreshing;
-  const feedback = <ActionFeedback {...action} error={action.message && coverage.error ? "" : action.error} />;
+  const feedback = <ActionFeedback {...action} resourceReportsRefresh />;
   return <div className="offering-menu-stack">
     <div className="workspace-actions provider-coverage__context">
       <span className="workspace-muted">Serving radius · {search.radius_km} km</span>
@@ -72,9 +73,10 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
         feedback={zone.id === changedZone ? feedback : undefined} />)}
     </ul>}
     {ready && resource.data?.total === 0 && !resource.error && !coverage.error && !catalog.error &&
-      !resource.refreshing && !coverage.refreshing && !catalog.refreshing && !zonities.length && <p>No zonities in this search range.</p>}
+      !resource.refreshing && !coverage.refreshing && !catalog.refreshing && !zonities.length && !hasMore &&
+      <FeedbackMessage tone="empty">No zonities in this search range.</FeedbackMessage>}
     {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
-    {pageError && <p role="alert">{pageError}</p>}
+    {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
     {(!ready || !zonities.some(zone => zone.id === changedZone)) && feedback}
   </div>;
 }
@@ -93,8 +95,8 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
           <strong>{zone.name}</strong>
           {outside && <span className="workspace-muted">Outside serving radius</span>}
         </span>
-        <span className={`provider-offering-row__status ${serving ? "workspace-status--success" : "workspace-status--error"}`} aria-hidden="true" />
-        <span className="workspace-muted" aria-label={`${enabledCount} enabled ${enabledCount === 1 ? "offering" : "offerings"}`}>{enabledCount} enabled</span>
+        <StatusBadge status={serving ? "enabled" : "disabled"} label={`${enabledCount} enabled`} />
+        <span className="sr-only">{enabledCount === 1 ? " offering" : " offerings"}</span>
       </summary>
       {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Offerings in ${zone.name}`}>
         {offerings.map(offering => {

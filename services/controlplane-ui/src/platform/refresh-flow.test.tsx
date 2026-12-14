@@ -49,7 +49,7 @@ it("enables an offering with one write and one composed read, keeping warm route
   await render("/provider/offerings");
   expect(calls.filter((call) => call.path.endsWith("/operator-offerings"))).toHaveLength(1);
   await click('[role="switch"]');
-  expect(element.querySelector(".provider-offering-row__status")?.getAttribute("aria-label")).toBe("Active");
+  expect(element.querySelector(".provider-offering-row .workspace-status")?.textContent).toBe("Active");
   expect(element.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   await render("/provider/operator-offerings");
   expect(Array.from(element.querySelectorAll(".provider-resource-list > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
@@ -103,7 +103,7 @@ it("reconciles staff and self-demotion permissions explicitly without refetching
   await act(async () => element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(element.querySelector("form")).toBeNull();
   expect(element.querySelector("h1")?.textContent).toBe("My roles");
-  expect(element.querySelector(".mobile-workspace__page p")?.textContent).toBe("Viewer");
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("Viewer");
   expect(calls.filter((call) => call.method === "GET" && call.path.endsWith("/users"))).toHaveLength(2);
   expect(calls.filter((call) => call.path.endsWith("/provider/me"))).toHaveLength(2);
   expect(calls.some((call) => call.path.includes("/offering/") || call.path.endsWith("/tools"))).toBe(false);

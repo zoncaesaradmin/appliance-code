@@ -1,7 +1,9 @@
 import type React from "react";
 import { useState } from "react";
 import { ApiError } from "../../platform/api/transport";
-import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
+import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
+import { StatusBadge } from "../../platform/components/StatusBadge";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
 import { customerResources } from "../customer/resources";
 import { useCustomerPurchases } from "../customer/useCustomerPurchases";
@@ -34,8 +36,8 @@ export function ProviderWork({ provider, businessName, canFulfill }: { provider:
 
 export function OrderList() {
   const resource = useCustomerPurchases();
-  if (resource.data === null && !resource.error) return <section className="mobile-workspace__page offering-menu-stack">
-    <h1>Activity</h1>
+  if (resource.data === null && !resource.error) return <section className="workspace-page">
+    <WorkspacePageHeading title="Activity" />
     <ResourceState {...resource} label="activity" />
     <p className="workspace-muted">Order activity is unavailable on this appliance.</p>
   </section>;
@@ -70,39 +72,33 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
   }
   const filtered = Boolean(filters.offering || filters.status);
   const empty = resource.data && !resource.refreshing && !resource.error && groups.size === 0 && !cursor;
-  return <section className={`mobile-workspace__page offering-menu-stack${provider ? " provider-work" : ""}`}>
-    {provider ? <header className="provider-work__heading">
-      <div className="workspace-scope"><span className="workspace-scope__label">Business</span><strong className="workspace-scope__name">{businessName}</strong></div>
-      <h1>Work</h1>
-      {!canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
-    </header> : <h1>Activity</h1>}
-    <ResourceState {...resource} label={provider ? "work" : "activity"} />
-    {empty && !provider && <p className="workspace-muted">No activity yet.</p>}
+  return <section className="workspace-page">
+    <WorkspacePageHeading title={provider ? "Work" : "Activity"}
+      scope={provider && businessName ? { label: "Business", name: businessName } : undefined}
+      description={provider && !canFulfill ? "You can view orders for this business." : undefined} />
     {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
     {provider && (groups.size > 0 || filtered) && onFilter && <div className="provider-work__filters" role="group" aria-label="Order filters">
       <label className="workspace-field">Offering<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All offerings</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}><option value="">All statuses</option>{Object.entries(orderStatusLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>}
-    {provider && empty && <p className="workspace-muted">{filtered ? "No orders match these filters." : "No work orders yet."}</p>}
-    {[...groups].map(([purchase, items]) => <section className={`offering-menu-product${provider ? " provider-work__order" : " customer-order"}`} key={purchase}>
+    <ResourceState {...resource} label={provider ? "work" : "activity"}
+      empty={empty ? (provider ? (filtered ? "No orders match these filters." : "No work orders yet.") : "No activity yet.") : undefined} />
+    {[...groups].map(([purchase, items]) => <section className="workspace-resource offering-menu-product order-receipt" key={purchase}>
       <header className="customer-order__header">
-        <strong>Order {purchase.slice(0, 8).toUpperCase()}</strong>
+        <strong className="workspace-row__title">Order {purchase.slice(0, 8).toUpperCase()}</strong>
         <time dateTime={items[0].created_at}>{new Date(items[0].created_at).toLocaleString(undefined, provider ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" })}</time>
       </header>
       {items.map(order => <details key={order.id}>
-        <summary>{provider ? <span className="provider-work__order-summary">
-          <strong>{order.offering_name}</strong>
-          <span className={`workspace-status workspace-status--${["submitted", "acknowledged"].includes(order.status) ? "warning" : "neutral"}`}>{orderStatusLabel(order.status)}</span>
-        </span> : <span className="customer-order__summary">
-          <strong>{order.offering_name}</strong><span className="sr-only"> · </span>
-          <span className={`workspace-status workspace-status--${order.status === "fulfilled" ? "success" : "neutral"}`}>{orderStatusLabel(order.status)}</span>
-        </span>}</summary>
+        <summary><span className="customer-order__summary">
+          <strong className="workspace-row__title">{order.offering_name}</strong><span className="sr-only"> · </span>
+          <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
+        </span></summary>
         <div className="customer-order__details">
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
           <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>{line.quantity} × {line.offering_name}</span>{money(line.line_total_minor, order.currency)}</li>)}</ul>
           <div className="offering-menu-row">{!provider && <span>Total</span>}<strong>{money(order.total_minor, order.currency)}</strong>
-            {provider && canFulfill && Object.hasOwn(nextStatuses, order.status) && <div className="offering-menu-quantity">{nextStatuses[order.status].map(next => (
+            {provider && canFulfill && Object.hasOwn(nextStatuses, order.status) && <div className="workspace-actions">{nextStatuses[order.status].map(next => (
               <button className={`button button--${next === "accepted" || next === "fulfilled" ? "primary" : "secondary"}`}
                 key={next} type="button" disabled={action.working || resource.refreshing || !!resource.error}
                 onClick={() => changeStatus(order, next)}>{nextLabels[next]}</button>
@@ -121,8 +117,7 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
       </details>)}
     </section>)}
     {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
-    {action.message && <p role="status">{action.message}</p>}
-    {action.error && <p role="alert">{action.error}</p>}
+    <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />
   </section>;
 }
 
@@ -169,11 +164,14 @@ function CustomerFeedback({ order, readPending, onSaved }: {
           <option value="">No rating</option>{[1, 2, 3, 4, 5].map(value => <option value={value} key={value}>{value} / 5</option>)}
         </select>
       </label>
-      <label className="workspace-actions"><input type="checkbox" checked={notServed} onChange={event => setNotServed(event.target.checked)} /> Order not served</label>
+      <label className="workspace-choice">
+        <input className="workspace-choice__input" type="checkbox" checked={notServed} onChange={event => setNotServed(event.target.checked)} />
+        <span>Order not served</span>
+      </label>
       <label className="workspace-field">Feedback (optional)<textarea className="workspace-input" maxLength={500} value={comment} onChange={event => setComment(event.target.value)} /></label>
-      <div className="offering-menu-quantity"><button className="button button--primary" disabled={readPending || action.working || (!rating && !notServed && !comment.trim())}>Send feedback</button>
+      <div className="workspace-actions"><button className="button button--primary" disabled={readPending || action.working || (!rating && !notServed && !comment.trim())}>Send feedback</button>
         <button type="button" className="button button--secondary" disabled={action.working} onClick={() => setEditing(false)}>Cancel</button></div>
     </form>}
-    <ActionFeedback {...action} />
+    <ActionFeedback {...action} resourceReportsRefresh />
   </div>;
 }

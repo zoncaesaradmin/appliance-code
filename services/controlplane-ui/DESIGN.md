@@ -104,11 +104,12 @@ Narrow operator navigation wraps so the active section stays visible.
 
 The Providers screen uses the same page heading, compact rows and status badges.
 The network shows provider type, active status and linked Zonities from the
-provider summary. Zonity administrator search opens on demand. The inline form
-keeps the selected Zonity, current provider and transfer warning together.
-Membership errors preserve the typed number beside the row. A changed revision
-requires an explicit review before another write. Opening the form focuses the
-number field, and cancel or successful save returns focus to the row action.
+provider summary. Zonity administrator search opens on demand. First-time
+assignment opens inline. Transfer opens a dialog that names the selected Zonity
+and explains whose access will end. Membership errors preserve the typed
+number. A changed revision requires an explicit review before another write.
+Opening either form focuses the number field, and cancel or successful save
+returns focus to the row action.
 
 Overview uses the shared heading, compact rows, link and resource feedback
 patterns. Pending work comes first. The provider and offering names in the
@@ -247,11 +248,12 @@ appliance administrator colors scoped to that console.
 | Canvas, surface, text | `--workspace-bg`, `--workspace-surface`, `--workspace-ink` over Warm Cream, white, and Espresso |
 | Action and quiet surface | `--workspace-primary` in Burgundy, `--workspace-secondary` in Pale Sage, and `--workspace-focus` in Deep Sage |
 | Status | `--state-success`, `--state-warning`, `--state-error`, `--state-info`; use readable labels as well as color |
-| Type | Offline workspace font stack. 1rem body, 0.875rem caption, compact 1.125rem record titles, fluid 1.625–2.25rem page titles and `--workspace-type-dialog` |
-| Spacing | Existing quarter-rem `--workspace-space-*` steps, small gaps within a record and larger gaps between tasks |
+| Type | Offline workspace font stack. 1rem body, 0.875rem caption, 1.125rem section and card titles, and fluid 1.625–2.25rem page titles |
+| Spacing | Shared 20–56px page gutters, 16px mobile and 24px desktop page gaps, and 12px section gaps |
+| Content widths | `--workspace-width-content` at 46rem for customer and provider pages, `--workspace-width-wide` at 62rem for operator pages, and `--workspace-width-form` at 40rem |
 | Shape and elevation | `--workspace-radius` for records, a larger radius for dialog surfaces. Use borders for ordinary lists and reserve elevation for shells and overlays that need separation |
-| Targets and icons | `--workspace-touch-min` for 44px controls, existing 24-unit `Icon` set with names for icon-only controls |
-| Responsive layout | Workspace navigation moves to the bottom at 680px and below. Let labels wrap, allow filter rows to flow into one column, and test reflow at 320 CSS px |
+| Targets and icons | `--workspace-touch-min` for 44px controls, `--workspace-icon-size` for 20px glyphs drawn on the shared 24-unit `Icon` grid |
+| Responsive layout | Customer and provider primary navigation sits at the bottom below 48rem and under the header at 48rem and up. Operator primary navigation stays at the top and wraps. Test reflow at 320 CSS px |
 
 Use a full-row link for navigation, native disclosure for an order's details,
 and buttons for writes. Keep one prominent write in an action group. Use
@@ -259,6 +261,74 @@ and buttons for writes. Keep one prominent write in an action group. Use
 successful empty, unavailable, and failed reads. Show visible focus and retain
 stable action names during refresh. Add a component state to the dev showcase
 when its example helps other workflows use the correct variant.
+
+Ghost actions in the application workspaces use a transparent surface,
+burgundy text, a warm hover surface and a Deep Sage focus ring. Customer and
+provider OTP forms and operator sign-in use the shared primary and secondary
+button styles through `.workspace-auth`, with a 44px minimum, the workspace
+radius and a flat surface. Appliance sign-in keeps its console form styling.
+
+Workspace text buttons use the same 44px minimum and 12px radius, with 8px
+block padding and 16px inline padding. Use `workspace-actions` for an 8px gap
+between related actions and allow the group to wrap at narrow widths. Let a
+quantity stepper wrap as one unit with its count, and keep dialog footer
+actions stacked with the shared gap.
+
+Use `workspace-icon-control` for icon-only workspace buttons and links. It
+centers a 20px glyph within a square 44px target. Keep `Icon` decorative and
+give the control an accessible action or destination name. Add context when
+the action repeats, as in “Add one Wash and fold” or “Actions for Wash and
+fold.” Use the same name for the pointer tooltip. Keep the count in the Cart
+link’s name and its visual badge hidden from assistive technology. Leave
+visible text on actions that need it to communicate their purpose. Configured
+map zoom uses MapLibre’s buttons with the workspace sizing and focus tokens.
+
+Use `workspace-field` and `workspace-input` for labeled inputs, native
+selects, and textareas. Single-line controls share a 44px minimum, 12px
+radius, and 8px by 12px padding. Textareas keep their row count and resize
+vertically. Use `workspace-choice` for checkboxes and their clickable labels.
+Native checkboxes and radio buttons share a 20px mark. Choice rows and
+switches have a 44px minimum target. Leave room for labels to wrap and keep
+the native select and checkbox behavior. Give each switch a stable name for
+the setting or entity and expose its state through `aria-checked`. Show a Deep Sage keyboard focus
+ring, distinguish read-only and disabled states, and pair invalid borders
+with accessible error text. Use `--workspace-control-border` on text fields,
+selects and textareas so their edges have at least 3:1 contrast with the
+surrounding surface. Check focus rings at 3:1 and normal-size field, hint and
+error text at 4.5:1. Keep the lighter border token for separators and cards.
+
+Use `workspace-resource` for bordered cards with 16px padding and a 12px
+radius. Use `workspace-row` for compact records and disclosure summaries
+with 12px block padding and 16px inline padding. Card headings use 18px,
+record names use 16px, and supporting text and badges use 14px. Separate
+record metadata from the title by 4px. `StatusBadge` pairs sentence-case
+labels with semantic tones. Neutral covers inactive, disabled, and zero
+coverage, while pending and failed states retain their distinct tones.
+Use `workspace-table` for tabular records with explicit column and row
+headers, subtle row dividers, and wrapping cells at 320px. Keep provider
+and operator action collections as lists when each record is handled on
+its own.
+
+Use `ResourceState` with the current resource snapshot. It renders a polite
+loading or updating message, an error with a local Retry action, and optional
+confirmed-empty copy. The owning screen supplies empty copy only when its
+collection is empty and there are no more pages. Keep the read error and Retry
+button together visually, with the button separate from the alert text. While
+Retry is pending, retain the button and its keyboard focus and prevent another
+request from the same action. Keep passive progress quiet for secondary reads
+such as the active-order summary. Keep the polite status region mounted and
+update its text for loading, confirmed empty, and recovery. Use the same
+resource status for these messages so they arrive through one live region.
+
+Use `ActionFeedback` for pending writes, confirmed success, and errors. Keep a
+confirmed success visible when the follow-up refresh fails. Offer a read retry
+for the affected resource while keeping valid data and drafts in view. Use
+`FeedbackMessage` for existing flows that need their own focus target or wording.
+The shared messages use semantic text colors, 14px progress copy, calm neutral
+empty surfaces, and a bordered recovery panel with the shared secondary button.
+
+The dev showcase exercises these patterns in its Read recovery and Write
+recovery sections with synthetic state at phone and desktop widths.
 
 See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
 [browser workflow](verification/README.md) for review.
@@ -269,36 +339,68 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   `--workspace-space-2`, and use `--workspace-space-4` to
   `--workspace-space-6` between sections. Let a layout's `gap` own the
   spacing between groups so child margins do not stack.
-- Use the shared page layout for a title, plain empty-state text, and an
-  action group. Its grid supplies the space between those blocks. Reserve
-  bordered surfaces for records, controls, or groups of related content.
+- Use `workspace-main` to set page width and safe-area gutters across the three
+  shells. Use `workspace-page` for the page stack and `workspace-section` for
+  a related group of records or controls. The operator top bar and page share
+  a content edge on desktop. Use `WorkspacePageHeading` when the title has
+  context, instructions or actions. Keep related form content under the form
+  width token. Reserve bordered surfaces for records and groups of related
+  content.
 - When a tab or account-menu item names a collection, open its records directly.
   Show available and enabled records in the same list when they share the same
   controls. Put status and actions on each record. Keep a short empty state.
   On a main tab, its navigation label can supply the visible title and the
   page heading can be screen-reader-only. Show a visible heading on pages
   reached from the account menu, using the menu label as the title.
-- Selecting a main workspace tab opens its main view at the top of the page.
-  Selecting it again clears unsaved page edits and filters. Keep workspace-level
-  selections and shared resource caches available across visits.
-- Use `--workspace-type-dialog` for dialog titles, `--workspace-type-body`
-  for row labels and content, and `--workspace-type-caption` for supporting
-  text. Keep page-wide heading defaults at low specificity so a component
-  can set its own role without depending on stylesheet import order.
-- Reuse `workspace-dialog.css` for selection dialogs. Put the title and close
-  control in `workspace-dialog__header`, then the list or other content, then
-  `workspace-dialog__actions` with the primary action first. The dialog sets
-  a responsive gap between those three groups. Use a compact width for a
-  short choice list and the wide variant for maps. Keep controls at least
-  2.75rem tall and let labels wrap. Verify both narrow mobile and desktop
-  layouts with realistic content lengths.
-- Keep page widgets within their own stacking contexts. Use the shared
-  workspace layers for the mobile navigation, header popovers, and modal
-  dialogs, in that order. Desktop navigation stays in normal flow. Anchor
-  header popovers below the header, bound them to the viewport safe area,
-  and let the options scroll on short screens. The operator header uses the
-  same popover rules with its own header layout. Check the first and last
-  options with pointer and keyboard input, including over adjacent navigation.
+- Selecting a customer or provider main tab opens its main view at the top of
+  the page. Selecting it again clears unsaved page edits and filters. Keep
+  workspace-level selections and shared resource caches available across visits.
+- Use `--workspace-type-page-title` and `--workspace-type-section-title` for
+  page and section headings, and `--workspace-type-dialog` for dialog titles.
+  Keep page-wide heading defaults at low specificity so card and dialog titles
+  can use their own roles without depending on stylesheet import order.
+- Use `WorkspaceDialog` for modal choices and confirmations. Its native modal
+  keeps background controls out of the tab sequence. It uses the shared dialog
+  title and radius, 44px close and action targets, a scrollable body, and
+  stacked footer actions with 8px gaps and the primary action first. Use the
+  compact width for a short confirmation and the wide variant for maps. The
+  customer Zonity picker uses the full mobile viewport.
+- Put the shared skip link first in each workspace shell. Focus the main
+  landmark after route changes and preserve browser scroll restoration.
+  Leave space above the mobile bottom navigation when keyboard focus scrolls.
+- When a successful retry removes its focused button, return focus to the
+  owning heading. When an inline editor closes, restore focus to its opener
+  or the owning section. Keep the next Tab stop meaningful after a cart
+  item is added or removed.
+- Give sign-in fields visible labels, link inline errors to their fields, and
+  focus the current field when moving between the mobile number and code steps.
+- Use a deliberate initial focus target. Put focus on Cancel for deletion and
+  on the number field for administrator transfer. Escape, Close, Cancel and
+  a click on the backdrop can dismiss a cancelable dialog. Keep it open during
+  a pending write and show failures beside the retained inputs or confirmation.
+  Return focus to the opener on dismissal. If a successful write removes the
+  opener, focus a surviving control or the section that owned it.
+- Use `WorkspaceHeader` and `WorkspaceNavigation` for customer, provider, and
+  operator chrome. The operator uses the compact dark header variant and a
+  wrapping top bar. Reuse `--workspace-nav-*`, 14px labels, 44px minimum
+  controls, and the shared focus ring. Current links use a Sage fill and a
+  Burgundy underline. Icon-only shortcuts use an inset active marker and
+  accessible names. Truncate long account names visually while keeping their
+  full accessible names.
+- Use real links for destinations, including account links and in-page tabs.
+  Mark exact destinations with `aria-current="page"` and an owning tab on a
+  detail route with `aria-current="location"`. Keep one current destination
+  within each navigation group. The provider's offering Menu and Zonities
+  views both belong under Menus. Continue to gate menu entries by the existing
+  workspace permissions.
+- Keep page widgets within their own stacking contexts. Use the shared layers
+  for bottom navigation and header popovers. Native dialogs use the browser’s
+  top layer.
+  Anchor the Account disclosure below the header and keep its options
+  scrollable inside the viewport safe area. Tab moves through ordinary links
+  and buttons. Escape closes the disclosure and restores focus to its trigger.
+  Verify the first and last options with pointer and keyboard input, including
+  over adjacent navigation and in short viewports.
 
 ## Aesthetic direction
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MapLocation } from "../../components/LocationMap";
 import type { ProviderType } from "../../offerings/contracts";
 import { useAction, useResource } from "../../platform/useResource";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { providerClient } from "./api/provider";
 import type { ProviderSummary } from "./api/types";
 import { ActionFeedback, ReadOnlyNotice, ResourceState } from "./components";
@@ -13,11 +14,10 @@ export function ProviderProfilePage() {
   const { provider, providerCount } = useProviderContext();
   const [adding, setAdding] = useState(false);
   const creating = adding || providerCount === 0;
-  return <section className="provider-workspace">
-    <h1>Profile</h1>
-    {!creating && <div className="workspace-actions">
-      <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>Add provider</button>
-    </div>}
+  return <section className="workspace-page">
+    <WorkspacePageHeading title="Profile">
+      {!creating && <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>Add provider</button>}
+    </WorkspacePageHeading>
     {creating
       ? <ProviderProfileForm key="new" onCancel={adding ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
       : !provider
@@ -130,15 +130,15 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
           changePage(0);
           setLocation(next);
         }} />
-        {searchLocation && <ResourceState {...eligible} label="Zonities" />}
-        {searchLocation && (page?.zonities.length ? <label className="workspace-field">Managed Zonity
+        {searchLocation && <ResourceState {...eligible} label="Zonities" empty={page?.zonities.length === 0
+          ? (hasAdjacentPage ? "No available Zonities on this page." : "No nearby Zonities available to manage.") : undefined} />}
+        {searchLocation && !!page?.zonities.length && <label className="workspace-field">Managed Zonity
           <select className="workspace-input" required value={selected?.id ?? ""} disabled={pageBusy}
             onChange={event => setZonityID(event.target.value)}>
             <option value="">Choose a Zonity</option>
             {page.zonities.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
           </select>
-        </label> : page && !eligible.error && !eligible.refreshing &&
-          <p className="workspace-muted">{hasAdjacentPage ? "No available Zonities on this page." : "No nearby Zonities available to manage."}</p>)}
+        </label>}
         {searchLocation && hasAdjacentPage &&
           <div className="workspace-actions">
             {previousOffset !== undefined && <button type="button" className="button button--secondary"

@@ -55,9 +55,32 @@ component styles for titles, rows and action groups.
 - Use the existing workspace shell, semantic tokens and primitives. Look in the
   dev showcase before creating another variant. When a defect recurs, correct
   its shared owner and verify the affected consumers.
+- Use `WorkspaceHeader` and `WorkspaceNavigation` for app headers, tabs and
+  account destinations. Check the current link on detail routes and after
+  browser Back, plus keyboard dismissal and focus return in account menus.
+- Use `Icon` and `workspace-icon-control` for icon-only workspace actions. Give
+  each control an accessible name with context for repeated actions. Check
+  glyph alignment, touch targets, visible focus, and keyboard operation.
+- Use the shared skip link and main landmark in application shells. Test
+  keyboard navigation through route changes, dialogs, forms and recovery at
+  phone and desktop widths. Keep labels stable, link field errors, and verify
+  focus stays visible above sticky navigation. Check 4.5:1 normal text and
+  3:1 control and focus contrast on the actual surfaces.
+- Use `WorkspaceDialog` for app modals. Verify initial focus, Escape, close
+  and cancel actions, and focus return. For a write inside a dialog, cover
+  pending, failure, and success, including when the original opener is removed.
+- Use `ResourceState` and `ActionFeedback` for app reads and writes. Verify
+  loading, confirmed empty, and retry. Preserve valid data and drafts, and
+  keep a confirmed save visible if a follow-up read fails. For shared recovery
+  changes, run the same keyboard and touch flow across the affected audiences.
+  Follow the screen-reader recovery pass in the browser verification guide.
+- Use `workspace-main`, `workspace-page`, and `workspace-section` for page and
+  section layout. Check the shared gutters and heading scale at 320px and on
+  desktop. Keep the primary action and relevant context reachable on mobile.
 - For visible or interactive changes, run the affected route with synthetic
   fixtures, exercise the main action and recovery, and inspect actual captures
-  at the relevant narrow and wide sizes. Use the browser workflow in
+  at the relevant narrow and wide sizes. Run `make verify-ui-browser` after
+  `make verify` and use the browser evidence workflow in
   `services/controlplane-ui/verification/README.md`. Report remaining visual,
   accessibility or device gaps. Keep browser dependencies and fixtures local
   to verification and outside production assets.
