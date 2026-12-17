@@ -636,6 +636,26 @@ it("links only the selected customer mini-app documents", async () => {
   expect(links[0].textContent).toBe("Monthly Bills");
 });
 
+it("opens the installed Water Can document from discovery with the selected zonity", async () => {
+  vi.stubGlobal("ZON_MINI_APPS", [{ id: "water-can", title: "Water Can", audiences: ["customer", "provider"] }]);
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.menus.mockResolvedValue({ menus: [{ name: "Water Can service", offering_slug: "water-can", provider_id: "one" }], items: [] });
+  const href = "/app/mini-apps/water-can/?zone_id=north";
+  await open("/app/offerings");
+  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toContain("Water Can service");
+  commerce.menus.mockClear();
+  await open("/app/offerings/water-can");
+  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toBe("Open Water Can");
+  expect(commerce.menus).not.toHaveBeenCalled();
+});
+
+it("opens the shared cart in the requested active zonity", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "south", name: "South Court" }, { zone_id: "north", name: "North Court" }] });
+  window.history.replaceState(null, "", "/app/cart?zone_id=north");
+  await open("/app/cart");
+  expect(commerce.cart).toHaveBeenCalledExactlyOnceWith("north", expect.any(AbortSignal));
+});
+
 it("shows compact receipt headers and indented details without customer instructions", async () => {
   commerce.activity.mockResolvedValue({ orders: [{ id: "order-1", purchase_id: "receipt-1", provider_name: "Sravan Water", created_at: "2026-12-10T14:30:00Z", offering_name: "Water can service", status: "submitted", currency: "INR", total_minor: 6000, fulfillment_details: "Leave at the gate", lines: [{ line_number: 1, quantity: 2, offering_name: "Drinking water can · 20 L", line_total_minor: 6000 }] }] });
   await open("/app/activity");

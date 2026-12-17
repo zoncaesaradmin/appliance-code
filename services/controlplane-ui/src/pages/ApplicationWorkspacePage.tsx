@@ -6,13 +6,14 @@ import type { ActiveMembership, MembershipType, NearbyZone } from "../lib/applic
 
 import { useNearbyDiscovery, type GeoLocation, type ZonityJoinResult } from "../workspaces/customer/useNearbyDiscovery";
 import { offeringModules } from "../offerings/registry";
+import { installedMiniAppPath } from "../offerings/MiniAppLinks";
 import { FeedbackMessage, ResourceState } from "../platform/components/AsyncFeedback";
 import { StatusBadge } from "../platform/components/StatusBadge";
 import { ResourceLink } from "../platform/ResourceLink";
 import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
 import { membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
 import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
-import { CustomerCart, CustomerMenu, CustomerMenus } from "../workspaces/commerce/CustomerMenu";
+import { CustomerCart, CustomerMenu, CustomerMenus, WaterCanAppEntry } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
 import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
 import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
@@ -52,7 +53,10 @@ export function ApplicationWorkspacePage(props: {
   authenticated?: boolean;
   layout?: (content: React.JSX.Element, selection: CustomerZonitySelection) => React.JSX.Element;
 }): React.JSX.Element {
-  const [selection, setSelection] = useState<CustomerZonitySelection>({ key: "" });
+  const [selection, setSelection] = useState<CustomerZonitySelection>(() => ({
+    key: "",
+    preferredZoneID: props.pathname === "/app/cart" ? new URLSearchParams(window.location.search).get("zone_id") ?? undefined : undefined
+  }));
   const [joinResult, setJoinResult] = useState<ZonityJoinResult>();
   function finishJoin(result: ZonityJoinResult) {
     setJoinResult(result);
@@ -67,6 +71,9 @@ export function ApplicationWorkspacePage(props: {
     const module = offeringModules.resolve(props.pathname);
     if (module?.Component && module.customerScope === "account") return <module.Component pathname={props.pathname} />;
     if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
+    if (props.pathname === "/app/offerings/water-can" && installedMiniAppPath("customer", "water-can")) {
+      return <CustomerOfferingPage Component={WaterCanAppEntry} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
+    }
     const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
     if (commercePage && !module?.registered) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     if (module) return <section className="workspace-page"><h1>Offering page not found</h1><a href="/app">Application home</a></section>;

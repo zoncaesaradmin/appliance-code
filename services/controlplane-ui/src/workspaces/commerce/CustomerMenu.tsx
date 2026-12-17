@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
+import { installedMiniAppPath } from "../../offerings/MiniAppLinks";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
@@ -20,6 +21,20 @@ async function menuDirectory(zone: string, slug: string, signal: AbortSignal): P
   }
 }
 
+const waterCanOffering = "water-can";
+export function waterCanAppLink(zone: string) {
+  const path = installedMiniAppPath("customer", waterCanOffering);
+  return path && `${path}?${new URLSearchParams({ zone_id: zone })}`;
+}
+
+export function WaterCanAppEntry() {
+  const membership = useCustomerOfferingContext();
+  return <section className="workspace-resource workspace-section">
+    <WorkspacePageHeading title="Water Can" />
+    <a className="button button--primary" href={waterCanAppLink(membership.zone_id)}>Open Water Can</a>
+  </section>;
+}
+
 export function CustomerMenus({ zone, account }: { zone: string; account?: string }) {
   const resource = useResource(signal => menuDirectory(zone, "", signal), { key: ["customer", "menus", account ?? "", zone], staleTime: 0 });
   const [extra, setExtra] = useState<Menu[]>([]);
@@ -32,7 +47,13 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
     <ResourceState {...resource} label="offerings"
       empty={resource.data && !offerings.size && !cursor ? "No offerings are available in this zonity right now." : undefined} />
     {offerings.size > 0 ? <ul className="offering-menu-list">
-      {[...offerings].map(([slug, name]) => <li key={slug}><ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{name}<span aria-hidden="true">›</span></ResourceLink></li>)}
+      {[...offerings].map(([slug, name]) => {
+        const external = slug === waterCanOffering ? waterCanAppLink(zone) : undefined;
+        const label = <>{name}<span aria-hidden="true">›</span></>;
+        return <li key={slug}>{external
+          ? <a className="offering-menu-entry" href={external}>{label}</a>
+          : <ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{label}</ResourceLink>}</li>;
+      })}
     </ul> : resource.data === null && !error && !resource.refreshing && <p>Offerings are unavailable right now.</p>}
     {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More offerings</button>}
     <ActionFeedback {...action} workingLabel="Loading more offerings…" />

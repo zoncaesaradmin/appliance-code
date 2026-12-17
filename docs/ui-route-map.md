@@ -210,6 +210,16 @@ contracts remain in the categorized OpenAPI sources and generated bundles.
 
 Offering calls use the existing offering-service ingress and audience bridges. See the [Offering menu plan](offering-menu-plan.md) for domain ownership and the checkout scope.
 
+### Water Can mini-app
+
+When the signed app selection includes Water Can, its customer entry in
+Offerings opens `/app/mini-apps/water-can/` with the selected Zonity. The old
+`/app/offerings/water-can` route offers the same link after resolving membership.
+The app opens the shared `/app/cart?zone_id=…` checkout with that Zonity selected
+from the customer's active memberships. Provider staff can open the app at
+`/provider/mini-apps/water-can/`. Shared platform APIs still own menu variants,
+coverage, the cart, purchases and order progress.
+
 ### Monthly fee
 
 In the provider profile, choose **Internal provider**, use your current location or a

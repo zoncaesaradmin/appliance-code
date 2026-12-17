@@ -5,6 +5,12 @@ declare global {
   interface Window { ZON_MINI_APPS?: MiniAppLink[] }
 }
 
+export function installedMiniAppPath(audience: Audience, id: string) {
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id)) return undefined;
+  if (!window.ZON_MINI_APPS?.some(app => app.id === id && app.audiences.includes(audience))) return undefined;
+  return `/${audience === "customer" ? "app" : "provider"}/mini-apps/${id}/`;
+}
+
 export function MiniAppLinks({ audience }: { audience: Audience }) {
   const links = (window.ZON_MINI_APPS ?? []).filter(app =>
     app.audiences.includes(audience) && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(app.id));
