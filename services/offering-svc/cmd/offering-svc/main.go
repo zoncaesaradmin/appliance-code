@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -17,7 +20,6 @@ import (
 	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/offering-svc/application"
-	"appliance-code/services/offering-svc/internal/applications/monthlyfee"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
 	"appliance-code/services/offering-svc/internal/geoclient"
@@ -88,7 +90,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		}
 		return runtime.Ready(ctx)
 	})
-	runtime, err = composeRuntime(db, directory, policy, commerceEnabled, ready)
+	runtime, billingContext, err := composeRuntime(db, directory, policy, commerceEnabled, ready)
 	if err != nil {
 		return err
 	}
@@ -103,6 +105,26 @@ func run(ctx context.Context, logger *slog.Logger) error {
 			logger.Warn("database_initialization_retry", "retry_in", retryIn.String())
 		})
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if billingContext != nil {
+		addr := os.Getenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR")
+		listener, err := net.Listen("tcp", addr)
+		if err != nil {
+			return errors.New("cannot bind Monthly Bills context listener")
+		}
+		server := &http.Server{
+			Handler: billingContext, ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
+		}
+		defer server.Close()
+		go func() {
+			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+				logger.Error("monthly_bills_context_listener_stopped")
+				cancel()
+			}
+		}()
+	}
 	return servicehealth.Serve(ctx, getenv("OFFERING_SVC_LISTEN_ADDR", ":8080"), buildVersion, handler, initialized, initialize, logger)
 }
 
@@ -115,7 +137,7 @@ func getenv(name, fallback string) string {
 
 type customerIdentity interface {
 	httpapi.CustomerAccessChecker
-	monthlyfee.Roster
+	httpapi.BillingRosterReader
 }
 
 func customerAccessChecker(origin, key string) (customerIdentity, error) {
@@ -146,33 +168,34 @@ func commerceEnabledFromEnv() (bool, error) {
 // composeRuntime binds foundation and application constructors from the same
 // compiled metadata used by local verification. Metadata registration precedes
 // handler construction; mount/dependency validation finishes before Serve.
-func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy approval.Policy, commerceEnabled bool, ready func(context.Context) error) (*application.Runtime, error) {
+func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy approval.Policy, commerceEnabled bool, ready func(context.Context) error) (*application.Runtime, http.Handler, error) {
 	definitions, err := foundation.CatalogSlugs()
 	if err != nil {
-		return nil, errors.New("invalid offering catalog")
+		return nil, nil, errors.New("invalid offering catalog")
 	}
 	geoOrigin, identityOrigin := os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_IDENTITY_URL")
 	selected, err := application.SelectedApplications(os.Getenv("OFFERING_SVC_COMPILED_APPLICATIONS"))
 	if err != nil {
-		return nil, fmt.Errorf("invalid OFFERING_SVC_COMPILED_APPLICATIONS: %w", err)
+		return nil, nil, fmt.Errorf("invalid OFFERING_SVC_COMPILED_APPLICATIONS: %w", err)
 	}
-	if len(selected) != 0 && identityOrigin == "" {
-		return nil, errors.New("compiled applications require the customer identity API")
+	monthlyBillsInstalled := os.Getenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR") != ""
+	modules := application.CatalogModules(selected)
+	if monthlyBillsInstalled {
+		modules = append(modules, application.CatalogModules([]application.Descriptor{
+			{CatalogSlug: "monthly-fee", Audiences: []string{"customer", "provider"}},
+		})...)
 	}
-	manifest := append(application.CoreManifest(commerceEnabled), selected...)
-	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(manifest))
+	registry, err := foundation.NewModuleRegistry(definitions, modules)
 	if err != nil {
-		return nil, errors.New("invalid compiled offering registry")
+		return nil, nil, errors.New("invalid offering registry")
 	}
 	var omittedCatalogSlugs []string
-	for _, app := range application.CompiledManifest(commerceEnabled) {
-		if app.CatalogSlug != "" && !registry.Describe(app.CatalogSlug).Runnable {
-			omittedCatalogSlugs = append(omittedCatalogSlugs, app.CatalogSlug)
-		}
+	if !monthlyBillsInstalled {
+		omittedCatalogSlugs = append(omittedCatalogSlugs, "monthly-fee")
 	}
 	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, registry, policy)
 	if err != nil {
-		return nil, errors.New("cannot initialize offering store")
+		return nil, nil, errors.New("cannot initialize offering store")
 	}
 	h := httpapi.Handler{Catalog: base, Participation: base, Ready: ready}
 	var zones *geoclient.Client
@@ -180,26 +203,27 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 	if commerceEnabled {
 		zones, err = geoclient.New(geoOrigin, os.Getenv("OFFERING_SVC_GEO_KEY"))
 		if err != nil {
-			return nil, errors.New("invalid GeoData configuration")
+			return nil, nil, errors.New("invalid GeoData configuration")
 		}
 	}
-	if commerceEnabled || len(selected) != 0 {
-		identity, err = customerAccessChecker(identityOrigin, os.Getenv("OFFERING_SVC_IDENTITY_KEY"))
+	identityKey := os.Getenv("OFFERING_SVC_IDENTITY_KEY")
+	if commerceEnabled || monthlyBillsInstalled {
+		identity, err = customerAccessChecker(identityOrigin, identityKey)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if commerceEnabled {
 		store, err := commerce.NewPostgresStore(db, base, zones)
 		if err != nil {
-			return nil, errors.New("cannot initialize commerce store")
+			return nil, nil, errors.New("cannot initialize commerce store")
 		}
 		h.Listings, h.Orders, h.Menus, h.CustomerAccess = store, store, store, identity
 		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
 	}
 	components, err := httpapi.Components(h, commerceEnabled)
 	if err != nil {
-		return nil, errors.New("cannot initialize offering HTTP handler")
+		return nil, nil, errors.New("cannot initialize offering HTTP handler")
 	}
 	for i := range components {
 		switch components[i].Descriptor.Name {
@@ -209,22 +233,18 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}
 	}
-	constructors := map[string]func() application.Component{
-		monthlyfee.Slug: func() application.Component {
-			return monthlyfee.New(db, base, identity).Component()
-		},
-	}
-	for _, app := range selected {
-		construct, ok := constructors[app.Name]
-		if !ok {
-			return nil, fmt.Errorf("compiled application %q has no constructor", app.Name)
+	var billingContext http.Handler
+	if monthlyBillsInstalled {
+		key, err := base64.StdEncoding.DecodeString(identityKey)
+		if err != nil || len(key) < 32 || identityOrigin == "" {
+			return nil, nil, errors.New("Monthly Bills context requires customer identity")
 		}
-		components = append(components, construct())
+		billingContext = httpapi.MonthlyBillsContext(base, identity, key)
 	}
 	runtime, err := application.New(definitions, components)
 	if err != nil {
-		return nil, errors.New("cannot compose offering runtime")
+		return nil, nil, errors.New("cannot compose offering runtime")
 	}
 
-	return runtime, nil
+	return runtime, billingContext, nil
 }

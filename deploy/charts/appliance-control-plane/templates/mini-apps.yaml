@@ -6,6 +6,10 @@
 {{- range .Values.miniApps }}
 {{- $app := . }}
 {{- $name := printf "mini-app-%s" .id }}
+{{- $monthlyBills := eq .id "monthly-fee" }}
+{{- if and $monthlyBills (ne (include "appliance-control-plane.monthlyBillsIncluded" $root) "true") }}
+{{- fail "Monthly Bills requires customer and provider audiences" }}
+{{- end }}
 {{- $uid := printf "%d" (int .runAsUser) }}
 {{- if or (hasKey $names .id) (hasKey $uids $uid) (has .id ($root.Values.config.compiledApplications | default (list))) (not (hasPrefix (printf "registry.local/%s@sha256:" $name) .imageReference)) }}
 {{- fail (printf "invalid or overlapping standalone mini-app descriptor: %s" .id) }}
@@ -86,6 +90,10 @@ spec:
           env:
             - name: ZON_APP_LOG_PATH
               value: {{ printf "/data/zon/logs/%s/application.log" $name | quote }}
+            {{- if $monthlyBills }}
+            - name: ZONAPP_PLATFORM_CONTEXT_ORIGIN
+              value: {{ printf "http://%s:8081" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.offeringSvcName" $root) $namespace)) | quote }}
+            {{- end }}
           readinessProbe:
             httpGet: {path: /health/ready, port: http}
           livenessProbe:
@@ -126,7 +134,22 @@ spec:
           podSelector:
             matchLabels: {app.kubernetes.io/name: traefik}
       ports: [{protocol: TCP, port: 8080}]
+  {{- if $monthlyBills }}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" $root | nindent 14 }}
+      ports: [{protocol: TCP, port: 8081}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+  {{- else }}
   egress: []
+  {{- end }}
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -149,6 +172,7 @@ metadata:
 spec:
   headers:
     customRequestHeaders:
+      X-Zonapp-Provider-Grant: ""
       {{- $trustedHeaders := include "appliance-control-plane.trustedAuthResponseHeaders" $root | fromYamlArray }}
       {{- range uniq (append $trustedHeaders "X-Appliance-Channel-Id") }}
       {{ . }}: ""

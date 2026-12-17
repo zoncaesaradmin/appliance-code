@@ -2133,6 +2133,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/billing-roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMonthlyBillingRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/zonapps/monthly-fee/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Available on the dedicated offering context port for the signed Monthly Bills app. The grant binds the provider session account, actor, provider and original method. Only eligible issuance receives a billing roster. */
+        get: operations["getMonthlyBillsAppContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/provider-statistics": {
         parameters: {
             query?: never;
@@ -2269,58 +2302,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["resolveProviderAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/customer/v1/applications/monthly-fee/bills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listCustomerMonthlyBills"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/provider/v1/applications/monthly-fee/bills": {
-        parameters: {
-            query: {
-                provider_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The billing month uses the selected provider's linked Zonity when no Zonity ID is supplied. */
-        get: operations["getProviderMonthlyBilling"];
-        put?: never;
-        /** @description Issues bills for the selected internal provider's linked Zonity. */
-        post: operations["issueMonthlyBills"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["recordMonthlyBillPayment"];
-        trace?: never;
-    };
-    "/internal/v1/billing-roster": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMonthlyBillingRoster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4196,6 +4177,24 @@ export interface components {
             advertisedName?: string;
             message?: string;
         };
+        MonthlyBillsAppContext: {
+            account: string;
+            user: string;
+            provider: string;
+            /** @enum {string} */
+            method: "GET" | "POST" | "PATCH";
+            name: string;
+            zonities: {
+                id: string;
+                name: string;
+            }[];
+            can_manage: boolean;
+            can_issue: boolean;
+            can_record: boolean;
+            roster?: components["schemas"]["MonthlyFeeRoster"];
+            /** @enum {string} */
+            roster_error?: "zonity" | "size" | "unavailable";
+        };
         MonthlyFeeRoster: {
             zonity_name: string;
             members: components["schemas"]["MonthlyFeeMember"][];
@@ -4203,44 +4202,6 @@ export interface components {
         MonthlyFeeMember: {
             id: string;
             phone_suffix: string;
-        };
-        MonthlyFeeRecipient: {
-            id: string;
-            phone_suffix: string;
-            excluded: boolean;
-        };
-        MonthlyFeeBill: {
-            id: number;
-            month: string;
-            due_date: string;
-            /** @description Amount in paise. */
-            amount_minor: number;
-            description: string;
-            provider_name: string;
-            zonity_name: string;
-            /** Format: date-time */
-            paid_at?: string;
-            payment_reference?: string;
-            phone_suffix?: string;
-            member_ref?: string;
-        };
-        MonthlyFeeCustomerPage: {
-            bills: components["schemas"]["MonthlyFeeBill"][];
-            due_count: number;
-            next_cursor?: number;
-        };
-        MonthlyFeeZonity: {
-            id: string;
-            name: string;
-            active: boolean;
-        };
-        MonthlyFeeProviderView: {
-            zonities: components["schemas"]["MonthlyFeeZonity"][];
-            can_issue: boolean;
-            can_record: boolean;
-            recipients: components["schemas"]["MonthlyFeeRecipient"][];
-            revision: string;
-            bills: components["schemas"]["MonthlyFeeBill"][];
         };
         ProviderMenuProductUpdate: {
             provider_id: string;
@@ -8625,6 +8586,94 @@ export interface operations {
             401: components["responses"]["HostAgentFailure"];
         };
     };
+    getMonthlyBillingRoster: {
+        parameters: {
+            query: {
+                operator_account_id: string;
+                zonity_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The verified Zonity name and active members with masked phone suffixes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyFeeRoster"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The Zonity no longer exists in the billing account. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Member roster exceeds the billing limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Billing dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMonthlyBillsAppContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified access and optional billing roster. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyBillsAppContext"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description Provider verification is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getInternalProviderStatistics: {
         parameters: {
             query: {
@@ -8940,319 +8989,6 @@ export interface operations {
                 };
             };
             /** @description Authoritative dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listCustomerMonthlyBills: {
-        parameters: {
-            query?: {
-                cursor?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The customer's issued bills and unpaid count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyFeeCustomerPage"];
-                };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Billing dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getProviderMonthlyBilling: {
-        parameters: {
-            query: {
-                provider_id: string;
-                /** @description Explicit Zonity scope for reading current or historical bills. */
-                zonity_id?: string;
-                month?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The internal provider’s managed and historical billing Zonities and the selected month's recipients or issued bills. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyFeeProviderView"];
-                };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description The selected Zonity is unavailable for new bills or has no issued bill history. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Member roster exceeds the billing limit. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Billing dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    issueMonthlyBills: {
-        parameters: {
-            query: {
-                provider_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description If supplied, must match the internal provider's linked Zonity. */
-                    zonity_id?: string;
-                    month: string;
-                    due_date: string;
-                    /** @description Amount in paise. */
-                    amount_minor: number;
-                    description: string;
-                    revision: string;
-                    excluded: string[];
-                };
-            };
-        };
-        responses: {
-            /** @description Issued one bill per included recipient and saved the exclusions. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description The selected Zonity is unavailable for new bills. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The month was issued already or the recipient preview is stale or too large. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Request too large. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unsupported media type. */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Billing dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    recordMonthlyBillPayment: {
-        parameters: {
-            query: {
-                provider_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    bill_id: number;
-                    payment_reference: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recorded a payment already received outside the appliance. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description The bill is unavailable or another payment reference is already recorded. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Request too large. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unsupported media type. */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Billing dependency unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getMonthlyBillingRoster: {
-        parameters: {
-            query: {
-                operator_account_id: string;
-                zonity_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The verified Zonity name and active members with masked phone suffixes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyFeeRoster"];
-                };
-            };
-            /** @description Invalid request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            /** @description The Zonity no longer exists in the billing account. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Member roster exceeds the billing limit. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Billing dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

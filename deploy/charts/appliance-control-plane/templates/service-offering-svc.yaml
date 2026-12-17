@@ -13,4 +13,9 @@ spec:
     - name: http
       port: {{ .Values.applicationServices.offeringSvc.service.port }}
       targetPort: http
+    {{- if eq (include "appliance-control-plane.monthlyBillsIncluded" .) "true" }}
+    - name: monthly-bills
+      port: 8081
+      targetPort: monthly-bills
+    {{- end }}
 {{- end }}

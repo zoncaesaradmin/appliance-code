@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 )
 
 type proxyStore struct{}
@@ -154,6 +156,40 @@ func TestProviderProfileCreationRequiresProviderOrigin(t *testing.T) {
 		handler.ServeHTTP(response, request)
 		if response.Code != test.status {
 			t.Errorf("%s with origin %q: got %d, want %d", test.method, test.origin, response.Code, test.status)
+		}
+	}
+}
+
+func TestProviderForwardAuthScopesMonthlyBillsGrant(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"application_user_id":"0123456789abcdef0123456789abcdef","operator_account_id":"default-operator-account","audience":"provider","auth_method":"mobile_otp","channel_id":"provider-web"}`)
+	}))
+	defer upstream.Close()
+	key := []byte(strings.Repeat("k", 32))
+	handler := HTTPHandler{AuthServiceURL: upstream.URL, AuthClient: upstream.Client(),
+		InternalKey: key, ProviderAllowedOrigin: "https://provider.example"}
+	for _, tc := range []struct {
+		path, origin string
+		status       int
+		wantGrant    bool
+	}{
+		{"/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a", "https://provider.example", 200, true},
+		{"/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a", "https://other.example", 403, false},
+		{"/api/provider/v1/applications/other-app/bills?provider_id=provider-a", "https://provider.example", 200, false},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
+		r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
+		r.Header.Set("X-Forwarded-Method", http.MethodPost)
+		r.Header.Set("X-Forwarded-Uri", tc.path)
+		r.Header.Set("Origin", tc.origin)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		grant, ok := zonappgrant.VerifyMonthlyBills(key, w.Header().Get(zonappgrant.MonthlyBillsHeader), time.Now())
+		if w.Code != tc.status || ok != tc.wantGrant {
+			t.Fatalf("%s status=%d grant=%v", tc.path, w.Code, ok)
+		}
+		if ok && (grant.Provider != "provider-a" || grant.Account != "default-operator-account" || grant.Method != http.MethodPost) {
+			t.Fatal("grant did not carry the authenticated request scope")
 		}
 	}
 }

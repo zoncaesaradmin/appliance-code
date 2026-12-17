@@ -379,6 +379,12 @@ spec:
       {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 6 }}
   policyTypes: [Ingress, Egress]
   ingress:
+    {{- if eq (include "appliance-control-plane.monthlyBillsIncluded" .) "true" }}
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: mini-app-monthly-fee}
+      ports: [{protocol: TCP, port: 8081}]
+    {{- end }}
     - from:
         - namespaceSelector:
             matchLabels:

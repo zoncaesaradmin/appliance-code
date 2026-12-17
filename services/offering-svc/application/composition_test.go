@@ -146,18 +146,6 @@ func TestCompositionLifecycleAndManifest(t *testing.T) {
 	}
 }
 
-func TestMonthlyFeeManifestIsIndependentOfCommerce(t *testing.T) {
-	if got := application.MonthlyFeeDescriptor().Audiences; !reflect.DeepEqual(got, []string{"customer", "provider"}) {
-		t.Fatalf("monthly fee audiences: %v", got)
-	}
-	for _, enabled := range []bool{false, true} {
-		modules := application.CatalogModules(application.CompiledManifest(enabled))
-		if len(modules) != 1 || modules[0].CatalogSlug() != "monthly-fee" {
-			t.Fatal("monthly billing must be independent of the generic commerce module")
-		}
-	}
-}
-
 func TestCompositionInvalidDefinitions(t *testing.T) {
 	for _, tt := range []struct {
 		name        string

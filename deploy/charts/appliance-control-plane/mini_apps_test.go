@@ -24,7 +24,7 @@ func TestFreshMiniAppComposition(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			compiled, apps := "[]", "[]"
 			if tc.compiled {
-				compiled = `["monthly-fee"]`
+				compiled = `["synthetic-app"]`
 			}
 			if tc.standalone {
 				apps = descriptor
@@ -86,5 +86,40 @@ func TestFreshMiniAppComposition(t *testing.T) {
 				t.Fatal("app storage placement or numeric security context drifted")
 			}
 		})
+	}
+}
+
+func monthlyBillsDescriptor() string {
+	const name = "mini-app-monthly-fee"
+	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
+	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"monthly-fee","version":"0.1.0","title":"Monthly Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
+}
+
+func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
+	t.Parallel()
+	const name = "mini-app-monthly-fee"
+	docs := renderChart(t, append(foundationArgs("ace-apps"),
+		"--set", "config.enabledCapabilities={provider-management,application-identity,application-auth}",
+		"--set-json", "miniApps="+monthlyBillsDescriptor())...)
+	app := findByKindAndName(docs, "NetworkPolicy", name)
+	offering := findByKindAndName(docs, "NetworkPolicy", "offering-svc-allow")
+	if app == nil || offering == nil ||
+		!foundationAllows(app, "egress", "ace-apps", "offering-svc", 8081) ||
+		!foundationAllows(offering, "ingress", "ace-apps", name, 8081) ||
+		foundationAllows(app, "egress", "ace-apps", "offering-svc", 8080) ||
+		foundationAllows(offering, "ingress", "ace-apps", name, 8080) {
+		t.Fatal("Monthly Bills context transport overlaps the normal offering listener")
+	}
+	env := foundationEnv(foundationContainer(t, docs, "offering-svc"))
+	if env["OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR"]["value"] != ":8081" || env["OFFERING_SVC_IDENTITY_KEY"] == nil {
+		t.Fatal("the placement of Monthly Bills did not enable the scoped context listener")
+	}
+	appEnv := foundationEnv(foundationContainer(t, docs, name))
+	if appEnv["ZONAPP_PLATFORM_CONTEXT_ORIGIN"]["value"] != "http://offering-svc.ace-apps.svc.cluster.local:8081" {
+		t.Fatal("Monthly Bills is missing its private context origin")
+	}
+	auth := findByKindAndName(docs, "Middleware", "controlplane-provider-forward-auth")
+	if !strings.Contains(fmt.Sprint(at(auth, "spec", "forwardAuth", "authResponseHeaders")), "X-Zonapp-Provider-Grant") {
+		t.Fatal("the provider grant does not reach the workload")
 	}
 }

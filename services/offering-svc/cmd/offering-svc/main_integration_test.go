@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os/exec"
 	"reflect"
@@ -47,11 +48,11 @@ func TestProductionCompositionAgreement(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
-			selection := `[]`
+			t.Setenv("OFFERING_SVC_COMPILED_APPLICATIONS", "[]")
+			t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", "")
 			if tt.billing {
-				selection = `["monthly-fee"]`
+				t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", ":8081")
 			}
-			t.Setenv("OFFERING_SVC_COMPILED_APPLICATIONS", selection)
 			geoOrigin, geoKey, identityOrigin, identityKey := "", "", "", ""
 			if tt.geo {
 				geoOrigin, geoKey = "http://geo.invalid", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
@@ -72,16 +73,23 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				return runtime.Ready(ctx)
 			})
 			var err error
-			runtime, err = composeRuntime(db, compositionDirectory{}, approval.Policy{}, tt.commerce, ready)
+			var billing http.Handler
+			runtime, billing, err = composeRuntime(db, compositionDirectory{}, approval.Policy{}, tt.commerce, ready)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := application.CoreManifest(tt.commerce)
-			if tt.billing {
-				want = application.CompiledManifest(tt.commerce)
+			if !reflect.DeepEqual(runtime.Manifest(), application.CoreManifest(tt.commerce)) {
+				t.Fatal("production runtime differs from the foundation and commerce manifest")
 			}
-			if !reflect.DeepEqual(runtime.Manifest(), want) {
-				t.Fatal("production runtime differs from the manifest for configured dependencies")
+			if (billing != nil) != tt.billing {
+				t.Fatal("billing context did not follow the standalone selection")
+			}
+			if billing != nil {
+				w := httptest.NewRecorder()
+				billing.ServeHTTP(w, httptest.NewRequest("GET", "/internal/v1/zonapps/monthly-fee/context", nil))
+				if w.Code != 403 {
+					t.Fatal("private context accepted an unauthenticated request")
+				}
 			}
 			handler := httpapi.Scoped(runtime)
 			request := func(method, path string, body []byte) *httptest.ResponseRecorder {
@@ -95,7 +103,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				r.Header.Set("X-Appliance-Scopes", "providers.manage")
 				// Absence tests exercise the fallback router for a composition
 				// without billing. Its 404 is not an exchange with the bill API.
-				if strings.HasPrefix(path, "/health/") || (!tt.billing && strings.Contains(path, "/applications/monthly-fee/")) {
+				if strings.HasPrefix(path, "/health/") || strings.Contains(path, "/applications/monthly-fee/") {
 					w := httptest.NewRecorder()
 					handler.ServeHTTP(w, r)
 					return w
@@ -175,16 +183,11 @@ func TestProductionCompositionAgreement(t *testing.T) {
 			if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('monthly_fee_bills') IS NOT NULL OR to_regclass('monthly_fee_batches') IS NOT NULL`).Scan(&billingTables); err != nil {
 				t.Fatal(err)
 			}
-			if billingTables != tt.billing {
-				t.Fatal("billing schema did not follow the declared selection")
+			if billingTables {
+				t.Fatal("billing schema loaded into the offering database")
 			}
 			for _, path := range []string{"/api/customer/v1/applications/monthly-fee/bills", "/api/provider/v1/applications/monthly-fee/bills"} {
-				// The operator fixture has the wrong audience. It reaches the app's
-				// authorization only when that app is installed.
 				want := 404
-				if tt.billing {
-					want = 403
-				}
 				if w := request("GET", path, nil); w.Code != want {
 					t.Fatalf("%s returned %d, want %d: %s", path, w.Code, want, w.Body)
 				}

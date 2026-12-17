@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"appliance-code/sdk/golang/servicehealth"
 	"context"
 	"crypto/subtle"
 	"encoding/base64"
@@ -12,6 +11,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+
+	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 )
 
 const (
@@ -250,6 +253,16 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 				return
 			}
 		}
+		if application && strings.HasPrefix(uri.Path, zonappgrant.MonthlyBillsPrefix) {
+			grant := zonappgrant.MonthlyBills{
+				Account: principal.OperatorAccountID, User: principal.ApplicationUserID,
+				Provider: uri.Query().Get("provider_id"), Method: method,
+			}
+			if token := grant.Sign(h.InternalKey, time.Now()); token != "" {
+				w.Header().Set(zonappgrant.MonthlyBillsHeader, token)
+			}
+		}
+
 	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
 	w.Header().Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)

@@ -24,8 +24,7 @@ func TestWriteManifest(t *testing.T) {
 	}
 	for _, d := range manifest.Components {
 		if d.CatalogSlug == "monthly-fee" {
-			return
+			t.Fatal("standalone Monthly Bills was registered as a compiled module")
 		}
 	}
-	t.Fatal("monthly fee is missing from the compiled manifest")
 }

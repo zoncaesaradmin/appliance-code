@@ -113,7 +113,7 @@ func TestCompiledApplicationSelectionMetadata(t *testing.T) {
 		name, selection string
 		invalid         bool
 	}{
-		{"included", `["monthly-fee"]`, false},
+		{"included", `["synthetic-app"]`, false},
 		{"omitted", `[]`, false},
 		{"malformed", `null`, true},
 	} {

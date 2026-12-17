@@ -47,6 +47,11 @@ export function checkAgreement(manifest, ui, spec, productSelection = []) {
       if (owners.length) throw new Error('API service owner conflicts with its compiled route owner');
       continue;
     }
+    // Standalone app context listeners have their own registered private APIs
+    // and are outside the compiled application dispatcher.
+    if (!owners.length && !policy.application && !policy.upstreamPath &&
+        policy.visibility === 'private' && policy.audiences?.length === 1 &&
+        policy.audiences[0] === 'service' && path.startsWith('/internal/v1/zonapps/')) continue;
     if (owners.length !== 1) throw new Error('Offering API has no unique compiled owner');
     const owner = owners[0];
     if ([...requirements.get(owner.name)].some((capability) => !(policy.capabilities || []).includes(capability))) throw new Error('API omits a compiled component capability prerequisite');

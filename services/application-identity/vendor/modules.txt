@@ -4,6 +4,7 @@ appliance-code/sdk/golang/approval
 # appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000 => ../../sdk/golang/servicehealth
 ## explicit; go 1.26.0
 appliance-code/sdk/golang/servicehealth
+appliance-code/sdk/golang/servicehealth/zonappgrant
 # appliance-code/sdk/golang/testdb v0.0.0 => ../../sdk/golang/testdb
 ## explicit; go 1.26.0
 appliance-code/sdk/golang/testdb

@@ -5,16 +5,19 @@ package api_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"appliance-code/e2etests/apiverify"
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"appliance-code/sdk/golang/testdb"
 )
 
-func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
+func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 	const (
 		account = "operator-fixture"
 		admin   = "11111111111111111111111111111111"
@@ -23,7 +26,8 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 		zone    = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
 	)
 	providerKey := strings.Repeat("p", 48)
-	billingKey := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("i", 32)))
+	billingKeyRaw := []byte(strings.Repeat("i", 32))
+	billingKey := base64.StdEncoding.EncodeToString(billingKeyRaw)
 	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		if query.Get("operator_account_id") != account || (query.Has("zonity_id") && query.Get("zonity_id") != zone) {
@@ -63,10 +67,16 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	providerURL := startService(t, "provider-svc", "PROVIDER_SVC", cluster.Open(t, ""), map[string]string{
 		"PROVIDER_SVC_INTERNAL_AUTH": providerKey, "PROVIDER_SVC_IDENTITY_URL": identity.URL,
 	})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	billingAddr := listener.Addr().String()
+	_ = listener.Close()
 	offeringURL := startService(t, "offering-svc", "OFFERING_SVC", cluster.Open(t, ""), map[string]string{
 		"OFFERING_SVC_PROVIDER_URL": providerURL, "OFFERING_SVC_INTERNAL_AUTH": providerKey,
 		"OFFERING_SVC_IDENTITY_URL": identity.URL, "OFFERING_SVC_IDENTITY_KEY": billingKey, "OFFERING_SVC_COMMERCE_ENABLED": "false",
-		"OFFERING_SVC_COMPILED_APPLICATIONS": `["monthly-fee"]`,
+		"OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR": billingAddr,
 	})
 	provider, _ := apiverify.New(providerURL)
 	offering, _ := apiverify.New(offeringURL)
@@ -80,7 +90,7 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 			t.Fatalf("%s %s: expected %d, got %d %s (%v)", method, path, want, result.Status, result.Body, err)
 		}
 		var value map[string]any
-		if len(result.Body) != 0 {
+		if len(result.Body) != 0 && want < 400 {
 			if err := json.Unmarshal(result.Body, &value); err != nil {
 				t.Fatal(err)
 			}
@@ -123,21 +133,39 @@ func TestInternalProviderCanIssueMonthlyBills(t *testing.T) {
 	monthlyRequest := "/api/provider/v1/offering/operator-offerings/monthly-fee/request"
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": external["id"]}, 403)
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": internal["id"]}, 201)
-	billing := "/api/provider/v1/applications/monthly-fee/bills?provider_id=" + internal["id"].(string)
-	preview := call(offering, "GET", billing+"&month=2026-12", ph, nil, 200)
-	if preview["can_issue"] != true || len(preview["recipients"].([]any)) != 1 {
-		t.Fatalf("expected one eligible recipient: %+v", preview)
+	billing, err := apiverify.New("http://" + billingAddr)
+	if err != nil {
+		t.Fatal(err)
 	}
-	call(offering, "POST", billing, ph, map[string]any{
-		"month": "2026-12", "due_date": "2026-12-31", "description": "Monthly fee",
-		"amount_minor": 12000, "revision": preview["revision"], "excluded": []string{},
-	}, 204)
-	activity := call(offering, "GET", "/api/customer/v1/applications/monthly-fee/bills", headers("customer", member), nil, 200)
-	if activity["due_count"] != float64(1) {
-		t.Fatalf("member did not receive the bill: %+v", activity)
+	path := zonappgrant.MonthlyBillsContextPath
+	token := func(account, actor, provider, method string) http.Header {
+		grant := zonappgrant.MonthlyBills{Account: account, User: actor, Provider: provider, Method: method}
+		return http.Header{"Authorization": {"Bearer " + grant.Sign(billingKeyRaw, time.Now())}}
 	}
-	bills := activity["bills"].([]any)
-	if len(bills) != 1 || bills[0].(map[string]any)["zonity_name"] != "Terrace Commons East" {
-		t.Fatalf("bill does not use the verified Zonity name: %+v", activity)
+	internalID := internal["id"].(string)
+	call(billing, "GET", path, nil, nil, 403)
+	call(billing, "GET", path, token("other-account", admin, internalID, "GET"), nil, 403)
+	call(billing, "GET", path, token(account, member, internalID, "GET"), nil, 403)
+	call(billing, "GET", path, token(account, admin, external["id"].(string), "GET"), nil, 403)
+	view := call(billing, "GET", path, token(account, admin, internalID, "POST"), nil, 200)
+	roster, ok := view["roster"].(map[string]any)
+	if !ok || view["can_issue"] != true || view["can_record"] != true || roster["zonity_name"] != "Terrace Commons East" {
+		t.Fatalf("expected approved provider and verified roster: %+v", view)
+	}
+	members := roster["members"].([]any)
+	if len(members) != 1 || members[0].(map[string]any)["id"] != member {
+		t.Fatalf("unexpected recipients: %+v", members)
+	}
+	payment := call(billing, "GET", path, token(account, admin, internalID, "PATCH"), nil, 200)
+	if payment["can_record"] != true || payment["can_issue"] != false {
+		t.Fatalf("payment grant unexpectedly admitted issuance: %+v", payment)
+	}
+	resp, err := http.Get(offeringURL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("private context reachable on the ordinary offering port: %d", resp.StatusCode)
 	}
 }

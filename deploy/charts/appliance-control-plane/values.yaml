@@ -120,7 +120,7 @@ config:
   enabledCapabilities: []
   # Bundled compiled applications selected for the product. The chart only
   # activates these in profiles that include the application prerequisites.
-  compiledApplications: [monthly-fee]
+  compiledApplications: []
   # Product LAN instance label (single DNS label). zonctl sets this from
   # --appliance-name; FQDN is applianceName.dnsZoneName.
   applianceName: ""

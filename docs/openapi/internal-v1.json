@@ -144,6 +144,11 @@
         "name": "X-Appliance-Internal-Auth",
         "description": "Control-plane-only host backup credential; trusted Unix socket callers instead rely on socket access permissions."
       },
+      "monthlyBillsGrant": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Short-lived, signed provider request grant from application identity."
+      },
       "outreachKey": {
         "type": "apiKey",
         "in": "header",
@@ -4476,6 +4481,80 @@
           }
         }
       },
+      "MonthlyBillsAppContext": {
+        "type": "object",
+        "required": [
+          "account",
+          "user",
+          "provider",
+          "method",
+          "name",
+          "zonities",
+          "can_manage",
+          "can_issue",
+          "can_record"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PATCH"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "zonities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "can_issue": {
+            "type": "boolean"
+          },
+          "can_record": {
+            "type": "boolean"
+          },
+          "roster": {
+            "$ref": "#/components/schemas/MonthlyFeeRoster"
+          },
+          "roster_error": {
+            "type": "string",
+            "enum": [
+              "zonity",
+              "size",
+              "unavailable"
+            ]
+          }
+        }
+      },
       "MonthlyFeeRoster": {
         "type": "object",
         "required": [
@@ -4508,155 +4587,6 @@
           },
           "phone_suffix": {
             "type": "string"
-          }
-        }
-      },
-      "MonthlyFeeRecipient": {
-        "type": "object",
-        "required": [
-          "id",
-          "phone_suffix",
-          "excluded"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "phone_suffix": {
-            "type": "string"
-          },
-          "excluded": {
-            "type": "boolean"
-          }
-        }
-      },
-      "MonthlyFeeBill": {
-        "type": "object",
-        "required": [
-          "id",
-          "month",
-          "due_date",
-          "amount_minor",
-          "description",
-          "provider_name",
-          "zonity_name"
-        ],
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "month": {
-            "type": "string"
-          },
-          "due_date": {
-            "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "description": "Amount in paise."
-          },
-          "description": {
-            "type": "string"
-          },
-          "provider_name": {
-            "type": "string"
-          },
-          "zonity_name": {
-            "type": "string"
-          },
-          "paid_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "payment_reference": {
-            "type": "string"
-          },
-          "phone_suffix": {
-            "type": "string"
-          },
-          "member_ref": {
-            "type": "string"
-          }
-        }
-      },
-      "MonthlyFeeCustomerPage": {
-        "type": "object",
-        "required": [
-          "bills",
-          "due_count"
-        ],
-        "properties": {
-          "bills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonthlyFeeBill"
-            }
-          },
-          "due_count": {
-            "type": "integer"
-          },
-          "next_cursor": {
-            "type": "integer"
-          }
-        }
-      },
-      "MonthlyFeeZonity": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "active"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          }
-        }
-      },
-      "MonthlyFeeProviderView": {
-        "type": "object",
-        "required": [
-          "zonities",
-          "can_issue",
-          "can_record",
-          "recipients",
-          "revision",
-          "bills"
-        ],
-        "properties": {
-          "zonities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonthlyFeeZonity"
-            }
-          },
-          "can_issue": {
-            "type": "boolean"
-          },
-          "can_record": {
-            "type": "boolean"
-          },
-          "recipients": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonthlyFeeRecipient"
-            }
-          },
-          "revision": {
-            "type": "string"
-          },
-          "bills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonthlyFeeBill"
-            }
           }
         }
       },
@@ -5961,6 +5891,142 @@
         }
       }
     },
+    "/internal/v1/billing-roster": {
+      "get": {
+        "operationId": "getMonthlyBillingRoster",
+        "security": [
+          {
+            "internalIdentityAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operator_account_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The verified Zonity name and active members with masked phone suffixes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyFeeRoster"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The Zonity no longer exists in the billing account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Member roster exceeds the billing limit."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/internal/v1/billing-roster"
+          }
+        }
+      }
+    },
+    "/internal/v1/zonapps/monthly-fee/context": {
+      "get": {
+        "operationId": "getMonthlyBillsAppContext",
+        "security": [
+          {
+            "monthlyBillsGrant": []
+          }
+        ],
+        "description": "Available on the dedicated offering context port for the signed Monthly Bills app. The grant binds the provider session account, actor, provider and original method. Only eligible issuance receives a billing roster.",
+        "responses": {
+          "200": {
+            "description": "Verified access and optional billing roster.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyBillsAppContext"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Provider verification is unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/monthly_bills_context.go",
+            "registration": "GET /internal/v1/zonapps/monthly-fee/context"
+          }
+        }
+      }
+    },
     "/internal/v1/provider-statistics": {
       "get": {
         "operationId": "getInternalProviderStatistics",
@@ -6685,94 +6751,6 @@
           "implementation": {
             "file": "services/provider-svc/internal/httpapi/handler.go",
             "registration": "/internal/v1/providers/"
-          }
-        }
-      }
-    },
-    "/internal/v1/billing-roster": {
-      "get": {
-        "operationId": "getMonthlyBillingRoster",
-        "security": [
-          {
-            "internalIdentityAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operator_account_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "zonity_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The verified Zonity name and active members with masked phone suffixes.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MonthlyFeeRoster"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "description": "The Zonity no longer exists in the billing account.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Member roster exceeds the billing limit."
-          },
-          "503": {
-            "description": "Billing dependency unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "application-identity",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/internal/v1/billing-roster"
           }
         }
       }

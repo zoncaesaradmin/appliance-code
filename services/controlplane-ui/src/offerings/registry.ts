@@ -1,5 +1,3 @@
-import { BillsDueCard, CustomerBills, customerBillsPath } from "./monthly-fee/CustomerBills";
-import { ProviderBilling } from "./monthly-fee/ProviderBilling";
 import type { ComponentType } from "react";
 import type { ProviderOfferingDashboard } from "./ProviderStatistics";
 import { customerWorkspacePaths } from "../workspaces/customer/routes";
@@ -70,11 +68,4 @@ declare global {
 }
 
 // Add an entry only when the signed product includes an implemented module.
-export const offeringModules = createOfferingModuleRegistry([{
-  slug: "monthly-fee",
-  entries: { customer: CustomerBills, provider: ProviderBilling },
-  customerScope: "account",
-  customerAccountLink: { label: "Bills", path: customerBillsPath },
-  customerDashboard: BillsDueCard,
-  providerHomeLink: { label: "Monthly bills", keepAfterDisable: true }
-}], () => window.ZON_COMPILED_APPLICATIONS);
+export const offeringModules = createOfferingModuleRegistry([], () => window.ZON_COMPILED_APPLICATIONS);

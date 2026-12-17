@@ -62,3 +62,12 @@ test('ordinary and proxy APIs cannot evade compiled ownership through owner drif
   const unannotated = { ...operation, 'x-zon': { owner: 'provider-svc', audiences: ['provider'] } };
   assert.throws(() => checkAgreement(manifest, ui, { paths: { '/api/provider/v1/applications/synthetic/action': { get: unannotated } } }), /service owner conflicts/);
 });
+
+test('a standalone app private context listener is outside the compiled dispatcher', () => {
+  const policy = { owner: 'offering-svc', visibility: 'private', audiences: ['service'] };
+  const context = { operationId: 'readContext', 'x-zon': policy };
+  const withContext = { paths: { ...spec.paths, '/internal/v1/zonapps/fixture/context': { get: context } } };
+  checkAgreement(manifest, ui, withContext);
+  policy.visibility = 'public';
+  assert.throws(() => checkAgreement(manifest, ui, withContext), /no unique compiled owner/);
+});

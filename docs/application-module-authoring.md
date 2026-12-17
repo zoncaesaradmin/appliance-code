@@ -76,12 +76,11 @@ support awaits a defined consumer and its authorization contract.
 
 The product chart selects compiled apps through `config.compiledApplications`.
 The resolved list goes to `OFFERING_SVC_COMPILED_APPLICATIONS` as a JSON array.
-An empty list omits the implementation, its schema initialization and its
-application routes. Fresh catalog seeding also skips the omitted compiled app's
-operator and provider entry. Shared commerce and non-compiled offerings such
-as Water Can and Common fund keep their own entries. Use
-`["monthly-fee"]` explicitly when launching a billing-enabled offering service
-outside the chart. The identity URL configures the transport.
+An empty list configures no compiled application routes. Monthly Bills is
+delivered as a signed standalone app from its own source repository. Its
+provider participation follows the same platform catalog and approval rules as
+other offering entries. The signed app selection enables the private Monthly
+Bills context listener and its app-specific network policy.
 
 The production manifest comes from `application.CompiledManifest`; local tooling
 exports it through `cmd/module-manifest`. Backend, catalog, UI and API agreement

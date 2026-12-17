@@ -12,10 +12,8 @@ import { stubNativeDialog } from "../test/nativeDialog";
 stubNativeDialog();
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
-const billing = vi.hoisted(() => ({ bills: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), saveFeedback: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
-vi.mock("../offerings/monthly-fee/api", () => ({ monthlyFee: billing }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
@@ -37,7 +35,6 @@ beforeEach(() => {
   element = document.createElement("div"); document.body.append(element); root = createRoot(element);
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   getCurrentPosition.mockImplementation((success) => success({ coords: { latitude: 12, longitude: 77, accuracy: 10 } }));
-  billing.bills.mockResolvedValue({ bills: [], due_count: 0 });
   commerce.menus.mockResolvedValue({ menus: [], items: [] });
   commerce.activity.mockResolvedValue({ orders: [], summary: { total: 0, in_progress: 0, completed: 0 } });
   commerce.cart.mockResolvedValue({ version: 0, lines: [], groups: [] });
@@ -618,47 +615,25 @@ it("shares the unavailable purchase state between Dashboard and Activity", async
   expect(commerce.activity).toHaveBeenCalledOnce();
 });
 
-it("reports billing errors without hiding the dashboard order summary", async () => {
-  billing.bills.mockRejectedValue(new ApiError(503, "Billing temporarily unavailable"));
-  await open("/app");
-  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Billing temporarily unavailable");
-  expect(element.querySelector('a[href="/app/activity"]')?.textContent).toContain("Orders");
-  expect(element.querySelector('a[href="/app/bills"]')).toBeNull();
-});
-
-it("opens the existing Bills bookmark without a selected zonity", async () => {
-  billing.bills.mockResolvedValue({ bills: [{ id: 1, month: "2026-12", description: "Community fee", amount_minor: 12500, provider_name: "Local Services", zonity_name: "North Court", due_date: "2026-12-31" }], due_count: 1 });
-  await open("/app");
-  expect(element.querySelector('a[href="/app/bills"]')?.textContent).toContain("1 bill due");
-  await open("/app/bills");
-  expect(element.querySelector("h1")?.textContent).toBe("Bills");
-  expect(element.textContent).toContain("Community fee");
-  expect(api.memberships).not.toHaveBeenCalled();
-});
-
-it("omits Billing without issuing requests or handing its paths to commerce", async () => {
+it("removes the former Bills link from the account menu", async () => {
   vi.stubGlobal("ZON_COMPILED_APPLICATIONS", []);
   await openShell("/app");
   await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
   expect(element.querySelector('[aria-label="Account options"] a[href="/app/bills"]')).toBeNull();
   expect(element.querySelector('main a[href="/app/activity"]')?.textContent).toContain("Orders");
-  for (const route of ["/app/bills", "/app/offerings/monthly-fee"]) {
-    await openShell(route);
-    expect(element.querySelector("main h1")?.textContent).toBe("Offering page not found");
-  }
-  expect(billing.bills).not.toHaveBeenCalled();
-  expect(commerce.menus).not.toHaveBeenCalled();
+  await openShell("/app/bills");
+  expect(element.querySelector("main h1")?.textContent).toBe("Page not found");
 });
 
 it("links only the selected customer mini-app documents", async () => {
   vi.stubGlobal("ZON_MINI_APPS", [
-    { id: "fixture-notes", title: "Notes", audiences: ["customer"] },
+    { id: "monthly-fee", title: "Monthly Bills", audiences: ["customer"] },
     { id: "fixture-roster", title: "Roster", audiences: ["provider"] }
   ]);
   await open("/app");
   const links = Array.from(element.querySelectorAll('[aria-label="Mini apps"] a'));
-  expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/fixture-notes/"]);
-  expect(links[0].textContent).toBe("Notes");
+  expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/monthly-fee/"]);
+  expect(links[0].textContent).toBe("Monthly Bills");
 });
 
 it("shows compact receipt headers and indented details without customer instructions", async () => {

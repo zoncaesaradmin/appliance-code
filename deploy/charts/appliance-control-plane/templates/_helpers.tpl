@@ -348,6 +348,14 @@ channel-integration
 {{- if and .Values.miniApps .Values.ingress.enabled .Values.ingress.forwardAuth.enabled (eq (include "appliance-control-plane.applicationRoutesAvailable" .) "true") -}}true{{- end -}}
 {{- end -}}
 
+{{- define "appliance-control-plane.monthlyBillsIncluded" -}}
+{{- if eq (include "appliance-control-plane.miniAppsEnabled" .) "true" -}}
+{{- range .Values.miniApps -}}
+{{- if and (eq .id "monthly-fee") (has "provider" .audiences) (has "customer" .audiences) -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "appliance-control-plane.miniAppNavigation" -}}
 {{- $navigation := list -}}
 {{- if eq (include "appliance-control-plane.miniAppsEnabled" .) "true" -}}

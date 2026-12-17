@@ -7,7 +7,7 @@ import (
 )
 
 func compiledApplicationArgs() []string {
-	return append(defaultRenderArgs(), "--set", "config.enabledCapabilities={base,provider-management,application-identity,application-auth,channel-integrations}", "--set", "applicationServices.providerSvc.enabled=true", "--set", "applicationServices.offeringSvc.enabled=true", "--set", "applicationServices.identity.enabled=true", "--set", "applicationServices.auth.enabled=true")
+	return append(defaultRenderArgs(), "--set", "config.compiledApplications={synthetic-app}", "--set", "config.enabledCapabilities={base,provider-management,application-identity,application-auth,channel-integrations}", "--set", "applicationServices.providerSvc.enabled=true", "--set", "applicationServices.offeringSvc.enabled=true", "--set", "applicationServices.identity.enabled=true", "--set", "applicationServices.auth.enabled=true")
 }
 
 func applicationRoute(t *testing.T, docs []map[string]any, prefix string) map[string]any {

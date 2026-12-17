@@ -29,33 +29,6 @@ test("standalone mini-app links open only from their declared workspaces", async
   await expect(page.getByRole("heading", { name: "Standalone stock notes" })).toBeVisible();
 });
 
-for (const installed of [true, false]) {
-  test(`monthly bills ${installed ? "included" : "omitted"} in the workspace selection`, async ({ page, arrange }) => {
-    await arrange({});
-    await page.addInitScript(selection => Object.assign(window, { ZON_COMPILED_APPLICATIONS: selection }), installed ? ["monthly-fee"] : []);
-    let billRequests = 0;
-    await page.route(url => url.pathname === "/api/customer/v1/applications/monthly-fee/bills", route => {
-      billRequests++;
-      return route.fulfill({ json: { due_count: 1, bills: [{ id: 1, month: "2026-12", description: "Community fee", amount_minor: 12500, provider_name: "Local Services", zonity_name: locality, due_date: "2026-12-31" }] } });
-    });
-    await page.setViewportSize(phone);
-    await page.goto("/app");
-    const due = page.getByRole("link", { name: "1 bill due" });
-    await expect(due).toHaveCount(installed ? 1 : 0);
-    await expect(page.getByRole("link", { name: "View order activity" })).toBeVisible();
-    if (installed) await due.click();
-    else await page.goto("/app/bills");
-    await expect(page.getByRole("heading", { name: installed ? "Bills" : "Offering page not found", exact: true })).toBeVisible();
-    if (installed) await expect(page.getByText("Community fee · 2026-12")).toBeVisible();
-    else expect(billRequests).toBe(0);
-    for (const viewport of [phone, wide]) {
-      await page.setViewportSize(viewport);
-      await noOverflow(page);
-      await capture(page, `billing-${installed ? "included" : "omitted"}-${viewport.width}`);
-    }
-  });
-}
-
 test("Water Can stays discoverable and orderable without Monthly Bills", async ({ page, arrange }) => {
   await arrange({});
   await page.addInitScript(() => Object.assign(window, { ZON_COMPILED_APPLICATIONS: [] }));

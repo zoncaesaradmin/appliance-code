@@ -217,17 +217,16 @@ map pin, and select a nearby Zonity. **Request to manage** sends the Zonity ID u
 the signed-in provider session. The provider name comes from the verified Zonity
 name with the suffix “Administration”. The current policy records the approved claim
 and creates the provider, Zonity link and first provider administrator together.
-| Workspace route | UI and backend calls | Behavior |
-| --- | --- | --- |
-| `/provider/offerings/monthly-fee` | `ProviderBilling`, `GET`, `POST` and `PATCH /api/provider/v1/applications/monthly-fee/bills` | The selected internal provider determines the billing Zonity. Admins select a month, review the active roster, and issue bills. Exclusions carry forward. Provider admins and authorized staff can record payments already received. |
-| `/app`, `/app/bills` and `/app/offerings/monthly-fee` | `BillsDueCard` and `CustomerBills`, `GET /api/customer/v1/applications/monthly-fee/bills` | Shows bills issued to the signed-in customer, including payment status. Issuance delivers the bill in the app. |
-| Offering service to identity | `GET /internal/v1/billing-roster` | The private service call returns active member IDs and phone suffixes for the billing provider’s account and Zonity. |
+| Workspace route | Behavior |
+| --- | --- |
+| `/provider/mini-apps/monthly-fee/` | The signed Monthly Bills mini-app lets administrators select a month, review active recipients and issue bills. Exclusions carry forward. Authorized provider staff can record payments received outside the appliance. |
+| `/app/mini-apps/monthly-fee/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
 
-The signed chart's resolved compiled application list reaches both
-`offering-svc` and the workspace bootstrap (`/host-metadata.js`). Omitting
-Monthly Bills removes its account and provider links, dashboard contribution,
-and API dispatch. Its old links show the offering-not-found page. The shared
-catalog, commerce paths, and customer/provider sign-in remain available.
+The app owns its scoped `/api/{audience}/v1/applications/monthly-fee/bills`
+contract and database. A dedicated private context listener in offering-svc
+checks a short-lived provider grant before looking up provider access and
+participation. It calls the identity service's private billing roster API for
+active member IDs and masked phone suffixes. The app receives no platform keys.
 
 Customer and provider dashboards show links for their audience's selected
 standalone apps. `/app/mini-apps/{id}/` or `/provider/mini-apps/{id}/` serves

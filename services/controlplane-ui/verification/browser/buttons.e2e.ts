@@ -26,8 +26,6 @@ test("discovery ghost actions use the workspace palette and keep their navigatio
   await page.route("**/api/app/v1/onboarding/nearby", route => route.fulfill({ json: {
     zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
   } }));
-  await page.route(url => url.pathname === "/api/customer/v1/applications/monthly-fee/bills",
-    route => route.fulfill({ json: { bills: [] } }));
   await page.setViewportSize(phone);
   await page.goto("/app/discover");
   const choose = page.getByRole("button", { name: "Choose another location" });

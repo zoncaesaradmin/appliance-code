@@ -11,7 +11,7 @@ func CompiledManifest(commerceEnabled bool) []Descriptor {
 }
 
 func compiledApplications() []Descriptor {
-	return []Descriptor{MonthlyFeeDescriptor()}
+	return nil
 }
 
 // SelectedApplications resolves the JSON list supplied by the product chart.
@@ -38,14 +38,6 @@ func SelectedApplications(selection string) ([]Descriptor, error) {
 		selected = append(selected, app)
 	}
 	return selected, nil
-}
-
-func MonthlyFeeDescriptor() Descriptor {
-	return Descriptor{Name: "monthly-fee", CatalogSlug: "monthly-fee",
-		Audiences: []string{"customer", "provider"}, Dependencies: []string{"foundation"},
-		RequiredCapabilities: []string{"provider-management", "application-identity", "application-auth"},
-		RoutePrefixes: []string{"/api/customer/v1/applications/monthly-fee/bills",
-			"/api/provider/v1/applications/monthly-fee/bills"}}
 }
 
 func CoreManifest(commerceEnabled bool) []Descriptor {
