@@ -4,6 +4,8 @@
 
 - **Zon Appliance** is the operator-facing appliance and operations console.
 - **Zonited** is the application platform and brand.
+- **Zonapp** is a mini-app built for the Zonited platform. The developer kit uses
+  the lowercase artifact name `zonapp-kit-v1.tar.gz`.
 - A **zonity** is an individual geo-mapped community. Do not use “zonity” as
   the product name.
 

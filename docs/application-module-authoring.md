@@ -1,6 +1,6 @@
 # Adding an application to the offering runtime
 
-## Independently built mini-apps
+## Independently built Zonapps
 
 The kit maintainer builds the archive from the appliance-code checkout.
 
@@ -9,7 +9,7 @@ npm ci --prefix services/controlplane-ui
 make mini-app-kit
 ```
 
-Give developers `.run/mini-app-kit/zon-app-kit-v1.tar.gz`. The archive's
+Give developers `.run/mini-app-kit/zonapp-kit-v1.tar.gz`. The archive's
 [README](../mini-apps/kit/README.md) walks through the complete local workflow
 from an empty directory through fixture tests and an OCI submission. The
 developer uses the extracted kit and their app toolchain. The release team owns

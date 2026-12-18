@@ -1,6 +1,8 @@
-# Build a standalone Zon mini-app
+# Build a standalone Zonapp
 
-Start with `zon-app-kit-v1.tar.gz` from the Zon maintainers and an empty app
+A Zonapp is a mini-app built for the Zonited platform.
+
+Start with `zonapp-kit-v1.tar.gz` from the Zon maintainers and an empty app
 directory. You can build and test here with your regular app toolchain, without
 checking out the appliance repositories or building an appliance image. This
 walkthrough uses Node.js 22 or newer for the kit, Go 1.22 or newer for a
@@ -16,9 +18,9 @@ architecture they are building for, `amd64` or `arm64`.
 From an empty parent directory, set `KIT_ARCHIVE` to the archive you received.
 
 ```sh
-KIT_ARCHIVE="$HOME/Downloads/zon-app-kit-v1.tar.gz"
+KIT_ARCHIVE="$HOME/Downloads/zonapp-kit-v1.tar.gz"
 tar -xzf "$KIT_ARCHIVE"
-export KIT="$(pwd -P)/zon-app-kit-v1"
+export KIT="$(pwd -P)/zonapp-kit-v1"
 
 mkdir example-notes
 cd example-notes
@@ -56,7 +58,7 @@ import (
 )
 
 func main() {
-    addr := os.Getenv("ZON_APP_LISTEN_ADDR")
+    addr := os.Getenv("ZONAPP_LISTEN_ADDR")
     if addr == "" {
         addr = ":8080"
     }
@@ -101,13 +103,13 @@ func main() {
 Start the app in one terminal from inside `example-notes`.
 
 ```sh
-ZON_APP_LISTEN_ADDR=127.0.0.1:8081 go run main.go
+ZONAPP_LISTEN_ADDR=127.0.0.1:8081 go run main.go
 ```
 
 Start the fixture gateway in a second terminal from inside `example-notes`.
 
 ```sh
-node ../zon-app-kit-v1/kit.mjs run app.json 8081 8080
+node ../zonapp-kit-v1/kit.mjs run app.json 8081 8080
 ```
 
 The gateway serves the app at `http://127.0.0.1:8080`. Test through that
@@ -175,13 +177,13 @@ TARGET_ARCH=amd64
 image="registry.local/mini-app-$APP_ID:bundled"
 submission="release/$TARGET_ARCH"
 
-node ../zon-app-kit-v1/kit.mjs validate app.json openapi.json
+node ../zonapp-kit-v1/kit.mjs validate app.json openapi.json
 CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET_ARCH" go build -trimpath -o app main.go
 mkdir -p "$submission"
 podman build --network=none --platform "linux/$TARGET_ARCH" \
   --build-arg "APP_UID=$APP_UID" --tag "$image" .
 podman save --format oci-archive --output "$submission/$APP_ID.oci.tar" "$image"
-node ../zon-app-kit-v1/kit.mjs package app.json "$submission/$APP_ID.oci.tar" \
+node ../zonapp-kit-v1/kit.mjs package app.json "$submission/$APP_ID.oci.tar" \
   "$TARGET_ARCH" "$submission/$APP_ID.release.json"
 cp openapi.json "$submission/$APP_ID.openapi.json"
 ```

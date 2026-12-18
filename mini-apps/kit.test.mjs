@@ -16,8 +16,8 @@ test('the published kit validates its starter from outside the product workspace
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const builder = fileURLToPath(new URL('../scripts/package/build-mini-app-kit.mjs', import.meta.url));
   execFileSync(process.execPath, [builder, work], { cwd: work });
-  execFileSync('tar', ['-xzf', 'zon-app-kit-v1.tar.gz'], { cwd: work });
-  const kit = join(work, 'zon-app-kit-v1');
+  execFileSync('tar', ['-xzf', 'zonapp-kit-v1.tar.gz'], { cwd: work });
+  const kit = join(work, 'zonapp-kit-v1');
   const result = execFileSync(process.execPath, ['kit.mjs', 'validate', 'starter/app.json', 'starter/openapi.json'], { cwd: kit });
   assert.deepEqual(JSON.parse(result), entryPoints(manifest));
   const platform = JSON.parse(readFileSync(join(kit, 'platform.openapi.json'), 'utf8'));
