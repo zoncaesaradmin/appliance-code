@@ -34,6 +34,11 @@ authorized provider administrator of the linked Zonity. Water Can
 uses the shared menu, cart, checkout and order APIs. The app code for both
 lives in their own repositories.
 
+The platform catalog keeps the Water Can offering available to shared commerce
+when the standalone app is omitted. The platform controls availability and
+participation in either configuration. The app provides a Water Can workspace
+and uses the platform's existing item coverage screen.
+
 ## Runtime and storage
 
 Helm creates a restricted pod with an allocated numeric UID/GID and an app PVC.

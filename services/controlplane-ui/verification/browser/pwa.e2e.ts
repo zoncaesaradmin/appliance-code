@@ -30,42 +30,42 @@ test("standalone mini-app links open only from their declared workspaces", async
 
 test("shared commerce stays discoverable and orderable without mini-apps", async ({ page, arrange }) => {
   await arrange({});
-  const menu = { name: "Water can service", offering_slug: "water-can", provider_id: "terrace-water", provider_name: "Terrace Water" };
-  const refill = { id: "refill-20", product_id: "refill", name: "Water can refill", variant: "20 L",
+  const menu = { name: "Laundry service", offering_slug: "fixture-laundry", provider_id: "terrace-laundry", provider_name: "Terrace Laundry" };
+  const item = { id: "laundry-5", product_id: "wash", name: "Laundry wash", variant: "5 kg",
     price_minor: 4000, currency: "INR", provider_id: menu.provider_id, offering_slug: menu.offering_slug };
   await page.route(url => url.pathname === "/api/offering/v1/menus", route => {
     const query = new URL(route.request().url()).searchParams;
     expect(query.get("geo_zone_id")).toBe("greenwood");
-    return route.fulfill({ json: { menus: [menu], items: query.get("offering_slug") === menu.offering_slug ? [refill] : [] } });
+    return route.fulfill({ json: { menus: [menu], items: query.get("offering_slug") === menu.offering_slug ? [item] : [] } });
   });
   let added = false;
   await page.route(url => url.pathname === "/api/offering/v1/cart", route => {
     if (route.request().method() === "PUT") {
-      expect(route.request().postDataJSON()).toMatchObject({ geo_zone_id: "greenwood", item_id: refill.id, quantity: 1, version: 0 });
+      expect(route.request().postDataJSON()).toMatchObject({ geo_zone_id: "greenwood", item_id: item.id, quantity: 1, version: 0 });
       added = true;
       return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: {
       version: added ? 1 : 0,
-      lines: added ? [{ ...refill, quantity: 1, available: true }] : [],
-      groups: added ? [{ provider_id: menu.provider_id, provider_name: menu.provider_name, currency: "INR", total_minor: 4000, quote: "water-quote", available: true }] : []
+      lines: added ? [{ ...item, quantity: 1, available: true }] : [],
+      groups: added ? [{ provider_id: menu.provider_id, provider_name: menu.provider_name, currency: "INR", total_minor: 4000, quote: "fixture-quote", available: true }] : []
     } });
   });
   await page.setViewportSize(phone);
   await page.goto("/app/offerings");
-  await page.getByRole("link", { name: "Water can service" }).click();
-  await expect(page).toHaveURL(/\/app\/offerings\/water-can$/);
-  await expect(page.getByRole("heading", { name: "Water can service (by Terrace Water)" })).toBeVisible();
-  await page.getByRole("button", { name: "Add Water can refill 20 L" }).click();
-  await expect(page.getByRole("group", { name: "Quantity for Water can refill 20 L" }).getByRole("status")).toHaveText("1");
+  await page.getByRole("link", { name: "Laundry service" }).click();
+  await expect(page).toHaveURL(/\/app\/offerings\/fixture-laundry$/);
+  await expect(page.getByRole("heading", { name: "Laundry service (by Terrace Laundry)" })).toBeVisible();
+  await page.getByRole("button", { name: "Add Laundry wash 5 kg" }).click();
+  await expect(page.getByRole("group", { name: "Quantity for Laundry wash 5 kg" }).getByRole("status")).toHaveText("1");
   await page.getByRole("link", { name: "Cart, 1 item", exact: true }).click();
   await expect(page.getByRole("button", { name: "Review order" })).toBeVisible();
-  await expect(page.getByText("Water can refill · 20 L", { exact: true })).toBeVisible();
+  await expect(page.getByText("Laundry wash · 5 kg", { exact: true })).toBeVisible();
   await accessibility(page);
   for (const viewport of [phone, wide]) {
     await page.setViewportSize(viewport);
     await noOverflow(page);
-    await capture(page, `water-can-cart-${viewport.width}`);
+    await capture(page, `shared-commerce-cart-${viewport.width}`);
   }
 });
 
