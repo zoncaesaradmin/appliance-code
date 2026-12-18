@@ -1,8 +1,0 @@
-{
-  "apiVersion": "zon.app/v1",
-  "id": "example-notes",
-  "title": "Example notes",
-  "version": "0.1.0",
-  "audiences": ["customer"],
-  "runAsUser": 12001
-}

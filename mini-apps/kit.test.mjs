@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { entryPoints, fixtureGateway, validateAppContract, validateManifest } from './kit/kit.mjs';
+import { applicationDefinition, entryPoints, fixtureGateway, validateAppContract, validateManifest } from './kit/kit.mjs';
 
-const manifest = JSON.parse(readFileSync(new URL('kit/starter/app.json', import.meta.url), 'utf8'));
+const source = JSON.parse(readFileSync(new URL('kit/starter/openapi.json', import.meta.url), 'utf8'));
+const manifest = {
+  apiVersion: 'zon.app/v1', id: 'example-notes', title: 'Example notes', version: '0.1.0',
+  audiences: ['customer'], runAsUser: 12001,
+};
 
 test('the published kit validates and builds its starter offline outside the product workspace', t => {
   const work = mkdtempSync(join(tmpdir(), 'zon-kit-clean-room-'));
@@ -18,8 +22,15 @@ test('the published kit validates and builds its starter offline outside the pro
   execFileSync(process.execPath, [builder, work], { cwd: work });
   execFileSync('tar', ['-xzf', 'zonapp-kit-v1.tar.gz'], { cwd: work });
   const kit = join(work, 'zonapp-kit-v1');
-  const result = execFileSync(process.execPath, ['kit.mjs', 'validate', 'starter/app.json', 'starter/openapi.json'], { cwd: kit });
+  const result = execFileSync(process.execPath, ['kit.mjs', 'validate', 'starter/openapi.json'], { cwd: kit });
   assert.deepEqual(JSON.parse(result), entryPoints(manifest));
+  const generated = execFileSync(process.execPath, ['kit.mjs', 'manifest', '-'], { cwd: kit, input: JSON.stringify(source) });
+  assert.deepEqual(JSON.parse(generated), manifest);
+  const contract = execFileSync(process.execPath, ['kit.mjs', 'contract', 'starter/openapi.json'], { cwd: kit });
+  writeFileSync(join(work, 'app.json'), generated);
+  writeFileSync(join(work, 'openapi.json'), contract);
+  const legacy = execFileSync(process.execPath, ['kit.mjs', 'validate', '../app.json', '../openapi.json'], { cwd: kit });
+  assert.deepEqual(JSON.parse(legacy), JSON.parse(result));
   const platform = JSON.parse(readFileSync(join(kit, 'platform.openapi.json'), 'utf8'));
   assert.deepEqual(Object.keys(platform.paths).sort(), ['/api/app/v1/auth/session', '/api/provider/v1/auth/session']);
 
@@ -30,6 +41,13 @@ test('the published kit validates and builds its starter offline outside the pro
   const env = { ...process.env, GOPROXY: 'off', GOSUMDB: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '0' };
   execFileSync('go', ['test', './...'], { cwd: sdk, env });
   execFileSync('go', ['build', '-trimpath', '-o', 'app', '.'], { cwd: app, env: { ...env, GOOS: 'linux', GOARCH: 'amd64' } });
+});
+
+test('combined source derives only title and version from OpenAPI info', () => {
+  const { 'x-application': metadata, ...contract } = source;
+  assert.deepEqual(applicationDefinition(source), { manifest, contract });
+  assert.throws(() => applicationDefinition({ ...source, 'x-application': { ...metadata, version: '9.0.0' } }), /OpenAPI info/);
+  assert.throws(() => applicationDefinition({ ...source, 'x-application': { ...metadata, runAsUser: 0 } }), /runAsUser/);
 });
 
 test('manifest constrains route owners, version, audiences and workload identity', () => {

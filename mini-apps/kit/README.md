@@ -26,7 +26,7 @@ mkdir example-notes
 cd example-notes
 cp -R "$KIT/starter/." .
 cp -R "$KIT/go" ./miniapp-sdk
-node "$KIT/kit.mjs" validate app.json openapi.json
+node "$KIT/kit.mjs" validate openapi.json
 ```
 
 The starter uses the customer audience, the ID `example-notes` and UID
@@ -36,10 +36,14 @@ provider app, use the provider audience, the UI path
 `/provider/mini-apps/<id>/`, and the API prefix
 `/api/provider/v1/applications/<id>/`. Use the corresponding audience's cookie
 security scheme in OpenAPI (`__Host-app_session` for customer,
-`__Host-provider_session` for provider). Keep the OpenAPI and manifest
-versions equal and define at least one callable operation for each declared
-audience. When adopting the example for your own app, update the ID in the
-manifest, API contract, implementation and image tag together.
+`__Host-provider_session` for provider). Define at least one callable operation
+for each declared audience.
+
+Use `info.title` and `info.version` for your app's title and release version.
+The `x-application` extension holds `apiVersion`, `id`, `audiences`, and
+`runAsUser`. When adopting the example for your own app, update the ID in the
+extension, API paths, implementation, and image tag together. To inspect the
+derived manifest, run `node "$KIT/kit.mjs" manifest openapi.json`.
 
 ## 2. Run a small app behind the fixture gateway
 
@@ -57,7 +61,7 @@ ZONAPP_LISTEN_ADDR=127.0.0.1:8081 go run .
 Start the fixture gateway in a second terminal from inside `example-notes`.
 
 ```sh
-node ../zonapp-kit-v1/kit.mjs run app.json 8081 8080
+node ../zonapp-kit-v1/kit.mjs run openapi.json 8081 8080
 ```
 
 The gateway serves the app at `http://127.0.0.1:8080`. Test through that
@@ -141,7 +145,7 @@ the same revision. This library depends only on the Go standard library.
 
 ## 3. Build the image and hand it off
 
-From inside the app directory, set these variables from your manifest and the
+From inside the app directory, set these variables from `x-application` and the
 maintainer's requested bundle architecture. The Linux executable must be named
 `app` for the starter Containerfile.
 
@@ -152,21 +156,26 @@ TARGET_ARCH=amd64
 image="registry.local/mini-app-$APP_ID:bundled"
 submission="release/$TARGET_ARCH"
 
-node "$KIT/kit.mjs" validate app.json openapi.json
+node "$KIT/kit.mjs" validate openapi.json
 CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET_ARCH" go build -trimpath -o app .
 mkdir -p "$submission"
 podman build --network=none --platform "linux/$TARGET_ARCH" \
   --build-arg "APP_UID=$APP_UID" --tag "$image" .
 podman save --format oci-archive --output "$submission/$APP_ID.oci.tar" "$image"
-node "$KIT/kit.mjs" package app.json "$submission/$APP_ID.oci.tar" \
+node "$KIT/kit.mjs" package openapi.json "$submission/$APP_ID.oci.tar" \
   "$TARGET_ARCH" "$submission/$APP_ID.release.json"
-cp openapi.json "$submission/$APP_ID.openapi.json"
+node "$KIT/kit.mjs" contract openapi.json > "$submission/$APP_ID.openapi.json"
 ```
 
 Build one platform per submission. When rebuilding an archive, generate its
 descriptor in a new output directory or remove the old descriptor first.
-The package command creates a new file and computes the archive checksum
-and OCI image digest.
+The package command creates a new descriptor and computes the archive checksum
+and OCI image digest. The contract command exports the API document without
+the app metadata extension.
+
+Existing apps can keep separate `app.json` and `openapi.json` files. Use
+`validate app.json openapi.json`, pass `app.json` to `run` and `package`, and
+copy the validated OpenAPI file into the submission directory.
 
 Send the maintainers the three files from `release/$TARGET_ARCH` together.
 Send the matching app source revision, build instructions, and test results

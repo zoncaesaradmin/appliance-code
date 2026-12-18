@@ -84,6 +84,20 @@ export function validateAppContract(manifest, contract) {
   if (missing.length) throw new Error(`app OpenAPI is missing operations for ${missing.join(", ")}`);
 }
 
+export function applicationDefinition(source) {
+  if (!source || !Object.hasOwn(source, "x-application")) {
+    return { manifest: validateManifest(source) };
+  }
+  const { "x-application": metadata, ...contract } = source;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+      Object.hasOwn(metadata, "title") || Object.hasOwn(metadata, "version")) {
+    throw new Error("x-application must contain application metadata; put title and version in OpenAPI info");
+  }
+  const manifest = validateManifest({ ...metadata, title: contract.info?.title, version: contract.info?.version });
+  validateAppContract(manifest, contract);
+  return { manifest, contract };
+}
+
 export async function describeArtifact(manifest, archive, architecture) {
   if (!["amd64", "arm64"].includes(architecture)) throw new Error("architecture must be amd64 or arm64");
   const repository = `registry.local/mini-app-${manifest.id}`;
@@ -172,11 +186,24 @@ export function fixtureGateway(manifest, backendPort) {
 }
 
 async function main() {
-  const [command, manifestPath, first, second, third] = process.argv.slice(2);
-  if (!["validate", "run", "package"].includes(command) || !manifestPath) throw new Error("Usage: node kit.mjs validate MANIFEST | run MANIFEST BACKEND_PORT [GATEWAY_PORT] | package MANIFEST ARCHIVE ARCH DESCRIPTOR");
-  const manifest = validateManifest(JSON.parse(readFileSync(manifestPath, "utf8")));
+  const [command, sourcePath, first, second, third] = process.argv.slice(2);
+  if (!["validate", "run", "package", "manifest", "contract"].includes(command) || !sourcePath) {
+    throw new Error("Usage: node kit.mjs validate SOURCE [OPENAPI] | run SOURCE BACKEND_PORT [GATEWAY_PORT] | package SOURCE ARCHIVE ARCH DESCRIPTOR | manifest SOURCE | contract OPENAPI. Use - for stdin.");
+  }
+  const { manifest, contract } = applicationDefinition(JSON.parse(readFileSync(sourcePath === "-" ? 0 : sourcePath, "utf8")));
+  if (command === "manifest") console.log(JSON.stringify(manifest, null, 2));
+  if (command === "contract") {
+    if (!contract) throw new Error("contract requires OpenAPI with x-application metadata");
+    console.log(JSON.stringify(contract, null, 2));
+  }
   if (command === "validate") {
-    if (first) validateAppContract(manifest, JSON.parse(readFileSync(first, "utf8")));
+    if (first) {
+      const legacyContract = JSON.parse(readFileSync(first, "utf8"));
+      if (contract || Object.hasOwn(legacyContract ?? {}, "x-application")) {
+        throw new Error("use the single OpenAPI file when x-application metadata is present");
+      }
+      validateAppContract(manifest, legacyContract);
+    }
     console.log(JSON.stringify(entryPoints(manifest), null, 2));
   }
   if (command === "package" && first && second && third) {
