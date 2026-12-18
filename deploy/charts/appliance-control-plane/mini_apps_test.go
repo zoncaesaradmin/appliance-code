@@ -120,6 +120,18 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	if env["OFFERING_SVC_APP_CONTEXT_ADDR"]["value"] != ":8081" || env["OFFERING_SVC_IDENTITY_KEY"] == nil {
 		t.Fatal("the placement of Monthly Bills did not enable the scoped context listener")
 	}
+	service := findByKindAndName(docs, "Service", "offering-svc")
+	servicePorts := at(service, "spec", "ports").([]any)
+	contextPort := servicePorts[1].(map[string]any)
+	target, ok := contextPort["targetPort"].(string)
+	if !ok || len(target) > 15 || target != "app-context" || contextPort["name"] != target {
+		t.Fatalf("invalid named provider app context Service port: %v", contextPort)
+	}
+	container := foundationContainer(t, docs, "offering-svc")
+	containerPorts := container["ports"].([]any)
+	if containerPorts[1].(map[string]any)["name"] != target {
+		t.Fatalf("provider app context Service port %q is missing from the container", target)
+	}
 	appEnv := foundationEnv(foundationContainer(t, docs, name))
 	if appEnv["ZONAPP_PLATFORM_CONTEXT_ORIGIN"]["value"] != "http://offering-svc.ace-apps.svc.cluster.local:8081" {
 		t.Fatal("Monthly Bills is missing its private context origin")

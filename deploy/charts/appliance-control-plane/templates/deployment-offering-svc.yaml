@@ -76,7 +76,7 @@ spec:
             - name: http
               containerPort: {{ .Values.applicationServices.offeringSvc.service.port }}
             {{- if eq (include "appliance-control-plane.providerAppContextEnabled" .) "true" }}
-            - name: provider-app-context
+            - name: app-context
               containerPort: 8081
             {{- end }}
           securityContext:

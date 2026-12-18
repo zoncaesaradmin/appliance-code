@@ -14,8 +14,8 @@ spec:
       port: {{ .Values.applicationServices.offeringSvc.service.port }}
       targetPort: http
     {{- if eq (include "appliance-control-plane.providerAppContextEnabled" .) "true" }}
-    - name: provider-app-context
+    - name: app-context
       port: 8081
-      targetPort: provider-app-context
+      targetPort: app-context
     {{- end }}
 {{- end }}
