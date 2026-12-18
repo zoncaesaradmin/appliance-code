@@ -118,30 +118,13 @@ membership update and checks that the unit belongs to the selected Zonity.
 
 Implementation is deferred.
 
-## Adding a future application
+## Adding an application
 
-Follow the [module authoring contract](application-module-authoring.md) for compiled
-registration, API/UI agreement, scoped resources and durable side-effect boundaries.
-
-1. Agree its requirements, domain permissions, storage ownership and lifecycle.
-2. Implement a separate package with its own typed operations, repository and UI.
-3. Consume foundation authorization/participation, identity, approvals and delivery
-   through the smallest needed interfaces. Do not import their persistence models.
-4. Register its descriptor and audience routes explicitly in the composition root
-   and UI registry. Catalog definition, implementation and eligibility are separate.
-5. Test the module and its boundary contracts, including isolation and failures.
-
-UI modules declare scoped keys and mutation effects alongside their API adapters;
-use [the UI resource lifecycle](ui-resource-lifecycle.md) for targeted refresh,
-session isolation, draft safety and request-count tests. Complete responses update
-the affected card directly; composed resources reconcile once without reloading
-the workspace. This browser cache never replaces backend authorization.
-
-Compiled descriptors never download code. A definition-only catalog entry remains
-distinguishable from a runnable module. A new application normally uses the existing
-offering runtime and signed UI image; it does not require a pod, installer branch,
-profile/capability, or ingress rule per application. Deployment extraction requires
-a concrete operational reason and a separate cross-repository contract review.
+Use the [standalone Zonapp authoring guide](application-module-authoring.md).
+Keep app operations, data, and UI in the app repository. Consume the smallest
+documented platform APIs that serve the app. The signed app catalog selects
+each installed workload and its audience routes. Offering definition,
+availability and participation remain platform-owned.
 
 The `application-core` profile resolves the full application dependency chain.
 Commerce uses provider management, which requires application identity and

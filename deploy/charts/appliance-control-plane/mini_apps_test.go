@@ -12,31 +12,31 @@ func TestFreshMiniAppComposition(t *testing.T) {
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
 	descriptor := fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"pilot-fixture","version":"0.1.0","title":"Pilot fixture","audiences":["customer","provider"],"runAsUser":12001,"imageReference":%q}]`, image)
 	for _, tc := range []struct {
-		name, capabilities           string
-		compiled, standalone, active bool
+		name, capabilities string
+		selected, active   bool
 	}{
-		{"both apps", "commerce,provider-management,application-identity,application-auth", true, true, true},
-		{"compiled only", "commerce,provider-management,application-identity,application-auth", true, false, false},
-		{"standalone only", "provider-management,application-identity,application-auth", false, true, true},
-		{"neither", "commerce,provider-management,application-identity,application-auth", false, false, false},
-		{"core", "base", false, true, false},
+		{"with commerce", "commerce,provider-management,application-identity,application-auth", true, true},
+		{"without commerce", "provider-management,application-identity,application-auth", true, true},
+		{"omitted", "commerce,provider-management,application-identity,application-auth", false, false},
+		{"core", "base", true, false},
+		{"without application auth", "provider-management,application-identity", true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			compiled, apps := "[]", "[]"
-			if tc.compiled {
-				compiled = `["synthetic-app"]`
-			}
-			if tc.standalone {
+			apps := "[]"
+			if tc.selected {
 				apps = descriptor
 			}
 			docs := renderChart(t, append(foundationArgs("ace-apps"),
 				"--set", "config.enabledCapabilities={"+tc.capabilities+"}",
-				"--set-json", "config.compiledApplications="+compiled,
 				"--set-json", "miniApps="+apps)...)
 			cfg := findByKindAndName(docs, "ConfigMap", "ui-server-config")
 			metadata := at(cfg, "data", "APPLIANCE_UI_MINI_APPS").(string)
 			if strings.Contains(metadata, "pilot-fixture") != tc.active || strings.Contains(metadata, "imageReference") {
 				t.Fatalf("unexpected workspace metadata %s", metadata)
+			}
+			offering := findByKindAndName(docs, "IngressRoute", "offering-svc")
+			if strings.Contains(fmt.Sprint(at(offering, "spec", "routes")), "/applications/") {
+				t.Fatal("offering service must leave app routes to the selected workloads")
 			}
 			for _, kind := range []string{"PersistentVolume", "PersistentVolumeClaim", "Deployment", "Service", "NetworkPolicy", "IngressRoute"} {
 				if (findByKindAndName(docs, kind, name) != nil) != tc.active {
@@ -76,8 +76,14 @@ func TestFreshMiniAppComposition(t *testing.T) {
 				t.Fatal("mini-app ingress must keep browser credentials and unverified identities off the workload boundary")
 			}
 			ingress := findByKindAndName(docs, "IngressRoute", name)
-			if matches := fmt.Sprint(at(ingress, "spec", "routes")); strings.Count(matches, "Method(`GET`) || Method(`HEAD`)") != 2 {
+			matches := fmt.Sprint(at(ingress, "spec", "routes"))
+			if strings.Count(matches, "Method(`GET`) || Method(`HEAD`)") != 2 {
 				t.Fatal("each standalone UI route must only forward static reads")
+			}
+			for _, audience := range []string{"customer", "provider"} {
+				if !strings.Contains(matches, "/api/"+audience+"/v1/applications/pilot-fixture/") {
+					t.Fatalf("missing scoped app route for %s", audience)
+				}
 			}
 			deployment := findByKindAndName(docs, "Deployment", name)
 			if at(deployment, "spec", "template", "spec", "nodeSelector", "kubernetes.io/hostname") != "prime" ||

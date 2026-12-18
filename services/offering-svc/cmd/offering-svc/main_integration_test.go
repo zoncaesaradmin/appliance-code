@@ -48,7 +48,6 @@ func TestProductionCompositionAgreement(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
-			t.Setenv("OFFERING_SVC_COMPILED_APPLICATIONS", "[]")
 			t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", "")
 			if tt.billing {
 				t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", ":8081")

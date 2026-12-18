@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
-import { installedMiniAppPath } from "../../offerings/MiniAppLinks";
+import { installedMiniApp } from "../../offerings/MiniAppLinks";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction, useResource } from "../../platform/useResource";
@@ -21,17 +21,17 @@ async function menuDirectory(zone: string, slug: string, signal: AbortSignal): P
   }
 }
 
-const waterCanOffering = "water-can";
-export function waterCanAppLink(zone: string) {
-  const path = installedMiniAppPath("customer", waterCanOffering);
-  return path && `${path}?${new URLSearchParams({ zone_id: zone })}`;
+function customerAppLink(path: string, zone: string) {
+  return `${path}?${new URLSearchParams({ zone_id: zone })}`;
 }
 
-export function WaterCanAppEntry() {
+export function MiniAppOfferingEntry({ pathname }: { pathname: string }) {
   const membership = useCustomerOfferingContext();
+  const app = installedMiniApp("customer", pathname.slice("/app/offerings/".length));
+  if (!app) return null;
   return <section className="workspace-resource workspace-section">
-    <WorkspacePageHeading title="Water Can" />
-    <a className="button button--primary" href={waterCanAppLink(membership.zone_id)}>Open Water Can</a>
+    <WorkspacePageHeading title={app.title} />
+    <a className="button button--primary" href={customerAppLink(app.path, membership.zone_id)}>Open {app.title}</a>
   </section>;
 }
 
@@ -48,10 +48,10 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
       empty={resource.data && !offerings.size && !cursor ? "No offerings are available in this zonity right now." : undefined} />
     {offerings.size > 0 ? <ul className="offering-menu-list">
       {[...offerings].map(([slug, name]) => {
-        const external = slug === waterCanOffering ? waterCanAppLink(zone) : undefined;
+        const app = installedMiniApp("customer", slug);
         const label = <>{name}<span aria-hidden="true">›</span></>;
-        return <li key={slug}>{external
-          ? <a className="offering-menu-entry" href={external}>{label}</a>
+        return <li key={slug}>{app
+          ? <a className="offering-menu-entry" href={customerAppLink(app.path, zone)}>{label}</a>
           : <ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{label}</ResourceLink>}</li>;
       })}
     </ul> : resource.data === null && !error && !resource.refreshing && <p>Offerings are unavailable right now.</p>}

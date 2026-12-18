@@ -5,9 +5,9 @@ A Zonapp is a mini-app built for the Zonited platform.
 Start with `zonapp-kit-v1.tar.gz` from the Zon maintainers and an empty app
 directory. You can build and test here with your regular app toolchain, without
 checking out the appliance repositories or building an appliance image. This
-walkthrough uses Node.js 22 or newer for the kit, Go 1.22 or newer for a
-standard-library example, plus `tar`, `curl`, and Podman with a running Linux
-engine. Use any app toolchain that produces a compatible Linux image.
+walkthrough uses Node.js 22 or newer for the kit tools, Go 1.22 or newer for
+Example Notes, plus `tar`, `curl`, and Podman with a running Linux engine.
+Use any app toolchain that produces a compatible Linux image.
 
 Before preparing a release submission, agree on a unique app ID and a UID in
 the 12000–12999 range with the maintainers. Also confirm which appliance
@@ -24,7 +24,8 @@ export KIT="$(pwd -P)/zonapp-kit-v1"
 
 mkdir example-notes
 cd example-notes
-cp "$KIT/starter/app.json" "$KIT/starter/openapi.json" "$KIT/starter/Containerfile" .
+cp -R "$KIT/starter/." .
+cp -R "$KIT/go" ./miniapp-sdk
 node "$KIT/kit.mjs" validate app.json openapi.json
 ```
 
@@ -42,68 +43,15 @@ manifest, API contract, implementation and image tag together.
 
 ## 2. Run a small app behind the fixture gateway
 
-Save the following as `main.go` beside the starter files. It serves the starter's
-read-only note endpoint and a public UI shell. The response includes the
-authenticated caller's account so you can check which fixture reached the app.
-
-```go
-package main
-
-import (
-    "encoding/json"
-    "io"
-    "log"
-    "net/http"
-    "os"
-)
-
-func main() {
-    addr := os.Getenv("ZONAPP_LISTEN_ADDR")
-    if addr == "" {
-        addr = ":8080"
-    }
-
-    mux := http.NewServeMux()
-    for _, path := range []string{"/health/live", "/health/ready"} {
-        mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-            w.WriteHeader(http.StatusOK)
-        })
-    }
-
-    mux.HandleFunc("GET /app/mini-apps/example-notes/{$}", func(w http.ResponseWriter, r *http.Request) {
-        w.Header().Set("Content-Type", "text/html; charset=utf-8")
-        io.WriteString(w, `<!doctype html><title>Example notes</title>
-<h1>Example notes</h1><a href="/api/customer/v1/applications/example-notes/note">Open my note</a>
-`)
-    })
-
-    mux.HandleFunc("GET /api/customer/v1/applications/example-notes/note", func(w http.ResponseWriter, r *http.Request) {
-        account := r.Header.Get("X-Appliance-Operator-Account-ID")
-        user := r.Header.Get("X-Appliance-Operator-User-ID")
-        if account == "" || user == "" ||
-            r.Header.Get("X-Appliance-Auth-Audience") != "customer" ||
-            r.Header.Get("X-Appliance-Auth-Domain") != "application" ||
-            r.Header.Get("X-Appliance-Auth-Method") != "mobile_otp" {
-            http.Error(w, "customer session required", http.StatusForbidden)
-            return
-        }
-
-        w.Header().Set("Content-Type", "application/json")
-        w.Header().Set("Cache-Control", "private, no-store")
-        json.NewEncoder(w).Encode(map[string]string{
-            "account": account,
-            "note":    "Your first Zon mini-app is running.",
-        })
-    })
-
-    log.Fatal(http.ListenAndServe(addr, mux))
-}
-```
+The included [`main.go`](starter/main.go) serves a public UI shell and a
+read-only note. The note response includes the authenticated caller's account
+so you can check which fixture reached the app. The Go helpers are compiled
+into the same app binary.
 
 Start the app in one terminal from inside `example-notes`.
 
 ```sh
-ZONAPP_LISTEN_ADDR=127.0.0.1:8081 go run main.go
+ZONAPP_LISTEN_ADDR=127.0.0.1:8081 go run .
 ```
 
 Start the fixture gateway in a second terminal from inside `example-notes`.
@@ -164,6 +112,33 @@ that a record created in one account is inaccessible from the other. Write
 structured app logs under `/data/zon/logs/mini-app-<id>/application.log` and
 exclude session material, request bodies, and secrets.
 
+### Use the Go library in an existing app
+
+From your Go app's repository, copy the kit's `go/` directory into a new
+`miniapp-sdk/` directory and add a local module reference.
+
+```sh
+cp -R "$KIT/go" ./miniapp-sdk
+go mod edit -require=miniapp/sdk@v0.1.0 \
+  -replace=miniapp/sdk=./miniapp-sdk
+```
+
+Import `miniapp/sdk`. Check in the copied source and
+record the kit archive checksum with your build inputs so teammates can use
+the same revision. This library depends only on the Go standard library.
+
+- `NewServer` supplies the default port and HTTP timeouts. Set
+  `ZONAPP_LISTEN_ADDR=127.0.0.1:8081` when running the starter locally.
+- `RegisterHealth` adds the appliance probe paths. Give a stateful app a
+  readiness function that checks its own storage. Pass `nil` for a stateless app.
+- `OpenLogger` writes JSON to stdout and the appliance log file when configured
+  with `ZON_APP_LOG_PATH`.
+- `PrincipalFromRequest` reads the account and user from identity headers
+  replaced by the gateway for the requested customer or provider audience.
+  Keep the app listener private and apply app-owned authorization to each
+  operation and record. Consume platform-owned roles and membership through
+  their documented APIs.
+
 ## 3. Build the image and hand it off
 
 From inside the app directory, set these variables from your manifest and the
@@ -177,13 +152,13 @@ TARGET_ARCH=amd64
 image="registry.local/mini-app-$APP_ID:bundled"
 submission="release/$TARGET_ARCH"
 
-node ../zonapp-kit-v1/kit.mjs validate app.json openapi.json
-CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET_ARCH" go build -trimpath -o app main.go
+node "$KIT/kit.mjs" validate app.json openapi.json
+CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET_ARCH" go build -trimpath -o app .
 mkdir -p "$submission"
 podman build --network=none --platform "linux/$TARGET_ARCH" \
   --build-arg "APP_UID=$APP_UID" --tag "$image" .
 podman save --format oci-archive --output "$submission/$APP_ID.oci.tar" "$image"
-node ../zonapp-kit-v1/kit.mjs package app.json "$submission/$APP_ID.oci.tar" \
+node "$KIT/kit.mjs" package app.json "$submission/$APP_ID.oci.tar" \
   "$TARGET_ARCH" "$submission/$APP_ID.release.json"
 cp openapi.json "$submission/$APP_ID.openapi.json"
 ```

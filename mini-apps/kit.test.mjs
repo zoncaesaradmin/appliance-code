@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { entryPoints, fixtureGateway, validateAppContract, validateManifest } fr
 
 const manifest = JSON.parse(readFileSync(new URL('kit/starter/app.json', import.meta.url), 'utf8'));
 
-test('the published kit validates its starter from outside the product workspace', t => {
+test('the published kit validates and builds its starter offline outside the product workspace', t => {
   const work = mkdtempSync(join(tmpdir(), 'zon-kit-clean-room-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const builder = fileURLToPath(new URL('../scripts/package/build-mini-app-kit.mjs', import.meta.url));
@@ -22,6 +22,14 @@ test('the published kit validates its starter from outside the product workspace
   assert.deepEqual(JSON.parse(result), entryPoints(manifest));
   const platform = JSON.parse(readFileSync(join(kit, 'platform.openapi.json'), 'utf8'));
   assert.deepEqual(Object.keys(platform.paths).sort(), ['/api/app/v1/auth/session', '/api/provider/v1/auth/session']);
+
+  const app = join(work, 'example-notes');
+  cpSync(join(kit, 'starter'), app, { recursive: true });
+  const sdk = join(app, 'miniapp-sdk');
+  cpSync(join(kit, 'go'), sdk, { recursive: true });
+  const env = { ...process.env, GOPROXY: 'off', GOSUMDB: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '0' };
+  execFileSync('go', ['test', './...'], { cwd: sdk, env });
+  execFileSync('go', ['build', '-trimpath', '-o', 'app', '.'], { cwd: app, env: { ...env, GOOS: 'linux', GOARCH: 'amd64' } });
 });
 
 test('manifest constrains route owners, version, audiences and workload identity', () => {

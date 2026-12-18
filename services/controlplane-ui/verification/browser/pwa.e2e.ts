@@ -7,7 +7,6 @@ const wide = { width: 1440, height: 900 };
 test("standalone mini-app links open only from their declared workspaces", async ({ page, arrange }) => {
   await arrange({});
   await page.addInitScript(() => Object.assign(window, {
-    ZON_COMPILED_APPLICATIONS: [],
     ZON_MINI_APPS: [
       { id: "private-notes", title: "Private notes", audiences: ["customer"] },
       { id: "stock-notes", title: "Stock notes", audiences: ["provider"] }
@@ -29,9 +28,8 @@ test("standalone mini-app links open only from their declared workspaces", async
   await expect(page.getByRole("heading", { name: "Standalone stock notes" })).toBeVisible();
 });
 
-test("Water Can stays discoverable and orderable without Monthly Bills", async ({ page, arrange }) => {
+test("shared commerce stays discoverable and orderable without mini-apps", async ({ page, arrange }) => {
   await arrange({});
-  await page.addInitScript(() => Object.assign(window, { ZON_COMPILED_APPLICATIONS: [] }));
   const menu = { name: "Water can service", offering_slug: "water-can", provider_id: "terrace-water", provider_name: "Terrace Water" };
   const refill = { id: "refill-20", product_id: "refill", name: "Water can refill", variant: "20 L",
     price_minor: 4000, currency: "INR", provider_id: menu.provider_id, offering_slug: menu.offering_slug };

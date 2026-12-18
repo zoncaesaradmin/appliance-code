@@ -1,4 +1,4 @@
-// module-manifest exports the compiled backend/catalog contract for local
+// module-manifest exports the mounted offering API routes and catalog for local
 // verification. It is not part of runtime startup or a dynamic module loader.
 package main
 
@@ -19,7 +19,7 @@ func writeManifest(out io.Writer) error {
 	return json.NewEncoder(out).Encode(struct {
 		Components   []application.Descriptor `json:"components"`
 		CatalogSlugs []string                 `json:"catalog_slugs"`
-	}{application.CompiledManifest(true), slugs})
+	}{application.CoreManifest(true), slugs})
 }
 func main() {
 	if err := writeManifest(os.Stdout); err != nil {

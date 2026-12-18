@@ -1,4 +1,4 @@
-import { offeringModules } from "../../offerings/registry";
+import { installedMiniApp } from "../../offerings/MiniAppLinks";
 import { ActionFeedback, ResourceState } from "./components";
 import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
 import { OfferingRow } from "./OfferingRow";
@@ -10,10 +10,10 @@ export function ProviderOfferingsPage(props: { providerID: string }) {
     <h1 className="sr-only">Offerings</h1>
     <ResourceState {...catalog} label="offerings" empty={offerings?.length === 0 ? "No offerings are available." : undefined} />
     {!!offerings?.length && !catalog.error && <ul className="provider-resource-list" aria-label="Offerings">{offerings.map((item) => {
-      const canOpen = hasEnabledParticipation(item) && item.runnable && item.authorized_actions.includes("open") && offeringModules.entry(item.slug, "provider");
+      const canOpen = hasEnabledParticipation(item) && item.runnable && item.authorized_actions.includes("open");
       return <OfferingRow key={item.slug} offering={item} canManage={canManage} saving={action.workingFor(item.slug) || catalog.refreshing}
         onToggle={(enabled) => setEnabled(item.slug, enabled)} onRequest={() => requestAccess(item.slug)}
-        openPath={canOpen ? `/provider/offerings/${item.slug}` : undefined} />;
+        openPath={canOpen ? installedMiniApp("provider", item.slug)?.path : undefined} />;
     })}</ul>}
     <ActionFeedback {...action} resourceReportsRefresh />
   </section>;

@@ -1,4 +1,3 @@
-import { offeringModules } from "../../offerings/registry";
 import { MiniAppLinks } from "../../offerings/MiniAppLinks";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
@@ -11,7 +10,6 @@ export function CustomerDashboard() {
   const summary = activity.data?.summary;
   return <section className="workspace-page customer-dashboard">
     <h1 className="sr-only">Dashboard</h1>
-    {offeringModules.customerDashboard().map(({ slug, Component }) => <Component key={slug} />)}
     <MiniAppLinks audience="customer" />
     <ResourceState {...activity} label="order summary" />
     {summary && !activity.error && <ResourceLink className="workspace-resource customer-dashboard__orders" href="/app/activity" aria-label="View order activity">

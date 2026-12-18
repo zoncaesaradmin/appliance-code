@@ -55,7 +55,6 @@ func main() {
 		OperatorHost:             cfg.OperatorHost,
 		CustomerHost:             cfg.CustomerHost,
 		WorkspaceHostsConfigured: cfg.WorkspaceHostsConfigured,
-		CompiledApplications:     cfg.CompiledApplications,
 		MiniAppNavigation:        cfg.MiniAppNavigation,
 	}, cp, appLogger)
 	if err != nil {

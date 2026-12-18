@@ -202,9 +202,8 @@ func (r *Runtime) Manifest() []Descriptor {
 // foundation's availability projection. Metadata/catalog entries cannot add one.
 func (r *Runtime) CatalogModules() []foundation.Module { return CatalogModules(r.Manifest()) }
 
-// CatalogModules converts compiled descriptors using the same logic as Runtime.
-// Startup may construct foundation from this metadata before binding application
-// handlers. All mounts must subsequently pass New before the server is exposed.
+// CatalogModules projects implementation metadata into offering availability.
+// It is shared by the runtime and signed standalone app integrations.
 func CatalogModules(descriptors []Descriptor) []foundation.Module {
 	result := []foundation.Module{}
 	for _, d := range descriptors {

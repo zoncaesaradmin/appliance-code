@@ -174,16 +174,10 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		return nil, nil, errors.New("invalid offering catalog")
 	}
 	geoOrigin, identityOrigin := os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_IDENTITY_URL")
-	selected, err := application.SelectedApplications(os.Getenv("OFFERING_SVC_COMPILED_APPLICATIONS"))
-	if err != nil {
-		return nil, nil, fmt.Errorf("invalid OFFERING_SVC_COMPILED_APPLICATIONS: %w", err)
-	}
 	monthlyBillsInstalled := os.Getenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR") != ""
-	modules := application.CatalogModules(selected)
+	var modules []foundation.Module
 	if monthlyBillsInstalled {
-		modules = append(modules, application.CatalogModules([]application.Descriptor{
-			{CatalogSlug: "monthly-fee", Audiences: []string{"customer", "provider"}},
-		})...)
+		modules = application.CatalogModules([]application.Descriptor{{CatalogSlug: "monthly-fee", Audiences: []string{"customer", "provider"}}})
 	}
 	registry, err := foundation.NewModuleRegistry(definitions, modules)
 	if err != nil {

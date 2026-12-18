@@ -145,11 +145,9 @@ Operator offering catalog and approval routes are proxied to offering-svc; provi
 profile listings remain proxied to provider-svc. The overview proxy performs two
 offering-owner reads and one internal `GET /internal/v1/provider-statistics` count
 request. That count and `GET /internal/v1/providers/{providerID}?actor_id=...` are
-authenticated owner APIs, never public browser routes. Compiled customer/provider
-applications use `/api/customer/v1/applications/` and
-`/api/provider/v1/applications/` respectively, with cookie-only audience bridges
-and module-owned business authorization. Prefix routing selects the owner before
-resource handler dispatch.
+authenticated owner APIs. Selected customer and provider mini-apps use
+`/api/customer/v1/applications/{id}/` and `/api/provider/v1/applications/{id}/`
+with cookie-only audience bridges and app-owned business authorization.
 
 Customer GET /api/offering/v1/offerings and POST/GET /api/offering/v1/orders use the
 customer-session authentication boundary. They cannot use appliance administrator
@@ -220,13 +218,14 @@ from the customer's active memberships. Provider staff can open the app at
 `/provider/mini-apps/water-can/`. Shared platform APIs still own menu variants,
 coverage, the cart, purchases and order progress.
 
-### Monthly fee
+### Monthly Bills
 
-In the provider profile, choose **Internal provider**, use your current location or a
-map pin, and select a nearby Zonity. **Request to manage** sends the Zonity ID using
-the signed-in provider session. The provider name comes from the verified Zonity
-name with the suffix “Administration”. The current policy records the approved claim
-and creates the provider, Zonity link and first provider administrator together.
+An internal provider administrator can issue bills for the managed Zonity.
+To set up the provider, use the same mobile number to join the Zonity in the
+customer app. Once membership is active, choose **Internal provider** in the
+provider profile and search near the Zonity. **Request to manage** creates the
+provider profile and links the Zonity on approval.
+
 | Workspace route | Behavior |
 | --- | --- |
 | `/provider/mini-apps/monthly-fee/` | The signed Monthly Bills mini-app lets administrators select a month, review active recipients and issue bills. Exclusions carry forward. Authorized provider staff can record payments received outside the appliance. |

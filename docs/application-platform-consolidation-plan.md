@@ -1,5 +1,7 @@
 # Application platform consolidation plan
 
+> Historical design. See the [standalone Zonapp guide](application-module-authoring.md) for the current application workflow.
+
 - Date: 2026-12-09
 - Status: implemented locally; qualification and limits recorded in the execution report
 - Scope: appliance-code, appliance-ctl and appliance-release as one product

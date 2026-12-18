@@ -1,5 +1,4 @@
 import { ResourceLink } from "../platform/ResourceLink";
-import type { ComponentType } from "react";
 import "./provider-statistics.css";
 
 export type OfferingMetric = {
@@ -14,13 +13,6 @@ export type ProviderOfferingStatistics = {
 };
 
 type DetailMetric = OfferingMetric & { breakdown?: readonly DetailMetric[]; href?: string };
-
-/** Each module chooses the metrics, status labels and reporting periods it can support. */
-export type ProviderOfferingDashboard = {
-  loadStatistics: (providerID: string, signal: AbortSignal) => Promise<ProviderOfferingStatistics>;
-  Summary?: ComponentType<{ statistics: ProviderOfferingStatistics }>;
-  Detail?: ComponentType<{ statistics: ProviderOfferingStatistics }>;
-};
 
 const formatCount = new Intl.NumberFormat();
 

@@ -1,5 +1,4 @@
 import React from "react";
-import { offeringModules } from "../offerings/registry";
 import { ApplicationWorkspacePage } from "../pages/ApplicationWorkspacePage";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
@@ -28,7 +27,6 @@ export function ApplicationShell(props: { pathname: string; authenticated: boole
             accountLinks={[
               { label: "Profile", path: "/app/account" },
               { label: "My Zonities", path: customerMembershipStatusPath },
-              ...offeringModules.customerAccountLinks(),
               { label: "Settings", path: "/app/settings" }
             ]}
             onLogout={props.onLogout}

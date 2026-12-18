@@ -96,7 +96,6 @@ data:
   APPLIANCE_UI_PROVIDER_HOST: {{ .Values.applicationServices.providerSvc.ingress.host | quote }}
   APPLIANCE_UI_CUSTOMER_HOST: {{ .Values.ui.customerHost | quote }}
   APPLIANCE_UI_OPERATOR_HOST: {{ .Values.ui.operatorHost | quote }}
-  APPLIANCE_UI_COMPILED_APPLICATIONS: {{ include "appliance-control-plane.compiledApplicationSelection" . | quote }}
   APPLIANCE_UI_MINI_APPS: {{ include "appliance-control-plane.miniAppNavigation" . | quote }}
   APPLIANCE_CONTROL_PLANE_BASE_URL: {{ include "appliance-control-plane.uiControlPlaneBaseURL" . | quote }}
   APPLIANCE_CONTROL_PLANE_INTERNAL_BASE_URL: {{ include "appliance-control-plane.uiControlPlaneInternalBaseURL" . | quote }}

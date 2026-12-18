@@ -11,10 +11,12 @@ The normal flow is: `appliance-code` produces product artifacts → `appliance-r
 See [PROJECT.md](PROJECT.md) for the shared functional model and working
 guidelines across all three repositories.
 
-Product repo for the appliance. V1 now ships two always-running product-facing
-services: the control plane and a separate React/TypeScript control-plane UI
-service. The repo is laid out for multiple independently versioned services and
-their client SDKs, not as a single-service codebase:
+The platform owns shared services, workspaces, APIs, and deployment charts.
+Develop app-specific screens and logic as [standalone Zonapps](docs/application-module-authoring.md).
+The [appliance release loop](https://github.com/zoncaesaradmin/appliance-release/blob/main/docs/developer-guide.md#run-an-appliance-release)
+selects their reviewed artifacts and builds the signed appliance packs.
+
+Repository entry points:
 
 - `services/controlplane/` — the control-plane service (its own Go module and Makefile)
 - `services/controlplane-ui/` — the appliance browser SPA and static UI host (its own module and build wiring)

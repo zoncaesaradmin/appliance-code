@@ -1,0 +1,98 @@
+package sdk
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPrincipalFromRequest(t *testing.T) {
+	tests := []struct {
+		name     string
+		audience Audience
+		change   func(http.Header)
+		allowed  bool
+	}{
+		{name: "customer", audience: Customer, allowed: true},
+		{name: "provider", audience: Provider, allowed: true},
+		{name: "unknown audience", audience: "operator"},
+		{name: "missing account", audience: Customer, change: func(h http.Header) {
+			h.Del("X-Appliance-Operator-Account-ID")
+		}},
+		{name: "another audience", audience: Customer, change: func(h http.Header) {
+			h.Set("X-Appliance-Auth-Audience", string(Provider))
+		}},
+		{name: "wrong domain", audience: Customer, change: func(h http.Header) {
+			h.Set("X-Appliance-Auth-Domain", "appliance")
+		}},
+		{name: "wrong method", audience: Customer, change: func(h http.Header) {
+			h.Set("X-Appliance-Auth-Method", "password")
+		}},
+		{name: "duplicate user", audience: Customer, change: func(h http.Header) {
+			h.Add("X-Appliance-Operator-User-ID", "other-user")
+		}},
+		{name: "multiple account values", audience: Customer, change: func(h http.Header) {
+			h.Set("X-Appliance-Operator-Account-ID", "account,other-account")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("X-Appliance-Auth-Audience", string(tt.audience))
+			r.Header.Set("X-Appliance-Auth-Domain", "application")
+			r.Header.Set("X-Appliance-Auth-Method", "mobile_otp")
+			r.Header.Set("X-Appliance-Operator-Account-ID", "account")
+			r.Header.Set("X-Appliance-Operator-User-ID", "user")
+			if tt.change != nil {
+				tt.change(r.Header)
+			}
+			principal, allowed := PrincipalFromRequest(r, tt.audience)
+			if allowed != tt.allowed {
+				t.Fatalf("allowed = %t, want %t", allowed, tt.allowed)
+			}
+			want := Principal{}
+			if tt.allowed {
+				want = Principal{AccountID: "account", UserID: "user"}
+			}
+			if principal != want {
+				t.Errorf("principal = %+v, want %+v", principal, want)
+			}
+		})
+	}
+}
+
+func TestRegisterHealthSeparatesReadinessFromLiveness(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterHealth(mux, func(context.Context) error { return errors.New("storage check details") })
+	for path, want := range map[string]int{"/health/live": http.StatusOK, "/health/ready": http.StatusServiceUnavailable} {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != want || strings.Contains(recorder.Body.String(), "storage check details") {
+			t.Errorf("%s returned %d %q", path, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
+func TestOpenLoggerWritesToAppLog(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "application.log")
+	logger, closeLog, err := OpenLogger(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger.Info("app_started", "address", ":8080")
+	if err := closeLog(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"msg":"app_started"`) {
+		t.Errorf("missing structured log entry in %q", data)
+	}
+}

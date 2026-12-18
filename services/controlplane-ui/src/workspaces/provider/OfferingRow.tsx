@@ -1,4 +1,3 @@
-import { ResourceLink } from "../../platform/ResourceLink";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { StatusBadge, type StatusTone } from "../../platform/components/StatusBadge";
 import type { CatalogOffering } from "./api/types";
@@ -30,7 +29,7 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
   const reviewNote = access?.reviewed_by !== "system:approval-policy" && access?.review_reason?.trim();
   const description = offering.description?.trim();
   return <li className="workspace-resource workspace-row provider-resource-row provider-offering-row">
-    <h2 className="workspace-row__title">{openPath ? <ResourceLink href={openPath} aria-label={`Open ${offering.name}`}>{offering.name}</ResourceLink> : offering.name}</h2>
+    <h2 className="workspace-row__title">{openPath ? <a href={openPath} aria-label={`Open ${offering.name}`}>{offering.name}</a> : offering.name}</h2>
     <div className="provider-resource-row__controls" role="group" aria-label="Status">
       <StatusBadge status={status.label} label={status.label} tone={status.tone} title={status.hint} />
       <ToggleSwitch name={offering.name} enabled={enabled} disabled={(!canToggle && !(canRequest && !enabled)) || saving} showState={false}

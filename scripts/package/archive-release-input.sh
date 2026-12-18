@@ -91,8 +91,6 @@ Options:
                                    corresponding --extra-oci-image.
   --mini-app-input-dir DIR          Reviewed *.release.json, *.oci.tar and
                                     *.openapi.json inputs named by app ID.
-                                    Optional compiled-applications.json selects
-                                    compiled apps for this signed input.
   --k3s-version VERSION            Pinned K3s version. Required.
   --deployment-topology TOPOLOGY   Required immutable deployment topology.
                                    The only currently accepted value is

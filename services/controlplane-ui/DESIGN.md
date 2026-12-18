@@ -173,20 +173,15 @@ operator unavailability have short visible labels. The status reflects access
 and provider enablement. The provider switch reflects the saved configuration;
 the same switch requests access or changes enablement according to `authorized_actions`. Disabled
 operator availability can still leave a provider's enabled participation visible
-so the provider can turn it off if authorized. Module links require the returned `open` action,
-runnable metadata and a registered audience entry.
+so the provider can turn it off if authorized. The provider Offerings page
+links to an installed app when its catalog entry is runnable and returns the
+`open` action. Both dashboards list signed apps for their audience.
 
-`src/offerings/registry.ts` owns the small compiled offering navigation registry.
-Registrations declare a stable slug, page components by audience, and any account
-link, existing route alias, or dashboard contribution. The workspace bootstrap
-supplies the signed chart's resolved selection. Monthly Bills registers `/app/bills`
-and the due card through that registry. An omitted module's reserved routes show
-the offering-not-found view. Ordinary catalog entries can still resolve through
-generic commerce. Duplicate IDs and aliases that collide with other workspace
-pages are rejected during registration.
-Catalog `runnable` is independent of availability and participation. The offering
-name links to its workspace only when a runnable module has a matching provider
-UI registration and the provider has the `open` action.
+The workspace bootstrap supplies mini-app navigation from the signed chart
+selection. A customer offering whose slug matches a selected app uses that
+app's customer screen with the selected Zonity. Other offerings use shared
+commerce. App pages load through normal browser navigation to their own
+workloads.
 
 Provider/operator shell and responsive styles live in their owner `shell.css`
 files and are imported by their respective shells. `styles.css` no longer contains

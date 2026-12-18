@@ -12,7 +12,6 @@ import { ProviderToolsPage } from "../workspaces/provider/ToolsPage";
 import { OfferingStatisticsPage } from "../workspaces/provider/OfferingStatisticsPage";
 import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
 import { ProviderWork } from "../workspaces/commerce/Orders";
-import { offeringModules } from "../offerings/registry";
 import { ResourceLink } from "../platform/ResourceLink";
 import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountPages";
 
@@ -30,12 +29,6 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   }
   const statisticsSlug = providerStatisticsSlug(props.pathname);
   if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
-  const module = offeringModules.resolve(props.pathname);
-  if (module) {
-    if (!module.Component) return <section className="workspace-page"><h1>Offering page not found</h1><ResourceLink href="/provider">Back to dashboard</ResourceLink></section>;
-    if (!provider) return <section className="workspace-page"><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><ResourceLink href="/provider/profile">Complete profile</ResourceLink></section>;
-    return <module.Component key={provider.id} pathname={props.pathname} />;
-  }
   const route = providerRoute(props.pathname);
   if (!route) return <section className="workspace-page"><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;

@@ -118,9 +118,6 @@ config:
   # generic capability set for install-time RBAC and token mounts; it never
   # owns a separate profile or feature-policy mapping.
   enabledCapabilities: []
-  # Bundled compiled applications selected for the product. The chart only
-  # activates these in profiles that include the application prerequisites.
-  compiledApplications: []
   # Product LAN instance label (single DNS label). zonctl sets this from
   # --appliance-name; FQDN is applianceName.dnsZoneName.
   applianceName: ""

@@ -101,42 +101,6 @@ func TestSharedHostDoesNotReactivateLegacyAudiencePrefix(t *testing.T) {
 	}
 }
 
-func TestCompiledApplicationSelectionMetadata(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	mustWriteFile(t, filepath.Join(root, "host-metadata.js"), "/* shared metadata */")
-	logger, err := uilogging.NewWithWriter("debug", os.Stdout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		name, selection string
-		invalid         bool
-	}{
-		{"included", `["synthetic-app"]`, false},
-		{"omitted", `[]`, false},
-		{"malformed", `null`, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			handler, err := New(Config{StaticDir: root, CompiledApplications: tc.selection}, fakeControlPlane{}, logger)
-			if tc.invalid {
-				if err == nil {
-					t.Fatal("invalid application selection accepted")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			w := httptest.NewRecorder()
-			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/host-metadata.js", nil))
-			if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), "window.ZON_COMPILED_APPLICATIONS="+tc.selection+";") {
-				t.Fatalf("application metadata: %d %s", w.Code, w.Body.String())
-			}
-		})
-	}
-}
-
 func TestMiniAppNavigationMetadata(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

@@ -1,13 +1,5 @@
-import type { CatalogOffering } from "./api/types";
 import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
-import { providerResources } from "./resources";
-import { offeringModules } from "../../offerings/registry";
-import {
-  OfferingMetrics,
-  OfferingStatisticsDetail,
-  type ProviderOfferingDashboard
-} from "../../offerings/ProviderStatistics";
-import { useResource } from "../../platform/useResource";
+import { OfferingStatisticsDetail } from "../../offerings/ProviderStatistics";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
 import { orderStatistics, useProviderOrderStatistics } from "./orderStatistics";
 
@@ -16,24 +8,15 @@ export function OfferingStatisticsPage(props: { providerID: string; slug: string
   const offering = catalog.error ? undefined : catalog.data?.find((item) =>
     item.slug === props.slug && hasEnabledParticipation(item)
   );
-  const dashboard = offering && providerModuleDashboard(offering);
 
   return (
     <section className="workspace-page">
       <h1>{offering ? `${offering.name} statistics` : "Offering statistics"}</h1>
       <ResourceState {...catalog} label="offerings" />
-      {offering && (dashboard
-        ? <ProviderModuleStatistics offeringSlug={offering.slug} providerID={props.providerID} dashboard={dashboard} detail />
-        : <OrderStatisticsDetail offeringSlug={offering.slug} providerID={props.providerID} />)}
+      {offering && <OrderStatisticsDetail offeringSlug={offering.slug} providerID={props.providerID} />}
       {!offering && catalog.data && !catalog.error && <p>This offering isn’t enabled for the selected provider.</p>}
     </section>
   );
-}
-
-export function providerModuleDashboard(offering: CatalogOffering) {
-  return offering.runnable && offering.authorized_actions.includes("open")
-    ? offeringModules.providerDashboard(offering.slug)
-    : undefined;
 }
 
 function OrderStatisticsDetail({ offeringSlug, providerID }: { offeringSlug: string; providerID: string }) {
@@ -46,29 +29,6 @@ function OrderStatisticsDetail({ offeringSlug, providerID }: { offeringSlug: str
       {report && (report.commerce_enabled
         ? <OfferingStatisticsDetail statistics={orderStatistics(row, offeringSlug)} />
         : <p>Order reporting is unavailable on this appliance.</p>)}
-    </>
-  );
-}
-
-export function ProviderModuleStatistics(props: {
-  providerID: string;
-  offeringSlug: string;
-  dashboard: ProviderOfferingDashboard;
-  detail?: boolean;
-}) {
-  const { providerID, offeringSlug, dashboard, detail } = props;
-  const resource = useResource((signal) => dashboard.loadStatistics(providerID, signal), {
-    key: providerResources.statistics(providerID, offeringSlug)
-  });
-  const Summary = dashboard.Summary;
-  const Detail = dashboard.Detail;
-
-  return (
-    <>
-      <ResourceState {...resource} label="offering statistics" />
-      {resource.data && !resource.error && (detail
-        ? (Detail ? <Detail statistics={resource.data} /> : <OfferingStatisticsDetail statistics={resource.data} />)
-        : (Summary ? <Summary statistics={resource.data} /> : <OfferingMetrics metrics={resource.data.summary} />))}
     </>
   );
 }

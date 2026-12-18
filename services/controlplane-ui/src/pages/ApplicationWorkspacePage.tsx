@@ -5,15 +5,14 @@ import { navigate } from "../lib/navigate";
 import type { ActiveMembership, MembershipType, NearbyZone } from "../lib/applicationAuth";
 
 import { useNearbyDiscovery, type GeoLocation, type ZonityJoinResult } from "../workspaces/customer/useNearbyDiscovery";
-import { offeringModules } from "../offerings/registry";
-import { installedMiniAppPath } from "../offerings/MiniAppLinks";
+import { installedMiniApp } from "../offerings/MiniAppLinks";
 import { FeedbackMessage, ResourceState } from "../platform/components/AsyncFeedback";
 import { StatusBadge } from "../platform/components/StatusBadge";
 import { ResourceLink } from "../platform/ResourceLink";
 import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
 import { membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
 import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
-import { CustomerCart, CustomerMenu, CustomerMenus, WaterCanAppEntry } from "../workspaces/commerce/CustomerMenu";
+import { CustomerCart, CustomerMenu, CustomerMenus, MiniAppOfferingEntry } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
 import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
 import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
@@ -68,15 +67,15 @@ export function ApplicationWorkspacePage(props: {
   return props.layout ? props.layout(content, selection) : content;
 
   function renderPage() {
-    const module = offeringModules.resolve(props.pathname);
-    if (module?.Component && module.customerScope === "account") return <module.Component pathname={props.pathname} />;
-    if (module?.Component) return <CustomerOfferingPage Component={module.Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
-    if (props.pathname === "/app/offerings/water-can" && installedMiniAppPath("customer", "water-can")) {
-      return <CustomerOfferingPage Component={WaterCanAppEntry} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
+    const offering = /^\/app\/offerings\/([a-z][a-z0-9-]*)$/.exec(props.pathname)?.[1];
+    if (props.pathname === "/app/cart" || offering) {
+      const app = offering ? installedMiniApp("customer", offering) : undefined;
+      const Component = app ? MiniAppOfferingEntry : offering ? CustomerMenu : CustomerCart;
+      return <CustomerOfferingPage key={props.pathname} Component={Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     }
-    const commercePage = props.pathname === "/app/cart" ? CustomerCart : /^\/app\/offerings\/[a-z][a-z0-9-]*$/.test(props.pathname) ? CustomerMenu : undefined;
-    if (commercePage && !module?.registered) return <CustomerOfferingPage key={props.pathname} Component={commercePage} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
-    if (module) return <section className="workspace-page"><h1>Offering page not found</h1><a href="/app">Application home</a></section>;
+    if (props.pathname.startsWith("/app/offerings/") && !isCustomerOfferingsHome(props.pathname)) {
+      return <section className="workspace-page"><h1>Offering page not found</h1><ResourceLink href="/app/offerings">Back to offerings</ResourceLink></section>;
+    }
     if (props.pathname === "/app/discover") {
       return <NearbyDiscoveryPage onJoined={finishJoin} />;
     }

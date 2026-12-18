@@ -17,18 +17,8 @@ const api = vi.hoisted(() => ({
   listProviderMembers: vi.fn(), listOfferings: vi.fn(), listProviderTools: vi.fn(), createProvider: vi.fn(),
   updateProvider: vi.fn(), updateSettings: vi.fn(), addProviderMember: vi.fn(), setProviderTool: vi.fn()
 }));
-const loadStatistics = vi.hoisted(() => vi.fn());
 const commerce = vi.hoisted(() => ({ work: vi.fn(), providerMenu: vi.fn(), saveItem: vi.fn(), saveProduct: vi.fn(), deleteProduct: vi.fn(), nearbyZonities: vi.fn(), providerZonityCoverage: vi.fn(), setProviderZonityCoverage: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
-vi.mock("../offerings/registry", async (original) => {
-  const { createOfferingModuleRegistry } = await original<typeof import("../offerings/registry")>();
-  return { offeringModules: createOfferingModuleRegistry([{
-    slug: "stats-fixture", entries: { provider: () => null }, providerDashboard: { loadStatistics }
-  }, {
-    slug: "billing-fixture", entries: { provider: () => <p>Billing fixture</p> },
-    providerHomeLink: { label: "Monthly bills", keepAfterDisable: true }
-  }]) };
-});
 vi.mock("../workspaces/provider/api/provider", () => ({ providerClient: api }));
 vi.mock("../workspaces/provider/api/offerings", () => ({ providerOfferingsClient: api }));
 vi.mock("../components", () => ({
@@ -67,19 +57,18 @@ afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGloba
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
 
-it("keeps an approved standalone offering reachable when disabled", async () => {
+it("links to a signed provider app from the dashboard and its enabled offering", async () => {
+  vi.stubGlobal("ZON_MINI_APPS", [{ id: "monthly-fee", title: "Monthly Bills", audiences: ["customer", "provider"] }]);
   api.listOperatorOfferings.mockResolvedValue([
-    offering({ slug: "billing-fixture", name: "Monthly fee", runnable: true, participation: access({ enabled: false }) }),
-    offering({ slug: "disabled-menu", name: "Disabled menu", participation: access({ enabled: false }) })
+    offering({ slug: "monthly-fee", name: "Monthly Bills", runnable: true, authorized_actions: ["open"] }),
+    offering({ slug: "definition-only", runnable: true, authorized_actions: ["open"] }),
   ]);
+  const path = "/provider/mini-apps/monthly-fee/";
   await render("/provider");
-  const billing = element.querySelector('a[aria-label="Monthly fee · Monthly bills"]');
-  expect(billing?.getAttribute("href")).toBe("/provider/offerings/billing-fixture");
-  expect(api.listOrderStatistics).not.toHaveBeenCalled();
-  expect(billing?.closest("li")?.textContent).toContain("Disabled");
-  expect(element.textContent).not.toContain("Disabled menu");
-  await render("/provider/offerings/billing-fixture");
-  expect(element.textContent).toContain("Billing fixture");
+  expect(element.querySelector(`[aria-label="Mini apps"] a[href="${path}"]`)?.textContent).toBe("Monthly Bills");
+  await render("/provider/offerings");
+  expect(element.querySelector(`a[href="${path}"]`)?.textContent).toBe("Monthly Bills");
+  expect(element.querySelector('a[href*="definition-only"]')).toBeNull();
 });
 
 it("opens each provider tab at its main view and closes an unsaved menu edit when reselected", async () => {
@@ -195,32 +184,6 @@ it("does not suggest browsing offerings while the dashboard is loading or has fa
   await act(async () => reject(new Error("Unavailable")));
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Unavailable");
   expect(element.querySelector('a[href="/provider/operator-offerings"]')).toBeNull();
-});
-
-it("shares an authorized offering's measured zero between its card and statistics page", async () => {
-  api.listOrderStatistics.mockResolvedValue({ commerce_enabled: false, reporting_time_zone: "UTC", offerings: [] });
-  api.listOperatorOfferings.mockResolvedValue([
-    offering({ slug: "stats-fixture", runnable: true, authorized_actions: ["open"] }),
-    offering({ slug: "definition-only", name: "Catalog entry" })
-  ]);
-  const metric = { id: "today", label: "Orders today", value: 0 };
-  loadStatistics.mockResolvedValue({ summary: [metric], groups: [{ id: "orders", title: "Orders received", metrics: [metric] }] });
-  await render("/provider");
-  expect(element.querySelector('a[href="/provider/dashboard/stats-fixture"]')).not.toBeNull();
-  expect(element.querySelectorAll("dd")).toHaveLength(1);
-  expect(element.querySelector("dd")?.textContent).toBe("0");
-  expect(loadStatistics).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
-  await render("/provider/dashboard/stats-fixture");
-  expect(element.querySelector("h1")?.textContent).toBe("Sample statistics");
-  expect(element.textContent).toContain("Orders received");
-  expect(loadStatistics).toHaveBeenCalledTimes(1);
-
-  await render("/provider/dashboard/definition-only");
-  expect(element.textContent).toContain("Order reporting is unavailable");
-  expect(element.querySelector("dd")).toBeNull();
-  await render("/provider/dashboard/other-provider-offering");
-  expect(element.textContent).toContain("isn’t enabled for the selected provider");
-  expect(loadStatistics).toHaveBeenCalledTimes(1);
 });
 
 it("keeps the offering visible when counts fail without substituting zeros", async () => {

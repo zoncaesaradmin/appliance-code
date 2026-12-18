@@ -59,8 +59,8 @@ func TestWaterCanCheckoutAndFulfillmentWithoutMonthlyBills(t *testing.T) {
 	})
 	offeringURL := startService(t, "offering-svc", "OFFERING_SVC", cluster.Open(t, ""), map[string]string{
 		"OFFERING_SVC_PROVIDER_URL": providerURL, "OFFERING_SVC_INTERNAL_AUTH": providerKey,
-		"OFFERING_SVC_COMMERCE_ENABLED": "true", "OFFERING_SVC_COMPILED_APPLICATIONS": "[]",
-		"OFFERING_SVC_IDENTITY_URL": dependencyServer.URL, "OFFERING_SVC_IDENTITY_KEY": identityKey,
+		"OFFERING_SVC_COMMERCE_ENABLED": "true",
+		"OFFERING_SVC_IDENTITY_URL":     dependencyServer.URL, "OFFERING_SVC_IDENTITY_KEY": identityKey,
 		"OFFERING_SVC_GEO_URL": dependencyServer.URL, "OFFERING_SVC_GEO_KEY": identityKey,
 	})
 	provider, _ := apiverify.New(providerURL)

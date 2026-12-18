@@ -616,7 +616,6 @@ it("shares the unavailable purchase state between Dashboard and Activity", async
 });
 
 it("removes the former Bills link from the account menu", async () => {
-  vi.stubGlobal("ZON_COMPILED_APPLICATIONS", []);
   await openShell("/app");
   await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
   expect(element.querySelector('[aria-label="Account options"] a[href="/app/bills"]')).toBeNull();
@@ -636,16 +635,19 @@ it("links only the selected customer mini-app documents", async () => {
   expect(links[0].textContent).toBe("Monthly Bills");
 });
 
-it("opens the installed Water Can document from discovery with the selected zonity", async () => {
-  vi.stubGlobal("ZON_MINI_APPS", [{ id: "water-can", title: "Water Can", audiences: ["customer", "provider"] }]);
+it.each([
+  { id: "water-can", title: "Water Can" },
+  { id: "fixture-delivery", title: "Fixture delivery" }
+])("opens the installed $title document from discovery with the selected zonity", async ({ id, title }) => {
+  vi.stubGlobal("ZON_MINI_APPS", [{ id, title, audiences: ["customer", "provider"] }]);
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
-  commerce.menus.mockResolvedValue({ menus: [{ name: "Water Can service", offering_slug: "water-can", provider_id: "one" }], items: [] });
-  const href = "/app/mini-apps/water-can/?zone_id=north";
+  commerce.menus.mockResolvedValue({ menus: [{ name: `${title} service`, offering_slug: id, provider_id: "one" }], items: [] });
+  const href = `/app/mini-apps/${id}/?zone_id=north`;
   await open("/app/offerings");
-  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toContain("Water Can service");
+  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toContain(`${title} service`);
   commerce.menus.mockClear();
-  await open("/app/offerings/water-can");
-  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toBe("Open Water Can");
+  await open(`/app/offerings/${id}`);
+  expect(element.querySelector(`a[href="${href}"]`)?.textContent).toBe(`Open ${title}`);
   expect(commerce.menus).not.toHaveBeenCalled();
 });
 

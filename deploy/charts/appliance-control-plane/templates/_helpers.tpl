@@ -335,13 +335,9 @@ channel-integration
 {{- if and (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
 {{- end -}}
 
-{{/* Compiled application routes share foundation prerequisites, not commerce/Geo. */}}
+{{/* Standalone mini-apps use the application foundation independently of commerce and Geo. */}}
 {{- define "appliance-control-plane.applicationRoutesAvailable" -}}
 {{- if and (eq (include "appliance-control-plane.offeringEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.auth.enabled (has "application-auth" (.Values.config.enabledCapabilities | default (list))) -}}true{{- end -}}
-{{- end -}}
-
-{{- define "appliance-control-plane.compiledApplicationsEnabled" -}}
-{{- if and .Values.config.compiledApplications (eq (include "appliance-control-plane.applicationRoutesAvailable" .) "true") -}}true{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.miniAppsEnabled" -}}
@@ -364,12 +360,6 @@ channel-integration
 {{- end -}}
 {{- end -}}
 {{- toJson $navigation -}}
-{{- end -}}
-
-{{- define "appliance-control-plane.compiledApplicationSelection" -}}
-{{- if eq (include "appliance-control-plane.compiledApplicationsEnabled" .) "true" -}}
-{{- toJson .Values.config.compiledApplications -}}
-{{- else -}}[]{{- end -}}
 {{- end -}}
 
 {{/* Always replace browser-supplied identity headers, even with custom lists. */}}

@@ -894,9 +894,9 @@ verify-ui-browser:
 api-contract:
 	node --test scripts/api-contract/*.test.mjs
 	node scripts/api-contract.mjs check
-	node --test scripts/check-application-modules.test.mjs
+	node --test scripts/check-offering-api.test.mjs
 	node --test scripts/check-ui-host-policy.test.mjs
-	node scripts/check-application-modules.mjs
+	node scripts/check-offering-api.mjs
 	node --test mini-apps/kit.test.mjs
 
 ## mini-app-kit: build the portable app authoring kit using the locked API toolchain.

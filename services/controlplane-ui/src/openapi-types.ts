@@ -3514,7 +3514,7 @@ export interface components {
             authorized_actions: string[];
             /** @description The offering supports a provider-managed menu when commerce is enabled. */
             menu_enabled?: boolean;
-            /** @description An implementation is compiled into the runtime; independent of availability and participation. */
+            /** @description An implementation is available for this offering independently of operator availability and provider participation. */
             runnable: boolean;
             /** Format: int64 */
             version: number;

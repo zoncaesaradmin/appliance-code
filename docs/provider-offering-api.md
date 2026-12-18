@@ -111,7 +111,7 @@ authorization is resolved through provider-svc, never a copied membership table.
 
 The catalog is embedded at
 services/offering-svc/internal/foundation/catalog.yaml. Definitions are distinct
-from operator availability and compiled application registration. A definition
+from operator availability and the installed application selection. A definition
 without an implementation is not advertised as a runnable application.
 
 One participation exists per provider/definition. Its current approval request is

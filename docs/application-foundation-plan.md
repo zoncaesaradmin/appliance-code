@@ -1,5 +1,7 @@
 # Application foundation and reusable approvals plan
 
+> Historical design. See the [standalone Zonapp guide](application-module-authoring.md) for the current application workflow.
+
 - Date: 2026-12-08
 - Status: implementation and review complete; verification and completion audit in section 15
 - Scope: the application foundation across appliance-code, appliance-ctl, and appliance-release
