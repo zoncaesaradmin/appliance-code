@@ -39,6 +39,7 @@ type HTTPHandler struct {
 	ProviderAllowedOrigin string
 	InternalKey           []byte
 	ProviderInternalKey   string
+	ProviderApps          zonappgrant.Bindings
 	// AuthServiceURL is the configured authentication boundary. Authentication
 	// routes are forwarded without reimplementing OTP or session behavior in
 	// this service. It may be an in-cluster URL or a deployment-time external
@@ -73,8 +74,8 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.getProviderZonity(w, r)
 		return
 	}
-	if r.URL.Path == "/internal/v1/billing-roster" {
-		h.billingRoster(w, r)
+	if r.URL.Path == "/internal/v1/member-roster" {
+		h.memberRoster(w, r)
 		return
 	}
 	if r.URL.Path == "/internal/v1/customer-auth/check" {
@@ -253,13 +254,17 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 				return
 			}
 		}
-		if application && strings.HasPrefix(uri.Path, zonappgrant.MonthlyBillsPrefix) {
-			grant := zonappgrant.MonthlyBills{
-				Account: principal.OperatorAccountID, User: principal.ApplicationUserID,
-				Provider: uri.Query().Get("provider_id"), Method: method,
-			}
-			if token := grant.Sign(h.InternalKey, time.Now()); token != "" {
-				w.Header().Set(zonappgrant.MonthlyBillsHeader, token)
+		if application {
+			app, _, _ := strings.Cut(strings.TrimPrefix(uri.Path, "/api/provider/v1/applications/"), "/")
+			providers := uri.Query()["provider_id"]
+			if h.ProviderApps[app].Installed && len(providers) == 1 {
+				grant := zonappgrant.Provider{
+					App: app, Account: principal.OperatorAccountID, User: principal.ApplicationUserID,
+					Provider: providers[0], Method: method,
+				}
+				if token := grant.Sign(h.InternalKey, time.Now()); token != "" {
+					w.Header().Set(zonappgrant.Header, token)
+				}
 			}
 		}
 

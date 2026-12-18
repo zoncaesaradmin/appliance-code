@@ -19,6 +19,7 @@ import (
 
 	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"appliance-code/services/offering-svc/application"
 	"appliance-code/services/offering-svc/internal/commerce"
 	"appliance-code/services/offering-svc/internal/foundation"
@@ -90,7 +91,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		}
 		return runtime.Ready(ctx)
 	})
-	runtime, billingContext, err := composeRuntime(db, directory, policy, commerceEnabled, ready)
+	runtime, appContext, err := composeRuntime(db, directory, policy, commerceEnabled, ready)
 	if err != nil {
 		return err
 	}
@@ -107,20 +108,20 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if billingContext != nil {
-		addr := os.Getenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR")
+	if appContext != nil {
+		addr := os.Getenv("OFFERING_SVC_APP_CONTEXT_ADDR")
 		listener, err := net.Listen("tcp", addr)
 		if err != nil {
-			return errors.New("cannot bind Monthly Bills context listener")
+			return errors.New("cannot bind provider app context listener")
 		}
 		server := &http.Server{
-			Handler: billingContext, ReadHeaderTimeout: 5 * time.Second,
+			Handler: appContext, ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
 		}
 		defer server.Close()
 		go func() {
 			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-				logger.Error("monthly_bills_context_listener_stopped")
+				logger.Error("provider_app_context_listener_stopped")
 				cancel()
 			}
 		}()
@@ -137,7 +138,7 @@ func getenv(name, fallback string) string {
 
 type customerIdentity interface {
 	httpapi.CustomerAccessChecker
-	httpapi.BillingRosterReader
+	httpapi.MemberRosterReader
 }
 
 func customerAccessChecker(origin, key string) (customerIdentity, error) {
@@ -174,18 +175,26 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		return nil, nil, errors.New("invalid offering catalog")
 	}
 	geoOrigin, identityOrigin := os.Getenv("OFFERING_SVC_GEO_URL"), os.Getenv("OFFERING_SVC_IDENTITY_URL")
-	monthlyBillsInstalled := os.Getenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR") != ""
-	var modules []foundation.Module
-	if monthlyBillsInstalled {
-		modules = application.CatalogModules([]application.Descriptor{{CatalogSlug: "monthly-fee", Audiences: []string{"customer", "provider"}}})
+	bindings, err := zonappgrant.ParseBindings(os.Getenv("ZONAPP_PROVIDER_BINDINGS"))
+	if err != nil {
+		return nil, nil, err
 	}
-	registry, err := foundation.NewModuleRegistry(definitions, modules)
+	var descriptors []application.Descriptor
+	var omittedCatalogSlugs []string
+	for _, binding := range bindings {
+		if !binding.Installed {
+			omittedCatalogSlugs = append(omittedCatalogSlugs, binding.Offering)
+			continue
+		}
+		descriptors = append(descriptors, application.Descriptor{CatalogSlug: binding.Offering, Audiences: binding.Audiences})
+	}
+	appContextEnabled := len(descriptors) > 0
+	if appContextEnabled != (os.Getenv("OFFERING_SVC_APP_CONTEXT_ADDR") != "") {
+		return nil, nil, errors.New("provider app context listener does not match the selected apps")
+	}
+	registry, err := foundation.NewModuleRegistry(definitions, application.CatalogModules(descriptors))
 	if err != nil {
 		return nil, nil, errors.New("invalid offering registry")
-	}
-	var omittedCatalogSlugs []string
-	if !monthlyBillsInstalled {
-		omittedCatalogSlugs = append(omittedCatalogSlugs, "monthly-fee")
 	}
 	base, err := foundation.NewPostgresStoreWithPolicy(db, directory, registry, policy)
 	if err != nil {
@@ -201,7 +210,7 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		}
 	}
 	identityKey := os.Getenv("OFFERING_SVC_IDENTITY_KEY")
-	if commerceEnabled || monthlyBillsInstalled {
+	if commerceEnabled || appContextEnabled {
 		identity, err = customerAccessChecker(identityOrigin, identityKey)
 		if err != nil {
 			return nil, nil, err
@@ -227,18 +236,18 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}
 	}
-	var billingContext http.Handler
-	if monthlyBillsInstalled {
+	var appContext http.Handler
+	if appContextEnabled {
 		key, err := base64.StdEncoding.DecodeString(identityKey)
 		if err != nil || len(key) < 32 || identityOrigin == "" {
-			return nil, nil, errors.New("Monthly Bills context requires customer identity")
+			return nil, nil, errors.New("provider app context requires application identity")
 		}
-		billingContext = httpapi.MonthlyBillsContext(base, identity, key)
+		appContext = httpapi.ProviderAppContext(base, identity, key, bindings)
 	}
 	runtime, err := application.New(definitions, components)
 	if err != nil {
 		return nil, nil, errors.New("cannot compose offering runtime")
 	}
 
-	return runtime, billingContext, nil
+	return runtime, appContext, nil
 }

@@ -22,6 +22,7 @@ import (
 
 	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"appliance-code/services/application-identity/internal/identity"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -71,10 +72,16 @@ type config struct {
 	providerInternalKey                                                                      string
 	rateKey, internalKey                                                                     []byte
 	proxies                                                                                  []netip.Prefix
+	providerApps                                                                             zonappgrant.Bindings
 }
 
 func loadConfig(get func(string) string) (config, error) {
 	c := config{environment: get("APPLICATION_IDENTITY_ENV"), address: get("APPLICATION_IDENTITY_LISTEN_ADDR"), databaseURL: get("APPLICATION_IDENTITY_DATABASE_URL"), origin: get("APPLICATION_IDENTITY_ORIGIN"), providerOrigin: strings.TrimSpace(get("APPLICATION_IDENTITY_PROVIDER_ORIGIN")), authServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_AUTH_SERVICE_URL")), geoServiceURL: strings.TrimSpace(get("APPLICATION_IDENTITY_GEO_URL"))}
+	bindings, err := zonappgrant.ParseBindings(get("ZONAPP_PROVIDER_BINDINGS"))
+	if err != nil {
+		return config{}, err
+	}
+	c.providerApps = bindings
 	if c.environment == "" {
 		c.environment = "local"
 	}
@@ -228,7 +235,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, ProviderAllowedOrigin: c.providerOrigin, InternalKey: c.internalKey, ProviderInternalKey: c.providerInternalKey, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
+	auth := identity.HTTPHandler{Service: service, Limiter: limiter, ClientKey: clientKey, AllowedOrigin: c.origin, ProviderAllowedOrigin: c.providerOrigin, InternalKey: c.internalKey, ProviderInternalKey: c.providerInternalKey, ProviderApps: c.providerApps, AuthServiceURL: c.authServiceURL, AuthClient: authClient}
 	router.Set(auth)
 	initialized.Store(true)
 	fmt.Fprintln(os.Stdout, "{\"level\":\"info\",\"service\":\"identity\",\"event\":\"database_ready\",\"message\":\"identity database ready\"}")

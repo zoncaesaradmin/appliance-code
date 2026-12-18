@@ -117,7 +117,7 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 		t.Fatal("Monthly Bills context transport overlaps the normal offering listener")
 	}
 	env := foundationEnv(foundationContainer(t, docs, "offering-svc"))
-	if env["OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR"]["value"] != ":8081" || env["OFFERING_SVC_IDENTITY_KEY"] == nil {
+	if env["OFFERING_SVC_APP_CONTEXT_ADDR"]["value"] != ":8081" || env["OFFERING_SVC_IDENTITY_KEY"] == nil {
 		t.Fatal("the placement of Monthly Bills did not enable the scoped context listener")
 	}
 	appEnv := foundationEnv(foundationContainer(t, docs, name))

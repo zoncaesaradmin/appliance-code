@@ -86,25 +86,25 @@ type Unavailable struct{}
 
 func (Unavailable) Check(context.Context, string, string, string) error { return ErrUnavailable }
 
-type BillingMember struct {
+type RosterMember struct {
 	ID          string `json:"id"`
 	PhoneSuffix string `json:"phone_suffix"`
 }
 
-type BillingRoster struct {
-	ZonityName string          `json:"zonity_name"`
-	Members    []BillingMember `json:"members"`
+type MemberRoster struct {
+	ZonityName string         `json:"zonity_name"`
+	Members    []RosterMember `json:"members"`
 }
 
-func (Unavailable) BillingRoster(context.Context, string, string) (BillingRoster, error) {
-	return BillingRoster{}, ErrUnavailable
+func (Unavailable) MemberRoster(context.Context, string, string) (MemberRoster, error) {
+	return MemberRoster{}, ErrUnavailable
 }
 
-func (c *Client) BillingRoster(ctx context.Context, account, zone string) (BillingRoster, error) {
+func (c *Client) MemberRoster(ctx context.Context, account, zone string) (MemberRoster, error) {
 	query := url.Values{"operator_account_id": {account}, "zonity_id": {zone}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/internal/v1/billing-roster?"+query.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/internal/v1/member-roster?"+query.Encode(), nil)
 	if err != nil {
-		return BillingRoster{}, ErrUnavailable
+		return MemberRoster{}, ErrUnavailable
 	}
 	req.Header.Set("X-Application-Identity-Key", c.key)
 	if id := servicehealth.RequestID(ctx); id != "" {
@@ -112,29 +112,29 @@ func (c *Client) BillingRoster(ctx context.Context, account, zone string) (Billi
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return BillingRoster{}, ErrUnavailable
+		return MemberRoster{}, ErrUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return BillingRoster{}, ErrBillingZonityUnavailable
+		return MemberRoster{}, ErrRosterZonityUnavailable
 	}
 	if res.StatusCode == http.StatusConflict {
-		return BillingRoster{}, ErrRosterTooLarge
+		return MemberRoster{}, ErrRosterTooLarge
 	}
 	if res.StatusCode != http.StatusOK {
-		return BillingRoster{}, ErrUnavailable
+		return MemberRoster{}, ErrUnavailable
 	}
 	const limit = 512 << 10
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	var roster BillingRoster
+	var roster MemberRoster
 	if err != nil || len(raw) > limit || json.Unmarshal(raw, &roster) != nil ||
 		strings.TrimSpace(roster.ZonityName) == "" || strings.ContainsRune(roster.ZonityName, 0) || roster.Members == nil || len(roster.Members) > 2000 {
-		return BillingRoster{}, ErrUnavailable
+		return MemberRoster{}, ErrUnavailable
 	}
 	return roster, nil
 }
 
 var (
-	ErrBillingZonityUnavailable = errors.New("Zonity is no longer available for new bills")
-	ErrRosterTooLarge           = errors.New("Zonity exceeds the supported billing batch size")
+	ErrRosterZonityUnavailable = errors.New("Zonity is no longer available")
+	ErrRosterTooLarge          = errors.New("Zonity exceeds the supported roster size")
 )

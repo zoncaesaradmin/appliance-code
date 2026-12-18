@@ -1,0 +1,8 @@
+{
+  "monthly-fee": {
+    "offering": "monthly-fee",
+    "providerType": "internal",
+    "memberRoster": true,
+    "audiences": ["customer", "provider"]
+  }
+}

@@ -29,6 +29,8 @@ spec:
               value: {{ .Values.applicationServices.identity.environment | quote }}
             - name: APPLICATION_IDENTITY_LISTEN_ADDR
               value: :{{ .Values.applicationServices.identity.service.port }}
+            - name: ZONAPP_PROVIDER_BINDINGS
+              value: {{ include "appliance-control-plane.providerAppBindings" . | quote }}
             - name: APPLICATION_IDENTITY_ORIGIN
               value: {{ include "appliance-control-plane.applicationIdentityOrigin" . | quote }}
             - name: APPLICATION_IDENTITY_PROVIDER_ORIGIN

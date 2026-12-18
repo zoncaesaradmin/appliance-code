@@ -435,7 +435,7 @@ func TestFoundationCustomerAccessTransportAndOTPComposition(t *testing.T) {
 					continue
 				}
 				routes := fmt.Sprint(at(raw, "spec", "routes"))
-				if strings.Contains(routes, "/internal/v1/customer-access/") || strings.Contains(routes, "/internal/v1/billing-roster") {
+				if strings.Contains(routes, "/internal/v1/customer-access/") || strings.Contains(routes, "/internal/v1/member-roster") {
 					t.Fatal("private identity API exposed to browser")
 				}
 			}

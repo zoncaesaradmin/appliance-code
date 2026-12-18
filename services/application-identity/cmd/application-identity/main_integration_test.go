@@ -216,13 +216,13 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	if request.Status != "approved" || request.DistanceKM < 3.1 || request.DistanceKM > 3.2 || request.MembershipType != identity.MembershipTypeResident {
 		t.Fatalf("expected approved request about 3.1 km away, got %+v", request)
 	}
-	rosterPath := "/internal/v1/billing-roster?operator_account_id=" + account + "&zonity_id=zone-fixture"
+	rosterPath := "/internal/v1/member-roster?operator_account_id=" + account + "&zonity_id=zone-fixture"
 	call("GET", rosterPath, "", false, 403)
 	roster := call("GET", rosterPath, "", true, 200)
 	if string(roster) != "{\"zonity_name\":\"Fixture zone\",\"members\":[{\"id\":\""+user+"\",\"phone_suffix\":\"0001\"}]}\n" {
 		t.Fatalf("unexpected billing roster: %s", roster)
 	}
-	call("GET", "/internal/v1/billing-roster?operator_account_id=other-account&zonity_id=zone-fixture", "", true, 404)
+	call("GET", "/internal/v1/member-roster?operator_account_id=other-account&zonity_id=zone-fixture", "", true, 404)
 	zoneDeleted.Store(true)
 	call("GET", rosterPath, "", true, 404)
 	zoneDeleted.Store(false)

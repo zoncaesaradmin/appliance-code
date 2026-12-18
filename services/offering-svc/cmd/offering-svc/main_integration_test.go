@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
@@ -48,9 +49,10 @@ func TestProductionCompositionAgreement(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
-			t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", "")
+			t.Setenv("OFFERING_SVC_APP_CONTEXT_ADDR", "")
+			t.Setenv("ZONAPP_PROVIDER_BINDINGS", fmt.Sprintf(`{"monthly-fee":{"offering":"monthly-fee","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":%t}}`, tt.billing))
 			if tt.billing {
-				t.Setenv("OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR", ":8081")
+				t.Setenv("OFFERING_SVC_APP_CONTEXT_ADDR", ":8081")
 			}
 			geoOrigin, geoKey, identityOrigin, identityKey := "", "", "", ""
 			if tt.geo {
@@ -85,7 +87,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 			}
 			if billing != nil {
 				w := httptest.NewRecorder()
-				billing.ServeHTTP(w, httptest.NewRequest("GET", "/internal/v1/zonapps/monthly-fee/context", nil))
+				billing.ServeHTTP(w, httptest.NewRequest("GET", "/internal/v1/zonapps/provider-context", nil))
 				if w.Code != 403 {
 					t.Fatal("private context accepted an unauthenticated request")
 				}

@@ -1,0 +1,75 @@
+paths:
+  /internal/v1/member-roster:
+    get:
+      operationId: getActiveMemberRoster
+      security: [{internalIdentityAuth: []}]
+      parameters:
+        - {name: operator_account_id, in: query, required: true, schema: {type: string}}
+        - {name: zonity_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Owned Zonity name and active members with masked phone suffixes., content: {application/json: {schema: {$ref: '#/components/schemas/ActiveMemberRoster'}}}}
+        '400': {description: Invalid request., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: The owned Zonity is unavailable.}
+        '409': {description: Member roster exceeds the supported size.}
+        '503': {description: Member roster dependency unavailable.}
+      x-zon: {owner: application-identity, visibility: private, audiences: [service], permissions: [], implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/member-roster}}
+  /internal/v1/zonapps/provider-context:
+    get:
+      operationId: getProviderAppContext
+      security: [{providerAppGrant: []}]
+      description: >-
+        Private offering listener for reviewed standalone apps. The short-lived
+        grant binds the authenticated app, account, user, provider and original
+        method. Member data requires the reviewed roster permission, a current
+        provider administrator, active participation and the linked Zonity.
+      parameters:
+        - {name: roster_zonity_id, in: query, schema: {type: string}, description: A linked Zonity to include an authorized roster for.}
+      responses:
+        '200': {description: Verified provider and offering facts and the roster if authorized and requested., content: {application/json: {schema: {$ref: '#/components/schemas/ProviderAppContext'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: The requested roster's Zonity is unavailable.}
+        '409': {description: Member roster exceeds the supported size.}
+        '503': {description: Provider verification or member roster unavailable.}
+      x-zon: {owner: offering-svc, visibility: private, audiences: [service], permissions: [], implementation: {file: services/offering-svc/internal/httpapi/provider_app_context.go, registration: 'GET /internal/v1/zonapps/provider-context'}}
+components:
+  securitySchemes:
+    providerAppGrant:
+      type: http
+      scheme: bearer
+      description: Short-lived signed provider request grant from application identity.
+  schemas:
+    ProviderAppContext:
+      type: object
+      required: [app, account, user, provider, method, name, provider_type, role, zonities, participation]
+      properties:
+        app: {type: string}
+        account: {type: string}
+        user: {type: string}
+        provider: {type: string}
+        method: {type: string, enum: [GET, POST, PATCH]}
+        name: {type: string}
+        provider_type: {type: string, enum: [internal, external]}
+        role: {type: string, enum: [provider-admin, provider-operator]}
+        zonities:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+        participation: {type: string, enum: [allowed, denied, unavailable, not_checked]}
+        roster: {$ref: '#/components/schemas/ActiveMemberRoster'}
+    ActiveMemberRoster:
+      type: object
+      required: [zonity_name, members]
+      properties:
+        zonity_name: {type: string, minLength: 1}
+        members: {type: array, maxItems: 2000, items: {$ref: '#/components/schemas/ActiveRosterMember'}}
+    ActiveRosterMember:
+      type: object
+      required: [id, phone_suffix]
+      properties:
+        id: {type: string}
+        phone_suffix: {type: string}

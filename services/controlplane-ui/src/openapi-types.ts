@@ -2133,14 +2133,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/billing-roster": {
+    "/internal/v1/member-roster": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getMonthlyBillingRoster"];
+        get: operations["getActiveMemberRoster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2149,15 +2149,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/zonapps/monthly-fee/context": {
+    "/internal/v1/zonapps/provider-context": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Available on the dedicated offering context port for the signed Monthly Bills app. The grant binds the provider session account, actor, provider and original method. Only eligible issuance receives a billing roster. */
-        get: operations["getMonthlyBillsAppContext"];
+        /** @description Private offering listener for reviewed standalone apps. The short-lived grant binds the authenticated app, account, user, provider and original method. Member data requires the reviewed roster permission, a current provider administrator, active participation and the linked Zonity. */
+        get: operations["getProviderAppContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4177,29 +4177,31 @@ export interface components {
             advertisedName?: string;
             message?: string;
         };
-        MonthlyBillsAppContext: {
+        ProviderAppContext: {
+            app: string;
             account: string;
             user: string;
             provider: string;
             /** @enum {string} */
             method: "GET" | "POST" | "PATCH";
             name: string;
+            /** @enum {string} */
+            provider_type: "internal" | "external";
+            /** @enum {string} */
+            role: "provider-admin" | "provider-operator";
             zonities: {
                 id: string;
                 name: string;
             }[];
-            can_manage: boolean;
-            can_issue: boolean;
-            can_record: boolean;
-            roster?: components["schemas"]["MonthlyFeeRoster"];
             /** @enum {string} */
-            roster_error?: "zonity" | "size" | "unavailable";
+            participation: "allowed" | "denied" | "unavailable" | "not_checked";
+            roster?: components["schemas"]["ActiveMemberRoster"];
         };
-        MonthlyFeeRoster: {
+        ActiveMemberRoster: {
             zonity_name: string;
-            members: components["schemas"]["MonthlyFeeMember"][];
+            members: components["schemas"]["ActiveRosterMember"][];
         };
-        MonthlyFeeMember: {
+        ActiveRosterMember: {
             id: string;
             phone_suffix: string;
         };
@@ -8586,7 +8588,7 @@ export interface operations {
             401: components["responses"]["HostAgentFailure"];
         };
     };
-    getMonthlyBillingRoster: {
+    getActiveMemberRoster: {
         parameters: {
             query: {
                 operator_account_id: string;
@@ -8598,13 +8600,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The verified Zonity name and active members with masked phone suffixes. */
+            /** @description Owned Zonity name and active members with masked phone suffixes. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MonthlyFeeRoster"];
+                    "application/json": components["schemas"]["ActiveMemberRoster"];
                 };
             };
             /** @description Invalid request. */
@@ -8617,60 +8619,71 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description The Zonity no longer exists in the billing account. */
+            /** @description The owned Zonity is unavailable. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
+                content?: never;
             };
-            /** @description Member roster exceeds the billing limit. */
+            /** @description Member roster exceeds the supported size. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Billing dependency unavailable. */
+            /** @description Member roster dependency unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
+                content?: never;
             };
         };
     };
-    getMonthlyBillsAppContext: {
+    getProviderAppContext: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A linked Zonity to include an authorized roster for. */
+                roster_zonity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Verified access and optional billing roster. */
+            /** @description Verified provider and offering facts and the roster if authorized and requested. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MonthlyBillsAppContext"];
+                    "application/json": components["schemas"]["ProviderAppContext"];
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Provider verification is unavailable. */
+            /** @description The requested roster's Zonity is unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Member roster exceeds the supported size. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider verification or member roster unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
+                content?: never;
             };
         };
     };

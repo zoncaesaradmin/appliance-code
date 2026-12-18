@@ -111,10 +111,10 @@ components:
       description: >-
         Control-plane-only host backup credential; trusted Unix socket callers instead rely on socket access
         permissions.
-    monthlyBillsGrant:
+    providerAppGrant:
       type: http
       scheme: bearer
-      description: Short-lived, signed provider request grant from application identity.
+      description: Short-lived signed provider request grant from application identity.
     outreachKey:
       type: apiKey
       in: header
@@ -3159,19 +3159,22 @@ components:
           type: string
         message:
           type: string
-    MonthlyBillsAppContext:
+    ProviderAppContext:
       type: object
       required:
+        - app
         - account
         - user
         - provider
         - method
         - name
+        - provider_type
+        - role
         - zonities
-        - can_manage
-        - can_issue
-        - can_record
+        - participation
       properties:
+        app:
+          type: string
         account:
           type: string
         user:
@@ -3186,6 +3189,16 @@ components:
             - PATCH
         name:
           type: string
+        provider_type:
+          type: string
+          enum:
+            - internal
+            - external
+        role:
+          type: string
+          enum:
+            - provider-admin
+            - provider-operator
         zonities:
           type: array
           items:
@@ -3198,21 +3211,16 @@ components:
                 type: string
               name:
                 type: string
-        can_manage:
-          type: boolean
-        can_issue:
-          type: boolean
-        can_record:
-          type: boolean
-        roster:
-          $ref: '#/components/schemas/MonthlyFeeRoster'
-        roster_error:
+        participation:
           type: string
           enum:
-            - zonity
-            - size
+            - allowed
+            - denied
             - unavailable
-    MonthlyFeeRoster:
+            - not_checked
+        roster:
+          $ref: '#/components/schemas/ActiveMemberRoster'
+    ActiveMemberRoster:
       type: object
       required:
         - zonity_name
@@ -3225,8 +3233,8 @@ components:
           type: array
           maxItems: 2000
           items:
-            $ref: '#/components/schemas/MonthlyFeeMember'
-    MonthlyFeeMember:
+            $ref: '#/components/schemas/ActiveRosterMember'
+    ActiveRosterMember:
       type: object
       required:
         - id
@@ -8532,9 +8540,9 @@ paths:
           $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/HostAgentFailure'
-  /internal/v1/billing-roster:
+  /internal/v1/member-roster:
     get:
-      operationId: getMonthlyBillingRoster
+      operationId: getActiveMemberRoster
       security:
         - internalIdentityAuth: []
       parameters:
@@ -8550,11 +8558,11 @@ paths:
             type: string
       responses:
         '200':
-          description: The verified Zonity name and active members with masked phone suffixes.
+          description: Owned Zonity name and active members with masked phone suffixes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MonthlyFeeRoster'
+                $ref: '#/components/schemas/ActiveMemberRoster'
         '400':
           description: Invalid request.
           content:
@@ -8564,19 +8572,11 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: The Zonity no longer exists in the billing account.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+          description: The owned Zonity is unavailable.
         '409':
-          description: Member roster exceeds the billing limit.
+          description: Member roster exceeds the supported size.
         '503':
-          description: Billing dependency unavailable.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+          description: Member roster dependency unavailable.
       x-zon:
         owner: application-identity
         visibility: private
@@ -8585,31 +8585,37 @@ paths:
         permissions: []
         implementation:
           file: services/application-identity/internal/identity/http.go
-          registration: /internal/v1/billing-roster
-  /internal/v1/zonapps/monthly-fee/context:
+          registration: /internal/v1/member-roster
+  /internal/v1/zonapps/provider-context:
     get:
-      operationId: getMonthlyBillsAppContext
+      operationId: getProviderAppContext
       security:
-        - monthlyBillsGrant: []
+        - providerAppGrant: []
       description: >-
-        Available on the dedicated offering context port for the signed Monthly Bills app. The grant binds the
-        provider session account, actor, provider and original method. Only eligible issuance receives a
-        billing roster.
+        Private offering listener for reviewed standalone apps. The short-lived grant binds the authenticated
+        app, account, user, provider and original method. Member data requires the reviewed roster permission,
+        a current provider administrator, active participation and the linked Zonity.
+      parameters:
+        - name: roster_zonity_id
+          in: query
+          schema:
+            type: string
+          description: A linked Zonity to include an authorized roster for.
       responses:
         '200':
-          description: Verified access and optional billing roster.
+          description: Verified provider and offering facts and the roster if authorized and requested.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MonthlyBillsAppContext'
+                $ref: '#/components/schemas/ProviderAppContext'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The requested roster's Zonity is unavailable.
+        '409':
+          description: Member roster exceeds the supported size.
         '503':
-          description: Provider verification is unavailable.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+          description: Provider verification or member roster unavailable.
       x-zon:
         owner: offering-svc
         visibility: private
@@ -8617,8 +8623,8 @@ paths:
           - service
         permissions: []
         implementation:
-          file: services/offering-svc/internal/httpapi/monthly_bills_context.go
-          registration: GET /internal/v1/zonapps/monthly-fee/context
+          file: services/offering-svc/internal/httpapi/provider_app_context.go
+          registration: GET /internal/v1/zonapps/provider-context
   /internal/v1/provider-statistics:
     get:
       operationId: getInternalProviderStatistics

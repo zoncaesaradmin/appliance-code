@@ -3,13 +3,11 @@
 {{- $namespace := include "appliance-control-plane.appsNamespace" . }}
 {{- $names := dict }}
 {{- $uids := dict }}
+{{- $bindings := include "appliance-control-plane.providerAppBindings" . | mustFromJson }}
 {{- range .Values.miniApps }}
 {{- $app := . }}
 {{- $name := printf "mini-app-%s" .id }}
-{{- $monthlyBills := eq .id "monthly-fee" }}
-{{- if and $monthlyBills (ne (include "appliance-control-plane.monthlyBillsIncluded" $root) "true") }}
-{{- fail "Monthly Bills requires customer and provider audiences" }}
-{{- end }}
+{{- $providerContext := hasKey $bindings .id }}
 {{- $uid := printf "%d" (int .runAsUser) }}
 {{- if or (hasKey $names .id) (hasKey $uids $uid) (not (hasPrefix (printf "registry.local/%s@sha256:" $name) .imageReference)) }}
 {{- fail (printf "invalid or duplicate standalone mini-app descriptor: %s" .id) }}
@@ -90,7 +88,7 @@ spec:
           env:
             - name: ZON_APP_LOG_PATH
               value: {{ printf "/data/zon/logs/%s/application.log" $name | quote }}
-            {{- if $monthlyBills }}
+            {{- if $providerContext }}
             - name: ZONAPP_PLATFORM_CONTEXT_ORIGIN
               value: {{ printf "http://%s:8081" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.offeringSvcName" $root) $namespace)) | quote }}
             {{- end }}
@@ -134,7 +132,7 @@ spec:
           podSelector:
             matchLabels: {app.kubernetes.io/name: traefik}
       ports: [{protocol: TCP, port: 8080}]
-  {{- if $monthlyBills }}
+  {{- if $providerContext }}
   egress:
     - to:
         - podSelector:

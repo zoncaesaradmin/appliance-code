@@ -17,7 +17,7 @@ import (
 	"appliance-code/sdk/golang/testdb"
 )
 
-func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
+func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	const (
 		account = "operator-fixture"
 		admin   = "11111111111111111111111111111111"
@@ -49,7 +49,7 @@ func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"id": zone, "name": "Terrace Commons"})
-		case "/internal/v1/billing-roster":
+		case "/internal/v1/member-roster":
 			if r.Header.Get("X-Application-Identity-Key") != billingKey {
 				w.WriteHeader(http.StatusForbidden)
 				return
@@ -76,7 +76,8 @@ func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 	offeringURL := startService(t, "offering-svc", "OFFERING_SVC", cluster.Open(t, ""), map[string]string{
 		"OFFERING_SVC_PROVIDER_URL": providerURL, "OFFERING_SVC_INTERNAL_AUTH": providerKey,
 		"OFFERING_SVC_IDENTITY_URL": identity.URL, "OFFERING_SVC_IDENTITY_KEY": billingKey, "OFFERING_SVC_COMMERCE_ENABLED": "false",
-		"OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR": billingAddr,
+		"OFFERING_SVC_APP_CONTEXT_ADDR": billingAddr,
+		"ZONAPP_PROVIDER_BINDINGS":      `{"monthly-fee":{"offering":"monthly-fee","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":true}}`,
 	})
 	provider, _ := apiverify.New(providerURL)
 	offering, _ := apiverify.New(offeringURL)
@@ -137,9 +138,9 @@ func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := zonappgrant.MonthlyBillsContextPath
+	path := zonappgrant.ContextPath
 	token := func(account, actor, provider, method string) http.Header {
-		grant := zonappgrant.MonthlyBills{Account: account, User: actor, Provider: provider, Method: method}
+		grant := zonappgrant.Provider{App: "monthly-fee", Account: account, User: actor, Provider: provider, Method: method}
 		return http.Header{"Authorization": {"Bearer " + grant.Sign(billingKeyRaw, time.Now())}}
 	}
 	internalID := internal["id"].(string)
@@ -147,9 +148,18 @@ func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 	call(billing, "GET", path, token("other-account", admin, internalID, "GET"), nil, 403)
 	call(billing, "GET", path, token(account, member, internalID, "GET"), nil, 403)
 	call(billing, "GET", path, token(account, admin, external["id"].(string), "GET"), nil, 403)
-	view := call(billing, "GET", path, token(account, admin, internalID, "POST"), nil, 200)
+	otherApp := zonappgrant.Provider{App: "other-app", Account: account, User: admin, Provider: internalID, Method: "GET"}
+	call(billing, "GET", path, http.Header{"Authorization": {"Bearer " + otherApp.Sign(billingKeyRaw, time.Now())}}, nil, 403)
+	access := call(billing, "GET", path, token(account, admin, internalID, "GET"), nil, 200)
+	if access["roster"] != nil || access["role"] != "provider-admin" || access["participation"] != "allowed" {
+		t.Fatalf("access-only context exposed roster data or did not resolve access: %+v", access)
+	}
+	rosterPath := path + "?roster_zonity_id=" + zone
+	call(billing, "GET", path+"?roster_zonity_id=outside-zone", token(account, admin, internalID, "GET"), nil, 403)
+	call(billing, "GET", rosterPath, token(account, admin, internalID, "PATCH"), nil, 403)
+	view := call(billing, "GET", rosterPath, token(account, admin, internalID, "POST"), nil, 200)
 	roster, ok := view["roster"].(map[string]any)
-	if !ok || view["can_issue"] != true || view["can_record"] != true || roster["zonity_name"] != "Terrace Commons East" {
+	if !ok || view["participation"] != "allowed" || view["role"] != "provider-admin" || roster["zonity_name"] != "Terrace Commons East" {
 		t.Fatalf("expected approved provider and verified roster: %+v", view)
 	}
 	members := roster["members"].([]any)
@@ -157,8 +167,20 @@ func TestMonthlyBillsContextUsesApprovedInternalProvider(t *testing.T) {
 		t.Fatalf("unexpected recipients: %+v", members)
 	}
 	payment := call(billing, "GET", path, token(account, admin, internalID, "PATCH"), nil, 200)
-	if payment["can_record"] != true || payment["can_issue"] != false {
+	if payment["role"] != "provider-admin" || payment["participation"] != "not_checked" || payment["roster"] != nil {
 		t.Fatalf("payment grant unexpectedly admitted issuance: %+v", payment)
+	}
+	updates = nil
+	for _, raw := range call(offering, "GET", catalogPath, oh, nil, 200)["offerings"].([]any) {
+		item := raw.(map[string]any)
+		updates = append(updates, map[string]any{"slug": item["slug"], "provider_type": item["provider_type"],
+			"version": item["version"], "enabled": item["slug"] != "monthly-fee"})
+	}
+	call(offering, "PUT", catalogPath, oh, map[string]any{"offerings": updates}, 200)
+	call(billing, "GET", rosterPath, token(account, admin, internalID, "POST"), nil, 403)
+	retained := call(billing, "GET", path, token(account, admin, internalID, "PATCH"), nil, 200)
+	if retained["role"] != "provider-admin" || retained["roster"] != nil {
+		t.Fatalf("disabled offering exposed a roster or lost provider access: %+v", retained)
 	}
 	resp, err := http.Get(offeringURL + path)
 	if err != nil {

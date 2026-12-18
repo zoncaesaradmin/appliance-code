@@ -344,12 +344,31 @@ channel-integration
 {{- if and .Values.miniApps .Values.ingress.enabled .Values.ingress.forwardAuth.enabled (eq (include "appliance-control-plane.applicationRoutesAvailable" .) "true") -}}true{{- end -}}
 {{- end -}}
 
-{{- define "appliance-control-plane.monthlyBillsIncluded" -}}
+{{- define "appliance-control-plane.providerAppBindings" -}}
+{{- $bindings := .Files.Get "files/provider-app-bindings.json" | mustFromJson -}}
 {{- if eq (include "appliance-control-plane.miniAppsEnabled" .) "true" -}}
 {{- range .Values.miniApps -}}
-{{- if and (eq .id "monthly-fee") (has "provider" .audiences) (has "customer" .audiences) -}}true{{- end -}}
+{{- $app := . -}}
+{{- if hasKey $bindings $app.id -}}
+{{- $binding := get $bindings $app.id -}}
+{{- range $binding.audiences -}}
+{{- if not (has . $app.audiences) -}}
+{{- fail (printf "provider app %s requires the %s audience" $app.id .) -}}
 {{- end -}}
 {{- end -}}
+{{- $_ := set $binding "installed" true -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $bindings -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.providerAppContextEnabled" -}}
+{{- $enabled := false -}}
+{{- range (include "appliance-control-plane.providerAppBindings" . | mustFromJson) -}}
+{{- if .installed -}}{{- $enabled = true -}}{{- end -}}
+{{- end -}}
+{{- if $enabled -}}true{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.miniAppNavigation" -}}

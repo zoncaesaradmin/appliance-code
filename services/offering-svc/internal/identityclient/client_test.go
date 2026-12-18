@@ -130,7 +130,7 @@ func TestCustomerAccessBoundsDeadlineAndCancellation(t *testing.T) {
 	}
 }
 
-func TestBillingRosterWire(t *testing.T) {
+func TestMemberRosterWire(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
 	for _, tt := range []struct {
 		name   string
@@ -145,12 +145,12 @@ func TestBillingRosterWire(t *testing.T) {
 		{"unexpected null", 200, "null", ErrUnavailable},
 		{"oversized payload", 200, strings.Repeat(" ", (512<<10)+1), ErrUnavailable},
 		{"batch limit", 409, "", ErrRosterTooLarge},
-		{"deleted Zonity", 404, "", ErrBillingZonityUnavailable},
+		{"deleted Zonity", 404, "", ErrRosterZonityUnavailable},
 		{"denied", 403, "", ErrUnavailable},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != "GET" || r.URL.Path != "/internal/v1/billing-roster" ||
+				if r.Method != "GET" || r.URL.Path != "/internal/v1/member-roster" ||
 					r.URL.Query().Get("operator_account_id") != "operator-1" || r.URL.Query().Get("zonity_id") != "zone-1" ||
 					r.Header.Get("X-Application-Identity-Key") != key || r.Header.Get("Cookie") != "" || r.Header.Get("X-Request-ID") != "billing-request-1" {
 					t.Error("wrong private roster request")
@@ -164,7 +164,7 @@ func TestBillingRosterWire(t *testing.T) {
 				t.Fatal(err)
 			}
 			observed, err := servicehealth.ObserveRequests(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				roster, err := client.BillingRoster(req.Context(), "operator-1", "zone-1")
+				roster, err := client.MemberRoster(req.Context(), "operator-1", "zone-1")
 				if !errors.Is(err, tt.want) {
 					t.Errorf("got %v want %v", err, tt.want)
 				}
@@ -185,7 +185,7 @@ func TestBillingRosterWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })
-	if _, err := client.BillingRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.MemberRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
 	}
 }

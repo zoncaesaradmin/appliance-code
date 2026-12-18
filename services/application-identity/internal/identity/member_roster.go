@@ -8,13 +8,13 @@ import (
 	"appliance-code/sdk/golang/servicehealth"
 )
 
-type billingMember struct {
+type rosterMember struct {
 	ID          string `json:"id"`
 	PhoneSuffix string `json:"phone_suffix"`
 }
 
-// billingRoster exposes only active members within the trusted service's account and zone.
-func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
+// memberRoster exposes only active members within the trusted service's account and zone.
+func (h HTTPHandler) memberRoster(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
@@ -34,7 +34,7 @@ func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store, ok := h.Service.store.(interface {
-		listBillingMembers(context.Context, string, string) ([]billingMember, error)
+		listActiveRosterMembers(context.Context, string, string) ([]rosterMember, error)
 	})
 	if !ok {
 		authError(w, r, http.StatusServiceUnavailable, "Membership roster unavailable.")
@@ -43,28 +43,28 @@ func (h HTTPHandler) billingRoster(w http.ResponseWriter, r *http.Request) {
 	verifiedZone, err := h.Service.ownedZonity(r.Context(), account, zone)
 	if err != nil {
 		if errors.Is(err, errOwnedZonityNotFound) {
-			authError(w, r, http.StatusNotFound, "This Zonity is no longer available for new bills.")
+			authError(w, r, http.StatusNotFound, "This Zonity is no longer available.")
 		} else {
 			authError(w, r, http.StatusServiceUnavailable, "Zonity verification is unavailable.")
 		}
 		return
 	}
-	members, err := store.listBillingMembers(r.Context(), account, zone)
+	members, err := store.listActiveRosterMembers(r.Context(), account, zone)
 	if err != nil {
 		authError(w, r, http.StatusServiceUnavailable, "Membership roster unavailable.")
 		return
 	}
 	if len(members) > 2000 {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusConflict, "This Zonity exceeds the supported billing batch size.")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusConflict, "This Zonity exceeds the supported roster size.")
 		return
 	}
 	writeAuthJSON(w, http.StatusOK, struct {
-		ZonityName string          `json:"zonity_name"`
-		Members    []billingMember `json:"members"`
+		ZonityName string         `json:"zonity_name"`
+		Members    []rosterMember `json:"members"`
 	}{ZonityName: verifiedZone.Name, Members: members})
 }
 
-func (s *PostgresStore) listBillingMembers(ctx context.Context, account, zone string) ([]billingMember, error) {
+func (s *PostgresStore) listActiveRosterMembers(ctx context.Context, account, zone string) ([]rosterMember, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT m.user_id, right(u.phone, 4)
 		FROM identity_zone_memberships m JOIN identity_users u ON u.id=m.user_id
 		WHERE m.operator_account_id=$1 AND m.zone_id=$2 AND m.status='active'
@@ -73,9 +73,9 @@ func (s *PostgresStore) listBillingMembers(ctx context.Context, account, zone st
 		return nil, err
 	}
 	defer rows.Close()
-	members := []billingMember{}
+	members := []rosterMember{}
 	for rows.Next() {
-		var member billingMember
+		var member rosterMember
 		if err := rows.Scan(&member.ID, &member.PhoneSuffix); err != nil {
 			return nil, err
 		}

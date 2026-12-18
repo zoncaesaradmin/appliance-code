@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-func TestMonthlyBillsGrant(t *testing.T) {
+func TestProviderGrant(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{99}, 32)
 	now := time.Unix(100, 0)
-	in := MonthlyBills{Account: "account-a", User: "user", Provider: "provider", Method: http.MethodPost}
+	in := Provider{App: "monthly-fee", Account: "account-a", User: "user", Provider: "provider", Method: http.MethodPost}
 	token := in.Sign(key, now)
-	grant, ok := VerifyMonthlyBills(key, token, now.Add(time.Second))
+	grant, ok := VerifyProvider(key, token, now.Add(time.Second))
 	in.Expires = 130
 	if !ok || grant != in {
 		t.Fatal("verified grant did not match original subject and operation")
@@ -30,7 +30,7 @@ func TestMonthlyBillsGrant(t *testing.T) {
 		{"missing", key, "", now},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, ok := VerifyMonthlyBills(tc.key, tc.token, tc.at); ok {
+			if _, ok := VerifyProvider(tc.key, tc.token, tc.at); ok {
 				t.Fatal("invalid grant was accepted")
 			}
 		})

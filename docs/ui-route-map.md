@@ -232,10 +232,11 @@ provider profile and links the Zonity on approval.
 | `/app/mini-apps/monthly-fee/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
 
 The app owns its scoped `/api/{audience}/v1/applications/monthly-fee/bills`
-contract and database. A dedicated private context listener in offering-svc
-checks a short-lived provider grant before looking up provider access and
-participation. It calls the identity service's private billing roster API for
-active member IDs and masked phone suffixes. The app receives no platform keys.
+contract, database and billing action rules. The private provider context in
+offering-svc validates an app-bound grant and supplies the current role, provider
+access and participation. When the app requests recipients, the platform checks
+the roster permission and linked Zonity before identity supplies active member IDs
+and masked phone suffixes. The app receives no platform keys.
 
 Customer and provider dashboards show links for their audience's selected
 standalone apps. `/app/mini-apps/{id}/` or `/provider/mini-apps/{id}/` serves

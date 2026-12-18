@@ -116,7 +116,7 @@ func TestCustomerAccessComposition(t *testing.T) {
 				if !errors.Is(access.Check(t.Context(), "customer-1", "operator-1", "zone-1"), identityclient.ErrUnavailable) {
 					t.Fatal("provider-only adapter permitted admission")
 				}
-				if _, err := access.BillingRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, identityclient.ErrUnavailable) {
+				if _, err := access.MemberRoster(t.Context(), "operator-1", "zone-1"); !errors.Is(err, identityclient.ErrUnavailable) {
 					t.Fatal("provider-only adapter returned a billing roster")
 				}
 			}

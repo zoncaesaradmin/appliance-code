@@ -160,14 +160,15 @@ func TestProviderProfileCreationRequiresProviderOrigin(t *testing.T) {
 	}
 }
 
-func TestProviderForwardAuthScopesMonthlyBillsGrant(t *testing.T) {
+func TestProviderForwardAuthScopesAppGrant(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"application_user_id":"0123456789abcdef0123456789abcdef","operator_account_id":"default-operator-account","audience":"provider","auth_method":"mobile_otp","channel_id":"provider-web"}`)
 	}))
 	defer upstream.Close()
 	key := []byte(strings.Repeat("k", 32))
 	handler := HTTPHandler{AuthServiceURL: upstream.URL, AuthClient: upstream.Client(),
-		InternalKey: key, ProviderAllowedOrigin: "https://provider.example"}
+		InternalKey: key, ProviderAllowedOrigin: "https://provider.example",
+		ProviderApps: zonappgrant.Bindings{"monthly-fee": {Installed: true}}}
 	for _, tc := range []struct {
 		path, origin string
 		status       int
@@ -176,6 +177,7 @@ func TestProviderForwardAuthScopesMonthlyBillsGrant(t *testing.T) {
 		{"/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a", "https://provider.example", 200, true},
 		{"/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a", "https://other.example", 403, false},
 		{"/api/provider/v1/applications/other-app/bills?provider_id=provider-a", "https://provider.example", 200, false},
+		{"/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a&provider_id=provider-b", "https://provider.example", 200, false},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
 		r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
@@ -184,11 +186,11 @@ func TestProviderForwardAuthScopesMonthlyBillsGrant(t *testing.T) {
 		r.Header.Set("Origin", tc.origin)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
-		grant, ok := zonappgrant.VerifyMonthlyBills(key, w.Header().Get(zonappgrant.MonthlyBillsHeader), time.Now())
+		grant, ok := zonappgrant.VerifyProvider(key, w.Header().Get(zonappgrant.Header), time.Now())
 		if w.Code != tc.status || ok != tc.wantGrant {
 			t.Fatalf("%s status=%d grant=%v", tc.path, w.Code, ok)
 		}
-		if ok && (grant.Provider != "provider-a" || grant.Account != "default-operator-account" || grant.Method != http.MethodPost) {
+		if ok && (grant.App != "monthly-fee" || grant.Provider != "provider-a" || grant.Account != "default-operator-account" || grant.Method != http.MethodPost) {
 			t.Fatal("grant did not carry the authenticated request scope")
 		}
 	}

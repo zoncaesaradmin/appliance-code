@@ -44,7 +44,7 @@ spec:
                   name: {{ .Values.applicationServices.identity.secretName | quote }}
                   key: {{ .Values.applicationServices.identity.internalKey | quote }}
             {{- end }}
-            {{- if or (eq (include "appliance-control-plane.customerOfferingEnabled" .) "true") (eq (include "appliance-control-plane.monthlyBillsIncluded" .) "true") }}
+            {{- if or (eq (include "appliance-control-plane.customerOfferingEnabled" .) "true") (eq (include "appliance-control-plane.providerAppContextEnabled" .) "true") }}
             - name: OFFERING_SVC_IDENTITY_URL
               value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" .) (include "appliance-control-plane.appsNamespace" .))) (.Values.applicationServices.identity.service.port | int) | quote }}
             - name: OFFERING_SVC_IDENTITY_KEY
@@ -53,12 +53,14 @@ spec:
                   name: {{ .Values.applicationServices.identity.secretName | quote }}
                   key: {{ .Values.applicationServices.identity.internalKey | quote }}
             {{- end }}
-            {{- if eq (include "appliance-control-plane.monthlyBillsIncluded" .) "true" }}
-            - name: OFFERING_SVC_MONTHLY_BILLS_CONTEXT_ADDR
+            {{- if eq (include "appliance-control-plane.providerAppContextEnabled" .) "true" }}
+            - name: OFFERING_SVC_APP_CONTEXT_ADDR
               value: ":8081"
             {{- end }}
             - name: OFFERING_SVC_APPLICATION_LOG_PATH
               value: /data/zon/logs/offering-svc/application.log
+            - name: ZONAPP_PROVIDER_BINDINGS
+              value: {{ include "appliance-control-plane.providerAppBindings" . | quote }}
             - name: OFFERING_SVC_LISTEN_ADDR
               value: :{{ .Values.applicationServices.offeringSvc.service.port }}
             - name: OFFERING_SVC_CHANNEL_ID
@@ -73,8 +75,8 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.applicationServices.offeringSvc.service.port }}
-            {{- if eq (include "appliance-control-plane.monthlyBillsIncluded" .) "true" }}
-            - name: monthly-bills
+            {{- if eq (include "appliance-control-plane.providerAppContextEnabled" .) "true" }}
+            - name: provider-app-context
               containerPort: 8081
             {{- end }}
           securityContext:
