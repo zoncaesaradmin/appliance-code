@@ -1,0 +1,38 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerAppContextEnabled" .) "true") }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appliance-control-plane.offeringSvcName" . }}-app-context
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- range $id, $binding := (include "appliance-control-plane.providerAppBindings" . | mustFromJson) }}
+    {{- if $binding.installed }}
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: {{ printf "mini-app-%s" $id }}}
+      ports: [{protocol: TCP, port: 8081}]
+    {{- end }}
+    {{- end }}
+    {{- if not .Values.networkPolicy.enabled }}
+    # Preserve the public listener for Traefik and the control plane when
+    # general application network policies are disabled.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml (.Values.networkPolicy.traefikNamespaceLabel | default (dict "kubernetes.io/metadata.name" "kube-system")) | nindent 14 }}
+      ports: [{protocol: TCP, port: {{ .Values.applicationServices.offeringSvc.service.port }}}]
+    {{- end }}
+{{- end }}

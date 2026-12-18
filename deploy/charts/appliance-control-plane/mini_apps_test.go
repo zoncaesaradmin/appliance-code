@@ -63,6 +63,9 @@ func TestFreshMiniAppComposition(t *testing.T) {
 			if !foundationAllows(policy, "ingress", "kube-system", "traefik", 8080) || fmt.Sprint(at(policy, "spec", "egress")) != "[]" {
 				t.Fatal("unexpected app network policy")
 			}
+			if findByKindAndName(docs, "NetworkPolicy", "offering-svc-app-context") != nil {
+				t.Fatal("an app without a context binding must leave the offering listener unchanged")
+			}
 			for _, audience := range []string{"customer", "provider"} {
 				if findByKindAndName(docs, "Middleware", "controlplane-"+audience+"-forward-auth") == nil {
 					t.Fatalf("standalone app API is missing %s authentication", audience)
@@ -105,13 +108,20 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	t.Parallel()
 	const name = "mini-app-monthly-fee"
 	docs := renderChart(t, append(foundationArgs("ace-apps"),
+		"--set", "rollout.aceSystem.enabled=false", "--set", "namespace.name=ace-control",
+		"--set", "networkPolicy.enabled=false",
 		"--set", "config.enabledCapabilities={provider-management,application-identity,application-auth}",
 		"--set-json", "miniApps="+monthlyBillsDescriptor())...)
+	if findByKindAndName(docs, "NetworkPolicy", "offering-svc-allow") != nil {
+		t.Fatal("the application rollout must own the private context policy independently")
+	}
 	app := findByKindAndName(docs, "NetworkPolicy", name)
-	offering := findByKindAndName(docs, "NetworkPolicy", "offering-svc-allow")
+	offering := findByKindAndName(docs, "NetworkPolicy", "offering-svc-app-context")
 	if app == nil || offering == nil ||
 		!foundationAllows(app, "egress", "ace-apps", "offering-svc", 8081) ||
 		!foundationAllows(offering, "ingress", "ace-apps", name, 8081) ||
+		!foundationAllows(offering, "ingress", "ace-control", "controlplane", 8080) ||
+		foundationAllows(offering, "ingress", "ace-control", "controlplane", 8081) ||
 		foundationAllows(app, "egress", "ace-apps", "offering-svc", 8080) ||
 		foundationAllows(offering, "ingress", "ace-apps", name, 8080) {
 		t.Fatal("Monthly Bills context transport overlaps the normal offering listener")
