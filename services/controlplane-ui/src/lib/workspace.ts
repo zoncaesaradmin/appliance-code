@@ -78,6 +78,14 @@ function workspaceHosts(): { provider?: string; operator?: string; customer?: st
   return (window as Window & { ZON_WORKSPACE_HOSTS?: { provider?: string; operator?: string; customer?: string } }).ZON_WORKSPACE_HOSTS;
 }
 
+export function customerWorkspaceHref(path: string): string {
+  const hostname = workspaceHosts()?.customer;
+  if (!hostname) return path;
+  const url = new URL(path, window.location.origin);
+  url.hostname = hostname;
+  return url.href;
+}
+
 export function isProviderHostPath(pathname: string, hostname: string): boolean {
   if (!isProviderHost(hostname)) {
     return false;

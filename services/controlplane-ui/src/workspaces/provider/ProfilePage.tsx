@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MapLocation } from "../../components/LocationMap";
+import { customerWorkspaceHref } from "../../lib/workspace";
 import type { ProviderType } from "../../offerings/contracts";
 import { useAction, useResource } from "../../platform/useResource";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
@@ -65,7 +66,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
   const nextOffset = page?.next_offset;
   const hasAdjacentPage = previousOffset !== undefined || nextOffset !== undefined;
   const selected = page?.zonities.find(zonity => zonity.id === zonityID);
-  const pageBusy = action.working || eligible.refreshing || !!eligible.error;
+  const pageBusy = action.working || eligible.loading || eligible.refreshing || !!eligible.error;
   function changePage(newOffset: number) {
     setZonityID("");
     setOffset(newOffset);
@@ -121,7 +122,10 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
         <div><dt>Provider type</dt><dd>External provider</dd></div>
       </dl>}
       {choosingZonity && <>
-        <p className="workspace-muted">Join the Zonity in the customer app before requesting to manage it.</p>
+        <p className="workspace-muted">Sign in to the customer app with the same mobile number. Return here once your Zonity membership is active.</p>
+        <div className="workspace-actions">
+          <a className="workspace-inline-link" href={customerWorkspaceHref("/app/discover")} target="_blank" rel="noreferrer">Find and join a Zonity (new tab)</a>
+        </div>
         <ProviderZonityLocation location={location} disabled={action.working} onChange={next => {
           if (offset === 0 && next.latitude === location?.latitude && next.longitude === location.longitude) {
             void eligible.retry();
@@ -131,7 +135,11 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
           setLocation(next);
         }} />
         {searchLocation && <ResourceState {...eligible} label="Zonities" empty={page?.zonities.length === 0
-          ? (hasAdjacentPage ? "No available Zonities on this page." : "No nearby Zonities available to manage.") : undefined} />}
+          ? (hasAdjacentPage ? "No available Zonities on this page." : "No nearby Zonities available to manage. Only Zonities you’ve joined that are open to a new internal provider appear here.") : undefined} />}
+        {searchLocation && page && !eligible.error && <div className="workspace-actions">
+          <button type="button" className="button button--secondary" aria-disabled={pageBusy || undefined}
+            onClick={() => { if (!pageBusy) void eligible.retry(); }}>Check again</button>
+        </div>}
         {searchLocation && !!page?.zonities.length && <label className="workspace-field">Managed Zonity
           <select className="workspace-input" required value={selected?.id ?? ""} disabled={pageBusy}
             onChange={event => setZonityID(event.target.value)}>

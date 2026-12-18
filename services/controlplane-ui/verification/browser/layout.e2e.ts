@@ -54,6 +54,33 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await expect(page.locator("main .workspace-form")).toHaveCSS("width", viewport.width === 320 ? "280px" : "640px");
     await accessibility(page);
     await capture(page, `provider-profile-layout-${viewport.width}`);
+
+    await page.context().grantPermissions(["geolocation"]);
+    await page.context().setGeolocation({ latitude: 12.97, longitude: 77.59 });
+    let joined = false;
+    await page.route(url => url.pathname === "/api/provider/v1/provider/eligible-zonities", route => route.fulfill({
+      json: { zonities: joined ? [{ id: "greenwood", name: "Greenwood Residency" }] : [] },
+    }));
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await expect(page.getByRole("combobox", { name: "Provider type" })).toHaveValue("internal");
+    await expect(page.getByRole("link", { name: "Find and join a Zonity (new tab)" })).toHaveAttribute("href", "/app/discover");
+    await page.getByRole("button", { name: "Use current location" }).click();
+    await expect(page.getByText("No nearby Zonities available to manage.", { exact: false })).toBeVisible();
+    const request = page.getByRole("button", { name: "Request to manage" });
+    const checkAgain = page.getByRole("button", { name: "Check again" });
+    await expect(request).toBeDisabled();
+    await checkAgain.evaluate(button => button.scrollIntoView({ block: "center" }));
+    await expect(checkAgain).toBeInViewport({ ratio: 1 });
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `provider-internal-zonity-empty-${viewport.width}`);
+    joined = true;
+    await checkAgain.click();
+    const zonities = page.getByRole("combobox", { name: "Managed Zonity" });
+    await expect(zonities.getByRole("option", { name: "Greenwood Residency" })).toBeAttached();
+    await expect(checkAgain).toBeFocused();
+    await zonities.selectOption("greenwood");
+    await expect(request).toBeEnabled();
   });
 
   test(`operator Overview and Account share the wider page layout at ${viewport.width}px`, async ({ page, arrange }) => {

@@ -143,6 +143,7 @@ it("shows eligibility failures separately from an empty list and leaves external
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await choose("Provider type", "internal");
+  expect(element.querySelector("form a")?.getAttribute("href")).toBe("/app/discover");
   await click("Use current location");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Eligibility unavailable");
   expect(element.textContent).not.toContain("No nearby Zonities available");
@@ -155,10 +156,12 @@ it("shows eligibility failures separately from an empty list and leaves external
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
 });
 
-it("opens first-time internal setup without searching and explains the membership requirement", async () => {
+it("links to customer discovery and checks the same location again after joining", async () => {
+  vi.stubGlobal("ZON_WORKSPACE_HOSTS", { customer: "customers.example.test" });
+  let joined = false;
   const fetchMock = vi.fn(async (path: string) => {
     if (path === contextPath) return json(emptyContext);
-    if (path === mapEligibilityPath) return json({ zonities: [] });
+    if (path === mapEligibilityPath) return json({ zonities: joined ? zonities : [] });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -166,7 +169,11 @@ it("opens first-time internal setup without searching and explains the membershi
   await choose("Provider type", "internal");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
   expect(element.querySelector('[role="alert"]')).toBeNull();
-  expect(element.textContent).toContain("Join the Zonity in the customer app before requesting to manage it.");
+  expect(element.textContent).toContain("same mobile number");
+  const link = element.querySelector<HTMLAnchorElement>("form a");
+  expect(link?.hostname).toBe("customers.example.test");
+  expect(link?.pathname).toBe("/app/discover");
+  expect(link?.target).toBe("_blank");
   await click("Choose on map");
   await click("Pin this point");
   await click("Use this location");
@@ -174,6 +181,12 @@ it("opens first-time internal setup without searching and explains the membershi
   expect(element.querySelector('[role="alert"]')).toBeNull();
   expect(element.textContent).toContain("No nearby Zonities available to manage.");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  joined = true;
+  await click("Check again");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, mapEligibilityPath, mapEligibilityPath]);
+  expect(element.textContent).not.toContain("No nearby Zonities available to manage.");
+  await choose("Managed Zonity", zonities[0].id);
+  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
 });
 
 it("requires a new selection when the chosen Zonity becomes ineligible", async () => {
