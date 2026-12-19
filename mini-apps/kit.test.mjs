@@ -22,6 +22,7 @@ test('the published kit validates and builds its starter offline outside the pro
   execFileSync(process.execPath, [builder, work], { cwd: work });
   execFileSync('tar', ['-xzf', 'zonapp-kit-v1.tar.gz'], { cwd: work });
   const kit = join(work, 'zonapp-kit-v1');
+  assert.equal(readFileSync(join(kit, 'VERSION'), 'utf8'), readFileSync(new URL('kit/VERSION', import.meta.url), 'utf8'));
   const result = execFileSync(process.execPath, ['kit.mjs', 'validate', 'starter/openapi.json'], { cwd: kit });
   assert.deepEqual(JSON.parse(result), entryPoints(manifest));
   const generated = execFileSync(process.execPath, ['kit.mjs', 'manifest', '-'], { cwd: kit, input: JSON.stringify(source) });

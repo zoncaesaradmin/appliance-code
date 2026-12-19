@@ -901,7 +901,7 @@ api-contract:
 
 ## mini-app-kit: build the portable app authoring kit using the locked API toolchain.
 mini-app-kit:
-	node scripts/package/build-mini-app-kit.mjs "$(OUT_DIR)"
+	node scripts/package/build-mini-app-kit.mjs "$(OUT_DIR)" "$(KIT_VERSION)" "$(KIT_SOURCE_COMMIT)"
 
 test-api-workflows:
 	$(MAKE) -C $(E2E_DIR) test-local
