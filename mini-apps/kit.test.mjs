@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { applicationDefinition, entryPoints, fixtureGateway, validateAppContract, validateManifest } from './kit/kit.mjs';
@@ -166,4 +167,39 @@ test('fixture gateway supplies scoped identities without forwarding client-asser
   const otherResponse = await fetch(path, { headers: { cookie: otherAccount } });
   assert.equal((await otherResponse.json())['x-appliance-operator-account-id'], 'fixture-b');
   assert.deepEqual(await (await fetch(`${origin}/api/app/v1/auth/session`, { headers: { cookie: customer } })).json(), { authenticated: true });
+});
+
+test('preview starts a starter app on available ports and stops both processes', { timeout: 30000 }, async t => {
+  const kit = fileURLToPath(new URL('kit/', import.meta.url));
+  const work = mkdtempSync(join(tmpdir(), 'zon-kit-preview-'));
+  cpSync(join(kit, 'starter'), work, { recursive: true });
+  const child = spawn('make', ['preview'], {
+    cwd: work, detached: true, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, KIT: kit, GOPROXY: 'off', GOTOOLCHAIN: 'local', ZONAPP_PREVIEW_PORT: '0', ZON_APP_DATA_DIR: '' }
+  });
+  const exited = once(child, 'exit');
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) process.kill(-child.pid, 'SIGINT');
+    await exited;
+    rmSync(work, { recursive: true, force: true });
+  });
+  let origin;
+  for await (const line of createInterface({ input: child.stdout, signal: t.signal })) {
+    const match = /^Preview ready at (http:\/\/127\.0\.0\.1:\d+)$/.exec(line);
+    if (match) {
+      origin = match[1];
+      break;
+    }
+  }
+  assert.ok(origin, 'preview prints an available loopback URL');
+  for (const scope of ['app', 'provider']) {
+    const session = await fetch(`${origin}/api/${scope}/v1/auth/session`);
+    assert.equal(session.headers.get('x-zonapp-fixture'), '1');
+    assert.deepEqual(await session.json(), { authenticated: false });
+  }
+  const ui = await fetch(origin + entryPoints(manifest)[0].ui);
+  assert.match(await ui.text(), /Open my note/);
+  process.kill(-child.pid, 'SIGINT');
+  await exited;
+  await assert.rejects(fetch(origin + entryPoints(manifest)[0].ui));
 });

@@ -1,8 +1,8 @@
 KIT_DIR = $(if $(KIT),$(KIT),$(if $(ZON_WS),$(ZON_WS)/zonapp-kit))
 .DEFAULT_GOAL := test
 
-.PHONY: test run package
-test run package:
+.PHONY: test run preview package
+test run preview package:
 	@if [ -z "$(KIT_DIR)" ]; then \
 		echo 'Set ZON_WS to the workspace root or KIT to an extracted kit.' >&2; exit 2; \
 	fi

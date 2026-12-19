@@ -60,7 +60,20 @@ read-only note. The note response includes the authenticated caller's account
 so you can check which fixture reached the app. The Go helpers are compiled
 into the same app binary.
 
-Start the app in one terminal from inside `example-mini-app`.
+From inside `example-mini-app`, start the app and gateway together.
+
+```sh
+make preview
+```
+
+Open the customer URL printed by the command. Preview waits for the app to
+be ready and stops it when you press Ctrl+C. Both listeners use loopback and
+available ports. Set `ZONAPP_PREVIEW_PORT=8082` for a stable browser URL. App
+data goes in a temporary directory by default. Set `ZON_APP_DATA_DIR` to keep
+state for an app such as Monthly Bills. A stable browser URL also preserves
+browser storage for apps such as Water Can.
+
+For separate app and gateway processes, start the app in one terminal.
 
 ```sh
 ZONAPP_LISTEN_ADDR=127.0.0.1:8081 make run
@@ -115,7 +128,10 @@ For a browser check, open the UI path on the gateway, run
 console, then follow **Open my note**. Use the session endpoints in
 `platform.openapi.json` for signed-in UI state. Installed users sign in at
 `/app/login` or `/provider/login` with appliance sessions. The synthetic login
-endpoints belong to the fixture gateway.
+endpoints belong to the fixture gateway. The gateway adds
+`X-Zonapp-Fixture: 1` to both session responses, including when signed out.
+Read that response header to show fixture sign-in on a plain app URL.
+The session JSON stays compatible with the platform contract.
 
 Use relative asset URLs and same-origin API calls. The installed container
 listens on port 8080, runs as its allocated numeric UID/GID, and has a

@@ -147,7 +147,7 @@ export function fixtureGateway(manifest, backendPort) {
     const session = Object.hasOwn(fixtureSessions, name) ? fixtureSessions[name] : undefined;
     if (method === "GET" && (path === "/api/app/v1/auth/session" || path === "/api/provider/v1/auth/session")) {
       const audience = path.includes("/provider/") ? "provider" : "customer";
-      outgoing.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      outgoing.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Zonapp-Fixture": "1" });
       outgoing.end(JSON.stringify({ authenticated: session?.audience === audience }));
       return;
     }
