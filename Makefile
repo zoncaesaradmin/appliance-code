@@ -1,5 +1,6 @@
 BACKEND_DIR := services/controlplane
 UI_DIR      := services/controlplane-ui
+ZONAPP_KIT_TOOLS_DIR := scripts/package/zonapp-kit
 HOST_AGENT_SERVICE_DIR := services/hostagent
 SDK_DIR     := sdk/golang/applianceclient
 GEOSNAPSHOT_SDK_DIR := sdk/golang/geosnapshot
@@ -897,11 +898,12 @@ api-contract:
 	node --test scripts/check-offering-api.test.mjs
 	node --test scripts/check-ui-host-policy.test.mjs
 	node scripts/check-offering-api.mjs
+	npm ci --prefix "$(ZONAPP_KIT_TOOLS_DIR)" --no-audit --no-fund
 	node --test mini-apps/kit.test.mjs
 
-## mini-app-kit: build the portable app authoring kit using the locked API toolchain.
+## mini-app-kit: build the portable kit after npm ci --prefix scripts/package/zonapp-kit.
 mini-app-kit:
-	node scripts/package/build-mini-app-kit.mjs "$(OUT_DIR)" "$(KIT_VERSION)" "$(KIT_SOURCE_COMMIT)"
+	node "$(ZONAPP_KIT_TOOLS_DIR)/build.mjs" "$(OUT_DIR)" "$(KIT_VERSION)" "$(KIT_SOURCE_COMMIT)"
 
 test-api-workflows:
 	$(MAKE) -C $(E2E_DIR) test-local

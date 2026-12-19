@@ -1,0 +1,7 @@
+{
+  "name": "zonapp-kit-build-tools",
+  "private": true,
+  "dependencies": {
+    "js-yaml": "4.3.0"
+  }
+}

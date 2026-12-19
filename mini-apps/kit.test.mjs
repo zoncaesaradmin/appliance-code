@@ -18,7 +18,7 @@ const manifest = {
 test('the published kit validates and builds its starter offline outside the product workspace', t => {
   const work = mkdtempSync(join(tmpdir(), 'zon-kit-clean-room-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
-  const builder = fileURLToPath(new URL('../scripts/package/build-mini-app-kit.mjs', import.meta.url));
+  const builder = fileURLToPath(new URL('../scripts/package/zonapp-kit/build.mjs', import.meta.url));
   execFileSync(process.execPath, [builder, work], { cwd: work });
   execFileSync('tar', ['-xzf', 'zonapp-kit-v1.tar.gz'], { cwd: work });
   const kit = join(work, 'zonapp-kit-v1');

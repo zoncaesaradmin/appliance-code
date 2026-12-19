@@ -2,9 +2,10 @@
 
 `make verify` preserves the existing no-container/no-K3s lane and explicitly runs
 React tests with V8 coverage, generated OpenAPI consistency, and `api-contract`.
-Build installs the locked npm dependencies before these checks; do not run other
-`npm ci` processes concurrently. `make api-contract` requires those dependencies
-and runs its Node self-tests before contract validation.
+Build installs the locked UI dependencies before these checks. `make api-contract`
+uses those dependencies for the full contract checks and installs the kit's locked
+YAML parser before testing the kit. Avoid running `npm ci` in the same package
+directory while its modules are in use.
 
 `make verify-api` is the full local API gate for source qualification. Developer
 release entrypoints invoke it only when `--verify-local` is explicitly requested;

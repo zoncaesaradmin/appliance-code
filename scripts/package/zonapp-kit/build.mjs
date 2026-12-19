@@ -2,7 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { compose, json, publicSpec, root } from '../api-contract/lib.mjs';
+import yaml from 'js-yaml';
+import { compose, json, publicSpec, root } from '../../api-contract/spec.mjs';
 
 const outDir = resolve(process.argv[2] || `${root}/.run/mini-app-kit`);
 const kitName = 'zonapp-kit-v1';
@@ -17,7 +18,7 @@ try {
   cpSync(kitSource, kit, { recursive: true });
   writeFileSync(join(kit, 'VERSION'), `${version}\n`);
   if (sourceCommit) writeFileSync(join(kit, 'SOURCE_COMMIT'), `${sourceCommit}\n`);
-  const source = compose();
+  const source = compose(path => yaml.load(readFileSync(path, 'utf8'), { json: false }));
   const names = ['/api/app/v1/auth/session', '/api/provider/v1/auth/session'];
   const paths = Object.fromEntries(names.map(name => {
     if (!source.paths[name]?.get) throw new Error(`mini-app platform contract missing ${name} GET`);
