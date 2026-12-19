@@ -1,10 +1,11 @@
 package main
 
 import (
-	"appliance-code/services/offering-svc/application"
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"appliance-code/services/offering-svc/application"
 )
 
 func TestWriteManifest(t *testing.T) {
@@ -13,14 +14,15 @@ func TestWriteManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var manifest struct {
-		Components   []application.Descriptor `json:"components"`
-		CatalogSlugs []string                 `json:"catalog_slugs"`
+		Components []application.Descriptor `json:"components"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &manifest); err != nil {
+	decoder := json.NewDecoder(&out)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest.CatalogSlugs) == 0 {
-		t.Fatal(out.String())
+	if len(manifest.Components) == 0 {
+		t.Fatal("missing offering API components")
 	}
 	for _, d := range manifest.Components {
 		if d.CatalogSlug == "monthly-fee" {

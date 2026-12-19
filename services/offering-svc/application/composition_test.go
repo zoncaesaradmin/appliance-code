@@ -127,7 +127,7 @@ func TestCompositionLifecycleAndManifest(t *testing.T) {
 	if runtime.Manifest()[1].RoutePrefixes[0] == "/mutated/" {
 		t.Fatal("manifest alias")
 	}
-	if len(runtime.CatalogModules()) != 1 {
+	if len(application.CatalogModules(runtime.Manifest())) != 1 {
 		t.Fatal("infrastructure advertised as application")
 	}
 	base.Initialize = func(context.Context) error { return unavailable }

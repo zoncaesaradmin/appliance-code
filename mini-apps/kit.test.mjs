@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { applicationDefinition, entryPoints, fixtureGateway, validateAppContract, validateManifest } from './kit/kit.mjs';
@@ -18,11 +18,30 @@ const manifest = {
 test('the published kit validates and builds its starter offline outside the product workspace', t => {
   const work = mkdtempSync(join(tmpdir(), 'zon-kit-clean-room-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
-  const builder = fileURLToPath(new URL('../scripts/package/zonapp-kit/build.mjs', import.meta.url));
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const checkout = join(work, 'source');
+  for (const path of ['docs/openapi/source', 'mini-apps/kit', 'scripts/api-contract/spec.mjs', 'scripts/package/zonapp-kit/build.mjs']) {
+    const destination = join(checkout, path);
+    mkdirSync(dirname(destination), { recursive: true });
+    cpSync(join(root, path), destination, { recursive: true });
+  }
+  const git = args => execFileSync('git', args, { cwd: checkout, encoding: 'utf8' }).trim();
+  git(['init', '-q']);
+  git(['add', 'docs/openapi/source', 'mini-apps/kit']);
+  git(['-c', 'user.name=Kit Test', '-c', 'user.email=kit-test@example.invalid', '-c', 'commit.gpgsign=false',
+       '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Record kit source']);
+  const commit = git(['rev-parse', 'HEAD']);
+  writeFileSync(join(checkout, 'mini-apps/kit/VERSION'), '999.0.0\n');
+  const tools = 'scripts/package/zonapp-kit';
+  symlinkSync(join(root, tools, 'node_modules'), join(checkout, tools, 'node_modules'));
+  const builder = join(checkout, tools, 'build.mjs');
+  assert.throws(() => execFileSync(process.execPath, [builder, work, '', '0'.repeat(40)], { stdio: 'pipe' }),
+                /kit source commit must match appliance-code HEAD/);
   execFileSync(process.execPath, [builder, work], { cwd: work });
   execFileSync('tar', ['-xzf', 'zonapp-kit-v1.tar.gz'], { cwd: work });
   const kit = join(work, 'zonapp-kit-v1');
   assert.equal(readFileSync(join(kit, 'VERSION'), 'utf8'), readFileSync(new URL('kit/VERSION', import.meta.url), 'utf8'));
+  assert.equal(readFileSync(join(kit, 'SOURCE_COMMIT'), 'utf8').trim(), commit);
   const result = execFileSync(process.execPath, ['kit.mjs', 'validate', 'starter/openapi.json'], { cwd: kit });
   assert.deepEqual(JSON.parse(result), entryPoints(manifest));
   const generated = execFileSync(process.execPath, ['kit.mjs', 'manifest', '-'], { cwd: kit, input: JSON.stringify(source) });
@@ -54,6 +73,16 @@ test('the published kit validates and builds its starter offline outside the pro
                 /unknown argument --app/);
   assert.throws(() => execFileSync('bash', [build, 'test', '--kit-version', '1.0.7'], options),
                 /unknown argument --kit-version/);
+
+  const mockBin = join(work, 'bin');
+  const buildArgs = join(work, 'podman-args');
+  mkdirSync(mockBin);
+  writeFileSync(join(mockBin, 'podman'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$KIT_TEST_BUILD_ARGS"\nexit 41\n', { mode: 0o755 });
+  assert.throws(() => execFileSync('bash', [build, 'package', '--target', 'amd64'], {
+    ...options, cwd: app,
+    env: { ...workspaceEnv, PATH: `${mockBin}:${env.PATH}`, KIT_TEST_BUILD_ARGS: buildArgs },
+  }), { status: 41 });
+  assert.ok(readFileSync(buildArgs, 'utf8').split('\n').includes(`miniapp.kit.source-commit=${commit}`));
 });
 
 test('combined source derives only title and version from OpenAPI info', () => {

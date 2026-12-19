@@ -100,7 +100,7 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	modules := runtime.CatalogModules()
+	modules := application.CatalogModules(runtime.Manifest())
 	if len(modules) != 1 || modules[0].CatalogSlug() != descriptor.CatalogSlug {
 		t.Fatal("mounted implementation differs from foundation registration")
 	}

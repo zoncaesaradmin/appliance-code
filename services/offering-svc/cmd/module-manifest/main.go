@@ -1,4 +1,4 @@
-// module-manifest exports the mounted offering API routes and catalog for local
+// module-manifest exports the mounted offering API routes for local
 // verification. It is not part of runtime startup or a dynamic module loader.
 package main
 
@@ -8,18 +8,13 @@ import (
 	"os"
 
 	"appliance-code/services/offering-svc/application"
-	"appliance-code/services/offering-svc/internal/foundation"
 )
 
 func writeManifest(out io.Writer) error {
-	slugs, err := foundation.CatalogSlugs()
-	if err != nil {
-		return err
-	}
-	return json.NewEncoder(out).Encode(struct {
-		Components   []application.Descriptor `json:"components"`
-		CatalogSlugs []string                 `json:"catalog_slugs"`
-	}{application.CoreManifest(true), slugs})
+	manifest := struct {
+		Components []application.Descriptor `json:"components"`
+	}{Components: application.CoreManifest(true)}
+	return json.NewEncoder(out).Encode(manifest)
 }
 func main() {
 	if err := writeManifest(os.Stdout); err != nil {

@@ -5,8 +5,7 @@ export const root = resolve(import.meta.dirname, '../..');
 export const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options']);
 export const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
-export function compose(readYaml) {
-  const source = `${root}/docs/openapi/source`;
+export function compose(readYaml, source = `${root}/docs/openapi/source`) {
   const spec = readYaml(`${source}/shared.yaml`);
   spec.paths = {};
   for (const name of readdirSync(`${source}/domains`).filter((v) => v.endsWith('.yaml')).sort()) {

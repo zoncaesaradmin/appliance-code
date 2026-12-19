@@ -901,7 +901,7 @@ api-contract:
 	npm ci --prefix "$(ZONAPP_KIT_TOOLS_DIR)" --no-audit --no-fund
 	node --test mini-apps/kit.test.mjs
 
-## mini-app-kit: build the portable kit after npm ci --prefix scripts/package/zonapp-kit.
+## mini-app-kit: build the kit from Git HEAD after npm ci --prefix scripts/package/zonapp-kit.
 mini-app-kit:
 	node "$(ZONAPP_KIT_TOOLS_DIR)/build.mjs" "$(OUT_DIR)" "$(KIT_VERSION)" "$(KIT_SOURCE_COMMIT)"
 

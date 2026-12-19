@@ -198,12 +198,7 @@ func (r *Runtime) Manifest() []Descriptor {
 	return result
 }
 
-// CatalogModules exposes only validated, actually mounted implementations to
-// foundation's availability projection. Metadata/catalog entries cannot add one.
-func (r *Runtime) CatalogModules() []foundation.Module { return CatalogModules(r.Manifest()) }
-
 // CatalogModules projects implementation metadata into offering availability.
-// It is shared by the runtime and signed standalone app integrations.
 func CatalogModules(descriptors []Descriptor) []foundation.Module {
 	result := []foundation.Module{}
 	for _, d := range descriptors {
