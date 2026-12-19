@@ -37,11 +37,10 @@ test('the published kit validates and builds its starter offline outside the pro
 
   const app = join(work, 'example-notes');
   cpSync(join(kit, 'starter'), app, { recursive: true });
-  const sdk = join(app, 'miniapp-sdk');
-  cpSync(join(kit, 'go'), sdk, { recursive: true });
-  const env = { ...process.env, GOPROXY: 'off', GOSUMDB: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '0' };
-  execFileSync('go', ['test', './...'], { cwd: sdk, env });
-  execFileSync('go', ['build', '-trimpath', '-o', 'app', '.'], { cwd: app, env: { ...env, GOOS: 'linux', GOARCH: 'amd64' } });
+  const env = { ...process.env, KIT: kit, GOPROXY: 'off', GOSUMDB: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '0' };
+  delete env.ZON_WS;
+  execFileSync('go', ['test', './...'], { cwd: join(kit, 'go'), env });
+  execFileSync('make', ['test'], { cwd: app, env });
 });
 
 test('combined source derives only title and version from OpenAPI info', () => {

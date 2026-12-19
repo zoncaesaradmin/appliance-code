@@ -5,8 +5,8 @@ A Zonapp is a mini-app built for the Zonited platform.
 Start with `zonapp-kit-v1.tar.gz` from the Zon maintainers and an empty app
 directory. You can build and test here with your regular app toolchain, without
 checking out the appliance repositories or building an appliance image. This
-walkthrough uses Node.js 22 or newer for the kit tools, Go 1.22 or newer for
-Example Notes, plus `tar`, `curl`, and Podman with a running Linux engine.
+walkthrough uses Node.js 22 or newer for the kit tools, Bash, Make, and Go 1.22
+or newer for Example Notes. It also uses `tar`, `curl`, and Podman with a running Linux engine.
 Use any app toolchain that produces a compatible Linux image.
 
 Before preparing a release submission, agree on a unique app ID and a UID in
@@ -15,7 +15,10 @@ architecture they are building for, `amd64` or `arm64`.
 
 ## 1. Unpack the kit and validate the starter
 
-From an empty parent directory, set `KIT_ARCHIVE` to the archive you received.
+From an empty parent directory, set `KIT_ARCHIVE` to the verified archive you
+received. Workspace developers can skip extraction and set `ZON_WS` to the
+absolute directory containing `zonapp-kit`. Use `KIT` for a standalone kit
+or to select a specific extracted version.
 
 ```sh
 KIT_ARCHIVE="$HOME/Downloads/zonapp-kit-v1.tar.gz"
@@ -25,8 +28,7 @@ export KIT="$(pwd -P)/zonapp-kit-v1"
 mkdir example-notes
 cd example-notes
 cp -R "$KIT/starter/." .
-cp -R "$KIT/go" ./miniapp-sdk
-node "$KIT/kit.mjs" validate openapi.json
+make test
 ```
 
 The starter uses the customer audience, the ID `example-notes` and UID
@@ -55,13 +57,14 @@ into the same app binary.
 Start the app in one terminal from inside `example-notes`.
 
 ```sh
-ZONAPP_LISTEN_ADDR=127.0.0.1:8081 go run .
+ZONAPP_LISTEN_ADDR=127.0.0.1:8081 make run
 ```
 
 Start the fixture gateway in a second terminal from inside `example-notes`.
 
 ```sh
-node ../zonapp-kit-v1/kit.mjs run openapi.json 8081 8080
+kit_dir="${KIT:-${ZON_WS:?Set ZON_WS or KIT}/zonapp-kit}"
+node "$kit_dir/kit.mjs" run openapi.json 8081 8080
 ```
 
 The gateway serves the app at `http://127.0.0.1:8080`. Test through that
@@ -118,18 +121,13 @@ exclude session material, request bodies, and secrets.
 
 ### Use the Go library in an existing app
 
-From your Go app's repository, copy the kit's `go/` directory into a new
-`miniapp-sdk/` directory and add a local module reference.
-
-```sh
-cp -R "$KIT/go" ./miniapp-sdk
-go mod edit -require=miniapp/sdk@v0.1.0 \
-  -replace=miniapp/sdk=./miniapp-sdk
-```
-
-Import `miniapp/sdk`. Check in the copied source and
-record the kit archive checksum with your build inputs so teammates can use
-the same revision. This library depends only on the Go standard library.
+Import `miniapp/sdk` from your Go app and use the starter's `Makefile`. It
+delegates to `build-app.sh` in the kit. The script joins the app's `go.mod`
+and the selected kit's SDK in a temporary Go workspace. Apps migrating
+from an SDK copy can remove that copy and its `require` and `replace`
+entries from `go.mod`. The script will use a refreshed kit on the next
+invocation. Record the kit archive checksum with your build inputs so
+teammates can use the same revision.
 
 - `NewServer` supplies the default port and HTTP timeouts. Set
   `ZONAPP_LISTEN_ADDR=127.0.0.1:8081` when running the starter locally.
@@ -145,39 +143,26 @@ the same revision. This library depends only on the Go standard library.
 
 ## 3. Build the image and hand it off
 
-From inside the app directory, set these variables from `x-application` and the
-maintainer's requested bundle architecture. The Linux executable must be named
-`app` for the starter Containerfile.
+From the Go app directory, set the architecture requested by the maintainer.
+The script reads the app ID and numeric UID from its metadata, tests the app,
+and compiles a Linux binary. Keep the starter `Containerfile` convention:
+the image build context contains the `Containerfile` and the binary named `app`.
 
 ```sh
-APP_ID=example-notes
-APP_UID=12001
-TARGET_ARCH=amd64
-image="registry.local/mini-app-$APP_ID:bundled"
-submission="release/$TARGET_ARCH"
-
-node "$KIT/kit.mjs" validate openapi.json
-CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET_ARCH" go build -trimpath -o app .
-mkdir -p "$submission"
-podman build --network=none --platform "linux/$TARGET_ARCH" \
-  --build-arg "APP_UID=$APP_UID" --tag "$image" .
-podman save --format oci-archive --output "$submission/$APP_ID.oci.tar" "$image"
-node "$KIT/kit.mjs" package openapi.json "$submission/$APP_ID.oci.tar" \
-  "$TARGET_ARCH" "$submission/$APP_ID.release.json"
-node "$KIT/kit.mjs" contract openapi.json > "$submission/$APP_ID.openapi.json"
+make package TARGET_ARCH=amd64
 ```
 
-Build one platform per submission. When rebuilding an archive, generate its
-descriptor in a new output directory or remove the old descriptor first.
-The package command creates a new descriptor and computes the archive checksum
-and OCI image digest. The contract command exports the API document without
-the app metadata extension.
+You can rerun this command to refresh the local submission after app or SDK
+changes. The script uses Podman to produce the OCI archive and records the kit
+version and source commit on the image.
 
-Existing apps can keep separate `app.json` and `openapi.json` files. Use
-`validate app.json openapi.json`, pass `app.json` to `run` and `package`, and
-copy the validated OpenAPI file into the submission directory.
+Apps using a different toolchain can produce a compatible OCI archive and use
+`kit.mjs validate`, `package`, and `contract` directly. Legacy apps with
+separate `app.json` and `openapi.json` pass both files to `validate`, pass
+`app.json` to `run` and `package`, and submit the validated OpenAPI file.
 
-Send the maintainers the three files from `release/$TARGET_ARCH` together.
+Send the maintainers the OCI archive, exported OpenAPI contract and release
+descriptor from `release/<architecture>/` together.
 Send the matching app source revision, build instructions, and test results
 alongside them for review. The release team reviews the frontend and container,
 checks the pinned OCI archive and OpenAPI against the descriptor, and includes

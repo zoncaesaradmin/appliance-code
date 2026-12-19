@@ -98,7 +98,7 @@ export function applicationDefinition(source) {
   return { manifest, contract };
 }
 
-export async function describeArtifact(manifest, archive, architecture) {
+export async function describeArtifact(manifest, archive, architecture, builtImageID) {
   if (!["amd64", "arm64"].includes(architecture)) throw new Error("architecture must be amd64 or arm64");
   const repository = `registry.local/mini-app-${manifest.id}`;
   const index = JSON.parse(readOCIFile(archive, "index.json"));
@@ -115,6 +115,9 @@ export async function describeArtifact(manifest, archive, architecture) {
   };
   const imageManifest = verifyJSON(image.digest);
   const imageConfig = verifyJSON(imageManifest.config.digest);
+  if (builtImageID !== undefined && imageManifest.config.digest !== `sha256:${builtImageID.replace(/^sha256:/, "")}`) {
+    throw new Error("OCI archive does not match the built image ID. Run the package command again.");
+  }
   if (imageConfig.os !== "linux" || imageConfig.architecture !== architecture ||
       imageConfig.config?.User !== `${manifest.runAsUser}:${manifest.runAsUser}`) throw new Error("OCI platform or numeric user does not match the app manifest");
   const hash = createHash("sha256");
@@ -186,9 +189,9 @@ export function fixtureGateway(manifest, backendPort) {
 }
 
 async function main() {
-  const [command, sourcePath, first, second, third] = process.argv.slice(2);
+  const [command, sourcePath, first, second, third, fourth] = process.argv.slice(2);
   if (!["validate", "run", "package", "manifest", "contract"].includes(command) || !sourcePath) {
-    throw new Error("Usage: node kit.mjs validate SOURCE [OPENAPI] | run SOURCE BACKEND_PORT [GATEWAY_PORT] | package SOURCE ARCHIVE ARCH DESCRIPTOR | manifest SOURCE | contract OPENAPI. Use - for stdin.");
+    throw new Error("Usage: node kit.mjs validate SOURCE [OPENAPI] | run SOURCE BACKEND_PORT [GATEWAY_PORT] | package SOURCE ARCHIVE ARCH DESCRIPTOR [IMAGE_ID] | manifest SOURCE | contract OPENAPI. Use - for stdin.");
   }
   const { manifest, contract } = applicationDefinition(JSON.parse(readFileSync(sourcePath === "-" ? 0 : sourcePath, "utf8")));
   if (command === "manifest") console.log(JSON.stringify(manifest, null, 2));
@@ -207,7 +210,7 @@ async function main() {
     console.log(JSON.stringify(entryPoints(manifest), null, 2));
   }
   if (command === "package" && first && second && third) {
-    writeFileSync(third, `${JSON.stringify(await describeArtifact(manifest, first, second), null, 2)}\n`, { flag: "wx" });
+    writeFileSync(third, `${JSON.stringify(await describeArtifact(manifest, first, second, fourth), null, 2)}\n`, { flag: "wx" });
   } else if (command === "package") {
     throw new Error("package requires ARCHIVE ARCH DESCRIPTOR");
   }
