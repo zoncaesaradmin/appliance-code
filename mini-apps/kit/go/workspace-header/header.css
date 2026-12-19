@@ -27,9 +27,10 @@
   padding: .5rem var(--zonapp-page-gutter, clamp(1.25rem, 4vw, 3.5rem));
 }
 
-.zon-workspace-header__brand {
-  color: var(--workspace-primary);
-  font-weight: 700;
+.zon-workspace-header__logo {
+  display: block;
+  flex: none;
+  border-radius: .5rem;
 }
 
 .zon-workspace-header__back {

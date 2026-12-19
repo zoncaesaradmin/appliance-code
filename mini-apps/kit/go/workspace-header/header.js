@@ -17,15 +17,19 @@ function element(tag, className) {
 // Supply role and name only after resolving the active scope from a platform read.
 export function mountWorkspaceHeader(header, { backHref, backLabel = "Back to Dashboard" }) {
   const inner = element("div", "zon-workspace-header__inner");
-  const brand = element("span", "zon-workspace-header__brand");
-  brand.textContent = "Zonited";
+  const logo = element("img", "zon-workspace-header__logo");
+  const logoFile = window.location.pathname.startsWith("/provider/") ? "provider-logo-square.png" : "logo-circle.png";
+  logo.src = new URL(logoFile, import.meta.url).href;
+  logo.alt = "Zonity";
+  logo.width = 40;
+  logo.height = 40;
   const back = element("a", "zon-workspace-header__back");
   const context = element("div", "zon-workspace-header__context");
   const roleLabel = element("strong", "zon-workspace-header__role");
   const scopeName = element("span", "zon-workspace-header__scope");
   context.setAttribute("aria-live", "polite");
   context.append(roleLabel, scopeName);
-  inner.append(brand, back, context);
+  inner.append(logo, back, context);
   header.classList.add("zon-workspace-header");
   header.replaceChildren(inner);
 

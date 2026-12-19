@@ -136,10 +136,10 @@ The session JSON stays compatible with the platform contract.
 ### Use the shared workspace header
 
 Register `sdk.RegisterWorkspaceHeader(mux, prefix)` for each trailing-slash
-UI route you serve. The Go SDK embeds the assets in the app image, so the
-installed app and local preview use the same header without a separate asset
-server. In the app HTML, link `workspace-header/header.css` and put an empty
-`<header id="workspace-header"></header>` before `<main>`.
+UI route you serve. The Go SDK embeds the header and the customer and provider
+workspace logos in the app image. The installed app and local preview serve
+these assets with the app. In the app HTML, link `workspace-header/header.css`
+and put an empty `<header id="workspace-header"></header>` before `<main>`.
 
 ```js
 import { mountWorkspaceHeader } from "./workspace-header/header.js";

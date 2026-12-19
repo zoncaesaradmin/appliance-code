@@ -19,6 +19,8 @@ func TestWorkspaceHeaderAssets(t *testing.T) {
 	for _, asset := range []struct{ name, contentType, marker string }{
 		{"header.css", "text/css", ".zon-workspace-header"},
 		{"header.js", "text/javascript", "export function mountWorkspaceHeader"},
+		{"logo-circle.png", "image/png", "\x89PNG\r\n\x1a\n"},
+		{"provider-logo-square.png", "image/png", "\x89PNG\r\n\x1a\n"},
 	} {
 		t.Run(asset.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
