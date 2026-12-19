@@ -11,6 +11,25 @@ import (
 	"testing"
 )
 
+func TestWorkspaceHeaderAssets(t *testing.T) {
+	mux := http.NewServeMux()
+	const prefix = "/provider/mini-apps/example/"
+	mux.HandleFunc("GET "+prefix, func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
+	RegisterWorkspaceHeader(mux, prefix)
+	for _, asset := range []struct{ name, contentType, marker string }{
+		{"header.css", "text/css", ".zon-workspace-header"},
+		{"header.js", "text/javascript", "export function mountWorkspaceHeader"},
+	} {
+		t.Run(asset.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, prefix+"workspace-header/"+asset.name, nil))
+			if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), asset.contentType) || !strings.Contains(w.Body.String(), asset.marker) {
+				t.Fatalf("unexpected asset response: %d, %s", w.Code, w.Header().Get("Content-Type"))
+			}
+		})
+	}
+}
+
 func TestPrincipalFromRequest(t *testing.T) {
 	tests := []struct {
 		name     string

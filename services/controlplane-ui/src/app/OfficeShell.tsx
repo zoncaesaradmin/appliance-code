@@ -43,7 +43,7 @@ export function OfficeShell({ onLogout }: { onLogout: () => Promise<void> }) {
 function OfficePage() {
   const office = useResource(signal => requestJSON<Office>("", endpoint, { signal, credentials: "same-origin" }), { key: ["provider", "zonity-office"] });
   const action = useAction();
-  const [selection, choose] = useState("");
+  const [selection, choose] = useState(() => new URLSearchParams(window.location.search).get("zonity_id") ?? "");
   const [setupZone, setSetupZone] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<"staff" | "admin">("staff");

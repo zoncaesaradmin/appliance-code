@@ -133,6 +133,32 @@ endpoints belong to the fixture gateway. The gateway adds
 Read that response header to show fixture sign-in on a plain app URL.
 The session JSON stays compatible with the platform contract.
 
+### Use the shared workspace header
+
+Register `sdk.RegisterWorkspaceHeader(mux, prefix)` for each trailing-slash
+UI route you serve. The Go SDK embeds the assets in the app image, so the
+installed app and local preview use the same header without a separate asset
+server. In the app HTML, link `workspace-header/header.css` and put an empty
+`<header id="workspace-header"></header>` before `<main>`.
+
+```js
+import { mountWorkspaceHeader } from "./workspace-header/header.js";
+
+const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), {
+  backHref: "/provider"
+});
+// After the platform context read confirms the selected business and role:
+header.setContext(context.role, selectedBusiness.name);
+header.setBack(`/provider?${new URLSearchParams({ provider_id: selectedBusiness.id })}`);
+```
+
+Use the scope the platform confirmed for the session. For the Admin Team,
+use the selected assignment's role and Zonity and return to `/provider/office`
+with its `zonity_id`. A customer screen can show its selected delivery Zonity
+and membership type. Call `setContext()` when there is no active scope.
+Use `--zonapp-content-width` and `--zonapp-page-gutter` to align the header
+with the app content. Account switching and sign-out live in the workspace.
+
 ### Add selectable fixture cases
 
 An app can put `fixture-cases.json` in its root. List the default case first.

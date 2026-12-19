@@ -175,8 +175,10 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await arrange();
     await page.setViewportSize(viewport);
     const zone = { id: "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae", name: "Greenwood Residency" };
+    const otherZone = { id: "156e69f4-7f43-4de2-858c-2899b92799f9", name: "Terrace Commons", role: "staff" };
     let authenticated = false;
     let enrolled = false;
+    let multipleAssignments = false;
     let attempts = 0;
     await page.addInitScript(() => {
       Object.assign(window, { ZON_MINI_APPS: [{ id: "bills", title: "Bills", audiences: ["provider", "customer"] }] });
@@ -193,7 +195,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.route("**/api/provider/v1/office", route => route.fulfill({
       json: {
         work_type: enrolled ? "office" : "", eligible_zonities: enrolled ? [] : [zone], has_active_membership: true,
-        zonities: enrolled ? [{ ...zone, role: "admin" }] : [], apps: ["bills"]
+        zonities: enrolled ? [{ ...zone, role: "admin" }, ...(multipleAssignments ? [otherZone] : [])] : [], apps: ["bills"]
       }
     }));
     await page.route("**/api/provider/v1/office/setup", route => {
@@ -237,5 +239,9 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.goto("/provider");
     await expect(page).toHaveURL(/\/provider\/office$/);
     await expect(page.getByRole("heading", { level: 1, name: "Zonity Admin Team" })).toBeVisible();
+    multipleAssignments = true;
+    await page.goto(`/provider/office?zonity_id=${otherZone.id}`);
+    await expect(page.getByRole("combobox", { name: "Zonity" })).toHaveValue(otherZone.id);
+    await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/bills/?zonity_id=${otherZone.id}`);
   });
 }
