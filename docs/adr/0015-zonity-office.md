@@ -26,10 +26,10 @@ or offering participation grant cannot supply Admin Team authority.
 | **Admin** | Must remain an active member of that Zonity. Manages the team and appoints Staff. Receives the team capabilities defined for the role. |
 | **Staff** | May be an invited non-member worker. Has permissions for assigned work in the inviting Zonity. A team invitation leaves community membership unchanged. |
 
-An eligible member may use **Set up Zonity Admin Team** for a Zonity's first
+An active Resident member may use **Set up Zonity Admin Team** for a Zonity's first
 appointment. The appointment uses an operator-owned approval request
 with **auto-approval** as the MVP policy. Create the team and its first
-administrator atomically. Recheck Zonity ownership and active membership
+administrator atomically. Recheck Zonity ownership and active Resident membership
 when applying the decision. Joining a Zonity keeps its own membership workflow.
 
 An existing authorized Admin nominates another active member for

@@ -18,6 +18,7 @@ import (
 
 type providerZonityCatalog interface {
 	ValidateZonityClaim(context.Context, string, string, string) (provider.ManagedZonity, error)
+	ValidateZonityMembership(context.Context, string, string, string) (provider.ManagedZonity, error)
 	ListMemberZonities(context.Context, string, string) (eligibleZonityResult, error)
 }
 
@@ -47,7 +48,18 @@ func NewHTTPProviderZonityCatalog(origin, key string) (*HTTPProviderZonityCatalo
 }
 
 func (v *HTTPProviderZonityCatalog) ValidateZonityClaim(ctx context.Context, account, actor, zonityID string) (provider.ManagedZonity, error) {
+	return v.validateZonityMembership(ctx, account, actor, zonityID, "resident")
+}
+
+func (v *HTTPProviderZonityCatalog) ValidateZonityMembership(ctx context.Context, account, actor, zonityID string) (provider.ManagedZonity, error) {
+	return v.validateZonityMembership(ctx, account, actor, zonityID, "")
+}
+
+func (v *HTTPProviderZonityCatalog) validateZonityMembership(ctx context.Context, account, actor, zonityID, requiredType string) (provider.ManagedZonity, error) {
 	query := url.Values{"operator_account_id": {account}, "zonity_id": {zonityID}, "application_user_id": {actor}}
+	if requiredType != "" {
+		query.Set("membership_type", requiredType)
+	}
 	var zonity provider.ManagedZonity
 	code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities", query, &zonity)
 	// A rejected service credential is a dependency failure.
@@ -141,6 +153,11 @@ func (h Handler) createInternalProvider(w http.ResponseWriter, r *http.Request, 
 	zonity, err := h.ZonityCatalog.ValidateZonityClaim(r.Context(), account, actor, input.ZonityID)
 	if errors.Is(err, provider.ErrForbidden) {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "This Zonity is unavailable for internal provider setup.")
+		return
+	}
+	if errors.Is(err, provider.ErrZonityMembershipRequired) {
+		servicehealth.WriteProblem(w, r, http.StatusForbidden, "zonity_membership_required", http.StatusText(http.StatusForbidden),
+			"You must be an active resident of this Zonity to request to manage it.")
 		return
 	}
 	if writeProviderError(w, r, err) {

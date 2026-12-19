@@ -13,7 +13,7 @@ const Context = createContext<ActiveProvider | undefined>(undefined);
 export function ProviderContextBoundary(props: {
   children: React.ReactNode;
   allowUnselectedProvider?: boolean;
-  layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; canManage: boolean; hasProviders: boolean }) => React.ReactNode;
+  layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; role?: string; canManage: boolean; hasProviders: boolean }) => React.ReactNode;
 }) {
   // Selection is scoped to this mounted, authenticated shell, never browser storage.
   const [selection, setSelection] = useState<string>();
@@ -63,7 +63,7 @@ export function ProviderContextBoundary(props: {
     {(inconsistent || (resource.error && selection !== undefined)) && <button type="button" className="button button--secondary" onClick={() => { if (selection === undefined) void resource.retry(); else { void resource.invalidate([providerResources.contexts], false); setSelection(undefined); } }}>Reload providers</button>}
     {resource.data && !inconsistent && (!needsSelection || props.allowUnselectedProvider) && <Context.Provider key={provider?.id || "unaffiliated"} value={{ provider, providerCount: providers.length, hasExternalProvider, userID: resource.data.user_id, role, canManage, refresh, updateProfile, updateSettings }}>{props.children}</Context.Provider>}
   </>;
-  return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, canManage, hasProviders: providers.length > 0 }) : content;
+  return props.layout ? props.layout(content, { provider: unresolved ? undefined : provider, role: unresolved ? undefined : role, canManage, hasProviders: providers.length > 0 }) : content;
 }
 
 export function useProviderContext(): ActiveProvider {

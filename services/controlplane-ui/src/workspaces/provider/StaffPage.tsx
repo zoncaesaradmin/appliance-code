@@ -5,17 +5,9 @@ import type { AddProviderMemberRequest, ProviderSummary } from "./api/types";
 import { ActionFeedback, ReadOnlyNotice, ResourceState } from "./components";
 import { useProviderStaff } from "./useStaff";
 import { useProviderContext } from "./ProviderContext";
+import { providerRoleLabel, providerRoleLabels } from "./roles";
 
-const roleLabels = {
-  "provider-admin": "Admin",
-  "provider-operator": "Staff",
-  "provider-viewer": "Viewer"
-} satisfies Record<AddProviderMemberRequest["role"], string>;
 const memberDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-function roleLabel(role?: string) {
-  return role && Object.hasOwn(roleLabels, role) ? roleLabels[role as keyof typeof roleLabels] : "Role unavailable";
-}
 
 export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
   const { userID: signedInUserID } = useProviderContext();
@@ -41,9 +33,9 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
         <p id="provider-account-reference-help" className="workspace-resource__meta">Enter the person’s existing account reference.</p>
         <label className="workspace-field">Role
           <select className="workspace-input" value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
-            <option value="provider-operator">{roleLabels["provider-operator"]}</option>
-            <option value="provider-viewer">{roleLabels["provider-viewer"]}</option>
-            <option value="provider-admin">{roleLabels["provider-admin"]}</option>
+            <option value="provider-operator">{providerRoleLabels["provider-operator"]}</option>
+            <option value="provider-viewer">{providerRoleLabels["provider-viewer"]}</option>
+            <option value="provider-admin">{providerRoleLabels["provider-admin"]}</option>
           </select>
         </label>
         {provider.provider_type === "internal" && role === "provider-admin" &&
@@ -60,7 +52,7 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
           return <li className="workspace-resource workspace-row workspace-resource__heading" key={member.user_id}>
             <div>
               <h2 className="workspace-row__title">{member.user_id === signedInUserID ? "You" : "Staff member"}</h2>
-              <p className="workspace-resource__meta">{roleLabel(member.role)}{Number.isFinite(addedAt) && <> · Added <time dateTime={member.created_at}>{memberDate.format(addedAt)}</time></>}</p>
+              <p className="workspace-resource__meta">{providerRoleLabel(member.role) ?? "Role unavailable"}{Number.isFinite(addedAt) && <> · Added <time dateTime={member.created_at}>{memberDate.format(addedAt)}</time></>}</p>
             </div>
             <StatusBadge status={member.active ? "active" : "inactive"} label={member.active ? "Active" : "Inactive"} />
           </li>;
@@ -77,7 +69,7 @@ export function ProviderRolesPage() {
     {provider ? <section className="workspace-resource workspace-row workspace-resource__heading">
       <div>
         <h2 className="workspace-row__title">{provider.name}</h2>
-        <p className="workspace-resource__meta">{roleLabel(role)}</p>
+        <p className="workspace-resource__meta">{providerRoleLabel(role) ?? "Role unavailable"}</p>
       </div>
       {role && <StatusBadge status={provider.active ? "active" : "inactive"} label={provider.active ? "Active" : "Inactive"} />}
     </section> : <p>{providerCount ? "Choose a provider to see your role there." : "You aren’t on a provider team yet."}</p>}

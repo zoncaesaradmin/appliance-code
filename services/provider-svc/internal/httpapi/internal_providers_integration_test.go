@@ -21,6 +21,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		admin       = "11111111111111111111111111111111"
 		staff       = "22222222222222222222222222222222"
 		outsider    = "33333333333333333333333333333333"
+		nonResident = "55555555555555555555555555555555"
 		invalidZone = "44444444-4444-4444-4444-444444444444"
 		zone        = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
 		path        = "/api/provider/v1/provider/providers"
@@ -54,11 +55,14 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		verified := provider.ManagedZonity{ID: zone, Name: "Terrace Commons"}
 		switch r.URL.Path {
 		case "/internal/v1/provider-zonities":
+			if query.Get("membership_type") != "resident" {
+				t.Error("internal provider setup must request Resident membership")
+			}
 			if !authorized || query.Get("zonity_id") != zone {
 				http.NotFound(w, r)
 				return
 			}
-			if query.Get("application_user_id") == outsider {
+			if query.Get("application_user_id") == outsider || query.Get("application_user_id") == nonResident {
 				w.WriteHeader(http.StatusUnprocessableEntity)
 				return
 			}
@@ -69,7 +73,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 			}
 			active := authorized && query.Get("application_user_id") != outsider
 			result := eligibleZonityResult{Zonities: []provider.ManagedZonity{}, HasActiveMembership: &active}
-			if active {
+			if active && query.Get("application_user_id") != nonResident {
 				result.Zonities = append(result.Zonities, verified)
 			}
 			_ = json.NewEncoder(w).Encode(result)
@@ -122,6 +126,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	eligible("", "provider", http.StatusUnauthorized, 0, false, "")
 	request(http.MethodGet, "/api/provider/v1/provider/eligible-zonities", admin, "invalid account", "provider", "", http.StatusBadRequest)
 	eligible(outsider, "provider", http.StatusOK, 0, false, "?application_user_id="+admin)
+	eligible(nonResident, "provider", http.StatusOK, 0, true, "")
 	eligible(strings.Repeat("8", 32), "provider", http.StatusServiceUnavailable, 0, false, "")
 	eligible(admin, "provider", http.StatusOK, 1, true, "")
 
@@ -132,6 +137,10 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	call(admin, account, "operator", zone, http.StatusForbidden)
 	call(admin, "other-account", "provider", zone, http.StatusForbidden)
 	call(outsider, account, "provider", zone, http.StatusForbidden)
+	denied := call(nonResident, account, "provider", zone, http.StatusForbidden)
+	if !strings.Contains(denied.Body.String(), "active resident") {
+		t.Fatalf("setup denial should explain the Resident requirement: %s", denied.Body)
+	}
 	call(admin, "invalid account", "provider", zone, http.StatusBadRequest)
 	call(admin, account, "provider", invalidZone, http.StatusServiceUnavailable)
 	call("", account, "provider", zone, http.StatusUnauthorized)

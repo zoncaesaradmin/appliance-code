@@ -533,7 +533,9 @@ saved status, and provider toggle. The Tools tab label supplies the page context
 Use the same header structure in both workspaces. The logo links home and the
 notification bell sits beside the Account dropdown. Profile, Settings and
 Sign out belong in the dropdown. The provider's dropdown displays the selected
-business name and truncates long names visually on narrow screens.
+business name, or the signed-in role followed by the Zonity name for a Zonity
+Admin Team profile. The name is visually truncated when space is limited, with
+the full label available to assistive technology.
 
 Use labeled navigation for stable destinations. Place it at the bottom on
 narrow screens and directly below the header on wider screens. Keep the active

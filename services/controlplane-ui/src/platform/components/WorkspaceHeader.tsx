@@ -13,6 +13,7 @@ export function WorkspaceHeader(props: {
   notificationsPath?: string;
   shortcut?: ReactNode;
   accountName?: string;
+  accountRole?: string;
   accountIcon?: boolean;
   accountLinks: readonly WorkspaceAccountLink[];
   accountPath?: string;
@@ -24,6 +25,7 @@ export function WorkspaceHeader(props: {
   const accountPath = props.accountPath ?? props.pathname;
   const accountCurrent = props.accountLinks.some(({ path }) => path === accountPath);
   const accountName = props.accountName || "Account";
+  const accountLabel = props.accountRole ? `${props.accountRole} · ${accountName}` : props.accountName;
 
   async function signOut() {
     setSigningOut(true);
@@ -61,15 +63,16 @@ export function WorkspaceHeader(props: {
             className="workspace-header__account"
             type="button"
             ref={menu.trigger}
-            aria-label={props.accountName ? `${props.accountName} account` : "Account"}
+            aria-label={accountLabel ? `${accountLabel} account` : "Account"}
             aria-expanded={menu.expanded}
             aria-controls={menu.expanded ? menu.menuID : undefined}
             data-current={accountCurrent || undefined}
-            title={props.accountName}
+            title={accountLabel}
             onClick={menu.toggle}
           >
             {props.accountIcon && <Icon name="user" className="workspace-header__account-icon" />}
-            <strong>{accountName}</strong>
+            {props.accountRole && <strong className="workspace-header__account-role">{props.accountRole} ·</strong>}
+            <strong className="workspace-header__account-name">{accountName}</strong>
             <span className="workspace-header__chevron" aria-hidden="true" />
           </button>
           {menu.expanded && (

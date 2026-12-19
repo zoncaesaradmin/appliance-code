@@ -217,8 +217,8 @@ paths:
       summary: List Zonities available for internal provider setup
       description: >-
         Uses the phone-backed application user ID from the provider session. Lists owned Zonities
-        where the caller is an active member and the Zonity has no active internal provider.
-        An empty list can accompany an active membership when its Zonity is unavailable for setup.
+        where the caller is an active Resident member and the Zonity has no active internal provider.
+        An empty list can accompany an active membership if it is Non-resident or the Zonity is unavailable for setup.
       security: [{providerSession: []}]
       x-zon:
         owner: provider-svc
@@ -291,10 +291,10 @@ paths:
     post:
       operationId: createProviderProfile
       description: >-
-        Creates an external provider profile by default. For internal setup, an active member
+        Creates an external provider profile by default. For internal setup, an active Resident member
         of an unclaimed Zonity in the provider's operator account can request to manage it.
         The request is auto-approved and the name is generated from the Zonity. An active
-        provider administrator can retry the same claim.
+        Resident who is the provider administrator can retry the same claim.
       security:
         - providerSession: []
       parameters:

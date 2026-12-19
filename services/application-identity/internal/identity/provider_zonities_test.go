@@ -67,7 +67,11 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strings.Repeat("p", 48)
-	memberships := []ActiveMembership{{ZoneID: ownedID}, {ZoneID: sharedID}}
+	memberships := []ActiveMembership{
+		{ZoneID: ownedID, MembershipType: MembershipTypeResident},
+		{ZoneID: anotherID, MembershipType: MembershipTypeNonResident},
+		{ZoneID: sharedID, MembershipType: MembershipTypeResident},
+	}
 	handler := HTTPHandler{Service: &Service{geoZoneReader: reader, store: claimUserStore{memberZones: memberships}}, ProviderInternalKey: key}
 	call := func(endpoint string, query url.Values, credential string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -82,10 +86,18 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	}
 	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("1", 32)}}, "unauthenticated", http.StatusForbidden)
 	call(path, url.Values{"zonity_id": {sharedID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusNotFound)
-	call(path, url.Values{"zonity_id": {anotherID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusUnprocessableEntity)
+	nonResident := url.Values{"zonity_id": {anotherID}, "application_user_id": {strings.Repeat("1", 32)}}
+	call(path, nonResident, key, http.StatusOK)
+	nonResident.Set("membership_type", "resident")
+	denied := call(path, nonResident, key, http.StatusUnprocessableEntity)
+	if !strings.Contains(denied.Body.String(), "active resident") {
+		t.Fatalf("setup denial should explain the Resident requirement: %s", denied.Body)
+	}
+	nonResident.Set("membership_type", "unknown")
+	call(path, nonResident, key, http.StatusBadRequest)
 	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("2", 32)}}, key, http.StatusUnprocessableEntity)
 	call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("9", 32)}}, key, http.StatusNotFound)
-	resolved := call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("1", 32)}}, key, http.StatusOK)
+	resolved := call(path, url.Values{"zonity_id": {ownedID}, "application_user_id": {strings.Repeat("1", 32)}, "membership_type": {"resident"}}, key, http.StatusOK)
 	var zone managedZonity
 	if err := json.Unmarshal(resolved.Body.Bytes(), &zone); err != nil || zone.ID != ownedID || zone.Name != owned.Name {
 		t.Fatalf("unexpected authoritative Zonity: %+v, %v", zone, err)
@@ -110,6 +122,8 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 		t.Fatalf("unexpected owned Zonity: %+v", result.Zonities[0])
 	}
 	assertMembership(url.Values{"application_user_id": {strings.Repeat("2", 32)}}, false, 0)
-	handler.Service.store = claimUserStore{memberZones: []ActiveMembership{{ZoneID: sharedID}}}
+	handler.Service.store = claimUserStore{memberZones: []ActiveMembership{{ZoneID: sharedID, MembershipType: MembershipTypeResident}}}
+	assertMembership(memberQuery, true, 0)
+	handler.Service.store = claimUserStore{memberZones: []ActiveMembership{{ZoneID: anotherID, MembershipType: MembershipTypeNonResident}}}
 	assertMembership(memberQuery, true, 0)
 }

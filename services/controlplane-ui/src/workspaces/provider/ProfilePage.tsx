@@ -10,12 +10,14 @@ import { useProviderContext } from "./ProviderContext";
 import { providerResources } from "./resources";
 
 export function ProviderProfilePage() {
-  const { provider, providerCount } = useProviderContext();
+  const { provider, providerCount, hasExternalProvider } = useProviderContext();
   const [adding, setAdding] = useState(false);
   const creating = adding || providerCount === 0;
   return <section className="workspace-page">
     <WorkspacePageHeading title="Profile">
-      {!creating && <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>Add provider</button>}
+      {!creating && <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>
+        {hasExternalProvider ? "Set up Zonity Admin Team" : "Become Provider"}
+      </button>}
     </WorkspacePageHeading>
     {creating && providerCount === 0 && <p><a href="/provider/office">Set up Zonity Admin Team</a></p>}
     {creating
@@ -24,10 +26,9 @@ export function ProviderProfilePage() {
         ? <p>Choose a provider to view its profile.</p>
         : provider.provider_type === "internal"
           ? <dl className="workspace-resource workspace-details">
-            <div><dt>Name</dt><dd>{provider.name}</dd></div>
-            <div><dt>Provider type</dt><dd>Internal provider</dd></div>
+            <div><dt>Work type</dt><dd>Zonity Admin Team</dd></div>
             {!!provider.managed_zonities?.length &&
-              <div><dt>Managed Zonity</dt><dd>{provider.managed_zonities.map(zone => zone.name).join(", ")}</dd></div>}
+              <div><dt>{provider.managed_zonities.length === 1 ? "Zonity" : "Zonities"}</dt><dd>{provider.managed_zonities.map(zone => zone.name).join(", ")}</dd></div>}
           </dl>
           : <ProviderProfileForm key={provider.id} provider={provider} />}
   </section>;
@@ -92,13 +93,13 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
       }, choosingZonity ? "Request approved." : "Provider profile saved.",
       choosingZonity ? () => Promise.all([refresh(), eligible.retry()]) : () => refresh());
     }}>
-      {!provider && <label className="workspace-field">Provider type
+      {!provider && <label className="workspace-field">Work type
         <select className="workspace-input" value={type} disabled={action.working} onChange={event => {
           setType(event.target.value === "internal" ? "internal" : "external");
           setZonityID("");
         }}>
-          <option value="external" disabled={hasExternalProvider}>External provider</option>
-          <option value="internal">Internal provider</option>
+          <option value="external" disabled={hasExternalProvider}>Service Provider</option>
+          <option value="internal">Zonity Admin Team</option>
         </select>
       </label>}
       {!choosingZonity && <>
@@ -110,19 +111,17 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
         </label>
       </>}
       {provider && <dl className="workspace-details">
-        <div><dt>Provider type</dt><dd>External provider</dd></div>
+        <div><dt>Work type</dt><dd>Service Provider</dd></div>
       </dl>}
       {choosingZonity && <>
         <ResourceState {...eligible} label="Zonity membership" empty={page?.zonities.length === 0
-          ? (page.has_active_membership ? "None of your Zonities are available to manage." : "Join a Zonity using the same mobile number, then check again.")
+          ? (page.has_active_membership ? "To request access, you need an active Resident membership in a Zonity available to manage." : "Join a Zonity as a resident using the same mobile number, then check again.")
           : undefined} />
         {!pageBusy && page?.has_active_membership === false && <div className="workspace-actions">
           <a className="workspace-inline-link" href={customerWorkspaceHref("/app/discover")} target="_blank" rel="noreferrer">Find and join a Zonity (new tab)</a>
         </div>}
-        {onlyZonity && <dl className="workspace-details" aria-live="polite">
-          <div><dt>Managed Zonity</dt><dd>{onlyZonity.name}</dd></div>
-        </dl>}
-        {page && page.zonities.length > 1 && <label className="workspace-field">Managed Zonity
+        {onlyZonity && <p aria-live="polite">You are a resident of <strong>{onlyZonity.name}</strong>.</p>}
+        {page && page.zonities.length > 1 && <label className="workspace-field">Zonity where you are a resident
           <select className="workspace-input" required value={selected?.id ?? ""} disabled={pageBusy}
             onChange={event => setZonityID(event.target.value)}>
             <option value="">Choose a Zonity</option>

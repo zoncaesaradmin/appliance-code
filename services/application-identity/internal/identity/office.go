@@ -105,7 +105,11 @@ func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, 
 		return err
 	}
 	if role == "admin" {
-		if err := requireOfficeMembership(ctx, tx, account, zone, candidate); err != nil {
+		var requiredType MembershipType
+		if first {
+			requiredType = MembershipTypeResident
+		}
+		if err := requireOfficeMembership(ctx, tx, account, zone, candidate, requiredType); err != nil {
 			return err
 		}
 	}
@@ -166,16 +170,20 @@ func checkActiveOfficeAdmin(ctx context.Context, tx *sql.Tx, account, zone, user
 	if err != nil {
 		return err
 	}
-	return requireOfficeMembership(ctx, tx, account, zone, user)
+	return requireOfficeMembership(ctx, tx, account, zone, user, "")
 }
 
-func requireOfficeMembership(ctx context.Context, tx *sql.Tx, account, zone, user string) error {
+func requireOfficeMembership(ctx context.Context, tx *sql.Tx, account, zone, user string, requiredType MembershipType) error {
 	var member string
 	err := tx.QueryRowContext(ctx, `
 		SELECT user_id FROM identity_zone_memberships
 		WHERE operator_account_id=$1 AND zone_id=$2 AND user_id=$3 AND status='active'
-		FOR SHARE`, account, zone, user).Scan(&member)
+		  AND ($4 = '' OR membership_type = $4)
+		FOR SHARE`, account, zone, user, requiredType).Scan(&member)
 	if errors.Is(err, sql.ErrNoRows) {
+		if requiredType == MembershipTypeResident {
+			return errResidentMembershipNeeded
+		}
 		return errZonityMembershipNeeded
 	}
 	return err

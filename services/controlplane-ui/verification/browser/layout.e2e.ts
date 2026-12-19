@@ -50,17 +50,17 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.getByRole("button", { name: `${business} account` }).click();
     await page.getByRole("link", { name: "Profile", exact: true }).click();
     await checkFrame(page, "Profile");
-    await expect(page.getByRole("button", { name: "Add provider" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Set up Zonity Admin Team" })).toBeInViewport({ ratio: 1 });
     await expect(page.locator("main .workspace-form")).toHaveCSS("width", viewport.width === 320 ? "280px" : "640px");
     await accessibility(page);
     await capture(page, `provider-profile-layout-${viewport.width}`);
 
-    let joined = false;
+    let membership: "none" | "non-resident" | "resident" = "none";
     const managed = { id: "greenwood", name: "Greenwood Residency" };
     const internalProfile = { id: "greenwood-administration", provider_type: "internal", name: "Greenwood Residency Administration", active: true, managed_zonities: [managed] };
     await page.route(url => url.pathname === "/api/provider/v1/provider/eligible-zonities", route => {
       expect(new URL(route.request().url()).search).toBe("");
-      return route.fulfill({ json: { zonities: joined ? [managed] : [], has_active_membership: joined } });
+      return route.fulfill({ json: { zonities: membership === "resident" ? [managed] : [], has_active_membership: membership !== "none" } });
     });
     await page.route(url => url.pathname === "/api/provider/v1/provider/providers", async route => {
       expect(route.request().method()).toBe("POST");
@@ -70,8 +70,8 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.route(url => url.pathname === "/api/provider/v1/provider/me" && url.searchParams.get("provider_id") === internalProfile.id, route => route.fulfill({
       json: { user_id: "fixture-staff", providers: [internalProfile], selected_provider_id: internalProfile.id, role: "provider-admin" },
     }));
-    await page.getByRole("button", { name: "Add provider" }).click();
-    await expect(page.getByRole("combobox", { name: "Provider type" })).toHaveValue("internal");
+    await page.getByRole("button", { name: "Set up Zonity Admin Team" }).click();
+    await expect(page.getByRole("combobox", { name: "Work type" })).toHaveValue("internal");
     const join = page.getByRole("link", { name: "Find and join a Zonity (new tab)" });
     await expect(join).toHaveAttribute("href", "/app/discover");
     await expect(page.getByRole("button", { name: /current location|choose on map/i })).toHaveCount(0);
@@ -83,18 +83,62 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `provider-internal-zonity-empty-${viewport.width}`);
-    joined = true;
+    membership = "non-resident";
+    await checkAgain.click();
+    await expect(page.getByText(/you need an active Resident membership/)).toBeVisible();
+    await expect(request).toBeDisabled();
+    membership = "resident";
     await checkAgain.click();
     await expect(join).toHaveCount(0);
-    await expect(page.getByText(managed.name, { exact: true })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Managed Zonity" })).toHaveCount(0);
+    await expect(page.getByText(`You are a resident of ${managed.name}.`)).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Zonity where you are a resident" })).toHaveCount(0);
     await expect(checkAgain).toBeFocused();
     await expect(request).toBeEnabled();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `provider-internal-zonity-matched-${viewport.width}`);
     await request.click();
-    await expect(page.getByRole("definition").filter({ hasText: internalProfile.name })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "Zonity Admin Team" })).toBeVisible();
+  });
+
+  test(`Zonity Admin Team profile keeps the role visible at ${viewport.width}px`, async ({ page, arrange }) => {
+    await arrange();
+    await page.setViewportSize(viewport);
+    const zone = { id: "greenwood", name: longLocality };
+    const team = { id: "greenwood-team", provider_type: "internal", name: `${zone.name} Administration`, active: true, managed_zonities: [zone] };
+    let role = "provider-admin";
+    await page.route(url => url.pathname === "/api/provider/v1/provider/me", route => route.fulfill({
+      json: { user_id: "fixture-user", providers: [team], selected_provider_id: team.id, role }
+    }));
+    await page.goto("/provider/profile");
+    const trigger = page.getByRole("button", { name: `Admin · ${zone.name} account`, exact: true });
+    await expect(trigger).toHaveAttribute("title", `Admin · ${zone.name}`);
+    const roleLabel = trigger.getByText("Admin ·", { exact: true });
+    await expect(roleLabel).toBeInViewport({ ratio: 1 });
+    const name = trigger.getByText(zone.name, { exact: true });
+    await expect(name).toHaveCSS("text-overflow", "ellipsis");
+    expect(await name.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expect(page.getByRole("definition").filter({ hasText: zone.name })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "Zonity Admin Team" })).toBeVisible();
+    await checkFrame(page, "Profile");
+    const become = page.getByRole("button", { name: "Become Provider", exact: true });
+    await expect(become).toBeInViewport({ ratio: 1 });
+    await accessibility(page);
+    await capture(page, `provider-admin-team-profile-${viewport.width}`);
+
+    await trigger.press("Enter");
+    await expect(page.getByRole("group", { name: "Account options" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await become.click();
+    const workType = page.getByRole("combobox", { name: "Work type" });
+    await expect(workType).toHaveValue("external");
+    await expect(workType.getByRole("option", { name: "Service Provider" })).toBeAttached();
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
+
+    role = "provider-operator";
+    await page.reload();
+    await expect(page.getByRole("button", { name: `Staff · ${zone.name} account`, exact: true })).toBeInViewport({ ratio: 1 });
   });
 
   test(`operator Overview and Account share the wider page layout at ${viewport.width}px`, async ({ page, arrange }) => {
@@ -157,7 +201,10 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.getByRole("link", { name: "Zonity Admin Team", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Zonity Admin Team" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Find and join/ })).toHaveCount(0);
-    await expect(page.getByText(zone.name)).toBeVisible();
+    await expect(page.getByText(`You are a resident of ${zone.name}.`)).toBeVisible();
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `zonity-office-resident-setup-${viewport.width}`);
     const setup = page.getByRole("button", { name: "Request Admin access" });
     await setup.click();
     await expect(page.getByRole("alert")).toHaveText("Work access is unavailable.");

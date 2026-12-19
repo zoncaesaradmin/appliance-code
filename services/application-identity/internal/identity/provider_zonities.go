@@ -12,10 +12,11 @@ import (
 )
 
 var (
-	providerClaimUserIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	zonityIDPattern            = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-	errOwnedZonityNotFound     = errors.New("owned Zonity not found")
-	errZonityMembershipNeeded  = errors.New("an active membership in this Zonity is required")
+	providerClaimUserIDPattern  = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	zonityIDPattern             = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	errOwnedZonityNotFound      = errors.New("owned Zonity not found")
+	errZonityMembershipNeeded   = errors.New("an active membership in this Zonity is required")
+	errResidentMembershipNeeded = errors.New("You must be an active resident of this Zonity to set it up.")
 )
 
 type managedZonity struct {
@@ -66,12 +67,6 @@ func (h HTTPHandler) providerZonityMemberships(w http.ResponseWriter, r *http.Re
 	return memberships, true
 }
 
-func hasProviderZonityMembership(memberships []ActiveMembership, zonityID string) bool {
-	return slices.ContainsFunc(memberships, func(membership ActiveMembership) bool {
-		return membership.ZoneID == zonityID
-	})
-}
-
 func (h HTTPHandler) providerZonityAccount(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
@@ -100,8 +95,13 @@ func (h HTTPHandler) getProviderZonity(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	id, actor := query.Get("zonity_id"), query.Get("application_user_id")
+	requiredType := MembershipType(query.Get("membership_type"))
 	if !zonityIDPattern.MatchString(id) {
 		authError(w, r, http.StatusBadRequest, "Invalid request to manage a Zonity.")
+		return
+	}
+	if query.Has("membership_type") && requiredType != MembershipTypeResident {
+		authError(w, r, http.StatusBadRequest, "Invalid membership type for Zonity setup.")
 		return
 	}
 	memberships, ok := h.providerZonityMemberships(w, r, account, actor)
@@ -114,8 +114,14 @@ func (h HTTPHandler) getProviderZonity(w http.ResponseWriter, r *http.Request) {
 		authError(w, r, http.StatusNotFound, "This Zonity is unavailable for provider setup.")
 	case err != nil:
 		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
-	case !hasProviderZonityMembership(memberships, id):
-		authError(w, r, http.StatusUnprocessableEntity, errZonityMembershipNeeded.Error())
+	case !slices.ContainsFunc(memberships, func(membership ActiveMembership) bool {
+		return membership.ZoneID == id && (requiredType == "" || membership.MembershipType == requiredType)
+	}):
+		detail := errZonityMembershipNeeded.Error()
+		if requiredType == MembershipTypeResident {
+			detail = errResidentMembershipNeeded.Error()
+		}
+		authError(w, r, http.StatusUnprocessableEntity, detail)
 	default:
 		writeAuthJSON(w, http.StatusOK, managedZonity{ID: zone.ID, Name: zone.Name})
 	}
@@ -132,7 +138,7 @@ func (h HTTPHandler) listMemberProviderZonities(w http.ResponseWriter, r *http.R
 	}
 	result := memberProviderZonities{Zonities: make([]managedZonity, 0, len(memberships)), HasActiveMembership: len(memberships) > 0}
 	for _, membership := range memberships {
-		if !zonityIDPattern.MatchString(membership.ZoneID) {
+		if membership.MembershipType != MembershipTypeResident || !zonityIDPattern.MatchString(membership.ZoneID) {
 			continue
 		}
 		zone, err := h.Service.ownedZonity(r.Context(), account, membership.ZoneID)

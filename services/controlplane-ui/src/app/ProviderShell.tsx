@@ -2,6 +2,7 @@ import React from "react";
 import { ProviderPage } from "../pages/ProviderPage";
 import { ProviderContextBoundary } from "../workspaces/provider/ProviderContext";
 import { providerAccountPath, providerNavigation, providerNavigationPath } from "../workspaces/provider/routes";
+import { providerRoleLabel } from "../workspaces/provider/roles";
 import { WorkspaceNavigation, useWorkspaceTabVisit } from "../platform/components/WorkspaceNavigation";
 import { WorkspaceMain, WorkspaceSkipLink } from "../platform/components/WorkspaceContent";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
@@ -13,14 +14,17 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
   const { tabVisit, visitTab } = useWorkspaceTabVisit();
   return (
     <ResourceBoundary audience="provider">
-      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, canManage, hasProviders }) => (
+      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, role, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
           <WorkspaceSkipLink />
           <WorkspaceHeader
             pathname={props.pathname}
             home={{ path: "/provider", logo: "/provider-logo-square.png", label: "Provider workspace home" }}
             notificationsPath="/provider/notifications"
-            accountName={provider?.name}
+            accountName={provider?.provider_type === "internal"
+              ? provider.managed_zonities?.map(zone => zone.name).join(", ") || "Zonity Admin Team"
+              : provider?.name}
+            accountRole={provider?.provider_type === "internal" ? providerRoleLabel(role) : undefined}
             accountPath={providerAccountPath(props.pathname)}
             accountLinks={[
               { label: "Profile", path: "/provider/profile" },

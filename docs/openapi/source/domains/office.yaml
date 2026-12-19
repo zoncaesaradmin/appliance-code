@@ -13,7 +13,7 @@ paths:
         implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office}
       responses:
         '200':
-          description: Current Admin Team grants and active memberships eligible for setup.
+          description: Current Admin Team grants and eligible Zonities where the caller has active Resident membership.
           content:
             application/json:
               schema:
@@ -45,6 +45,7 @@ paths:
     post:
       operationId: setUpZonityOffice
       summary: Request auto-approved appointment as the first Admin of the Zonity Admin Team
+      description: Requires active Resident membership in the selected Zonity for the signed-in identity.
       security: [{providerSession: []}]
       x-zon:
         owner: application-identity

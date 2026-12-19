@@ -296,8 +296,10 @@ export function App(): React.JSX.Element {
         navigate(legacyPath, true);
       }
     }
-    if (applicationAuthenticated && pathname === "/") {
-      navigate("/app", true);
+    if (applicationPath && applicationAuthenticated && (pathname === "/" || pathname === "/app/login")) {
+      const next = pathname === "/app/login" ? new URLSearchParams(location.search).get("next") : null;
+      navigate(next && next.startsWith("/app/") ? next : "/app", true);
+      return;
     }
     if (providerAuthenticated && (pathname === "/provider/login" ||
       (workType === "office" && isProviderPath(pathname) && !pathname.startsWith("/provider/office")))) {
@@ -362,11 +364,7 @@ export function App(): React.JSX.Element {
   const discoveryPath = location.pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
 
   if (shellState.initialized && applicationPath && !applicationAuthenticated && !discoveryPath) {
-    return <ApplicationLoginPage onAuthenticated={() => {
-      setApplicationAuthenticated(true);
-      const next = new URLSearchParams(location.search).get("next");
-      navigate(next && next.startsWith("/app/") ? next : "/app", true);
-    }} />;
+    return <ApplicationLoginPage onAuthenticated={() => setApplicationAuthenticated(true)} />;
   }
 
   if (shellState.initialized && providerPath && !providerAuthenticated) {

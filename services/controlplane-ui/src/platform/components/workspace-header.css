@@ -97,7 +97,12 @@
   text-align: start;
 }
 
-.workspace-header__account strong {
+.workspace-header__account-role {
+  flex: none;
+  white-space: nowrap;
+}
+
+.workspace-header__account-name {
   min-inline-size: 0;
   max-inline-size: 16rem;
   overflow: hidden;

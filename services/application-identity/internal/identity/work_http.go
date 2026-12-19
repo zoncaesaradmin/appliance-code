@@ -150,7 +150,7 @@ func (h HTTPHandler) listOffice(w http.ResponseWriter, r *http.Request, principa
 		result.Zonities = append(result.Zonities, item)
 	}
 	for _, membership := range memberships {
-		if !zonityIDPattern.MatchString(membership.ZoneID) {
+		if membership.MembershipType != MembershipTypeResident || !zonityIDPattern.MatchString(membership.ZoneID) {
 			continue
 		}
 		exists, err := store.OfficeExists(r.Context(), account, membership.ZoneID)
@@ -219,6 +219,8 @@ func workError(w http.ResponseWriter, r *http.Request, err error) {
 		authError(w, r, http.StatusForbidden, "This account is unavailable for this Admin Team action.")
 	case errors.Is(err, errZonityMembershipNeeded):
 		authError(w, r, http.StatusUnprocessableEntity, "Admins must be active members of this Zonity.")
+	case errors.Is(err, errResidentMembershipNeeded):
+		authError(w, r, http.StatusUnprocessableEntity, errResidentMembershipNeeded.Error())
 	case errors.Is(err, errOwnedZonityNotFound):
 		authError(w, r, http.StatusNotFound, "This Zonity is unavailable.")
 	default:

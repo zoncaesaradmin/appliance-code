@@ -108,7 +108,7 @@ function OfficePage() {
         if (candidate) submit("/setup", { zonity_id: candidate.id }, () => choose(candidate.id));
       }}>
         <h2>Set up Zonity Admin Team</h2>
-        {eligible.length === 1 ? <p>{eligible[0].name}</p> : <label className="workspace-field">Zonity
+        {eligible.length === 1 ? <p>You are a resident of <strong>{eligible[0].name}</strong>.</p> : <label className="workspace-field">Zonity where you are a resident
           <select className="workspace-input" value={setupZone} required onChange={event => setSetupZone(event.target.value)}>
             <option value="">Choose a Zonity</option>
             {eligible.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
@@ -116,7 +116,7 @@ function OfficePage() {
         </label>}
         <button className="button button--primary" disabled={action.working || !candidate}>Request Admin access</button>
       </form>}
-      {!assigned.length && !eligible.length && <p>Ask an Admin to invite you.</p>}
+      {!assigned.length && !eligible.length && <p>To set up an Admin Team, you need an active Resident membership in a Zonity without a team. To join an existing team, ask an Admin to invite you.</p>}
       {!assigned.length && !data.has_active_membership && <p>
         <a className="workspace-inline-link" href={customerWorkspaceHref("/app/discover")} target="_blank" rel="noreferrer">Find and join a Zonity (new tab)</a>
       </p>}

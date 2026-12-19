@@ -27,7 +27,7 @@ func (h Handler) members(w http.ResponseWriter, r *http.Request, actor, provider
 		}
 		input.EnrollWork = h.EnrollWork
 		if h.ZonityCatalog != nil {
-			input.ValidateZonityMembership = h.ZonityCatalog.ValidateZonityClaim
+			input.ValidateZonityMembership = h.ZonityCatalog.ValidateZonityMembership
 		}
 		item, err := h.Store.AddMember(r.Context(), actor, providerID, input)
 		if writeProviderError(w, r, err) {

@@ -82,7 +82,7 @@ export function ApplicationWorkspacePage(props: {
     if (props.pathname === customerJoinResultPath && joinResult) return <ApplicationJoinResult result={joinResult} />;
     if (props.pathname === customerMembershipStatusPath || props.pathname === customerJoinResultPath) return <MyZonitiesPage onJoined={finishJoin} />;
     if (props.pathname === "/app/activity") return <OrderList />;
-    if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerDashboard />;
+    if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerHomePage onJoined={finishJoin} />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
     if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
     if (props.pathname === "/app/settings") return <WorkspaceSettings />;
@@ -92,6 +92,27 @@ export function ApplicationWorkspacePage(props: {
     }
     return <section className="workspace-page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to offerings</ResourceLink></section>;
   }
+}
+
+function CustomerHomePage({ onJoined }: { onJoined: (result: ZonityJoinResult) => void }) {
+  const membership = useCustomerMemberships();
+  const [joinOpener, setJoinOpener] = useState<HTMLButtonElement | null>(null);
+  const memberships = membership.data?.memberships;
+  const needsMembership = memberships?.length === 0;
+  if (memberships?.length && !membership.error) return <CustomerDashboard />;
+
+  return <section className="workspace-page">
+    <WorkspacePageHeading title={needsMembership ? "Find a Zonity" : "Your Zonity memberships"}
+      description={needsMembership ? "Join a Zonity to see the services available in your community." : undefined} />
+    <ResourceState {...membership} label="zonity memberships" quiet={needsMembership} />
+    {needsMembership && <div className="workspace-actions">
+      <button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setJoinOpener(event.currentTarget)}>Find nearby Zonities</button>
+    </div>}
+    {joinOpener && <NearbyJoinDialog opener={joinOpener} onClose={() => setJoinOpener(null)} onJoined={(result) => {
+      setJoinOpener(null);
+      onJoined(result);
+    }} />}
+  </section>;
 }
 
 function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname: string }>; pathname: string; selection: CustomerZonitySelection; onSelectZonity: (key: string) => void }) {

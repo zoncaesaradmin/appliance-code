@@ -2464,7 +2464,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request auto-approved appointment as the first Admin of the Zonity Admin Team */
+        /**
+         * Request auto-approved appointment as the first Admin of the Zonity Admin Team
+         * @description Requires active Resident membership in the selected Zonity for the signed-in identity.
+         */
         post: operations["setUpZonityOffice"];
         delete?: never;
         options?: never;
@@ -2787,7 +2790,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve owned Zonities from the application's active membership records */
+        /** Resolve owned Zonities where the application user has active Resident membership */
         get: operations["listMemberProviderZonities"];
         put?: never;
         post?: never;
@@ -2913,7 +2916,7 @@ export interface paths {
         };
         /**
          * List Zonities available for internal provider setup
-         * @description Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active member and the Zonity has no active internal provider. An empty list can accompany an active membership when its Zonity is unavailable for setup.
+         * @description Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active Resident member and the Zonity has no active internal provider. An empty list can accompany an active membership if it is Non-resident or the Zonity is unavailable for setup.
          */
         get: operations["listEligibleProviderZonities"];
         put?: never;
@@ -2933,7 +2936,7 @@ export interface paths {
         };
         get: operations["listProviderProfiles"];
         put?: never;
-        /** @description Creates an external provider profile by default. For internal setup, an active member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active provider administrator can retry the same claim. */
+        /** @description Creates an external provider profile by default. For internal setup, an active Resident member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active Resident who is the provider administrator can retry the same claim. */
         post: operations["createProviderProfile"];
         delete?: never;
         options?: never;
@@ -10532,7 +10535,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current Admin Team grants and active memberships eligible for setup. */
+            /** @description Current Admin Team grants and eligible Zonities where the caller has active Resident membership. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11326,6 +11329,8 @@ export interface operations {
                 zonity_id: components["schemas"]["ProviderSetupZonityID"];
                 /** @description Canonical phone-backed application user ID whose active membership is checked. */
                 application_user_id: components["parameters"]["ProviderZonityMember"];
+                /** @description Require an active Resident membership for self-setup. Omit for an active membership of any type. */
+                membership_type?: "resident";
             };
             header?: never;
             path?: never;

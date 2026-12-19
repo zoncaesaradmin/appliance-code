@@ -8,7 +8,7 @@ Use this guide with [DESIGN.md](../services/controlplane-ui/DESIGN.md), the
 
 | Audience | Main job and route | Interaction priorities |
 | --- | --- | --- |
-| Resident on a phone | Sign in, establish locality access, open a service from `/app/offerings`, review checkout, and follow it in `/app/activity`. `/app` is the order and bills dashboard. | Show current locality and useful actions without a tour. Use service names people recognize. Keep a clear way back and show confirmed order status. |
+| Resident on a phone | Sign in and start at `/app`. Customers with no active membership see Find a Zonity and can search nearby communities. Members see the dashboard, can open a service from `/app/offerings`, and follow orders in `/app/activity`. | Show current locality and useful actions without a tour. Use service names people recognize. Keep a clear way back and show confirmed order status. |
 | Provider staff in the field | Resolve the selected business, open `/provider/work`, inspect a request, and take an authorized action. | Keep business and status visible, provide large touch targets, and preserve filters and open context during a confirmed write or retry. |
 | Provider manager | Use `/provider/menus`, Account → Offerings, Staff, and Zonities we serve to manage a business. | Keep management and fulfillment distinct. Show the owning business, read-only state and saved state. Reuse the workspace form and list patterns. |
 | Zone operator at a desk | Start from `/operator`, review offering requests, provider access, or the catalog. | Favor scan-friendly rows, visible scope, keyboard navigation and a clear review step for consequential actions. The appliance console serves a separate audience. |

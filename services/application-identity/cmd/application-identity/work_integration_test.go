@@ -30,13 +30,14 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	const staff = "33333333333333333333333333333333"
 	const provider = "44444444444444444444444444444444"
 	const racing = "55555555555555555555555555555555"
+	const visitor = "66666666666666666666666666666666"
 	key := []byte(strings.Repeat("k", 32))
 	providerKey := strings.Repeat("p", 48)
 	store, err := identity.NewPostgresStore(db, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, user := range []string{admin, second, staff, provider, racing} {
+	for i, user := range []string{admin, second, staff, provider, racing, visitor} {
 		if _, err := db.Exec(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,$2,now())`, user, fmt.Sprintf("+1999999000%d", i+1)); err != nil {
 			t.Fatal(err)
 		}
@@ -47,9 +48,10 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 		}
 	}
 	if _, err := db.Exec(`
-		INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at)
-		VALUES ($1,$4,$5,'active',now()), ($2,$4,$5,'active',now()), ($3,$4,$6,'active',now())`,
-		admin, second, racing, account, zone, other); err != nil {
+		INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type)
+		VALUES ($1,$5,$6,'active',now(),'resident'), ($2,$5,$6,'active',now(),'resident'),
+		       ($3,$5,$7,'active',now(),'resident'), ($4,$5,$6,'active',now(),'non_resident')`,
+		admin, second, racing, visitor, account, zone, other); err != nil {
 		t.Fatal(err)
 	}
 	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,8 +119,20 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}
 	enrollment := func(user string) string { return fmt.Sprintf(`{"application_user_id":%q}`, user) }
 	call("GET", list, "", "", false, 401)
-	call("GET", list, admin, "", false, 200)
+	if out := call("GET", list, admin, "", false, 200).Body.String(); !strings.Contains(out, `"eligible_zonities":[{"id":"`+zone+`"`) {
+		t.Errorf("active resident should see the eligible Zonity: %s", out)
+	}
+	if out := call("GET", list, visitor, "", false, 200).Body.String(); !strings.Contains(out, `"eligible_zonities":[]`) || !strings.Contains(out, `"has_active_membership":true`) {
+		t.Errorf("active non-resident should have no eligible Zonity: %s", out)
+	}
+	if out := call("POST", setup, visitor, zonityBody, false, 422).Body.String(); !strings.Contains(out, "active resident") {
+		t.Errorf("setup denial should explain the Resident requirement: %s", out)
+	}
+	if out := call("GET", session, visitor, "", false, 200).Body.String(); !strings.Contains(out, `"work_type":""`) {
+		t.Errorf("a denied setup must leave work enrollment available: %s", out)
+	}
 	call("POST", setup, staff, zonityBody, false, 422)
+	call("POST", setup, admin, fmt.Sprintf(`{"zonity_id":%q}`, other), false, 422)
 	call("POST", setup, admin, zonityBody, false, 200)
 	call("POST", setup, admin, zonityBody, false, 200)
 	call("POST", setup, second, zonityBody, false, 409)

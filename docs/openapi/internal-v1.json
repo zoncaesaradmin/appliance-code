@@ -7310,6 +7310,17 @@
           },
           {
             "$ref": "#/components/parameters/ProviderZonityMember"
+          },
+          {
+            "name": "membership_type",
+            "in": "query",
+            "description": "Require an active Resident membership for self-setup. Omit for an active membership of any type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "resident"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7344,7 +7355,7 @@
     "/internal/v1/provider-zonities/memberships": {
       "get": {
         "operationId": "listMemberProviderZonities",
-        "summary": "Resolve owned Zonities from the application's active membership records",
+        "summary": "Resolve owned Zonities where the application user has active Resident membership",
         "security": [
           {
             "internalProviderAuth": []

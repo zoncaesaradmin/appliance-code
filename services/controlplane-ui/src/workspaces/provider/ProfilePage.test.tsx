@@ -76,10 +76,10 @@ it("auto-approves a request for a membership-matched Zonity and refreshes the pr
   await render();
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
   expect(Array.from(element.querySelectorAll("form label"), label => label.firstChild?.textContent))
-    .toEqual(["Provider type", "Name", "Description (optional)"]);
+    .toEqual(["Work type", "Name", "Description (optional)"]);
   expect(element.querySelector("select")?.value).toBe("external");
   await enterName("An unfinished external provider name");
-  await choose("Provider type", "internal");
+  await choose("Work type", "internal");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath]);
   expect(element.textContent).not.toMatch(/current location|choose on map/i);
   expect(element.querySelector("form a")).toBeNull();
@@ -90,7 +90,7 @@ it("auto-approves a request for a membership-matched Zonity and refreshes the pr
   const submit = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   expect(submit.disabled).toBe(true);
 
-  await choose("Managed Zonity", zonities[1].id);
+  await choose("Zonity where you are a resident", zonities[1].id);
   await click("Request to manage");
   const writes = fetchMock.mock.calls.filter(([, init]) => init.method === "POST");
   expect(writes).toHaveLength(1);
@@ -100,7 +100,7 @@ it("auto-approves a request for a membership-matched Zonity and refreshes the pr
   expect(new Headers(init.headers).has("Authorization")).toBe(false);
   expect(JSON.parse(String(init.body))).toEqual({ provider_type: "internal", zonity_id: zonities[1].id });
   expect(fetchMock.mock.calls.filter(([path]) => path === contextPath)).toHaveLength(2);
-  expect(element.querySelector("dl")?.textContent).toContain("Internal provider");
+  expect(element.querySelector("dl")?.textContent).toContain("Zonity Admin Team");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");
   expect(element.querySelector("dl")?.textContent).not.toContain("North Court");
   expect(element.querySelector("form")).toBeNull();
@@ -119,7 +119,7 @@ it("allows external registration after an internal provider has been set up", as
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await click("Add provider");
+  await click("Become Provider");
   expect(element.querySelector<HTMLInputElement>("input")?.value).toBe("");
   await enterName("Water Delivery");
   await click("Save provider profile");
@@ -137,14 +137,14 @@ it("offers retry on lookup failure and shows the join link only after an empty m
     .mockResolvedValueOnce(json({ zonities: [], has_active_membership: false }));
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await choose("Provider type", "internal");
+  await choose("Work type", "internal");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Eligibility unavailable");
   expect(element.querySelector("form a")).toBeNull();
   await click("Retry Zonity membership");
-  expect(element.textContent).toContain("Join a Zonity using the same mobile number");
+  expect(element.textContent).toContain("Join a Zonity as a resident using the same mobile number");
   expect(element.querySelector("form a")?.getAttribute("href")).toBe("/app/discover");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-  await choose("Provider type", "external");
+  await choose("Work type", "external");
   expect(element.querySelector("form")?.textContent).toContain("Save provider profile");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
 });
@@ -159,7 +159,7 @@ it("links to customer discovery and detects a sole eligible Zonity after joining
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await choose("Provider type", "internal");
+  await choose("Work type", "internal");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath]);
   expect(element.textContent).toContain("same mobile number");
   const link = element.querySelector<HTMLAnchorElement>("form a");
@@ -171,7 +171,7 @@ it("links to customer discovery and detects a sole eligible Zonity after joining
   await click("Check again");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
   expect(element.querySelector("form a")).toBeNull();
-  expect(element.querySelector("form dl")?.textContent).toContain("North Court");
+  expect(element.querySelector("form [aria-live]")?.textContent).toBe("You are a resident of North Court.");
   expect(element.querySelectorAll("form select")).toHaveLength(1);
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
 });
@@ -190,12 +190,12 @@ it("refreshes eligibility after a conflict without replaying the claim", async (
   vi.stubGlobal("fetch", fetchMock);
 
   await render();
-  await choose("Provider type", "internal");
-  await choose("Managed Zonity", zonities[0].id);
+  await choose("Work type", "internal");
+  await choose("Zonity where you are a resident", zonities[0].id);
   await click("Request to manage");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("already has an internal provider");
   expect(element.querySelector("input, textarea")).toBeNull();
-  expect(element.querySelector("form dl")?.textContent).toContain("South Court");
+  expect(element.querySelector("form [aria-live]")?.textContent).toBe("You are a resident of South Court.");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
   expect(fetchMock.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
 });
@@ -208,8 +208,8 @@ it("does not offer to join a Zonity if the user is already a member but cannot m
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await choose("Provider type", "internal");
-  expect(element.textContent).toContain("None of your Zonities are available to manage");
+  await choose("Work type", "internal");
+  expect(element.textContent).toContain("you need an active Resident membership in a Zonity available to manage");
   expect(element.querySelector("form a")).toBeNull();
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
 });
@@ -227,11 +227,11 @@ it("opens the new internal profile when the account already has an external prov
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await click("Add provider");
-  await choose("Managed Zonity", zonities[1].id);
+  await click("Set up Zonity Admin Team");
+  await choose("Zonity where you are a resident", zonities[1].id);
   await click("Request to manage");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");
-  expect(element.querySelector("dl")?.textContent).toContain("South Court Administration");
+  expect(element.querySelector("dl")?.textContent).toContain("Zonity Admin Team");
   expect(element.querySelector("input")).toBeNull();
 });
 
@@ -242,7 +242,7 @@ it("waits for the membership lookup before showing the join link", async () => {
     .mockResolvedValueOnce(json(emptyContext))
     .mockReturnValueOnce(membership));
   await render();
-  await choose("Provider type", "internal");
+  await choose("Work type", "internal");
   expect(element.textContent).toContain("Loading Zonity membership");
   expect(element.querySelector("form a")).toBeNull();
   await act(async () => resolveMembership(json({ zonities: [], has_active_membership: false })));
@@ -262,8 +262,8 @@ it("reloads the profile when an approved request loses its response", async () =
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
-  await choose("Provider type", "internal");
-  await choose("Managed Zonity", zonities[1].id);
+  await choose("Work type", "internal");
+  await choose("Zonity where you are a resident", zonities[1].id);
   await click("Request to manage");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");
   expect(fetchMock.mock.calls.filter(([path]) => path === createPath)).toHaveLength(1);
@@ -279,7 +279,7 @@ it("shows the saved internal profile without an editor, even when an old descrip
   vi.stubGlobal("fetch", fetchMock);
   await render();
   expect(Array.from(element.querySelectorAll("dl dd"), item => item.textContent))
-    .toEqual(["South Court Administration", "Internal provider", "South Court"]);
+    .toEqual(["Zonity Admin Team", "South Court"]);
   expect(element.querySelector("form, textarea")).toBeNull();
   expect(element.textContent).not.toMatch(/Resident services|Save provider profile/);
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);

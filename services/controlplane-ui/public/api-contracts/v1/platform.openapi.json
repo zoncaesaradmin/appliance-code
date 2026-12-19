@@ -8575,7 +8575,7 @@
         },
         "responses": {
           "200": {
-            "description": "Current Admin Team grants and active memberships eligible for setup.",
+            "description": "Current Admin Team grants and eligible Zonities where the caller has active Resident membership.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8660,6 +8660,7 @@
       "post": {
         "operationId": "setUpZonityOffice",
         "summary": "Request auto-approved appointment as the first Admin of the Zonity Admin Team",
+        "description": "Requires active Resident membership in the selected Zonity for the signed-in identity.",
         "security": [
           {
             "providerSession": []
@@ -10153,7 +10154,7 @@
       "get": {
         "operationId": "listEligibleProviderZonities",
         "summary": "List Zonities available for internal provider setup",
-        "description": "Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active member and the Zonity has no active internal provider. An empty list can accompany an active membership when its Zonity is unavailable for setup.",
+        "description": "Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active Resident member and the Zonity has no active internal provider. An empty list can accompany an active membership if it is Non-resident or the Zonity is unavailable for setup.",
         "security": [
           {
             "providerSession": []
@@ -10282,7 +10283,7 @@
       },
       "post": {
         "operationId": "createProviderProfile",
-        "description": "Creates an external provider profile by default. For internal setup, an active member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active provider administrator can retry the same claim.",
+        "description": "Creates an external provider profile by default. For internal setup, an active Resident member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active Resident who is the provider administrator can retry the same claim.",
         "security": [
           {
             "providerSession": []

@@ -575,6 +575,7 @@ it("uses the selected zonity for the header count and handles unavailable orderi
 
 
 it("opens the dashboard with accurate order highlights and shares the first page with Activity", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   commerce.activity.mockResolvedValue({ orders: [], next_cursor: "more", summary: { total: 42, in_progress: 3, completed: 36 } });
   await openShell("/app");
   expect(element.querySelector('nav a[href="/app"]')?.getAttribute("aria-current")).toBe("page");
@@ -588,7 +589,8 @@ it("opens the dashboard with accurate order highlights and shares the first page
   expect(commerce.activity).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal));
 });
 
-it("shows zero order counts on a new account and never treats errors as zero", async () => {
+it("shows zero order counts for a member with no purchases and never treats errors as zero", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   await open("/app");
   expect(Array.from(element.querySelectorAll("dd"), n => n.textContent)).toEqual(["0", "0", "0"]);
   commerce.activity.mockRejectedValue(new Error("Unavailable"));
@@ -605,6 +607,7 @@ it("shows zero order counts on a new account and never treats errors as zero", a
 });
 
 it("shares the unavailable purchase state between Dashboard and Activity", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   commerce.activity.mockRejectedValue(new ApiError(404, "Unavailable"));
   await open("/app");
   expect(element.textContent).toContain("Order summary is unavailable.");
@@ -616,6 +619,7 @@ it("shares the unavailable purchase state between Dashboard and Activity", async
 });
 
 it("removes the former Bills link from the account menu", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   await openShell("/app");
   await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
   expect(element.querySelector('[aria-label="Account options"] a[href="/app/bills"]')).toBeNull();
@@ -625,6 +629,7 @@ it("removes the former Bills link from the account menu", async () => {
 });
 
 it("links only the selected customer mini-app documents", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   vi.stubGlobal("ZON_MINI_APPS", [
     { id: "monthly-fee", title: "Monthly Bills", audiences: ["customer"] },
     { id: "fixture-roster", title: "Roster", audiences: ["provider"] }

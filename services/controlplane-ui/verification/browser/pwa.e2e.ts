@@ -4,6 +4,99 @@ import { accessibility, business, capture, expect, locality, longLocality, noOve
 const phone = { width: 360, height: 800 };
 const wide = { width: 1440, height: 900 };
 
+test("first customer sign-in leads to Find a Zonity until an approved join", async ({ page, context, arrange }) => {
+  await arrange();
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
+  await page.addInitScript(() => Object.assign(window, {
+    ZON_MINI_APPS: [
+      { id: "water-can", title: "Water Can", audiences: ["customer"] },
+      { id: "monthly-fee", title: "Monthly Bills", audiences: ["customer"] }
+    ]
+  }));
+  let authenticated = false;
+  await page.route("**/api/app/v1/auth/session", route => route.fulfill({ json: { authenticated } }));
+  await page.route("**/api/app/v1/auth/otp/challenges", route => route.fulfill({ json: { challenge_id: "test-challenge" } }));
+  await page.route("**/api/app/v1/auth/otp/verify", route => {
+    authenticated = true;
+    return route.fulfill({ json: {} });
+  });
+
+  let joined = false;
+  let membershipReads = 0;
+  let purchaseReads = 0;
+  let nearbyReads = 0;
+  const firstRead = Promise.withResolvers<void>();
+  await page.route("**/api/app/v1/onboarding/memberships", async route => {
+    if (++membershipReads === 1) {
+      await firstRead.promise;
+      return route.fulfill({ status: 503, json: { title: "Temporarily unavailable" } });
+    }
+    return route.fulfill({ json: {
+      memberships: joined ? [{ zone_id: "greenwood", name: locality, operator_account_id: "test-operator", membership_type: "resident" }] : []
+    } });
+  });
+  await page.route("**/api/offering/v1/purchases", route => {
+    purchaseReads++;
+    return route.fallback();
+  });
+  await page.route("**/api/app/v1/onboarding/nearby", route => {
+    nearbyReads++;
+    return route.fulfill({ json: {
+      zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0, inside_boundary: true }]
+    } });
+  });
+  await page.route("**/api/app/v1/onboarding/join", route => {
+    expect(route.request().postDataJSON()).toMatchObject({ zone_id: "greenwood", membership_type: "resident" });
+    joined = true;
+    return route.fulfill({ json: { zone_id: "greenwood", status: "approved", approval_mode: "auto_no_admin", membership_type: "resident" } });
+  });
+
+  const heading = page.getByRole("heading", { name: "Find a Zonity", exact: true });
+  const miniApps = page.getByRole("region", { name: "Mini apps" });
+  try {
+    await page.goto("/app/login");
+    await page.getByLabel("Mobile number").fill("9876543210");
+    await page.getByRole("button", { name: "Send verification code" }).click();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByText("Loading zonity memberships…")).toBeVisible();
+    await expect(miniApps).toHaveCount(0);
+    await expect(heading).toHaveCount(0);
+  } finally {
+    firstRead.resolve();
+  }
+  await expect(page.getByRole("alert")).toContainText("Could not load zonity memberships.");
+  await expect(heading).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry zonity memberships" }).click();
+  await expect(heading).toBeFocused();
+  await expect(miniApps).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View order activity" })).toHaveCount(0);
+  expect(purchaseReads).toBe(0);
+  expect(nearbyReads).toBe(0);
+
+  const find = page.getByRole("button", { name: "Find nearby Zonities" });
+  for (const viewport of [wide, { width: 320, height: 720 }]) {
+    await page.setViewportSize(viewport);
+    await expect(find).toBeInViewport({ ratio: 1 });
+    if (viewport.width === 320) await firstScreen(find, page);
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `customer-find-zonity-${viewport.width}`);
+  }
+  await find.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Choose a zonity" });
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await dialog.getByRole("radio", { name: new RegExp(locality) }).check();
+  await dialog.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByText(`You joined ${locality}.`)).toBeVisible();
+  await page.getByRole("navigation", { name: "Customer workspace" }).getByRole("link", { name: "Dashboard" }).click();
+  await expect(miniApps.getByRole("link", { name: "Monthly Bills" })).toBeVisible();
+  await expect(miniApps.getByRole("link", { name: "Water Can" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View order activity" })).toBeVisible();
+});
+
 test("standalone mini-app links open only from their declared workspaces", async ({ page, arrange }) => {
   await arrange({});
   await page.addInitScript(() => Object.assign(window, {
