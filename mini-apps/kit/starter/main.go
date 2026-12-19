@@ -25,13 +25,13 @@ func run() error {
 
 	mux := http.NewServeMux()
 	sdk.RegisterHealth(mux, nil)
-	mux.HandleFunc("GET /app/mini-apps/example-notes/{$}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /app/mini-apps/example-mini-app/{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, `<!doctype html><title>Example notes</title>
-<h1>Example notes</h1><a href="/api/customer/v1/applications/example-notes/note">Open my note</a>
+		io.WriteString(w, `<!doctype html><title>Example mini-app</title>
+<h1>Example mini-app</h1><a href="/api/customer/v1/applications/example-mini-app/note">Open my note</a>
 `)
 	})
-	mux.HandleFunc("GET /api/customer/v1/applications/example-notes/note", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/customer/v1/applications/example-mini-app/note", func(w http.ResponseWriter, r *http.Request) {
 		principal, ok := sdk.PrincipalFromRequest(r, sdk.Customer)
 		if !ok {
 			http.Error(w, "customer session required", http.StatusForbidden)
@@ -45,6 +45,6 @@ func run() error {
 		})
 	})
 	server := sdk.NewServer(os.Getenv("ZONAPP_LISTEN_ADDR"), mux)
-	logger.Info("example_notes_listening", "address", server.Addr)
+	logger.Info("example_mini_app_listening", "address", server.Addr)
 	return server.ListenAndServe()
 }

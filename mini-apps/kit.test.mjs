@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { applicationDefinition, entryPoints, fixtureGateway, validateAppContract
 
 const source = JSON.parse(readFileSync(new URL('kit/starter/openapi.json', import.meta.url), 'utf8'));
 const manifest = {
-  apiVersion: 'zon.app/v1', id: 'example-notes', title: 'Example notes', version: '0.1.0',
+  apiVersion: 'zon.app/v1', id: 'example-mini-app', title: 'Example mini-app', version: '0.1.0',
   audiences: ['customer'], runAsUser: 12001,
 };
 
@@ -35,12 +35,25 @@ test('the published kit validates and builds its starter offline outside the pro
   const platform = JSON.parse(readFileSync(join(kit, 'platform.openapi.json'), 'utf8'));
   assert.deepEqual(Object.keys(platform.paths).sort(), ['/api/app/v1/auth/session', '/api/provider/v1/auth/session']);
 
-  const app = join(work, 'example-notes');
+  const app = join(work, 'example-mini-app');
   cpSync(join(kit, 'starter'), app, { recursive: true });
   const env = { ...process.env, KIT: kit, GOPROXY: 'off', GOSUMDB: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '0' };
   delete env.ZON_WS;
   execFileSync('go', ['test', './...'], { cwd: join(kit, 'go'), env });
   execFileSync('make', ['test'], { cwd: app, env });
+
+  symlinkSync(kit, join(work, 'zonapp-kit'));
+  const build = join(kit, 'build-app.sh');
+  const workspaceEnv = { ...env, KIT: '', ZON_WS: work };
+  const options = { cwd: work, env: workspaceEnv, stdio: 'pipe' };
+  execFileSync('bash', [build, 'test'], { ...options, cwd: app });
+  const explicitKitEnv = { ...env, KIT: join(work, 'missing-kit') };
+  execFileSync('bash', [build, 'test', '--kit-dir', kit], { ...options, cwd: app, env: explicitKitEnv });
+  assert.throws(() => execFileSync('bash', [build, 'test'], options), /run from the app root/);
+  assert.throws(() => execFileSync('bash', [build, 'test', '--app', 'example-mini-app'], options),
+                /unknown argument --app/);
+  assert.throws(() => execFileSync('bash', [build, 'test', '--kit-version', '1.0.7'], options),
+                /unknown argument --kit-version/);
 });
 
 test('combined source derives only title and version from OpenAPI info', () => {
@@ -52,7 +65,7 @@ test('combined source derives only title and version from OpenAPI info', () => {
 
 test('manifest constrains route owners, version, audiences and workload identity', () => {
   assert.deepEqual(entryPoints(validateManifest(manifest)), [{
-    audience: 'customer', ui: '/app/mini-apps/example-notes/', api: '/api/customer/v1/applications/example-notes/'
+    audience: 'customer', ui: '/app/mini-apps/example-mini-app/', api: '/api/customer/v1/applications/example-mini-app/'
   }]);
   for (const patch of [{ id: '../console' }, { version: '01.0.0' }, { audiences: [] },
     { audiences: ['operator'] }, { audiences: ['customer', 'customer'] }, { apiVersion: 'zon.app/v2' },

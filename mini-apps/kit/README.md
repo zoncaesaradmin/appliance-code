@@ -6,34 +6,40 @@ Start with `zonapp-kit-v1.tar.gz` from the Zon maintainers and an empty app
 directory. You can build and test here with your regular app toolchain, without
 checking out the appliance repositories or building an appliance image. This
 walkthrough uses Node.js 22 or newer for the kit tools, Bash, Make, and Go 1.22
-or newer for Example Notes. It also uses `tar`, `curl`, and Podman with a running Linux engine.
+or newer for Example mini-app. It also uses `tar`, `curl`, and Podman with a running Linux engine.
 Use any app toolchain that produces a compatible Linux image.
 
 Before preparing a release submission, agree on a unique app ID and a UID in
 the 12000–12999 range with the maintainers. Also confirm which appliance
 architecture they are building for, `amd64` or `arm64`.
 
-## 1. Unpack the kit and validate the starter
+## 1. Put the kit and app in the workspace
 
-From an empty parent directory, set `KIT_ARCHIVE` to the verified archive you
-received. Workspace developers can skip extraction and set `ZON_WS` to the
-absolute directory containing `zonapp-kit`. Use `KIT` for a standalone kit
-or to select a specific extracted version.
+Set `ZON_WS` to the absolute path where you keep your app checkout. If you
+downloaded the archive and checksum, run this from the download directory.
+Platform developers can use the kit already staged under the same workspace.
 
 ```sh
-KIT_ARCHIVE="$HOME/Downloads/zonapp-kit-v1.tar.gz"
-tar -xzf "$KIT_ARCHIVE"
-export KIT="$(pwd -P)/zonapp-kit-v1"
-
-mkdir example-notes
-cd example-notes
-cp -R "$KIT/starter/." .
-make test
+export ZON_WS="$HOME/ws"
+shasum -a 256 -c zonapp-kit-v1.tar.gz.sha256 &&
+  mkdir -p "$ZON_WS/zonapp-kit" &&
+  tar -xzf zonapp-kit-v1.tar.gz -C "$ZON_WS/zonapp-kit" --strip-components=1
 ```
 
-The starter uses the customer audience, the ID `example-notes` and UID
-`12001`. The validator prints the UI prefix `/app/mini-apps/example-notes/`
-and the API prefix `/api/customer/v1/applications/example-notes/`. For a
+Open your existing app checkout under `ZON_WS`. To start with the example
+app code, copy the kit's starter into a new app directory.
+
+```sh
+mkdir "$ZON_WS/example-mini-app" &&
+  cp -R "$ZON_WS/zonapp-kit/starter/." "$ZON_WS/example-mini-app/" &&
+  cd "$ZON_WS/example-mini-app"
+```
+
+The build and handoff command is in [step 3](#3-build-the-image-and-hand-it-off).
+
+The starter uses the customer audience, the ID `example-mini-app` and UID
+`12001`. The validator prints the UI prefix `/app/mini-apps/example-mini-app/`
+and the API prefix `/api/customer/v1/applications/example-mini-app/`. For a
 provider app, use the provider audience, the UI path
 `/provider/mini-apps/<id>/`, and the API prefix
 `/api/provider/v1/applications/<id>/`. Use the corresponding audience's cookie
@@ -45,7 +51,7 @@ Use `info.title` and `info.version` for your app's title and release version.
 The `x-application` extension holds `apiVersion`, `id`, `audiences`, and
 `runAsUser`. When adopting the example for your own app, update the ID in the
 extension, API paths, implementation, and image tag together. To inspect the
-derived manifest, run `node "$KIT/kit.mjs" manifest openapi.json`.
+derived manifest, run `node "$ZON_WS/zonapp-kit/kit.mjs" manifest openapi.json`.
 
 ## 2. Run a small app behind the fixture gateway
 
@@ -54,17 +60,17 @@ read-only note. The note response includes the authenticated caller's account
 so you can check which fixture reached the app. The Go helpers are compiled
 into the same app binary.
 
-Start the app in one terminal from inside `example-notes`.
+Start the app in one terminal from inside `example-mini-app`.
 
 ```sh
 ZONAPP_LISTEN_ADDR=127.0.0.1:8081 make run
 ```
 
-Start the fixture gateway in a second terminal from inside `example-notes`.
+Start the fixture gateway in a second terminal from inside `example-mini-app`
+with the same `ZON_WS`.
 
 ```sh
-kit_dir="${KIT:-${ZON_WS:?Set ZON_WS or KIT}/zonapp-kit}"
-node "$kit_dir/kit.mjs" run openapi.json 8081 8080
+node "$ZON_WS/zonapp-kit/kit.mjs" run openapi.json 8081 8080
 ```
 
 The gateway serves the app at `http://127.0.0.1:8080`. Test through that
@@ -78,12 +84,12 @@ same-origin `Origin` header for writes, including fixture sign-in.
 
 ```sh
 origin=http://127.0.0.1:8080
-note_url="$origin/api/customer/v1/applications/example-notes/note"
+note_url="$origin/api/customer/v1/applications/example-mini-app/note"
 cookies="$(mktemp -d)"
 
 curl -fsS http://127.0.0.1:8081/health/live
 curl -fsS http://127.0.0.1:8081/health/ready
-curl -fsS "$origin/app/mini-apps/example-notes/"
+curl -fsS "$origin/app/mini-apps/example-mini-app/"
 curl -sS -o /dev/null -w '%{http_code}\n' "$note_url" # 401
 
 curl -fsS -c "$cookies/customer" -X POST -H "Origin: $origin" \
@@ -143,28 +149,23 @@ teammates can use the same revision.
 
 ## 3. Build the image and hand it off
 
-From the Go app directory, set the architecture requested by the maintainer.
-The script reads the app ID and numeric UID from its metadata, tests the app,
-and compiles a Linux binary. Keep the starter `Containerfile` convention:
-the image build context contains the `Containerfile` and the binary named `app`.
+Run the build from the app checkout.
 
 ```sh
-make package TARGET_ARCH=amd64
+bash "$ZON_WS/zonapp-kit/build-app.sh"
 ```
 
-You can rerun this command to refresh the local submission after app or SDK
-changes. The script uses Podman to produce the OCI archive and records the kit
-version and source commit on the image.
+The build defaults to AMD64. Use `--target arm64` for an ARM64 appliance.
+The script runs the tests and uses the SDK currently in the workspace kit.
+It builds a Linux binary and packages the OCI archive, OpenAPI contract and
+release descriptor under `release/<architecture>/`. The starter Containerfile
+receives the Linux binary as `app`.
+
+Bump `info.version` in `openapi.json` and commit it with your app changes.
+Share the commit with the platform maintainer. For a prebuilt candidate,
+include all three files built from that commit.
 
 Apps using a different toolchain can produce a compatible OCI archive and use
 `kit.mjs validate`, `package`, and `contract` directly. Legacy apps with
 separate `app.json` and `openapi.json` pass both files to `validate`, pass
 `app.json` to `run` and `package`, and submit the validated OpenAPI file.
-
-Send the maintainers the OCI archive, exported OpenAPI contract and release
-descriptor from `release/<architecture>/` together.
-Send the matching app source revision, build instructions, and test results
-alongside them for review. The release team reviews the frontend and container,
-checks the pinned OCI archive and OpenAPI against the descriptor, and includes
-the reviewed files in a signed appliance bundle. The app developer's handoff
-ends at those reviewed inputs.

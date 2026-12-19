@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "Example notes", "version": "0.1.0"},
-  "x-application": {"apiVersion": "zon.app/v1", "id": "example-notes", "audiences": ["customer"], "runAsUser": 12001},
+  "info": {"title": "Example mini-app", "version": "0.1.0"},
+  "x-application": {"apiVersion": "zon.app/v1", "id": "example-mini-app", "audiences": ["customer"], "runAsUser": 12001},
   "paths": {
-    "/api/customer/v1/applications/example-notes/note": {
+    "/api/customer/v1/applications/example-mini-app/note": {
       "get": {
         "operationId": "getExampleNote",
         "security": [{"customerSession": []}],
