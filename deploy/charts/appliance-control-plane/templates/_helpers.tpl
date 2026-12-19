@@ -111,7 +111,7 @@ true
 {{- end -}}
 
 {{- define "appliance-control-plane.miniAppsNamespace" -}}
-ace-mini-apps
+ace-apps-mini
 {{- end -}}
 
 {{/*

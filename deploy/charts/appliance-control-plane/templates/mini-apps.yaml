@@ -8,6 +8,8 @@
 {{- range .Values.miniApps }}
 {{- $app := . }}
 {{- $name := printf "mini-app-%s" .id }}
+{{- /* A namespace move needs a distinct PV binding for the new claim. */}}
+{{- $volumeName := printf "%s-data-%s" $name $namespace }}
 {{- $providerContext := hasKey $bindings .id }}
 {{- $officeContext := and $providerContext (get (get $bindings .id) "office") }}
 {{- $uid := printf "%d" (int .runAsUser) }}
@@ -26,7 +28,7 @@
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: {{ $name }}-data
+  name: {{ $volumeName }}
 spec:
   capacity: {storage: 1Gi}
   accessModes: [ReadWriteOnce]
@@ -46,7 +48,7 @@ metadata:
   namespace: {{ $namespace }}
 spec:
   storageClassName: ""
-  volumeName: {{ $name }}-data
+  volumeName: {{ $volumeName }}
   accessModes: [ReadWriteOnce]
   resources:
     requests:

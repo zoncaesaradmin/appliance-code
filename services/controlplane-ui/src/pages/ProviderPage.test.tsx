@@ -57,13 +57,15 @@ afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGloba
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
 
-it("links to a signed provider app from the dashboard and its enabled offering", async () => {
+it("links to a signed provider app in the selected provider's workspace", async () => {
   vi.stubGlobal("ZON_MINI_APPS", [{ id: "monthly-fee", title: "Monthly Bills", audiences: ["customer", "provider"] }]);
+  const selected = { ...provider, id: "provider-2", name: "Other provider" };
+  api.getProviderContext.mockResolvedValue({ ...context, selected_provider_id: selected.id, providers: [provider, selected] });
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "monthly-fee", name: "Monthly Bills", runnable: true, authorized_actions: ["open"] }),
     offering({ slug: "definition-only", runnable: true, authorized_actions: ["open"] }),
   ]);
-  const path = "/provider/mini-apps/monthly-fee/";
+  const path = `/provider/mini-apps/monthly-fee/?provider_id=${selected.id}`;
   await render("/provider");
   expect(element.querySelector(`[aria-label="Mini apps"] a[href="${path}"]`)?.textContent).toBe("Monthly Bills");
   await render("/provider/offerings");

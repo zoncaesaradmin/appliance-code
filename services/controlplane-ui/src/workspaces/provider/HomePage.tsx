@@ -12,7 +12,7 @@ export function ProviderHomePage({ providerID }: { providerID: string }) {
   return (
     <section className="workspace-page">
       <h1 className="sr-only">Dashboard</h1>
-      <MiniAppLinks audience="provider" />
+      <MiniAppLinks audience="provider" providerID={providerID} />
       <ResourceState {...catalog} label="offerings"
         empty={visible?.length === 0 ? "No offerings are enabled for this provider yet." : undefined} />
       {!!visible?.length && !catalog.error && <OfferingCards providerID={providerID} offerings={visible} />}

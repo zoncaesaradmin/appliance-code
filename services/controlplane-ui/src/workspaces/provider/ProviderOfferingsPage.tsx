@@ -13,7 +13,7 @@ export function ProviderOfferingsPage(props: { providerID: string }) {
       const canOpen = hasEnabledParticipation(item) && item.runnable && item.authorized_actions.includes("open");
       return <OfferingRow key={item.slug} offering={item} canManage={canManage} saving={action.workingFor(item.slug) || catalog.refreshing}
         onToggle={(enabled) => setEnabled(item.slug, enabled)} onRequest={() => requestAccess(item.slug)}
-        openPath={canOpen ? installedMiniApp("provider", item.slug)?.path : undefined} />;
+        openPath={canOpen ? installedMiniApp("provider", item.slug, props.providerID)?.path : undefined} />;
     })}</ul>}
     <ActionFeedback {...action} resourceReportsRefresh />
   </section>;

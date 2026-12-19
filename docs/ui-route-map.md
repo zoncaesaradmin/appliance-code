@@ -234,7 +234,7 @@ creates the linked provider profile when eligible.
 
 | Workspace route | Behavior |
 | --- | --- |
-| `/provider/mini-apps/monthly-fee/` | The signed Monthly Bills mini-app lets administrators select a month, review active recipients and issue bills. Exclusions carry forward. Authorized provider staff can record payments received outside the appliance. |
+| `/provider/mini-apps/monthly-fee/` | The signed Monthly Bills mini-app uses the `provider_id` from the Internal Provider workspace link. It lists available Zonities by name and selects a sole Zonity automatically. Administrators can select a month, review active recipients and issue bills. Exclusions carry forward. Authorized provider staff can record payments received outside the appliance. |
 | `/app/mini-apps/monthly-fee/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
 
 The app owns its scoped `/api/{audience}/v1/applications/monthly-fee/bills`

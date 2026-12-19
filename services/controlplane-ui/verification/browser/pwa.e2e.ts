@@ -115,7 +115,7 @@ test("standalone mini-app links open only from their declared workspaces", async
   await expect(page.getByRole("link", { name: "Stock notes" })).toHaveCount(0);
 
   await page.goto("/provider");
-  await expect(apps.getByRole("link", { name: "Stock notes" })).toHaveAttribute("href", "/provider/mini-apps/stock-notes/");
+  await expect(apps.getByRole("link", { name: "Stock notes" })).toHaveAttribute("href", "/provider/mini-apps/stock-notes/?provider_id=laundry-shop");
   await expect(page.getByRole("link", { name: "Private notes" })).toHaveCount(0);
   await apps.getByRole("link", { name: "Stock notes" }).click();
   await expect(page.getByRole("heading", { name: "Standalone stock notes" })).toBeVisible();

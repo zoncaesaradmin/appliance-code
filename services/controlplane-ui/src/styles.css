@@ -2488,7 +2488,6 @@ body:has(.video-player) {
 .application-zone-list {
   display: grid;
   gap: var(--workspace-space-2);
-  margin: 0 0 var(--workspace-space-4);
 }
 
 .application-zone-option {
@@ -2603,10 +2602,6 @@ body:has(.video-player) {
 .workspace-dialog .application-location-panel {
   flex: none;
   gap: var(--workspace-space-2);
-  margin: 0;
-}
-
-.workspace-dialog .application-zone-list {
   margin: 0;
 }
 

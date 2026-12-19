@@ -53,6 +53,36 @@ test("discovery ghost actions use the workspace palette and keep their navigatio
   await expect(page).toHaveURL(/\/app$/);
 });
 
+test("full-page Zonity discovery spaces membership selection and request access", async ({ page, context, arrange }) => {
+  await arrange();
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
+  await page.route("**/api/app/v1/onboarding/nearby", route => route.fulfill({ json: {
+    zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
+  } }));
+  await page.setViewportSize(narrow);
+  await page.goto("/app/discover");
+  const zone = page.getByRole("radio", { name: new RegExp(locality) });
+  await zone.press("Space");
+  await expect(zone).toBeChecked();
+  const membership = page.getByRole("combobox", { name: "Membership type" });
+  const request = page.getByRole("button", { name: "Request access" });
+  await page.keyboard.press("Tab");
+  await expect(membership).toBeFocused();
+  await membership.selectOption("non_resident");
+  await page.keyboard.press("Tab");
+  await expect(request).toBeFocused();
+
+  for (const viewport of [narrow, desktop]) {
+    await page.setViewportSize(viewport);
+    const field = (await membership.boundingBox())!;
+    const button = (await request.boundingBox())!;
+    expect(button.y - field.y - field.height).toBeCloseTo(12, 0);
+    await noOverflow(page);
+    await capture(page, `customer-discovery-membership-${viewport.width}`);
+  }
+});
+
 test("customer dialog close and footer actions use the shared touch target", async ({ page, context, arrange }) => {
   await arrange();
   await context.grantPermissions(["geolocation"]);
@@ -75,6 +105,10 @@ test("customer dialog close and footer actions use the shared touch target", asy
   await expect(request).toHaveCSS("padding-inline-start", "16px");
   await dialog.getByRole("radio", { name: new RegExp(locality) }).check();
   await expect(request).toBeEnabled();
+  const membership = dialog.getByRole("combobox", { name: "Membership type" });
+  const field = (await membership.boundingBox())!;
+  const button = (await request.boundingBox())!;
+  expect(button.y - field.y - field.height).toBeGreaterThanOrEqual(12);
   await noOverflow(page);
   await capture(page, "customer-dialog-controls-320");
   await page.setViewportSize(desktop);

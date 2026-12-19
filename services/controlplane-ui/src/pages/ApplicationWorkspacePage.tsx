@@ -340,15 +340,17 @@ function NearbyDiscoveryPage(props: { onJoined: (result: ZonityJoinResult) => vo
       </Card>
       {(status === "locating" || status === "loading") && <FeedbackMessage tone="pending">{status === "locating" ? "Getting your location…" : "Finding zonities near you…"}</FeedbackMessage>}
       {showResults && <Card headingLevel={2} title="Nearby zonities" subtitle="Choose a zonity to request access.">
-        <div className="application-zone-list" role="group" aria-label="Nearby zonities">
-          {zones.map((zone) => <label className="application-zone-option" key={zone.id}>
-            <input className="workspace-choice__input" type="radio" name="zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => selectZone(zone.id)} />
-            <span><strong>{zone.name}</strong><small>{nearbyZoneLocationLabel(zone)}</small></span>
-          </label>)}
+        <div className="workspace-section">
+          <div className="application-zone-list" role="group" aria-label="Nearby zonities">
+            {zones.map((zone) => <label className="application-zone-option" key={zone.id}>
+              <input className="workspace-choice__input" type="radio" name="zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => selectZone(zone.id)} />
+              <span><strong>{zone.name}</strong><small>{nearbyZoneLocationLabel(zone)}</small></span>
+            </label>)}
+          </div>
+          {selected && <MembershipTypeField value={membershipType} onChange={selectMembershipType} disabled={joining} />}
+          {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
+          <div className="workspace-actions"><button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button></div>
         </div>
-        {selected && <MembershipTypeField value={membershipType} onChange={selectMembershipType} disabled={joining} />}
-        {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-        <div className="workspace-actions"><button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button></div>
       </Card>}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <Card headingLevel={2} title="No nearby zonities yet" subtitle="Search another location if you need to look elsewhere."><p>We did not find a public zonity within 10 km of your current location.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}
     </div>
