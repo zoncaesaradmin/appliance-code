@@ -7,6 +7,23 @@ import { applicationDefinition, entryPoints, fixtureGateway } from "./kit.mjs";
 
 const host = "127.0.0.1";
 
+function readFixtureCases() {
+  let cases;
+  try {
+    cases = JSON.parse(readFileSync("fixture-cases.json", "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw new Error(`fixture-cases.json: ${error.message}`);
+  }
+  if (!Array.isArray(cases) || !cases.length || cases.some(item =>
+    typeof item?.id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) || item.id.length > 64 ||
+    typeof item.label !== "string" || !item.label.trim()
+  ) || new Set(cases.map(item => item.id)).size !== cases.length) {
+    throw new Error("fixture-cases.json must list cases with unique lowercase IDs and nonempty labels");
+  }
+  return cases.map(({ id, label }) => ({ id, label }));
+}
+
 async function listen(server, port) {
   await once(server.listen(port, host), "listening");
   return server.address().port;
@@ -37,6 +54,7 @@ async function waitForApp(port, signal) {
 async function main() {
   const [source, binary] = process.argv.slice(2);
   const { manifest } = applicationDefinition(JSON.parse(readFileSync(source, "utf8")));
+  const cases = readFixtureCases();
   const port = process.env.ZONAPP_PREVIEW_PORT || "0";
   if (!/^\d+$/.test(port) || Number(port) > 65535 || (Number(port) !== 0 && Number(port) < 1024)) {
     throw new Error("ZONAPP_PREVIEW_PORT must be 0 or a port from 1024 to 65535");
@@ -44,7 +62,7 @@ async function main() {
 
   const reservation = createServer(socket => socket.destroy());
   const backendPort = await listen(reservation, 0);
-  const gateway = fixtureGateway(manifest, backendPort);
+  const gateway = fixtureGateway(manifest, backendPort, cases);
   await close(reservation);
 
   const app = spawn(binary, [], {

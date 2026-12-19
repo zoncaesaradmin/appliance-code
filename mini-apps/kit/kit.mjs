@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 const schema = JSON.parse(readFileSync(new URL("manifest.schema.json", import.meta.url), "utf8"));
 const applicationMethods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 const pathItemFields = new Set(["parameters", "summary", "description"]);
+const casePath = "/_zon/fixture-cases";
 const fixtureSessions = {
   customer: { audience: "customer", account: "fixture-a", user: "11111111111111111111111111111111" },
   "customer-other-account": { audience: "customer", account: "fixture-b", user: "11111111111111111111111111111111" },
@@ -127,14 +128,40 @@ export async function describeArtifact(manifest, archive, architecture, builtIma
 
 // A loopback-only fixture gateway. Only its cookie may identify a test actor.
 // Production ingress reconstructs the same headers from real product sessions.
-export function fixtureGateway(manifest, backendPort) {
+export function fixtureGateway(manifest, backendPort, cases = []) {
   const entries = entryPoints(manifest);
+  const caseIDs = new Set(cases.map(item => item.id));
+  const casePicker = cases.length ? readFileSync(new URL("fixture-picker.mjs", import.meta.url)) : null;
   return createServer((incoming, outgoing) => {
     const path = (incoming.url ?? "").split("?", 1)[0];
     const method = incoming.method;
     const write = method !== "GET" && method !== "HEAD";
     const origin = `http://127.0.0.1:${outgoing.socket?.localPort}`;
     if (write && incoming.headers.origin !== origin) { outgoing.writeHead(403).end(); return; }
+
+    let fixtureCase;
+    if (cases.length) {
+      const cookie = `zon_case_${manifest.id}_${outgoing.socket.localPort}`;
+      const prefix = `${cookie}=`;
+      const selected = incoming.headers.cookie?.split(/;\s*/).find(value => value.startsWith(prefix))?.slice(prefix.length);
+      fixtureCase = caseIDs.has(selected) ? selected : cases[0].id;
+      if (path === casePath && method === "GET") {
+        outgoing.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        outgoing.end(JSON.stringify({ cases, selected: fixtureCase }));
+        return;
+      }
+      if (path === "/_zon/fixture-picker.mjs" && method === "GET") {
+        outgoing.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" });
+        outgoing.end(casePicker);
+        return;
+      }
+      if (path.startsWith(`${casePath}/`) && method === "POST") {
+        const id = path.slice(casePath.length + 1);
+        if (!caseIDs.has(id)) { outgoing.writeHead(404).end(); return; }
+        outgoing.writeHead(204, { "Set-Cookie": `${prefix}${id}; HttpOnly; SameSite=Strict; Path=/` }).end();
+        return;
+      }
+    }
 
     if (path.startsWith("/_zon/fixture-session/") && method === "POST") {
       const name = path.slice("/_zon/fixture-session/".length);
@@ -147,7 +174,9 @@ export function fixtureGateway(manifest, backendPort) {
     const session = Object.hasOwn(fixtureSessions, name) ? fixtureSessions[name] : undefined;
     if (method === "GET" && (path === "/api/app/v1/auth/session" || path === "/api/provider/v1/auth/session")) {
       const audience = path.includes("/provider/") ? "provider" : "customer";
-      outgoing.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Zonapp-Fixture": "1" });
+      const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Zonapp-Fixture": "1" };
+      if (fixtureCase) headers["X-Zonapp-Fixture-Case"] = fixtureCase;
+      outgoing.writeHead(200, headers);
       outgoing.end(JSON.stringify({ authenticated: session?.audience === audience }));
       return;
     }

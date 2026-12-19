@@ -173,6 +173,8 @@ test('preview starts a starter app on available ports and stops both processes',
   const kit = fileURLToPath(new URL('kit/', import.meta.url));
   const work = mkdtempSync(join(tmpdir(), 'zon-kit-preview-'));
   cpSync(join(kit, 'starter'), work, { recursive: true });
+  const cases = [{ id: 'ready', label: 'Ready' }, { id: 'empty', label: 'Empty' }];
+  writeFileSync(join(work, 'fixture-cases.json'), JSON.stringify(cases));
   const child = spawn('make', ['preview'], {
     cwd: work, detached: true, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, KIT: kit, GOPROXY: 'off', GOTOOLCHAIN: 'local', ZONAPP_PREVIEW_PORT: '0', ZON_APP_DATA_DIR: '' }
@@ -195,8 +197,22 @@ test('preview starts a starter app on available ports and stops both processes',
   for (const scope of ['app', 'provider']) {
     const session = await fetch(`${origin}/api/${scope}/v1/auth/session`);
     assert.equal(session.headers.get('x-zonapp-fixture'), '1');
+    assert.equal(session.headers.get('x-zonapp-fixture-case'), 'ready');
     assert.deepEqual(await session.json(), { authenticated: false });
   }
+  const casesURL = `${origin}/_zon/fixture-cases`;
+  const caseState = await fetch(casesURL);
+  assert.deepEqual(await caseState.json(), { cases, selected: 'ready' });
+  const selectCase = (id, requestOrigin = origin) => fetch(`${casesURL}/${id}`, { method: 'POST', headers: { origin: requestOrigin } });
+  assert.equal((await selectCase('empty', 'http://elsewhere.invalid')).status, 403);
+  assert.equal((await selectCase('unknown')).status, 404);
+  const update = await selectCase('empty');
+  assert.equal(update.status, 204);
+  const cookie = update.headers.get('set-cookie').split(';')[0];
+  const providerSession = await fetch(`${origin}/api/provider/v1/auth/session`, { headers: { cookie } });
+  assert.equal(providerSession.headers.get('x-zonapp-fixture-case'), 'empty');
+  assert.equal((await (await fetch(casesURL, { headers: { cookie } })).json()).selected, 'empty');
+  assert.equal((await fetch(`${origin}/_zon/fixture-picker.mjs`)).headers.get('content-type'), 'text/javascript');
   const ui = await fetch(origin + entryPoints(manifest)[0].ui);
   assert.match(await ui.text(), /Open my note/);
   process.kill(-child.pid, 'SIGINT');

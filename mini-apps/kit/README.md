@@ -133,6 +133,31 @@ endpoints belong to the fixture gateway. The gateway adds
 Read that response header to show fixture sign-in on a plain app URL.
 The session JSON stays compatible with the platform contract.
 
+### Add selectable fixture cases
+
+An app can put `fixture-cases.json` in its root. List the default case first.
+Each case has a unique lowercase ID and a label for the picker.
+
+```json
+[
+  { "id": "ready", "label": "Ready to order" },
+  { "id": "empty", "label": "No orders" }
+]
+```
+
+With `make preview`, the session responses also include
+`X-Zonapp-Fixture-Case` when the app declares cases. The selected case is shared
+between customer and provider pages in the same browser on that preview port.
+Import the gateway’s `/_zon/fixture-picker.mjs` when the header is present and
+call `mountFixturePicker(container)` to render the case picker and get the
+selected ID. The picker reloads the current page after **Apply case**. The app
+uses the selected ID to choose its own fixture data and behavior.
+
+Pass `mountFixturePicker(container, { onReset })` to show **Reset fixture**.
+After confirmation, the picker calls the app’s reset function and reloads the
+current page. The function clears the app’s fixture data. The preview keeps
+the selected case and fixture session.
+
 Use relative asset URLs and same-origin API calls. The installed container
 listens on port 8080, runs as its allocated numeric UID/GID, and has a
 read-only root filesystem and restricted network access. For a stateful app,
