@@ -108,18 +108,10 @@ func (c *Client) workspaceClients(body []byte, input AudienceOrigins) (*workspac
 		} else {
 			origin.Host = host
 		}
-		client, err := New(origin.String())
+		client, err := c.clientAt(origin.String())
 		if err != nil {
 			return nil, err
 		}
-		// Reuse the configured IP/TLS transport, but retain a distinct recorder
-		// owner so each request remains bound to its own origin and TLS SNI.
-		transport, ok := c.http.Transport.(recordingTransport)
-		if !ok {
-			return nil, fmt.Errorf("workspace client requires the configured product transport")
-		}
-		client.ReadOnly, client.TraceFile = c.ReadOnly, c.TraceFile
-		client.http.Transport = recordingTransport{owner: client, base: transport.base}
 		loginPath := "/"
 		if rootHost == "" {
 			loginPath = "/" + name + "/login"
@@ -135,4 +127,19 @@ func (c *Client) workspaceClients(body []byte, input AudienceOrigins) (*workspac
 		return nil, nil, err
 	}
 	return provider, operator, nil
+}
+
+func (c *Client) clientAt(origin string) (*Client, error) {
+	client, err := New(origin)
+	if err != nil {
+		return nil, err
+	}
+	// Keep the IP/TLS transport and bind the recorder to the new origin.
+	transport, ok := c.http.Transport.(recordingTransport)
+	if !ok {
+		return nil, fmt.Errorf("workspace client requires the configured product transport")
+	}
+	client.ReadOnly, client.TraceFile = c.ReadOnly, c.TraceFile
+	client.http.Transport = recordingTransport{owner: client, base: transport.base}
+	return client, nil
 }

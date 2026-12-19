@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,7 @@ func main() {
 	contract := flag.String("contract-file", "", "tested public contract JSON file")
 	profile := flag.String("expected-profile", "", "expected installed profile")
 	revision := flag.String("expected-revision", "", "tested full source commit")
+	miniApps := flag.String("mini-apps", "", "comma-separated smoke app IDs from verified install evidence")
 	connectIP := flag.String("connect-ip", "", "dial this IP while preserving the public hostname")
 	insecure := flag.Bool("insecure", false, "allow the configured appliance self-signed certificate")
 	flag.Parse()
@@ -42,6 +44,9 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		report, err := c.ProductSmoke(ctx, data, *profile, *revision, os.Getenv("APPLIANCE_ACCESS_TOKEN"), os.Getenv("APPLIANCE_OPERATOR_TOKEN"), apiverify.AudienceOrigins{ProviderOrigin: *providerOrigin, OperatorOrigin: *operatorOrigin})
+		if err == nil && *miniApps != "" {
+			err = c.MiniAppSmoke(ctx, &report, strings.Split(*miniApps, ","), os.Getenv("APPLIANCE_MINI_APP_SESSIONS_FILE"))
+		}
 		if writeErr := json.NewEncoder(os.Stdout).Encode(report); writeErr != nil {
 			fmt.Fprintln(os.Stderr, "write product report")
 			os.Exit(1)
