@@ -16,6 +16,17 @@ Develop app-specific screens and logic as [standalone Zonapps](docs/application-
 The [appliance release loop](https://github.com/zoncaesaradmin/appliance-release/blob/main/docs/developer-guide.md#run-an-appliance-release)
 selects their reviewed artifacts and builds the signed appliance packs.
 
+For commands that span the platform checkouts, set the workstation root once.
+
+```sh
+export ZON_WS="$HOME/ws"
+make -C "$ZON_WS/appliance-release" verify-api
+```
+
+Run this repo's `make verify`, `make verify-api`, or `make mini-app-kit`
+directly from its own checkout for single-repository work. Standalone Zonapp
+builds use `KIT` to locate an extracted developer kit.
+
 Repository entry points:
 
 - `services/controlplane/` — the control-plane service (its own Go module and Makefile)

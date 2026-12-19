@@ -301,9 +301,9 @@ container; `dev-sudo-setup` keeps those names in sudo `env_keep`.
 
 If `make dev-shell` still lacks `go`/`buildah` after a pull, inspect the
 tag — `development-container/dev-build` may have been overwritten by a
-service push. Republish from
-`appliance-release/deps/development-container` (`TARGET_ARCH=… make release`),
-then pull again.
+service push. Set `ZON_WS` to the absolute workspace, then republish with
+`make -C "$ZON_WS/appliance-release/deps/development-container" release TARGET_ARCH=amd64`
+or select `arm64` for that architecture. Pull the resulting image again.
 
 The outer `podman run` that pulls and starts the shared dev-container
 image no longer depends on a separate rootful login. Instead, it uses
