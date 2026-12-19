@@ -36,19 +36,6 @@ function WorkShell({ path, title, onLogout, children }: {
   </ResourceBoundary>;
 }
 
-export function WorkEntry({ onLogout }: { onLogout: () => Promise<void> }) {
-  return <WorkShell path="/provider/work-type" title="Work sign-in" onLogout={onLogout}>
-    <section className="workspace-page">
-      <WorkspacePageHeading title="Choose your work type" />
-      <p>Each mobile number can use one work type.</p>
-      <div className="workspace-actions">
-        <a className="button button--primary" href="/provider/office">Zonity Admin Team</a>
-        <a className="button button--secondary" href="/provider/profile">Service Provider</a>
-      </div>
-    </section>
-  </WorkShell>;
-}
-
 export function OfficeShell({ onLogout }: { onLogout: () => Promise<void> }) {
   return <WorkShell path="/provider/office" title="Zonity Admin Team home" onLogout={onLogout}><OfficePage /></WorkShell>;
 }

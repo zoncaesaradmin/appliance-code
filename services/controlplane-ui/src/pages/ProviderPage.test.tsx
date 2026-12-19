@@ -57,17 +57,22 @@ afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGloba
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
 
-it("links to a signed provider app in the selected provider's workspace", async () => {
-  vi.stubGlobal("ZON_MINI_APPS", [{ id: "bills", title: "Bills", audiences: ["customer", "provider"] }]);
-  const selected = { ...provider, id: "provider-2", name: "Other provider" };
+it("links to Bills for the selected internal provider with enabled participation", async () => {
+  vi.stubGlobal("ZON_MINI_APPS", [
+    { id: "bills", title: "Bills", audiences: ["customer", "provider"] },
+    { id: "water-can", title: "Water Can", audiences: ["customer", "provider"] }
+  ]);
+  const selected = { ...provider, id: "provider-2", name: "Zonity Admin Team", provider_type: "internal" };
   api.getProviderContext.mockResolvedValue({ ...context, selected_provider_id: selected.id, providers: [provider, selected] });
   api.listOperatorOfferings.mockResolvedValue([
-    offering({ slug: "bills", name: "Bills", runnable: true, authorized_actions: ["open"] }),
+    offering({ slug: "bills", name: "Bills", provider_type: "internal", runnable: true, authorized_actions: ["open"],
+      participation: access({ provider_id: selected.id, catalog_slug: "bills" }) }),
     offering({ slug: "definition-only", runnable: true, authorized_actions: ["open"] }),
   ]);
   const path = `/provider/mini-apps/bills/?provider_id=${selected.id}`;
   await render("/provider");
   expect(element.querySelector(`[aria-label="Mini apps"] a[href="${path}"]`)?.textContent).toBe("Bills");
+  expect(element.querySelector('a[href*="/mini-apps/water-can/"]')).toBeNull();
   await render("/provider/offerings");
   expect(element.querySelector(`a[href="${path}"]`)?.textContent).toBe("Bills");
   expect(element.querySelector('a[href*="definition-only"]')).toBeNull();
@@ -138,11 +143,13 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.getProviderContext).toHaveBeenCalledTimes(1);
 });
 
-it("shows scoped order metrics and a detail link in each dashboard card", async () => {
+it("shows statistics and a detail link only for offerings enabled for the selected provider", async () => {
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "water", name: "Water cans" }),
     offering({ slug: "laundry", name: "Laundry", enabled: false, runnable: true }),
-    offering({ slug: "pickup", name: "Pickup", participation: access({ enabled: false }) })
+    offering({ slug: "pickup", name: "Pickup", participation: access({ enabled: false }) }),
+    offering({ slug: "delivery", name: "Delivery", participation: access({ suspended: true }) }),
+    offering({ slug: "food", name: "Food", participation: undefined })
   ]);
   api.listOrderStatistics.mockResolvedValue({
     commerce_enabled: true, reporting_time_zone: "UTC", offerings: [{
@@ -151,17 +158,14 @@ it("shows scoped order metrics and a detail link in each dashboard card", async 
     }]
   });
   await render("/provider");
-  const [water, laundry] = element.querySelectorAll(".provider-offering-card");
+  const [water] = element.querySelectorAll(".provider-offering-card");
   expect(water.querySelector("h2")?.textContent).toBe("Water cans");
   expect(water.querySelector("a")?.getAttribute("href")).toBe("/provider/dashboard/water");
   expect(water.querySelector("button")).toBeNull();
   expect(water.querySelector(".provider-offering-state .sr-only")?.textContent).toBe("Enabled");
   expect(Array.from(water.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4", "9"]);
-  expect(laundry.querySelector("h2")?.textContent).toBe("Laundry");
-  expect(laundry.querySelector(".provider-offering-state--limited")?.textContent).toBe("Unavailable");
-  expect(Array.from(laundry.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["0", "0", "0", "0"]);
   expect(element.textContent).not.toContain("Sample definition");
-  expect(element.querySelectorAll(".provider-offering-card")).toHaveLength(2);
+  expect(element.querySelectorAll(".provider-offering-card")).toHaveLength(1);
   expect(api.listOrderStatistics).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
 
   await render("/provider/dashboard/water");
@@ -605,8 +609,13 @@ it("edits each offering's items in one form with independent variant prices and 
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   };
+  const addVariant = async (editor: HTMLFormElement) => {
+    const button = Array.from(editor.querySelectorAll("button")).find(button => button.textContent === "Add Another Variant");
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+  };
   await act(async () => fill(form.querySelector<HTMLInputElement>('input[name="price"]')!, "45"));
-  await click('button[aria-label="Add another variant"]');
+  await addVariant(form);
   await act(async () => {
     fill(form.querySelectorAll<HTMLInputElement>('input[name="variant"]')[2], "30 L");
     fill(form.querySelectorAll<HTMLInputElement>('input[name="price"]')[2], "60");
@@ -623,7 +632,7 @@ it("edits each offering's items in one form with independent variant prices and 
   const addForm = element.querySelector("form")!;
   expect(addForm.querySelector("textarea")?.required).toBe(false);
   expect(addForm.querySelectorAll('input[name="variant"]')).toHaveLength(1);
-  await click('button[aria-label="Add another variant"]');
+  await addVariant(addForm);
   await act(async () => {
     addForm.querySelector<HTMLInputElement>('input[name="name"]')!.value = "Wash and fold";
     const names = addForm.querySelectorAll<HTMLInputElement>('input[name="variant"]');

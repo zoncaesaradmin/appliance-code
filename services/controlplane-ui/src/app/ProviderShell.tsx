@@ -10,11 +10,12 @@ import "../platform/components/workspace.css";
 import "../workspaces/provider/shell.css";
 import { ResourceBoundary } from "../platform/ResourceBoundary";
 
-export function ProviderShell(props: { pathname: string; onLogout: () => Promise<void> }) {
+export function ProviderShell(props: { pathname: string; choosingWorkType?: boolean; onLogout: () => Promise<void> }) {
   const { tabVisit, visitTab } = useWorkspaceTabVisit();
+  const requestedProvider = new URLSearchParams(window.location.search).get("provider_id") || undefined;
   return (
     <ResourceBoundary audience="provider">
-      <ProviderContextBoundary allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, role, canManage, hasProviders }) => (
+      <ProviderContextBoundary initialProviderID={requestedProvider} allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, role, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
           <WorkspaceSkipLink />
           <WorkspaceHeader
@@ -42,7 +43,7 @@ export function ProviderShell(props: { pathname: string; onLogout: () => Promise
           <WorkspaceMain pathname={props.pathname}>{content}</WorkspaceMain>
         </div>
       )}>
-        <ProviderPage key={tabVisit} pathname={props.pathname} />
+        <ProviderPage key={tabVisit} pathname={props.pathname} choosingWorkType={props.choosingWorkType} />
       </ProviderContextBoundary>
     </ResourceBoundary>
   );

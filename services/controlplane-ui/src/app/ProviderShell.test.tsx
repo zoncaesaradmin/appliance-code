@@ -127,6 +127,20 @@ it("puts Settings and Zonities in the account dropdown", async () => {
   expect(onLogout).toHaveBeenCalledTimes(1);
 });
 
+it.each([[admin, staff], [staff]])("uses the verified provider from a mini-app return link with %j", async (...providers) => {
+  const previous = window.location.href;
+  window.history.replaceState({}, "", `/provider/zonities?provider_id=${staff.id}`);
+  getProviderContext.mockResolvedValue({ providers, selected_provider_id: staff.id, role: "provider-operator" });
+  try {
+    await act(async () => root.render(<ProviderShell pathname="/provider/zonities" onLogout={vi.fn()} />));
+    expect(getProviderContext.mock.calls[0][0]).toBe(staff.id);
+    expect(element.querySelector(".workspace-header__account")?.textContent).toContain(staff.name);
+    expect(element.querySelector("select")?.value).toBe(providers.length > 1 ? staff.id : undefined);
+  } finally {
+    window.history.replaceState({}, "", previous);
+  }
+});
+
 it("keeps Profile available and hides location and coverage controls for an internal provider", async () => {
   getProviderContext.mockResolvedValue({
     providers: [{ ...admin, provider_type: "internal" }], selected_provider_id: admin.id, role: "provider-admin"

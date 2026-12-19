@@ -12,11 +12,12 @@ const Context = createContext<ActiveProvider | undefined>(undefined);
 
 export function ProviderContextBoundary(props: {
   children: React.ReactNode;
+  initialProviderID?: string;
   allowUnselectedProvider?: boolean;
   layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; role?: string; canManage: boolean; hasProviders: boolean }) => React.ReactNode;
 }) {
-  // Selection is scoped to this mounted, authenticated shell, never browser storage.
-  const [selection, setSelection] = useState<string>();
+  // A returning link can request a scope. The backend verifies it for this shell.
+  const [selection, setSelection] = useState(props.initialProviderID);
   const [choices, setChoices] = useState<ProviderSummary[]>([]);
   const cache = useResourceClient();
   const resource = useResource(useCallback((signal: AbortSignal) => providerClient.getProviderContext(selection, signal), [selection]), { key: providerResources.context(selection) });
@@ -51,7 +52,7 @@ export function ProviderContextBoundary(props: {
     return cache ? cache.invalidate([providerResources.contexts]) : resource.retry();
   }
   const content = <>
-    {(providers.length > 1 || unresolved || selection !== undefined) && <label className="workspace-field">Provider
+    {(providers.length > 1 || unresolved) && <label className="workspace-field">Provider
       <select className="workspace-input" value={providers.some((item) => item.id === (selection ?? selectedID)) ? selection ?? selectedID : ""} onChange={(event) => setSelection(event.target.value || undefined)}>
         <option value="">Choose a provider</option>
         {providers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}

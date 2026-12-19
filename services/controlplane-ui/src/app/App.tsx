@@ -18,14 +18,13 @@ import {
 } from "../lib/workspace";
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import { applicationAuth } from "../lib/applicationAuth";
-import { providerAuth } from "../lib/providerAuth";
+import { providerAuth, type ProviderSessionStatus } from "../lib/providerAuth";
 import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
 import { ApiError } from "../platform/api/transport";
 
 const ApplicationShell = lazy(() => import("./ApplicationShell").then((module) => ({ default: module.ApplicationShell })));
-const WorkEntry = lazy(() => import("./OfficeShell").then((module) => ({ default: module.WorkEntry })));
 const OfficeShell = lazy(() => import("./OfficeShell").then((module) => ({ default: module.OfficeShell })));
 const ProviderShell = lazy(() => import("./ProviderShell").then((module) => ({ default: module.ProviderShell })));
 const OperatorShell = lazy(() => import("./OperatorShell").then((module) => ({ default: module.OperatorShell })));
@@ -46,7 +45,7 @@ export function App(): React.JSX.Element {
   const [bootError, setBootError] = useState("");
   const [applicationAuthenticated, setApplicationAuthenticated] = useState(false);
   const [providerAuthenticated, setProviderAuthenticated] = useState(false);
-  const [workType, setWorkType] = useState<string>();
+  const [workType, setWorkType] = useState<ProviderSessionStatus["work_type"]>();
   const [refreshKey, setRefreshKey] = useState(0);
   const bootstrapSync = useViewSyncGeneration("shell.bootstrap");
   const appSync = useViewSyncGeneration("app");
@@ -243,7 +242,7 @@ export function App(): React.JSX.Element {
       return;
     }
     if (providerPath && !isProviderPath(pathname)) {
-      navigate(providerAuthenticated ? entry.authenticatedPath : entry.loginPath, true);
+      navigate(providerAuthenticated ? (workType === "" ? "/provider/profile" : entry.authenticatedPath) : entry.loginPath, true);
       return;
     }
     if (operatorPath && !isOperatorPath(pathname)) {
@@ -301,9 +300,19 @@ export function App(): React.JSX.Element {
       navigate(next && next.startsWith("/app/") ? next : "/app", true);
       return;
     }
-    if (providerAuthenticated && (pathname === "/provider/login" ||
-      (workType === "office" && isProviderPath(pathname) && !pathname.startsWith("/provider/office")))) {
-      navigate(workType === "office" ? "/provider/office" : workType === "" ? "/provider/work-type" : "/provider", true);
+    if (!providerAuthenticated) return;
+    if (workType === "office" && isProviderPath(pathname) && !pathname.startsWith("/provider/office")) {
+      navigate("/provider/office", true);
+    } else if (pathname === "/provider/work-type") {
+      navigate("/provider/profile", true);
+    } else if (pathname === "/provider/login") {
+      const next = loginDestination(pathname, location.search, shellState.profile);
+      const nextPath = next.split(/[?#]/)[0];
+      if (workType === "" && nextPath !== "/provider/office") {
+        navigate("/provider/profile", true);
+      } else {
+        navigate(isProviderPath(nextPath) && nextPath !== pathname ? next : "/provider", true);
+      }
     }
   }, [location, shellState.booting, shellState.initialized, shellState.profile, shellState.session, applicationAuthenticated, providerAuthenticated, workType]);
 
@@ -372,9 +381,6 @@ export function App(): React.JSX.Element {
       const status = await providerAuth.session();
       setWorkType(status.work_type);
       setProviderAuthenticated(status.authenticated);
-      const next = new URLSearchParams(location.search).get("next");
-      const home = status.work_type === "" ? "/provider/work-type" : "/provider";
-      navigate(status.work_type === "office" ? "/provider/office" : next && isProviderPath(next.split(/[?#]/)[0]) ? next : home, true);
     }} />;
   }
 
@@ -403,11 +409,6 @@ export function App(): React.JSX.Element {
   }
 
   if (providerPath && providerAuthenticated) {
-    if (location.pathname === "/provider/work-type" && workType === "") {
-      return <Suspense fallback={<BootScreen audience={audience} message="Loading…" />}>
-        <WorkEntry onLogout={handleProviderLogout} />
-      </Suspense>;
-    }
     if (location.pathname === "/provider/office" || workType === "office") {
       return <Suspense fallback={<BootScreen audience={audience} message="Loading…" />}>
         <OfficeShell onLogout={handleProviderLogout} />
@@ -416,6 +417,7 @@ export function App(): React.JSX.Element {
     return (
       <Suspense fallback={<BootScreen audience={audience} message="Loading..." />}><ProviderShell
         pathname={isProviderPath(location.pathname) ? location.pathname : "/provider"}
+        choosingWorkType={workType === ""}
         onLogout={handleProviderLogout}
       /></Suspense>
     );

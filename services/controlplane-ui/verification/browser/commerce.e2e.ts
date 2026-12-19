@@ -150,6 +150,19 @@ test("Menus retries reads and keeps a new item draft after a failed save", async
   await page.getByRole("button", { name: "Add item to Laundry pickup" }).click();
   const name = page.getByRole("textbox", { name: "Item name" });
   await expect(name).toBeFocused();
+  await page.getByRole("button", { name: "Add Another Variant", exact: true }).click();
+  const removeVariant = page.getByRole("button", { name: "Remove variant 2", exact: true });
+  await expect(removeVariant).toHaveText("Remove variant");
+  for (const viewport of [narrow, desktop]) {
+    await page.setViewportSize(viewport);
+    await removeVariant.evaluate(button => button.scrollIntoView({ block: "center" }));
+    await expect(removeVariant).toBeInViewport();
+    await noOverflow(page);
+    await capture(page, `provider-remove-variant-${viewport.width}`);
+  }
+  await removeVariant.click();
+  await expect(page.getByRole("textbox", { name: "Variant name" })).toHaveCount(1);
+  await page.setViewportSize(phone);
   await name.fill("Wash and fold for large household loads");
   await page.getByRole("textbox", { name: "Variant name" }).fill("5 kg");
   const price = page.getByRole("textbox", { name: "Price", exact: true });

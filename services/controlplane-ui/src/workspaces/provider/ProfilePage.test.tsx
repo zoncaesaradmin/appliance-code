@@ -34,9 +34,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render() {
+async function render(choosingWorkType = false) {
   await act(async () => root.render(<ResourceBoundary audience="provider">
-    <ProviderContextBoundary allowUnselectedProvider><ProviderProfilePage /></ProviderContextBoundary>
+    <ProviderContextBoundary allowUnselectedProvider><ProviderProfilePage choosingWorkType={choosingWorkType} /></ProviderContextBoundary>
   </ResourceBoundary>));
 }
 async function click(label: string) {
@@ -59,6 +59,32 @@ async function choose(label: string, value: string) {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
+
+it("registers a first-time Service Provider from the Profile work type choice", async () => {
+  const profile = { ...internalProfile, id: "external-provider", provider_type: "external", name: "Greenwood Laundry", managed_zonities: [] };
+  let created = false;
+  const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
+    if (path === contextPath) return json(created ? { ...emptyContext, providers: [profile], role: "provider-admin" } : emptyContext);
+    if (path === createPath && init.method === "POST") {
+      expect(JSON.parse(String(init.body))).toEqual({ name: profile.name, description: "" });
+      created = true;
+      return json(profile, 201);
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  await render(true);
+  expect(element.querySelector("select")?.value).toBe("");
+  expect(element.querySelector("input")).toBeNull();
+  await choose("Work type", "external");
+  await enterName(profile.name);
+  await click("Save provider profile");
+
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, createPath, contextPath]);
+  expect(element.querySelector("dl")?.textContent).toContain("Service Provider");
+  expect(element.querySelector("select")).toBeNull();
+});
 
 it("auto-approves a request for a membership-matched Zonity and refreshes the profile using the provider session", async () => {
   let created = false;

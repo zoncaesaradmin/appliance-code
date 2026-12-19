@@ -175,14 +175,21 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await arrange();
     await page.setViewportSize(viewport);
     const zone = { id: "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae", name: "Greenwood Residency" };
+    let authenticated = false;
     let enrolled = false;
     let attempts = 0;
     await page.addInitScript(() => {
       Object.assign(window, { ZON_MINI_APPS: [{ id: "bills", title: "Bills", audiences: ["provider", "customer"] }] });
     });
     await page.route("**/api/provider/v1/auth/session", route => route.fulfill({
-      json: { authenticated: true, work_type: enrolled ? "office" : "" }
+      json: { authenticated, work_type: enrolled ? "office" : "" }
     }));
+    await page.route("**/api/provider/v1/auth/otp/challenges", route => route.fulfill({ json: { challenge_id: "fixture-challenge" } }));
+    await page.route("**/api/provider/v1/auth/otp/verify", route => {
+      authenticated = true;
+      return route.fulfill({ json: {} });
+    });
+    await page.route("**/api/provider/v1/provider/me", route => route.fulfill({ json: { user_id: "fixture-resident", providers: [] } }));
     await page.route("**/api/provider/v1/office", route => route.fulfill({
       json: {
         work_type: enrolled ? "office" : "", eligible_zonities: enrolled ? [] : [zone], has_active_membership: true,
@@ -196,9 +203,23 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       return route.fulfill({ json: { status: "approved" } });
     });
     await page.goto("/provider/login");
-    await expect(page).toHaveURL(/\/provider\/work-type$/);
-    await expect(page.getByRole("link", { name: "Service Provider" })).toBeVisible();
-    await page.getByRole("link", { name: "Zonity Admin Team", exact: true }).click();
+    await page.getByLabel("Work mobile number").fill("9876543210");
+    await page.getByRole("button", { name: "Send verification code" }).click();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Continue to workspace" }).click();
+    await expect(page).toHaveURL(/\/provider\/profile$/);
+    await checkFrame(page, "Profile");
+    const workType = page.getByRole("combobox", { name: "Work type" });
+    await expect(workType).toHaveValue("");
+    await accessibility(page);
+    await capture(page, `provider-first-profile-${viewport.width}`);
+    await workType.selectOption({ label: "Service Provider" });
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save provider profile" })).toBeVisible();
+    await workType.selectOption({ label: "Zonity Admin Team" });
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Set up Zonity Admin Team" }).click();
+    await expect(page).toHaveURL(/\/provider\/office$/);
     await expect(page.getByRole("heading", { level: 1, name: "Zonity Admin Team" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Find and join/ })).toHaveCount(0);
     await expect(page.getByText(`You are a resident of ${zone.name}.`)).toBeVisible();

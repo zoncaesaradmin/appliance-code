@@ -9,8 +9,12 @@ export function hasEnabledParticipation(item: CatalogOffering) {
   return item.participation?.status === "approved" && item.participation.enabled;
 }
 
+export function isEnabledProviderOffering(item: CatalogOffering) {
+  return item.enabled && !item.participation?.suspended && hasEnabledParticipation(item);
+}
+
 export function isEnabledMenuOffering(item: CatalogOffering) {
-  return item.menu_enabled && item.enabled && !item.participation?.suspended && hasEnabledParticipation(item);
+  return item.menu_enabled && isEnabledProviderOffering(item);
 }
 
 export function useProviderOfferings(providerID: string) {

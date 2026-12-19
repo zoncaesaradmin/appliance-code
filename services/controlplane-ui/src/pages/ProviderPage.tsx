@@ -16,7 +16,7 @@ import { ResourceLink } from "../platform/ResourceLink";
 import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountPages";
 
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
-export function ProviderPage(props: { pathname: string }): React.JSX.Element {
+export function ProviderPage(props: { pathname: string; choosingWorkType?: boolean }): React.JSX.Element {
   const { provider, role } = useProviderContext();
   const internal = provider?.provider_type === "internal";
   const menu = providerMenuRoute(props.pathname);
@@ -31,10 +31,10 @@ export function ProviderPage(props: { pathname: string }): React.JSX.Element {
   if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
   const route = providerRoute(props.pathname);
   if (!route) return <section className="workspace-page"><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
-  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage />;
+  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage choosingWorkType={props.choosingWorkType} />;
   if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id} businessName={provider.name} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="workspace-page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
-    return <ProviderProfilePage key={provider?.id || "new"} />;
+    return <ProviderProfilePage key={provider?.id || "new"} choosingWorkType={props.choosingWorkType} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
   if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;

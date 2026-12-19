@@ -97,28 +97,53 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await expect(page.getByRole("link", { name: "View order activity" })).toBeVisible();
 });
 
-test("standalone mini-app links open only from their declared workspaces", async ({ page, arrange }) => {
+test("standalone links respect the workspace and the selected provider's enabled offerings", async ({ page, arrange }) => {
   await arrange({});
   await page.addInitScript(() => Object.assign(window, {
     ZON_MINI_APPS: [
       { id: "private-notes", title: "Private notes", audiences: ["customer"] },
+      { id: "bills", title: "Bills", audiences: ["customer", "provider"] },
+      { id: "water-can", title: "Water Can", audiences: ["provider"] },
       { id: "stock-notes", title: "Stock notes", audiences: ["provider"] }
     ]
   }));
-  await page.route(url => url.pathname === "/provider/mini-apps/stock-notes/", route => route.fulfill({
-    contentType: "text/html", body: "<!doctype html><title>Stock notes</title><h1>Standalone stock notes</h1>"
+  await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => {
+    expect(new URL(route.request().url()).searchParams.get("provider_id")).toBe("laundry-shop");
+    return route.fulfill({ json: { offerings: [
+      { slug: "water-can", name: "Water can service", provider_type: "external", enabled: true, runnable: false,
+        authorized_actions: [], participation: { status: "approved", enabled: true } },
+      { slug: "stock-notes", name: "Stock notes", provider_type: "external", enabled: true, runnable: true,
+        authorized_actions: [], participation: { status: "approved", enabled: false } }
+    ] } });
+  });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/order-statistics", route => route.fulfill({
+    json: { commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] }
+  }));
+  await page.route(url => url.pathname === "/provider/mini-apps/water-can/", route => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><title>Water Can</title><h1>Standalone Water Can</h1>"
   }));
 
   await page.goto("/app");
   const apps = page.getByRole("region", { name: "Mini apps" });
   await expect(apps.getByRole("link", { name: "Private notes" })).toHaveAttribute("href", "/app/mini-apps/private-notes/");
-  await expect(page.getByRole("link", { name: "Stock notes" })).toHaveCount(0);
+  await expect(apps.getByRole("link", { name: "Bills" })).toHaveAttribute("href", "/app/mini-apps/bills/");
+  await expect(apps.getByRole("link", { name: "Water Can" })).toHaveCount(0);
 
   await page.goto("/provider");
-  await expect(apps.getByRole("link", { name: "Stock notes" })).toHaveAttribute("href", "/provider/mini-apps/stock-notes/?provider_id=laundry-shop");
-  await expect(page.getByRole("link", { name: "Private notes" })).toHaveCount(0);
-  await apps.getByRole("link", { name: "Stock notes" }).click();
-  await expect(page.getByRole("heading", { name: "Standalone stock notes" })).toBeVisible();
+  const water = apps.getByRole("link", { name: "Water Can", exact: true });
+  await expect(water).toHaveAttribute("href", "/provider/mini-apps/water-can/?provider_id=laundry-shop");
+  await expect(apps.getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Water can service statistics" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stock notes statistics" })).toHaveCount(0);
+  for (const viewport of [{ width: 320, height: 760 }, wide]) {
+    await page.setViewportSize(viewport);
+    await expect(water).toBeInViewport();
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `provider-enabled-offerings-${viewport.width}`);
+  }
+  await water.click();
+  await expect(page.getByRole("heading", { name: "Standalone Water Can" })).toBeVisible();
 });
 
 test("shared commerce stays discoverable and orderable without mini-apps", async ({ page, arrange }) => {

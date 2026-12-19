@@ -56,7 +56,6 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
   content: "";
 }
 
-.provider-offering-state--limited { color: var(--state-warning); }
 
 .provider-offering-card .offering-metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));

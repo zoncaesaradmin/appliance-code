@@ -130,11 +130,11 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
             onSaveVariant(next, saved => updateVariant(variant.key, { item: saved }));
           }} />}
           {!variant.item && variants.length > 1 && <div>
-            <button type="button" className="button button--secondary" aria-label={`Remove unsaved variant ${index + 1}`}
-              onClick={() => setVariants(current => current.filter(row => row.key !== variant.key))}>Remove</button>
+            <button type="button" className="button button--secondary" aria-label={`Remove variant ${index + 1}`}
+              onClick={() => setVariants(current => current.filter(row => row.key !== variant.key))}>Remove variant</button>
           </div>}
         </div>)}
-        <div><button type="button" className="button button--secondary" aria-label="Add another variant" onClick={addVariant}>Add another</button></div>
+        <div><button type="button" className="button button--secondary" onClick={addVariant}>Add Another Variant</button></div>
       </fieldset>
     </fieldset>
     <div className="workspace-actions">

@@ -18,8 +18,7 @@ export function workspaceApps(audience: Audience, providerID?: string) {
     .map(app => ({ id: app.id, title: app.title, path: `/${workspace}/mini-apps/${app.id}/${scope}` }));
 }
 
-export function MiniAppLinks({ audience, providerID }: { audience: Audience; providerID?: string }) {
-  const links = workspaceApps(audience, providerID);
+export function MiniAppLinks({ links }: { links: ReturnType<typeof workspaceApps> }) {
   if (!links.length) return null;
   return <section className="workspace-section" aria-label="Mini apps">
     {links.map(app => <a className="workspace-resource" key={app.id} href={app.path}>{app.title}</a>)}

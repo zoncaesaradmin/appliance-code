@@ -9,19 +9,20 @@ import { ActionFeedback, ReadOnlyNotice, ResourceState } from "./components";
 import { useProviderContext } from "./ProviderContext";
 import { providerResources } from "./resources";
 
-export function ProviderProfilePage() {
+export function ProviderProfilePage({ choosingWorkType = false }: { choosingWorkType?: boolean }) {
   const { provider, providerCount, hasExternalProvider } = useProviderContext();
   const [adding, setAdding] = useState(false);
   const creating = adding || providerCount === 0;
+  const firstProfile = choosingWorkType && providerCount === 0;
   return <section className="workspace-page">
     <WorkspacePageHeading title="Profile">
       {!creating && <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>
         {hasExternalProvider ? "Set up Zonity Admin Team" : "Become Provider"}
       </button>}
     </WorkspacePageHeading>
-    {creating && providerCount === 0 && <p><a href="/provider/office">Set up Zonity Admin Team</a></p>}
+    {creating && providerCount === 0 && !firstProfile && <p><a href="/provider/office">Set up Zonity Admin Team</a></p>}
     {creating
-      ? <ProviderProfileForm key="new" onCancel={adding ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
+      ? <ProviderProfileForm key="new" firstProfile={firstProfile} onCancel={adding ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
       : !provider
         ? <p>Choose a provider to view its profile.</p>
         : provider.provider_type === "internal"
@@ -34,8 +35,9 @@ export function ProviderProfilePage() {
   </section>;
 }
 
-function ProviderProfileForm({ provider, onCancel, onCreated }: {
+function ProviderProfileForm({ provider, firstProfile = false, onCancel, onCreated }: {
   provider?: ProviderSummary;
+  firstProfile?: boolean;
   onCancel?: () => void;
   onCreated?: () => void;
 }) {
@@ -43,7 +45,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
   const action = useAction();
   const [name, setName] = useState(provider?.name ?? "");
   const [description, setDescription] = useState(provider?.description ?? "");
-  const [type, setType] = useState<ProviderType>(hasExternalProvider ? "internal" : "external");
+  const [type, setType] = useState<ProviderType | "">(firstProfile ? "" : hasExternalProvider ? "internal" : "external");
   const [zonityID, setZonityID] = useState("");
   const baseline = useRef({ name: provider?.name ?? "", description: provider?.description ?? "" });
   useEffect(() => {
@@ -54,7 +56,9 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
     baseline.current = next;
   }, [provider?.name, provider?.description]);
 
-  const choosingZonity = !provider && type === "internal";
+  const settingUpOffice = firstProfile && type === "internal";
+  const choosingZonity = !provider && type === "internal" && !settingUpOffice;
+  const showProfileFields = !!provider || type === "external";
   const eligible = useResource(signal => choosingZonity ? providerClient.listInternalProviderZonities(signal) : Promise.resolve(null), {
     key: choosingZonity ? providerResources.internalProviderZonities : ["provider", "profile-no-zonity"],
     staleTime: 0,
@@ -65,7 +69,7 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
   const pageBusy = action.working || eligible.loading || eligible.refreshing || !!eligible.error;
   const readOnly = Boolean(provider && !canManage);
   const canSave = !readOnly && !action.working &&
-    (choosingZonity ? !!selected && !pageBusy : Boolean(name.trim()));
+    (choosingZonity ? !!selected && !pageBusy : showProfileFields && Boolean(name.trim()));
 
   return <>
     {provider && <ReadOnlyNotice canManage={canManage} />}
@@ -98,11 +102,12 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
           setType(event.target.value === "internal" ? "internal" : "external");
           setZonityID("");
         }}>
+          {firstProfile && <option value="" disabled>Choose a work type</option>}
           <option value="external" disabled={hasExternalProvider}>Service Provider</option>
           <option value="internal">Zonity Admin Team</option>
         </select>
       </label>}
-      {!choosingZonity && <>
+      {showProfileFields && <>
         <label className="workspace-field">Name
           <input className="workspace-input" value={name} onChange={event => setName(event.target.value)} required maxLength={160} readOnly={readOnly} />
         </label>
@@ -133,10 +138,13 @@ function ProviderProfileForm({ provider, onCancel, onCreated }: {
             onClick={() => { if (!pageBusy) void eligible.retry(); }}>Check again</button>
         </div>}
       </>}
-      <div className="workspace-actions">
+      {settingUpOffice && <div className="workspace-actions">
+        <a className="button button--primary" href="/provider/office">Set up Zonity Admin Team</a>
+      </div>}
+      {(showProfileFields || choosingZonity || onCancel) && <div className="workspace-actions">
         {!readOnly && <button className="button button--primary" type="submit" disabled={!canSave}>{choosingZonity ? "Request to manage" : "Save provider profile"}</button>}
         {onCancel && <button className="button button--secondary" type="button" disabled={action.working} onClick={onCancel}>Cancel</button>}
-      </div>
+      </div>}
       <ActionFeedback {...action} />
     </form>
   </>;
