@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +20,16 @@ import (
 func TestRunRequiresLogger(t *testing.T) {
 	if err := run(context.Background(), nil); err == nil {
 		t.Fatal("missing logger accepted")
+	}
+}
+
+func TestRunRejectsInvalidWorkIdentityEndpoint(t *testing.T) {
+	t.Setenv("PROVIDER_SVC_DATABASE_URL", "postgres://unused")
+	t.Setenv("PROVIDER_SVC_INTERNAL_AUTH", strings.Repeat("f", 48))
+	t.Setenv("PROVIDER_SVC_IDENTITY_URL", "https://identity.example/path")
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if err := run(t.Context(), logger); err == nil || err.Error() != "invalid application identity dependency configuration" {
+		t.Fatalf("unexpected error for invalid identity endpoint: %v", err)
 	}
 }
 

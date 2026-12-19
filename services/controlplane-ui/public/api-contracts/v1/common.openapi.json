@@ -691,6 +691,37 @@
           }
         }
       },
+      "OfficeApproval": {
+        "description": "The request was approved and its assignment persisted.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "approved"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "OfficeFailure": {
+        "description": "The work or Admin Team request could not be completed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
       "OutreachOnboardingResult": {
         "description": "Delivery adapter acceptance or eligibility skip.",
         "content": {
@@ -759,15 +790,16 @@
           }
         }
       },
-      "ManagedProviderZonities": {
-        "description": "Nearby Zonity page with adjacent offsets when available.",
+      "MemberProviderZonities": {
+        "description": "Zonities available for setup and the caller's active membership status.",
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "zonities"
+                "zonities",
+                "has_active_membership"
               ],
               "properties": {
                 "zonities": {
@@ -776,13 +808,9 @@
                     "$ref": "#/components/schemas/ManagedProviderZonity"
                   }
                 },
-                "next_offset": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "previous_offset": {
-                  "type": "integer",
-                  "minimum": 0
+                "has_active_membership": {
+                  "type": "boolean",
+                  "description": "Whether the application user has an active Zonity membership in this account, including memberships in Zonities unavailable for provider setup."
                 }
               }
             }

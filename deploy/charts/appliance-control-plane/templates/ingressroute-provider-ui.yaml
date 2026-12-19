@@ -1,4 +1,4 @@
-{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") .Values.ingress.enabled .Values.ui.enabled .Values.applicationServices.providerSvc.ingress.enabled }}
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (or (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true")) .Values.ingress.enabled .Values.ui.enabled .Values.applicationServices.providerSvc.ingress.enabled }}
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:

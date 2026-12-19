@@ -357,6 +357,9 @@ channel-integration
 {{- end -}}
 {{- end -}}
 {{- $_ := set $binding "installed" true -}}
+{{- if and $binding.officeSince (semverCompare (printf ">= %s" $binding.officeSince) $app.version) -}}
+{{- $_ := set $binding "office" true -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

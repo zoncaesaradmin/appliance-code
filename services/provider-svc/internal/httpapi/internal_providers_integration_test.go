@@ -46,7 +46,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		if query.Get("application_user_id") == "" {
 			t.Error("missing application user for the membership check")
 		}
-		if query.Get("zonity_id") == invalidZone || query.Get("latitude") == "1" {
+		if query.Get("zonity_id") == invalidZone || query.Get("application_user_id") == strings.Repeat("8", 32) {
 			_, _ = w.Write([]byte(`{}`))
 			return
 		}
@@ -63,24 +63,16 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(verified)
-		case "/internal/v1/provider-zonities/nearby":
-			page := eligibleZonityPage{Zonities: []provider.ManagedZonity{}}
-			if query.Get("latitude") == "91" || !query.Has("latitude") || !query.Has("longitude") {
-				w.WriteHeader(http.StatusBadRequest)
-				return
+		case "/internal/v1/provider-zonities/memberships":
+			if len(query) != 2 {
+				t.Errorf("unexpected membership lookup parameters: %s", r.URL)
 			}
-			if authorized && query.Get("application_user_id") != outsider && query.Get("latitude") == "12.9" && query.Get("longitude") == "77.6" {
-				if query.Get("offset") == "25" {
-					previous := 0
-					page.PreviousOffset = &previous
-					page.Zonities = append(page.Zonities, provider.ManagedZonity{ID: "9562e23f-0350-422b-9107-abc150d03afb", Name: "Park Court"})
-				} else {
-					next := 25
-					page.NextOffset = &next
-					page.Zonities = append(page.Zonities, verified)
-				}
+			active := authorized && query.Get("application_user_id") != outsider
+			result := eligibleZonityResult{Zonities: []provider.ManagedZonity{}, HasActiveMembership: &active}
+			if active {
+				result.Zonities = append(result.Zonities, verified)
 			}
-			_ = json.NewEncoder(w).Encode(page)
+			_ = json.NewEncoder(w).Encode(result)
 		default:
 			t.Errorf("unexpected verification path %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -115,36 +107,23 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		t.Helper()
 		return request(http.MethodPost, path, user, scope, audience, `{"provider_type":"internal","zonity_id":"`+zonityID+`"}`, want)
 	}
-	eligible := func(user, audience string, want, count int, filters ...string) eligibleZonityPage {
+	eligible := func(user, audience string, want, count int, membership bool, query string) {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodGet, "/api/provider/v1/provider/eligible-zonities"+strings.Join(filters, ""), nil)
-		req.Header.Set("X-Appliance-Auth-Audience", audience)
-		req.Header.Set("X-Appliance-Operator-User-ID", user)
-		req.Header.Set("X-Appliance-Operator-Account-ID", account)
-		w := testdb.TraceHTTP(t, h, req)
-		if w.Code != want {
-			t.Fatalf("eligible status=%d want=%d body=%s", w.Code, want, w.Body)
-		}
-		var result eligibleZonityPage
+		w := request(http.MethodGet, "/api/provider/v1/provider/eligible-zonities"+query, user, account, audience, "", want)
 		if want == http.StatusOK {
-			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Zonities == nil || len(result.Zonities) != count {
-				t.Fatalf("eligible zonities=%s want %d items: %v", w.Body, count, err)
+			var result eligibleZonityResult
+			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Zonities == nil || len(result.Zonities) != count ||
+				result.HasActiveMembership == nil || *result.HasActiveMembership != membership {
+				t.Fatalf("eligible Zonities=%s, want %d items and active membership %t: %v", w.Body, count, membership, err)
 			}
 		}
-		return result
 	}
-	eligible(admin, "operator", http.StatusForbidden, 0)
-	eligible(outsider, "provider", http.StatusOK, 0, "?latitude=12.9&longitude=77.6&application_user_id="+admin)
-	eligible(admin, "provider", http.StatusServiceUnavailable, 0, "?latitude=1&longitude=77.6")
-	eligible(admin, "provider", http.StatusOK, 0)
-	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=12.9")
-	eligible(admin, "provider", http.StatusBadRequest, 0, "?longitude=77.6")
-	eligible(admin, "provider", http.StatusBadRequest, 0, "?offset=25")
-	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=%zz&longitude=%zz")
-	eligible("", "provider", http.StatusUnauthorized, 0)
-	eligible(admin, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6")
-	eligible(admin, "provider", http.StatusOK, 0, "?latitude=0&longitude=0")
-	eligible(admin, "provider", http.StatusBadRequest, 0, "?latitude=91&longitude=77.6")
+	eligible(admin, "operator", http.StatusForbidden, 0, false, "")
+	eligible("", "provider", http.StatusUnauthorized, 0, false, "")
+	request(http.MethodGet, "/api/provider/v1/provider/eligible-zonities", admin, "invalid account", "provider", "", http.StatusBadRequest)
+	eligible(outsider, "provider", http.StatusOK, 0, false, "?application_user_id="+admin)
+	eligible(strings.Repeat("8", 32), "provider", http.StatusServiceUnavailable, 0, false, "")
+	eligible(admin, "provider", http.StatusOK, 1, true, "")
 
 	external, err := store.Create(ctx, admin, provider.CreateInput{Name: "External business", OperatorAccountID: account})
 	if err != nil || external.ProviderType != "external" || external.ManagedZonities == nil || len(external.ManagedZonities) != 0 {
@@ -169,6 +148,14 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		item.ManagedZonities[0] != (provider.ManagedZonity{ID: zone, Name: "Terrace Commons"}) {
 		t.Fatalf("created provider lacks verified identity: %+v", item)
 	}
+	var primaryAdmin, memberID string
+	if err := db.QueryRowContext(ctx, `
+		SELECT p.primary_admin_user_id, m.user_id
+		FROM provider_providers p JOIN provider_memberships m ON m.provider_id=p.id
+		WHERE p.id=$1 AND m.role='provider-admin' AND m.active
+	`, item.ID).Scan(&primaryAdmin, &memberID); err != nil || primaryAdmin != admin || memberID != admin {
+		t.Fatalf("the internal provider must use the verified Zonity member ID: %q, %q (%v)", primaryAdmin, memberID, err)
+	}
 	retried := call(admin, account, "provider", zone, http.StatusOK)
 	if !strings.Contains(retried.Body.String(), item.ID) {
 		t.Fatalf("retry did not return the canonical provider: %s", retried.Body)
@@ -182,12 +169,8 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	}
 	call(staff, account, "provider", zone, http.StatusConflict)
 	call(outsider, account, "provider", zone, http.StatusForbidden)
-	first := eligible(admin, "provider", http.StatusOK, 0, "?latitude=12.9&longitude=77.6")
-	second := eligible(admin, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6&offset=25")
-	if first.NextOffset == nil || *first.NextOffset != 25 || second.PreviousOffset == nil || *second.PreviousOffset != 0 {
-		t.Fatalf("claim filtering lost adjacent pages: %+v %+v", first, second)
-	}
-	eligible(staff, "provider", http.StatusOK, 0, "?latitude=12.9&longitude=77.6")
+	eligible(admin, "provider", http.StatusOK, 0, true, "")
+	eligible(staff, "provider", http.StatusOK, 0, true, "")
 	var approvals int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM provider_audit_events
 		WHERE action='provider.internal-claim.approved' AND provider_id=$1 AND actor_user_id=$2 AND object_id=$3`,
@@ -206,7 +189,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE provider_providers SET active=false WHERE id=$1`, item.ID); err != nil {
 		t.Fatal(err)
 	}
-	eligible(staff, "provider", http.StatusOK, 1, "?latitude=12.9&longitude=77.6")
+	eligible(staff, "provider", http.StatusOK, 1, true, "")
 	call(staff, account, "provider", zone, http.StatusCreated)
 	staffBusiness, err := store.Create(ctx, staff, provider.CreateInput{Name: "Staff's own business", OperatorAccountID: account})
 	if err != nil || staffBusiness.ProviderType != "external" {

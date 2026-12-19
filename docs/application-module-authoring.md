@@ -20,6 +20,11 @@ The signed app catalog drives the workload, workspace navigation and routes:
 | Customer | `/app/mini-apps/<id>/` | `/api/customer/v1/applications/<id>/` |
 | Provider | `/provider/mini-apps/<id>/` | `/api/provider/v1/applications/<id>/` |
 
+Zonity Admin Team uses the Provider transport with a separate, reviewed Admin
+Team app binding. It grants capabilities for one selected Zonity and allows
+roster reads only for Admins. Apps using the private `office-context` endpoint
+depend on Application Identity for these grants and the roster.
+
 The gateway forwards API requests with trusted audience identity and strips
 browser credentials before sending them to the app. Static app routes strip
 identity headers. The gateway also strips app-issued cookies. App handlers
@@ -33,6 +38,10 @@ The platform serves active member data only for a reviewed app and a currently
 authorized provider administrator of the linked Zonity. Water Can
 uses the shared menu, cart, checkout and order APIs. The app code for both
 lives in their own repositories.
+
+The [Zonity Admin Team cutover plan](zonity-office-plan.md) moves Monthly Bills
+to Zonity-scoped Admin Team authority. This guide describes the current provider
+context contract until the Admin Team app grant and signed routing ship.
 
 The platform catalog keeps the Water Can offering available to shared commerce
 when the standalone app is omitted. The platform controls availability and

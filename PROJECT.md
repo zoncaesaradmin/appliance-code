@@ -8,6 +8,10 @@
   the lowercase artifact name `zonapp-kit-v1.tar.gz`.
 - A **zonity** is an individual geo-mapped community. Do not use “zonity” as
   the product name.
+- **Zonity Admin Team** is the planned workspace for a Zonity's Admins and Staff.
+  The [Admin Team ADR](docs/adr/0015-zonity-office.md) defines shared work sign-in,
+  one work type per verified phone, roles and WhatsApp routing. The
+  [implementation plan](docs/zonity-office-plan.md) covers the Internal provider cutover.
 
 ## Zonited brand palette
 

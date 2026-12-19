@@ -5,13 +5,9 @@ import { ResourceBoundary } from "../../platform/ResourceBoundary";
 import { ProviderContextBoundary } from "./ProviderContext";
 import { ProviderProfilePage } from "./ProfilePage";
 
-vi.mock("../../components/LocationMap", () => ({ LocationMap: ({ onSelect }: { onSelect: (position: { latitude: number; longitude: number }) => void }) =>
-  <button type="button" onClick={() => onSelect({ latitude: 13, longitude: 77.6 })}>Pin this point</button> }));
-
 const contextPath = "/api/provider/v1/provider/me";
 const createPath = "/api/provider/v1/provider/providers";
-const eligibilityPath = "/api/provider/v1/provider/eligible-zonities?latitude=12.9&longitude=77.6";
-const mapEligibilityPath = "/api/provider/v1/provider/eligible-zonities?latitude=13&longitude=77.6";
+const eligibilityPath = "/api/provider/v1/provider/eligible-zonities";
 const zonities = [
   { id: "63e48bb0-3f3a-4400-b97b-bb59ce77ab28", name: "North Court" },
   { id: "20bf3484-cd69-4377-97f4-2cd6fd517525", name: "South Court" }
@@ -30,9 +26,7 @@ beforeEach(() => {
   element = document.createElement("div");
   document.body.append(element);
   root = createRoot(element);
-  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (success: PositionCallback) => success({
-    coords: { latitude: 12.9, longitude: 77.6 }, timestamp: Date.now()
-  } as GeolocationPosition) } });
+
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -66,11 +60,11 @@ async function choose(label: string, value: string) {
   });
 }
 
-it("auto-approves a request for a nearby Zonity and refreshes the profile using the provider session", async () => {
+it("auto-approves a request for a membership-matched Zonity and refreshes the profile using the provider session", async () => {
   let created = false;
   const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
     if (path === contextPath) return json(created ? { ...emptyContext, providers: [internalProfile], role: "provider-admin" } : emptyContext);
-    if (path === eligibilityPath) return json({ zonities: created ? [zonities[0]] : zonities });
+    if (path === eligibilityPath) return json({ zonities: created ? [zonities[0]] : zonities, has_active_membership: true });
     if (path === createPath && init.method === "POST") {
       created = true;
       return json(internalProfile, 201);
@@ -86,8 +80,9 @@ it("auto-approves a request for a nearby Zonity and refreshes the profile using 
   expect(element.querySelector("select")?.value).toBe("external");
   await enterName("An unfinished external provider name");
   await choose("Provider type", "internal");
-  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
-  await click("Use current location");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath]);
+  expect(element.textContent).not.toMatch(/current location|choose on map/i);
+  expect(element.querySelector("form a")).toBeNull();
   const select = element.querySelectorAll("select")[1];
   expect(Array.from(select.options, (option) => option.textContent)).toEqual(["Choose a Zonity", "North Court", "South Court"]);
   expect(select.value).toBe("");
@@ -135,65 +130,57 @@ it("allows external registration after an internal provider has been set up", as
   expect(element.querySelectorAll("form")).toHaveLength(0);
 });
 
-it("shows eligibility failures separately from an empty list and leaves external setup available", async () => {
+it("offers retry on lookup failure and shows the join link only after an empty membership lookup", async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(json(emptyContext))
     .mockResolvedValueOnce(json({ detail: "Eligibility unavailable" }, 503))
-    .mockResolvedValueOnce(json({ zonities: [] }));
+    .mockResolvedValueOnce(json({ zonities: [], has_active_membership: false }));
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await choose("Provider type", "internal");
-  expect(element.querySelector("form a")?.getAttribute("href")).toBe("/app/discover");
-  await click("Use current location");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Eligibility unavailable");
-  expect(element.textContent).not.toContain("No nearby Zonities available");
-  await click("Retry Zonities");
-  expect(element.textContent).toContain("No nearby Zonities available to manage");
-  expect(element.textContent).not.toMatch(/appliance|account reference|\bstaff\b/i);
+  expect(element.querySelector("form a")).toBeNull();
+  await click("Retry Zonity membership");
+  expect(element.textContent).toContain("Join a Zonity using the same mobile number");
+  expect(element.querySelector("form a")?.getAttribute("href")).toBe("/app/discover");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   await choose("Provider type", "external");
   expect(element.querySelector("form")?.textContent).toContain("Save provider profile");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
 });
 
-it("links to customer discovery and checks the same location again after joining", async () => {
+it("links to customer discovery and detects a sole eligible Zonity after joining", async () => {
   vi.stubGlobal("ZON_WORKSPACE_HOSTS", { customer: "customers.example.test" });
   let joined = false;
   const fetchMock = vi.fn(async (path: string) => {
     if (path === contextPath) return json(emptyContext);
-    if (path === mapEligibilityPath) return json({ zonities: joined ? zonities : [] });
+    if (path === eligibilityPath) return json({ zonities: joined ? [zonities[0]] : [], has_active_membership: joined });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await choose("Provider type", "internal");
-  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath]);
-  expect(element.querySelector('[role="alert"]')).toBeNull();
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath]);
   expect(element.textContent).toContain("same mobile number");
   const link = element.querySelector<HTMLAnchorElement>("form a");
   expect(link?.hostname).toBe("customers.example.test");
   expect(link?.pathname).toBe("/app/discover");
   expect(link?.target).toBe("_blank");
-  await click("Choose on map");
-  await click("Pin this point");
-  await click("Use this location");
-  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, mapEligibilityPath]);
-  expect(element.querySelector('[role="alert"]')).toBeNull();
-  expect(element.textContent).toContain("No nearby Zonities available to manage.");
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   joined = true;
   await click("Check again");
-  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, mapEligibilityPath, mapEligibilityPath]);
-  expect(element.textContent).not.toContain("No nearby Zonities available to manage.");
-  await choose("Managed Zonity", zonities[0].id);
+  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([contextPath, eligibilityPath, eligibilityPath]);
+  expect(element.querySelector("form a")).toBeNull();
+  expect(element.querySelector("form dl")?.textContent).toContain("North Court");
+  expect(element.querySelectorAll("form select")).toHaveLength(1);
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
 });
 
-it("requires a new selection when the chosen Zonity becomes ineligible", async () => {
+it("refreshes eligibility after a conflict without replaying the claim", async () => {
   let claimed = false;
   const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
     if (path === contextPath) return json(emptyContext);
-    if (path === eligibilityPath) return json({ zonities: claimed ? [zonities[1]] : zonities });
+    if (path === eligibilityPath) return json({ zonities: claimed ? [zonities[1]] : zonities, has_active_membership: true });
     if (path === createPath && init.method === "POST") {
       claimed = true;
       return json({ detail: "This Zonity already has an internal provider" }, 409);
@@ -204,35 +191,26 @@ it("requires a new selection when the chosen Zonity becomes ineligible", async (
 
   await render();
   await choose("Provider type", "internal");
-  await click("Use current location");
   await choose("Managed Zonity", zonities[0].id);
   await click("Request to manage");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("already has an internal provider");
   expect(element.querySelector("input, textarea")).toBeNull();
-  expect(element.querySelectorAll("select")[1]?.value).toBe("");
-  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  expect(element.querySelector("form dl")?.textContent).toContain("South Court");
+  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
   expect(fetchMock.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
 });
 
-it("searches again after a map pin and clears the old Zonity selection", async () => {
+it("does not offer to join a Zonity if the user is already a member but cannot manage it", async () => {
   const fetchMock = vi.fn(async (path: string) => {
     if (path === contextPath) return json(emptyContext);
-    if (path === eligibilityPath) return json({ zonities: [zonities[1]] });
-    if (path === mapEligibilityPath) return json({ zonities: [zonities[0]] });
+    if (path === eligibilityPath) return json({ zonities: [], has_active_membership: true });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await choose("Provider type", "internal");
-  await click("Use current location");
-  await choose("Managed Zonity", zonities[1].id);
-  expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
-  await click("Choose on map");
-  await click("Pin this point");
-  await click("Use this location");
-  expect(element.querySelectorAll("select")[1].textContent).toContain("North Court");
-  expect(element.querySelectorAll("select")[1].value).toBe("");
-  expect(element.querySelector("input, textarea")).toBeNull();
+  expect(element.textContent).toContain("None of your Zonities are available to manage");
+  expect(element.querySelector("form a")).toBeNull();
   expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
 });
 
@@ -240,7 +218,7 @@ it("opens the new internal profile when the account already has an external prov
   const external = { ...internalProfile, id: "external-provider", name: "Water Delivery", provider_type: "external", managed_zonities: [] };
   const fetchMock = vi.fn(async (path: string) => {
     if (path === contextPath) return json({ ...emptyContext, role: "provider-admin", providers: [external] });
-    if (path === eligibilityPath) return json({ zonities });
+    if (path === eligibilityPath) return json({ zonities, has_active_membership: true });
     if (path === createPath) return json(internalProfile, 201);
     if (path === contextPath + "?provider_id=" + internalProfile.id) return json({
       ...emptyContext, role: "provider-admin", providers: [external, internalProfile], selected_provider_id: internalProfile.id,
@@ -250,7 +228,6 @@ it("opens the new internal profile when the account already has an external prov
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await click("Add provider");
-  await click("Use current location");
   await choose("Managed Zonity", zonities[1].id);
   await click("Request to manage");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");
@@ -258,29 +235,25 @@ it("opens the new internal profile when the account already has an external prov
   expect(element.querySelector("input")).toBeNull();
 });
 
-it("shows more nearby Zonities even when the current page is fully claimed", async () => {
-  const fetchMock = vi.fn(async (path: string) => {
-    if (path === contextPath) return json(emptyContext);
-    if (path === eligibilityPath) return json({ zonities: [], next_offset: 25 });
-    if (path === eligibilityPath + "&offset=25") return json({ zonities, previous_offset: 0 });
-    throw new Error(`Unexpected request: ${path}`);
-  });
-  vi.stubGlobal("fetch", fetchMock);
+it("waits for the membership lookup before showing the join link", async () => {
+  let resolveMembership!: (response: Response) => void;
+  const membership = new Promise<Response>(resolve => { resolveMembership = resolve; });
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(json(emptyContext))
+    .mockReturnValueOnce(membership));
   await render();
   await choose("Provider type", "internal");
-  await click("Use current location");
-  expect(element.textContent).toContain("No available Zonities on this page.");
-  await click("More Zonities");
-  expect(element.querySelectorAll("select")[1]?.textContent).toContain("South Court");
-  await click("Previous Zonities");
-  expect(element.textContent).toContain("No available Zonities on this page.");
+  expect(element.textContent).toContain("Loading Zonity membership");
+  expect(element.querySelector("form a")).toBeNull();
+  await act(async () => resolveMembership(json({ zonities: [], has_active_membership: false })));
+  expect(element.querySelector("form a")?.getAttribute("href")).toBe("/app/discover");
 });
 
 it("reloads the profile when an approved request loses its response", async () => {
   let created = false;
   const fetchMock = vi.fn(async (path: string) => {
     if (path === contextPath) return json(created ? { ...emptyContext, providers: [internalProfile], role: "provider-admin" } : emptyContext);
-    if (path === eligibilityPath) return json({ zonities: created ? [] : zonities });
+    if (path === eligibilityPath) return json({ zonities: created ? [] : zonities, has_active_membership: true });
     if (path === createPath) {
       created = true;
       throw new TypeError("Connection lost");
@@ -290,7 +263,6 @@ it("reloads the profile when an approved request loses its response", async () =
   vi.stubGlobal("fetch", fetchMock);
   await render();
   await choose("Provider type", "internal");
-  await click("Use current location");
   await choose("Managed Zonity", zonities[1].id);
   await click("Request to manage");
   expect(element.querySelector("dl")?.textContent).toContain("South Court");

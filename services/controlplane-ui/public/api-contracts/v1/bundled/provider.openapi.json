@@ -131,16 +131,6 @@
         "schema": {
           "type": "boolean"
         }
-      },
-      "ProviderZonityOffset": {
-        "name": "offset",
-        "in": "query",
-        "description": "Offset returned by the previous result page.",
-        "schema": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 0
-        }
       }
     },
     "responses": {
@@ -264,25 +254,6 @@
           }
         }
       },
-      "ApplicationSessionValid": {
-        "description": "Cookie session is valid. Does not establish provider profile completion or zonity membership.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "required": [
-                "authenticated"
-              ],
-              "properties": {
-                "authenticated": {
-                  "type": "boolean",
-                  "const": true
-                }
-              }
-            }
-          }
-        }
-      },
       "ApplicationLoggedOut": {
         "description": "Session revoked and audience cookie expired.",
         "headers": {
@@ -340,15 +311,47 @@
           }
         }
       },
-      "ManagedProviderZonities": {
-        "description": "Nearby Zonity page with adjacent offsets when available.",
+      "OfficeApproval": {
+        "description": "The request was approved and its assignment persisted.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "approved"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "OfficeFailure": {
+        "description": "The work or Admin Team request could not be completed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "MemberProviderZonities": {
+        "description": "Zonities available for setup and the caller's active membership status.",
         "content": {
           "application/json": {
             "schema": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "zonities"
+                "zonities",
+                "has_active_membership"
               ],
               "properties": {
                 "zonities": {
@@ -357,13 +360,9 @@
                     "$ref": "#/components/schemas/ManagedProviderZonity"
                   }
                 },
-                "next_offset": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "previous_offset": {
-                  "type": "integer",
-                  "minimum": 0
+                "has_active_membership": {
+                  "type": "boolean",
+                  "description": "Whether the application user has an active Zonity membership in this account, including memberships in Zonities unavailable for provider setup."
                 }
               }
             }
@@ -2730,6 +2729,278 @@
         }
       }
     },
+    "/api/provider/v1/office": {
+      "get": {
+        "operationId": "listOfficeZonities",
+        "summary": "List the Zonities where the signed-in identity can work with the Zonity Admin Team",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/provider/v1/office"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current Admin Team grants and active memberships eligible for setup.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "work_type",
+                    "zonities",
+                    "eligible_zonities",
+                    "apps",
+                    "has_active_membership"
+                  ],
+                  "properties": {
+                    "work_type": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "office"
+                      ]
+                    },
+                    "has_active_membership": {
+                      "type": "boolean"
+                    },
+                    "zonities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "id": {
+                            "$ref": "#/components/schemas/ProviderSetupZonityID"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "staff"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "eligible_zonities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ManagedProviderZonity"
+                      }
+                    },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/office/setup": {
+      "post": {
+        "operationId": "setUpZonityOffice",
+        "summary": "Request auto-approved appointment as the first Admin of the Zonity Admin Team",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/provider/v1/office/setup"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "zonity_id"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "$ref": "#/components/schemas/ProviderSetupZonityID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OfficeApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/office/members": {
+      "post": {
+        "operationId": "appointZonityOfficeMember",
+        "summary": "Nominate an Admin or add a Staff member to the selected Zonity Admin Team",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/provider/v1/office/members"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "zonity_id",
+                  "phone",
+                  "role"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "$ref": "#/components/schemas/ProviderSetupZonityID"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+[1-9][0-9]{7,14}$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "staff"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OfficeApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
     "/api/provider/v1/auth/capabilities": {
       "get": {
         "operationId": "getProviderAuthCapabilities",
@@ -2872,7 +3143,7 @@
     "/api/provider/v1/auth/session": {
       "get": {
         "operationId": "getProviderSession",
-        "summary": "Check the provider cookie session",
+        "summary": "Resolve the shared work sign-in and its registered work type",
         "x-zon-owner": "auth-service",
         "security": [
           {
@@ -2881,10 +3152,37 @@
         ],
         "responses": {
           "200": {
-            "$ref": "#/components/responses/ApplicationSessionValid"
+            "description": "The current work session. An empty work type allows setup.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "authenticated"
+                  ],
+                  "properties": {
+                    "authenticated": {
+                      "type": "boolean"
+                    },
+                    "work_type": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "office",
+                        "service-provider"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/ApplicationAuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApplicationAuthForbidden"
           },
           "503": {
             "$ref": "#/components/responses/ApplicationAuthUnavailable"
@@ -3035,33 +3333,10 @@
       "get": {
         "operationId": "listEligibleProviderZonities",
         "summary": "List Zonities available for internal provider setup",
-        "description": "Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Lists only Zonities where the caller is an active member and the Zonity has no active internal provider. A page may be empty even when a next offset is available. Before a location is chosen, omit both coordinates and the offset to receive an empty page. When searching, supply both coordinates.",
+        "description": "Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active member and the Zonity has no active internal provider. An empty list can accompany an active membership when its Zonity is unavailable for setup.",
         "security": [
           {
             "providerSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "latitude",
-            "in": "query",
-            "schema": {
-              "type": "number",
-              "minimum": -90,
-              "maximum": 90
-            }
-          },
-          {
-            "name": "longitude",
-            "in": "query",
-            "schema": {
-              "type": "number",
-              "minimum": -180,
-              "maximum": 180
-            }
-          },
-          {
-            "$ref": "#/components/parameters/ProviderZonityOffset"
           }
         ],
         "x-zon": {
@@ -3078,7 +3353,7 @@
         },
         "responses": {
           "200": {
-            "$ref": "#/components/responses/ManagedProviderZonities"
+            "$ref": "#/components/responses/MemberProviderZonities"
           },
           "400": {
             "$ref": "#/components/responses/ProviderSetupFailure"

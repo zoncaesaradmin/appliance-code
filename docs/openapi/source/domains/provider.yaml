@@ -99,15 +99,25 @@ paths:
   /api/provider/v1/auth/session:
     get:
       operationId: getProviderSession
-      summary: Check the provider cookie session
+      summary: Resolve the shared work sign-in and its registered work type
       x-zon-owner: auth-service
       security:
         - providerSession: []
       responses:
         '200':
-          $ref: '#/components/responses/ApplicationSessionValid'
+          description: The current work session. An empty work type allows setup.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [authenticated]
+                properties:
+                  authenticated: {type: boolean}
+                  work_type: {type: string, enum: ['', office, service-provider]}
         '401':
           $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403': {$ref: '#/components/responses/ApplicationAuthForbidden'}
         '503':
           $ref: '#/components/responses/ApplicationAuthUnavailable'
       x-zon:
@@ -206,16 +216,10 @@ paths:
       operationId: listEligibleProviderZonities
       summary: List Zonities available for internal provider setup
       description: >-
-        Returns a page of Zonities owned by the caller's operator account within 10 km of the
-        supplied location, ordered nearest first. Lists only Zonities where the caller is an active
-        member and the Zonity has no active internal provider. A page may be empty even when a next
-        offset is available. Before a location is chosen, omit both coordinates and the offset
-        to receive an empty page. When searching, supply both coordinates.
+        Uses the phone-backed application user ID from the provider session. Lists owned Zonities
+        where the caller is an active member and the Zonity has no active internal provider.
+        An empty list can accompany an active membership when its Zonity is unavailable for setup.
       security: [{providerSession: []}]
-      parameters:
-        - {name: latitude, in: query, schema: {type: number, minimum: -90, maximum: 90}}
-        - {name: longitude, in: query, schema: {type: number, minimum: -180, maximum: 180}}
-        - $ref: '#/components/parameters/ProviderZonityOffset'
       x-zon:
         owner: provider-svc
         visibility: public
@@ -223,7 +227,7 @@ paths:
         permissions: []
         implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/provider/v1/provider/eligible-zonities}
       responses:
-        '200': {$ref: '#/components/responses/ManagedProviderZonities'}
+        '200': {$ref: '#/components/responses/MemberProviderZonities'}
         '400': {$ref: '#/components/responses/ProviderSetupFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

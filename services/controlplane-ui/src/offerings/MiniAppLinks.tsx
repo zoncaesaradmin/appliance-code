@@ -10,7 +10,7 @@ export function installedMiniApp(audience: Audience, id: string) {
   return workspaceApps(audience).find(app => app.id === id);
 }
 
-function workspaceApps(audience: Audience) {
+export function workspaceApps(audience: Audience) {
   const workspace = audience === "customer" ? "app" : "provider";
   return (window.ZON_MINI_APPS ?? [])
     .filter(app => app.audiences.includes(audience) && appID.test(app.id))

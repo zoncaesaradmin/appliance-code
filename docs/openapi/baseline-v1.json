@@ -1314,7 +1314,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/auth/session"
       },
-      "wireSha256": "0229a44fb9f17ad9aadf41aadde178f8be143c3a1b618a1c8943d8ccc4dbbce7"
+      "wireSha256": "8873310621bfa098416e08432ec0940080bd5d1350ff4824fe6b5beb4bb72d44"
     },
     {
       "operationId": "getProviderSettings",

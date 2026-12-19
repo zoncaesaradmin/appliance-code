@@ -51,16 +51,22 @@ func main() {
 			defaultSender = sender
 		}
 		var resolver *identityclient.Client
-		if c.IdentityURL != "" && channel.Audience == "customer" {
+		if c.IdentityURL != "" {
 			resolver, err = identityclient.New(c.IdentityURL, c.IdentityKey, channel.OperatorAccountID, channel.ChannelID)
 			if err != nil {
 				logger.Error("cannot initialize application identity resolver")
 				os.Exit(1)
 			}
 			identityResolvers = append(identityResolvers, resolver)
-			outreachChannels = append(outreachChannels, outreach.Channel{ID: channel.ChannelID, Audience: channel.Audience, Resolver: resolver, Sender: sender, TemplateName: channel.OnboardingTemplateName, TemplateLanguage: channel.OnboardingTemplateLanguage})
+			if channel.Audience == identityclient.CustomerAudience {
+				outreachChannels = append(outreachChannels, outreach.Channel{ID: channel.ChannelID, Audience: channel.Audience, Resolver: resolver, Sender: sender, TemplateName: channel.OnboardingTemplateName, TemplateLanguage: channel.OnboardingTemplateLanguage})
+			}
 		}
-		webhookChannels = append(webhookChannels, webhook.Channel{ID: channel.ChannelID, Audience: channel.Audience, PhoneNumberID: channel.PhoneNumberID, Sender: sender, InteractionResolver: resolver})
+		webhookChannel := webhook.Channel{ID: channel.ChannelID, Audience: channel.Audience, PhoneNumberID: channel.PhoneNumberID, Sender: sender}
+		if resolver != nil {
+			webhookChannel.InteractionResolver = resolver
+		}
+		webhookChannels = append(webhookChannels, webhookChannel)
 	}
 	if defaultSender == nil {
 		logger.Error("default WhatsApp channel is not configured")
@@ -94,9 +100,11 @@ func main() {
 	if len(identityResolvers) > 0 {
 		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
 		for index, resolver := range identityResolvers {
-			channelID := c.CustomerChannels[index].ChannelID
+			channel := c.Channels[index]
+			channelID := channel.ChannelID
+			autoRegister := channel.Audience == identityclient.CustomerAudience
 			err := policy.Wait(ctx, func(attemptCtx context.Context) error {
-				return resolver.EnsureChannel(attemptCtx, identityclient.CustomerAudience, true, true)
+				return resolver.EnsureChannel(attemptCtx, channel.Audience, autoRegister, true)
 			}, func(err error, retryIn time.Duration) {
 				logger.Warnw("application identity channel registration unavailable", "event", "channel_registration_retry", "channel_id", channelID, "retry_in", retryIn.String(), "error_kind", "identity_unavailable", "error", err.Error())
 			})
@@ -107,7 +115,7 @@ func main() {
 				cancel()
 				return
 			}
-			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", c.CustomerChannels[index].OperatorAccountID, "auto_register", true)
+			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", channel.OperatorAccountID, "auto_register", autoRegister)
 		}
 		if c.MessagingURL == "" {
 			handler.SetReady(true)

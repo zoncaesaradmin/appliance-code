@@ -40,3 +40,20 @@ func TestProviderGrant(t *testing.T) {
 		t.Fatal("grant issued for unsupported method")
 	}
 }
+
+func TestOfficeAndProviderGrantsUseSeparateSigningContexts(t *testing.T) {
+	t.Parallel()
+	key := bytes.Repeat([]byte{42}, 32)
+	now := time.Unix(100, 0)
+	grant := Provider{App: "monthly-fee", Account: "account-a", User: "user", Provider: "zonity", Method: http.MethodGet}
+	office := grant.SignOffice(key, now)
+	if _, ok := VerifyOffice(key, office, now); !ok {
+		t.Fatal("valid Office grant was rejected")
+	}
+	if _, ok := VerifyProvider(key, office, now); ok {
+		t.Fatal("Office grant accepted by provider context")
+	}
+	if _, ok := VerifyOffice(key, grant.Sign(key, now), now); ok {
+		t.Fatal("provider grant accepted by Office context")
+	}
+}

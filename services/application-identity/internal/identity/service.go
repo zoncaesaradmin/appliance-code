@@ -29,6 +29,7 @@ type Service struct {
 	geoZoneReader     GeoZoneReader
 	channelSessionTTL time.Duration
 	origin            string
+	workOrigin        string
 	principalResolver PrincipalResolver
 	now               func() time.Time
 }
@@ -50,4 +51,8 @@ func (s *Service) SetGeoZoneReader(reader GeoZoneReader) {
 
 func (s *Service) SetOrigin(origin string) {
 	s.origin = strings.TrimRight(strings.TrimSpace(origin), "/")
+}
+
+func (s *Service) SetWorkOrigin(origin string) {
+	s.workOrigin = strings.TrimRight(strings.TrimSpace(origin), "/")
 }

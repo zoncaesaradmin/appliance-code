@@ -54,6 +54,17 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.resolveChannelPrincipal(w, r)
 		return
 	}
+	switch r.URL.Path {
+	case "/internal/v1/zonapps/office-context":
+		h.officeAppContext(w, r)
+		return
+	case "/internal/v1/work/enroll-service-provider":
+		h.enrollServiceProvider(w, r)
+		return
+	case "/api/provider/v1/auth/session", "/api/provider/v1/office", "/api/provider/v1/office/setup", "/api/provider/v1/office/members":
+		h.workEndpoint(w, r)
+		return
+	}
 	if r.URL.Path == "/internal/v1/provider-auth/check" {
 		h.providerForwardAuth(w, r)
 		return
@@ -62,8 +73,8 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.customerAccess(w, r)
 		return
 	}
-	if r.URL.Path == "/internal/v1/provider-zonities/nearby" {
-		h.nearbyProviderZonities(w, r)
+	if r.URL.Path == "/internal/v1/provider-zonities/memberships" {
+		h.listMemberProviderZonities(w, r)
 		return
 	}
 	if r.URL.Path == "/internal/v1/provider-zonities/operator" {
@@ -184,43 +195,21 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
-	if h.AuthServiceURL == "" {
-		authError(w, r, http.StatusServiceUnavailable, "Authentication service is unavailable.")
+	principal, ok := h.providerBrowserPrincipal(w, r)
+	if !ok {
 		return
 	}
-	cookie, err := r.Cookie(ProviderSessionCookieName)
-	if err != nil || strings.TrimSpace(cookie.Value) == "" {
-		authError(w, r, http.StatusUnauthorized, "Sign in first.")
-		return
-	}
-	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, strings.TrimRight(h.AuthServiceURL, "/")+"/internal/v1/auth/principal", nil)
-	if err != nil {
-		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
-		return
-	}
-	request.Header.Set("Cookie", (&http.Cookie{Name: ProviderSessionCookieName, Value: cookie.Value}).String())
-	client := h.AuthClient
-	if client == nil {
-		client = http.DefaultClient
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
-		return
-	}
-	defer response.Body.Close()
-	if response.StatusCode == http.StatusUnauthorized {
-		authError(w, r, http.StatusUnauthorized, "Sign in first.")
-		return
-	}
-	if response.StatusCode/100 != 2 {
-		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
-		return
-	}
-	var principal Principal
-	if err := json.NewDecoder(response.Body).Decode(&principal); err != nil || principal.ApplicationUserID == "" || principal.Audience != "provider" || principal.AuthMethod != "mobile_otp" {
-		authError(w, r, http.StatusForbidden, "Provider access is not available for this session.")
-		return
+	var workType string
+	if h.Service != nil {
+		if store, ok := h.Service.store.(workEnrollmentStore); ok {
+			var err error
+			workType, err = store.WorkType(r.Context(), principal.ApplicationUserID)
+			if err != nil {
+				workError(w, r, err)
+				return
+			}
+
+		}
 	}
 	application := false
 	if raw := r.Header.Get("X-Forwarded-Uri"); raw != "" {
@@ -257,7 +246,22 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 		if application {
 			app, _, _ := strings.Cut(strings.TrimPrefix(uri.Path, "/api/provider/v1/applications/"), "/")
 			providers := uri.Query()["provider_id"]
-			if h.ProviderApps[app].Installed && len(providers) == 1 {
+			binding := h.ProviderApps[app]
+			if workType == WorkOffice {
+				zones := uri.Query()["zonity_id"]
+				if !binding.Installed || !binding.Office || len(providers) != 0 || len(zones) != 1 || !zonityIDPattern.MatchString(zones[0]) {
+					authError(w, r, http.StatusForbidden, "Choose a Zonity where you have Admin Team access.")
+					return
+				}
+				grant := zonappgrant.Provider{App: app, Account: principal.OperatorAccountID,
+					User: principal.ApplicationUserID, Provider: zones[0], Method: method}
+				token := grant.SignOffice(h.InternalKey, time.Now())
+				if token == "" {
+					authError(w, r, http.StatusForbidden, "Zonity Admin Team app access is unavailable.")
+					return
+				}
+				w.Header().Set(zonappgrant.Header, token)
+			} else if binding.Installed && len(providers) == 1 {
 				grant := zonappgrant.Provider{
 					App: app, Account: principal.OperatorAccountID, User: principal.ApplicationUserID,
 					Provider: providers[0], Method: method,
@@ -268,6 +272,10 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 			}
 		}
 
+	}
+	if workType == WorkOffice && !application {
+		authError(w, r, http.StatusForbidden, "This number is registered for Zonity Admin Team.")
+		return
 	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
 	w.Header().Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)
@@ -284,6 +292,50 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 		w.Header().Set("X-Appliance-Roles", strings.Join(principal.Roles, ","))
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// providerBrowserPrincipal uses the existing Provider OTP cookie as proof of
+// identity. Each work endpoint separately authorizes its registered type.
+func (h HTTPHandler) providerBrowserPrincipal(w http.ResponseWriter, r *http.Request) (Principal, bool) {
+	if h.AuthServiceURL == "" {
+		authError(w, r, http.StatusServiceUnavailable, "Authentication service is unavailable.")
+		return Principal{}, false
+	}
+	cookie, err := r.Cookie(ProviderSessionCookieName)
+	if err != nil || strings.TrimSpace(cookie.Value) == "" {
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
+		return Principal{}, false
+	}
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, strings.TrimRight(h.AuthServiceURL, "/")+"/internal/v1/auth/principal", nil)
+	if err != nil {
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return Principal{}, false
+	}
+	request.Header.Set("Cookie", (&http.Cookie{Name: ProviderSessionCookieName, Value: cookie.Value}).String())
+	client := h.AuthClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return Principal{}, false
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusUnauthorized {
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
+		return Principal{}, false
+	}
+	if response.StatusCode/100 != 2 {
+		authError(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable.")
+		return Principal{}, false
+	}
+	var principal Principal
+	if err := json.NewDecoder(response.Body).Decode(&principal); err != nil || principal.ApplicationUserID == "" || principal.Audience != "provider" || principal.AuthMethod != "mobile_otp" {
+		authError(w, r, http.StatusForbidden, "Provider access is not available for this session.")
+		return Principal{}, false
+	}
+	return principal, true
 }
 
 func (h HTTPHandler) proxyAuth(w http.ResponseWriter, r *http.Request) {
@@ -394,6 +446,10 @@ func (h HTTPHandler) channelInteraction(w http.ResponseWriter, r *http.Request) 
 	result, err := h.Service.HandleChannelInteraction(r.Context(), input)
 	if errors.Is(err, ErrUnknownChannel) || errors.Is(err, ErrSubjectNotLinked) || errors.Is(err, ErrSubjectBlocked) {
 		authError(w, r, http.StatusForbidden, "The channel subject is not eligible.")
+		return
+	}
+	if errors.Is(err, ErrInvalidPhone) {
+		authError(w, r, http.StatusBadRequest, "The identity phone is invalid.")
 		return
 	}
 	if errors.Is(err, ErrInvalidLocation) {

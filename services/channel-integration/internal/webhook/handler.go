@@ -260,11 +260,10 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 					h.logger.Warnw("webhook message skipped", "event", "webhook_message_skipped", "reason", "unknown_channel")
 					continue
 				}
-				if channel.Audience == "provider" {
-					// Platform provider channels deliver outbound OTPs. Inbound
-					// messages must not enter customer interaction processing.
-					summary.otherMessages++
+				if channel.Audience == "provider" && channel.InteractionResolver == nil {
+					// Never fall back to customer handling on the work number.
 					h.logger.Infow("webhook message skipped", "event", "webhook_message_skipped", "reason", "provider_inbound_unsupported", "channel_id", channel.ID)
+					summary.otherMessages++
 					continue
 				}
 				kind, text, actionID, latitude, longitude, supported := messageInput(message)

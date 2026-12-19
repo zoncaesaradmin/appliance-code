@@ -1,0 +1,215 @@
+paths:
+  /api/provider/v1/office:
+    get:
+      operationId: listOfficeZonities
+      summary: List the Zonities where the signed-in identity can work with the Zonity Admin Team
+      security: [{providerSession: []}]
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office}
+      responses:
+        '200':
+          description: Current Admin Team grants and active memberships eligible for setup.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [work_type, zonities, eligible_zonities, apps, has_active_membership]
+                properties:
+                  work_type: {type: string, enum: ['', office]}
+                  has_active_membership: {type: boolean}
+                  zonities:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, role]
+                      properties:
+                        id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+                        name: {type: string}
+                        role: {type: string, enum: [admin, staff]}
+                  eligible_zonities:
+                    type: array
+                    items: {$ref: '#/components/schemas/ManagedProviderZonity'}
+                  apps:
+                    type: array
+                    items: {type: string}
+        '401': {$ref: '#/components/responses/ApplicationAuthUnauthorized'}
+        '403': {$ref: '#/components/responses/OfficeFailure'}
+        '409': {$ref: '#/components/responses/OfficeFailure'}
+        '503': {$ref: '#/components/responses/OfficeFailure'}
+  /api/provider/v1/office/setup:
+    post:
+      operationId: setUpZonityOffice
+      summary: Request auto-approved appointment as the first Admin of the Zonity Admin Team
+      security: [{providerSession: []}]
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office/setup}
+      parameters: [{$ref: '#/components/parameters/ApplicationOrigin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [zonity_id]
+              properties:
+                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+      responses:
+        '200': {$ref: '#/components/responses/OfficeApproval'}
+        '400': {$ref: '#/components/responses/OfficeFailure'}
+        '401': {$ref: '#/components/responses/ApplicationAuthUnauthorized'}
+        '403': {$ref: '#/components/responses/OfficeFailure'}
+        '404': {$ref: '#/components/responses/OfficeFailure'}
+        '409': {$ref: '#/components/responses/OfficeFailure'}
+        '415': {$ref: '#/components/responses/OfficeFailure'}
+        '422': {$ref: '#/components/responses/OfficeFailure'}
+        '503': {$ref: '#/components/responses/OfficeFailure'}
+  /api/provider/v1/office/members:
+    post:
+      operationId: appointZonityOfficeMember
+      summary: Nominate an Admin or add a Staff member to the selected Zonity Admin Team
+      security: [{providerSession: []}]
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office/members}
+      parameters: [{$ref: '#/components/parameters/ApplicationOrigin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [zonity_id, phone, role]
+              properties:
+                zonity_id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+                phone: {type: string, pattern: '^\+[1-9][0-9]{7,14}$'}
+                role: {type: string, enum: [admin, staff]}
+      responses:
+        '200': {$ref: '#/components/responses/OfficeApproval'}
+        '400': {$ref: '#/components/responses/OfficeFailure'}
+        '401': {$ref: '#/components/responses/ApplicationAuthUnauthorized'}
+        '403': {$ref: '#/components/responses/OfficeFailure'}
+        '404': {$ref: '#/components/responses/OfficeFailure'}
+        '409': {$ref: '#/components/responses/OfficeFailure'}
+        '415': {$ref: '#/components/responses/OfficeFailure'}
+        '422': {$ref: '#/components/responses/OfficeFailure'}
+        '503': {$ref: '#/components/responses/OfficeFailure'}
+  /internal/v1/work/enroll-service-provider:
+    post:
+      operationId: enrollServiceProviderWork
+      summary: Register the verified identity for the Service Provider work type
+      security: [{internalProviderAuth: []}]
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/work/enroll-service-provider}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [application_user_id]
+              properties:
+                application_user_id: {type: string, pattern: '^[0-9a-f]{32}$'}
+      responses:
+        '200':
+          description: The Service Provider work type is registered for the identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [work_type]
+                properties:
+                  work_type: {type: string, enum: [service-provider]}
+        '400': {$ref: '#/components/responses/OfficeFailure'}
+        '403': {$ref: '#/components/responses/OfficeFailure'}
+        '409': {$ref: '#/components/responses/OfficeFailure'}
+        '415': {$ref: '#/components/responses/OfficeFailure'}
+        '503': {$ref: '#/components/responses/OfficeFailure'}
+  /internal/v1/zonapps/office-context:
+    get:
+      operationId: getOfficeAppContext
+      summary: Recheck the signed Admin Team app grant and return capabilities for one Zonity
+      security: [{providerAppGrant: []}]
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences: [service]
+        permissions: []
+        capability: application-identity
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/zonapps/office-context}
+      parameters:
+        - name: roster_zonity_id
+          in: query
+          description: Requires the Admin Team roster capability and must match the signed grant.
+          schema: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+      responses:
+        '200':
+          description: Admin Team capabilities scoped to the app, Zonity, account, actor and method.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [app, account, user, method, zonity, permissions]
+                properties:
+                  app: {type: string}
+                  account: {type: string}
+                  user: {type: string}
+                  method: {type: string, enum: [GET, POST, PATCH]}
+                  zonity: {$ref: '#/components/schemas/ManagedProviderZonity'}
+                  permissions:
+                    type: array
+                    items: {type: string, enum: [office.app.use, office.app.manage, office.roster.read]}
+                  roster:
+                    type: object
+                    required: [zonity_name, members]
+                    properties:
+                      zonity_name: {type: string}
+                      members:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, phone_suffix]
+                          properties:
+                            id: {type: string}
+                            phone_suffix: {type: string}
+        '403': {$ref: '#/components/responses/OfficeFailure'}
+        '404': {$ref: '#/components/responses/OfficeFailure'}
+        '409': {$ref: '#/components/responses/OfficeFailure'}
+        '503': {$ref: '#/components/responses/OfficeFailure'}
+components:
+  responses:
+    OfficeApproval:
+      description: The request was approved and its assignment persisted.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: {type: string, enum: [approved]}
+    OfficeFailure:
+      description: The work or Admin Team request could not be completed.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

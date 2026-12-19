@@ -1,0 +1,204 @@
+//go:build integration
+
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
+	"appliance-code/sdk/golang/testdb"
+	"appliance-code/services/application-identity/internal/identity"
+)
+
+func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
+	db := testdb.Start(t).Open(t, authProductionDDL(t))
+	if err := ensureSchema(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	const account = identity.DefaultOperatorAccountID
+	const origin = "https://work.fixture"
+	const zone = "53efcd7e-c95b-4c5a-a94b-6f7df0b937ae"
+	const other = "d1ca78fa-fd6a-42c5-ba93-ed74c8bd21e4"
+	const admin = "11111111111111111111111111111111"
+	const second = "22222222222222222222222222222222"
+	const staff = "33333333333333333333333333333333"
+	const provider = "44444444444444444444444444444444"
+	const racing = "55555555555555555555555555555555"
+	key := []byte(strings.Repeat("k", 32))
+	providerKey := strings.Repeat("p", 48)
+	store, err := identity.NewPostgresStore(db, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, user := range []string{admin, second, staff, provider, racing} {
+		if _, err := db.Exec(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,$2,now())`, user, fmt.Sprintf("+1999999000%d", i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{zone, other} {
+		if err := store.EnsureZoneReference(t.Context(), account, id, "residential"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`
+		INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at)
+		VALUES ($1,$4,$5,'active',now()), ($2,$4,$5,'active',now()), ($3,$4,$6,'active',now())`,
+		admin, second, racing, account, zone, other); err != nil {
+		t.Fatal(err)
+	}
+	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(identity.ProviderSessionCookieName)
+		if err != nil {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(identity.Principal{ApplicationUserID: cookie.Value, OperatorAccountID: account,
+			ChannelID: "provider-web", Audience: "provider", AuthMethod: "mobile_otp"})
+	}))
+	defer auth.Close()
+	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+		if id != zone && id != other {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "name": "Fixture Zonity", "operator_account_id": account,
+			"zone_type": "residential", "access_scope": "platform_shared", "latitude": 12.9, "longitude": 77.6})
+	}))
+	defer geo.Close()
+	reader, err := identity.NewHTTPGeoZoneReader(geo.URL, key, geo.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := identity.NewOnboardingService(store, "https://app.fixture", nil)
+	service.SetGeoZoneReader(reader)
+	service.SetWorkOrigin(origin)
+	if err := service.EnsureChannelRegistration(t.Context(), identity.ChannelRegistrationRequest{OperatorAccountID: account, ChannelID: "fixture-work-whatsapp", Audience: "provider", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	h := identity.HTTPHandler{Service: service, AuthServiceURL: auth.URL, AuthClient: auth.Client(),
+		ProviderAllowedOrigin: origin, ProviderInternalKey: providerKey, InternalKey: key,
+		ProviderApps: zonappgrant.Bindings{"monthly-fee": {Installed: true, Office: true, MemberRoster: true}}}
+	const setup = "/api/provider/v1/office/setup"
+	const appoint = "/api/provider/v1/office/members"
+	const list = "/api/provider/v1/office"
+	const session = "/api/provider/v1/auth/session"
+	const enroll = "/internal/v1/work/enroll-service-provider"
+	const interaction = "/internal/v1/channel/interactions"
+	call := func(method, path, user, body string, trusted bool, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body)).WithContext(t.Context())
+		req.Header.Set("Origin", origin)
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if user != "" {
+			req.AddCookie(&http.Cookie{Name: identity.ProviderSessionCookieName, Value: user})
+		}
+		if trusted {
+			req.Header.Set("X-Appliance-Internal-Auth", providerKey)
+			req.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString(key))
+		}
+		rec := testdb.TraceHTTP(t, h, req)
+		if want != 0 && rec.Code != want {
+			t.Errorf("%s %s got %d want %d: %s", method, path, rec.Code, want, rec.Body)
+		}
+		return rec
+	}
+	zonityBody := fmt.Sprintf(`{"zonity_id":%q}`, zone)
+	invite := func(phone, role string) string {
+		return fmt.Sprintf(`{"zonity_id":%q,"phone":%q,"role":%q}`, zone, phone, role)
+	}
+	enrollment := func(user string) string { return fmt.Sprintf(`{"application_user_id":%q}`, user) }
+	call("GET", list, "", "", false, 401)
+	call("GET", list, admin, "", false, 200)
+	call("POST", setup, staff, zonityBody, false, 422)
+	call("POST", setup, admin, zonityBody, false, 200)
+	call("POST", setup, admin, zonityBody, false, 200)
+	call("POST", setup, second, zonityBody, false, 409)
+	call("POST", appoint, admin, invite("+19999990002", "admin"), false, 200)
+	call("POST", appoint, admin, invite("+19999990003", "admin"), false, 422)
+	call("POST", appoint, admin, invite("+19999990003", "staff"), false, 200)
+	call("POST", appoint, staff, invite("+19999990004", "staff"), false, 403)
+	call("POST", enroll, "", enrollment(admin), true, 409)
+	call("POST", enroll, "", enrollment(provider), true, 200)
+	call("GET", list, provider, "", false, 409)
+	call("POST", setup, provider, zonityBody, false, 409)
+	call("POST", appoint, admin, invite("+19999990004", "staff"), false, 409)
+
+	for user, expected := range map[string]string{admin: "office", second: "office", staff: "office", provider: "service-provider"} {
+		if out := call("GET", session, user, "", false, 200).Body.String(); !strings.Contains(out, fmt.Sprintf(`"work_type":%q`, expected)) {
+			t.Errorf("unexpected work type: %s", out)
+		}
+	}
+	for _, tc := range []struct{ phone, expected string }{
+		{"+19999990001", "Open Zonity Admin Team and choose your Zonity. " + origin + "/provider/office"},
+		{"+19999990004", "Open Service Provider"},
+		{"+19999990009", origin + "/provider/login"},
+	} {
+		body := fmt.Sprintf(`{"operator_account_id":%q,"channel_id":"fixture-work-whatsapp","subject_id":%q,"phone":%q,"kind":"text","text":"get me water"}`, account, tc.phone[1:], tc.phone)
+		if out := call("POST", interaction, "", body, true, 200).Body.String(); !strings.Contains(out, tc.expected) || strings.Contains(out, "customer") {
+			t.Errorf("unexpected response on work WhatsApp: %s", out)
+		}
+	}
+
+	const billing = "/api/provider/v1/applications/monthly-fee/bills"
+	const officeContext = "/internal/v1/zonapps/office-context"
+	forward := func(user, path, method string, want int) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil).WithContext(t.Context())
+		req.AddCookie(&http.Cookie{Name: identity.ProviderSessionCookieName, Value: user})
+		req.Header.Set("X-Forwarded-Uri", path)
+		req.Header.Set("X-Forwarded-Method", method)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("%s got %d want %d: %s", path, rec.Code, want, rec.Body)
+		}
+		return rec.Header().Get(zonappgrant.Header)
+	}
+	readContext := func(token, query string, want int) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, officeContext+query, nil).WithContext(t.Context())
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := testdb.TraceHTTP(t, h, req)
+		if rec.Code != want {
+			t.Fatalf("%s got %d want %d: %s", req.URL, rec.Code, want, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	forward(admin, "/api/provider/v1/provider/providers", http.MethodGet, 403)
+	forward(admin, billing+"?provider_id=old-provider", http.MethodGet, 403)
+	adminGrant := forward(admin, billing+"?zonity_id="+zone, http.MethodPost, 200)
+	if out := readContext(adminGrant, "?roster_zonity_id="+zone, 200); !strings.Contains(out, "office.roster.read") || !strings.Contains(out, second) {
+		t.Errorf("invalid Office Admin roster: %s", out)
+	}
+	readContext(adminGrant, "?roster_zonity_id="+other, 403)
+	staffGrant := forward(staff, billing+"?zonity_id="+zone, http.MethodPatch, 200)
+	if out := readContext(staffGrant, "", 200); strings.Contains(out, "office.app.manage") || !strings.Contains(out, "office.app.use") {
+		t.Errorf("invalid Office Staff capability: %s", out)
+	}
+	readContext(staffGrant, "?roster_zonity_id="+zone, 403)
+	readContext(forward(admin, billing+"?zonity_id="+other, http.MethodGet, 200), "", 403)
+	legacyGrant := forward(provider, billing+"?provider_id=old-provider", http.MethodGet, 200)
+	readContext(legacyGrant, "", 403)
+	if _, err := db.Exec(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1 AND zone_id=$2`, admin, zone); err != nil {
+		t.Fatal(err)
+	}
+	readContext(adminGrant, "", 403)
+
+	outcomes := make(chan int, 2)
+	go func() { outcomes <- call("POST", setup, racing, fmt.Sprintf(`{"zonity_id":%q}`, other), false, 0).Code }()
+	go func() { outcomes <- call("POST", enroll, "", enrollment(racing), true, 0).Code }()
+	a, b := <-outcomes, <-outcomes
+	if !((a == 200 && b == 409) || (a == 409 && b == 200)) {
+		t.Fatalf("parallel work enrollment: got %d and %d", a, b)
+	}
+}

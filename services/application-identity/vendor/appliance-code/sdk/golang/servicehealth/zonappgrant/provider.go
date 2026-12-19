@@ -24,6 +24,7 @@ var id = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 type Binding struct {
 	Offering     string   `json:"offering"`
 	ProviderType string   `json:"providerType"`
+	Office       bool     `json:"office,omitempty"`
 	MemberRoster bool     `json:"memberRoster"`
 	Audiences    []string `json:"audiences"`
 	Installed    bool     `json:"installed"`
@@ -62,23 +63,41 @@ func (g Provider) allowsMethod() bool {
 }
 
 func (g Provider) Sign(key []byte, now time.Time) string {
+	return g.sign(key, now, "provider")
+}
+
+// SignOffice uses the same envelope with a separate signing context. Provider
+// is the resource slot in that envelope and carries the Zonity ID here.
+func (g Provider) SignOffice(key []byte, now time.Time) string {
+	return g.sign(key, now, "office")
+}
+
+func (g Provider) sign(key []byte, now time.Time, workType string) string {
 	if len(key) < 32 || !validApp(g.App) || !g.allowsMethod() || g.Account == "" || g.User == "" || g.Provider == "" || len(g.Provider) > 128 {
 		return ""
 	}
 	g.Expires = now.Add(Lifetime).Unix()
 	data, _ := json.Marshal(g)
 	payload := base64.RawURLEncoding.EncodeToString(data)
-	return payload + "." + base64.RawURLEncoding.EncodeToString(signature(key, payload))
+	return payload + "." + base64.RawURLEncoding.EncodeToString(signature(key, payload, workType))
 }
 
 func VerifyProvider(key []byte, token string, now time.Time) (Provider, bool) {
+	return verify(key, token, now, "provider")
+}
+
+func VerifyOffice(key []byte, token string, now time.Time) (Provider, bool) {
+	return verify(key, token, now, "office")
+}
+
+func verify(key []byte, token string, now time.Time, workType string) (Provider, bool) {
 	var grant Provider
 	if len(key) < 32 || len(token) > 4096 {
 		return grant, false
 	}
 	payload, encoded, ok := strings.Cut(token, ".")
 	tag, err := base64.RawURLEncoding.DecodeString(encoded)
-	if !ok || err != nil || !hmac.Equal(signature(key, payload), tag) {
+	if !ok || err != nil || !hmac.Equal(signature(key, payload, workType), tag) {
 		return grant, false
 	}
 	data, err := base64.RawURLEncoding.DecodeString(payload)
@@ -88,8 +107,8 @@ func VerifyProvider(key []byte, token string, now time.Time) (Provider, bool) {
 	return grant, grant.Expires > now.Unix() && grant.Expires <= now.Add(Lifetime).Unix()
 }
 
-func signature(key []byte, payload string) []byte {
+func signature(key []byte, payload, workType string) []byte {
 	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte("zonapp/provider-context/v1\x00" + payload))
+	_, _ = mac.Write([]byte("zonapp/" + workType + "-context/v1\x00" + payload))
 	return mac.Sum(nil)
 }

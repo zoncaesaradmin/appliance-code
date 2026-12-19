@@ -25,6 +25,7 @@ func (h Handler) members(w http.ResponseWriter, r *http.Request, actor, provider
 		if !decodeJSON(w, r, &input) {
 			return
 		}
+		input.EnrollWork = h.EnrollWork
 		if h.ZonityCatalog != nil {
 			input.ValidateZonityMembership = h.ZonityCatalog.ValidateZonityClaim
 		}

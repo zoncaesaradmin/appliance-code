@@ -21,6 +21,11 @@ Current functional boundaries:
   operator availability, provider participation, approval history and existing
   generic commerce. Do not duplicate membership or offering ownership across
   services.
+- Follow the accepted [Zonity Admin Team ADR](docs/adr/0015-zonity-office.md) for
+  Admin Team and Service Provider enrollment, authentication, roles and channels.
+  Enforce exclusive work type for each verified phone and authorize each
+  Admin Team action against the Zonity. Keep the current Internal provider
+  behavior until the [cutover plan](docs/zonity-office-plan.md) replaces it.
 - Provider profile completion is direct and needs no approval. Provider
   offering requests are auto-approved/enabled by default for now; manual policy
   and approval history remain reusable capabilities. Business tools are

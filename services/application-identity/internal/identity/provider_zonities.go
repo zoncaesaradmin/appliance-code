@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -28,6 +27,11 @@ type providerZonityPage struct {
 	Zonities       []managedZonity `json:"zonities"`
 	NextOffset     *int            `json:"next_offset,omitempty"`
 	PreviousOffset *int            `json:"previous_offset,omitempty"`
+}
+
+type memberProviderZonities struct {
+	Zonities            []managedZonity `json:"zonities"`
+	HasActiveMembership bool            `json:"has_active_membership"`
 }
 
 type providerZonityMemberStore interface {
@@ -117,57 +121,31 @@ func (h HTTPHandler) getProviderZonity(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h HTTPHandler) nearbyProviderZonities(w http.ResponseWriter, r *http.Request) {
+func (h HTTPHandler) listMemberProviderZonities(w http.ResponseWriter, r *http.Request) {
 	account, ok := h.providerZonityAccount(w, r)
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
-	latitude, latErr := strconv.ParseFloat(query.Get("latitude"), 64)
-	longitude, lonErr := strconv.ParseFloat(query.Get("longitude"), 64)
-	if latErr != nil || lonErr != nil || !validCoordinates(latitude, longitude) {
-		authError(w, r, http.StatusBadRequest, "Choose a valid location.")
+	memberships, ok := h.providerZonityMemberships(w, r, account, r.URL.Query().Get("application_user_id"))
+	if !ok {
 		return
 	}
-	offset := 0
-	if query.Has("offset") {
-		value, err := strconv.Atoi(query.Get("offset"))
-		if err != nil || value < 0 {
-			authError(w, r, http.StatusBadRequest, "Choose a valid Zonity page.")
+	result := memberProviderZonities{Zonities: make([]managedZonity, 0, len(memberships)), HasActiveMembership: len(memberships) > 0}
+	for _, membership := range memberships {
+		if !zonityIDPattern.MatchString(membership.ZoneID) {
+			continue
+		}
+		zone, err := h.Service.ownedZonity(r.Context(), account, membership.ZoneID)
+		if errors.Is(err, errOwnedZonityNotFound) {
+			continue
+		}
+		if err != nil {
+			authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
 			return
 		}
-		offset = value
+		result.Zonities = append(result.Zonities, managedZonity{ID: zone.ID, Name: zone.Name})
 	}
-	memberships, ok := h.providerZonityMemberships(w, r, account, query.Get("application_user_id"))
-	if !ok {
-		return
-	}
-	var memberZonities []string
-	for _, membership := range memberships {
-		if zonityIDPattern.MatchString(membership.ZoneID) {
-			memberZonities = append(memberZonities, membership.ZoneID)
-		}
-	}
-	if len(memberZonities) == 0 {
-		writeAuthJSON(w, http.StatusOK, providerZonityPage{Zonities: []managedZonity{}})
-		return
-	}
-	reader, ok := h.Service.geoZoneReader.(interface {
-		nearbyOwnedZonities(context.Context, string, float64, float64, []string, int) (providerZonityPage, error)
-	})
-	if !ok {
-		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
-		return
-	}
-	page, err := reader.nearbyOwnedZonities(r.Context(), account, latitude, longitude, memberZonities, offset)
-	if err != nil {
-		authError(w, r, http.StatusServiceUnavailable, "Zonities are unavailable.")
-		return
-	}
-	page.Zonities = slices.DeleteFunc(page.Zonities, func(zone managedZonity) bool {
-		return !hasProviderZonityMembership(memberships, zone.ID)
-	})
-	writeAuthJSON(w, http.StatusOK, page)
+	writeAuthJSON(w, http.StatusOK, result)
 }
 
 func (s *Service) ownedZonity(ctx context.Context, account, id string) (Zone, error) {

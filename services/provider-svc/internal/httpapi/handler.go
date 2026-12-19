@@ -27,6 +27,7 @@ type Handler struct {
 	Ready         func(context.Context) error
 	InternalAuth  string
 	ZonityCatalog providerZonityCatalog
+	EnrollWork    func(context.Context, string) error
 }
 
 func New(h Handler) (http.Handler, error) {
@@ -154,6 +155,9 @@ func writeProviderError(w http.ResponseWriter, r *http.Request, err error) bool 
 	case errors.Is(err, provider.ErrZonityClaimed):
 		code, message = http.StatusConflict, "Zonity already has an active internal provider"
 		problemCode = "zonity_already_claimed"
+	case errors.Is(err, provider.ErrWorkTypeConflict):
+		code, message = http.StatusConflict, "This phone is registered for Zonity Admin Team. Sign in with a different number."
+		problemCode = "work_type_conflict"
 	case errors.Is(err, provider.ErrConflict):
 		code, message = http.StatusConflict, "provider profile already exists"
 		problemCode = "provider_exists"

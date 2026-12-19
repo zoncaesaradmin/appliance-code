@@ -29,11 +29,10 @@ paths:
         '404': {$ref: '#/components/responses/ProviderSetupFailure'}
         '422': {$ref: '#/components/responses/ProviderSetupFailure'}
         '503': {$ref: '#/components/responses/ProviderSetupFailure'}
-  /internal/v1/provider-zonities/nearby:
+  /internal/v1/provider-zonities/memberships:
     get:
-      operationId: listNearbyOwnedProviderZonities
-      summary: List nearby owned Zonities where the claimant is an active member
-      description: Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
+      operationId: listMemberProviderZonities
+      summary: Resolve owned Zonities from the application's active membership records
       security: [{internalProviderAuth: []}]
       x-zon:
         owner: application-identity
@@ -41,15 +40,12 @@ paths:
         audiences: [service]
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/nearby}
+        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/memberships}
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
         - $ref: '#/components/parameters/ProviderZonityMember'
-        - {name: latitude, in: query, required: true, schema: {type: number, minimum: -90, maximum: 90}}
-        - {name: longitude, in: query, required: true, schema: {type: number, minimum: -180, maximum: 180}}
-        - $ref: '#/components/parameters/ProviderZonityOffset'
       responses:
-        '200': {$ref: '#/components/responses/ManagedProviderZonities'}
+        '200': {$ref: '#/components/responses/MemberProviderZonities'}
         '400': {$ref: '#/components/responses/ProviderSetupFailure'}
         '403': {$ref: '#/components/responses/ProviderSetupFailure'}
         '404': {$ref: '#/components/responses/ProviderSetupFailure'}
@@ -70,11 +66,11 @@ components:
       name: application_user_id
       in: query
       required: true
-      description: Canonical application identity whose active membership is checked.
+      description: Canonical phone-backed application user ID whose active membership is checked.
       schema: {type: string, pattern: '^[0-9a-f]{32}$'}
   responses:
     ManagedProviderZonities:
-      description: Nearby Zonity page with adjacent offsets when available.
+      description: Owned Zonity search page with adjacent offsets when available.
       content:
         application/json:
           schema:
@@ -87,6 +83,21 @@ components:
                 items: {$ref: '#/components/schemas/ManagedProviderZonity'}
               next_offset: {type: integer, minimum: 0}
               previous_offset: {type: integer, minimum: 0}
+    MemberProviderZonities:
+      description: Zonities available for setup and the caller's active membership status.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [zonities, has_active_membership]
+            properties:
+              zonities:
+                type: array
+                items: {$ref: '#/components/schemas/ManagedProviderZonity'}
+              has_active_membership:
+                type: boolean
+                description: Whether the application user has an active Zonity membership in this account, including memberships in Zonities unavailable for provider setup.
     ProviderSetupFailure:
       description: The provider or Zonity setup request could not be completed.
       content:

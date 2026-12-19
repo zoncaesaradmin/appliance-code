@@ -151,3 +151,38 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 		t.Fatal("the provider grant does not reach the workload")
 	}
 }
+
+func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
+	t.Parallel()
+	base := foundationArgs("ace-apps")
+	withoutProvider := renderChart(t, append(append([]string{}, base...),
+		"--set", "config.enabledCapabilities={application-identity,application-auth}",
+		"--set", "applicationServices.providerSvc.enabled=false")...)
+	work := findByKindAndName(withoutProvider, "IngressRoute", "identity-work")
+	if work == nil || findByKindAndName(withoutProvider, "Deployment", "provider-svc") != nil {
+		t.Fatal("shared login and Office API should exist without provider-svc")
+	}
+	routes := fmt.Sprint(at(work, "spec", "routes"))
+	if !strings.Contains(routes, "/api/provider/v1/office") || !strings.Contains(routes, "/api/provider/v1/auth/") {
+		t.Fatalf("missing shared work routes: %s", routes)
+	}
+	const appName = "mini-app-monthly-fee"
+	previous := renderChart(t, append(append([]string{}, base...), "--set-json", "miniApps="+monthlyBillsDescriptor())...)
+	if env := foundationEnv(foundationContainer(t, previous, appName)); env["ZONAPP_OFFICE_CONTEXT_ORIGIN"] != nil {
+		t.Fatal("previous Monthly Bills artifacts require the legacy billing context")
+	}
+	officeDescriptor := strings.Replace(monthlyBillsDescriptor(), "0.1.0", "0.1.6", 1)
+	docs := renderChart(t, append(base, "--set-json", "miniApps="+officeDescriptor)...)
+	env := foundationEnv(foundationContainer(t, docs, appName))
+	if origin := fmt.Sprint(env["ZONAPP_OFFICE_CONTEXT_ORIGIN"]["value"]); !strings.HasPrefix(origin, "http://identity.ace-apps.") {
+		t.Fatalf("unexpected Office context origin: %s", origin)
+	}
+	app := findByKindAndName(docs, "NetworkPolicy", appName)
+	identity := findByKindAndName(docs, "NetworkPolicy", "identity-allow")
+	if app == nil || identity == nil ||
+		!foundationAllows(app, "egress", "ace-apps", "identity", 8080) ||
+		!foundationAllows(identity, "ingress", "ace-apps", appName, 8080) ||
+		foundationAllows(identity, "ingress", "ace-apps", "mini-app-another", 8080) {
+		t.Fatal("Office app context requires a scoped network path")
+	}
+}

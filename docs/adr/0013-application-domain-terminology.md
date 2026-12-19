@@ -4,6 +4,9 @@
 - Date: 2026-12-02
 - Scope: application identity, GeoData integration, and future provider workflows
 
+[ADR 0015](0015-zonity-office.md) defines the planned Zonity Admin Team workspace,
+its shared Provider entry and the exclusive work type for a verified phone.
+
 ## Decision
 
 Use these names consistently:

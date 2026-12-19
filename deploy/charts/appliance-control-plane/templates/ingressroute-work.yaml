@@ -1,0 +1,23 @@
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") .Values.applicationServices.identity.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "appliance-control-plane.identityName" . }}-work
+  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  labels:
+    {{- include "appliance-control-plane.applicationIdentityLabels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.applicationServices.providerSvc.ingress.entryPoints | nindent 4 }}
+  routes:
+    - match: PathPrefix(`/api/provider/v1/auth/`) || Path(`/api/provider/v1/office`) || PathPrefix(`/api/provider/v1/office/`)
+      kind: Rule
+      priority: 110
+      services:
+        - name: {{ include "appliance-control-plane.identityName" . }}
+          port: {{ .Values.applicationServices.identity.service.port }}
+  {{- if .Values.applicationServices.providerSvc.ingress.tls.enabled }}
+  tls:
+    secretName: {{ .Values.applicationServices.providerSvc.ingress.tlsSecretName }}
+  {{- end }}
+{{- end }}

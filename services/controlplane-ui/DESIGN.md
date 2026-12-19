@@ -27,6 +27,12 @@ routes and the console versus application palette boundaries remain unchanged.
 - Provider login uses its own artwork, scoped CSS, copy, and OTP client. It does not accept appliance usernames or passwords.
 - Constraints: React/Vite, keep operator authentication separate from application identity; discovery map tiles are an onboarding-only online enhancement and the signed-in shell remains usable without them
 
+The planned [Zonity Admin Team](../../docs/adr/0015-zonity-office.md) reuses the
+Provider OTP entry. The signed-in work shell will show the registered work
+type, selected Zonity or business, and role. An Admin appointment starts
+with a request. Authorized inviters assign Staff roles. The existing Provider
+routes below describe the current implementation.
+
 ## Operator entry
 
 - Artifact type: authenticated service-network operations workspace
@@ -67,7 +73,7 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 | --- | --- | --- |
 | `/provider` | Dashboard; provider context and the same composed catalog read as enabled offerings | None |
 | `/provider/work` | Work; relies on resolved provider context | None |
-| `/provider/profile` | Profile uses provider context. Internal setup queries `GET /api/provider/v1/provider/eligible-zonities` after choosing a location. An approved internal profile shows the generated name and linked Zonity. | POST `/api/provider/v1/provider/providers` for external registration or an internal claim, PATCH `/api/provider/v1/provider/providers/{id}` for external profile edits. |
+| `/provider/profile` | Profile uses provider context. Internal setup queries `GET /api/provider/v1/provider/eligible-zonities` to find Zonities through the signed-in mobile identity. A sole eligible Zonity is shown for confirmation. The join link appears only when there is no active membership. | POST `/api/provider/v1/provider/providers` for external registration or an internal claim, PATCH `/api/provider/v1/provider/providers/{id}` for external profile edits. |
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings`, `/provider/operator-offerings` (bookmark alias) | Available offerings and enabled participation from the composed `GET /api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | `PATCH /api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}`, `POST /api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
 | `/provider/tools` and `/provider/tools/catalog` | Unified list in platform order; GET `/api/provider/v1/provider/providers/{id}/tools`, or GET `/api/provider/v1/provider/tools` before profile completion | PATCH `/api/provider/v1/provider/providers/{id}/tools/{tool}` |

@@ -23,9 +23,10 @@ const MaxInternalProviderAdmins = 3
 type zonityMembershipValidator func(ctx context.Context, accountID, userID, zonityID string) (ManagedZonity, error)
 
 type AddMemberInput struct {
-	UserID                   string                    `json:"user_id"`
-	Role                     string                    `json:"role"`
-	ValidateZonityMembership zonityMembershipValidator `json:"-"`
+	EnrollWork               func(context.Context, string) error `json:"-"`
+	UserID                   string                              `json:"user_id"`
+	Role                     string                              `json:"role"`
+	ValidateZonityMembership zonityMembershipValidator           `json:"-"`
 }
 
 type ManagedZonity struct {
@@ -179,7 +180,7 @@ func (s *PostgresStore) UnclaimedZonities(ctx context.Context, zones []ManagedZo
 	ids := make([]string, 0, len(zones))
 	for _, zone := range zones {
 		if !zonityIDPattern.MatchString(zone.ID) || strings.TrimSpace(zone.Name) == "" {
-			return nil, errors.New("invalid Zonity in nearby list")
+			return nil, errors.New("invalid Zonity in membership list")
 		}
 		ids = append(ids, zone.ID)
 	}

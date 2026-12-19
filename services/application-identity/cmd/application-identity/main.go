@@ -217,6 +217,7 @@ func main() {
 	}
 	authClient := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("auth service redirect rejected") }}
 	service := identity.NewOnboardingService(store, c.origin, identity.HTTPPrincipalResolver{URL: c.authServiceURL, Client: authClient})
+	service.SetWorkOrigin(c.providerOrigin)
 	if c.geoServiceURL != "" {
 		geoReader, geoErr := identity.NewHTTPGeoZoneReader(c.geoServiceURL, c.internalKey, &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("Geo service redirect rejected") }})
 		if geoErr != nil {
@@ -253,7 +254,7 @@ func main() {
 }
 
 func ensureSchema(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, schemaSQL)
+	_, err := db.ExecContext(ctx, schemaSQL+identity.WorkSchema)
 	return err
 }
 

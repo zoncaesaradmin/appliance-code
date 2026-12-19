@@ -233,7 +233,7 @@ components:
       name: application_user_id
       in: query
       required: true
-      description: Canonical application identity whose active membership is checked.
+      description: Canonical phone-backed application user ID whose active membership is checked.
       schema:
         type: string
         pattern: ^[0-9a-f]{32}$
@@ -568,6 +568,25 @@ components:
               updatedAt:
                 type: string
                 format: date-time
+    OfficeApproval:
+      description: The request was approved and its assignment persisted.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - status
+            properties:
+              status:
+                type: string
+                enum:
+                  - approved
+    OfficeFailure:
+      description: The work or Admin Team request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     OutreachOnboardingResult:
       description: Delivery adapter acceptance or eligibility skip.
       content:
@@ -613,7 +632,7 @@ components:
           schema:
             type: string
     ManagedProviderZonities:
-      description: Nearby Zonity page with adjacent offsets when available.
+      description: Owned Zonity search page with adjacent offsets when available.
       content:
         application/json:
           schema:
@@ -632,6 +651,26 @@ components:
               previous_offset:
                 type: integer
                 minimum: 0
+    MemberProviderZonities:
+      description: Zonities available for setup and the caller's active membership status.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - zonities
+              - has_active_membership
+            properties:
+              zonities:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagedProviderZonity'
+              has_active_membership:
+                type: boolean
+                description: >-
+                  Whether the application user has an active Zonity membership in this account, including
+                  memberships in Zonities unavailable for provider setup.
     ProviderSetupFailure:
       description: The provider or Zonity setup request could not be completed.
       content:
@@ -10322,6 +10361,325 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/menu-products
+  /api/provider/v1/office:
+    get:
+      operationId: listOfficeZonities
+      summary: List the Zonities where the signed-in identity can work with the Zonity Admin Team
+      security:
+        - providerSession: []
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/provider/v1/office
+      responses:
+        '200':
+          description: Current Admin Team grants and active memberships eligible for setup.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - work_type
+                  - zonities
+                  - eligible_zonities
+                  - apps
+                  - has_active_membership
+                properties:
+                  work_type:
+                    type: string
+                    enum:
+                      - ''
+                      - office
+                  has_active_membership:
+                    type: boolean
+                  zonities:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - name
+                        - role
+                      properties:
+                        id:
+                          $ref: '#/components/schemas/ProviderSetupZonityID'
+                        name:
+                          type: string
+                        role:
+                          type: string
+                          enum:
+                            - admin
+                            - staff
+                  eligible_zonities:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManagedProviderZonity'
+                  apps:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
+  /api/provider/v1/office/setup:
+    post:
+      operationId: setUpZonityOffice
+      summary: Request auto-approved appointment as the first Admin of the Zonity Admin Team
+      security:
+        - providerSession: []
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/provider/v1/office/setup
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - zonity_id
+              properties:
+                zonity_id:
+                  $ref: '#/components/schemas/ProviderSetupZonityID'
+      responses:
+        '200':
+          $ref: '#/components/responses/OfficeApproval'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '422':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
+  /api/provider/v1/office/members:
+    post:
+      operationId: appointZonityOfficeMember
+      summary: Nominate an Admin or add a Staff member to the selected Zonity Admin Team
+      security:
+        - providerSession: []
+      x-zon:
+        owner: application-identity
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /api/provider/v1/office/members
+      parameters:
+        - $ref: '#/components/parameters/ApplicationOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - zonity_id
+                - phone
+                - role
+              properties:
+                zonity_id:
+                  $ref: '#/components/schemas/ProviderSetupZonityID'
+                phone:
+                  type: string
+                  pattern: ^\+[1-9][0-9]{7,14}$
+                role:
+                  type: string
+                  enum:
+                    - admin
+                    - staff
+      responses:
+        '200':
+          $ref: '#/components/responses/OfficeApproval'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '401':
+          $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '422':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
+  /internal/v1/work/enroll-service-provider:
+    post:
+      operationId: enrollServiceProviderWork
+      summary: Register the verified identity for the Service Provider work type
+      security:
+        - internalProviderAuth: []
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/work/enroll-service-provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - application_user_id
+              properties:
+                application_user_id:
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+      responses:
+        '200':
+          description: The Service Provider work type is registered for the identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - work_type
+                properties:
+                  work_type:
+                    type: string
+                    enum:
+                      - service-provider
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
+  /internal/v1/zonapps/office-context:
+    get:
+      operationId: getOfficeAppContext
+      summary: Recheck the signed Admin Team app grant and return capabilities for one Zonity
+      security:
+        - providerAppGrant: []
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/zonapps/office-context
+      parameters:
+        - name: roster_zonity_id
+          in: query
+          description: Requires the Admin Team roster capability and must match the signed grant.
+          schema:
+            $ref: '#/components/schemas/ProviderSetupZonityID'
+      responses:
+        '200':
+          description: Admin Team capabilities scoped to the app, Zonity, account, actor and method.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - app
+                  - account
+                  - user
+                  - method
+                  - zonity
+                  - permissions
+                properties:
+                  app:
+                    type: string
+                  account:
+                    type: string
+                  user:
+                    type: string
+                  method:
+                    type: string
+                    enum:
+                      - GET
+                      - POST
+                      - PATCH
+                  zonity:
+                    $ref: '#/components/schemas/ManagedProviderZonity'
+                  permissions:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - office.app.use
+                        - office.app.manage
+                        - office.roster.read
+                  roster:
+                    type: object
+                    required:
+                      - zonity_name
+                      - members
+                    properties:
+                      zonity_name:
+                        type: string
+                      members:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - id
+                            - phone_suffix
+                          properties:
+                            id:
+                              type: string
+                            phone_suffix:
+                              type: string
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
   /api/v1/operator/providers/zonity-administrators:
     get:
       operationId: listOperatorZonityAdministrators
@@ -11188,11 +11546,10 @@ paths:
           $ref: '#/components/responses/ProviderSetupFailure'
         '503':
           $ref: '#/components/responses/ProviderSetupFailure'
-  /internal/v1/provider-zonities/nearby:
+  /internal/v1/provider-zonities/memberships:
     get:
-      operationId: listNearbyOwnedProviderZonities
-      summary: List nearby owned Zonities where the claimant is an active member
-      description: Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
+      operationId: listMemberProviderZonities
+      summary: Resolve owned Zonities from the application's active membership records
       security:
         - internalProviderAuth: []
       x-zon:
@@ -11204,28 +11561,13 @@ paths:
         capability: application-identity
         implementation:
           file: services/application-identity/internal/identity/http.go
-          registration: /internal/v1/provider-zonities/nearby
+          registration: /internal/v1/provider-zonities/memberships
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
         - $ref: '#/components/parameters/ProviderZonityMember'
-        - name: latitude
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: longitude
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - $ref: '#/components/parameters/ProviderZonityOffset'
       responses:
         '200':
-          $ref: '#/components/responses/ManagedProviderZonities'
+          $ref: '#/components/responses/MemberProviderZonities'
         '400':
           $ref: '#/components/responses/ProviderSetupFailure'
         '403':
@@ -11334,15 +11676,33 @@ paths:
   /api/provider/v1/auth/session:
     get:
       operationId: getProviderSession
-      summary: Check the provider cookie session
+      summary: Resolve the shared work sign-in and its registered work type
       x-zon-owner: auth-service
       security:
         - providerSession: []
       responses:
         '200':
-          $ref: '#/components/responses/ApplicationSessionValid'
+          description: The current work session. An empty work type allows setup.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - authenticated
+                properties:
+                  authenticated:
+                    type: boolean
+                  work_type:
+                    type: string
+                    enum:
+                      - ''
+                      - office
+                      - service-provider
         '401':
           $ref: '#/components/responses/ApplicationAuthUnauthorized'
+        '403':
+          $ref: '#/components/responses/ApplicationAuthForbidden'
         '503':
           $ref: '#/components/responses/ApplicationAuthUnavailable'
       x-zon:
@@ -11441,27 +11801,11 @@ paths:
       operationId: listEligibleProviderZonities
       summary: List Zonities available for internal provider setup
       description: >-
-        Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied
-        location, ordered nearest first. Lists only Zonities where the caller is an active member and the
-        Zonity has no active internal provider. A page may be empty even when a next offset is available.
-        Before a location is chosen, omit both coordinates and the offset to receive an empty page. When
-        searching, supply both coordinates.
+        Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the
+        caller is an active member and the Zonity has no active internal provider. An empty list can accompany
+        an active membership when its Zonity is unavailable for setup.
       security:
         - providerSession: []
-      parameters:
-        - name: latitude
-          in: query
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: longitude
-          in: query
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - $ref: '#/components/parameters/ProviderZonityOffset'
       x-zon:
         owner: provider-svc
         visibility: public
@@ -11473,7 +11817,7 @@ paths:
           registration: /api/provider/v1/provider/eligible-zonities
       responses:
         '200':
-          $ref: '#/components/responses/ManagedProviderZonities'
+          $ref: '#/components/responses/MemberProviderZonities'
         '400':
           $ref: '#/components/responses/ProviderSetupFailure'
         '401':

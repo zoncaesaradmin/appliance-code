@@ -72,10 +72,12 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	ready := servicehealth.SchemaReadiness(initialized, db.PingContext)
 	options := httpapi.Handler{Store: store, Ready: ready, InternalAuth: internalAuth}
 	if identityURL := os.Getenv("PROVIDER_SVC_IDENTITY_URL"); identityURL != "" {
-		options.ZonityCatalog, err = httpapi.NewHTTPProviderZonityCatalog(identityURL, internalAuth)
+		identity, err := httpapi.NewHTTPProviderZonityCatalog(identityURL, internalAuth)
 		if err != nil {
 			return err
 		}
+		options.ZonityCatalog = identity
+		options.EnrollWork = identity.EnrollServiceProvider
 	}
 	handler, err := httpapi.New(options)
 	if err != nil {

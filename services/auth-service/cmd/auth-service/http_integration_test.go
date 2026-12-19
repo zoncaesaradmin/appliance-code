@@ -113,6 +113,35 @@ func TestPrivatePostgresHTTPAuthentication(t *testing.T) {
 	}
 }
 
+func TestVerifiedMobileSharesApplicationUserAcrossAudiences(t *testing.T) {
+	db := testdb.Start(t).Open(t, authSchemaSQL)
+	store := newAuthStore(db, []byte(strings.Repeat("r", 32)))
+	now := time.Now()
+	var userID, account string
+	for _, flow := range []authFlow{appFlow(authHandler{}), providerFlow(authHandler{})} {
+		id, err := newChallengeID()
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest := createChallenge([]byte("fixture-key"), id, "123456")
+		if err := store.createChallenge(t.Context(), id, "+19999990003", digest, now.Add(time.Minute), "fixture-client", flow.ChannelID, flow.Audience); err != nil {
+			t.Fatal(err)
+		}
+		token, err := store.verify(t.Context(), id, digest, now, now.Add(time.Hour), flow.ChannelID, flow.Audience)
+		if err != nil {
+			t.Fatal(err)
+		}
+		principal, err := store.resolveSession(t.Context(), token, now)
+		if err != nil || principal.UserID == "" || principal.OperatorAccountID == "" || !principal.matches(flow.ChannelID, flow.Audience) {
+			t.Fatalf("unexpected %s session: %+v (%v)", flow.Audience, principal, err)
+		}
+		if userID != "" && (principal.UserID != userID || principal.OperatorAccountID != account) {
+			t.Fatal("the same verified mobile resolved to a different application identity")
+		}
+		userID, account = principal.UserID, principal.OperatorAccountID
+	}
+}
+
 func TestPrivatePostgresHTTPAudienceIsolation(t *testing.T) {
 	cluster := testdb.Start(t)
 	for _, tc := range []struct{ name, channel, audience, path, cookie string }{

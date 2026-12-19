@@ -14,7 +14,7 @@ import (
 
 type claimUserStore struct {
 	DomainStore
-	memberZone string
+	memberZones []ActiveMembership
 }
 
 func (claimUserStore) GetOnboardingState(_ context.Context, actor string) (string, error) {
@@ -26,7 +26,7 @@ func (claimUserStore) GetOnboardingState(_ context.Context, actor string) (strin
 
 func (s claimUserStore) ListActiveMemberships(_ context.Context, actor, account string) ([]ActiveMembership, error) {
 	if actor == strings.Repeat("1", 32) && account == "operator-a" {
-		return []ActiveMembership{{ZoneID: s.memberZone}}, nil
+		return s.memberZones, nil
 	}
 	return nil, nil
 }
@@ -47,16 +47,6 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var data any
 		switch r.URL.Path {
-		case "/internal/v1/geodata/zones/search":
-			q := r.URL.Query()
-			if q.Get("radius_km") != "10" || q.Get("latitude") != "12.9" || q.Get("longitude") != "77.6" || q.Get("owned_only") != "true" || q.Get("limit") != "25" || q.Get("ids") != ownedID {
-				t.Errorf("unexpected nearby query: %s", r.URL)
-			}
-			options := []managedZonity{{ID: ownedID, Name: owned.Name}}
-			if q.Get("offset") == "25" {
-				options = []managedZonity{}
-			}
-			data = map[string]any{"zonities": options, "total": 1}
 		case "/internal/v1/geodata/zones/" + ownedID:
 			data = owned
 		case "/internal/v1/geodata/zones/" + anotherID:
@@ -77,7 +67,8 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strings.Repeat("p", 48)
-	handler := HTTPHandler{Service: &Service{geoZoneReader: reader, store: claimUserStore{memberZone: ownedID}}, ProviderInternalKey: key}
+	memberships := []ActiveMembership{{ZoneID: ownedID}, {ZoneID: sharedID}}
+	handler := HTTPHandler{Service: &Service{geoZoneReader: reader, store: claimUserStore{memberZones: memberships}}, ProviderInternalKey: key}
 	call := func(endpoint string, query url.Values, credential string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		query.Set("operator_account_id", account)
@@ -99,21 +90,26 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	if err := json.Unmarshal(resolved.Body.Bytes(), &zone); err != nil || zone.ID != ownedID || zone.Name != owned.Name {
 		t.Fatalf("unexpected authoritative Zonity: %+v, %v", zone, err)
 	}
-	call(path+"/nearby", url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}}, "unauthenticated", http.StatusForbidden)
-	call(path+"/nearby", url.Values{}, key, http.StatusBadRequest)
-	call(path+"/nearby", url.Values{"latitude": {"12.9"}, "longitude": {"NaN"}}, key, http.StatusBadRequest)
-	query := url.Values{"latitude": {"12.9"}, "longitude": {"77.6"}, "application_user_id": {strings.Repeat("1", 32)}}
-	nearby := call(path+"/nearby", query, key, http.StatusOK)
-	var first providerZonityPage
-	if err := json.Unmarshal(nearby.Body.Bytes(), &first); err != nil || len(first.Zonities) != 1 ||
-		first.Zonities[0].ID != ownedID || first.NextOffset != nil || first.PreviousOffset != nil {
-		t.Fatalf("unexpected first nearby page: %s (%v)", nearby.Body, err)
+	memberPath := path + "/memberships"
+	memberQuery := url.Values{"application_user_id": {strings.Repeat("1", 32)}}
+	call(memberPath, memberQuery, "unauthenticated", http.StatusForbidden)
+	call(memberPath, url.Values{}, key, http.StatusBadRequest)
+	call(memberPath, url.Values{"application_user_id": {strings.Repeat("9", 32)}}, key, http.StatusNotFound)
+	assertMembership := func(query url.Values, active bool, count int) memberProviderZonities {
+		t.Helper()
+		recorder := call(memberPath, query, key, http.StatusOK)
+		var result memberProviderZonities
+		if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil || result.Zonities == nil ||
+			len(result.Zonities) != count || result.HasActiveMembership != active {
+			t.Fatalf("unexpected membership result: %s (%v)", recorder.Body, err)
+		}
+		return result
 	}
-	query.Set("offset", "25")
-	nearby = call(path+"/nearby", query, key, http.StatusOK)
-	var second providerZonityPage
-	if err := json.Unmarshal(nearby.Body.Bytes(), &second); err != nil || second.Zonities == nil || len(second.Zonities) != 0 ||
-		second.NextOffset != nil || second.PreviousOffset == nil || *second.PreviousOffset != 0 {
-		t.Fatalf("unexpected second nearby page: %s (%v)", nearby.Body, err)
+	result := assertMembership(memberQuery, true, 1)
+	if result.Zonities[0] != (managedZonity{ID: ownedID, Name: owned.Name}) {
+		t.Fatalf("unexpected owned Zonity: %+v", result.Zonities[0])
 	}
+	assertMembership(url.Values{"application_user_id": {strings.Repeat("2", 32)}}, false, 0)
+	handler.Service.store = claimUserStore{memberZones: []ActiveMembership{{ZoneID: sharedID}}}
+	assertMembership(memberQuery, true, 0)
 }

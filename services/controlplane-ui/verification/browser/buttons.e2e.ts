@@ -165,7 +165,7 @@ for (const viewport of [narrow, desktop]) {
 
 for (const audience of [
   { name: "customer", path: "/app", phone: "Mobile number", verify: "Continue" },
-  { name: "provider", path: "/provider", phone: "Provider mobile number", verify: "Continue to provider workspace" }
+  { name: "provider", path: "/provider", phone: "Work mobile number", verify: "Continue to workspace" }
 ]) {
   test(`${audience.name} sign-in uses the workspace buttons through OTP recovery`, async ({ page, arrange }) => {
     await arrange();

@@ -10,15 +10,6 @@ spec:
   entryPoints:
     {{- toYaml .Values.applicationServices.providerSvc.ingress.entryPoints | nindent 4 }}
   routes:
-    {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
-    - match: PathPrefix(`/api/provider/v1/auth/`)
-      kind: Rule
-      priority: 110
-      services:
-        - name: {{ include "appliance-control-plane.identityName" . }}
-          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
-          port: {{ .Values.applicationServices.identity.service.port }}
-    {{- end }}
     - match: PathPrefix(`/api/provider/v1/provider/`)
       kind: Rule
       middlewares:

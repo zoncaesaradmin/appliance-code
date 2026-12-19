@@ -22,6 +22,10 @@ This document records browser-visible UI boundaries and the control-plane
 authentication calls behind them. UI pages remain in the control-plane UI
 image; product APIs remain owned and authorized by the control plane.
 
+For the planned shared work sign-in and distinct Admin Team and Service Provider
+workspaces, see the [Zonity Admin Team ADR](adr/0015-zonity-office.md) and
+[cutover plan](zonity-office-plan.md). The table records current routes.
+
 | Browser route | UI entry | Authentication | Downstream API | Result |
 | --- | --- | --- | --- | --- |
 | Customer origin `/` | Application React entry | Restores the customer cookie session; otherwise `/app/login` | Application identity/authentication services | Customer/member workspace at `/app` or customer login |
@@ -55,9 +59,11 @@ image; product APIs remain owned and authorized by the control plane.
 | `/provider/dashboard/{slug}` | `OfferingStatisticsPage` | Provider session and enabled participation for the selected provider | Shared provider catalog and order statistics reads. Registered offering modules can supply their own authorized dashboard. | Shows day, month, all-time and status counts. Generic commerce uses UTC for reporting. |
 | `/provider/work` | `ProviderWork` | Provider session and selected-provider context | Provider offering catalog and `GET`, `PATCH /api/provider/v1/offering/work` | Identifies the selected business, shows order status on the collapsed row, and distinguishes an empty queue, failed load and unavailable capability. Authorized staff act in the expanded order, with filters and scope retained on reconciliation. |
 | `/provider/menus` | `ProviderMenusPage`, reached from the Menus tab | Admin of the selected provider | Provider catalog and provider menu items | Lists eligible menus for the selected business and links external providers to their coverage workspace. Add, edit, price and publication controls operate on each offering’s menu. |
-| `/provider/profile` and first-time `/provider` | `ProviderProfilePage` | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` for external profile edits. Internal setup uses `GET /api/provider/v1/provider/eligible-zonities` and posts the internal provider type and Zonity ID to the provider collection. | Internal setup lists nearby, unclaimed Zonities where the user is an active member. An eligible request is automatically approved, and the profile shows the generated name and linked Zonity. |
+| `/provider/profile` and first-time `/provider` | `ProviderProfilePage` | Provider session | `GET /api/provider/v1/provider/me`, `POST /api/provider/v1/provider/providers`, `PATCH /api/provider/v1/provider/providers/{id}` for external profile edits. Internal setup uses `GET /api/provider/v1/provider/eligible-zonities` and posts the internal provider type and Zonity ID to the provider collection. | Matches active memberships using the signed-in mobile identity. Shows a sole eligible Zonity for confirmation or a picker when several match. The join link appears only when there is no active membership. |
 | `/provider/settings`, `/provider/settings/zonities` (bookmark alias) | `ProviderSettingsPage`, reached from Account → Settings | Admin of the selected external provider | `GET /api/provider/v1/provider/me`, `PATCH /api/provider/v1/provider/providers/{id}/settings` | One form for provider location and serving radius. The shared map or device location supplies the coordinates. Save validates the document and updates the active provider context. For internal providers, a bookmark shows the linked Zonity in Profile. |
 | `/provider/zonities` | `ProviderZonitiesPage`, reached from Account → Zonities we serve or Menus | Admin of the selected external provider | Provider catalog, nearby Zonity and offering coverage APIs | External providers see their configured radius and manage offering coverage per Zonity, including existing coverage outside the radius. Feedback appears with the affected Zonity. For internal providers, a bookmark opens Profile. |
+| `/provider/work-type` | Shared Provider sign-in | Verified work session with no registered work type | Provider session API | Choose Zonity Admin Team setup or a Service Provider profile. |
+| `/provider/office` | Zonity Admin Team via the shared Provider sign-in | Verified work session with a Zonity Admin Team assignment, or an eligible member requesting setup | Application Identity Office API | Admins manage team access and open installed tools for the selected Zonity. Staff see the tools available in their assigned Zonity. |
 | `/provider/notifications` | Notifications bell in the provider header | Provider session | No provider notification feed yet | Shows the provider notifications page. |
 | `/provider/users` | Staff, reached from the provider admin’s Account menu | Admin of the selected provider | `GET`, `POST /api/provider/v1/provider/providers/{providerID}/users` | Shows readable team roles and statuses. Add staff opens the existing account-reference form. Other roles see My roles. |
 | `/provider/roles` | My roles in the staff Account menu | Provider audience session | `GET /api/provider/v1/provider/me?provider_id={providerID}` via the shared provider selector | Shows the signed-in user’s role for the selected provider. Each provider is selectable independently. |
@@ -222,9 +228,9 @@ coverage, the cart, purchases and order progress.
 
 An internal provider administrator can issue bills for the managed Zonity.
 To set up the provider, use the same mobile number to join the Zonity in the
-customer app. Once membership is active, choose **Internal provider** in the
-provider profile and search near the Zonity. **Request to manage** creates the
-provider profile and links the Zonity on approval.
+customer app. Choose **Internal provider** in the provider profile to look up
+the active membership. **Request to manage** confirms the matched Zonity and
+creates the linked provider profile when eligible.
 
 | Workspace route | Behavior |
 | --- | --- |

@@ -2438,6 +2438,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the Zonities where the signed-in identity can work with the Zonity Admin Team */
+        get: operations["listOfficeZonities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/office/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request auto-approved appointment as the first Admin of the Zonity Admin Team */
+        post: operations["setUpZonityOffice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/office/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nominate an Admin or add a Staff member to the selected Zonity Admin Team */
+        post: operations["appointZonityOfficeMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/work/enroll-service-provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register the verified identity for the Service Provider work type */
+        post: operations["enrollServiceProviderWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/zonapps/office-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recheck the signed Admin Team app grant and return capabilities for one Zonity */
+        get: operations["getOfficeAppContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/providers/zonity-administrators": {
         parameters: {
             query?: never;
@@ -2695,18 +2780,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/v1/provider-zonities/nearby": {
+    "/internal/v1/provider-zonities/memberships": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List nearby owned Zonities where the claimant is an active member
-         * @description Returns a distance-ordered page within 10 km. Membership filtering can leave a page empty.
-         */
-        get: operations["listNearbyOwnedProviderZonities"];
+        /** Resolve owned Zonities from the application's active membership records */
+        get: operations["listMemberProviderZonities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2776,7 +2858,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check the provider cookie session */
+        /** Resolve the shared work sign-in and its registered work type */
         get: operations["getProviderSession"];
         put?: never;
         post?: never;
@@ -2831,7 +2913,7 @@ export interface paths {
         };
         /**
          * List Zonities available for internal provider setup
-         * @description Returns a page of Zonities owned by the caller's operator account within 10 km of the supplied location, ordered nearest first. Lists only Zonities where the caller is an active member and the Zonity has no active internal provider. A page may be empty even when a next offset is available. Before a location is chosen, omit both coordinates and the offset to receive an empty page. When searching, supply both coordinates.
+         * @description Uses the phone-backed application user ID from the provider session. Lists owned Zonities where the caller is an active member and the Zonity has no active internal provider. An empty list can accompany an active membership when its Zonity is unavailable for setup.
          */
         get: operations["listEligibleProviderZonities"];
         put?: never;
@@ -4730,6 +4812,27 @@ export interface components {
                 };
             };
         };
+        /** @description The request was approved and its assignment persisted. */
+        OfficeApproval: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "approved";
+                };
+            };
+        };
+        /** @description The work or Admin Team request could not be completed. */
+        OfficeFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Delivery adapter acceptance or eligibility skip. */
         OutreachOnboardingResult: {
             headers: {
@@ -4773,7 +4876,7 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Nearby Zonity page with adjacent offsets when available. */
+        /** @description Owned Zonity search page with adjacent offsets when available. */
         ManagedProviderZonities: {
             headers: {
                 [name: string]: unknown;
@@ -4783,6 +4886,19 @@ export interface components {
                     zonities: components["schemas"]["ManagedProviderZonity"][];
                     next_offset?: number;
                     previous_offset?: number;
+                };
+            };
+        };
+        /** @description Zonities available for setup and the caller's active membership status. */
+        MemberProviderZonities: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    zonities: components["schemas"]["ManagedProviderZonity"][];
+                    /** @description Whether the application user has an active Zonity membership in this account, including memberships in Zonities unavailable for provider setup. */
+                    has_active_membership: boolean;
                 };
             };
         };
@@ -4816,7 +4932,7 @@ export interface components {
         ProviderZonityAccount: string;
         /** @description Offset returned by the previous result page. */
         ProviderZonityOffset: number;
-        /** @description Canonical application identity whose active membership is checked. */
+        /** @description Canonical phone-backed application user ID whose active membership is checked. */
         ProviderZonityMember: string;
     };
     requestBodies: {
@@ -10407,6 +10523,179 @@ export interface operations {
             };
         };
     };
+    listOfficeZonities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Admin Team grants and active memberships eligible for setup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        work_type: "" | "office";
+                        has_active_membership: boolean;
+                        zonities: {
+                            id: components["schemas"]["ProviderSetupZonityID"];
+                            name: string;
+                            /** @enum {string} */
+                            role: "admin" | "staff";
+                        }[];
+                        eligible_zonities: components["schemas"]["ManagedProviderZonity"][];
+                        apps: string[];
+                    };
+                };
+            };
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    setUpZonityOffice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["OfficeApproval"];
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            422: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    appointZonityOfficeMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zonity_id: components["schemas"]["ProviderSetupZonityID"];
+                    phone: string;
+                    /** @enum {string} */
+                    role: "admin" | "staff";
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["OfficeApproval"];
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            422: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    enrollServiceProviderWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    application_user_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Service Provider work type is registered for the identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        work_type: "service-provider";
+                    };
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    getOfficeAppContext: {
+        parameters: {
+            query?: {
+                /** @description Requires the Admin Team roster capability and must match the signed grant. */
+                roster_zonity_id?: components["schemas"]["ProviderSetupZonityID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Admin Team capabilities scoped to the app, Zonity, account, actor and method. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        app: string;
+                        account: string;
+                        user: string;
+                        /** @enum {string} */
+                        method: "GET" | "POST" | "PATCH";
+                        zonity: components["schemas"]["ManagedProviderZonity"];
+                        permissions: ("office.app.use" | "office.app.manage" | "office.roster.read")[];
+                        roster?: {
+                            zonity_name: string;
+                            members: {
+                                id: string;
+                                phone_suffix: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
     listOperatorZonityAdministrators: {
         parameters: {
             query?: {
@@ -11035,7 +11324,7 @@ export interface operations {
             query: {
                 operator_account_id: components["parameters"]["ProviderZonityAccount"];
                 zonity_id: components["schemas"]["ProviderSetupZonityID"];
-                /** @description Canonical application identity whose active membership is checked. */
+                /** @description Canonical phone-backed application user ID whose active membership is checked. */
                 application_user_id: components["parameters"]["ProviderZonityMember"];
             };
             header?: never;
@@ -11060,16 +11349,12 @@ export interface operations {
             503: components["responses"]["ProviderSetupFailure"];
         };
     };
-    listNearbyOwnedProviderZonities: {
+    listMemberProviderZonities: {
         parameters: {
             query: {
                 operator_account_id: components["parameters"]["ProviderZonityAccount"];
-                /** @description Canonical application identity whose active membership is checked. */
+                /** @description Canonical phone-backed application user ID whose active membership is checked. */
                 application_user_id: components["parameters"]["ProviderZonityMember"];
-                latitude: number;
-                longitude: number;
-                /** @description Offset returned by the previous result page. */
-                offset?: components["parameters"]["ProviderZonityOffset"];
             };
             header?: never;
             path?: never;
@@ -11077,7 +11362,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["ManagedProviderZonities"];
+            200: components["responses"]["MemberProviderZonities"];
             400: components["responses"]["ProviderSetupFailure"];
             403: components["responses"]["ProviderSetupFailure"];
             404: components["responses"]["ProviderSetupFailure"];
@@ -11155,8 +11440,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["ApplicationSessionValid"];
+            /** @description The current work session. An empty work type allows setup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        authenticated: boolean;
+                        /** @enum {string} */
+                        work_type?: "" | "office" | "service-provider";
+                    };
+                };
+            };
             401: components["responses"]["ApplicationAuthUnauthorized"];
+            403: components["responses"]["ApplicationAuthForbidden"];
             503: components["responses"]["ApplicationAuthUnavailable"];
         };
     };
@@ -11239,19 +11537,14 @@ export interface operations {
     };
     listEligibleProviderZonities: {
         parameters: {
-            query?: {
-                latitude?: number;
-                longitude?: number;
-                /** @description Offset returned by the previous result page. */
-                offset?: components["parameters"]["ProviderZonityOffset"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["ManagedProviderZonities"];
+            200: components["responses"]["MemberProviderZonities"];
             400: components["responses"]["ProviderSetupFailure"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

@@ -13,6 +13,11 @@ sequences the next composition, account-scope, configuration, UI and lifecycle
 cleanup across all three repositories. Full local API verification remains an
 explicit target or the release scripts' opt-in `--verify-local` option.
 
+The [Zonity Admin Team ADR](adr/0015-zonity-office.md) defines the successor to
+Internal provider. Use the [cutover plan](zonity-office-plan.md) for staged
+implementation. The ownership and approval behavior below describe the
+current foundation.
+
 ## Ownership
 
 Provider service owns profiles, staff authorization, and business-tool preferences.
@@ -53,9 +58,11 @@ preferences. The default approval policy completes provider approval and
 enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
 
-Standard registration creates an external provider. An authenticated provider user
-can request to manage a nearby Zonity where they are an active member and
-the user's operator account owns the Zonity. The
+Standard registration creates an external provider. An authenticated provider
+can request to manage a Zonity they already belong to and their operator
+account owns. The lookup uses the canonical application user ID associated
+with the verified mobile number. Zonity memberships and internal provider
+administrator records use that same ID. The
 current policy approves the claim automatically and records it with the new
 provider, Zonity link and first provider administrator in one transaction.
 Each Zonity can have one active internal provider. The team uses the existing

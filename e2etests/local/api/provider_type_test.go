@@ -29,6 +29,26 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	billingKeyRaw := []byte(strings.Repeat("i", 32))
 	billingKey := base64.StdEncoding.EncodeToString(billingKeyRaw)
 	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/v1/work/enroll-service-provider" {
+			if r.Method != http.MethodPost || r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			var input struct {
+				User string `json:"application_user_id"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if input.User == member {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{"work_type": "service-provider"})
+			return
+		}
 		query := r.URL.Query()
 		if query.Get("operator_account_id") != account || (query.Has("zonity_id") && query.Get("zonity_id") != zone) {
 			http.Error(w, "unexpected identity scope", http.StatusNotFound)
@@ -36,13 +56,13 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/internal/v1/provider-zonities/nearby":
+		case "/internal/v1/provider-zonities/memberships":
 			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
 			zones := []map[string]string{{"id": zone, "name": "Terrace Commons"}}
-			_ = json.NewEncoder(w).Encode(map[string]any{"zonities": zones})
+			_ = json.NewEncoder(w).Encode(map[string]any{"zonities": zones, "has_active_membership": true})
 		case "/internal/v1/provider-zonities":
 			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
 				w.WriteHeader(http.StatusNotFound)
@@ -101,23 +121,25 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	ph, oh := headers("provider", admin), headers("operator", staff)
 	ph.Set("Origin", "https://provider.example.test")
 	root := "/api/provider/v1/provider"
-	initial := call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
-	if zones, ok := initial["zonities"].([]any); !ok || len(zones) != 0 {
-		t.Fatalf("setup without a location should return an empty list: %+v", initial)
-	}
 	external := call(provider, "POST", root+"/providers", ph, map[string]string{"name": "Delivery business"}, 201)
 	claim := map[string]string{"provider_type": "internal", "zonity_id": zone}
 	other := headers("provider", member)
 	other.Set("Origin", ph.Get("Origin"))
-	eligible := call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
-	if len(eligible["zonities"].([]any)) != 1 {
-		t.Fatalf("expected one eligible Zonity before setup: %+v", eligible)
+	call(provider, "POST", root+"/providers", other, map[string]string{"name": "Conflicting work identity"}, 409)
+	if out := call(provider, "GET", root+"/providers", other, nil, 200); len(out["providers"].([]any)) != 0 {
+		t.Fatalf("rejected work enrollment left a provider grant: %+v", out)
+	}
+	call(provider, "POST", root+"/providers/"+external["id"].(string)+"/users", ph,
+		map[string]string{"user_id": member, "role": "provider-operator"}, 409)
+	eligible := call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
+	if len(eligible["zonities"].([]any)) != 1 || eligible["has_active_membership"] != true {
+		t.Fatalf("expected an eligible Zonity from the active membership: %+v", eligible)
 	}
 	internal := call(provider, "POST", root+"/providers", ph, claim, 201)
 	call(provider, "POST", root+"/providers", other, claim, 409)
-	eligible = call(provider, "GET", root+"/eligible-zonities?latitude=12.9&longitude=77.6", ph, nil, 200)
-	if len(eligible["zonities"].([]any)) != 0 {
-		t.Fatalf("already managed Zonity still appeared in setup: %+v", eligible)
+	eligible = call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
+	if len(eligible["zonities"].([]any)) != 0 || eligible["has_active_membership"] != true {
+		t.Fatalf("claim should leave an active membership but no eligible Zonity: %+v", eligible)
 	}
 	if external["provider_type"] != "external" || internal["provider_type"] != "internal" ||
 		internal["name"] != "Terrace Commons Administration" {

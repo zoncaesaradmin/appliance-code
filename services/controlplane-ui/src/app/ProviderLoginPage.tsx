@@ -9,7 +9,7 @@ import {
   type PhoneCountry
 } from "../lib/phoneNumber";
 
-export function ProviderLoginPage(props: { onAuthenticated: () => void }): React.JSX.Element {
+export function ProviderLoginPage(props: { onAuthenticated: () => void | Promise<void> }): React.JSX.Element {
   const [phoneCountryCode, setPhoneCountryCode] = useState<string>(DEFAULT_PHONE_COUNTRY.code);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [challengeID, setChallengeID] = useState("");
@@ -43,6 +43,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
             </span>
           </header>
           <h1>{challengeID ? "Verify your number." : "Provider Sign-In"}</h1>
+          {!challengeID && <p>Sign in to Zonity Admin Team or Service Provider.</p>}
           {!challengeID ? (
             <form onSubmit={(event) => {
               event.preventDefault();
@@ -65,7 +66,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
                 .finally(() => setBusy(false));
             }}>
               <div className="provider-login__controls provider-login__controls--phone" style={{ "--national-length": phoneCountry.maxDigits, "--dial-length": phoneCountry.dialCode.length } as React.CSSProperties}>
-                <label className="workspace-auth__field-label" htmlFor="provider-phone">Provider mobile number</label>
+                <label className="workspace-auth__field-label" htmlFor="provider-phone">Work mobile number</label>
                 <div className="provider-login__phone-input">
                   <label className="provider-login__country" htmlFor="provider-country">
                     <span className="provider-login__country-flag" aria-hidden="true">{phoneCountry.flag}</span>
@@ -107,7 +108,7 @@ export function ProviderLoginPage(props: { onAuthenticated: () => void }): React
                   aria-invalid={!!error && codeDigits.length !== VERIFICATION_CODE_LENGTH || undefined}
                   className="workspace-input" type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={VERIFICATION_CODE_LENGTH} value={codeDigits} onChange={(event) => { setCode(nationalDigits(event.target.value, VERIFICATION_CODE_LENGTH)); setError(""); }} required />
                 {error ? <p className="form-error" id={errorID} role="alert">{error}</p> : null}
-                <button className="button button--primary workspace-auth__submit" type="submit" aria-disabled={busy || undefined}><span>{busy ? "Verifying…" : "Continue to provider workspace"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
+                <button className="button button--primary workspace-auth__submit" type="submit" aria-disabled={busy || undefined}><span>{busy ? "Verifying…" : "Continue to workspace"}</span><svg aria-hidden="true" viewBox="0 0 20 20" focusable="false"><path d="M4 10h10M10 5l5 5-5 5" /></svg></button>
                 <button className="button button--secondary workspace-auth__secondary" type="button" onClick={() => { setChallengeID(""); setCode(""); setError(""); }}>Use a different number</button>
               </div>
             </form>

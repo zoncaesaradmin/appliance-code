@@ -3,6 +3,7 @@
     "offering": "monthly-fee",
     "providerType": "internal",
     "memberRoster": true,
+    "officeSince": "0.1.6",
     "audiences": ["customer", "provider"]
   }
 }

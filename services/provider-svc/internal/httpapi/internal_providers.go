@@ -18,7 +18,7 @@ import (
 
 type providerZonityCatalog interface {
 	ValidateZonityClaim(context.Context, string, string, string) (provider.ManagedZonity, error)
-	ListNearbyOwnedZonities(context.Context, string, string, url.Values) (eligibleZonityPage, error)
+	ListMemberZonities(context.Context, string, string) (eligibleZonityResult, error)
 }
 
 type HTTPProviderZonityCatalog struct {
@@ -66,26 +66,21 @@ func (v *HTTPProviderZonityCatalog) ValidateZonityClaim(ctx context.Context, acc
 	return zonity, nil
 }
 
-func (v *HTTPProviderZonityCatalog) ListNearbyOwnedZonities(ctx context.Context, account, actor string, filters url.Values) (eligibleZonityPage, error) {
+func (v *HTTPProviderZonityCatalog) ListMemberZonities(ctx context.Context, account, actor string) (eligibleZonityResult, error) {
 	query := url.Values{"operator_account_id": {account}, "application_user_id": {actor}}
-	for _, field := range []string{"latitude", "longitude", "offset"} {
-		if filters.Has(field) {
-			query[field] = filters[field]
-		}
-	}
-	var response eligibleZonityPage
-	code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities/nearby", query, &response)
+	var response eligibleZonityResult
+	code, err := v.readIdentity(ctx, "/internal/v1/provider-zonities/memberships", query, &response)
 	if code == http.StatusBadRequest {
-		return eligibleZonityPage{}, provider.ErrInvalid
+		return eligibleZonityResult{}, provider.ErrInvalid
 	}
 	if code == http.StatusNotFound {
-		return eligibleZonityPage{}, provider.ErrForbidden
+		return eligibleZonityResult{}, provider.ErrForbidden
 	}
 	if err != nil {
-		return eligibleZonityPage{}, err
+		return eligibleZonityResult{}, err
 	}
-	if response.Zonities == nil {
-		return eligibleZonityPage{}, errors.New("identity did not return a nearby Zonity list")
+	if response.Zonities == nil || response.HasActiveMembership == nil || (!*response.HasActiveMembership && len(response.Zonities) != 0) {
+		return eligibleZonityResult{}, errors.New("identity returned an invalid Zonity membership result")
 	}
 	return response, nil
 }
@@ -121,6 +116,11 @@ type eligibleZonityPage struct {
 	Zonities       []provider.ManagedZonity `json:"zonities"`
 	NextOffset     *int                     `json:"next_offset,omitempty"`
 	PreviousOffset *int                     `json:"previous_offset,omitempty"`
+}
+
+type eligibleZonityResult struct {
+	Zonities            []provider.ManagedZonity `json:"zonities"`
+	HasActiveMembership *bool                    `json:"has_active_membership"`
 }
 
 type internalProviderStore interface {
@@ -182,22 +182,13 @@ func (h Handler) eligibleZonities(w http.ResponseWriter, r *http.Request) {
 		writeProviderError(w, r, provider.ErrUnavailable)
 		return
 	}
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeProviderError(w, r, provider.ErrInvalid)
-		return
-	}
-	if !query.Has("latitude") && !query.Has("longitude") && !query.Has("offset") {
-		status(w, http.StatusOK, eligibleZonityPage{Zonities: []provider.ManagedZonity{}})
-		return
-	}
-	page, err := h.ZonityCatalog.ListNearbyOwnedZonities(r.Context(), account, actor, query)
+	result, err := h.ZonityCatalog.ListMemberZonities(r.Context(), account, actor)
 	if writeProviderError(w, r, err) {
 		return
 	}
-	page.Zonities, err = store.UnclaimedZonities(r.Context(), page.Zonities)
+	result.Zonities, err = store.UnclaimedZonities(r.Context(), result.Zonities)
 	if writeProviderError(w, r, err) {
 		return
 	}
-	status(w, http.StatusOK, page)
+	status(w, http.StatusOK, result)
 }

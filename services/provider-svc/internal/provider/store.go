@@ -18,6 +18,7 @@ var (
 	ErrInvalid               = errors.New("invalid provider input")
 	ErrForbidden             = errors.New("provider access forbidden")
 	ErrNotFound              = errors.New("provider not found")
+	ErrWorkTypeConflict      = errors.New("this phone is registered for Zonity Admin Team")
 	ErrConflict              = errors.New("provider already exists")
 	ErrLastAdministrator     = errors.New("provider must retain an active administrator")
 	ErrUnavailable           = errors.New("provider store unavailable")
@@ -48,9 +49,10 @@ type Membership struct {
 }
 
 type CreateInput struct {
-	Name              string `json:"name"`
-	Description       string `json:"description"`
-	OperatorAccountID string `json:"-"`
+	Name              string                              `json:"name"`
+	Description       string                              `json:"description"`
+	OperatorAccountID string                              `json:"-"`
+	EnrollWork        func(context.Context, string) error `json:"-"`
 }
 
 type UpdateInput struct {
@@ -170,6 +172,11 @@ func (s *PostgresStore) Create(ctx context.Context, actorID string, input Create
 	if err := s.recordProviderCreation(ctx, tx, actorID, actorID, item.ID); err != nil {
 		return Provider{}, err
 	}
+	if input.EnrollWork != nil {
+		if err := input.EnrollWork(ctx, actorID); err != nil {
+			return Provider{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, fmt.Errorf("commit provider: %w", err)
 	}
@@ -258,6 +265,17 @@ func (s *PostgresStore) AddMember(ctx context.Context, actorID, providerID strin
 	}
 	if err = s.audit(ctx, tx, actorID, providerID, "provider.member.updated", "membership", input.UserID); err != nil {
 		return Membership{}, err
+	}
+	if input.EnrollWork != nil {
+		var providerType string
+		if err := tx.QueryRowContext(ctx, `SELECT provider_type FROM provider_providers WHERE id=$1`, providerID).Scan(&providerType); err != nil {
+			return Membership{}, err
+		}
+		if providerType == "external" {
+			if err := input.EnrollWork(ctx, input.UserID); err != nil {
+				return Membership{}, err
+			}
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return Membership{}, err

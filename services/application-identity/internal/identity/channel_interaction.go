@@ -98,6 +98,15 @@ func (s *Service) HandleChannelInteraction(ctx context.Context, input ChannelInt
 		return ChannelInteractionResult{}, ErrInvalidLocation
 	}
 
+	if store, ok := s.store.(workChannelStore); ok {
+		workType, isWork, err := store.workChannelSender(ctx, input.OperatorAccountID, input.ChannelID, input.SubjectID, input.Phone)
+		if err != nil {
+			return ChannelInteractionResult{}, err
+		}
+		if isWork {
+			return workChannelResult(workType, s.workOrigin), nil
+		}
+	}
 	store, ok := s.store.(channelInteractionStore)
 	if !ok {
 		return ChannelInteractionResult{}, errors.New("channel interaction state is unavailable")

@@ -4,6 +4,11 @@
 > tenant, the active contract is the resolved `operator_account_id` carried by
 > the channel/application boundary. It must not be implemented as a tenant
 > table or browser-selectable tenant context.
+>
+> The [Zonity Admin Team ADR](adr/0015-zonity-office.md) governs future work
+> routing on the existing provider WhatsApp number. Resolve the sender's
+> registered Admin Team or Service Provider type before choosing a work
+> workflow. The customer number retains personal onboarding and requests.
 
 ## Goal
 

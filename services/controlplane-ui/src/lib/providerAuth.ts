@@ -3,6 +3,7 @@ import { createCookieSession } from "../platform/api/cookieSession";
 
 export interface ProviderSessionStatus {
   authenticated: boolean;
+  work_type?: "" | "office" | "service-provider";
 }
 
 const providerMessages = new Set([

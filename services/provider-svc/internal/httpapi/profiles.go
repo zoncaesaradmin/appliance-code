@@ -66,7 +66,7 @@ func (h Handler) providers(w http.ResponseWriter, r *http.Request) {
 		if input.Description != nil {
 			description = *input.Description
 		}
-		item, err := h.Store.Create(r.Context(), actor, provider.CreateInput{Name: *input.Name, Description: description, OperatorAccountID: account})
+		item, err := h.Store.Create(r.Context(), actor, provider.CreateInput{Name: *input.Name, Description: description, OperatorAccountID: account, EnrollWork: h.EnrollWork})
 		if writeProviderError(w, r, err) {
 			return
 		}
