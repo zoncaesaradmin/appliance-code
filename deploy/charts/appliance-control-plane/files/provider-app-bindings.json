@@ -1,6 +1,6 @@
 {
-  "monthly-fee": {
-    "offering": "monthly-fee",
+  "bills": {
+    "offering": "bills",
     "providerType": "internal",
     "memberRoster": true,
     "officeSince": "0.1.6",

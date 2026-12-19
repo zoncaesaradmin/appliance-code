@@ -152,7 +152,7 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 					t.Fatalf("implementation and availability conflated: %+v", item)
 				}
 			}
-			if !seen[descriptor.CatalogSlug] || seen["monthly-fee"] != (audience == "operator") {
+			if !seen[descriptor.CatalogSlug] || seen["bills"] != (audience == "operator") {
 				t.Fatalf("missing implemented or definition-only offering: %+v", page)
 			}
 		})

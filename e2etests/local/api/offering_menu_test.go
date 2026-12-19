@@ -200,5 +200,5 @@ func TestWaterCanCheckoutAndFulfillmentWithoutBills(t *testing.T) {
 	// The fallback 404 proves billing is unmounted. Keep the probe out of the
 	// active API contract trace, which validates responses from mounted handlers.
 	offering.TraceFile = ""
-	call(offering, "GET", "/api/customer/v1/applications/monthly-fee/bills", customerHeaders, nil, 404, nil)
+	call(offering, "GET", "/api/customer/v1/applications/bills/bills", customerHeaders, nil, 404, nil)
 }

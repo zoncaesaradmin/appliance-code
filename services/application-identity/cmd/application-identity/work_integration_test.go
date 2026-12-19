@@ -86,7 +86,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}
 	h := identity.HTTPHandler{Service: service, AuthServiceURL: auth.URL, AuthClient: auth.Client(),
 		ProviderAllowedOrigin: origin, ProviderInternalKey: providerKey, InternalKey: key,
-		ProviderApps: zonappgrant.Bindings{"monthly-fee": {Installed: true, Office: true, MemberRoster: true}}}
+		ProviderApps: zonappgrant.Bindings{"bills": {Installed: true, Office: true, MemberRoster: true}}}
 	const setup = "/api/provider/v1/office/setup"
 	const appoint = "/api/provider/v1/office/members"
 	const list = "/api/provider/v1/office"
@@ -162,7 +162,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 		}
 	}
 
-	const billing = "/api/provider/v1/applications/monthly-fee/bills"
+	const billing = "/api/provider/v1/applications/bills/bills"
 	const officeContext = "/internal/v1/zonapps/office-context"
 	forward := func(user, path, method string, want int) string {
 		t.Helper()

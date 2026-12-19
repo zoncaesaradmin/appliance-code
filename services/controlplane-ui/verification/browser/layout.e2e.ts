@@ -178,7 +178,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     let enrolled = false;
     let attempts = 0;
     await page.addInitScript(() => {
-      Object.assign(window, { ZON_MINI_APPS: [{ id: "monthly-fee", title: "Bills", audiences: ["provider", "customer"] }] });
+      Object.assign(window, { ZON_MINI_APPS: [{ id: "bills", title: "Bills", audiences: ["provider", "customer"] }] });
     });
     await page.route("**/api/provider/v1/auth/session", route => route.fulfill({
       json: { authenticated: true, work_type: enrolled ? "office" : "" }
@@ -186,7 +186,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.route("**/api/provider/v1/office", route => route.fulfill({
       json: {
         work_type: enrolled ? "office" : "", eligible_zonities: enrolled ? [] : [zone], has_active_membership: true,
-        zonities: enrolled ? [{ ...zone, role: "admin" }] : [], apps: ["monthly-fee"]
+        zonities: enrolled ? [{ ...zone, role: "admin" }] : [], apps: ["bills"]
       }
     }));
     await page.route("**/api/provider/v1/office/setup", route => {
@@ -209,7 +209,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await setup.click();
     await expect(page.getByRole("alert")).toHaveText("Work access is unavailable.");
     await setup.click();
-    await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/monthly-fee/?zonity_id=${zone.id}`);
+    await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/bills/?zonity_id=${zone.id}`);
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `zonity-office-admin-${viewport.width}`);

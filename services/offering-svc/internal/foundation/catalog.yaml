@@ -10,7 +10,7 @@ offerings:
     providerTypes: [external]
     name: Common fund
     description: Shared community contribution managed through the service network.
-  - slug: monthly-fee
+  - slug: bills
     providerTypes: [internal]
     name: Bills
     description: One-time and recurring charges for members of a Zonity.

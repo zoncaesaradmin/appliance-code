@@ -121,15 +121,15 @@ func TestFreshMiniAppComposition(t *testing.T) {
 }
 
 func billsDescriptor() string {
-	const name = "mini-app-monthly-fee"
+	const name = "mini-app-bills"
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
-	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"monthly-fee","version":"0.1.0","title":"Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
+	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"bills","version":"0.1.0","title":"Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
 }
 
 func TestBillsOnlyReachesItsContextPort(t *testing.T) {
 	t.Parallel()
-	const name = "mini-app-monthly-fee"
-	const workload = "monthly-fee"
+	const name = "mini-app-bills"
+	const workload = "bills"
 	docs := renderChart(t, append(foundationArgs("ace-apps"),
 		"--set", "rollout.aceSystem.enabled=false", "--set", "namespace.name=ace-control",
 		"--set", "networkPolicy.enabled=false",
@@ -191,8 +191,8 @@ func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
 	if !strings.Contains(routes, "/api/provider/v1/office") || !strings.Contains(routes, "/api/provider/v1/auth/") {
 		t.Fatalf("missing shared work routes: %s", routes)
 	}
-	const appName = "mini-app-monthly-fee"
-	const appWorkload = "monthly-fee"
+	const appName = "mini-app-bills"
+	const appWorkload = "bills"
 	previous := renderChart(t, append(append([]string{}, base...), "--set-json", "miniApps="+billsDescriptor())...)
 	if env := foundationEnv(foundationContainer(t, previous, appWorkload)); env["ZONAPP_OFFICE_CONTEXT_ORIGIN"] != nil {
 		t.Fatal("previous Bills artifacts require the legacy billing context")

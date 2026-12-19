@@ -27,7 +27,7 @@ type miniAppSessions struct {
 		ProviderID    string `json:"providerId"`
 		ZonityID      string `json:"zonityId"`
 		DeniedScopeID string `json:"deniedScopeId"`
-	} `json:"monthlyBills"`
+	} `json:"bills"`
 }
 
 func loadMiniAppSessions(path string) (miniAppSessions, error) {
@@ -99,7 +99,7 @@ func (c *Client) MiniAppSmoke(ctx context.Context, report *ProductReport, apps [
 	}
 
 	for _, app := range apps {
-		if app != "water-can" && app != "monthly-fee" {
+		if app != "water-can" && app != "bills" {
 			return fail("mini-app-inputs", "invalid_inputs", 0)
 		}
 		for _, audience := range []struct {
@@ -113,7 +113,7 @@ func (c *Client) MiniAppSmoke(ctx context.Context, report *ProductReport, apps [
 			name := "mini-app-" + app + "-" + audience.name
 			path := "/api/" + audience.name + "/v1/applications/" + app + "/"
 			endpoint, scopeDenied := path+"workspace", ""
-			if app == "monthly-fee" {
+			if app == "bills" {
 				endpoint = path + "bills"
 				if audience.name == "provider" {
 					audience.session = sessions.Billing.miniAppSession
@@ -124,13 +124,13 @@ func (c *Client) MiniAppSmoke(ctx context.Context, report *ProductReport, apps [
 			}
 			if audience.session.Session == "" {
 				report.UnrunChecks = append(report.UnrunChecks, name+"-authorized")
-				if app == "monthly-fee" && audience.name == "provider" {
+				if app == "bills" && audience.name == "provider" {
 					report.UnrunChecks = append(report.UnrunChecks, name+"-scope-denied")
 				}
 				continue
 			}
 
-			if app == "monthly-fee" && audience.name == "provider" {
+			if app == "bills" && audience.name == "provider" {
 				billing := sessions.Billing
 				if (billing.ProviderID == "") == (billing.ZonityID == "") {
 					return fail("mini-app-inputs", "invalid_inputs", 0)
@@ -164,7 +164,7 @@ func (c *Client) MiniAppSmoke(ctx context.Context, report *ProductReport, apps [
 				if err := get(authenticated, name+"-scope-denied", scopeDenied, header, http.StatusForbidden, nil); err != nil {
 					return err
 				}
-			} else if app == "monthly-fee" && audience.name == "provider" {
+			} else if app == "bills" && audience.name == "provider" {
 				report.UnrunChecks = append(report.UnrunChecks, name+"-scope-denied")
 			}
 		}
@@ -207,7 +207,7 @@ func validMiniAppResponse(app, audience string, body []byte) bool {
 			Fixture  *bool  `json:"fixture"`
 		}
 		return json.Unmarshal(body, &result) == nil && result.Offering == app && result.Fixture != nil && !*result.Fixture
-	case "monthly-fee":
+	case "bills":
 		var result struct {
 			Bills     []json.RawMessage `json:"bills"`
 			Due       *int              `json:"due_count"`

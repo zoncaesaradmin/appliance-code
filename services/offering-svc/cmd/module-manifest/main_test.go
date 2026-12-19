@@ -25,7 +25,7 @@ func TestWriteManifest(t *testing.T) {
 		t.Fatal("missing offering API components")
 	}
 	for _, d := range manifest.Components {
-		if d.CatalogSlug == "monthly-fee" {
+		if d.CatalogSlug == "bills" {
 			t.Fatal("standalone Bills was registered as a compiled module")
 		}
 	}

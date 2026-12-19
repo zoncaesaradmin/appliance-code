@@ -11,7 +11,7 @@ func TestProviderGrant(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{99}, 32)
 	now := time.Unix(100, 0)
-	in := Provider{App: "monthly-fee", Account: "account-a", User: "user", Provider: "provider", Method: http.MethodPost}
+	in := Provider{App: "bills", Account: "account-a", User: "user", Provider: "provider", Method: http.MethodPost}
 	token := in.Sign(key, now)
 	grant, ok := VerifyProvider(key, token, now.Add(time.Second))
 	in.Expires = 130
@@ -45,7 +45,7 @@ func TestOfficeAndProviderGrantsUseSeparateSigningContexts(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{42}, 32)
 	now := time.Unix(100, 0)
-	grant := Provider{App: "monthly-fee", Account: "account-a", User: "user", Provider: "zonity", Method: http.MethodGet}
+	grant := Provider{App: "bills", Account: "account-a", User: "user", Provider: "zonity", Method: http.MethodGet}
 	office := grant.SignOffice(key, now)
 	if _, ok := VerifyOffice(key, office, now); !ok {
 		t.Fatal("valid Office grant was rejected")

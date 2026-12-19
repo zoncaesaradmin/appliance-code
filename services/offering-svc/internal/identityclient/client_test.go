@@ -175,7 +175,7 @@ func TestMemberRosterWire(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			inbound := httptest.NewRequest("GET", "/api/provider/v1/applications/monthly-fee/bills", nil)
+			inbound := httptest.NewRequest("GET", "/api/provider/v1/applications/bills/bills", nil)
 			inbound.Header.Set("X-Request-ID", "billing-request-1")
 			observed.ServeHTTP(httptest.NewRecorder(), inbound)
 		})

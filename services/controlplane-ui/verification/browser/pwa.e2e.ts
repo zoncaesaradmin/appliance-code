@@ -11,7 +11,7 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await page.addInitScript(() => Object.assign(window, {
     ZON_MINI_APPS: [
       { id: "water-can", title: "Water Can", audiences: ["customer"] },
-      { id: "monthly-fee", title: "Bills", audiences: ["customer"] }
+      { id: "bills", title: "Bills", audiences: ["customer"] }
     ]
   }));
   let authenticated = false;

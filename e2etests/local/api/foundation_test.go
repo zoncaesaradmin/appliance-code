@@ -103,14 +103,11 @@ func foundationHTTP(t *testing.T, manual bool) {
 		t.Fatal("catalog empty")
 	}
 	updates := make([]map[string]any, 0, len(items))
-	slug := ""
+	const slug = "water-can" // The fixture profile is an external provider.
 	for _, raw := range items {
 		item := raw.(map[string]any)
 		if item["enabled"] != false {
 			t.Fatal("catalog default enabled")
-		}
-		if slug == "" {
-			slug = item["slug"].(string)
 		}
 		updates = append(updates, map[string]any{"slug": item["slug"], "version": item["version"], "enabled": item["slug"] == slug})
 	}

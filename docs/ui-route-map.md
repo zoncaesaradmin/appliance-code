@@ -234,10 +234,10 @@ creates the linked provider profile when eligible.
 
 | Workspace route | Behavior |
 | --- | --- |
-| `/provider/mini-apps/monthly-fee/` | The signed Bills mini-app uses the `provider_id` from the Internal Provider workspace link. It lists available Zonities by name and selects a sole Zonity automatically. Administrators create named one-time or recurring bills and choose recipients from the active roster. Authorized provider staff can record payments received outside the appliance. |
-| `/app/mini-apps/monthly-fee/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
+| `/provider/mini-apps/bills/` | The signed Bills mini-app uses the `provider_id` from the Internal Provider workspace link. It lists available Zonities by name and selects a sole Zonity automatically. Administrators create named one-time or recurring bills and choose recipients from the active roster. Authorized provider staff can record payments received outside the appliance. |
+| `/app/mini-apps/bills/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
 
-The app owns its scoped `/api/{audience}/v1/applications/monthly-fee/bills`
+The app owns its scoped `/api/{audience}/v1/applications/bills/bills`
 contract, database and billing action rules. The private provider context in
 offering-svc validates an app-bound grant and supplies the current role, provider
 access and participation. When the app requests recipients, the platform checks

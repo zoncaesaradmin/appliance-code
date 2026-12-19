@@ -50,7 +50,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := cluster.Open(t, "")
 			t.Setenv("OFFERING_SVC_APP_CONTEXT_ADDR", "")
-			t.Setenv("ZONAPP_PROVIDER_BINDINGS", fmt.Sprintf(`{"monthly-fee":{"offering":"monthly-fee","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":%t}}`, tt.billing))
+			t.Setenv("ZONAPP_PROVIDER_BINDINGS", fmt.Sprintf(`{"bills":{"offering":"bills","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":%t}}`, tt.billing))
 			if tt.billing {
 				t.Setenv("OFFERING_SVC_APP_CONTEXT_ADDR", ":8081")
 			}
@@ -104,7 +104,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				r.Header.Set("X-Appliance-Scopes", "providers.manage")
 				// Absence tests exercise the fallback router for a composition
 				// without billing. Its 404 is not an exchange with the bill API.
-				if strings.HasPrefix(path, "/health/") || strings.Contains(path, "/applications/monthly-fee/") {
+				if strings.HasPrefix(path, "/health/") || strings.Contains(path, "/applications/bills/") {
 					w := httptest.NewRecorder()
 					handler.ServeHTTP(w, r)
 					return w
@@ -143,17 +143,17 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				t.Fatalf("catalog does not reflect the fresh selection: %+v", catalog.Offerings)
 			}
 			for _, item := range catalog.Offerings {
-				if !tt.billing && item.Slug == "monthly-fee" {
+				if !tt.billing && item.Slug == "bills" {
 					t.Fatalf("unselected billing left an operator catalog entry: %+v", item)
 				}
-				if item.Runnable != (tt.billing && item.Slug == "monthly-fee") || item.Enabled {
+				if item.Runnable != (tt.billing && item.Slug == "bills") || item.Enabled {
 					t.Fatalf("catalog alone enabled implementation: %+v", item)
 				}
 			}
 			if tt.billing && !tt.geo {
 				updates := make([]map[string]any, 0, len(catalog.Offerings))
 				for _, item := range catalog.Offerings {
-					updates = append(updates, map[string]any{"slug": item.Slug, "enabled": item.Slug == "monthly-fee", "version": item.Version})
+					updates = append(updates, map[string]any{"slug": item.Slug, "enabled": item.Slug == "bills", "version": item.Version})
 				}
 				body, err := json.Marshal(map[string]any{"offerings": updates})
 				if err != nil {
@@ -168,7 +168,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, item := range saved.Offerings {
-					if item.Slug == "monthly-fee" && (!item.Enabled || !item.Runnable) {
+					if item.Slug == "bills" && (!item.Enabled || !item.Runnable) {
 						t.Fatalf("Bills did not retain its enablement: %+v", item)
 					}
 				}
@@ -181,13 +181,13 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				t.Fatal("commerce schema capability mismatch")
 			}
 			var billingTables bool
-			if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('monthly_fee_bills') IS NOT NULL OR to_regclass('monthly_fee_batches') IS NOT NULL`).Scan(&billingTables); err != nil {
+			if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('bills') IS NOT NULL OR to_regclass('bills_batches') IS NOT NULL`).Scan(&billingTables); err != nil {
 				t.Fatal(err)
 			}
 			if billingTables {
 				t.Fatal("billing schema loaded into the offering database")
 			}
-			for _, path := range []string{"/api/customer/v1/applications/monthly-fee/bills", "/api/provider/v1/applications/monthly-fee/bills"} {
+			for _, path := range []string{"/api/customer/v1/applications/bills/bills", "/api/provider/v1/applications/bills/bills"} {
 				want := 404
 				if w := request("GET", path, nil); w.Code != want {
 					t.Fatalf("%s returned %d, want %d: %s", path, w.Code, want, w.Body)

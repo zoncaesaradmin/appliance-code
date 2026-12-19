@@ -97,7 +97,7 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 		"OFFERING_SVC_PROVIDER_URL": providerURL, "OFFERING_SVC_INTERNAL_AUTH": providerKey,
 		"OFFERING_SVC_IDENTITY_URL": identity.URL, "OFFERING_SVC_IDENTITY_KEY": billingKey, "OFFERING_SVC_COMMERCE_ENABLED": "false",
 		"OFFERING_SVC_APP_CONTEXT_ADDR": billingAddr,
-		"ZONAPP_PROVIDER_BINDINGS":      `{"monthly-fee":{"offering":"monthly-fee","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":true}}`,
+		"ZONAPP_PROVIDER_BINDINGS":      `{"bills":{"offering":"bills","providerType":"internal","memberRoster":true,"audiences":["customer","provider"],"installed":true}}`,
 	})
 	provider, _ := apiverify.New(providerURL)
 	offering, _ := apiverify.New(offeringURL)
@@ -153,7 +153,7 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 		updates = append(updates, map[string]any{"slug": item["slug"], "provider_type": item["provider_type"], "version": item["version"], "enabled": true})
 	}
 	call(offering, "PUT", catalogPath, oh, map[string]any{"offerings": updates}, 200)
-	monthlyRequest := "/api/provider/v1/offering/operator-offerings/monthly-fee/request"
+	monthlyRequest := "/api/provider/v1/offering/operator-offerings/bills/request"
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": external["id"]}, 403)
 	call(offering, "POST", monthlyRequest, ph, map[string]any{"provider_id": internal["id"]}, 201)
 	billing, err := apiverify.New("http://" + billingAddr)
@@ -162,7 +162,7 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	}
 	path := zonappgrant.ContextPath
 	token := func(account, actor, provider, method string) http.Header {
-		grant := zonappgrant.Provider{App: "monthly-fee", Account: account, User: actor, Provider: provider, Method: method}
+		grant := zonappgrant.Provider{App: "bills", Account: account, User: actor, Provider: provider, Method: method}
 		return http.Header{"Authorization": {"Bearer " + grant.Sign(billingKeyRaw, time.Now())}}
 	}
 	internalID := internal["id"].(string)
@@ -196,7 +196,7 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	for _, raw := range call(offering, "GET", catalogPath, oh, nil, 200)["offerings"].([]any) {
 		item := raw.(map[string]any)
 		updates = append(updates, map[string]any{"slug": item["slug"], "provider_type": item["provider_type"],
-			"version": item["version"], "enabled": item["slug"] != "monthly-fee"})
+			"version": item["version"], "enabled": item["slug"] != "bills"})
 	}
 	call(offering, "PUT", catalogPath, oh, map[string]any{"offerings": updates}, 200)
 	call(billing, "GET", rosterPath, token(account, admin, internalID, "POST"), nil, 403)

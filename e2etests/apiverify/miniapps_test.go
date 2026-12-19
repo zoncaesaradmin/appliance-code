@@ -19,19 +19,19 @@ func TestInstalledMiniAppSmoke(t *testing.T) {
 		sessions      bool
 		checks, unrun int
 	}{
-		{"both apps", "", []string{"water-can", "monthly-fee"}, true, 9, 0},
+		{"both apps", "", []string{"water-can", "bills"}, true, 9, 0},
 		{"one signed app", "", []string{"water-can"}, true, 4, 0},
-		{"missing sessions", "", []string{"water-can", "monthly-fee"}, false, 4, 5},
+		{"missing sessions", "", []string{"water-can", "bills"}, false, 4, 5},
 		{"missing installed route", "missing", []string{"water-can"}, true, 1, 0},
 		{"public route leaked data", "anonymous", []string{"water-can"}, true, 1, 0},
 		{"invalid app response", "shape", []string{"water-can"}, true, 2, 0},
-		{"scope denial regressed", "scope", []string{"monthly-fee"}, true, 5, 0},
+		{"scope denial regressed", "scope", []string{"bills"}, true, 5, 0},
 		{"session origin mismatch", "origin", []string{"water-can"}, true, 2, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				provider := strings.HasPrefix(r.URL.Path, "/api/provider/")
-				billing := strings.Contains(r.URL.Path, "/monthly-fee/")
+				billing := strings.Contains(r.URL.Path, "/bills/")
 				if r.Method != http.MethodGet || r.Header.Get("Authorization") != "" ||
 					provider != strings.HasPrefix(r.Host, "provider.fixture.test:") {
 					t.Error("request used the wrong method, authority or host")
@@ -92,9 +92,9 @@ func TestInstalledMiniAppSmoke(t *testing.T) {
 			file := ""
 			if tc.sessions {
 				sessions := map[string]any{
-					"customer":     map[string]string{"origin": origin, "session": "customer-fixture"},
-					"provider":     map[string]string{"origin": provider, "session": "provider-fixture"},
-					"monthlyBills": map[string]string{"origin": provider, "session": "billing-fixture", "zonityId": "within", "deniedScopeId": "outside"},
+					"customer": map[string]string{"origin": origin, "session": "customer-fixture"},
+					"provider": map[string]string{"origin": provider, "session": "provider-fixture"},
+					"bills":    map[string]string{"origin": provider, "session": "billing-fixture", "zonityId": "within", "deniedScopeId": "outside"},
 				}
 				if tc.failure == "origin" {
 					sessions["customer"] = map[string]string{"origin": provider, "session": "customer-fixture"}

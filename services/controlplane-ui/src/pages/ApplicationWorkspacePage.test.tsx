@@ -631,12 +631,12 @@ it("removes the former Bills link from the account menu", async () => {
 it("links only the selected customer mini-app documents", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   vi.stubGlobal("ZON_MINI_APPS", [
-    { id: "monthly-fee", title: "Bills", audiences: ["customer"] },
+    { id: "bills", title: "Bills", audiences: ["customer"] },
     { id: "fixture-roster", title: "Roster", audiences: ["provider"] }
   ]);
   await open("/app");
   const links = Array.from(element.querySelectorAll('[aria-label="Mini apps"] a'));
-  expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/monthly-fee/"]);
+  expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/bills/"]);
   expect(links[0].textContent).toBe("Bills");
 });
 
