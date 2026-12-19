@@ -110,6 +110,10 @@ true
 {{- end -}}
 {{- end -}}
 
+{{- define "appliance-control-plane.miniAppsNamespace" -}}
+ace-mini-apps
+{{- end -}}
+
 {{/*
 Namespace for shared application prerequisites such as authentication. The
 installer uses ace-core in production; the chart default keeps rendering

@@ -15,8 +15,10 @@ spec:
     {{- range $id, $binding := (include "appliance-control-plane.providerAppBindings" . | mustFromJson) }}
     {{- if $binding.installed }}
     - from:
-        - podSelector:
-            matchLabels: {app.kubernetes.io/name: {{ printf "mini-app-%s" $id }}}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ include "appliance-control-plane.miniAppsNamespace" $ }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: {{ $id | quote }}}
       ports: [{protocol: TCP, port: 8081}]
     {{- end }}
     {{- end }}

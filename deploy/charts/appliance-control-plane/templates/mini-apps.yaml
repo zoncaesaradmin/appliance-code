@@ -1,6 +1,7 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.miniAppsEnabled" .) "true") }}
 {{- $root := . }}
-{{- $namespace := include "appliance-control-plane.appsNamespace" . }}
+{{- $namespace := include "appliance-control-plane.miniAppsNamespace" . }}
+{{- $platformNamespace := include "appliance-control-plane.appsNamespace" . }}
 {{- $names := dict }}
 {{- $uids := dict }}
 {{- $bindings := include "appliance-control-plane.providerAppBindings" . | mustFromJson }}
@@ -25,7 +26,7 @@
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: {{ $name }}
+  name: {{ $name }}-data
 spec:
   capacity: {storage: 1Gi}
   accessModes: [ReadWriteOnce]
@@ -45,7 +46,7 @@ metadata:
   namespace: {{ $namespace }}
 spec:
   storageClassName: ""
-  volumeName: {{ $name }}
+  volumeName: {{ $name }}-data
   accessModes: [ReadWriteOnce]
   resources:
     requests:
@@ -54,16 +55,16 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $name }}
+  name: {{ $app.id | quote }}
   namespace: {{ $namespace }}
 spec:
   replicas: 1
   strategy: {type: Recreate}
   selector:
-    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+    matchLabels: {app.kubernetes.io/name: {{ $app.id | quote }}}
   template:
     metadata:
-      labels: {app.kubernetes.io/name: {{ $name }}}
+      labels: {app.kubernetes.io/name: {{ $app.id | quote }}}
     spec:
       automountServiceAccountToken: false
       {{- include "appliance-control-plane.podNodeName" $root }}
@@ -91,11 +92,11 @@ spec:
               value: {{ printf "/data/zon/logs/%s/application.log" $name | quote }}
             {{- if $providerContext }}
             - name: ZONAPP_PLATFORM_CONTEXT_ORIGIN
-              value: {{ printf "http://%s:8081" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.offeringSvcName" $root) $namespace)) | quote }}
+              value: {{ printf "http://%s:8081" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.offeringSvcName" $root) $platformNamespace)) | quote }}
             {{- end }}
             {{- if $officeContext }}
             - name: ZONAPP_OFFICE_CONTEXT_ORIGIN
-              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" $root) $namespace)) ($root.Values.applicationServices.identity.service.port | int) | quote }}
+              value: {{ printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list (include "appliance-control-plane.identityName" $root) $platformNamespace)) ($root.Values.applicationServices.identity.service.port | int) | quote }}
             {{- end }}
           readinessProbe:
             httpGet: {path: /health/ready, port: http}
@@ -118,7 +119,7 @@ metadata:
   name: {{ $name }}
   namespace: {{ $namespace }}
 spec:
-  selector: {app.kubernetes.io/name: {{ $name }}}
+  selector: {app.kubernetes.io/name: {{ $app.id | quote }}}
   ports: [{name: http, port: 8080, targetPort: http}]
 ---
 apiVersion: networking.k8s.io/v1
@@ -128,7 +129,7 @@ metadata:
   namespace: {{ $namespace }}
 spec:
   podSelector:
-    matchLabels: {app.kubernetes.io/name: {{ $name }}}
+    matchLabels: {app.kubernetes.io/name: {{ $app.id | quote }}}
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
@@ -140,13 +141,17 @@ spec:
   {{- if $providerContext }}
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $platformNamespace }}}
+          podSelector:
             matchLabels:
               {{- include "appliance-control-plane.offeringSvcSelectorLabels" $root | nindent 14 }}
       ports: [{protocol: TCP, port: 8081}]
     {{- if $officeContext }}
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $platformNamespace }}}
+          podSelector:
             matchLabels:
               {{- include "appliance-control-plane.applicationIdentitySelectorLabels" $root | nindent 14 }}
       ports: [{protocol: TCP, port: {{ $root.Values.applicationServices.identity.service.port }}}]

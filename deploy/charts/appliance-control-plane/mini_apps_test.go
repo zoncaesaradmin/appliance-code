@@ -9,6 +9,7 @@ import (
 func TestFreshMiniAppComposition(t *testing.T) {
 	t.Parallel()
 	const name = "mini-app-pilot-fixture"
+	const workload = "pilot-fixture"
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
 	descriptor := fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"pilot-fixture","version":"0.1.0","title":"Pilot fixture","audiences":["customer","provider"],"runAsUser":12001,"imageReference":%q}]`, image)
 	for _, tc := range []struct {
@@ -38,28 +39,47 @@ func TestFreshMiniAppComposition(t *testing.T) {
 			if strings.Contains(fmt.Sprint(at(offering, "spec", "routes")), "/applications/") {
 				t.Fatal("offering service must leave app routes to the selected workloads")
 			}
-			for _, kind := range []string{"PersistentVolume", "PersistentVolumeClaim", "Deployment", "Service", "NetworkPolicy", "IngressRoute"} {
-				if (findByKindAndName(docs, kind, name) != nil) != tc.active {
+			for _, kind := range []string{"PersistentVolumeClaim", "Service", "NetworkPolicy", "IngressRoute"} {
+				resource := findByKindAndName(docs, kind, name)
+				if (resource != nil) != tc.active {
 					t.Fatalf("%s presence disagrees with the signed selection and profile", kind)
 				}
+				if tc.active && at(resource, "metadata", "namespace") != "ace-mini-apps" {
+					t.Fatalf("%s must live in ace-mini-apps", kind)
+				}
+			}
+			deployment := findByKindAndName(docs, "Deployment", workload)
+			if (deployment != nil) != tc.active || findByKindAndName(docs, "Deployment", name) != nil {
+				t.Fatal("the deployment must use the app ID as the pod prefix")
+			}
+			volume := findByKindAndName(docs, "PersistentVolume", name+"-data")
+			if (volume != nil) != tc.active || findByKindAndName(docs, "PersistentVolume", name) != nil {
+				t.Fatal("new claims must use a separate PV from the legacy release")
 			}
 			if !tc.active {
 				return
 			}
-			volume := findByKindAndName(docs, "PersistentVolume", name)
 			claim := findByKindAndName(docs, "PersistentVolumeClaim", name)
 			if at(volume, "spec", "local", "path") != "/data/zon/mini-apps/pilot-fixture" ||
 				at(volume, "spec", "claimRef", "namespace") != at(claim, "metadata", "namespace") ||
-				at(volume, "spec", "claimRef", "name") != name || at(claim, "spec", "volumeName") != name ||
+				at(volume, "spec", "claimRef", "name") != name || at(claim, "spec", "volumeName") != name+"-data" ||
 				at(volume, "spec", "persistentVolumeReclaimPolicy") != "Retain" ||
 				!strings.Contains(fmt.Sprint(at(volume, "spec", "nodeAffinity")), "values:[prime]") {
 				t.Fatal("app claim must bind only to its retained bootstrap volume")
 			}
-			container := foundationContainer(t, docs, name)
+			container := foundationContainer(t, docs, workload)
 			if container["image"] != image || container["imagePullPolicy"] != "Never" {
 				t.Fatal("fresh workload must run the preloaded pinned image")
 			}
 			policy := findByKindAndName(docs, "NetworkPolicy", name)
+			service := findByKindAndName(docs, "Service", name)
+			if at(deployment, "metadata", "namespace") != "ace-mini-apps" ||
+				at(deployment, "spec", "selector", "matchLabels", "app.kubernetes.io/name") != workload ||
+				at(deployment, "spec", "template", "metadata", "labels", "app.kubernetes.io/name") != workload ||
+				at(service, "spec", "selector", "app.kubernetes.io/name") != workload ||
+				at(policy, "spec", "podSelector", "matchLabels", "app.kubernetes.io/name") != workload {
+				t.Fatal("the deployment, service and network policy must select the renamed pods")
+			}
 			if !foundationAllows(policy, "ingress", "kube-system", "traefik", 8080) || fmt.Sprint(at(policy, "spec", "egress")) != "[]" {
 				t.Fatal("unexpected app network policy")
 			}
@@ -73,7 +93,8 @@ func TestFreshMiniAppComposition(t *testing.T) {
 			}
 			credentials := findByKindAndName(docs, "Middleware", name+"-strip-credentials")
 			identity := findByKindAndName(docs, "Middleware", name+"-strip-identity")
-			if at(credentials, "spec", "headers", "customRequestHeaders", "Cookie") != "" ||
+			if at(credentials, "metadata", "namespace") != "ace-mini-apps" || at(identity, "metadata", "namespace") != "ace-mini-apps" ||
+				at(credentials, "spec", "headers", "customRequestHeaders", "Cookie") != "" ||
 				at(credentials, "spec", "headers", "customResponseHeaders", "Set-Cookie") != "" ||
 				at(identity, "spec", "headers", "customRequestHeaders", "X-Appliance-Auth-Audience") != "" {
 				t.Fatal("mini-app ingress must keep browser credentials and unverified identities off the workload boundary")
@@ -88,7 +109,6 @@ func TestFreshMiniAppComposition(t *testing.T) {
 					t.Fatalf("missing scoped app route for %s", audience)
 				}
 			}
-			deployment := findByKindAndName(docs, "Deployment", name)
 			if at(deployment, "spec", "template", "spec", "nodeSelector", "kubernetes.io/hostname") != "prime" ||
 				at(deployment, "spec", "template", "spec", "securityContext", "runAsUser") != 12001 ||
 				at(container, "securityContext", "readOnlyRootFilesystem") != true {
@@ -107,6 +127,7 @@ func monthlyBillsDescriptor() string {
 func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	t.Parallel()
 	const name = "mini-app-monthly-fee"
+	const workload = "monthly-fee"
 	docs := renderChart(t, append(foundationArgs("ace-apps"),
 		"--set", "rollout.aceSystem.enabled=false", "--set", "namespace.name=ace-control",
 		"--set", "networkPolicy.enabled=false",
@@ -119,11 +140,13 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	offering := findByKindAndName(docs, "NetworkPolicy", "offering-svc-app-context")
 	if app == nil || offering == nil ||
 		!foundationAllows(app, "egress", "ace-apps", "offering-svc", 8081) ||
-		!foundationAllows(offering, "ingress", "ace-apps", name, 8081) ||
+		!foundationAllows(offering, "ingress", "ace-mini-apps", workload, 8081) ||
+		foundationAllows(offering, "ingress", "ace-mini-apps", name, 8081) ||
+		foundationAllows(offering, "ingress", "ace-apps", workload, 8081) ||
 		!foundationAllows(offering, "ingress", "ace-control", "controlplane", 8080) ||
 		foundationAllows(offering, "ingress", "ace-control", "controlplane", 8081) ||
 		foundationAllows(app, "egress", "ace-apps", "offering-svc", 8080) ||
-		foundationAllows(offering, "ingress", "ace-apps", name, 8080) {
+		foundationAllows(offering, "ingress", "ace-mini-apps", workload, 8080) {
 		t.Fatal("Monthly Bills context transport overlaps the normal offering listener")
 	}
 	env := foundationEnv(foundationContainer(t, docs, "offering-svc"))
@@ -142,7 +165,7 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	if containerPorts[1].(map[string]any)["name"] != target {
 		t.Fatalf("provider app context Service port %q is missing from the container", target)
 	}
-	appEnv := foundationEnv(foundationContainer(t, docs, name))
+	appEnv := foundationEnv(foundationContainer(t, docs, workload))
 	if appEnv["ZONAPP_PLATFORM_CONTEXT_ORIGIN"]["value"] != "http://offering-svc.ace-apps.svc.cluster.local:8081" {
 		t.Fatal("Monthly Bills is missing its private context origin")
 	}
@@ -167,13 +190,14 @@ func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
 		t.Fatalf("missing shared work routes: %s", routes)
 	}
 	const appName = "mini-app-monthly-fee"
+	const appWorkload = "monthly-fee"
 	previous := renderChart(t, append(append([]string{}, base...), "--set-json", "miniApps="+monthlyBillsDescriptor())...)
-	if env := foundationEnv(foundationContainer(t, previous, appName)); env["ZONAPP_OFFICE_CONTEXT_ORIGIN"] != nil {
+	if env := foundationEnv(foundationContainer(t, previous, appWorkload)); env["ZONAPP_OFFICE_CONTEXT_ORIGIN"] != nil {
 		t.Fatal("previous Monthly Bills artifacts require the legacy billing context")
 	}
 	officeDescriptor := strings.Replace(monthlyBillsDescriptor(), "0.1.0", "0.1.6", 1)
 	docs := renderChart(t, append(base, "--set-json", "miniApps="+officeDescriptor)...)
-	env := foundationEnv(foundationContainer(t, docs, appName))
+	env := foundationEnv(foundationContainer(t, docs, appWorkload))
 	if origin := fmt.Sprint(env["ZONAPP_OFFICE_CONTEXT_ORIGIN"]["value"]); !strings.HasPrefix(origin, "http://identity.ace-apps.") {
 		t.Fatalf("unexpected Office context origin: %s", origin)
 	}
@@ -181,8 +205,10 @@ func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
 	identity := findByKindAndName(docs, "NetworkPolicy", "identity-allow")
 	if app == nil || identity == nil ||
 		!foundationAllows(app, "egress", "ace-apps", "identity", 8080) ||
-		!foundationAllows(identity, "ingress", "ace-apps", appName, 8080) ||
-		foundationAllows(identity, "ingress", "ace-apps", "mini-app-another", 8080) {
+		!foundationAllows(identity, "ingress", "ace-mini-apps", appWorkload, 8080) ||
+		foundationAllows(identity, "ingress", "ace-mini-apps", appName, 8080) ||
+		foundationAllows(identity, "ingress", "ace-apps", appWorkload, 8080) ||
+		foundationAllows(identity, "ingress", "ace-mini-apps", "mini-app-another", 8080) {
 		t.Fatal("Office app context requires a scoped network path")
 	}
 }
