@@ -13,7 +13,7 @@ func TestLoadCatalogDefinitions(t *testing.T) {
 	want := map[string]string{
 		"water-can":   "Water can service",
 		"common-fund": "Common fund",
-		"monthly-fee": "Monthly fee",
+		"monthly-fee": "Bills",
 	}
 	for _, item := range items {
 		if item.Name != want[item.Slug] {

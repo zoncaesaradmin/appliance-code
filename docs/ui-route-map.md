@@ -224,7 +224,7 @@ from the customer's active memberships. Provider staff can open the app at
 `/provider/mini-apps/water-can/`. Shared platform APIs still own menu variants,
 coverage, the cart, purchases and order progress.
 
-### Monthly Bills
+### Bills
 
 An internal provider administrator can issue bills for the managed Zonity.
 To set up the provider, use the same mobile number to join the Zonity as a
@@ -234,7 +234,7 @@ creates the linked provider profile when eligible.
 
 | Workspace route | Behavior |
 | --- | --- |
-| `/provider/mini-apps/monthly-fee/` | The signed Monthly Bills mini-app uses the `provider_id` from the Internal Provider workspace link. It lists available Zonities by name and selects a sole Zonity automatically. Administrators can select a month, review active recipients and issue bills. Exclusions carry forward. Authorized provider staff can record payments received outside the appliance. |
+| `/provider/mini-apps/monthly-fee/` | The signed Bills mini-app uses the `provider_id` from the Internal Provider workspace link. It lists available Zonities by name and selects a sole Zonity automatically. Administrators create named one-time or recurring bills and choose recipients from the active roster. Authorized provider staff can record payments received outside the appliance. |
 | `/app/mini-apps/monthly-fee/` | The same mini-app shows issued bills and payment status to the signed-in customer. |
 
 The app owns its scoped `/api/{audience}/v1/applications/monthly-fee/bills`
@@ -250,8 +250,8 @@ the owning app's independently built document. It calls its declared
 `/api/{audience}/v1/applications/{id}/` routes through the existing session
 bridge. An omitted app contributes neither a link nor an ingress route.
 
-The operator makes Monthly fee available for the internal provider type. The
+The operator makes Bills available for the internal provider type. The
 internal provider enables its participation and bills members of its managed
-Zonity. Application identity supplies the active member roster. Turning off
-offering participation blocks new issuance and preserves issued bills and
-recorded payments.
+Zonity. Application identity supplies the active member roster. Turning off offering
+participation prevents creating or editing schedules. Administrators can delete
+an existing schedule to stop future bills. Issued bills and payments remain available.

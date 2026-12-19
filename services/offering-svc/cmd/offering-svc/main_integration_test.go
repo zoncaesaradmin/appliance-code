@@ -161,7 +161,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				}
 				w := request("PUT", "/api/operator/v1/offerings", body)
 				if w.Code != 200 {
-					t.Fatalf("could not enable monthly fee without Geo: %s", w.Body.String())
+					t.Fatalf("could not enable Bills without Geo: %s", w.Body.String())
 				}
 				var saved foundation.CatalogPage
 				if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil {
@@ -169,7 +169,7 @@ func TestProductionCompositionAgreement(t *testing.T) {
 				}
 				for _, item := range saved.Offerings {
 					if item.Slug == "monthly-fee" && (!item.Enabled || !item.Runnable) {
-						t.Fatalf("monthly fee did not retain its enablement: %+v", item)
+						t.Fatalf("Bills did not retain its enablement: %+v", item)
 					}
 				}
 			}

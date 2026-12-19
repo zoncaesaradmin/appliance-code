@@ -12,5 +12,5 @@ offerings:
     description: Shared community contribution managed through the service network.
   - slug: monthly-fee
     providerTypes: [internal]
-    name: Monthly fee
-    description: Recurring community or service fee collected through the service network.
+    name: Bills
+    description: One-time and recurring charges for members of a Zonity.

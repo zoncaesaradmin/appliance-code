@@ -11,7 +11,7 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await page.addInitScript(() => Object.assign(window, {
     ZON_MINI_APPS: [
       { id: "water-can", title: "Water Can", audiences: ["customer"] },
-      { id: "monthly-fee", title: "Monthly Bills", audiences: ["customer"] }
+      { id: "monthly-fee", title: "Bills", audiences: ["customer"] }
     ]
   }));
   let authenticated = false;
@@ -92,7 +92,7 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await dialog.getByRole("button", { name: "Request access" }).click();
   await expect(page.getByText(`You joined ${locality}.`)).toBeVisible();
   await page.getByRole("navigation", { name: "Customer workspace" }).getByRole("link", { name: "Dashboard" }).click();
-  await expect(miniApps.getByRole("link", { name: "Monthly Bills" })).toBeVisible();
+  await expect(miniApps.getByRole("link", { name: "Bills" })).toBeVisible();
   await expect(miniApps.getByRole("link", { name: "Water Can" })).toBeVisible();
   await expect(page.getByRole("link", { name: "View order activity" })).toBeVisible();
 });

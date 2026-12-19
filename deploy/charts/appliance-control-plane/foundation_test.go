@@ -406,7 +406,7 @@ func TestFoundationCustomerAccessTransportAndOTPComposition(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			docs := renderChartAs(t, "appliance-ace-apps", append(foundationArgs("ace-apps"),
 				"--set", "config.enabledCapabilities={"+tt.caps+"}", "--set", "applicationServices.auth.deliveryMode=event",
-				"--set-json", "miniApps="+monthlyBillsDescriptor(),
+				"--set-json", "miniApps="+billsDescriptor(),
 				"--set", "geo.enabled="+fmt.Sprint(tt.geo), "--set", "database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64))...)
 			offering := foundationEnv(foundationContainer(t, docs, "offering-svc"))
 			if offering["OFFERING_SVC_IDENTITY_URL"]["value"] != "http://identity.ace-apps.svc.cluster.local:8080" {

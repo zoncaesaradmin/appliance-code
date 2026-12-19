@@ -70,7 +70,7 @@ Open the customer URL printed by the command. Preview waits for the app to
 be ready and stops it when you press Ctrl+C. Both listeners use loopback and
 available ports. Set `ZONAPP_PREVIEW_PORT=8082` for a stable browser URL. App
 data goes in a temporary directory by default. Set `ZON_APP_DATA_DIR` to keep
-state for an app such as Monthly Bills. A stable browser URL also preserves
+state for an app such as Bills. A stable browser URL also preserves
 browser storage for apps such as Water Can.
 
 For separate app and gateway processes, start the app in one terminal.

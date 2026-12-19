@@ -14,7 +14,7 @@ import (
 	"appliance-code/sdk/golang/testdb"
 )
 
-func TestWaterCanCheckoutAndFulfillmentWithoutMonthlyBills(t *testing.T) {
+func TestWaterCanCheckoutAndFulfillmentWithoutBills(t *testing.T) {
 	const (
 		account  = "operator-fixture"
 		vendor   = "11111111111111111111111111111111"

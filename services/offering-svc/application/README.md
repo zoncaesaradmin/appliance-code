@@ -8,7 +8,7 @@ OpenAPI with `make api-contract`.
 
 Ship product mini-apps as [standalone Zonapps](../../../docs/application-module-authoring.md).
 The offering service continues to own catalog and participation. The signed
-Monthly Bills selection enables a dedicated private context listener for
+Bills selection enables a dedicated private context listener for
 provider access and the active member roster.
 
 Generic commerce remains a supported component. `OFFERING_SVC_COMMERCE_ENABLED`

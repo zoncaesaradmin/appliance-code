@@ -80,13 +80,12 @@ through its authenticated access API. Offering admission uses that provider type
 and the operator's saved availability for it.
 
 The initial catalog makes Water can service and Common fund available to external
-providers and Monthly fee available to internal providers. For Monthly fee, an
-internal provider admin can issue a bill to eligible active members of a managed
-Zonity. Application identity confirms the Zonity still belongs to the billing
-account and supplies its active roster. The provider can review and
-exclude recipients before issuing each batch. Issued bills and recorded payments
-remain available to their authorized audiences. Payment recording tracks funds
-received outside the application.
+providers and Bills available to internal providers. An internal provider admin
+can create named one-time or recurring bills for a managed Zonity. Application
+Identity confirms the Zonity belongs to the billing account and supplies the
+active roster when the administrator chooses recipients. Issued bills and
+recorded payments remain available to their authorized audiences. Payment
+recording tracks funds received outside the application.
 
 The approval SDK contains pure, domain-neutral decision validation and replay/
 version mechanics. Domains authorize the actor, validate current target state,

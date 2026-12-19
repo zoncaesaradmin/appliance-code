@@ -120,13 +120,13 @@ func TestFreshMiniAppComposition(t *testing.T) {
 	}
 }
 
-func monthlyBillsDescriptor() string {
+func billsDescriptor() string {
 	const name = "mini-app-monthly-fee"
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
-	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"monthly-fee","version":"0.1.0","title":"Monthly Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
+	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"monthly-fee","version":"0.1.0","title":"Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
 }
 
-func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
+func TestBillsOnlyReachesItsContextPort(t *testing.T) {
 	t.Parallel()
 	const name = "mini-app-monthly-fee"
 	const workload = "monthly-fee"
@@ -134,7 +134,7 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 		"--set", "rollout.aceSystem.enabled=false", "--set", "namespace.name=ace-control",
 		"--set", "networkPolicy.enabled=false",
 		"--set", "config.enabledCapabilities={provider-management,application-identity,application-auth}",
-		"--set-json", "miniApps="+monthlyBillsDescriptor())...)
+		"--set-json", "miniApps="+billsDescriptor())...)
 	if findByKindAndName(docs, "NetworkPolicy", "offering-svc-allow") != nil {
 		t.Fatal("the application rollout must own the private context policy independently")
 	}
@@ -149,11 +149,11 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 		foundationAllows(offering, "ingress", "ace-control", "controlplane", 8081) ||
 		foundationAllows(app, "egress", "ace-apps", "offering-svc", 8080) ||
 		foundationAllows(offering, "ingress", "ace-apps-mini", workload, 8080) {
-		t.Fatal("Monthly Bills context transport overlaps the normal offering listener")
+		t.Fatal("Bills context transport overlaps the normal offering listener")
 	}
 	env := foundationEnv(foundationContainer(t, docs, "offering-svc"))
 	if env["OFFERING_SVC_APP_CONTEXT_ADDR"]["value"] != ":8081" || env["OFFERING_SVC_IDENTITY_KEY"] == nil {
-		t.Fatal("the placement of Monthly Bills did not enable the scoped context listener")
+		t.Fatal("the placement of Bills did not enable the scoped context listener")
 	}
 	service := findByKindAndName(docs, "Service", "offering-svc")
 	servicePorts := at(service, "spec", "ports").([]any)
@@ -169,7 +169,7 @@ func TestMonthlyBillsOnlyReachesItsContextPort(t *testing.T) {
 	}
 	appEnv := foundationEnv(foundationContainer(t, docs, workload))
 	if appEnv["ZONAPP_PLATFORM_CONTEXT_ORIGIN"]["value"] != "http://offering-svc.ace-apps.svc.cluster.local:8081" {
-		t.Fatal("Monthly Bills is missing its private context origin")
+		t.Fatal("Bills is missing its private context origin")
 	}
 	auth := findByKindAndName(docs, "Middleware", "controlplane-provider-forward-auth")
 	if !strings.Contains(fmt.Sprint(at(auth, "spec", "forwardAuth", "authResponseHeaders")), "X-Zonapp-Provider-Grant") {
@@ -193,11 +193,11 @@ func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
 	}
 	const appName = "mini-app-monthly-fee"
 	const appWorkload = "monthly-fee"
-	previous := renderChart(t, append(append([]string{}, base...), "--set-json", "miniApps="+monthlyBillsDescriptor())...)
+	previous := renderChart(t, append(append([]string{}, base...), "--set-json", "miniApps="+billsDescriptor())...)
 	if env := foundationEnv(foundationContainer(t, previous, appWorkload)); env["ZONAPP_OFFICE_CONTEXT_ORIGIN"] != nil {
-		t.Fatal("previous Monthly Bills artifacts require the legacy billing context")
+		t.Fatal("previous Bills artifacts require the legacy billing context")
 	}
-	officeDescriptor := strings.Replace(monthlyBillsDescriptor(), "0.1.0", "0.1.6", 1)
+	officeDescriptor := strings.Replace(billsDescriptor(), "0.1.0", "0.1.6", 1)
 	docs := renderChart(t, append(base, "--set-json", "miniApps="+officeDescriptor)...)
 	env := foundationEnv(foundationContainer(t, docs, appWorkload))
 	if origin := fmt.Sprint(env["ZONAPP_OFFICE_CONTEXT_ORIGIN"]["value"]); !strings.HasPrefix(origin, "http://identity.ace-apps.") {

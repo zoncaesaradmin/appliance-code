@@ -98,7 +98,7 @@ use the team work context.
 Personal orders and bill reads use the customer's account and identity.
 Admin Team actions use the owning operator account, Zonity and acting user.
 Service Provider actions use the owning operator account, provider and acting
-user. Audit writes in the owning domain with those attributes. Monthly Bills
+user. Audit writes in the owning domain with those attributes. Bills
 continues to own its billing schema and rules. It scopes bills to the
 Zonity and grants access through the recipient identity or Admin Team permissions.
 The platform supplies those permissions and the authorized Zonity roster.

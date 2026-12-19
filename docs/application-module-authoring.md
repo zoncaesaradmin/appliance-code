@@ -32,14 +32,14 @@ authorize account, actor, and record access. Reviewed browser code runs on
 the workspace origin, so review covers its use of the current audience
 session as well as the container image.
 
-Monthly Bills keeps billing records and decides which billing actions to allow.
+Bills keeps billing records and decides which billing actions to allow.
 The private provider context supplies verified provider and participation facts.
 The platform serves active member data only for a reviewed app and a currently
 authorized provider administrator of the linked Zonity. Water Can
 uses the shared menu, cart, checkout and order APIs. The app code for both
 lives in their own repositories.
 
-The [Zonity Admin Team cutover plan](zonity-office-plan.md) moves Monthly Bills
+The [Zonity Admin Team cutover plan](zonity-office-plan.md) moves Bills
 to Zonity-scoped Admin Team authority. This guide describes the current provider
 context contract until the Admin Team app grant and signed routing ship.
 

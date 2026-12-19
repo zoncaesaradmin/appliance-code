@@ -140,7 +140,7 @@ func TestFoundationAndSyntheticComposition(t *testing.T) {
 			}
 			wantDefinitions := len(definitions)
 			if audience == "provider" {
-				wantDefinitions-- // The fixture is external. Monthly fee is internal.
+				wantDefinitions-- // The fixture is external. Bills is internal.
 			}
 			if len(page.Offerings) != wantDefinitions || page.NextCursor != "" {
 				t.Fatalf("catalog definitions missing: %+v", page)

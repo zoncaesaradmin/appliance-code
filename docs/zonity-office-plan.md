@@ -1,6 +1,6 @@
 # Zonity Admin Team implementation plan
 
-**Status** Work enrollment, shared-channel routing and Monthly Bills authorization
+**Status** Work enrollment, shared-channel routing and Bills authorization
 through the Admin Team are implemented for local qualification. Internal
 Provider remains available during cutover. The
 [Zonity Admin Team ADR](adr/0015-zonity-office.md) governs naming, membership,
@@ -12,7 +12,7 @@ need a separate migration decision before they adopt the new contract.
 
 Record the current behavior of customer sign-in and WhatsApp, provider
 sign-in and work, Internal provider setup, operator Zonity administrator
-assignment, staff permissions and Monthly Bills. Include the recent
+assignment, staff permissions and Bills. Include the recent
 membership-based setup behavior and the service-provider coverage flows.
 
 Map the consumers of internal-provider records, roles, approval routes,
@@ -22,8 +22,8 @@ as the baseline. Record the affected mini-app repos and the release-kit,
 ingress and pack inputs before changing their contracts.
 
 The baseline uses the existing Provider and customer OTP lanes, the local
-application and provider workflow fixtures, and the Monthly Bills kit test.
-The original Monthly Bills work route reads provider context from
+application and provider workflow fixtures, and the Bills kit test.
+The original Bills work route reads provider context from
 `offering-svc`, which checks Internal Provider participation and uses
 Application Identity for the roster. Provider WhatsApp delivered OTPs and
 skipped inbound work messages. The signed app lock and app routes keep the
@@ -82,7 +82,7 @@ conversation state.
 ## 4. Move community tools and retire the internal-provider path
 
 Introduce reviewed Zonity-scoped capabilities for community apps. Start
-with Monthly Bills as the dependent app today. Replace its provider context
+with Bills as the dependent app today. Replace its provider context
 and offering-based authority with Admin Team role checks and a Zonity-scoped
 billing grant. Identity remains the source of the roster. Preserve the
 app's data ownership and the resident's access to their bills. Check any
@@ -98,7 +98,7 @@ UI and configuration in the fresh-install build. Keep provider
 registration, staff, offering participation and multi-Zonity coverage
 working through their existing domain.
 
-**Exit checks** Prove Admin Team setup and Monthly Bills can run without a
+**Exit checks** Prove Admin Team setup and Bills can run without a
 provider profile, provider authorization API or provider offering
 participation. If the current package selection couples these services,
 separate the dependency while retaining shared authentication and channel
@@ -110,7 +110,7 @@ enabled and omitted.
 Run `make verify` in each edited platform repo, focused authorization and
 storage integration tests, the mini-app contract checks and browser flows
 for both work types. For a signed run, use the normal release flow on an
-authorized disposable fresh-install target. Check Monthly Bills alongside
+authorized disposable fresh-install target. Check Bills alongside
 standard service providers, then verify the Admin Team without provider
 services in the agreed test profile.
 
@@ -123,7 +123,7 @@ chosen package profile and acceptance results before marking cutover complete.
 The local Admin Team billing exercise covers issuing from the active roster,
 Staff payment recording, recipient visibility, and the denial of crossed
 work types and Zonities. Signed fresh-install verification must use a
-Monthly Bills 0.1.6 image with support for the `office-context` endpoint. Keep the existing billing
+Bills 0.1.6 image with support for the `office-context` endpoint. Keep the existing billing
 route until that run and the provider regression checks pass. The signed
 installer currently selects standalone apps with the full application
 profile. Proving a signed Admin Team installation without provider
