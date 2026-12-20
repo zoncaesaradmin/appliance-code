@@ -178,6 +178,8 @@ func TestProviderForwardAuthScopesAppGrant(t *testing.T) {
 		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a", "https://other.example", 403, false},
 		{"/api/provider/v1/applications/other-app/bills?provider_id=provider-a", "https://provider.example", 200, false},
 		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a&provider_id=provider-b", "https://provider.example", 200, false},
+		{"/api/provider/v1/offering/water-khata", "https://provider.example", 200, false},
+		{"/api/provider/v1/offering/water-khata", "https://other.example", 403, false},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
 		r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})

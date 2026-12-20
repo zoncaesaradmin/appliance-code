@@ -36,6 +36,9 @@
     "deleteProviderMenuProduct": {"owner":"offering-svc","statuses":[204,403]},
     "listProviderWork": {"owner":"offering-svc","statuses":[200,403]},
     "updateProviderWork": {"owner":"offering-svc","statuses":[204,403]},
+    "getCustomerWaterKhata": {"owner":"offering-svc","statuses":[200,400,403]},
+    "getProviderWaterKhata": {"owner":"offering-svc","statuses":[200,403,404]},
+    "recordProviderWaterKhataPayment": {"owner":"offering-svc","statuses":[204,400,403,409]},
     "getOperatorOverview": {"owner": "offering-svc", "statuses": [200, 403]},
     "getInternalProviderStatistics": {"owner": "provider-svc", "statuses": [200, 403]},
     "issueRegistryAccessToken": {

@@ -15,11 +15,13 @@ export type MenuPage = { menus: Menu[]; items: MenuItem[]; next_cursor?: string;
 export type CartLine = MenuItem & { quantity: number; available: boolean };
 export type CartGroup = { provider_id: string; provider_name?: string; currency: string; total_minor: number; quote: string; available: boolean };
 export type Cart = { version: number; lines: CartLine[]; groups: CartGroup[] };
+export type DeliveredLine = { line_number: number; quantity: number };
 export type Order = {
   id: string; purchase_id: string; provider_id: string; provider_name?: string; geo_zone_id: string; offering_slug: string; offering_name: string;
   status: string; fulfillment_details: string; currency: string; total_minor: number; created_at: string;
   feedback?: { rating?: number; not_served: boolean; comment: string };
-  lines: { line_number: number; offering_name: string; quantity: number; line_total_minor: number }[];
+  delivered_total_minor?: number;
+  lines: { line_number: number; offering_name: string; quantity: number; unit_price_minor: number; line_total_minor: number; delivered_quantity?: number }[];
 };
 export type WorkFilters = { offering: string; status: string };
 export type OrderPage = { orders: Order[]; next_cursor?: string; summary?: { total: number; in_progress: number; completed: number } };
@@ -56,7 +58,9 @@ export const commerceAPI = {
   saveProduct: (input: MenuProductUpdate) => call<{ items: MenuItem[] }>("provider", "menu-products", {}, { method: "POST", body: input }),
   deleteProduct: (provider: string, slug: string, product: string) => call<void>("provider", "menu-products", {}, { method: "DELETE", body: { provider_id: provider, offering_slug: slug, product_id: product } }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
-  setStatus: (provider: string, item: Order, next: string) => call<void>("provider", "work", {}, { method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next } })
+  setStatus: (provider: string, item: Order, next: string, delivered?: DeliveredLine[]) => call<void>("provider", "work", {}, {
+    method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next, delivered_lines: delivered }
+  })
 };
 export function money(amount: number, currency: string) {
   const format = new Intl.NumberFormat(undefined, { style: "currency", currency });

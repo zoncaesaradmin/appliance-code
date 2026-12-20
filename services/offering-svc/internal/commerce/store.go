@@ -85,12 +85,13 @@ type ZoneDirectory interface {
 }
 
 type OrderLine struct {
-	LineNumber     int    `json:"line_number"`
-	OfferingID     string `json:"offering_id"`
-	OfferingName   string `json:"offering_name"`
-	UnitPriceMinor int64  `json:"unit_price_minor"`
-	Quantity       int    `json:"quantity"`
-	LineTotalMinor int64  `json:"line_total_minor"`
+	LineNumber        int    `json:"line_number"`
+	OfferingID        string `json:"offering_id"`
+	OfferingName      string `json:"offering_name"`
+	UnitPriceMinor    int64  `json:"unit_price_minor"`
+	Quantity          int    `json:"quantity"`
+	LineTotalMinor    int64  `json:"line_total_minor"`
+	DeliveredQuantity *int   `json:"delivered_quantity,omitempty"`
 }
 
 type Order struct {

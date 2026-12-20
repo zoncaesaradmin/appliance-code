@@ -126,3 +126,28 @@ CREATE TABLE IF NOT EXISTS offering_purchase_orders (
     order_id text PRIMARY KEY REFERENCES offering_orders(id), purchase_id text NOT NULL REFERENCES offering_purchases(id),
     catalog_slug text NOT NULL, UNIQUE (purchase_id,catalog_slug)
 );
+CREATE TABLE IF NOT EXISTS offering_water_deliveries (
+    order_id text PRIMARY KEY REFERENCES offering_orders(id),
+    delivered_by text NOT NULL, delivered_at timestamptz NOT NULL,
+    amount_minor bigint NOT NULL CHECK (amount_minor >= 0)
+);
+CREATE TABLE IF NOT EXISTS offering_water_delivery_lines (
+    order_id text NOT NULL REFERENCES offering_water_deliveries(order_id),
+    line_number integer NOT NULL, delivered_quantity integer NOT NULL CHECK (delivered_quantity BETWEEN 0 AND 1000),
+    PRIMARY KEY (order_id,line_number),
+    FOREIGN KEY (order_id,line_number) REFERENCES offering_order_lines(order_id,line_number)
+);
+CREATE TABLE IF NOT EXISTS offering_water_khata_months (
+    account_id text NOT NULL, provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
+    user_id text NOT NULL, currency text NOT NULL, month date NOT NULL CHECK (EXTRACT(DAY FROM month)=1),
+    provider_name text NOT NULL, cans bigint NOT NULL CHECK (cans >= 0),
+    charges_minor bigint NOT NULL CHECK (charges_minor >= 0), payments_minor bigint NOT NULL CHECK (payments_minor >= 0),
+    PRIMARY KEY (account_id,user_id,provider_id,currency,month)
+);
+CREATE TABLE IF NOT EXISTS offering_water_khata_payments (
+    account_id text NOT NULL, provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
+    user_id text NOT NULL, currency text NOT NULL, request_key text NOT NULL,
+    amount_minor bigint NOT NULL CHECK (amount_minor > 0), reference text NOT NULL,
+    recorded_by text NOT NULL, recorded_at timestamptz NOT NULL,
+    PRIMARY KEY (account_id,user_id,provider_id,currency,request_key)
+);

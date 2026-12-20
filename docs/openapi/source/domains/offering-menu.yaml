@@ -762,6 +762,210 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/work
+  /api/offering/v1/water-khata:
+    get:
+      operationId: getCustomerWaterKhata
+      security:
+        - customerSession: []
+      parameters:
+        - name: month
+          in: query
+          description: Calendar month in India Standard Time. Defaults to the current month.
+          schema: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+      responses:
+        '200':
+          description: Monthly Water Can khata for the signed-in customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterKhataStatement'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Water Can order or commerce capability unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Commerce temporarily unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [customer]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/offering/v1/water-khata
+  /api/provider/v1/offering/water-khata:
+    get:
+      operationId: getProviderWaterKhata
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema: {type: string}
+        - name: order_id
+          in: query
+          required: true
+          description: A Water Can order for the customer's account with this supplier.
+          schema: {type: string}
+        - name: month
+          in: query
+          description: Calendar month in India Standard Time. Defaults to the current month.
+          schema: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+      responses:
+        '200':
+          description: Monthly Water Can khata scoped to the order's supplier, customer and currency.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterKhataStatement'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Water Can order or commerce capability unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Commerce temporarily unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-khata
+    post:
+      operationId: recordProviderWaterKhataPayment
+      description: Records a positive payment against the supplier customer's outstanding balance in the current month.
+      security:
+        - providerSession: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated key containing letters, digits, periods, underscores, colons or hyphens.
+          schema: {type: string, minLength: 8, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider_id, order_id, amount_minor]
+              properties:
+                provider_id: {type: string}
+                order_id: {type: string}
+                amount_minor: {type: integer, format: int64, minimum: 1}
+                reference: {type: string, maxLength: 120}
+      responses:
+        '204':
+          description: Payment recorded or replayed.
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Access denied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Water Can order or commerce capability unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment exceeds the balance due or the idempotency key was already used with different payment details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Request body too large.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Expected a JSON request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Commerce temporarily unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-khata
   /api/provider/v1/offering/menu-pricing:
     get:
       operationId: getProviderMenuPricing
@@ -1349,6 +1553,9 @@ components:
           type: string
         total_minor:
           type: integer
+        delivered_total_minor:
+          description: Charge based on explicitly confirmed Water Can delivery quantities.
+          type: integer
         created_at:
           type: string
           format: date-time
@@ -1383,6 +1590,9 @@ components:
                 type: integer
               line_total_minor:
                 type: integer
+              delivered_quantity:
+                type: integer
+                minimum: 0
     OfferingWorkPage:
       type: object
       required:
@@ -1418,6 +1628,39 @@ components:
           type: string
         next_status:
           type: string
+        delivered_lines:
+          description: Required when completing a Water Can order. Supply each order line once with its actual delivered count.
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [line_number, quantity]
+            properties:
+              line_number: {type: integer, minimum: 1}
+              quantity: {type: integer, minimum: 0}
+    WaterKhataStatement:
+      type: object
+      required: [month, current_month, accounts]
+      properties:
+        month: {type: string, example: '2026-12'}
+        current_month: {type: string, example: '2026-12'}
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaterKhataAccount'
+    WaterKhataAccount:
+      type: object
+      required: [provider_id, provider_name, currency, cans, opening_minor, charges_minor, payments_minor, balance_minor]
+      properties:
+        provider_id: {type: string}
+        provider_name: {type: string}
+        currency: {type: string}
+        cans: {type: integer, format: int64, minimum: 0}
+        opening_minor: {type: integer, format: int64, minimum: 0}
+        charges_minor: {type: integer, format: int64, minimum: 0}
+        payments_minor: {type: integer, format: int64, minimum: 0}
+        balance_minor: {type: integer, format: int64, minimum: 0}
     OfferingZonityOption:
       type: object
       required: [id, name]

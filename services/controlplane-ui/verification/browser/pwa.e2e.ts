@@ -401,6 +401,47 @@ test("provider handles work and recovers a failed update without leaving the que
   await capture(page, "provider-1440-accepted");
 });
 
+test("provider work completes Water Can with explicit delivery counts", async ({ page, arrange }) => {
+  await arrange();
+  let order = {
+    id: "water-order", purchase_id: "water-receipt", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
+    status: "accepted", currency: "INR", total_minor: 7000, created_at: "2026-12-01T10:00:00Z",
+    lines: [{ line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3500, line_total_minor: 7000 }]
+  };
+  let completed = false;
+  await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({
+        provider_id: order.provider_id, order_id: order.id, status: "accepted", next_status: "fulfilled",
+        delivered_lines: [{ line_number: 1, quantity: 1 }]
+      });
+      order = { ...order, status: "fulfilled" };
+      completed = true;
+      return route.fulfill({ status: 204 });
+    }
+    const actual = completed ? { delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] } : {};
+    return route.fulfill({ json: { orders: [{ ...order, ...actual }] } });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/provider/work");
+  await page.locator("summary").filter({ hasText: "Water Can" }).click();
+  await page.getByRole("button", { name: "Mark completed" }).click();
+  const count = page.getByRole("spinbutton", { name: "Refill 10 L (2 ordered)" });
+  await expect(count).toHaveValue("");
+  await count.fill("0");
+  await page.getByRole("button", { name: "Confirm delivery" }).click();
+  await expect(page.getByText("Enter at least one delivered can.")).toBeVisible();
+  await count.fill("1");
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-water-delivery");
+  await page.getByRole("button", { name: "Confirm delivery" }).click();
+  await expect(page.getByText("Refill 10 L · 1 of 2 delivered")).toBeVisible();
+  await expect(page.getByText("Delivery charge")).toBeVisible();
+  await page.setViewportSize(wide);
+  await capture(page, "provider-1440-water-delivered");
+});
+
 test("provider offerings show readable access badges alongside switches", async ({ page, arrange }) => {
   await arrange();
   const offering = { menu_enabled: true, enabled: true, runnable: false, authorized_actions: [], version: 1 };

@@ -2390,6 +2390,39 @@ export interface paths {
         patch: operations["updateProviderWork"];
         trace?: never;
     };
+    "/api/offering/v1/water-khata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCustomerWaterKhata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/offering/water-khata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProviderWaterKhata"];
+        put?: never;
+        /** @description Records a positive payment against the supplier customer's outstanding balance in the current month. */
+        post: operations["recordProviderWaterKhataPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/offering/menu-pricing": {
         parameters: {
             query?: never;
@@ -4433,6 +4466,8 @@ export interface components {
             fulfillment_details: string;
             currency: string;
             total_minor: number;
+            /** @description Charge based on explicitly confirmed Water Can delivery quantities. */
+            delivered_total_minor?: number;
             /** Format: date-time */
             created_at: string;
             feedback?: {
@@ -4447,6 +4482,7 @@ export interface components {
                 unit_price_minor: number;
                 quantity: number;
                 line_total_minor: number;
+                delivered_quantity?: number;
             }[];
         };
         OfferingWorkPage: {
@@ -4464,6 +4500,33 @@ export interface components {
             order_id: string;
             status: string;
             next_status: string;
+            /** @description Required when completing a Water Can order. Supply each order line once with its actual delivered count. */
+            delivered_lines?: {
+                line_number: number;
+                quantity: number;
+            }[];
+        };
+        WaterKhataStatement: {
+            /** @example 2026-12 */
+            month: string;
+            /** @example 2026-12 */
+            current_month: string;
+            accounts: components["schemas"]["WaterKhataAccount"][];
+        };
+        WaterKhataAccount: {
+            provider_id: string;
+            provider_name: string;
+            currency: string;
+            /** Format: int64 */
+            cans: number;
+            /** Format: int64 */
+            opening_minor: number;
+            /** Format: int64 */
+            charges_minor: number;
+            /** Format: int64 */
+            payments_minor: number;
+            /** Format: int64 */
+            balance_minor: number;
         };
         OfferingZonityOption: {
             id: string;
@@ -10101,6 +10164,248 @@ export interface operations {
                 };
             };
             /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCustomerWaterKhata: {
+        parameters: {
+            query?: {
+                /** @description Calendar month in India Standard Time. Defaults to the current month. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Monthly Water Can khata for the signed-in customer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterKhataStatement"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Access denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Water Can order or commerce capability unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Commerce temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProviderWaterKhata: {
+        parameters: {
+            query: {
+                provider_id: string;
+                /** @description A Water Can order for the customer's account with this supplier. */
+                order_id: string;
+                /** @description Calendar month in India Standard Time. Defaults to the current month. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Monthly Water Can khata scoped to the order's supplier, customer and currency. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterKhataStatement"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Access denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Water Can order or commerce capability unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Commerce temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recordProviderWaterKhataPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key containing letters, digits, periods, underscores, colons or hyphens. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider_id: string;
+                    order_id: string;
+                    /** Format: int64 */
+                    amount_minor: number;
+                    reference?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Payment recorded or replayed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Access denied. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Water Can order or commerce capability unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payment exceeds the balance due or the idempotency key was already used with different payment details. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request body too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Expected a JSON request. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Commerce temporarily unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

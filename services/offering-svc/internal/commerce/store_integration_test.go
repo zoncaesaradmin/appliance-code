@@ -100,7 +100,10 @@ func TestPostgresCommerce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []OrderLine{{1, commerceFirst, "Fixture 1", 125, 2, 250}, {2, commerceSecond, "Fixture 2", 275, 3, 825}}
+		want := []OrderLine{
+			{LineNumber: 1, OfferingID: commerceFirst, OfferingName: "Fixture 1", UnitPriceMinor: 125, Quantity: 2, LineTotalMinor: 250},
+			{LineNumber: 2, OfferingID: commerceSecond, OfferingName: "Fixture 2", UnitPriceMinor: 275, Quantity: 3, LineTotalMinor: 825},
+		}
 		if order.TotalMinor != 1075 || order.ProviderID != commerceProvider || order.Currency != "INR" || order.Status != "submitted" || !reflect.DeepEqual(order.Lines, want) {
 			t.Fatalf("order = %+v", order)
 		}

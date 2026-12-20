@@ -96,6 +96,8 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 		register("/api/offering/v1/menus", h.customerMenus)
 		register("/api/offering/v1/cart", h.customerCart)
 		register("/api/offering/v1/purchases", h.customerPurchases)
+		register("/api/offering/v1/water-khata", h.customerWaterKhata)
+		register("/api/provider/v1/offering/water-khata", h.providerWaterKhata)
 		register("/api/provider/v1/offering/menu-items", h.providerMenu)
 		register("/api/provider/v1/offering/menu-pricing", h.providerMenuPricing)
 		register("/api/provider/v1/offering/menu-products", h.providerMenuProduct)

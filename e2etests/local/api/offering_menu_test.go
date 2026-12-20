@@ -178,11 +178,13 @@ func TestWaterCanCheckoutAndFulfillmentWithoutBills(t *testing.T) {
 		t.Fatalf("checkout did not create exactly one Water Can work item: %+v", page)
 	}
 	orderID := page.Orders[0].ID
-	for _, transition := range [][2]string{{"submitted", "accepted"}, {"accepted", "fulfilled"}} {
-		call(offering, "PATCH", workPath, providerHeaders, map[string]string{
-			"provider_id": business.ID, "order_id": orderID, "status": transition[0], "next_status": transition[1],
-		}, 204, nil)
-	}
+	call(offering, "PATCH", workPath, providerHeaders, map[string]string{
+		"provider_id": business.ID, "order_id": orderID, "status": "submitted", "next_status": "accepted",
+	}, 204, nil)
+	call(offering, "PATCH", workPath, providerHeaders, map[string]any{
+		"provider_id": business.ID, "order_id": orderID, "status": "accepted", "next_status": "fulfilled",
+		"delivered_lines": []map[string]int{{"line_number": 1, "quantity": 1}},
+	}, 204, nil)
 	coverage["enabled"] = false
 	call(offering, "PUT", "/api/provider/v1/offering/zonity-coverage", providerHeaders, coverage, 204, nil)
 	call(offering, "GET", menuPath+zone, customerHeaders, nil, 200, &menu)
@@ -196,6 +198,34 @@ func TestWaterCanCheckoutAndFulfillmentWithoutBills(t *testing.T) {
 	call(offering, "GET", purchasesPath, headers("customer", neighbor), nil, 200, &page)
 	if len(page.Orders) != 0 {
 		t.Fatalf("another member could see the Water Can purchase: %+v", page)
+	}
+	const customerKhata, providerKhata = "/api/offering/v1/water-khata", "/api/provider/v1/offering/water-khata"
+	paymentHeaders := providerHeaders.Clone()
+	paymentHeaders.Set("Idempotency-Key", "water-can-khata-payment")
+	payment := map[string]any{"provider_id": business.ID, "order_id": orderID, "amount_minor": 1500}
+	call(offering, "POST", providerKhata, paymentHeaders, payment, 204, nil)
+	call(offering, "POST", providerKhata, paymentHeaders, payment, 204, nil)
+	type khataAccount struct {
+		Cans     int `json:"cans"`
+		Charges  int `json:"charges_minor"`
+		Payments int `json:"payments_minor"`
+		Balance  int `json:"balance_minor"`
+	}
+	var khata struct {
+		Accounts []khataAccount `json:"accounts"`
+	}
+	want := khataAccount{Cans: 1, Charges: 4000, Payments: 1500, Balance: 2500}
+	call(offering, "GET", providerKhata+"?provider_id="+business.ID+"&order_id="+orderID, providerHeaders, nil, 200, &khata)
+	if len(khata.Accounts) != 1 || khata.Accounts[0] != want {
+		t.Fatalf("provider khata = %+v, want %+v", khata, want)
+	}
+	call(offering, "GET", customerKhata, customerHeaders, nil, 200, &khata)
+	if len(khata.Accounts) != 1 || khata.Accounts[0] != want {
+		t.Fatalf("customer khata = %+v, want %+v", khata, want)
+	}
+	call(offering, "GET", customerKhata, headers("customer", neighbor), nil, 200, &khata)
+	if len(khata.Accounts) != 0 {
+		t.Fatalf("another member could see the Water Can khata: %+v", khata)
 	}
 	// The fallback 404 proves billing is unmounted. Keep the probe out of the
 	// active API contract trace, which validates responses from mounted handlers.

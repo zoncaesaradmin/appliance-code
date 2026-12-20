@@ -732,5 +732,96 @@ func TestOfferingHTTPContract(t *testing.T) {
 		if price := readRate(contractActor, "zone-a"); price.Price != 4000 || price.CustomerAdjustment != 0 {
 			t.Fatalf("default was not restored: %+v", price)
 		}
+
+		const customerKhata = "/api/offering/v1/water-khata"
+		const providerKhata = "/api/provider/v1/offering/water-khata"
+		var deliveryOrder string
+		if err := db.QueryRowContext(t.Context(), `SELECT order_id FROM offering_purchase_orders WHERE purchase_id=$1`, nextPurchase.ID).Scan(&deliveryOrder); err != nil {
+			t.Fatal(err)
+		}
+		providerStatement := providerKhata + "?provider_id=" + contractProvider + "&order_id=" + deliveryOrder
+		var empty commerce.WaterKhata
+		decode(success("GET", customerKhata, "", "customer", 200), &empty)
+		if len(empty.Accounts) != 0 {
+			t.Fatalf("an undelivered order entered the khata: %+v", empty)
+		}
+		request("GET", customerKhata+"?month=not-a-month", "", "customer", 400)
+		request("GET", providerKhata+"?provider_id="+contractOtherProvider+"&order_id="+deliveryOrder, "", "provider", 404)
+		change := func(id, from, to string, lines any, want int) {
+			t.Helper()
+			body := map[string]any{"provider_id": contractProvider, "order_id": id, "status": from, "next_status": to}
+			if lines != nil {
+				body["delivered_lines"] = lines
+			}
+			request("PATCH", work, encode(body), "provider", want)
+		}
+		count := func(quantity int) any {
+			return []map[string]int{{"line_number": 1, "quantity": quantity}}
+		}
+		change(orderID, "submitted", "accepted", nil, 204)
+		change(orderID, "accepted", "cancelled", nil, 204)
+		change(orderID, "accepted", "fulfilled", count(1), 409)
+		change(deliveryOrder, "submitted", "accepted", count(1), 400)
+		change(deliveryOrder, "submitted", "accepted", nil, 204)
+		change(deliveryOrder, "accepted", "fulfilled", nil, 409)
+		change(deliveryOrder, "accepted", "fulfilled", []map[string]int{{"line_number": 1}}, 400)
+		change(deliveryOrder, "accepted", "fulfilled", count(0), 400)
+		change(deliveryOrder, "accepted", "fulfilled", count(3), 400)
+		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
+		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
+		change(deliveryOrder, "accepted", "fulfilled", count(2), 409)
+		assertStatement := func(path, audience string, cans, opening, charges, payments, balance int64) commerce.WaterKhata {
+			t.Helper()
+			var statement commerce.WaterKhata
+			decode(success("GET", path, "", audience, 200), &statement)
+			if len(statement.Accounts) != 1 {
+				t.Fatalf("expected one khata account: %+v", statement)
+			}
+			got := statement.Accounts[0]
+			if got.ProviderID != contractProvider || got.Currency != "INR" || got.Cans != cans ||
+				got.Opening != opening || got.Charges != charges || got.Payments != payments || got.Balance != balance {
+				t.Fatalf("unexpected khata: %+v", statement)
+			}
+			return statement
+		}
+		assertStatement(providerStatement, "provider", 1, 0, 3600, 0, 3600)
+		assertStatement(customerKhata, "customer", 1, 0, 3600, 0, 3600)
+		other, err := c.CustomerWaterKhata(foundation.WithOperatorAccount(t.Context(), "operator-a"), "77777777777777777777777777777777", "")
+		if err != nil || len(other.Accounts) != 0 {
+			t.Fatalf("khata entries crossed customers: %+v, %v", other, err)
+		}
+		var deliveredWork commerce.WorkPage
+		decode(request("GET", work+"?provider_id="+contractProvider+"&offering_slug=water-can&status=fulfilled", "", "provider", 200), &deliveredWork)
+		if len(deliveredWork.Orders) != 1 || deliveredWork.Orders[0].DeliveredTotal == nil || *deliveredWork.Orders[0].DeliveredTotal != 3600 ||
+			deliveredWork.Orders[0].Lines[0].DeliveredQuantity == nil || *deliveredWork.Orders[0].Lines[0].DeliveredQuantity != 1 {
+			t.Fatalf("work omitted actual delivery: %+v", deliveredWork)
+		}
+		payment := func(amount int64) string {
+			return encode(commerce.WaterKhataPayment{ProviderID: contractProvider, OrderID: deliveryOrder, Amount: amount, Reference: "UPI confirmation"})
+		}
+		request("POST", providerKhata, "{", "provider", 400)
+		request("POST", providerKhata, payment(1000), "provider", 400, "")
+		request("POST", providerKhata, payment(1000), "appliance", 403, "khata-upi-one")
+		request("POST", providerKhata, payment(1000), "provider", 204, "khata-upi-one")
+		request("POST", providerKhata, payment(1000), "provider", 204, "khata-upi-one")
+		request("POST", providerKhata, payment(1100), "provider", 409, "khata-upi-one")
+		request("POST", providerKhata, payment(2700), "provider", 409, "khata-too-much")
+		statement := assertStatement(customerKhata, "customer", 1, 0, 3600, 1000, 2600)
+		assertStatement(providerStatement, "provider", 1, 0, 3600, 1000, 2600)
+		// Age the posted month in this isolated database to verify the next
+		// statement carries the balance without carrying delivery counts.
+		if _, err := db.ExecContext(t.Context(), `UPDATE offering_water_khata_months SET month=month-interval '1 month'
+			WHERE account_id=$1 AND user_id=$2 AND provider_id=$3`, "operator-a", contractActor, contractProvider); err != nil {
+			t.Fatal(err)
+		}
+		postingMonth, err := time.Parse("2006-01", statement.Month)
+		if err != nil {
+			t.Fatal(err)
+		}
+		previous := postingMonth.AddDate(0, -1, 0).Format("2006-01")
+		assertStatement(customerKhata+"?month="+previous, "customer", 1, 0, 3600, 1000, 2600)
+		request("POST", providerKhata, payment(500), "provider", 204, "khata-upi-two")
+		assertStatement(customerKhata, "customer", 0, 2600, 0, 500, 2100)
+		assertStatement(providerStatement, "provider", 0, 2600, 0, 500, 2100)
 	}
 }

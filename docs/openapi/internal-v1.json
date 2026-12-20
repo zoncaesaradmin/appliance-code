@@ -5145,6 +5145,10 @@
           "total_minor": {
             "type": "integer"
           },
+          "delivered_total_minor": {
+            "description": "Charge based on explicitly confirmed Water Can delivery quantities.",
+            "type": "integer"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -5200,6 +5204,10 @@
                 },
                 "line_total_minor": {
                   "type": "integer"
+                },
+                "delivered_quantity": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -5266,6 +5274,102 @@
           },
           "next_status": {
             "type": "string"
+          },
+          "delivered_lines": {
+            "description": "Required when completing a Water Can order. Supply each order line once with its actual delivered count.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "line_number",
+                "quantity"
+              ],
+              "properties": {
+                "line_number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "WaterKhataStatement": {
+        "type": "object",
+        "required": [
+          "month",
+          "current_month",
+          "accounts"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "current_month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterKhataAccount"
+            }
+          }
+        }
+      },
+      "WaterKhataAccount": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider_name",
+          "currency",
+          "cans",
+          "opening_minor",
+          "charges_minor",
+          "payments_minor",
+          "balance_minor"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "opening_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "charges_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "payments_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "balance_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

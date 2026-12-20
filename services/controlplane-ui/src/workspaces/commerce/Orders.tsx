@@ -9,7 +9,7 @@ import { customerResources } from "../customer/resources";
 import { useCustomerPurchases } from "../customer/useCustomerPurchases";
 import { providerResources } from "../provider/resources";
 import { useProviderOfferings } from "../provider/useOfferings";
-import { commerceAPI, money, type Order, type OrderPage, type WorkFilters } from "./api";
+import { commerceAPI, money, type DeliveredLine, type Order, type OrderPage, type WorkFilters } from "./api";
 import { orderStatusLabel, orderStatusLabels } from "./orderStatus";
 import "./commerce.css";
 
@@ -50,6 +50,7 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
 }) {
   const [more, setMore] = useState<Order[]>([]);
   const [after, setAfter] = useState<string | null>();
+  const [completing, setCompleting] = useState<string>();
   const cursor = after === undefined ? resource.data?.next_cursor : after;
   const action = useAction();
   const orders = new Map([...more, ...resource.data?.orders ?? []].map(order => [order.id, order]));
@@ -62,10 +63,11 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
     if (order.offering_slug) availableOfferings.set(order.offering_slug, order.offering_name);
   }
   if (filters.offering && !availableOfferings.has(filters.offering)) availableOfferings.set(filters.offering, filters.offering);
-  function changeStatus(order: Order, next: string) {
+  function changeStatus(order: Order, next: string, delivered?: DeliveredLine[]) {
     if (!provider) return;
     const refresh = async () => { setMore([]); setAfter(undefined); return await resource.retry(); };
-    void action.run(() => commerceAPI.setStatus(provider, order, next), async () => {
+    void action.run(() => commerceAPI.setStatus(provider, order, next, delivered), async () => {
+      setCompleting(undefined);
       await resource.invalidate([providerResources.orderStatistics(provider), ["provider", "orders", provider]], false, false);
       return await refresh();
     }, "Status updated.", refresh);
@@ -96,14 +98,21 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
         <div className="customer-order__details">
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
-          <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>{line.quantity} × {line.offering_name}</span>{money(line.line_total_minor, order.currency)}</li>)}</ul>
-          <div className="offering-menu-row">{!provider && <span>Total</span>}<strong>{money(order.total_minor, order.currency)}</strong>
-            {provider && canFulfill && Object.hasOwn(nextStatuses, order.status) && <div className="workspace-actions">{nextStatuses[order.status].map(next => (
+          <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>
+            {line.delivered_quantity === undefined ? `${line.quantity} × ${line.offering_name}` : `${line.offering_name} · ${line.delivered_quantity} of ${line.quantity} delivered`}
+          </span>{money(line.delivered_quantity === undefined ? line.line_total_minor : line.delivered_quantity * line.unit_price_minor, order.currency)}</li>)}</ul>
+          <div className="offering-menu-row">
+            {order.delivered_total_minor !== undefined ? <span>Delivery charge</span> : !provider && <span>Total</span>}
+            <strong>{money(order.delivered_total_minor ?? order.total_minor, order.currency)}</strong>
+            {provider && canFulfill && completing !== order.id && Object.hasOwn(nextStatuses, order.status) && <div className="workspace-actions">{nextStatuses[order.status].map(next => (
               <button className={`button button--${next === "accepted" || next === "fulfilled" ? "primary" : "secondary"}`}
                 key={next} type="button" disabled={action.working || resource.refreshing || !!resource.error}
-                onClick={() => changeStatus(order, next)}>{nextLabels[next]}</button>
+                onClick={() => next === "fulfilled" && order.offering_slug === "water-can" ? setCompleting(order.id) : changeStatus(order, next)}>{nextLabels[next]}</button>
             ))}</div>}
           </div>
+          {provider && completing === order.id && order.status === "accepted" && <WaterDeliveryForm key={order.id} order={order}
+            saving={action.working || resource.refreshing || !!resource.error} onCancel={() => setCompleting(undefined)}
+            onConfirm={lines => changeStatus(order, "fulfilled", lines)} />}
           {provider && order.feedback && <FeedbackDetails feedback={order.feedback} />}
           {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order}
             readPending={resource.refreshing || !!resource.error} onSaved={async feedback => {
@@ -119,6 +128,35 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
     {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
     <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />
   </section>;
+}
+
+function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
+  order: Order; saving: boolean; onCancel: () => void; onConfirm: (lines: DeliveredLine[]) => void;
+}) {
+  const [problem, setProblem] = useState("");
+  return <form className="order-feedback" onSubmit={event => {
+    event.preventDefault();
+    if (saving) return;
+    const values = new FormData(event.currentTarget);
+    const counts = order.lines.map(line => ({ line_number: line.line_number, quantity: Number(values.get(String(line.line_number))) }));
+    if (!counts.some(line => line.quantity > 0)) {
+      setProblem("Enter at least one delivered can.");
+      return;
+    }
+    setProblem("");
+    onConfirm(counts);
+  }}>
+    <p>Enter the number of cans actually delivered for each item. Enter 0 for an undelivered item.</p>
+    {order.lines.map(line => <label className="workspace-field" key={line.line_number}>
+      {line.offering_name} ({line.quantity} ordered)
+      <input className="workspace-input" name={String(line.line_number)} type="number" min="0" max={line.quantity} step="1" required />
+    </label>)}
+    {problem && <p role="alert">{problem}</p>}
+    <div className="workspace-actions">
+      <button type="submit" className="button button--primary" disabled={saving}>Confirm delivery</button>
+      <button type="button" className="button button--secondary" disabled={saving} onClick={onCancel}>Cancel</button>
+    </div>
+  </form>;
 }
 
 function FeedbackDetails({ feedback }: { feedback: NonNullable<Order["feedback"]> }) {

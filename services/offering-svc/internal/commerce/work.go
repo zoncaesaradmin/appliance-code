@@ -21,20 +21,21 @@ type FeedbackInput struct {
 	OrderFeedback
 }
 type WorkOrder struct {
-	ID           string         `json:"id"`
-	PurchaseID   string         `json:"purchase_id"`
-	ProviderID   string         `json:"provider_id"`
-	ProviderName string         `json:"provider_name,omitempty"`
-	Zone         string         `json:"geo_zone_id"`
-	Slug         string         `json:"offering_slug"`
-	Offering     string         `json:"offering_name"`
-	Status       string         `json:"status"`
-	Currency     string         `json:"currency"`
-	Total        int64          `json:"total_minor"`
-	Details      string         `json:"fulfillment_details"`
-	Created      time.Time      `json:"created_at"`
-	Lines        []OrderLine    `json:"lines"`
-	Feedback     *OrderFeedback `json:"feedback,omitempty"`
+	ID             string         `json:"id"`
+	PurchaseID     string         `json:"purchase_id"`
+	ProviderID     string         `json:"provider_id"`
+	ProviderName   string         `json:"provider_name,omitempty"`
+	Zone           string         `json:"geo_zone_id"`
+	Slug           string         `json:"offering_slug"`
+	Offering       string         `json:"offering_name"`
+	Status         string         `json:"status"`
+	Currency       string         `json:"currency"`
+	Total          int64          `json:"total_minor"`
+	DeliveredTotal *int64         `json:"delivered_total_minor,omitempty"`
+	Details        string         `json:"fulfillment_details"`
+	Created        time.Time      `json:"created_at"`
+	Lines          []OrderLine    `json:"lines"`
+	Feedback       *OrderFeedback `json:"feedback,omitempty"`
 }
 
 type CustomerOrderSummary struct {
@@ -126,7 +127,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		ORDER BY created_at DESC,id DESC LIMIT $5
 	)
 	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,o.total_minor,o.created_at,b.id,p.catalog_slug,b.details,
-		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,
+		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,d.amount_minor,dl.delivered_quantity,
  f.order_id,f.rating,f.not_served,f.comment
 	FROM recent b
 	JOIN LATERAL (
@@ -137,6 +138,8 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	) p ON true
 	JOIN offering_orders o ON o.id=p.order_id AND ($7='' OR o.status=$7)
 	JOIN offering_order_lines l ON l.order_id=o.id
+	LEFT JOIN offering_water_deliveries d ON d.order_id=o.id
+	LEFT JOIN offering_water_delivery_lines dl ON dl.order_id=l.order_id AND dl.line_number=l.line_number
  LEFT JOIN offering_order_feedback f ON f.order_id=o.id
 	ORDER BY b.created_at DESC,b.id DESC,o.created_at DESC,o.id DESC,l.line_number`, account, user, provider, q.Cursor, size+1, q.Slug, q.Status)
 	if err != nil {
@@ -150,7 +153,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		var feedbackID, comment sql.NullString
 		var rating sql.NullInt64
 		var notServed sql.NullBool
-		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &feedbackID, &rating, &notServed, &comment); err != nil {
+		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &o.DeliveredTotal, &l.DeliveredQuantity, &feedbackID, &rating, &notServed, &comment); err != nil {
 			return out, err
 		}
 		if o.PurchaseID != lastGroup {
@@ -212,21 +215,27 @@ func (s *PostgresStore) SetWorkStatus(ctx context.Context, actor, provider, id, 
 	if !idPattern.MatchString(id) || !workTransition(from, to) {
 		return foundation.ErrInvalid
 	}
+	if err := s.authorizeFulfillment(ctx, actor, provider); err != nil {
+		return err
+	}
+	var saved string
+	err := s.db.QueryRowContext(ctx, `UPDATE offering_orders o SET status=$5,updated_at=now()
+		WHERE operator_account_id=$1 AND provider_id=$2 AND id=$3 AND status=$4
+		AND ($5<>'fulfilled' OR `+waterOrderSlug+`<>$6) RETURNING id`, foundation.OperatorAccount(ctx), provider, id, from, to, waterCanSlug).Scan(&saved)
+	if errors.Is(err, sql.ErrNoRows) {
+		return foundation.ErrConflict
+	}
+	return err
+}
+
+func (s *PostgresStore) authorizeFulfillment(ctx context.Context, actor, provider string) error {
 	roles, ok := s.policy.(interface {
 		AuthorizeFulfillment(context.Context, string, string) error
 	})
 	if !ok {
 		return foundation.ErrForbidden
 	}
-	if err := roles.AuthorizeFulfillment(ctx, actor, provider); err != nil {
-		return err
-	}
-	var saved string
-	err := s.db.QueryRowContext(ctx, `UPDATE offering_orders SET status=$5,updated_at=now() WHERE operator_account_id=$1 AND provider_id=$2 AND id=$3 AND status=$4 RETURNING id`, foundation.OperatorAccount(ctx), provider, id, from, to).Scan(&saved)
-	if errors.Is(err, sql.ErrNoRows) {
-		return foundation.ErrConflict
-	}
-	return err
+	return roles.AuthorizeFulfillment(ctx, actor, provider)
 }
 
 func workTransition(from, to string) bool {

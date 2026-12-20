@@ -992,6 +992,10 @@
           "total_minor": {
             "type": "integer"
           },
+          "delivered_total_minor": {
+            "description": "Charge based on explicitly confirmed Water Can delivery quantities.",
+            "type": "integer"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -1047,6 +1051,10 @@
                 },
                 "line_total_minor": {
                   "type": "integer"
+                },
+                "delivered_quantity": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -1090,6 +1098,79 @@
                 "minimum": 0
               }
             }
+          }
+        }
+      },
+      "WaterKhataStatement": {
+        "type": "object",
+        "required": [
+          "month",
+          "current_month",
+          "accounts"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "current_month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterKhataAccount"
+            }
+          }
+        }
+      },
+      "WaterKhataAccount": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider_name",
+          "currency",
+          "cans",
+          "opening_minor",
+          "charges_minor",
+          "payments_minor",
+          "balance_minor"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "opening_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "charges_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "payments_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "balance_minor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       }
@@ -2858,6 +2939,104 @@
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/offering/v1/purchases"
+          }
+        }
+      }
+    },
+    "/api/offering/v1/water-khata": {
+      "get": {
+        "operationId": "getCustomerWaterKhata",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "description": "Calendar month in India Standard Time. Defaults to the current month.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monthly Water Can khata for the signed-in customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaterKhataStatement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Water Can order or commerce capability unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Commerce temporarily unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/water-khata"
           }
         }
       }
