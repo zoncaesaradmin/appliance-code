@@ -401,7 +401,7 @@ test("provider handles work and recovers a failed update without leaving the que
   await capture(page, "provider-1440-accepted");
 });
 
-test("provider work completes Water Can with explicit delivery counts", async ({ page, arrange }) => {
+test("provider work completes Water Can and customer activity shows the saved rate", async ({ page, arrange }) => {
   await arrange();
   let order = {
     id: "water-order", purchase_id: "water-receipt", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
@@ -409,6 +409,7 @@ test("provider work completes Water Can with explicit delivery counts", async ({
     lines: [{ line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3500, line_total_minor: 7000 }]
   };
   let completed = false;
+  const delivered = () => ({ delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] });
   await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
     if (route.request().method() === "PATCH") {
       expect(route.request().postDataJSON()).toEqual({
@@ -419,8 +420,7 @@ test("provider work completes Water Can with explicit delivery counts", async ({
       completed = true;
       return route.fulfill({ status: 204 });
     }
-    const actual = completed ? { delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] } : {};
-    return route.fulfill({ json: { orders: [{ ...order, ...actual }] } });
+    return route.fulfill({ json: { orders: [{ ...order, ...(completed ? delivered() : {}) }] } });
   });
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/provider/work");
@@ -436,10 +436,20 @@ test("provider work completes Water Can with explicit delivery counts", async ({
   await accessibility(page);
   await capture(page, "provider-320-water-delivery");
   await page.getByRole("button", { name: "Confirm delivery" }).click();
-  await expect(page.getByText("Refill 10 L · 1 of 2 delivered")).toBeVisible();
+  await expect(page.getByText(/Refill 10 L · 1 of 2 delivered · .*35\.00 per can/)).toBeVisible();
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await page.setViewportSize(wide);
   await capture(page, "provider-1440-water-delivered");
+
+  await page.route(url => url.pathname === "/api/offering/v1/purchases", route =>
+    route.fulfill({ json: { orders: [{ ...order, ...delivered() }] } }));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/app/activity");
+  await page.locator("summary").filter({ hasText: "Water Can" }).click();
+  await expect(page.getByText(/Refill 10 L · 1 of 2 delivered · .*35\.00 per can/)).toBeVisible();
+  await expect(page.getByText("Delivery charge")).toBeVisible();
+  await noOverflow(page);
+  await capture(page, "customer-320-water-delivered");
 });
 
 test("provider offerings show readable access badges alongside switches", async ({ page, arrange }) => {

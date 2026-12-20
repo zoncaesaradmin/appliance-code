@@ -99,7 +99,8 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
           <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>
-            {line.delivered_quantity === undefined ? `${line.quantity} × ${line.offering_name}` : `${line.offering_name} · ${line.delivered_quantity} of ${line.quantity} delivered`}
+            {line.delivered_quantity === undefined ? `${line.quantity} × ${line.offering_name}`
+              : `${line.offering_name} · ${line.delivered_quantity} of ${line.quantity} delivered · ${money(line.unit_price_minor, order.currency)} per can`}
           </span>{money(line.delivered_quantity === undefined ? line.line_total_minor : line.delivered_quantity * line.unit_price_minor, order.currency)}</li>)}</ul>
           <div className="offering-menu-row">
             {order.delivered_total_minor !== undefined ? <span>Delivery charge</span> : !provider && <span>Total</span>}
