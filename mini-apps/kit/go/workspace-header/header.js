@@ -15,27 +15,46 @@ function element(tag, className) {
 }
 
 // Supply role and name only after resolving the active scope from a platform read.
-export function mountWorkspaceHeader(header, { backHref, backLabel = "Back to Dashboard" }) {
+export function mountWorkspaceHeader(header, { backHref, backLabel = "Dashboard", title, actions }) {
   const inner = element("div", "zon-workspace-header__inner");
   const logo = element("img", "zon-workspace-header__logo");
   const logoFile = window.location.pathname.startsWith("/provider/") ? "provider-logo-square.png" : "logo-circle.png";
   logo.src = new URL(logoFile, import.meta.url).href;
-  logo.alt = "Zonity";
+  logo.alt = "";
   logo.width = 40;
   logo.height = 40;
   const back = element("a", "zon-workspace-header__back");
+  const shortcut = element("span", "zon-workspace-header__shortcut");
+  const icon = element("img", "zon-workspace-header__icon");
+  icon.src = new URL("dashboard.svg", import.meta.url).href;
+  icon.alt = "";
+  icon.width = 20;
+  icon.height = 20;
+  const destination = document.createElement("span");
+  shortcut.append(icon, destination);
+  back.append(logo, shortcut);
+
   const context = element("div", "zon-workspace-header__context");
   const roleLabel = element("strong", "zon-workspace-header__role");
   const scopeName = element("span", "zon-workspace-header__scope");
   context.setAttribute("aria-live", "polite");
   context.append(roleLabel, scopeName);
-  inner.append(logo, back, context);
+  inner.append(back);
+  if (title) {
+    title.classList.add("zon-workspace-header__title");
+    inner.append(title);
+  }
+  if (actions) {
+    actions.classList.add("zon-workspace-header__actions");
+    inner.append(actions);
+  }
+  inner.append(context);
   header.classList.add("zon-workspace-header");
   header.replaceChildren(inner);
 
   function setBack(href, label = backLabel) {
     back.href = href;
-    back.textContent = label;
+    destination.textContent = label;
   }
 
   function setContext(role, name) {

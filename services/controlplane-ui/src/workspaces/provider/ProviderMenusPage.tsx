@@ -10,12 +10,12 @@ export function ProviderMenusPage({ provider }: { provider: ProviderSummary }) {
   const menus = catalog.data?.filter(isEnabledMenuOffering);
 
   return <section className="workspace-page">
-    <WorkspacePageHeading title="Offering menus" scope={{ label: "Business", name: provider.name }}>
+    <WorkspacePageHeading title="Menus">
       {provider.provider_type !== "internal" && <ResourceLink className="workspace-inline-link" href="/provider/zonities">Zonities we serve</ResourceLink>}
     </WorkspacePageHeading>
-    <ResourceState {...catalog} label="offerings"
-      empty={menus?.length === 0 ? "No offering menus are enabled for this provider." : undefined} />
-    {!!menus?.length && <ul className="provider-resource-list provider-menu-sections" aria-label="Offering menus">
+    <ResourceState {...catalog} label="menus"
+      empty={menus?.length === 0 ? "No menus are enabled." : undefined} />
+    {!!menus?.length && <ul className="provider-resource-list provider-menu-sections" aria-label="Menus">
         {menus.map(offering => <li className="workspace-resource provider-menu-card" key={offering.slug}>
           <ProviderMenuContent provider={provider.id} slug={offering.slug} offeringName={offering.name}
             catalogUnconfirmed={!!catalog.error || catalog.refreshing} />

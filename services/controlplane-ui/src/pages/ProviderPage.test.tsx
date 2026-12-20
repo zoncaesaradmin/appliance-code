@@ -95,10 +95,10 @@ it("opens each provider tab at its main view and closes an unsaved menu edit whe
     await selectTab("/provider/menus");
     expect(window.history.length).toBe(historyLength);
     expect(element.querySelector("main form")).toBeNull();
-    expect(element.querySelector("main h1")?.textContent).toBe("Offering menus");
+    expect(element.querySelector("main h1")?.textContent).toBe("Menus");
 
     await click('button[aria-label="Add item to Water can"]');
-    for (const [path, heading] of [["/provider/tools", "Tools"], ["/provider/work", "Work"], ["/provider", "Dashboard"], ["/provider/menus", "Offering menus"]]) {
+    for (const [path, heading] of [["/provider/tools", "Tools"], ["/provider/work", "Work"], ["/provider", "Dashboard"], ["/provider/menus", "Menus"]]) {
       await selectTab(path);
       expect(window.location.pathname).toBe(path);
       expect(element.querySelector("main h1")?.textContent).toBe(heading);
@@ -575,7 +575,7 @@ it("edits each offering's items in one form with independent variant prices and 
   api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
   await render("/provider/menus");
   expect(api.listOrderStatistics).not.toHaveBeenCalled();
-  expect(element.querySelector("h1")?.textContent).toBe("Offering menus");
+  expect(element.querySelector("h1")?.textContent).toBe("Menus");
   const cards = [...element.querySelectorAll(".provider-menu-sections > li.workspace-resource")];
   expect(cards.map(card => card.querySelector("header h2")?.textContent)).toEqual(["Water can", "Laundry"]);
   expect(cards[0].querySelector("header button")?.textContent).toBe("Add item");
@@ -671,7 +671,7 @@ it("shows an unavailable menu as a failure without reporting zero items or enabl
 
 it("skips menu reads when the provider has no enabled menu offerings", async () => {
   await render("/provider/menus");
-  expect(element.textContent).toContain("No offering menus are enabled for this provider.");
+  expect(element.textContent).toContain("No menus are enabled.");
   expect(commerce.providerMenu).not.toHaveBeenCalled();
   expect(api.listOrderStatistics).not.toHaveBeenCalled();
 });

@@ -140,12 +140,16 @@ UI route you serve. The Go SDK embeds the header and the customer and provider
 workspace logos in the app image. The installed app and local preview serve
 these assets with the app. In the app HTML, link `workspace-header/header.css`
 and put an empty `<header id="workspace-header"></header>` before `<main>`.
+The header adds a visible **Dashboard** link with the house icon. Pass the
+page's heading element as `title` to move it into the header. Use `actions`
+for an optional app control such as Cart.
 
 ```js
 import { mountWorkspaceHeader } from "./workspace-header/header.js";
 
 const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), {
-  backHref: "/provider"
+  backHref: "/provider",
+  title: document.querySelector("h1")
 });
 // After the platform context read confirms the selected business and role:
 header.setContext(context.role, selectedBusiness.name);

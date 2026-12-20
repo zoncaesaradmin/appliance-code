@@ -139,8 +139,10 @@ test("Menus retries reads and keeps a new item draft after a failed save", async
   await arrange({ journey: "menus", failRead: true, failUpdate: true, failRefresh: true });
   await page.setViewportSize(phone);
   await page.goto("/provider/menus");
-  await expect(page.getByRole("heading", { name: "Offering menus" })).toBeVisible();
-  await expect(page.locator("main").getByText(business, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Menus", level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${business} account` })).toBeVisible();
+  await expect(page.getByRole("main").getByText(business, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Business", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Zonities we serve" })).toHaveAttribute("href", "/provider/zonities");
   await page.getByRole("button", { name: "Retry offering menu" }).click();
   await page.getByRole("button", { name: /^Wash and fold ₹/ }).click();

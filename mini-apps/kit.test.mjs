@@ -213,8 +213,12 @@ test('preview starts a starter app on available ports and stops both processes',
   assert.equal(providerSession.headers.get('x-zonapp-fixture-case'), 'empty');
   assert.equal((await (await fetch(casesURL, { headers: { cookie } })).json()).selected, 'empty');
   assert.equal((await fetch(`${origin}/_zon/fixture-picker.mjs`)).headers.get('content-type'), 'text/javascript');
-  const ui = await fetch(origin + entryPoints(manifest)[0].ui);
+  const uiURL = origin + entryPoints(manifest)[0].ui;
+  const ui = await fetch(uiURL);
   assert.match(await ui.text(), /Open my note/);
+  const dashboard = await fetch(`${uiURL}workspace-header/dashboard.svg`);
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.headers.get('content-type'), 'image/svg+xml');
   process.kill(-child.pid, 'SIGINT');
   await exited;
   await assert.rejects(fetch(origin + entryPoints(manifest)[0].ui));

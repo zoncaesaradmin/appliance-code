@@ -40,7 +40,7 @@ export function ProviderPage(props: { pathname: string; choosingWorkType?: boole
   if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;
   if (route === "menus") return provider?.active && role === "provider-admin"
     ? <ProviderMenusPage key={provider.id} provider={provider} />
-    : <section className="workspace-page"><h1 className="sr-only">Offering menus</h1><p>Only provider admins can manage offering menus.</p></section>;
+    : <section className="workspace-page"><h1 className="sr-only">Menus</h1><p>Only provider admins can manage menus.</p></section>;
   if (route === "zonities") return provider?.active && role === "provider-admin"
     ? <ProviderZonitiesPage key={provider.id} provider={provider} />
     : <section className="workspace-page"><h1>Zonities we serve</h1><p>Only provider admins can manage zonities.</p></section>;

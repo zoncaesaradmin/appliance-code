@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { randomUUID } from "../../lib/randomUUID";
 import { FeedbackMessage } from "../../platform/components/AsyncFeedback";
 import type { MenuItem, MenuProductUpdate } from "./api";
@@ -44,11 +44,19 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
     price: String(variant.price_minor / 10 ** minorDigits(variant.currency)), currency: variant.currency
   })) ?? [{ key: "variant-0", name: "", price: "", currency: "INR" }]);
   const [error, setError] = useState("");
+  const itemName = useRef<HTMLInputElement>(null);
   const savedVersions = new Map(items?.map(variant => [variant.id, variant.version]));
   const savedDraft = variants.flatMap(variant => variant.item ? [variant.item] : []);
   const changed = !!items && (items.length !== savedDraft.length ||
     savedDraft.some(variant => savedVersions.get(variant.id) !== variant.version));
   const blocked = disabled || changed;
+
+  useLayoutEffect(() => {
+    const input = itemName.current;
+    if (input?.matches(":focus") && input.getBoundingClientRect().bottom > window.innerHeight / 2) {
+      input.form?.scrollIntoView({ block: "start" });
+    }
+  }, []);
 
   function updateVariant(key: string, values: Partial<VariantDraft>) {
     setVariants(current => current.map(row => row.key === key ? { ...row, ...values } : row));
@@ -103,7 +111,7 @@ export function MenuProductEditor({ items, provider, slug, heading: Heading, dis
     <Heading>{item ? "Edit item" : "Add item"}</Heading>
     <fieldset className="offering-menu-stack offering-menu-fields" disabled={blocked}>
       <label className="workspace-field">Item name
-        <input autoFocus className="workspace-input" name="name" defaultValue={item?.name} required maxLength={160} />
+        <input ref={itemName} autoFocus className="workspace-input" name="name" defaultValue={item?.name} required maxLength={160} />
       </label>
       <label className="workspace-field">
         <span>Description <span className="workspace-muted">optional</span></span>

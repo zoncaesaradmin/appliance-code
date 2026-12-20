@@ -43,7 +43,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await arrange({ journey: "menus" });
     await page.setViewportSize(viewport);
     await page.goto("/provider/menus");
-    await checkFrame(page, "Offering menus");
+    await checkFrame(page, "Menus");
     await expect(page.getByRole("heading", { level: 2, name: "Laundry pickup", exact: true })).toHaveCSS("font-size", "18px");
     await expect(page.getByRole("button", { name: "Add item to Laundry pickup" })).toBeInViewport({ ratio: 1 });
     await capture(page, `provider-menus-layout-${viewport.width}`);

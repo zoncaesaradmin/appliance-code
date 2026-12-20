@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-//go:embed workspace-header/*.css workspace-header/*.js workspace-header/*.png
+//go:embed workspace-header/*.css workspace-header/*.js workspace-header/*.png workspace-header/*.svg
 var workspaceHeaderAssets embed.FS
 
 // RegisterWorkspaceHeader serves the kit's header assets under an app's UI
