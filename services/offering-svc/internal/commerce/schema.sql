@@ -49,6 +49,26 @@ CREATE TABLE IF NOT EXISTS offering_menu_variants (
 );
 CREATE INDEX IF NOT EXISTS offering_menu_variants_product_idx ON offering_menu_variants (product_id, item_id);
 CREATE INDEX IF NOT EXISTS offering_menu_products_scope_idx ON offering_menu_products (operator_account_id, provider_id, catalog_slug, id);
+CREATE TABLE IF NOT EXISTS offering_menu_zonity_prices (
+    item_id text NOT NULL REFERENCES offering_menu_variants(item_id) ON DELETE CASCADE,
+    geo_zone_id text NOT NULL,
+    currency text NOT NULL,
+    price_minor bigint NOT NULL CHECK (price_minor BETWEEN 0 AND 1000000000),
+    updated_by text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (item_id, geo_zone_id)
+);
+CREATE TABLE IF NOT EXISTS offering_menu_customer_adjustments (
+    operator_account_id text NOT NULL,
+    provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
+    catalog_slug text NOT NULL,
+    user_id text NOT NULL,
+    currency text NOT NULL,
+    amount_minor bigint NOT NULL CHECK (amount_minor BETWEEN -1000000000 AND 1000000000 AND amount_minor <> 0),
+    updated_by text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (operator_account_id, provider_id, catalog_slug, user_id, currency)
+);
 CREATE TABLE IF NOT EXISTS offering_menu_zonity_coverage (
     operator_account_id text NOT NULL,
     provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),

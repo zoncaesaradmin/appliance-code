@@ -16,6 +16,7 @@ func CoreManifest(commerceEnabled bool) []Descriptor {
 			"/api/offering/v1/menus", "/api/offering/v1/cart", "/api/offering/v1/purchases",
 			"/api/provider/v1/offering/menu-items", "/api/provider/v1/offering/menu-zonities", "/api/provider/v1/offering/work",
 			"/api/provider/v1/offering/menu-products",
+			"/api/provider/v1/offering/menu-pricing",
 			"/api/provider/v1/offering/zonity-coverage",
 		}})
 	}

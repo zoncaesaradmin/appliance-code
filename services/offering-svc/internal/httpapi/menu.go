@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -17,7 +18,9 @@ type MenuStore interface {
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)
 	SetProviderMenuCoverage(context.Context, string, commerce.MenuCoverageChange) error
-	CustomerMenus(context.Context, string, string, string, string, string) (commerce.MenuPage, error)
+	CustomerMenus(context.Context, string, string, string, string, string, string) (commerce.MenuPage, error)
+	MenuPricing(context.Context, string, commerce.MenuPricingKey) (commerce.MenuPricing, error)
+	SetMenuPricing(context.Context, string, commerce.MenuPricingKey, *int64) error
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
 	SaveMenuProduct(context.Context, string, commerce.MenuProductUpdate) ([]commerce.MenuItem, error)
@@ -86,12 +89,60 @@ func (h Handler) customerMenus(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	zone := q.Get("geo_zone_id")
-	if !h.admitCustomerZone(w, r, zone) {
+	actor, ok := customerActor(w, r)
+	if !ok || !h.admitCustomerZone(w, r, zone) {
 		return
 	}
-	page, err := h.Menus.CustomerMenus(r.Context(), zone, q.Get("offering_slug"), q.Get("provider_id"), q.Get("cursor"), q.Get("item_cursor"))
+	page, err := h.Menus.CustomerMenus(r.Context(), actor, zone, q.Get("offering_slug"), q.Get("provider_id"), q.Get("cursor"), q.Get("item_cursor"))
 	if !writeOfferingError(w, r, err) {
 		status(w, 200, page)
+	}
+}
+
+func (h Handler) providerMenuPricing(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	key := commerce.MenuPricingKey{ProviderID: q.Get("provider_id"), ItemID: q.Get("item_id"), ZoneID: q.Get("geo_zone_id"), OrderID: q.Get("order_id")}
+	var amount *int64
+	switch r.Method {
+	case http.MethodGet:
+	case http.MethodPut:
+		var input struct {
+			commerce.MenuPricingKey
+			Amount json.RawMessage `json:"amount_minor"`
+		}
+		if decodeJSON(w, r, &input, 4<<10) != nil {
+			return
+		}
+		if err := json.Unmarshal(input.Amount, &amount); err != nil {
+			writeOfferingError(w, r, foundation.ErrInvalid)
+			return
+		}
+		key = input.MenuPricingKey
+	default:
+		menuMethod(w, r, "GET, PUT")
+		return
+	}
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, key.ProviderID)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	ctx := foundation.WithOperatorAccount(r.Context(), account)
+	if r.Method == http.MethodPut {
+		if !writeOfferingError(w, r, h.Menus.SetMenuPricing(ctx, actor, key, amount)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
+	price, err := h.Menus.MenuPricing(ctx, actor, key)
+	if !writeOfferingError(w, r, err) {
+		status(w, http.StatusOK, price)
 	}
 }
 

@@ -5,6 +5,7 @@ import type { components, operations } from "../../openapi-types";
 export type MenuItem = {
   id: string; product_id: string; name: string; description: string; variant: string;
   provider_id: string; offering_slug: string; price_minor: number; currency: string;
+  base_price_minor?: number; customer_adjustment_minor?: number;
   published: boolean; version: number; zonities?: string[]; has_coverage?: boolean;
 };
 export type MenuProductUpdate = components["schemas"]["ProviderMenuProductUpdate"];

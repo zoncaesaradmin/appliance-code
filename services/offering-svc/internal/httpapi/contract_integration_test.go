@@ -624,4 +624,113 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	request("POST", products, encode(edit), "provider", 404)
 
+	// Verify Water Can prices using the same checkout and authorization paths.
+	{
+		zones.unavailable = false
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_catalog(slug,name,menu_enabled) VALUES('water-can','Water Can',true)
+			ON CONFLICT (slug) DO UPDATE SET menu_enabled=true;
+			INSERT INTO offering_operator_catalog(operator_account_id,catalog_slug,enabled) VALUES('operator-a','water-can',true)
+			ON CONFLICT (operator_account_id,catalog_slug,provider_type) DO UPDATE SET enabled=true;
+			INSERT INTO offering_access_requests(id,provider_id,catalog_slug,operator_account_id,status,requested_by)
+			VALUES('dededededededededededededededede','22222222222222222222222222222222','water-can','operator-a','approved','11111111111111111111111111111111');
+			INSERT INTO offering_participations(provider_id,catalog_slug,operator_account_id,current_request_id,enabled,suspended)
+			VALUES('22222222222222222222222222222222','water-can','operator-a','dededededededededededededededede',true,false);
+			DELETE FROM offering_menu_carts WHERE account_id='operator-a' AND user_id='11111111111111111111111111111111'`); err != nil {
+			t.Fatal(err)
+		}
+		refill := create("water-can", "20 L", "", []string{"zone-a", "zone-b"})
+		const pricing = "/api/provider/v1/offering/menu-pricing"
+		method := httptest.NewRequest("DELETE", pricing, nil)
+		method.Header.Set("X-Appliance-Auth-Audience", "provider")
+		method.Header.Set("X-Appliance-Operator-User-ID", contractActor)
+		method.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
+		unsupported := httptest.NewRecorder()
+		h.ServeHTTP(unsupported, method)
+		if unsupported.Code != 405 || unsupported.Header().Get("Allow") != "GET, PUT" {
+			t.Fatalf("invalid method returned %d with Allow %q", unsupported.Code, unsupported.Header().Get("Allow"))
+		}
+		var rate commerce.MenuPricing
+		zoneQuery := pricing + "?provider_id=" + contractProvider + "&item_id=" + refill.ID + "&geo_zone_id=zone-a"
+		request("GET", pricing+"?provider_id=33333333333333333333333333333333&item_id="+refill.ID+"&geo_zone_id=zone-a", "", "provider", 403)
+		request("PUT", pricing, `{`, "provider", 400)
+		request("PUT", pricing, encode(commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-a"}), "provider", 400)
+		decode(success("GET", zoneQuery, "", "provider", 200), &rate)
+		if rate.Amount != nil || rate.Default == nil || *rate.Default != 4000 {
+			t.Fatalf("unexpected default: %+v", rate)
+		}
+		write := func(scope commerce.MenuPricingKey, amount any) string {
+			return encode(struct {
+				commerce.MenuPricingKey
+				Amount any `json:"amount_minor"`
+			}{scope, amount})
+		}
+		zoneKey := commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-a"}
+		request("PUT", pricing, write(zoneKey, -500), "provider", 400)
+		success("PUT", pricing, write(zoneKey, 4600), "provider", 204)
+		readRate := func(user, zone string) commerce.MenuItem {
+			t.Helper()
+			page, err := c.CustomerMenus(foundation.WithOperatorAccount(t.Context(), "operator-a"), user, zone, "water-can", contractProvider, "", "")
+			if err != nil || len(page.Items) != 1 {
+				t.Fatalf("menu price: %+v, %v", page, err)
+			}
+			return page.Items[0]
+		}
+		if readRate(contractActor, "zone-a").Price != 4600 || readRate(contractActor, "zone-b").Price != 4000 {
+			t.Fatal("Zonity price did not replace the default only in Zone A")
+		}
+		cartState := func() commerce.CartView {
+			t.Helper()
+			var result commerce.CartView
+			decode(request("GET", cart+"?geo_zone_id=zone-a", "", "customer", 200), &result)
+			return result
+		}
+		orderInput := func(state commerce.CartView) string {
+			t.Helper()
+			return encode(commerce.PurchaseInput{Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: state.Groups[0].Quote})
+		}
+		add(refill.ID, 1, cartState().Version)
+		var purchase commerce.PurchaseReceipt
+		decode(request("POST", purchases, orderInput(cartState()), "customer", 201, "water-price-first"), &purchase)
+		var orderID string
+		if err := db.QueryRowContext(t.Context(), `SELECT order_id FROM offering_purchase_orders WHERE purchase_id=$1`, purchase.ID).Scan(&orderID); err != nil {
+			t.Fatal(err)
+		}
+		customerKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: orderID}
+		request("GET", pricing+"?provider_id="+contractOtherProvider+"&order_id="+orderID, "", "provider", 404)
+		success("PUT", pricing, write(customerKey, 500), "provider", 204)
+		customerPrice := readRate(contractActor, "zone-a")
+		if customerPrice.Price != 5100 || customerPrice.BasePrice == nil || *customerPrice.BasePrice != 4600 || customerPrice.CustomerAdjustment != 500 {
+			t.Fatalf("unexpected customer surcharge: %+v", customerPrice)
+		}
+		if another := readRate("another-customer", "zone-a"); another.Price != 4600 || another.CustomerAdjustment != 0 {
+			t.Fatalf("adjustment crossed customers: %+v", another)
+		}
+		add(refill.ID, 2, cartState().Version)
+		previousQuote := orderInput(cartState())
+		success("PUT", pricing, write(customerKey, -1000), "provider", 204)
+		request("POST", purchases, previousQuote, "customer", 409, "water-price-second")
+		discounted := cartState()
+		if len(discounted.Groups) != 1 || discounted.Groups[0].Total != 7200 {
+			t.Fatalf("unexpected discounted cart: %+v", discounted)
+		}
+		var nextPurchase commerce.PurchaseReceipt
+		decode(request("POST", purchases, orderInput(discounted), "customer", 201, "water-price-second"), &nextPurchase)
+		for reference, want := range map[string]int64{purchase.ID: 4600, nextPurchase.ID: 3600} {
+			var unitPrice int64
+			err := db.QueryRowContext(t.Context(), `SELECT l.unit_price_minor FROM offering_order_lines l
+				JOIN offering_purchase_orders p ON p.order_id=l.order_id WHERE p.purchase_id=$1`, reference).Scan(&unitPrice)
+			if err != nil || unitPrice != want {
+				t.Fatalf("order unit price %d, want %d (%v)", unitPrice, want, err)
+			}
+		}
+		success("PUT", pricing, write(customerKey, -7000), "provider", 204)
+		if price := readRate(contractActor, "zone-a"); price.Price != 0 || price.CustomerAdjustment != -4600 {
+			t.Fatalf("discount did not stop at zero: %+v", price)
+		}
+		success("PUT", pricing, write(customerKey, nil), "provider", 204)
+		success("PUT", pricing, write(zoneKey, nil), "provider", 204)
+		if price := readRate(contractActor, "zone-a"); price.Price != 4000 || price.CustomerAdjustment != 0 {
+			t.Fatalf("default was not restored: %+v", price)
+		}
+	}
 }

@@ -4343,7 +4343,16 @@
             "type": "string"
           },
           "price_minor": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Effective unit price on customer menu and cart responses. Provider menu responses retain the variant default."
+          },
+          "base_price_minor": {
+            "type": "integer",
+            "description": "Unit price before the customer's adjustment when one was applied."
+          },
+          "customer_adjustment_minor": {
+            "type": "integer",
+            "description": "Signed adjustment applied to this customer's unit price, with the final price floored at zero."
           },
           "currency": {
             "type": "string"

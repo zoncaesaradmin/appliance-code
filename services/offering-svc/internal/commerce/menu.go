@@ -15,19 +15,21 @@ import (
 )
 
 type MenuItem struct {
-	ID          string   `json:"id"`
-	ProductID   string   `json:"product_id"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Variant     string   `json:"variant"`
-	ProviderID  string   `json:"provider_id"`
-	Slug        string   `json:"offering_slug"`
-	Price       int64    `json:"price_minor"`
-	Currency    string   `json:"currency"`
-	Published   bool     `json:"published"`
-	Version     int64    `json:"version"`
-	Zones       []string `json:"zonities,omitempty"`
-	HasCoverage *bool    `json:"has_coverage,omitempty"`
+	ID                 string   `json:"id"`
+	ProductID          string   `json:"product_id"`
+	Name               string   `json:"name"`
+	Description        string   `json:"description"`
+	Variant            string   `json:"variant"`
+	ProviderID         string   `json:"provider_id"`
+	Slug               string   `json:"offering_slug"`
+	Price              int64    `json:"price_minor"`
+	BasePrice          *int64   `json:"base_price_minor,omitempty"`
+	CustomerAdjustment int64    `json:"customer_adjustment_minor,omitempty"`
+	Currency           string   `json:"currency"`
+	Published          bool     `json:"published"`
+	Version            int64    `json:"version"`
+	Zones              []string `json:"zonities,omitempty"`
+	HasCoverage        *bool    `json:"has_coverage,omitempty"`
 }
 
 type MenuUpdate struct {
@@ -355,7 +357,7 @@ func persistMenuVariant(ctx context.Context, tx *sql.Tx, actor string, m *MenuIt
 }
 
 // CustomerMenus pages distinct provider menus independently of the number of items.
-func (s *PostgresStore) CustomerMenus(ctx context.Context, zone, slug, provider, after, itemAfter string) (MenuPage, error) {
+func (s *PostgresStore) CustomerMenus(ctx context.Context, user, zone, slug, provider, after, itemAfter string) (MenuPage, error) {
 	out := MenuPage{Menus: []MenuSummary{}, Items: []MenuItem{}}
 	if !geoZonePattern.MatchString(zone) || len(slug) > 100 || len(after) > 160 || (provider != "" && (!idPattern.MatchString(provider) || slug == "")) {
 		return out, foundation.ErrInvalid
@@ -421,7 +423,14 @@ func (s *PostgresStore) CustomerMenus(ctx context.Context, zone, slug, provider,
 	if len(out.Menus) == 1 && out.Next == "" && slug != "" && after == "" {
 		var err error
 		out.Items, out.NextItem, err = s.menuItems(ctx, out.Menus[0].ProviderID, slug, zone, itemAfter)
-		return out, err
+		if err != nil {
+			return out, err
+		}
+		items := make([]*MenuItem, len(out.Items))
+		for i := range out.Items {
+			items[i] = &out.Items[i]
+		}
+		return out, resolveMenuPrices(ctx, s.db, user, zone, items)
 	}
 	return out, nil
 }

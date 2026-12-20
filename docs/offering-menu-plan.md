@@ -40,6 +40,27 @@ Start with the offerings the operator makes available in the selected zonity. An
 
 ## Customer workflow
 
+### Water Can rates
+
+`offering-svc` keeps the menu variant's default price. It stores a Zonity
+override only when configured, keyed by variant and Zonity. It stores a
+nonzero customer adjustment only when configured, keyed by operator account,
+provider, offering, customer, and currency. A price change or discount setting
+updates one row. Clearing a setting removes the exception.
+
+The customer price is the Zonity price when present, or the variant default,
+plus the signed adjustment in the same currency. Discounts stop at a final
+price of zero. The menu and cart resolve only their selected variants with one
+additional query using the exception keys. Checkout re-resolves the same prices
+for the locked items before validating the reviewed quote, and persists the
+confirmed unit price in the order lines. No prices are materialized for every
+customer and Zonity combination.
+
+In the Water Can provider app, the variant has **Zonity price**. An existing
+provider-owned Water Can order has **Customer adjustment**. The service
+resolves that order to its customer and currency. The order reference lets
+administrators manage a repeat customer's rate through their own work queue.
+
 Select a zonity, open an offering, browse a provider’s menu, and add items. Drafts are scoped by account, customer and zonity, with lines grouped by provider and offering. The cart shows distinct provider checkouts. Compatible offerings from the same provider and currency can be submitted together, with independent offering orders under one reference. The initial flow records an order request and shared delivery or pickup details for fulfillment by the provider. Revalidate availability and prices on submission, preserve drafts on failure, and make retries return the original receipt for the same customer and account, even after membership changes. **Activity** shows the order and its fulfillment status.
 
 ## Verification

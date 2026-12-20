@@ -98,6 +98,9 @@ func (s *PostgresStore) Cart(ctx context.Context, user, zone string) (CartView, 
 	if err != nil {
 		return CartView{}, err
 	}
+	if err := priceCartLines(ctx, tx, user, zone, lines); err != nil {
+		return CartView{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return CartView{}, err
 	}
@@ -144,6 +147,14 @@ func readCartLines(ctx context.Context, tx *sql.Tx, scope []any) ([]CartLine, er
 		lines = append(lines, l)
 	}
 	return lines, rows.Err()
+}
+
+func priceCartLines(ctx context.Context, tx *sql.Tx, user, zone string, lines []CartLine) error {
+	items := make([]*MenuItem, len(lines))
+	for i := range lines {
+		items[i] = &lines[i].MenuItem
+	}
+	return resolveMenuPrices(ctx, tx, user, zone, items)
 }
 
 func cartView(version int64, lines []CartLine) (CartView, error) {
@@ -378,6 +389,9 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 			return receipt, foundation.ErrConflict
 		}
 		chosen = append(chosen, CartLine{MenuItem: item, Quantity: line.Quantity, Available: true})
+	}
+	if err := priceCartLines(ctx, tx, user, in.Zone, chosen); err != nil {
+		return receipt, err
 	}
 	view, err := cartView(version, chosen)
 	if err != nil {

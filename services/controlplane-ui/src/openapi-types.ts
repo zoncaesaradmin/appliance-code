@@ -2390,6 +2390,30 @@ export interface paths {
         patch: operations["updateProviderWork"];
         trace?: never;
     };
+    "/api/provider/v1/offering/menu-pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a Water Can Zonity price or customer adjustment
+         * @description Supply a covered variant and Zonity, or one existing Water Can order owned by this provider. An order identifies the customer and currency without exposing a customer directory.
+         */
+        get: operations["getProviderMenuPricing"];
+        /**
+         * Set or clear a Water Can Zonity price or customer adjustment
+         * @description Supply the same scope as the read. A Zonity price replaces the variant default; an order-scoped adjustment adds to or discounts the effective per-can price for this customer at this provider in the order currency. A null amount removes the exception.
+         */
+        put: operations["setProviderMenuPricing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/offering/menu-zonities": {
         parameters: {
             query?: never;
@@ -4323,7 +4347,12 @@ export interface components {
             variant: string;
             provider_id: string;
             offering_slug: string;
+            /** @description Effective unit price on customer menu and cart responses. Provider menu responses retain the variant default. */
             price_minor: number;
+            /** @description Unit price before the customer's adjustment when one was applied. */
+            base_price_minor?: number;
+            /** @description Signed adjustment applied to this customer's unit price, with the final price floored at zero. */
+            customer_adjustment_minor?: number;
             currency: string;
             published: boolean;
             /** @description Whether the item has effective coverage. Set by provider menu responses. */
@@ -10079,6 +10108,105 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    getProviderMenuPricing: {
+        parameters: {
+            query: {
+                provider_id: string;
+                item_id?: string;
+                geo_zone_id?: string;
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current exception. A null amount means standard pricing applies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount_minor: number | null;
+                        currency: string;
+                        default_price_minor?: number;
+                    };
+                };
+            };
+            /** @description Invalid pricing scope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider administrator access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pricing target unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setProviderMenuPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider_id: string;
+                    item_id?: string;
+                    geo_zone_id?: string;
+                    order_id?: string;
+                    amount_minor: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Pricing updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid scope or amount. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider administrator access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pricing target unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

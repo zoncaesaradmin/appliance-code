@@ -9,9 +9,15 @@ import { ApiError } from "../../platform/api/transport";
 import { randomUUID } from "../../lib/randomUUID";
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
-import { commerceAPI, money, type Menu, type MenuPage } from "./api";
+import { commerceAPI, money, type Menu, type MenuItem, type MenuPage } from "./api";
 import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
+
+function PriceAdjustment({ item }: { item: MenuItem }) {
+  const adjustment = item.customer_adjustment_minor;
+  if (!adjustment || item.base_price_minor === undefined) return null;
+  return <small className="workspace-muted"> · {money(item.base_price_minor, item.currency)} base {adjustment > 0 ? "+" : "−"} {money(Math.abs(adjustment), item.currency)} per can</small>;
+}
 
 async function menuDirectory(zone: string, slug: string, signal: AbortSignal): Promise<MenuPage | null> {
   try { return await commerceAPI.menus(zone, slug, "", signal); }
@@ -156,7 +162,7 @@ function CustomerMenuProduct({ variants, quantities, canEdit, update }: {
     <div hidden={!expanded} className="customer-menu-product__details">
       {variants[0].description && <p>{variants[0].description}</p>}
       <ul className="offering-menu-list">{variants.map(item => <li key={item.id} className="offering-menu-row">
-        <span>{item.variant && <strong>{item.variant} · </strong>}{money(item.price_minor, item.currency)}</span>
+        <span>{item.variant && <strong>{item.variant} · </strong>}{money(item.price_minor, item.currency)}<PriceAdjustment item={item} /></span>
         <Quantity label={`${item.name} ${item.variant}`.trim()} value={quantities.get(item.id) ?? 0} disabled={!canEdit} onChange={value => update(item.id, value)} />
       </li>)}</ul>
     </div>
@@ -260,7 +266,8 @@ export function CustomerCart() {
         <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row customer-checkout__line" key={line.id}>
           <div className="customer-checkout__item"><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
             ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`
-            : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div></div>
+            : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div>
+            {line.available && <PriceAdjustment item={line} />}</div>
           <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={(qty, trigger) => changeQuantity(line.id, qty, trigger)} />
           {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line.id, 0, event.currentTarget); }}>Remove</button>}
         </li>)}</ul>
