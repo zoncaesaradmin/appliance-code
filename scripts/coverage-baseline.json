@@ -3,6 +3,7 @@
   "policy": "Explicit floors and 0.5pp regression allowance. See coverage-policy.md. Critical owner baselines raised from the completed api-rWuGyy integration suites; full gate permits no skips.",
   "go": {
     "appliance-code/sdk/golang/servicehealth": {"covered": 126, "statements": 155, "percent": 81.290323, "floor": 80},
+    "appliance-code/sdk/golang/servicehealth/zonappgrant": {"covered": 24, "statements": 37, "percent": 64.864865, "floor": 60},
     "appliance-code/sdk/golang/approval": {"covered": 34, "statements": 37, "percent": 91.891892, "floor": 90},
     "appliance-code/sdk/golang/testdb": {"covered": 50, "statements": 111, "percent": 45.045045, "floor": 45},
     "appliance-code/services/controlplane/cmd/appliance-automation-runtime": {"covered": 0, "statements": 25, "percent": 0.0, "floor": 0},

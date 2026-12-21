@@ -97,11 +97,12 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		return out, foundation.ErrInvalid
 	}
 	switch q.Status {
-	case "", "submitted", "acknowledged", "accepted", "fulfilled", "declined", "cancelled":
+	case "", "open", "submitted", "acknowledged", "accepted", "fulfilled", "declined", "cancelled":
 	default:
 		return out, foundation.ErrInvalid
 	}
 	const size = 30
+	const statusMatches = `($7='' OR o.status=$7 OR ($7='open' AND o.status IN ('submitted','acknowledged','accepted')))`
 	// Page by checkout reference so that a purchase's sibling orders stay together.
 	// An order placed through the original API acts as its own checkout reference.
 	rows, err := s.db.QueryContext(ctx, `WITH position AS (
@@ -115,12 +116,12 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		WHERE b.account_id=$1 AND ($2='' OR b.user_id=$2) AND ($3='' OR b.provider_id=$3)
 		AND ($4='' OR (b.created_at,b.id)<(SELECT created_at,id FROM position))
 		AND EXISTS (SELECT 1 FROM offering_purchase_orders m JOIN offering_orders o ON o.id=m.order_id
-			WHERE m.purchase_id=b.id AND ($6='' OR m.catalog_slug=$6) AND ($7='' OR o.status=$7))
+			WHERE m.purchase_id=b.id AND ($6='' OR m.catalog_slug=$6) AND `+statusMatches+`)
 		UNION ALL
 		SELECT o.id, o.created_at, false, '', ''
 		FROM offering_orders o
 		WHERE o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
-		AND ($4='' OR (o.created_at,o.id)<(SELECT created_at,id FROM position)) AND ($7='' OR o.status=$7)
+		AND ($4='' OR (o.created_at,o.id)<(SELECT created_at,id FROM position)) AND `+statusMatches+`
 		AND NOT EXISTS(SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
 		AND ($6='' OR EXISTS (SELECT 1 FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id
 			WHERE l.order_id=o.id AND f.catalog_slug=$6))
@@ -136,7 +137,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		SELECT b.id,COALESCE(CASE WHEN count(DISTINCT f.catalog_slug)=1 THEN min(f.catalog_slug) END,'')
 		FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id WHERE NOT b.combined AND l.order_id=b.id HAVING count(*)>0
 	) p ON true
-	JOIN offering_orders o ON o.id=p.order_id AND ($7='' OR o.status=$7)
+	JOIN offering_orders o ON o.id=p.order_id AND `+statusMatches+`
 	JOIN offering_order_lines l ON l.order_id=o.id
 	LEFT JOIN offering_water_deliveries d ON d.order_id=o.id
 	LEFT JOIN offering_water_delivery_lines dl ON dl.order_id=l.order_id AND dl.line_number=l.line_number

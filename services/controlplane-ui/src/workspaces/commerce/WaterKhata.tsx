@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { randomUUID } from "../../lib/randomUUID";
 import type { components } from "../../openapi-types";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
@@ -12,17 +12,25 @@ const monthName = new Intl.DateTimeFormat(undefined, { month: "short", timeZone:
 export function WaterKhata({ provider, orderID, canRecord, opener, onClose }: {
   provider: string; orderID: string; canRecord: boolean; opener: HTMLElement; onClose: () => void;
 }) {
-  const [month, setMonth] = useState("");
+  const [selection, setSelection] = useState<{ month: string; current: string }>();
+  const month = selection && selection.month !== selection.current ? selection.month : "";
   const action = useAction();
   const statement = useResource(signal => commerceAPI.waterKhata(provider, orderID, month, signal),
     { key: ["provider", "water-khata", provider, orderID, month], staleTime: 0 });
   const data = statement.data;
+  const current = data?.current_month ?? selection?.current;
+  const selected = data?.month ?? selection?.month;
 
   return <WorkspaceDialog title="Customer khata" opener={opener} busy={action.working} onDismiss={onClose}>
-    <ResourceState {...statement} label="customer khata" />
+    {selected && current && <PeriodPicker month={selected} current={current} disabled={action.working}
+      onSelect={period => {
+        if (period === selected) return;
+        action.clearFeedback();
+        setSelection({ month: period, current });
+      }} />}
+    <ResourceState {...statement} label="customer khata"
+      empty={data?.accounts.length === 0 ? "No Water Can khata activity for this period." : undefined} />
     {data && <>
-      <PeriodPicker key={data.month} month={data.month} current={data.current_month} disabled={action.working || statement.refreshing}
-        onSelect={period => { action.clearFeedback(); setMonth(period === data.current_month ? "" : period); }} />
       <h3>{monthLabel.format(new Date(`${data.month}-01T00:00:00Z`))}</h3>
       {data.accounts.map(account => <section key={account.currency} className="offering-menu-stack">
         <dl className="water-khata-totals">
@@ -47,16 +55,37 @@ function PeriodPicker({ month, current, disabled, onSelect }: {
   month: string; current: string; disabled: boolean; onSelect: (month: string) => void;
 }) {
   const currentYear = current.slice(0, 4);
-  const [year, setYear] = useState(month.slice(0, 4));
-  const [selectedMonth, setSelectedMonth] = useState(month.slice(5));
+  const year = month.slice(0, 4);
+  const selectedMonth = month.slice(5);
   const limit = year === currentYear ? current.slice(5) : "12";
-  const displayMonth = selectedMonth > limit ? limit : selectedMonth;
+  const yearInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    yearInput.current!.value = String(Number(year));
+  }, [year]);
+
+  function selectPeriod(input: HTMLInputElement, monthValue: string) {
+    if (disabled || !input.reportValidity()) return;
+    const selectedYear = String(input.valueAsNumber).padStart(4, "0");
+    const lastMonth = selectedYear === currentYear ? current.slice(5) : "12";
+    onSelect(`${selectedYear}-${monthValue > lastMonth ? lastMonth : monthValue}`);
+  }
+
+  // The native change event commits the year without requesting partial input as it is typed.
+  useEffect(() => {
+    const input = yearInput.current!;
+    const commit = () => selectPeriod(input, selectedMonth);
+    input.addEventListener("change", commit);
+    return () => input.removeEventListener("change", commit);
+  });
+
   return <form className="workspace-actions water-khata-period" onSubmit={event => {
     event.preventDefault();
-    onSelect(`${year.padStart(4, "0")}-${displayMonth}`);
+    selectPeriod(yearInput.current!, selectedMonth);
   }}>
     <label className="workspace-field">Month
-      <select className="workspace-input" value={displayMonth} onChange={event => setSelectedMonth(event.target.value)} disabled={disabled}>
+      <select className="workspace-input" value={selectedMonth}
+        onChange={event => selectPeriod(yearInput.current!, event.target.value)} disabled={disabled}>
         {Array.from({ length: Number(limit) }, (_, index) => {
           const value = String(index + 1).padStart(2, "0");
           return <option key={value} value={value}>{monthName.format(new Date(`2000-${value}-01T00:00:00Z`))}</option>;
@@ -64,10 +93,9 @@ function PeriodPicker({ month, current, disabled, onSelect }: {
       </select>
     </label>
     <label className="workspace-field">Year
-      <input className="workspace-input" type="number" value={year} min="1" max={currentYear} required
-        onChange={event => setYear(event.target.value)} disabled={disabled} />
+      <input ref={yearInput} className="workspace-input" type="number" defaultValue={Number(year)}
+        min="1" max={currentYear} required disabled={disabled} />
     </label>
-    <button className="button button--secondary" type="submit" disabled={disabled}>Show month</button>
   </form>;
 }
 

@@ -7662,9 +7662,11 @@
           {
             "name": "status",
             "in": "query",
+            "description": "The open filter includes submitted, acknowledged and accepted orders.",
             "schema": {
               "type": "string",
               "enum": [
+                "open",
                 "submitted",
                 "acknowledged",
                 "accepted",
@@ -8265,6 +8267,100 @@
           "implementation": {
             "file": "services/offering-svc/internal/httpapi/handler.go",
             "registration": "/api/provider/v1/offering/water-khata"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/offering/pricing-customers": {
+      "get": {
+        "operationId": "listProviderPricingCustomers",
+        "summary": "Find Water Can customers for the selected business",
+        "description": "Lists recent customers by currency. An order number can find a customer from older Water Can orders.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_ref",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A displayed order number or full order reference."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customers identified by an order for this provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "customers"
+                  ],
+                  "properties": {
+                    "customers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "./common.openapi.json#/components/schemas/ProviderPricingCustomer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid order reference or provider.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Provider administrator access required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider pricing unavailable."
+          },
+          "503": {
+            "description": "Provider pricing unavailable."
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/offering/pricing-customers"
           }
         }
       }

@@ -20,6 +20,7 @@ type MenuStore interface {
 	SetProviderMenuCoverage(context.Context, string, commerce.MenuCoverageChange) error
 	CustomerMenus(context.Context, string, string, string, string, string, string) (commerce.MenuPage, error)
 	MenuPricing(context.Context, string, commerce.MenuPricingKey) (commerce.MenuPricing, error)
+	PricingCustomers(context.Context, string, string, string) ([]commerce.PricingCustomer, error)
 	SetMenuPricing(context.Context, string, commerce.MenuPricingKey, *int64) error
 	ProviderMenu(context.Context, string, string, string, string) ([]commerce.MenuItem, string, error)
 	SaveMenuItem(context.Context, string, commerce.MenuUpdate) (commerce.MenuItem, error)
@@ -100,6 +101,32 @@ func (h Handler) customerMenus(w http.ResponseWriter, r *http.Request) {
 	page, err := h.Menus.CustomerMenus(r.Context(), actor, zone, q.Get("offering_slug"), q.Get("provider_id"), q.Get("cursor"), q.Get("item_cursor"))
 	if !writeOfferingError(w, r, err) {
 		status(w, 200, page)
+	}
+}
+
+func (h Handler) providerPricingCustomers(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodGet {
+		menuMethod(w, r, "GET")
+		return
+	}
+	query := r.URL.Query()
+	provider := query.Get("provider_id")
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	customers, err := h.Menus.PricingCustomers(foundation.WithOperatorAccount(r.Context(), account), actor, provider, query.Get("order_ref"))
+	if !writeOfferingError(w, r, err) {
+		status(w, http.StatusOK, struct {
+			Customers []commerce.PricingCustomer `json:"customers"`
+		}{Customers: customers})
 	}
 }
 

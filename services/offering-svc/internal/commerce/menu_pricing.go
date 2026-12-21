@@ -4,11 +4,67 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"regexp"
+	"strings"
+	"time"
 
 	"appliance-code/services/offering-svc/internal/foundation"
 )
 
 const waterCanSlug = "water-can"
+
+var pricingOrderReference = regexp.MustCompile(`^[0-9a-f]{8,32}$`)
+
+type PricingCustomer struct {
+	OrderID   string    `json:"order_id"`
+	Reference string    `json:"order_reference"`
+	Currency  string    `json:"currency"`
+	Details   string    `json:"fulfillment_details"`
+	OrderedAt time.Time `json:"ordered_at"`
+}
+
+func (s *PostgresStore) PricingCustomers(ctx context.Context, actor, provider, reference string) ([]PricingCustomer, error) {
+	account := foundation.OperatorAccount(ctx)
+	reference = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(reference)), "order ")
+	if account == "" || !idPattern.MatchString(provider) || (reference != "" && !pricingOrderReference.MatchString(reference)) {
+		return nil, foundation.ErrInvalid
+	}
+	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, true); err != nil {
+		return nil, err
+	}
+	// Bound the recent list before grouping by customer and currency. An
+	// explicit order reference can also find customers outside that window.
+	rows, err := s.db.QueryContext(ctx, `WITH checkout AS (
+		SELECT p.id AS receipt,m.order_id,p.user_id,p.currency,p.fulfillment_details AS details,p.created_at
+		FROM offering_purchases p JOIN offering_purchase_orders m ON m.purchase_id=p.id AND m.catalog_slug=$4
+		WHERE p.account_id=$1 AND p.provider_id=$2 AND ($3='' OR (p.id>=$3 AND p.id<($3||'g')))
+		ORDER BY p.created_at DESC,p.id DESC LIMIT 100
+	), legacy AS (
+		SELECT o.id AS receipt,o.id AS order_id,o.user_id,o.currency,'' AS details,o.created_at
+		FROM offering_orders o WHERE o.operator_account_id=$1 AND o.provider_id=$2
+		AND $3<>'' AND o.id>=$3 AND o.id<($3||'g')
+		AND NOT EXISTS (SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
+		AND `+waterOrderSlug+`=$4 ORDER BY o.created_at DESC,o.id DESC LIMIT 100
+	), latest AS (
+		SELECT DISTINCT ON (user_id,currency) * FROM (SELECT * FROM checkout UNION ALL SELECT * FROM legacy) orders
+		ORDER BY user_id,currency,created_at DESC,receipt DESC
+	)
+	SELECT order_id,receipt,currency,details,created_at FROM latest ORDER BY created_at DESC,receipt DESC LIMIT 25`,
+		account, provider, reference, waterCanSlug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	customers := []PricingCustomer{}
+	for rows.Next() {
+		var customer PricingCustomer
+		if err := rows.Scan(&customer.OrderID, &customer.Reference, &customer.Currency, &customer.Details, &customer.OrderedAt); err != nil {
+			return nil, err
+		}
+		customers = append(customers, customer)
+	}
+	return customers, rows.Err()
+}
 
 type MenuPricingKey struct {
 	ProviderID string `json:"provider_id"`
@@ -98,14 +154,22 @@ func (s *PostgresStore) SetMenuPricing(ctx context.Context, actor string, key Me
 		return err
 	}
 	if key.OrderID != "" {
+		if err := lockWaterPricing(ctx, tx, target.account, key.ProviderID, target.user, target.currency); err != nil {
+			return err
+		}
+		var adjustment int64
 		if amount == nil || *amount == 0 {
 			_, err = tx.ExecContext(ctx, `DELETE FROM offering_menu_customer_adjustments WHERE operator_account_id=$1 AND provider_id=$2 AND catalog_slug=$3 AND user_id=$4 AND currency=$5`,
 				target.account, key.ProviderID, waterCanSlug, target.user, target.currency)
 		} else {
+			adjustment = *amount
 			_, err = tx.ExecContext(ctx, `INSERT INTO offering_menu_customer_adjustments(operator_account_id,provider_id,catalog_slug,user_id,currency,amount_minor,updated_by)
 				VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(operator_account_id,provider_id,catalog_slug,user_id,currency)
 				DO UPDATE SET amount_minor=excluded.amount_minor,updated_by=excluded.updated_by,updated_at=now()`,
 				target.account, key.ProviderID, waterCanSlug, target.user, target.currency, *amount, actor)
+		}
+		if err == nil {
+			err = repriceOpenWaterOrders(ctx, tx, target, key.ProviderID, adjustment)
 		}
 	} else if amount == nil {
 		_, err = tx.ExecContext(ctx, `DELETE FROM offering_menu_zonity_prices WHERE item_id=$1 AND geo_zone_id=$2`, key.ItemID, key.ZoneID)
@@ -119,6 +183,72 @@ func (s *PostgresStore) SetMenuPricing(ctx context.Context, actor string, key Me
 		return err
 	}
 	return tx.Commit()
+}
+
+func lockWaterPricing(ctx context.Context, tx *sql.Tx, account, provider, user, currency string) error {
+	// Checkout and rate edits serialize for this customer, so a new order cannot miss a rate update.
+	key := "water-pricing:" + account + ":" + provider + ":" + user + ":" + currency
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, key)
+	return err
+}
+
+func priceLegacyWaterOrder(ctx context.Context, tx *sql.Tx, order *Order) error {
+	if err := lockWaterPricing(ctx, tx, order.OperatorAccountID, order.ProviderID, order.UserID, order.Currency); err != nil {
+		return err
+	}
+	var adjustment int64
+	err := tx.QueryRowContext(ctx, `SELECT amount_minor FROM offering_menu_customer_adjustments
+		WHERE operator_account_id=$1 AND provider_id=$2 AND catalog_slug=$3 AND user_id=$4 AND currency=$5`,
+		order.OperatorAccountID, order.ProviderID, waterCanSlug, order.UserID, order.Currency).Scan(&adjustment)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	order.TotalMinor = 0
+	for i := range order.Lines {
+		line := &order.Lines[i]
+		base := line.UnitPriceMinor
+		line.waterBasePrice = &base
+		unit, ok := safeAdd(base, adjustment)
+		if !ok {
+			return foundation.ErrInvalid
+		}
+		line.UnitPriceMinor = max(0, unit)
+		if line.LineTotalMinor, ok = safeMultiply(line.UnitPriceMinor, int64(line.Quantity)); !ok {
+			return foundation.ErrInvalid
+		}
+		if order.TotalMinor, ok = safeAdd(order.TotalMinor, line.LineTotalMinor); !ok {
+			return foundation.ErrInvalid
+		}
+	}
+	return nil
+}
+
+func repriceOpenWaterOrders(ctx context.Context, tx *sql.Tx, target pricingTarget, provider string, adjustment int64) error {
+	// Lock the same order rows fulfillment uses before changing any line prices.
+	// Earlier orders lacked a stored base, so capture the current same-currency
+	// Zonity or supplier base the first time they are repriced.
+	_, err := tx.ExecContext(ctx, `WITH open_orders AS MATERIALIZED (
+		SELECT o.id,o.geo_zone_id,o.currency FROM offering_orders o
+		WHERE o.operator_account_id=$1 AND o.provider_id=$2 AND o.user_id=$3 AND o.currency=$4
+			AND o.status IN ('submitted','acknowledged','accepted') AND `+waterOrderSlug+`=$5
+		ORDER BY o.id FOR UPDATE OF o
+	), bases AS (
+		SELECT l.order_id,l.line_number,l.quantity,
+			COALESCE(l.water_base_price_minor,z.price_minor,f.price_minor,l.unit_price_minor) AS base
+		FROM open_orders o JOIN offering_order_lines l ON l.order_id=o.id
+		LEFT JOIN offering_offerings f ON f.id=l.offering_id AND f.currency=o.currency
+		LEFT JOIN offering_menu_zonity_prices z ON z.item_id=l.offering_id AND z.geo_zone_id=o.geo_zone_id AND z.currency=o.currency
+	), priced AS (
+		SELECT *,GREATEST(0,base+$6) AS unit FROM bases
+	), updated AS (
+		UPDATE offering_order_lines l SET water_base_price_minor=p.base,unit_price_minor=p.unit,line_total_minor=p.unit*p.quantity
+		FROM priced p WHERE l.order_id=p.order_id AND l.line_number=p.line_number
+		RETURNING l.order_id,l.line_total_minor
+	)
+	UPDATE offering_orders o SET total_minor=t.total,updated_at=now()
+	FROM (SELECT order_id,sum(line_total_minor) AS total FROM updated GROUP BY order_id) t
+	WHERE o.id=t.order_id`, target.account, provider, target.user, target.currency, waterCanSlug, adjustment)
+	return err
 }
 
 type menuPriceReader interface {

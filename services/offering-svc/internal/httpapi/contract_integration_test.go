@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -707,8 +708,41 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		orderID := purchaseOrderID(purchase.ID)
 		customerKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: orderID}
+		assertOrderRate := func(id string, unit, total int64) {
+			t.Helper()
+			for _, view := range []struct{ path, audience string }{
+				{work + "?provider_id=" + contractProvider + "&offering_slug=water-can", "provider"},
+				{purchases, "customer"},
+			} {
+				path := view.path
+				for {
+					var page commerce.WorkPage
+					decode(request("GET", path, "", view.audience, 200), &page)
+					index := slices.IndexFunc(page.Orders, func(order commerce.WorkOrder) bool { return order.ID == id })
+					if index >= 0 {
+						order := page.Orders[index]
+						if order.Total != total || len(order.Lines) != 1 || order.Lines[0].UnitPriceMinor != unit || order.Lines[0].LineTotalMinor != total {
+							t.Fatalf("%s price should be %d per can and %d total: %+v", view.audience, unit, total, order)
+						}
+						break
+					}
+					if page.Next == "" {
+						t.Fatalf("%s could not find order %s", view.audience, id)
+					}
+					separator := "?"
+					if strings.Contains(view.path, "?") {
+						separator = "&"
+					}
+					path = view.path + separator + "cursor=" + page.Next
+				}
+			}
+		}
 		request("GET", pricing+"?provider_id="+contractOtherProvider+"&order_id="+orderID, "", "provider", 404)
+		if _, err := db.ExecContext(t.Context(), "UPDATE offering_order_lines SET water_base_price_minor=NULL WHERE order_id=$1", orderID); err != nil {
+			t.Fatal(err)
+		}
 		success("PUT", pricing, write(customerKey, 500), "provider", 204)
+		assertOrderRate(orderID, 5100, 5100)
 		customerPrice := readRate(contractActor, "zone-a")
 		if customerPrice.Price != 5100 || customerPrice.BasePrice == nil || *customerPrice.BasePrice != 4600 || customerPrice.CustomerAdjustment != 500 {
 			t.Fatalf("unexpected customer surcharge: %+v", customerPrice)
@@ -720,6 +754,23 @@ func TestOfferingHTTPContract(t *testing.T) {
 		var adjustedPurchase commerce.PurchaseReceipt
 		decode(request("POST", purchases, orderInput(cartState()), "customer", 201, "water-price-surcharge"), &adjustedPurchase)
 		laterKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: purchaseOrderID(adjustedPurchase.ID)}
+		const customersPath = "/api/provider/v1/offering/pricing-customers"
+		customerList := customersPath + "?provider_id=" + contractProvider
+		var customers struct{ Customers []commerce.PricingCustomer }
+		decode(success("GET", customerList, "", "provider", 200), &customers)
+		if len(customers.Customers) != 1 || customers.Customers[0].OrderID != laterKey.OrderID {
+			t.Fatalf("recent pricing customers must be unique and newest: %+v", customers)
+		}
+		decode(request("GET", customerList+"&order_ref="+strings.ToUpper(purchase.ID[:8]), "", "provider", 200), &customers)
+		if len(customers.Customers) != 1 || customers.Customers[0].OrderID != orderID {
+			t.Fatalf("order search failed: %+v", customers)
+		}
+		decode(request("GET", customersPath+"?provider_id="+contractOtherProvider+"&order_ref="+purchase.ID[:8], "", "provider", 200), &customers)
+		if len(customers.Customers) != 0 {
+			t.Fatalf("pricing lookup crossed businesses: %+v", customers)
+		}
+		request("GET", customerList+"&order_ref=invalid", "", "provider", 400)
+		request("GET", customersPath+"?provider_id=33333333333333333333333333333333", "", "provider", 403)
 		if amount := readAdjustment(laterKey.OrderID); amount == nil || *amount != 500 {
 			t.Fatal("a later order could not read the saved customer adjustment")
 		}
@@ -736,19 +787,17 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		var nextPurchase commerce.PurchaseReceipt
 		decode(request("POST", purchases, orderInput(discounted), "customer", 201, "water-price-second"), &nextPurchase)
-		for reference, want := range map[string]int64{purchase.ID: 4600, adjustedPurchase.ID: 5100, nextPurchase.ID: 3600} {
-			var unitPrice int64
-			err := db.QueryRowContext(t.Context(), `SELECT l.unit_price_minor FROM offering_order_lines l
-				JOIN offering_purchase_orders p ON p.order_id=l.order_id WHERE p.purchase_id=$1`, reference).Scan(&unitPrice)
-			if err != nil || unitPrice != want {
-				t.Fatalf("order unit price %d, want %d (%v)", unitPrice, want, err)
-			}
-		}
+		deliveryOrder := purchaseOrderID(nextPurchase.ID)
+		assertOrderRate(orderID, 3600, 3600)
+		assertOrderRate(laterKey.OrderID, 3600, 3600)
+		assertOrderRate(deliveryOrder, 3600, 7200)
 		success("PUT", pricing, write(customerKey, -7000), "provider", 204)
+		assertOrderRate(deliveryOrder, 0, 0)
 		if price := readRate(contractActor, "zone-a"); price.Price != 0 || price.CustomerAdjustment != -4600 {
 			t.Fatalf("discount did not stop at zero: %+v", price)
 		}
 		success("PUT", pricing, write(laterKey, nil), "provider", 204)
+		assertOrderRate(deliveryOrder, 4600, 9200)
 		if readAdjustment(orderID) != nil {
 			t.Fatal("removing the adjustment from one order left it set on another")
 		}
@@ -775,7 +824,6 @@ func TestOfferingHTTPContract(t *testing.T) {
 
 		const customerKhata = "/api/offering/v1/water-khata"
 		const providerKhata = "/api/provider/v1/offering/water-khata"
-		deliveryOrder := purchaseOrderID(nextPurchase.ID)
 		providerStatement := providerKhata + "?provider_id=" + contractProvider + "&order_id=" + deliveryOrder
 		var empty commerce.WaterKhata
 		decode(success("GET", customerKhata, "", "customer", 200), &empty)
@@ -798,13 +846,34 @@ func TestOfferingHTTPContract(t *testing.T) {
 		change(orderID, "submitted", "accepted", nil, 204)
 		change(orderID, "accepted", "cancelled", nil, 204)
 		change(orderID, "accepted", "fulfilled", count(1), 409)
+		add(refill.ID, 1, cartState().Version)
+		var declined commerce.PurchaseReceipt
+		decode(request("POST", purchases, orderInput(cartState()), "customer", 201, "water-price-declined"), &declined)
+		declinedID := purchaseOrderID(declined.ID)
+		change(declinedID, "submitted", "declined", nil, 204)
 		change(deliveryOrder, "submitted", "accepted", count(1), 400)
 		change(deliveryOrder, "submitted", "accepted", nil, 204)
+		success("PUT", pricing, write(laterKey, -1000), "provider", 204)
+		assertOrderRate(deliveryOrder, 3600, 7200)
+		assertOrderRate(orderID, 4600, 4600)
+		assertOrderRate(declinedID, 4000, 4000)
 		change(deliveryOrder, "accepted", "fulfilled", nil, 409)
 		change(deliveryOrder, "accepted", "fulfilled", []map[string]int{{"line_number": 1}}, 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(0), 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(3), 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
+		success("PUT", pricing, write(laterKey, nil), "provider", 204)
+		assertOrderRate(deliveryOrder, 3600, 7200)
+		assertOrderRate(laterKey.OrderID, 4600, 4600)
+		var open commerce.WorkPage
+		decode(request("GET", work+"?provider_id="+contractProvider+"&offering_slug=water-can&status=open", "", "provider", 200), &open)
+		if len(open.Orders) != 1 || open.Orders[0].ID != laterKey.OrderID {
+			t.Fatalf("open Work queue includes closed orders: %+v", open)
+		}
+		decode(request("GET", customerList+"&order_ref="+nextPurchase.ID[:8], "", "provider", 200), &customers)
+		if len(customers.Customers) != 1 || customers.Customers[0].OrderID != deliveryOrder {
+			t.Fatalf("completed orders must still resolve customer pricing: %+v", customers)
+		}
 		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
 		change(deliveryOrder, "accepted", "fulfilled", count(2), 409)
 		assertStatement := func(path, audience string, cans, opening, charges, payments, balance int64) commerce.WaterKhata {

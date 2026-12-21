@@ -199,7 +199,8 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
               const orders = provider === laundry.provider_id ? [{ ...firstOrder, status: orderStatus }]
                 : provider === meals.provider_id ? [secondOrder] : [];
               return reply({ orders: scenario.empty ? [] : orders.filter(order =>
-                (!status || order.status === status) && (!offering || order.offering_slug === offering)) });
+                (!status || order.status === status || (status === "open" && ["submitted", "acknowledged", "accepted"].includes(order.status))) &&
+                (!offering || order.offering_slug === offering)) });
             }
             case "/api/v1/auth/session":
               return reply({

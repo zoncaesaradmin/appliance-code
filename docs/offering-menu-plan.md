@@ -56,11 +56,15 @@ for the locked items before validating the reviewed quote, and persists the
 confirmed unit price in the order lines. No prices are materialized for every
 customer and Zonity combination.
 
-In **Menus**, a Water Can variant has **Zonity price**. In **Work**, a
-provider-owned Water Can order has **Customer adjustment**, including after
-completion or removal of the adjustment. The service uses the order to find
-the customer and currency. The saved rate applies to future orders from that
-supplier until an administrator updates it or restores standard pricing.
+In **Menus**, a Water Can variant has **Zonity price**, and the Water Can
+section has **Customer pricing**. Administrators can select a recent customer
+or find one by an order number, including a completed order. The order
+identifies the customer and currency. Saving a rate recalculates the unit prices
+and totals for submitted, acknowledged, and accepted Water Can orders from that
+supplier. It also sets the rate for new orders. Open orders use their saved
+Zonity or supplier base. Earlier active orders capture their current applicable
+base on the first adjustment edit. Closed orders keep their recorded amounts.
+**Work** starts with open orders and offers status filters for history.
 
 Select a zonity, open an offering, browse a provider’s menu, and add items. Drafts are scoped by account, customer and zonity, with lines grouped by provider and offering. The cart shows distinct provider checkouts. Compatible offerings from the same provider and currency can be submitted together, with independent offering orders under one reference. The initial flow records an order request and shared delivery or pickup details for fulfillment by the provider. Revalidate availability and prices on submission, preserve drafts on failure, and make retries return the original receipt for the same customer and account, even after membership changes. **Activity** shows the order and its fulfillment status.
 

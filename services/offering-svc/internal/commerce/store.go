@@ -92,6 +92,7 @@ type OrderLine struct {
 	Quantity          int    `json:"quantity"`
 	LineTotalMinor    int64  `json:"line_total_minor"`
 	DeliveredQuantity *int   `json:"delivered_quantity,omitempty"`
+	waterBasePrice    *int64
 }
 
 type Order struct {
@@ -304,6 +305,11 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		}
 	}
 	order.ProviderID, order.Currency = providerID, currency
+	if _, water := slugs[waterCanSlug]; water && len(slugs) == 1 {
+		if err := priceLegacyWaterOrder(ctx, tx, &order); err != nil {
+			return Order{}, err
+		}
+	}
 	if err := insertOrder(ctx, tx, &order); err != nil {
 		return Order{}, err
 	}
@@ -322,7 +328,7 @@ func insertOrder(ctx context.Context, tx *sql.Tx, order *Order) error {
 		return fmt.Errorf("insert order: %w", err)
 	}
 	for _, line := range order.Lines {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO offering_order_lines(order_id,line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7)`, order.ID, line.LineNumber, line.OfferingID, line.OfferingName, line.UnitPriceMinor, line.Quantity, line.LineTotalMinor); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO offering_order_lines(order_id,line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor,water_base_price_minor) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, order.ID, line.LineNumber, line.OfferingID, line.OfferingName, line.UnitPriceMinor, line.Quantity, line.LineTotalMinor, line.waterBasePrice); err != nil {
 			return fmt.Errorf("insert order line: %w", err)
 		}
 	}
@@ -336,7 +342,12 @@ func (s *PostgresStore) GetOrder(ctx context.Context, userID, orderID string) (O
 	if !actorIDPattern.MatchString(userID) || !idPattern.MatchString(orderID) {
 		return Order{}, fmt.Errorf("%w: invalid order lookup", foundation.ErrInvalid)
 	}
-	return s.getOrderTx(ctx, nil, userID, orderID)
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return Order{}, err
+	}
+	defer tx.Rollback()
+	return s.getOrderTx(ctx, tx, userID, orderID)
 }
 
 type queryRow interface {
@@ -344,11 +355,7 @@ type queryRow interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *PostgresStore) getOrderTx(ctx context.Context, tx *sql.Tx, userID, orderID string) (Order, error) {
-	var row queryRow = s.db
-	if tx != nil {
-		row = tx
-	}
+func (s *PostgresStore) getOrderTx(ctx context.Context, row queryRow, userID, orderID string) (Order, error) {
 	var order Order
 	if err := row.QueryRowContext(ctx, `SELECT id,user_id,operator_account_id,provider_id,geo_zone_id,channel_id,COALESCE(conversation_id,''),correlation_id,status,currency,total_minor,created_at,updated_at FROM offering_orders WHERE id=$1 AND user_id=$2 AND operator_account_id=$3`, orderID, userID, foundation.OperatorAccount(ctx)).Scan(&order.ID, &order.UserID, &order.OperatorAccountID, &order.ProviderID, &order.GeoZoneID, &order.ChannelID, &order.ConversationID, &order.CorrelationID, &order.Status, &order.Currency, &order.TotalMinor, &order.CreatedAt, &order.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
 		return Order{}, foundation.ErrNotFound

@@ -621,9 +621,10 @@ paths:
             type: string
         - name: status
           in: query
+          description: The open filter includes submitted, acknowledged and accepted orders.
           schema:
             type: string
-            enum: [submitted, acknowledged, accepted, fulfilled, declined, cancelled]
+            enum: [open, submitted, acknowledged, accepted, fulfilled, declined, cancelled]
       responses:
         '200':
           description: Successful response.
@@ -966,6 +967,50 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/water-khata
+  /api/provider/v1/offering/pricing-customers:
+    get:
+      operationId: listProviderPricingCustomers
+      summary: Find Water Can customers for the selected business
+      description: Lists recent customers by currency. An order number can find a customer from older Water Can orders.
+      security:
+        - providerSession: []
+      parameters:
+        - {name: provider_id, in: query, required: true, schema: {type: string}}
+        - {name: order_ref, in: query, schema: {type: string}, description: A displayed order number or full order reference.}
+      responses:
+        '200':
+          description: Customers identified by an order for this provider.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customers]
+                properties:
+                  customers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProviderPricingCustomer'
+        '400':
+          description: Invalid order reference or provider.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Provider administrator access required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404': {description: Provider pricing unavailable.}
+        '503': {description: Provider pricing unavailable.}
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/pricing-customers
   /api/provider/v1/offering/menu-pricing:
     get:
       operationId: getProviderMenuPricing
@@ -1639,6 +1684,15 @@ components:
             properties:
               line_number: {type: integer, minimum: 1}
               quantity: {type: integer, minimum: 0}
+    ProviderPricingCustomer:
+      type: object
+      required: [order_id, order_reference, currency, fulfillment_details, ordered_at]
+      properties:
+        order_id: {type: string}
+        order_reference: {type: string}
+        currency: {type: string}
+        fulfillment_details: {type: string}
+        ordered_at: {type: string, format: date-time}
     WaterKhataStatement:
       type: object
       required: [month, current_month, accounts]

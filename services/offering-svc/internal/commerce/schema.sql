@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS offering_order_feedback (
 CREATE TABLE IF NOT EXISTS offering_order_lines (
     order_id text NOT NULL REFERENCES offering_orders(id) ON DELETE CASCADE, line_number integer NOT NULL CHECK (line_number > 0), offering_id text NOT NULL REFERENCES offering_offerings(id), offering_name text NOT NULL, unit_price_minor bigint NOT NULL CHECK (unit_price_minor >= 0), quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 1000), line_total_minor bigint NOT NULL CHECK (line_total_minor >= 0), PRIMARY KEY (order_id, line_number)
 );
+ALTER TABLE offering_order_lines ADD COLUMN IF NOT EXISTS water_base_price_minor bigint CHECK (water_base_price_minor >= 0);
+CREATE INDEX IF NOT EXISTS offering_orders_open_customer_idx ON offering_orders
+    (operator_account_id, provider_id, user_id, currency, id)
+    WHERE status IN ('submitted','acknowledged','accepted');
 
 CREATE TABLE IF NOT EXISTS offering_idempotency_keys (
     user_id text NOT NULL CHECK (user_id ~ '^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'), request_key text NOT NULL CHECK (request_key ~ '^[A-Za-z0-9._:-]{8,128}$'), request_hash bytea NOT NULL, order_id text REFERENCES offering_orders(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, request_key)

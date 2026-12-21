@@ -30,6 +30,7 @@
     "checkoutOfferingCart": {"owner":"offering-svc","statuses":[201,403]},
     "getProviderMenu": {"owner":"offering-svc","statuses":[200,403]},
     "getProviderMenuPricing": {"owner":"offering-svc","statuses":[200,403,404]},
+    "listProviderPricingCustomers": {"owner":"offering-svc","statuses":[200,400,403]},
     "setProviderMenuPricing": {"owner":"offering-svc","statuses":[204,400,403]},
     "saveProviderMenuItem": {"owner":"offering-svc","statuses":[200,403]},
     "saveProviderMenuProduct": {"owner":"offering-svc","statuses":[200,400,403,409]},

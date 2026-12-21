@@ -1,22 +1,73 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspaceDialog } from "../../platform/components/WorkspaceDialog";
 import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope } from "./api";
 
-export function WaterPricing({ provider, target, opener, onClose }: {
+export function WaterPricing({ provider, item, opener, onClose, onAdjustmentSaved }: {
   provider: string;
-  target: { item: MenuItem } | { orderID: string };
+  item?: MenuItem;
   opener: HTMLElement;
   onClose: () => void;
+  onAdjustmentSaved?: (message: string) => void;
 }) {
   const action = useAction();
-  return <WorkspaceDialog title={"item" in target ? `Zonity price · ${target.item.name}${target.item.variant ? ` · ${target.item.variant}` : ""}` : "Customer adjustment"}
+  return <WorkspaceDialog title={item ? `Zonity price · ${item.name}${item.variant ? ` · ${item.variant}` : ""}` : "Customer pricing"}
     opener={opener} onDismiss={onClose} busy={action.working}>
-    {"item" in target ? <ZonityPricing provider={provider} item={target.item} action={action} />
-      : <RateEditor scope={{ provider_id: provider, order_id: target.orderID }} action={action} />}
+    {item ? <ZonityPricing provider={provider} item={item} action={action} />
+      : <CustomerPricing provider={provider} action={action} onSaved={message => {
+        onAdjustmentSaved?.(message);
+        onClose();
+      }} />}
   </WorkspaceDialog>;
+}
+
+function CustomerPricing({ provider, action, onSaved }: {
+  provider: string; action: ReturnType<typeof useAction>; onSaved: (message: string) => void;
+}) {
+  const [reference, setReference] = useState("");
+  const [orderID, setOrderID] = useState("");
+  const people = useResource(signal => commerceAPI.pricingCustomers(provider, reference, signal),
+    { key: ["provider", "water-pricing-customers", provider, reference], staleTime: 0 });
+  const matches = people.data?.customers ?? [];
+  const selected = matches.find(customer => customer.order_id === orderID);
+  return <>
+    <form className="workspace-actions water-pricing-search" onSubmit={event => {
+      event.preventDefault();
+      setReference(String(new FormData(event.currentTarget).get("reference")).trim());
+      setOrderID("");
+      action.clearFeedback();
+    }}>
+      <label className="workspace-field">Find by order number
+        <input className="workspace-input" name="reference" type="search" maxLength={38} disabled={action.working} />
+      </label>
+      <button className="button button--secondary" type="submit" disabled={action.working}>Search</button>
+    </form>
+    <ResourceState {...people} label="customers" empty={matches.length ? undefined :
+      reference ? "No Water Can customer matched that order number." : "Customers appear here after their first Water Can order."} />
+    {!!matches.length && !people.error && <label className="workspace-field">Customer
+      <select className="workspace-input" value={orderID} disabled={people.refreshing || action.working} onChange={event => {
+        setOrderID(event.target.value);
+        action.clearFeedback();
+      }}>
+        <option value="">Choose a customer</option>
+        {matches.map(customer => <option key={customer.order_id} value={customer.order_id}>
+          Order {customer.order_reference.slice(0, 8).toUpperCase()} · {new Date(customer.ordered_at).toLocaleDateString()} · {customer.currency}
+        </option>)}
+      </select>
+    </label>}
+    {selected && !people.error && <>
+      {selected.fulfillment_details && <p>{selected.fulfillment_details}</p>}
+      <RateEditor key={selected.order_id} scope={{ provider_id: provider, order_id: selected.order_id }} action={action}
+        onSaved={(amount, currency) => {
+          const reference = selected.order_reference.slice(0, 8).toUpperCase();
+          const change = amount === null ? "Standard pricing restored"
+            : `${money(Math.abs(amount), currency)} ${amount < 0 ? "discount" : "surcharge"} per can saved`;
+          onSaved(`Order ${reference} · ${change} for open and future orders.`);
+        }} />
+    </>}
+  </>;
 }
 
 function ZonityPricing({ provider, item, action }: { provider: string; item: MenuItem; action: ReturnType<typeof useAction> }) {
@@ -50,7 +101,9 @@ function ZonityPricing({ provider, item, action }: { provider: string; item: Men
   </>;
 }
 
-function RateEditor({ scope, action }: { scope: MenuPricingScope; action: ReturnType<typeof useAction> }) {
+function RateEditor({ scope, action, onSaved }: {
+  scope: MenuPricingScope; action: ReturnType<typeof useAction>; onSaved?: (amount: number | null, currency: string) => void;
+}) {
   const customer = Boolean(scope.order_id);
   const rateScope = ["provider", customer ? "water-customer-rate" : "water-zonity-rate", scope.provider_id];
   const rate = useResource(async signal => {
@@ -64,6 +117,12 @@ function RateEditor({ scope, action }: { scope: MenuPricingScope; action: Return
   }, { key: [...rateScope, scope.order_id ?? null, scope.item_id ?? null, scope.geo_zone_id ?? null], staleTime: 0 });
   const data = rate.data;
   const scale = data ? currencyScale(data.currency) : 1;
+  const adjustmentInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    // Keep the step base when React reapplies the saved default during a render.
+    const input = adjustmentInput.current;
+    if (input) input.defaultValue = input.value;
+  });
   const disabled = action.working || rate.refreshing || Boolean(rate.error);
   function save(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -75,18 +134,29 @@ function RateEditor({ scope, action }: { scope: MenuPricingScope; action: Return
       await commerceAPI.saveMenuPricing(scope, amount);
       return amount;
     }, amount => {
+      if (onSaved) {
+        // Other orders may identify the same customer. Revalidate their rates when reopened.
+        void rate.invalidate([rateScope, ["provider", "orders", scope.provider_id]], false);
+        onSaved(amount, data.currency);
+        return;
+      }
       rate.update(current => ({ ...current, amount_minor: amount }));
-      if (customer) return rate.invalidate([rateScope], false);
-    }, amount => amount === null && customer ? "Customer adjustment removed." : "Rate saved for future orders.");
+    }, "Rate saved for future orders.");
   }
   return <>
     <ResourceState {...rate} label={customer ? "customer adjustment" : "variant price in this Zonity"} />
     {data && <form key={data.amount_minor ?? "default"} className="offering-menu-stack" onSubmit={save}>
-      {customer ? <p>For this customer’s future orders, enter a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
+      {customer ? <p>Use a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
         : data.default_price_minor !== undefined && <p>Supplier default is {money(data.default_price_minor, data.currency)} per can.</p>}
       <label className="workspace-field">{customer ? "Adjustment per can" : "Price per can"} ({data.currency})
         <input className="workspace-input" type="number" name="amount" required min={customer ? undefined : 0}
-          step={1 / scale} defaultValue={data.amount_minor === null && !customer ? "" : (data.amount_minor ?? 0) / scale} disabled={disabled} />
+          step={customer ? 1 : 1 / scale} disabled={disabled}
+          ref={customer ? adjustmentInput : undefined}
+          defaultValue={data.amount_minor === null && !customer ? "" : (data.amount_minor ?? 0) / scale}
+          onInput={customer ? ({ currentTarget: input }) => {
+            // Use the edited amount as the step base so each step keeps its fractional part.
+            input.defaultValue = input.value;
+          } : undefined} />
       </label>
       <div className="workspace-actions">
         <button className="button button--primary" type="submit" disabled={disabled}>Save rate</button>

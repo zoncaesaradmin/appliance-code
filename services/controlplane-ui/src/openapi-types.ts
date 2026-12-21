@@ -2423,6 +2423,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/offering/pricing-customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Water Can customers for the selected business
+         * @description Lists recent customers by currency. An order number can find a customer from older Water Can orders.
+         */
+        get: operations["listProviderPricingCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/offering/menu-pricing": {
         parameters: {
             query?: never;
@@ -4505,6 +4525,14 @@ export interface components {
                 line_number: number;
                 quantity: number;
             }[];
+        };
+        ProviderPricingCustomer: {
+            order_id: string;
+            order_reference: string;
+            currency: string;
+            fulfillment_details: string;
+            /** Format: date-time */
+            ordered_at: string;
         };
         WaterKhataStatement: {
             /** @example 2026-12 */
@@ -9989,7 +10017,8 @@ export interface operations {
                 provider_id: string;
                 cursor?: string;
                 offering_slug?: string;
-                status?: "submitted" | "acknowledged" | "accepted" | "fulfilled" | "declined" | "cancelled";
+                /** @description The open filter includes submitted, acknowledged and accepted orders. */
+                status?: "open" | "submitted" | "acknowledged" | "accepted" | "fulfilled" | "declined" | "cancelled";
             };
             header?: never;
             path?: never;
@@ -10413,6 +10442,64 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    listProviderPricingCustomers: {
+        parameters: {
+            query: {
+                provider_id: string;
+                /** @description A displayed order number or full order reference. */
+                order_ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customers identified by an order for this provider. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        customers: components["schemas"]["ProviderPricingCustomer"][];
+                    };
+                };
+            };
+            /** @description Invalid order reference or provider. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Provider administrator access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Provider pricing unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider pricing unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

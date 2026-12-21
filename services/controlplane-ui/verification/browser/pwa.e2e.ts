@@ -471,7 +471,7 @@ test("provider handles work and recovers a failed update without leaving the que
   await capture(page, "provider-1440-accepted");
 });
 
-test("provider Menus manages Water Can Zonity prices", async ({ page, arrange }) => {
+test("provider Menus manages Water Can Zonity and customer prices", async ({ page, arrange }) => {
   await arrange();
   await page.route("**/api/provider/v1/offering/operator-offerings?**", route => route.fulfill({ json: { offerings: [{
     slug: "water-can", name: "Water Can service", provider_type: "external", menu_enabled: true, enabled: true, runnable: false,
@@ -483,15 +483,51 @@ test("provider Menus manages Water Can Zonity prices", async ({ page, arrange })
   }] } }));
   await page.route("**/api/provider/v1/offering/menu-zonities?**", route =>
     route.fulfill({ json: { total: 1, zonities: [{ id: "greenwood", name: locality }] } }));
+  const pricingCustomer = {
+    order_id: "later-order", order_reference: "ab01ab01", fulfillment_details: "Leave at reception",
+    currency: "INR", ordered_at: "2026-12-01T10:00:00Z"
+  };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/pricing-customers", route => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("provider_id")).toBe("laundry-shop");
+    const ref = query.get("order_ref");
+    return route.fulfill({ json: { customers: [ref
+      ? { ...pricingCustomer, order_id: "older-order", order_reference: ref }
+      : pricingCustomer] } });
+  });
+  let adjustment: number | null = 502;
+  const adjustmentWrites: (number | null)[] = [];
+  let rejectAdjustment = true;
+  const pricingReads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET" && /\/offering\/(menu-items|pricing-customers|menu-pricing)$/.test(path)) pricingReads.push(path);
+  });
   let current: number | null = null;
   await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
     if (route.request().method() === "PUT") {
       const body = route.request().postDataJSON();
+      if (body.order_id) {
+        expect(body.provider_id).toBe("laundry-shop");
+        expect(body.order_id).toBe("older-order");
+        if (rejectAdjustment) {
+          rejectAdjustment = false;
+          return route.fulfill({ status: 503, json: { detail: "Could not save the adjustment. Try again." } });
+        }
+        adjustment = body.amount_minor;
+        adjustmentWrites.push(body.amount_minor);
+        return route.fulfill({ status: 204 });
+      }
       expect(body).toEqual({ provider_id: "laundry-shop", item_id: "refill", geo_zone_id: "greenwood", amount_minor: body.amount_minor });
       current = body.amount_minor;
       return route.fulfill({ status: 204 });
     }
     const query = new URL(route.request().url()).searchParams;
+    if (query.has("order_id")) {
+      expect(query.get("provider_id")).toBe("laundry-shop");
+      expect(["later-order", "older-order"]).toContain(query.get("order_id"));
+      return route.fulfill({ json: { amount_minor: adjustment, currency: "INR" } });
+    }
     expect(Object.fromEntries(query)).toEqual({ provider_id: "laundry-shop", item_id: "refill", geo_zone_id: "greenwood" });
     return route.fulfill({ json: { amount_minor: current, currency: "INR", default_price_minor: 3500 } });
   });
@@ -515,34 +551,67 @@ test("provider Menus manages Water Can Zonity prices", async ({ page, arrange })
   expect(current).toBeNull();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+
+  const pricingTrigger = page.getByRole("button", { name: "Customer pricing", exact: true });
+  const waterMenu = page.getByRole("listitem").filter({ has: pricingTrigger });
+  await pricingTrigger.click();
+  const customerPricing = page.getByRole("dialog", { name: "Customer pricing" });
+  const customer = customerPricing.getByRole("combobox", { name: "Customer", exact: true });
+  const amount = customerPricing.getByRole("spinbutton", { name: "Adjustment per can (INR)" });
+  await customer.selectOption("later-order");
+  await expect(amount).toHaveValue("5.02");
+  await amount.press("ArrowUp");
+  await expect(amount).toHaveValue("6.02");
+  await amount.press("ArrowDown");
+  await expect(amount).toHaveValue("5.02");
+  await customerPricing.getByRole("searchbox", { name: "Find by order number" }).fill("AB02AB02");
+  await customerPricing.getByRole("button", { name: "Search" }).click();
+  await customer.selectOption("older-order");
+  await expect(amount).toHaveValue("5.02");
+  await amount.fill("-5.25");
+  await amount.press("ArrowUp");
+  await expect(amount).toHaveValue("-4.25");
+  const readsBeforeSave = pricingReads.length;
+  const saveRate = customerPricing.getByRole("button", { name: "Save rate" });
+  await saveRate.click();
+  await expect(customerPricing.getByRole("alert")).toHaveText("Could not save the adjustment. Try again.");
+  await expect(amount).toHaveValue("-4.25");
+  await saveRate.click();
+  await expect(customerPricing).toHaveCount(0);
+  const summary = waterMenu.getByRole("status").filter({ hasText: "Order AB02AB02" });
+  await expect(summary).toHaveText(/Order AB02AB02 · .*4\.25 discount per can saved for open and future orders\./);
+  await expect(pricingTrigger).toBeFocused();
+  expect(pricingReads).toHaveLength(readsBeforeSave);
+  expect(adjustmentWrites).toEqual([-425]);
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-water-customer-pricing");
+  await page.setViewportSize(wide);
+  await noOverflow(page);
+  await capture(page, "provider-1440-water-customer-pricing");
+  await pricingTrigger.click();
+  await customerPricing.getByRole("searchbox", { name: "Find by order number" }).fill("AB02AB02");
+  await customerPricing.getByRole("button", { name: "Search" }).click();
+  await customer.selectOption("older-order");
+  await expect(amount).toHaveValue("-4.25");
+  await customerPricing.getByRole("button", { name: "Remove adjustment" }).click();
+  await expect(customerPricing).toHaveCount(0);
+  await expect(summary).toHaveText("Order AB02AB02 · Standard pricing restored for open and future orders.");
+  expect(adjustmentWrites).toEqual([-425, null]);
 });
 
 test("provider work completes Water Can and customer activity shows the saved rate", async ({ page, arrange }) => {
   await arrange();
   let order = {
     id: "water-order", purchase_id: "water-receipt", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
-    status: "accepted", currency: "INR", total_minor: 7000, created_at: "2026-12-01T10:00:00Z",
-    lines: [{ line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3500, line_total_minor: 7000 }]
+    status: "accepted", currency: "INR", total_minor: 6000, created_at: "2026-12-01T10:00:00Z",
+    lines: [{ line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3000, line_total_minor: 6000 }]
   };
   let completed = false;
   const delivered = () => ({ delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] });
   const later = { ...order, id: "later-order", purchase_id: "later-receipt", status: "declined" };
-  let adjustmentMinor: number | null = null;
-  const rateWrites: { order_id: string; amount_minor: number | null }[] = [];
-  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
-    if (route.request().method() === "PUT") {
-      const { provider_id, order_id, amount_minor } = route.request().postDataJSON();
-      expect(provider_id).toBe(order.provider_id);
-      rateWrites.push({ order_id, amount_minor });
-      adjustmentMinor = amount_minor;
-      return route.fulfill({ status: 204 });
-    }
-    const scope = new URL(route.request().url()).searchParams;
-    expect(scope.get("provider_id")).toBe(order.provider_id);
-    expect([order.id, later.id]).toContain(scope.get("order_id"));
-    return route.fulfill({ json: { amount_minor: adjustmentMinor, currency: "INR" } });
-  });
   let paid = 0;
+  let failJuly = true;
   await page.route(url => url.pathname === "/api/provider/v1/offering/water-khata", route => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ provider_id: order.provider_id, order_id: order.id, amount_minor: 1025, reference: "" });
@@ -550,10 +619,16 @@ test("provider work completes Water Can and customer activity shows the saved ra
       paid = 1025;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { month: "2026-12", current_month: "2026-12", accounts: [{
+    const current = "2026-08";
+    const month = new URL(route.request().url()).searchParams.get("month") || current;
+    if (month === "2026-07" && failJuly) {
+      failJuly = false;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({ json: { month, current_month: current, accounts: month === current ? [{
       provider_id: order.provider_id, provider_name: business, currency: "INR", cans: 1, opening_minor: 0,
       charges_minor: 3500, payments_minor: paid, balance_minor: 3500 - paid
-    }] } });
+    }] : [] } });
   });
   await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
     if (route.request().method() === "PATCH") {
@@ -565,17 +640,36 @@ test("provider work completes Water Can and customer activity shows the saved ra
       completed = true;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { orders: [{ ...order, ...(completed ? delivered() : {}) }, later] } });
+    const status = new URL(route.request().url()).searchParams.get("status");
+    const orders = [{ ...order, ...(completed ? delivered() : {}) }, later];
+    return route.fulfill({ json: { orders: orders.filter(item =>
+      !status || item.status === status || (status === "open" && item.status === "accepted")) } });
   });
+  await page.route(url => url.pathname === "/api/offering/v1/purchases", route => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    if (completed) return route.fulfill({ json: { orders: [{ ...order, ...delivered() }] } });
+    return route.fulfill({ json: cursor ? { orders: [order] } : { orders: [later], next_cursor: "earlier-orders" } });
+  });
+  await page.goto("/app/activity");
+  await page.getByRole("button", { name: "More orders" }).click();
+  const earlier = page.locator(".order-receipt").filter({ hasText: "Order WATER-RE" });
+  await earlier.locator("summary").click();
+  await expect(earlier.getByText(/2 × Refill 10 L · .*30\.00 per can/)).toBeVisible();
+  order = { ...order, total_minor: 7000, lines: [{ ...order.lines[0], unit_price_minor: 3500, line_total_minor: 7000 }] };
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(earlier.getByText(/2 × Refill 10 L · .*35\.00 per can/)).toBeVisible();
+  await expect(earlier.locator("strong").filter({ hasText: /70\.00/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/provider/work");
   const original = page.locator(".order-receipt").filter({ hasText: "Order WATER-RE" });
   const next = page.locator(".order-receipt").filter({ hasText: "Order LATER-RE" });
-  const firstAdjustment = original.getByRole("button", { name: "Customer adjustment" });
-  const laterAdjustment = next.getByRole("button", { name: "Customer adjustment" });
-  await expect(firstAdjustment).toBeVisible();
-  await expect(laterAdjustment).toBeVisible();
+  const status = page.getByRole("combobox", { name: "Status" });
+  await expect(status).toHaveValue("open");
+  await expect(original).toBeVisible();
+  await expect(next).toHaveCount(0);
   await original.locator("summary").click();
+  await expect(original.getByText(/2 × Refill 10 L · .*35\.00 per can/)).toBeVisible();
+  await expect(original.locator("strong").filter({ hasText: /70\.00/ })).toBeVisible();
   await page.getByRole("button", { name: "Mark completed" }).click();
   const count = page.getByRole("spinbutton", { name: "Refill 10 L (2 ordered)" });
   await expect(count).toHaveValue("");
@@ -587,56 +681,57 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await accessibility(page);
   await capture(page, "provider-320-water-delivery");
   await page.getByRole("button", { name: "Confirm delivery" }).click();
+  await expect(original).toHaveCount(0);
+  await status.selectOption("");
+  await expect(next).toBeVisible();
+  await expect(original.getByRole("button", { name: "Customer adjustment" })).toHaveCount(0);
+  await expect(next.getByRole("button", { name: "Customer adjustment" })).toHaveCount(0);
+  await original.locator("summary").click();
   await expect(page.getByText(/Refill 10 L · 1 of 2 delivered · .*35\.00 per can/)).toBeVisible();
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await page.setViewportSize(wide);
   await capture(page, "provider-1440-water-delivered");
-  await firstAdjustment.click();
-  const adjustment = page.getByRole("dialog", { name: "Customer adjustment" });
-  const rate = adjustment.getByRole("spinbutton");
-  const remove = adjustment.getByRole("button", { name: "Remove adjustment" });
-  await expect(rate).toHaveValue("0");
-  await rate.fill("5");
-  await adjustment.getByRole("button", { name: "Save rate" }).click();
-  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
-  await adjustment.getByRole("button", { name: "Close" }).click();
-  await laterAdjustment.click();
-  await expect(rate).toHaveValue("5");
-  await rate.fill("-2");
-  await adjustment.getByRole("button", { name: "Save rate" }).click();
-  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
-  await adjustment.getByRole("button", { name: "Close" }).click();
-  await firstAdjustment.click();
-  await expect(rate).toHaveValue("-2");
-  await remove.click();
-  await expect(rate).toHaveValue("0");
-  await expect(remove).toBeDisabled();
-  await adjustment.getByRole("button", { name: "Close" }).click();
-  await laterAdjustment.click();
-  await expect(rate).toHaveValue("0");
-  await rate.fill("3");
-  await adjustment.getByRole("button", { name: "Save rate" }).click();
-  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
-  await adjustment.getByRole("button", { name: "Close" }).click();
-  expect(rateWrites).toEqual([
-    { order_id: order.id, amount_minor: 500 },
-    { order_id: later.id, amount_minor: -200 },
-    { order_id: order.id, amount_minor: null },
-    { order_id: later.id, amount_minor: 300 }
-  ]);
-  await page.getByRole("button", { name: "Customer khata" }).click();
+  const openKhata = page.getByRole("button", { name: "Customer khata" });
+  await openKhata.click();
   const khata = page.getByRole("dialog", { name: "Customer khata" });
+  await expect(khata.getByRole("button", { name: "Close" })).toBeFocused();
+  const month = khata.getByRole("combobox", { name: "Month" });
+  const year = khata.getByRole("spinbutton", { name: "Year" });
+  await expect(khata.getByRole("heading", { name: "August 2026" })).toBeVisible();
+  await expect(khata.getByRole("button", { name: "Show month" })).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-water-khata");
+  await month.selectOption("07");
+  await expect(month).toHaveValue("07");
+  await expect(khata.getByRole("heading", { name: "August 2026" })).toHaveCount(0);
+  await khata.getByRole("button", { name: "Retry customer khata" }).click();
+  await expect(khata.getByRole("heading", { name: "July 2026" })).toBeVisible();
+  await expect(khata.getByText("No Water Can khata activity for this period.")).toBeVisible();
+  await expect(khata.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  await year.press("ArrowDown");
+  await expect(khata.getByRole("heading", { name: "July 2025" })).toBeVisible();
+  await expect(year).toBeFocused();
+  await month.selectOption("12");
+  await expect(khata.getByRole("heading", { name: "December 2025" })).toBeVisible();
+  await year.fill("2026");
+  await year.press("Enter");
+  await expect(month).toHaveValue("08");
+  await expect(khata.getByRole("heading", { name: "August 2026" })).toBeVisible();
+  await page.setViewportSize(wide);
   const payment = khata.getByRole("spinbutton", { name: "Payment amount (INR)" });
+  await expect(payment).toBeEnabled();
   await payment.press("ArrowUp");
   await expect(payment).toHaveValue("1");
   await payment.fill("10.25");
   await khata.getByRole("button", { name: "Record payment" }).click();
   await expect(khata.getByText(/24\.75/)).toBeVisible();
   await capture(page, "provider-1440-water-khata");
-  await khata.getByRole("button", { name: "Close" }).click();
+  await expect(khata.getByRole("button", { name: "Close" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(openKhata).toBeFocused();
 
-  await page.route(url => url.pathname === "/api/offering/v1/purchases", route =>
-    route.fulfill({ json: { orders: [{ ...order, ...delivered() }] } }));
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/app/activity");
   await page.locator("summary").filter({ hasText: "Water Can" }).click();
@@ -644,6 +739,26 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await noOverflow(page);
   await capture(page, "customer-320-water-delivered");
+});
+
+test("provider Work can open and page orders during an offering-service upgrade", async ({ page, arrange }) => {
+  await arrange();
+  const order = {
+    id: "old-order", purchase_id: "first-order", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
+    status: "fulfilled", currency: "INR", total_minor: 6000, created_at: "2026-12-01T10:00:00Z", lines: []
+  };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("status") === "open") return route.fulfill({ status: 400, json: { detail: "Invalid status" } });
+    return route.fulfill({ json: query.get("cursor")
+      ? { orders: [{ ...order, id: "second-order", purchase_id: "older-order" }] }
+      : { orders: [order], next_cursor: "history-cursor" } });
+  });
+  await page.goto("/provider/work");
+  await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("");
+  await expect(page.getByText("Order FIRST-OR")).toBeVisible();
+  await page.getByRole("button", { name: "More orders" }).click();
+  await expect(page.getByText("Order OLDER-OR")).toBeVisible();
 });
 
 test("provider offerings show readable access badges alongside switches", async ({ page, arrange }) => {

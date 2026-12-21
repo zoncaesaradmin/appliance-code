@@ -5300,6 +5300,34 @@
           }
         }
       },
+      "ProviderPricingCustomer": {
+        "type": "object",
+        "required": [
+          "order_id",
+          "order_reference",
+          "currency",
+          "fulfillment_details",
+          "ordered_at"
+        ],
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_reference": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fulfillment_details": {
+            "type": "string"
+          },
+          "ordered_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "WaterKhataStatement": {
         "type": "object",
         "required": [

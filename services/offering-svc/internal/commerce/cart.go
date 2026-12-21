@@ -390,6 +390,11 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 		}
 		chosen = append(chosen, CartLine{MenuItem: item, Quantity: line.Quantity, Available: true})
 	}
+	if _, water := eligibility[waterCanSlug]; water {
+		if err := lockWaterPricing(ctx, tx, foundation.OperatorAccount(ctx), in.Provider, user, in.Currency); err != nil {
+			return receipt, err
+		}
+	}
 	if err := priceCartLines(ctx, tx, user, in.Zone, chosen); err != nil {
 		return receipt, err
 	}
@@ -445,7 +450,12 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 		// cartView has validated every line and the combined total.
 		total := line.Price * int64(line.Quantity)
 		o.TotalMinor += total
-		o.Lines = append(o.Lines, OrderLine{LineNumber: len(o.Lines) + 1, OfferingID: line.ID, OfferingName: name, UnitPriceMinor: line.Price, Quantity: line.Quantity, LineTotalMinor: total})
+		orderLine := OrderLine{LineNumber: len(o.Lines) + 1, OfferingID: line.ID, OfferingName: name, UnitPriceMinor: line.Price, Quantity: line.Quantity, LineTotalMinor: total}
+		if line.Slug == waterCanSlug {
+			base := line.Price - line.CustomerAdjustment
+			orderLine.waterBasePrice = &base
+		}
+		o.Lines = append(o.Lines, orderLine)
 	}
 	for _, slug := range slugs {
 		o := orders[slug]
