@@ -499,6 +499,9 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
 ## PWA and security
 
 - Manifest starts at `/app` and service worker caches only the static shell.
+- Workspace navigations try the network first. A failed fetch uses the cached
+  connection page, whose same-origin script distinguishes a browser-reported
+  offline state and lets the user retry the requested page.
 - `/api/`, `/version`, and health endpoints are never cached.
 - Application login never calls the operator `/api/v1/auth/login` contract. It
   uses the separate application identity service's local/test mobile OTP

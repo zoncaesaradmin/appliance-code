@@ -9,19 +9,38 @@ test('dynamic host policy bypasses PWA caching and prior shell caches retire', a
   const handlers = new Map();
   const deleted = [];
   let networkFetches = 0;
+  let networkAvailable = true;
   let precached;
   const scope = {
     location: { origin: 'https://partners.example.test' }, clients: { claim() {} }, skipWaiting() {},
     addEventListener: (name, handler) => handlers.set(name, handler)
   };
   runInNewContext(asset('sw.js'), {
-    self: scope, URL, navigator: { onLine: false }, caches: { open: async () => ({ addAll: async (urls) => { precached = urls; }, match: async (url) => url === '/offline.html' ? 'offline page' : undefined }), keys: async () => ['zonity-shell-v29', 'zonity-shell-v30', 'other-cache'], delete: async (key) => deleted.push(key) }, fetch: async () => { networkFetches += 1; throw new Error('offline'); }
+    self: scope,
+    URL,
+    Request: class extends Request {
+      constructor(path, options) { super(new URL(path, scope.location.origin), options); }
+    },
+    navigator: { onLine: false },
+    caches: {
+      open: async () => ({
+        addAll: async (requests) => { precached = requests; },
+        match: async (url) => url === '/offline.html' ? 'offline page' : undefined
+      }),
+      keys: async () => ['zonity-shell-v29', 'zonity-shell-v30', 'other-cache'],
+      delete: async (key) => deleted.push(key)
+    },
+    fetch: async () => {
+      networkFetches += 1;
+      if (!networkAvailable) throw new Error('unavailable');
+      return 'sign-in page';
+    }
   });
   let completion;
   const waitUntil = (promise) => { completion = promise; };
   handlers.get('install')({ waitUntil }); await completion;
-  assert(!precached.includes('/host-metadata.js'));
-  assert.deepEqual(Array.from(precached), ['/offline.html', '/offline.css']);
+  assert.deepEqual(Array.from(precached, request => new URL(request.url).pathname), ['/offline.html', '/offline.css', '/offline.js']);
+  assert(precached.every(request => request.cache === 'reload'));
   for (const [path, mode] of [['/host-metadata.js', 'no-cors'], ['/app/mini-apps/pilot/', 'navigate'],
     ['/provider/mini-apps/pilot/main.js', 'no-cors'], ['/api/customer/v1/applications/pilot/notes', 'cors']]) {
     handlers.get('fetch')({ request: { method: 'GET', url: `https://partners.example.test${path}`, mode }, respondWith() {
@@ -30,12 +49,21 @@ test('dynamic host policy bypasses PWA caching and prior shell caches retire', a
   }
   handlers.get('activate')({ waitUntil }); await completion;
   assert.deepEqual(deleted, ['zonity-shell-v29', 'zonity-shell-v30']);
-  for (const path of ['/app/login', '/provider/login', '/operator/login', '/geo/login']) {
+  assert.equal(networkFetches, 0);
+  const navigate = (path) => {
     let response;
     handlers.get('fetch')({ request: { method: 'GET', mode: 'navigate', url: `https://partners.example.test${path}` }, respondWith(promise) { response = promise; } });
-    assert.equal(await response, 'offline page');
+    return response;
+  };
+  const loginPaths = ['/app/login', '/provider/login', '/operator/login', '/geo/login'];
+  for (const path of loginPaths) {
+    assert.equal(await navigate(path), 'sign-in page');
   }
-  assert.equal(networkFetches, 0);
+  networkAvailable = false;
+  for (const path of loginPaths) {
+    assert.equal(await navigate(path), 'offline page');
+  }
+  assert.equal(networkFetches, loginPaths.length * 2);
 });
 
 test('explicit runtime PWA identity wins; only unconfigured development uses prefix fallback', () => {

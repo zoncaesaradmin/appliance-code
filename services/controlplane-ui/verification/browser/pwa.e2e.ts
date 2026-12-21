@@ -11,22 +11,22 @@ test.describe("static PWA fallback", () => {
   test.use({ serviceWorkers: "allow" });
 
   test("loads Provider sign-in despite an offline hint and recovers from a failed connection", async ({ page, context }) => {
-    const assets = new Map(Object.entries({
-      "/sw.js": "text/javascript",
-      "/offline.js": "text/javascript",
-      "/offline.html": "text/html",
-      "/offline.css": "text/css"
-    }).map(([path, type]) => ({ path, type, body: readFileSync(new URL(`../../public${path}`, import.meta.url), "utf8") }))
-      .map(asset => [asset.path, asset]));
+    const assetTypes = new Map([
+      ["/sw.js", "text/javascript"],
+      ["/offline.js", "text/javascript"],
+      ["/offline.html", "text/html"],
+      ["/offline.css", "text/css"]
+    ]);
     let serviceReachable = true;
     const server = createServer((request, response) => {
       response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'");
-      const asset = assets.get(request.url ?? "");
-      if (asset) {
-        response.setHeader("Content-Type", asset.type);
+      const path = request.url ?? "";
+      const contentType = assetTypes.get(path);
+      if (contentType) {
+        response.setHeader("Content-Type", contentType);
         // Simulate an unreliable online hint in the worker while the network still works.
-        if (asset.path === "/sw.js") response.write('Object.defineProperty(navigator, "onLine", { value: false });\n');
-        response.end(asset.body);
+        if (path === "/sw.js") response.write('Object.defineProperty(navigator, "onLine", { value: false });\n');
+        response.end(readFileSync(new URL(`../../public${path}`, import.meta.url), "utf8"));
       } else if (request.url === "/provider/login" && serviceReachable) {
         response.setHeader("Content-Type", "text/html");
         response.end('<!doctype html><html lang="en"><title>Provider Sign-In</title><h1>Provider Sign-In</h1></html>');
