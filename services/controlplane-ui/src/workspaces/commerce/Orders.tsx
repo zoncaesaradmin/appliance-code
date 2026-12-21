@@ -1,5 +1,5 @@
 import type React from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ApiError } from "../../platform/api/transport";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { StatusBadge } from "../../platform/components/StatusBadge";
@@ -19,8 +19,8 @@ const nextStatuses: Record<string, string[]> = { submitted: ["accepted", "acknow
 const nextLabels: Record<string, string> = { acknowledged: "Acknowledge", accepted: "Accept", declined: "Decline", fulfilled: "Mark completed", cancelled: "Cancel order" };
 const allOrders = { offering: "", status: "" };
 
-export function ProviderWork({ provider, businessName, canFulfill, canManage }: {
-  provider: string; businessName: string; canFulfill: boolean; canManage: boolean;
+export function ProviderWork({ provider, canFulfill, canManage }: {
+  provider: string; canFulfill: boolean; canManage: boolean;
 }) {
   const { catalog } = useProviderOfferings(provider);
   const query = new URLSearchParams(window.location.search);
@@ -35,7 +35,7 @@ export function ProviderWork({ provider, businessName, canFulfill, canManage }: 
       throw error;
     }
   }, { key: ["provider", "orders", provider, filters.offering, filters.status], staleTime: 0 });
-  return <OrderListContent key={JSON.stringify(filters)} provider={provider} businessName={businessName} canFulfill={canFulfill} canManage={canManage}
+  return <OrderListContent key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} canManage={canManage}
     filters={filters} offerings={offerings} onFilter={setFilters} resource={resource} loadMore={load} />;
 }
 
@@ -49,9 +49,9 @@ export function OrderList() {
   return <OrderListContent resource={resource} loadMore={commerceAPI.activity} />;
 }
 
-function OrderListContent({ resource, loadMore, provider, businessName, canFulfill = false, canManage = false, filters = allOrders, offerings, onFilter }: {
+function OrderListContent({ resource, loadMore, provider, canFulfill = false, canManage = false, filters = allOrders, offerings, onFilter }: {
   resource: ReturnType<typeof useCustomerPurchases>; loadMore: (cursor: string) => Promise<OrderPage>;
-  provider?: string; businessName?: string; canFulfill?: boolean; canManage?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
+  provider?: string; canFulfill?: boolean; canManage?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
 }) {
   const [more, setMore] = useState<Order[]>([]);
   const [after, setAfter] = useState<string | null>();
@@ -81,9 +81,8 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
   const filtered = Boolean(filters.offering || filters.status);
   const empty = resource.data && !resource.refreshing && !resource.error && groups.size === 0 && !cursor;
   return <section className="workspace-page">
-    <WorkspacePageHeading title={provider ? "Work" : "Activity"}
-      scope={provider && businessName ? { label: "Business", name: businessName } : undefined}
-      description={provider && !canFulfill ? "You can view orders for this business." : undefined} />
+    {provider ? <h1 className="sr-only">Work</h1> : <WorkspacePageHeading title="Activity" />}
+    {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
     {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
     {provider && (groups.size > 0 || filtered) && onFilter && <div className="provider-work__filters" role="group" aria-label="Order filters">
       <label className="workspace-field">Offering<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All offerings</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
@@ -96,7 +95,7 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
         <strong className="workspace-row__title">Order {purchase.slice(0, 8).toUpperCase()}</strong>
         <time dateTime={items[0].created_at}>{new Date(items[0].created_at).toLocaleString(undefined, provider ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" })}</time>
       </header>
-      {items.map(order => <details key={order.id}>
+      {items.map(order => <Fragment key={order.id}><details>
         <summary><span className="customer-order__summary">
           <strong className="workspace-row__title">{order.offering_name}</strong><span className="sr-only"> · </span>
           <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
@@ -124,8 +123,6 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
           {provider && order.offering_slug === "water-can" && <div className="workspace-actions">
             <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
               onClick={event => setWaterDialog({ kind: "khata", orderID: order.id, opener: event.currentTarget })}>Customer khata</button>
-            {canManage && <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
-              onClick={event => setWaterDialog({ kind: "pricing", orderID: order.id, opener: event.currentTarget })}>Customer adjustment</button>}
           </div>}
           {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order}
             readPending={resource.refreshing || !!resource.error} onSaved={async feedback => {
@@ -136,7 +133,12 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
             return resource.reconcile();
           }} />}
         </div>
-      </details>)}
+      </details>
+        {provider && canManage && order.offering_slug === "water-can" && <div className="workspace-actions">
+          <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
+            onClick={event => setWaterDialog({ kind: "pricing", orderID: order.id, opener: event.currentTarget })}>Customer adjustment</button>
+        </div>}
+      </Fragment>)}
     </section>)}
     {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
     <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />

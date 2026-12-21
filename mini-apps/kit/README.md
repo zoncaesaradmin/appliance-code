@@ -141,7 +141,7 @@ workspace logos in the app image. The installed app and local preview serve
 these assets with the app. In the app HTML, link `workspace-header/header.css`
 and put an empty `<header id="workspace-header"></header>` before `<main>`.
 The header adds a visible **Dashboard** link with the house icon. Pass the
-page's heading element as `title` to move it into the header. Use `actions`
+page's single `<h1>` as `title` to move it into the header. Use `actions`
 for an optional app control such as Cart.
 
 ```js
@@ -158,8 +158,10 @@ header.setBack(`/provider?${new URLSearchParams({ provider_id: selectedBusiness.
 
 Use the scope the platform confirmed for the session. For the Admin Team,
 use the selected assignment's role and Zonity and return to `/provider/office`
-with its `zonity_id`. A customer screen can show its selected delivery Zonity
-and membership type. Call `setContext()` when there is no active scope.
+with its `zonity_id`. Show a fixed scope in the header when it matters to the
+task. When the page has a scope selector, pass just the confirmed role to
+`setContext(role)` and show the name in the selector. Call `setContext()` when
+there is no active scope.
 Use `--zonapp-content-width` and `--zonapp-page-gutter` to align the header
 with the app content. Account switching and sign-out live in the workspace.
 

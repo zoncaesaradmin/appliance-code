@@ -691,10 +691,21 @@ func TestOfferingHTTPContract(t *testing.T) {
 		add(refill.ID, 1, cartState().Version)
 		var purchase commerce.PurchaseReceipt
 		decode(request("POST", purchases, orderInput(cartState()), "customer", 201, "water-price-first"), &purchase)
-		var orderID string
-		if err := db.QueryRowContext(t.Context(), `SELECT order_id FROM offering_purchase_orders WHERE purchase_id=$1`, purchase.ID).Scan(&orderID); err != nil {
-			t.Fatal(err)
+		purchaseOrderID := func(purchaseID string) string {
+			t.Helper()
+			var id string
+			if err := db.QueryRowContext(t.Context(), `SELECT order_id FROM offering_purchase_orders WHERE purchase_id=$1`, purchaseID).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			return id
 		}
+		readAdjustment := func(orderID string) *int64 {
+			t.Helper()
+			var result commerce.MenuPricing
+			decode(success("GET", pricing+"?provider_id="+contractProvider+"&order_id="+orderID, "", "provider", 200), &result)
+			return result.Amount
+		}
+		orderID := purchaseOrderID(purchase.ID)
 		customerKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: orderID}
 		request("GET", pricing+"?provider_id="+contractOtherProvider+"&order_id="+orderID, "", "provider", 404)
 		success("PUT", pricing, write(customerKey, 500), "provider", 204)
@@ -702,12 +713,22 @@ func TestOfferingHTTPContract(t *testing.T) {
 		if customerPrice.Price != 5100 || customerPrice.BasePrice == nil || *customerPrice.BasePrice != 4600 || customerPrice.CustomerAdjustment != 500 {
 			t.Fatalf("unexpected customer surcharge: %+v", customerPrice)
 		}
-		if another := readRate("another-customer", "zone-a"); another.Price != 4600 || another.CustomerAdjustment != 0 {
+		if another := readRate("77777777777777777777777777777777", "zone-a"); another.Price != 4600 || another.CustomerAdjustment != 0 {
 			t.Fatalf("adjustment crossed customers: %+v", another)
+		}
+		add(refill.ID, 1, cartState().Version)
+		var adjustedPurchase commerce.PurchaseReceipt
+		decode(request("POST", purchases, orderInput(cartState()), "customer", 201, "water-price-surcharge"), &adjustedPurchase)
+		laterKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: purchaseOrderID(adjustedPurchase.ID)}
+		if amount := readAdjustment(laterKey.OrderID); amount == nil || *amount != 500 {
+			t.Fatal("a later order could not read the saved customer adjustment")
 		}
 		add(refill.ID, 2, cartState().Version)
 		previousQuote := orderInput(cartState())
-		success("PUT", pricing, write(customerKey, -1000), "provider", 204)
+		success("PUT", pricing, write(laterKey, -1000), "provider", 204)
+		if amount := readAdjustment(orderID); amount == nil || *amount != -1000 {
+			t.Fatal("editing from the later order did not update the customer's rate")
+		}
 		request("POST", purchases, previousQuote, "customer", 409, "water-price-second")
 		discounted := cartState()
 		if len(discounted.Groups) != 1 || discounted.Groups[0].Total != 7200 {
@@ -715,7 +736,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		var nextPurchase commerce.PurchaseReceipt
 		decode(request("POST", purchases, orderInput(discounted), "customer", 201, "water-price-second"), &nextPurchase)
-		for reference, want := range map[string]int64{purchase.ID: 4600, nextPurchase.ID: 3600} {
+		for reference, want := range map[string]int64{purchase.ID: 4600, adjustedPurchase.ID: 5100, nextPurchase.ID: 3600} {
 			var unitPrice int64
 			err := db.QueryRowContext(t.Context(), `SELECT l.unit_price_minor FROM offering_order_lines l
 				JOIN offering_purchase_orders p ON p.order_id=l.order_id WHERE p.purchase_id=$1`, reference).Scan(&unitPrice)
@@ -727,7 +748,26 @@ func TestOfferingHTTPContract(t *testing.T) {
 		if price := readRate(contractActor, "zone-a"); price.Price != 0 || price.CustomerAdjustment != -4600 {
 			t.Fatalf("discount did not stop at zero: %+v", price)
 		}
-		success("PUT", pricing, write(customerKey, nil), "provider", 204)
+		success("PUT", pricing, write(laterKey, nil), "provider", 204)
+		if readAdjustment(orderID) != nil {
+			t.Fatal("removing the adjustment from one order left it set on another")
+		}
+		if price := readRate(contractActor, "zone-a"); price.Price != 4600 || price.CustomerAdjustment != 0 || price.BasePrice != nil {
+			t.Fatalf("the customer menu still exposed an adjustment after removal: %+v", price)
+		}
+		// A historical Water Can order without a purchase link identifies the
+		// same customer and currency through its order lines.
+		if _, err := db.ExecContext(t.Context(), `DELETE FROM offering_purchase_orders WHERE order_id=$1`, orderID); err != nil {
+			t.Fatal(err)
+		}
+		success("PUT", pricing, write(customerKey, 500), "provider", 204)
+		if amount := readAdjustment(laterKey.OrderID); amount == nil || *amount != 500 {
+			t.Fatal("the historical order could not set the shared customer adjustment")
+		}
+		success("PUT", pricing, write(laterKey, 0), "provider", 204)
+		if readAdjustment(orderID) != nil {
+			t.Fatal("saving zero did not clear the customer adjustment")
+		}
 		success("PUT", pricing, write(zoneKey, nil), "provider", 204)
 		if price := readRate(contractActor, "zone-a"); price.Price != 4000 || price.CustomerAdjustment != 0 {
 			t.Fatalf("default was not restored: %+v", price)
@@ -735,10 +775,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 
 		const customerKhata = "/api/offering/v1/water-khata"
 		const providerKhata = "/api/provider/v1/offering/water-khata"
-		var deliveryOrder string
-		if err := db.QueryRowContext(t.Context(), `SELECT order_id FROM offering_purchase_orders WHERE purchase_id=$1`, nextPurchase.ID).Scan(&deliveryOrder); err != nil {
-			t.Fatal(err)
-		}
+		deliveryOrder := purchaseOrderID(nextPurchase.ID)
 		providerStatement := providerKhata + "?provider_id=" + contractProvider + "&order_id=" + deliveryOrder
 		var empty commerce.WaterKhata
 		decode(success("GET", customerKhata, "", "customer", 200), &empty)

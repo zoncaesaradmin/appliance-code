@@ -36,25 +36,23 @@ func (s *PostgresStore) resolvePricingTarget(ctx context.Context, tx *sql.Tx, ac
 	if err := s.policy.AuthorizeProvider(ctx, actor, key.ProviderID, false, true); err != nil {
 		return target, err
 	}
-	var err error
 	if key.OrderID != "" {
-		if key.ItemID != "" || key.ZoneID != "" || !idPattern.MatchString(key.OrderID) {
+		if key.ItemID != "" || key.ZoneID != "" {
 			return target, foundation.ErrInvalid
 		}
-		err = tx.QueryRowContext(ctx, `SELECT o.user_id,o.currency FROM offering_orders o JOIN offering_purchase_orders link ON link.order_id=o.id
-			WHERE o.id=$1 AND o.operator_account_id=$2 AND o.provider_id=$3 AND link.catalog_slug=$4`, key.OrderID, target.account, key.ProviderID, waterCanSlug).
-			Scan(&target.user, &target.currency)
-	} else {
-		if !idPattern.MatchString(key.ItemID) || !geoZonePattern.MatchString(key.ZoneID) {
-			return target, foundation.ErrInvalid
-		}
-		var price int64
-		err = tx.QueryRowContext(ctx, `SELECT o.currency,o.price_minor FROM `+menuTables+`
-			WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id=$4 AND o.active
-			AND EXISTS (SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$5)
-			FOR UPDATE OF o`, target.account, key.ProviderID, waterCanSlug, key.ItemID, key.ZoneID).Scan(&target.currency, &price)
-		target.defaultPrice = &price
+		order, _, err := readWaterOrder(ctx, tx, key.ProviderID, key.OrderID, false)
+		target.user, target.currency = order.user, order.currency
+		return target, err
 	}
+	if !idPattern.MatchString(key.ItemID) || !geoZonePattern.MatchString(key.ZoneID) {
+		return target, foundation.ErrInvalid
+	}
+	var price int64
+	err := tx.QueryRowContext(ctx, `SELECT o.currency,o.price_minor FROM `+menuTables+`
+		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id=$4 AND o.active
+		AND EXISTS (SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$5)
+		FOR UPDATE OF o`, target.account, key.ProviderID, waterCanSlug, key.ItemID, key.ZoneID).Scan(&target.currency, &price)
+	target.defaultPrice = &price
 	if errors.Is(err, sql.ErrNoRows) {
 		return target, foundation.ErrNotFound
 	}

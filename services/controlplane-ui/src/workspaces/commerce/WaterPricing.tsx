@@ -51,6 +51,8 @@ function ZonityPricing({ provider, item, action }: { provider: string; item: Men
 }
 
 function RateEditor({ scope, action }: { scope: MenuPricingScope; action: ReturnType<typeof useAction> }) {
+  const customer = Boolean(scope.order_id);
+  const rateScope = ["provider", customer ? "water-customer-rate" : "water-zonity-rate", scope.provider_id];
   const rate = useResource(async signal => {
     try {
       return await commerceAPI.menuPricing(scope, signal);
@@ -59,9 +61,8 @@ function RateEditor({ scope, action }: { scope: MenuPricingScope; action: Return
         throw new ApiError(404, "This variant is unavailable for delivery in that Zonity.");
       throw error;
     }
-  }, { key: ["provider", "water-rate", scope.provider_id, scope.order_id ?? null, scope.item_id ?? null, scope.geo_zone_id ?? null], staleTime: 0 });
+  }, { key: [...rateScope, scope.order_id ?? null, scope.item_id ?? null, scope.geo_zone_id ?? null], staleTime: 0 });
   const data = rate.data;
-  const customer = Boolean(scope.order_id);
   const scale = data ? currencyScale(data.currency) : 1;
   const disabled = action.working || rate.refreshing || Boolean(rate.error);
   function save(event?: FormEvent<HTMLFormElement>) {
@@ -73,20 +74,24 @@ function RateEditor({ scope, action }: { scope: MenuPricingScope; action: Return
       const amount = customer && minor === 0 ? null : minor;
       await commerceAPI.saveMenuPricing(scope, amount);
       return amount;
-    }, amount => rate.update(current => ({ ...current, amount_minor: amount })), "Rate saved for future orders.");
+    }, amount => {
+      rate.update(current => ({ ...current, amount_minor: amount }));
+      if (customer) return rate.invalidate([rateScope], false);
+    }, amount => amount === null && customer ? "Customer adjustment removed." : "Rate saved for future orders.");
   }
   return <>
     <ResourceState {...rate} label={customer ? "customer adjustment" : "variant price in this Zonity"} />
     {data && <form key={data.amount_minor ?? "default"} className="offering-menu-stack" onSubmit={save}>
-      {customer ? <p>Enter a positive amount for a surcharge or a negative amount for a discount on future orders.</p>
+      {customer ? <p>For this customer’s future orders, enter a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
         : data.default_price_minor !== undefined && <p>Supplier default is {money(data.default_price_minor, data.currency)} per can.</p>}
       <label className="workspace-field">{customer ? "Adjustment per can" : "Price per can"} ({data.currency})
         <input className="workspace-input" type="number" name="amount" required min={customer ? undefined : 0}
-          step={1 / scale} defaultValue={data.amount_minor === null ? "" : data.amount_minor / scale} disabled={disabled} />
+          step={1 / scale} defaultValue={data.amount_minor === null && !customer ? "" : (data.amount_minor ?? 0) / scale} disabled={disabled} />
       </label>
       <div className="workspace-actions">
         <button className="button button--primary" type="submit" disabled={disabled}>Save rate</button>
-        {data.amount_minor !== null && <button className="button button--secondary" type="button" disabled={disabled} onClick={() => save()}>
+        {(customer || data.amount_minor !== null) && <button className="button button--secondary" type="button"
+          disabled={disabled || data.amount_minor === null || (customer && data.amount_minor === 0)} onClick={() => save()}>
           {customer ? "Remove adjustment" : "Use supplier default"}
         </button>}
       </div>

@@ -374,8 +374,12 @@ test("provider handles work and recovers a failed update without leaving the que
   await page.setViewportSize(phone);
   await page.goto("/provider/work");
   const entry = page.locator("summary").filter({ hasText: "Laundry pickup" });
-  await expect(page.getByRole("heading", { name: "Work" })).toBeVisible();
-  await expect(page.locator("main").getByText(business, { exact: true })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Work", level: 1 })).toHaveClass("sr-only");
+  await expect(page.getByRole("link", { name: "Work", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("banner").getByText(business, { exact: true })).toBeVisible();
+  await expect(main.getByText(business, { exact: true })).toHaveCount(0);
+  await expect(main.getByText("Business", { exact: true })).toHaveCount(0);
   await expect(entry).toContainText("Submitted");
   await noOverflow(page);
   await accessibility(page);
@@ -460,12 +464,21 @@ test("provider work completes Water Can and customer activity shows the saved ra
   };
   let completed = false;
   const delivered = () => ({ delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] });
+  const later = { ...order, id: "later-order", purchase_id: "later-receipt", status: "declined" };
+  let adjustmentMinor: number | null = null;
+  const rateWrites: { order_id: string; amount_minor: number | null }[] = [];
   await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
     if (route.request().method() === "PUT") {
-      expect(route.request().postDataJSON()).toEqual({ provider_id: order.provider_id, order_id: order.id, amount_minor: 500 });
+      const { provider_id, order_id, amount_minor } = route.request().postDataJSON();
+      expect(provider_id).toBe(order.provider_id);
+      rateWrites.push({ order_id, amount_minor });
+      adjustmentMinor = amount_minor;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { amount_minor: null, currency: "INR" } });
+    const scope = new URL(route.request().url()).searchParams;
+    expect(scope.get("provider_id")).toBe(order.provider_id);
+    expect([order.id, later.id]).toContain(scope.get("order_id"));
+    return route.fulfill({ json: { amount_minor: adjustmentMinor, currency: "INR" } });
   });
   let paid = 0;
   await page.route(url => url.pathname === "/api/provider/v1/offering/water-khata", route => {
@@ -490,11 +503,17 @@ test("provider work completes Water Can and customer activity shows the saved ra
       completed = true;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { orders: [{ ...order, ...(completed ? delivered() : {}) }] } });
+    return route.fulfill({ json: { orders: [{ ...order, ...(completed ? delivered() : {}) }, later] } });
   });
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/provider/work");
-  await page.locator("summary").filter({ hasText: "Water Can" }).click();
+  const original = page.locator(".order-receipt").filter({ hasText: "Order WATER-RE" });
+  const next = page.locator(".order-receipt").filter({ hasText: "Order LATER-RE" });
+  const firstAdjustment = original.getByRole("button", { name: "Customer adjustment" });
+  const laterAdjustment = next.getByRole("button", { name: "Customer adjustment" });
+  await expect(firstAdjustment).toBeVisible();
+  await expect(laterAdjustment).toBeVisible();
+  await original.locator("summary").click();
   await page.getByRole("button", { name: "Mark completed" }).click();
   const count = page.getByRole("spinbutton", { name: "Refill 10 L (2 ordered)" });
   await expect(count).toHaveValue("");
@@ -510,12 +529,39 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await page.setViewportSize(wide);
   await capture(page, "provider-1440-water-delivered");
-  await page.getByRole("button", { name: "Customer adjustment" }).click();
+  await firstAdjustment.click();
   const adjustment = page.getByRole("dialog", { name: "Customer adjustment" });
-  await adjustment.getByRole("spinbutton").fill("5");
+  const rate = adjustment.getByRole("spinbutton");
+  const remove = adjustment.getByRole("button", { name: "Remove adjustment" });
+  await expect(rate).toHaveValue("0");
+  await rate.fill("5");
   await adjustment.getByRole("button", { name: "Save rate" }).click();
   await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
   await adjustment.getByRole("button", { name: "Close" }).click();
+  await laterAdjustment.click();
+  await expect(rate).toHaveValue("5");
+  await rate.fill("-2");
+  await adjustment.getByRole("button", { name: "Save rate" }).click();
+  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
+  await adjustment.getByRole("button", { name: "Close" }).click();
+  await firstAdjustment.click();
+  await expect(rate).toHaveValue("-2");
+  await remove.click();
+  await expect(rate).toHaveValue("0");
+  await expect(remove).toBeDisabled();
+  await adjustment.getByRole("button", { name: "Close" }).click();
+  await laterAdjustment.click();
+  await expect(rate).toHaveValue("0");
+  await rate.fill("3");
+  await adjustment.getByRole("button", { name: "Save rate" }).click();
+  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
+  await adjustment.getByRole("button", { name: "Close" }).click();
+  expect(rateWrites).toEqual([
+    { order_id: order.id, amount_minor: 500 },
+    { order_id: later.id, amount_minor: -200 },
+    { order_id: order.id, amount_minor: null },
+    { order_id: later.id, amount_minor: 300 }
+  ]);
   await page.getByRole("button", { name: "Customer khata" }).click();
   const khata = page.getByRole("dialog", { name: "Customer khata" });
   const payment = khata.getByRole("spinbutton", { name: "Payment amount (INR)" });

@@ -69,7 +69,7 @@
   flex: 1 1 10rem;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--workspace-type-page-title);
+  font-size: clamp(1.25rem, 1.125rem + .5vw, 1.5rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
