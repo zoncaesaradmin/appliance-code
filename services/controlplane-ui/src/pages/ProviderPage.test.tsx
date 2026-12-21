@@ -72,6 +72,7 @@ it("links to Bills for the selected internal provider with enabled participation
   const path = `/provider/mini-apps/bills/?provider_id=${selected.id}`;
   await render("/provider");
   expect(element.querySelector(`[aria-label="Mini apps"] a[href="${path}"]`)?.textContent).toBe("Bills");
+  expect(element.querySelector('a[href="/provider/dashboard/bills"]')).toBeNull();
   expect(element.querySelector('a[href*="/mini-apps/water-can/"]')).toBeNull();
   await render("/provider/offerings");
   expect(element.querySelector(`a[href="${path}"]`)?.textContent).toBe("Bills");

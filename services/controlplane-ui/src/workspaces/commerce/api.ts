@@ -9,6 +9,10 @@ export type MenuItem = {
   published: boolean; version: number; zonities?: string[]; has_coverage?: boolean;
 };
 export type MenuProductUpdate = components["schemas"]["ProviderMenuProductUpdate"];
+export type MenuPricingScope = operations["getProviderMenuPricing"]["parameters"]["query"];
+type MenuPricing = operations["getProviderMenuPricing"]["responses"][200]["content"]["application/json"];
+type WaterKhata = components["schemas"]["WaterKhataStatement"];
+type WaterPayment = operations["recordProviderWaterKhataPayment"]["requestBody"]["content"]["application/json"];
 export type Zonity = components["schemas"]["OfferingZonityOption"];
 export type Menu = { provider_id: string; provider_name: string; offering_slug: string; name: string };
 export type MenuPage = { menus: Menu[]; items: MenuItem[]; next_cursor?: string; next_item?: string };
@@ -52,6 +56,11 @@ export const commerceAPI = {
     }
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
+  pricingZonities: (provider: string, query: string, signal: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, q: query }, { signal }),
+  menuPricing: (scope: MenuPricingScope, signal: AbortSignal) => call<MenuPricing>("provider", "menu-pricing", scope, { signal }),
+  saveMenuPricing: (scope: MenuPricingScope, amount_minor: number | null) => call<void>("provider", "menu-pricing", {}, { method: "PUT", body: { ...scope, amount_minor } }),
+  waterKhata: (provider: string, order: string, month: string, signal: AbortSignal) => call<WaterKhata>("provider", "water-khata", { provider_id: provider, order_id: order, month }, { signal }),
+  recordWaterPayment: (body: WaterPayment, idempotencyKey: string) => call<void>("provider", "water-khata", {}, { method: "POST", body, idempotencyKey }),
   providerZonityCoverage: (provider: string, signal: AbortSignal) => call<components["schemas"]["ProviderZonityCoverage"]>("provider", "zonity-coverage", { provider_id: provider }, { signal }),
   setProviderZonityCoverage: (body: operations["setProviderZonityCoverage"]["requestBody"]["content"]["application/json"]) => call<void>("provider", "zonity-coverage", {}, { method: "PUT", body }),
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
@@ -65,4 +74,14 @@ export const commerceAPI = {
 export function money(amount: number, currency: string) {
   const format = new Intl.NumberFormat(undefined, { style: "currency", currency });
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
+export function currencyScale(currency: string) {
+  return 10 ** (new Intl.NumberFormat(undefined, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2);
+}
+
+export function minorAmount(value: number, scale: number) {
+  const minor = Math.round(value * scale);
+  if (!Number.isSafeInteger(minor) || minor / scale !== value) throw new Error("Enter a valid amount.");
+  return minor;
 }

@@ -207,9 +207,9 @@ contracts remain in the categorized OpenAPI sources and generated bundles.
 | Customer header → Cart | `GET /api/offering/v1/cart` | The signed-in header shares the selected-zonity cart resource and shows its item count. The icon opens `/app/cart`. |
 | `/app/offerings/{slug}`, `/app/cart` | `GET`, `PUT /api/offering/v1/cart` | Customer account and zonity. Save absolute quantity with the draft revision. Refresh only the shared cart. |
 | `/app/cart` | `POST /api/offering/v1/purchases` | Cart shows the selected zonity and each provider total. Checkout validates current membership and the reviewed quote. A changed quote requires fresh review; instructions stay with the provider group. Checkout replay uses customer and account ownership. |
-| Water Can provider mini-app | `GET`, `PUT /api/provider/v1/offering/menu-pricing` | Provider admins set an override for a covered variant and Zonity, or a signed per-can adjustment for the customer identified by an existing Water Can order. The order supplies the currency and keeps customer lookup within the provider's own history. |
+| `/provider/menus` → Zonity price, `/provider/work` → Customer adjustment | `GET`, `PUT /api/provider/v1/offering/menu-pricing` | Provider admins set an override for a covered Water Can variant and Zonity, or a signed per-can adjustment for the customer identified by an existing Water Can order. The order supplies the currency and keeps customer lookup within the provider's own history. |
 | Water Can customer mini-app → My khata | `GET /api/offering/v1/water-khata` | Signed-in customer's monthly delivery counts, charges, payments and balance, grouped by supplier and currency. |
-| Water Can provider mini-app → Customer khata | `GET`, `POST /api/provider/v1/offering/water-khata` | A Water Can order identifies the customer and currency within the selected supplier. Members can read the statement. Provider admins can record payments in the current month. |
+| `/provider/work` → Customer khata | `GET`, `POST /api/provider/v1/offering/water-khata` | A Water Can order identifies the customer and currency within the selected supplier. Members can read the statement. Provider admins can record payments in the current month. |
 | `/app/activity` | `GET`, `PATCH /api/offering/v1/purchases` | Activity and feedback use customer and account ownership. Customer ForwardAuth admits the feedback request with the configured origin, and the offering service accepts feedback only for a completed order owned by the customer. |
 | `/provider/menus`, `/provider/dashboard/{slug}/menu` (existing individual menu link) | `GET`, `POST /api/provider/v1/offering/menu-items`, `POST`, `DELETE /api/provider/v1/offering/menu-products` | Provider admin within the selected provider. The item form saves the item and all variants together. Publication controls update an individual variant. Deleting an item archives its variants together and retains order history. |
 | `/provider/dashboard/{slug}/zonities` | `GET /api/provider/v1/offering/menu-zonities?nearby=true`, `GET`, `POST /api/provider/v1/offering/menu-items` | Provider admin within the selected provider. The nearby read resolves the provider settings and uses Geo distance paging. Existing selections remain visible outside the range. Coverage for the selected menu item shares the menu resource with the Menu tab. |
@@ -223,9 +223,10 @@ When the signed app selection includes Water Can, its customer entry in
 Offerings opens `/app/mini-apps/water-can/` with the selected Zonity. The old
 `/app/offerings/water-can` route offers the same link after resolving membership.
 The app opens the shared `/app/cart?zone_id=…` checkout with that Zonity selected
-from the customer's active memberships. Provider staff can open the app at
-`/provider/mini-apps/water-can/`. Shared platform APIs still own menu variants,
-coverage, the cart, purchases and order progress.
+from the customer's active memberships. Providers use **Menus** to manage
+variants and **Work** for deliveries and customer khata. Older links to
+`/provider/mini-apps/water-can/` open the Water Can work queue for the selected
+provider. Standalone fixture previews include provider screens for local testing.
 
 ### Bills
 

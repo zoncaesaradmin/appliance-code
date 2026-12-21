@@ -10,6 +10,7 @@ import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, money, type MenuItem, type MenuProductUpdate } from "./api";
 import { MenuProductEditor } from "./MenuProductEditor";
 import { ProviderMenuZonities } from "./ProviderMenuZonities";
+import { WaterPricing } from "./WaterPricing";
 import type { ProviderZonitySearch } from "../provider/api/types";
 import "./commerce.css";
 
@@ -35,6 +36,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
   const editorOpener = useRef<HTMLButtonElement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; opener: HTMLButtonElement | null }>();
+  const [zonityPrice, setZonityPrice] = useState<{ item: MenuItem; opener: HTMLButtonElement }>();
   const deleteCancel = useRef<HTMLButtonElement>(null);
   const menuHeader = useRef<HTMLElement>(null);
   const action = useAction();
@@ -147,7 +149,14 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
           <div id={detailsID} className="provider-menu-item__details" hidden={!isExpanded}>
             {product.description && <p>{product.description}</p>}
             <ul className="offering-menu-list" aria-label={`${product.name} variants`}>
-              {items.map(item => <li key={item.id} className="offering-menu-row"><span>{item.variant || "Standard"}{!item.published && <span className="workspace-muted"> · Paused</span>}</span><strong>{money(item.price_minor, item.currency)}</strong></li>)}
+              {items.map(item => <li key={item.id} className="offering-menu-row">
+                <span>{item.variant || "Standard"}{!item.published && <span className="workspace-muted"> · Paused</span>}</span>
+                <strong>{money(item.price_minor, item.currency)}</strong>
+                {slug === "water-can" && <button type="button" className="button button--secondary"
+                  aria-label={`Zonity price for ${item.name} · ${item.variant || "Standard"}`}
+                  disabled={stale || action.working || !!editor}
+                  onClick={event => setZonityPrice({ item, opener: event.currentTarget })}>Zonity price</button>}
+              </li>)}
             </ul>
           </div>
           {items.some(item => !item.published) && <p className="workspace-muted">Some variants are paused. Edit the item to publish them.</p>}
@@ -159,6 +168,8 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
       })}</ul>}
     </>)}
     {!editor && !pendingDelete && feedback}
+    {zonityPrice && <WaterPricing provider={provider} target={{ item: zonityPrice.item }}
+      opener={zonityPrice.opener} onClose={() => setZonityPrice(undefined)} />}
     {pendingDelete && <WorkspaceDialog title="Delete menu item?" size="compact" opener={pendingDelete.opener}
       fallbackFocus={menuHeader} initialFocus={deleteCancel} busy={action.working} onDismiss={dismissDelete}
       description={<>This will delete <strong>{pendingDelete.name}</strong> and all its variants.</>}

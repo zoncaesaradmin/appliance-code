@@ -14,7 +14,7 @@ export function workspaceApps(audience: Audience, providerID?: string) {
   const workspace = audience === "customer" ? "app" : "provider";
   const scope = audience === "provider" && providerID ? `?${new URLSearchParams({ provider_id: providerID })}` : "";
   return (window.ZON_MINI_APPS ?? [])
-    .filter(app => app.audiences.includes(audience) && appID.test(app.id))
+    .filter(app => app.audiences.includes(audience) && appID.test(app.id) && !(audience === "provider" && app.id === "water-can"))
     .map(app => ({ id: app.id, title: app.title, path: `/${workspace}/mini-apps/${app.id}/${scope}` }));
 }
 

@@ -56,7 +56,7 @@ for the locked items before validating the reviewed quote, and persists the
 confirmed unit price in the order lines. No prices are materialized for every
 customer and Zonity combination.
 
-In the Water Can provider app, the variant has **Zonity price**. An existing
+In **Menus**, a Water Can variant has **Zonity price**. In **Work**, a
 provider-owned Water Can order has **Customer adjustment**. The service
 resolves that order to its customer and currency. The order reference lets
 administrators manage a repeat customer's rate through their own work queue.

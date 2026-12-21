@@ -11,13 +11,17 @@ import { providerResources } from "../provider/resources";
 import { useProviderOfferings } from "../provider/useOfferings";
 import { commerceAPI, money, type DeliveredLine, type Order, type OrderPage, type WorkFilters } from "./api";
 import { orderStatusLabel, orderStatusLabels } from "./orderStatus";
+import { WaterPricing } from "./WaterPricing";
+import { WaterKhata } from "./WaterKhata";
 import "./commerce.css";
 
 const nextStatuses: Record<string, string[]> = { submitted: ["accepted", "acknowledged", "declined"], acknowledged: ["accepted", "declined"], accepted: ["fulfilled", "cancelled"] };
 const nextLabels: Record<string, string> = { acknowledged: "Acknowledge", accepted: "Accept", declined: "Decline", fulfilled: "Mark completed", cancelled: "Cancel order" };
 const allOrders = { offering: "", status: "" };
 
-export function ProviderWork({ provider, businessName, canFulfill }: { provider: string; businessName: string; canFulfill: boolean }) {
+export function ProviderWork({ provider, businessName, canFulfill, canManage }: {
+  provider: string; businessName: string; canFulfill: boolean; canManage: boolean;
+}) {
   const { catalog } = useProviderOfferings(provider);
   const query = new URLSearchParams(window.location.search);
   const requested = query.get("status") ?? "";
@@ -31,7 +35,8 @@ export function ProviderWork({ provider, businessName, canFulfill }: { provider:
       throw error;
     }
   }, { key: ["provider", "orders", provider, filters.offering, filters.status], staleTime: 0 });
-  return <OrderListContent key={JSON.stringify(filters)} provider={provider} businessName={businessName} canFulfill={canFulfill} filters={filters} offerings={offerings} onFilter={setFilters} resource={resource} loadMore={load} />;
+  return <OrderListContent key={JSON.stringify(filters)} provider={provider} businessName={businessName} canFulfill={canFulfill} canManage={canManage}
+    filters={filters} offerings={offerings} onFilter={setFilters} resource={resource} loadMore={load} />;
 }
 
 export function OrderList() {
@@ -44,13 +49,14 @@ export function OrderList() {
   return <OrderListContent resource={resource} loadMore={commerceAPI.activity} />;
 }
 
-function OrderListContent({ resource, loadMore, provider, businessName, canFulfill = false, filters = allOrders, offerings, onFilter }: {
+function OrderListContent({ resource, loadMore, provider, businessName, canFulfill = false, canManage = false, filters = allOrders, offerings, onFilter }: {
   resource: ReturnType<typeof useCustomerPurchases>; loadMore: (cursor: string) => Promise<OrderPage>;
-  provider?: string; businessName?: string; canFulfill?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
+  provider?: string; businessName?: string; canFulfill?: boolean; canManage?: boolean; filters?: WorkFilters; offerings?: Map<string, string>; onFilter?: (next: WorkFilters) => void;
 }) {
   const [more, setMore] = useState<Order[]>([]);
   const [after, setAfter] = useState<string | null>();
   const [completing, setCompleting] = useState<string>();
+  const [waterDialog, setWaterDialog] = useState<{ kind: "pricing" | "khata"; orderID: string; opener: HTMLButtonElement }>();
   const cursor = after === undefined ? resource.data?.next_cursor : after;
   const action = useAction();
   const orders = new Map([...more, ...resource.data?.orders ?? []].map(order => [order.id, order]));
@@ -115,6 +121,12 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
             saving={action.working || resource.refreshing || !!resource.error} onCancel={() => setCompleting(undefined)}
             onConfirm={lines => changeStatus(order, "fulfilled", lines)} />}
           {provider && order.feedback && <FeedbackDetails feedback={order.feedback} />}
+          {provider && order.offering_slug === "water-can" && <div className="workspace-actions">
+            <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
+              onClick={event => setWaterDialog({ kind: "khata", orderID: order.id, opener: event.currentTarget })}>Customer khata</button>
+            {canManage && <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
+              onClick={event => setWaterDialog({ kind: "pricing", orderID: order.id, opener: event.currentTarget })}>Customer adjustment</button>}
+          </div>}
           {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order}
             readPending={resource.refreshing || !!resource.error} onSaved={async feedback => {
             const applyFeedback = (items: Order[]) => items.map(item => item.id === order.id ? { ...item, feedback } : item);
@@ -128,6 +140,11 @@ function OrderListContent({ resource, loadMore, provider, businessName, canFulfi
     </section>)}
     {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setMore(current => [...current, ...page.orders]); setAfter(page.next_cursor ?? null); }, "")}>More orders</button>}
     <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />
+    {provider && waterDialog && (waterDialog.kind === "khata"
+      ? <WaterKhata provider={provider} orderID={waterDialog.orderID} canRecord={canManage}
+        opener={waterDialog.opener} onClose={() => setWaterDialog(undefined)} />
+      : <WaterPricing provider={provider} target={{ orderID: waterDialog.orderID }}
+        opener={waterDialog.opener} onClose={() => setWaterDialog(undefined)} />)}
   </section>;
 }
 

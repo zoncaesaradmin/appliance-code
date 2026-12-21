@@ -11,13 +11,15 @@ export function ProviderHomePage({ providerID }: { providerID: string }) {
   const visible = catalog.error ? undefined : catalog.data?.filter(isEnabledProviderOffering);
   const enabledSlugs = new Set(visible?.map(offering => offering.slug));
   const links = workspaceApps("provider", providerID).filter(app => enabledSlugs.has(app.id));
+  const standalone = new Set(links.map(app => app.id));
+  const statistics = visible?.filter(offering => offering.menu_enabled || !standalone.has(offering.slug));
   return (
     <section className="workspace-page">
       <h1 className="sr-only">Dashboard</h1>
       <MiniAppLinks links={links} />
       <ResourceState {...catalog} label="offerings"
         empty={visible?.length === 0 ? "No offerings are enabled for this provider yet." : undefined} />
-      {!!visible?.length && <OfferingCards providerID={providerID} offerings={visible} />}
+      {!!statistics?.length && <OfferingCards providerID={providerID} offerings={statistics} />}
     </section>
   );
 }

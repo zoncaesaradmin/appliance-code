@@ -1,4 +1,10 @@
 .offering-menu-stack { display: grid; gap: var(--workspace-space-4, 1rem); min-width: 0; }
+.water-khata-period { align-items: end; }
+.water-khata-period .workspace-field { flex: 1 1 6rem; }
+.water-khata-totals { display: grid; gap: var(--workspace-space-2, .5rem); }
+.water-khata-totals div { display: grid; grid-template-columns: 1fr auto; gap: var(--workspace-space-3, .75rem); }
+.water-khata-totals dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.water-khata-totals div:last-child { font-weight: 700; }
 .offering-menu-stack :where(h1, h2, p) { margin-block: 0; }
 .offering-menu-list { display: grid; gap: var(--workspace-space-2, .5rem); padding: 0; margin: 0; list-style: none; }
 .offering-menu-entry, .offering-menu-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--workspace-space-3, .75rem); }

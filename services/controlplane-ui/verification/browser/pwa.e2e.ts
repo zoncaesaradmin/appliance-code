@@ -110,8 +110,10 @@ test("standalone links respect the workspace and the selected provider's enabled
   await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => {
     expect(new URL(route.request().url()).searchParams.get("provider_id")).toBe("laundry-shop");
     return route.fulfill({ json: { offerings: [
-      { slug: "water-can", name: "Water can service", provider_type: "external", enabled: true, runnable: false,
+      { slug: "water-can", name: "Water can service", provider_type: "external", enabled: true, menu_enabled: true, runnable: false,
         authorized_actions: [], participation: { status: "approved", enabled: true } },
+      { slug: "bills", name: "Bills", provider_type: "internal", enabled: true, runnable: true,
+        authorized_actions: ["open"], participation: { status: "approved", enabled: true } },
       { slug: "stock-notes", name: "Stock notes", provider_type: "external", enabled: true, runnable: true,
         authorized_actions: [], participation: { status: "approved", enabled: false } }
     ] } });
@@ -119,8 +121,8 @@ test("standalone links respect the workspace and the selected provider's enabled
   await page.route(url => url.pathname === "/api/provider/v1/offering/order-statistics", route => route.fulfill({
     json: { commerce_enabled: true, reporting_time_zone: "UTC", offerings: [] }
   }));
-  await page.route(url => url.pathname === "/provider/mini-apps/water-can/", route => route.fulfill({
-    contentType: "text/html", body: "<!doctype html><title>Water Can</title><h1>Standalone Water Can</h1>"
+  await page.route(url => url.pathname === "/provider/mini-apps/bills/", route => route.fulfill({
+    contentType: "text/html", body: "<!doctype html><title>Bills</title><h1>Standalone Bills</h1>"
   }));
 
   await page.goto("/app");
@@ -130,20 +132,22 @@ test("standalone links respect the workspace and the selected provider's enabled
   await expect(apps.getByRole("link", { name: "Water Can" })).toHaveCount(0);
 
   await page.goto("/provider");
-  const water = apps.getByRole("link", { name: "Water Can", exact: true });
-  await expect(water).toHaveAttribute("href", "/provider/mini-apps/water-can/?provider_id=laundry-shop");
+  const bills = apps.getByRole("link", { name: "Bills", exact: true });
+  await expect(bills).toHaveAttribute("href", "/provider/mini-apps/bills/?provider_id=laundry-shop");
+  await expect(apps.getByRole("link", { name: "Water Can", exact: true })).toHaveCount(0);
   await expect(apps.getByRole("link")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Water can service statistics" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Bills statistics" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Stock notes statistics" })).toHaveCount(0);
   for (const viewport of [{ width: 320, height: 760 }, wide]) {
     await page.setViewportSize(viewport);
-    await expect(water).toBeInViewport();
+    await expect(bills).toBeInViewport();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `provider-enabled-offerings-${viewport.width}`);
   }
-  await water.click();
-  await expect(page.getByRole("heading", { name: "Standalone Water Can" })).toBeVisible();
+  await bills.click();
+  await expect(page.getByRole("heading", { name: "Standalone Bills" })).toBeVisible();
 });
 
 test("shared commerce stays discoverable and orderable without mini-apps", async ({ page, arrange }) => {
@@ -401,6 +405,52 @@ test("provider handles work and recovers a failed update without leaving the que
   await capture(page, "provider-1440-accepted");
 });
 
+test("provider Menus manages Water Can Zonity prices", async ({ page, arrange }) => {
+  await arrange();
+  await page.route("**/api/provider/v1/offering/operator-offerings?**", route => route.fulfill({ json: { offerings: [{
+    slug: "water-can", name: "Water Can service", provider_type: "external", menu_enabled: true, enabled: true, runnable: false,
+    authorized_actions: [], version: 1, participation: { status: "approved", enabled: true }
+  }] } }));
+  await page.route("**/api/provider/v1/offering/menu-items?**", route => route.fulfill({ json: { items: [{
+    id: "refill", product_id: "refill", name: "Water refill", variant: "20 L", provider_id: "laundry-shop",
+    offering_slug: "water-can", price_minor: 3500, currency: "INR", published: true, version: 1
+  }] } }));
+  await page.route("**/api/provider/v1/offering/menu-zonities?**", route =>
+    route.fulfill({ json: { total: 1, zonities: [{ id: "greenwood", name: locality }] } }));
+  let current: number | null = null;
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      expect(body).toEqual({ provider_id: "laundry-shop", item_id: "refill", geo_zone_id: "greenwood", amount_minor: body.amount_minor });
+      current = body.amount_minor;
+      return route.fulfill({ status: 204 });
+    }
+    const query = new URL(route.request().url()).searchParams;
+    expect(Object.fromEntries(query)).toEqual({ provider_id: "laundry-shop", item_id: "refill", geo_zone_id: "greenwood" });
+    return route.fulfill({ json: { amount_minor: current, currency: "INR", default_price_minor: 3500 } });
+  });
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/provider/menus");
+  await page.getByRole("button", { name: /Water refill/ }).first().click();
+  const trigger = page.getByRole("button", { name: "Zonity price for Water refill · 20 L" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: /Zonity price/ });
+  await dialog.getByRole("combobox", { name: "Zonity", exact: true }).selectOption("greenwood");
+  await dialog.getByRole("spinbutton", { name: "Price per can (INR)" }).fill("40");
+  await dialog.getByRole("button", { name: "Save rate" }).click();
+  await expect(dialog.getByText("Rate saved for future orders.")).toBeVisible();
+  expect(current).toBe(4000);
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-water-zonity-price");
+  await dialog.getByRole("button", { name: "Use supplier default" }).click();
+  await expect(dialog.getByRole("spinbutton", { name: "Price per can (INR)" })).toHaveValue("");
+  expect(current).toBeNull();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
 test("provider work completes Water Can and customer activity shows the saved rate", async ({ page, arrange }) => {
   await arrange();
   let order = {
@@ -410,6 +460,26 @@ test("provider work completes Water Can and customer activity shows the saved ra
   };
   let completed = false;
   const delivered = () => ({ delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ provider_id: order.provider_id, order_id: order.id, amount_minor: 500 });
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { amount_minor: null, currency: "INR" } });
+  });
+  let paid = 0;
+  await page.route(url => url.pathname === "/api/provider/v1/offering/water-khata", route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ provider_id: order.provider_id, order_id: order.id, amount_minor: 1025, reference: "" });
+      expect(route.request().headers()["idempotency-key"]).toBeTruthy();
+      paid = 1025;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { month: "2026-12", current_month: "2026-12", accounts: [{
+      provider_id: order.provider_id, provider_name: business, currency: "INR", cans: 1, opening_minor: 0,
+      charges_minor: 3500, payments_minor: paid, balance_minor: 3500 - paid
+    }] } });
+  });
   await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
     if (route.request().method() === "PATCH") {
       expect(route.request().postDataJSON()).toEqual({
@@ -440,6 +510,22 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await page.setViewportSize(wide);
   await capture(page, "provider-1440-water-delivered");
+  await page.getByRole("button", { name: "Customer adjustment" }).click();
+  const adjustment = page.getByRole("dialog", { name: "Customer adjustment" });
+  await adjustment.getByRole("spinbutton").fill("5");
+  await adjustment.getByRole("button", { name: "Save rate" }).click();
+  await expect(adjustment.getByText("Rate saved for future orders.")).toBeVisible();
+  await adjustment.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Customer khata" }).click();
+  const khata = page.getByRole("dialog", { name: "Customer khata" });
+  const payment = khata.getByRole("spinbutton", { name: "Payment amount (INR)" });
+  await payment.press("ArrowUp");
+  await expect(payment).toHaveValue("1");
+  await payment.fill("10.25");
+  await khata.getByRole("button", { name: "Record payment" }).click();
+  await expect(khata.getByText(/24\.75/)).toBeVisible();
+  await capture(page, "provider-1440-water-khata");
+  await khata.getByRole("button", { name: "Close" }).click();
 
   await page.route(url => url.pathname === "/api/offering/v1/purchases", route =>
     route.fulfill({ json: { orders: [{ ...order, ...delivered() }] } }));
