@@ -165,6 +165,19 @@ there is no active scope.
 Use `--zonapp-content-width` and `--zonapp-page-gutter` to align the header
 with the app content. Account switching and sign-out live in the workspace.
 
+### Put checkout actions where users shop
+
+For a mini-app that adds items to the platform cart, show a prominent **View cart**
+action on the ordering page after the first item is saved. Keep it reachable
+while browsing, show the saved item count, and make it available alongside any
+header shortcut. Wait for a pending cart save before continuing to checkout.
+
+Link to the shared `/app/cart?zone_id=…` for the selected, authorized Zonity.
+The shared cart lets the customer review items, current prices, and delivery
+details before choosing **Place order**. For other multi-step workflows, put
+the next meaningful action beside the work. Verify the full journey at phone
+and desktop widths, including keyboard focus and the empty cart state.
+
 ### Add selectable fixture cases
 
 An app can put `fixture-cases.json` in its root. List the default case first.

@@ -222,8 +222,9 @@ Offering calls use the existing offering-service ingress and audience bridges. S
 When the signed app selection includes Water Can, its customer entry in
 Offerings opens `/app/mini-apps/water-can/` with the selected Zonity. The old
 `/app/offerings/water-can` route offers the same link after resolving membership.
-The app opens the shared `/app/cart?zone_id=…` checkout with that Zonity selected
-from the customer's active memberships. Providers use **Menus** to manage
+After the customer adds an item, **View cart** on the ordering page opens the
+shared `/app/cart?zone_id=…` checkout with the same Zonity selected. The
+customer reviews and places the order there. Providers use **Menus** to manage
 variants and **Work** for deliveries and customer khata. Older links to
 `/provider/mini-apps/water-can/` open the Water Can work queue for the selected
 provider. Standalone fixture previews include provider screens for local testing.
