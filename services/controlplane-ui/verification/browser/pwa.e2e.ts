@@ -1,8 +1,70 @@
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Locator, Page } from "@playwright/test";
 import { accessibility, business, capture, expect, locality, longLocality, noOverflow, test } from "./fixtures";
 
 const phone = { width: 360, height: 800 };
 const wide = { width: 1440, height: 900 };
+
+test.describe("static PWA fallback", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("loads Provider sign-in despite an offline hint and recovers from a failed connection", async ({ page, context }) => {
+    const assets = new Map(Object.entries({
+      "/sw.js": "text/javascript",
+      "/offline.js": "text/javascript",
+      "/offline.html": "text/html",
+      "/offline.css": "text/css"
+    }).map(([path, type]) => ({ path, type, body: readFileSync(new URL(`../../public${path}`, import.meta.url), "utf8") }))
+      .map(asset => [asset.path, asset]));
+    let serviceReachable = true;
+    const server = createServer((request, response) => {
+      response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'");
+      const asset = assets.get(request.url ?? "");
+      if (asset) {
+        response.setHeader("Content-Type", asset.type);
+        // Simulate an unreliable online hint in the worker while the network still works.
+        if (asset.path === "/sw.js") response.write('Object.defineProperty(navigator, "onLine", { value: false });\n');
+        response.end(asset.body);
+      } else if (request.url === "/provider/login" && serviceReachable) {
+        response.setHeader("Content-Type", "text/html");
+        response.end('<!doctype html><html lang="en"><title>Provider Sign-In</title><h1>Provider Sign-In</h1></html>');
+      } else {
+        response.destroy();
+      }
+    });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const signIn = `http://127.0.0.1:${(server.address() as AddressInfo).port}/provider/login`;
+      await page.goto(signIn);
+      await page.evaluate(() => navigator.serviceWorker.register("/sw.js"));
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Provider Sign-In" })).toBeVisible();
+
+      serviceReachable = false;
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Connection unavailable" })).toBeVisible();
+      await context.setOffline(true);
+      await expect(page.getByRole("heading", { name: "No internet connection" })).toBeVisible();
+      for (const viewport of [{ width: 320, height: 760 }, wide]) {
+        await page.setViewportSize(viewport);
+        await noOverflow(page);
+        await capture(page, `provider-offline-${viewport.width}`);
+      }
+
+      serviceReachable = true;
+      await context.setOffline(false);
+      await page.getByRole("link", { name: "Retry" }).click();
+      await expect(page).toHaveURL(signIn);
+      await expect(page.getByRole("heading", { name: "Provider Sign-In" })).toBeVisible();
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
+  });
+});
 
 test("first customer sign-in leads to Find a Zonity until an approved join", async ({ page, context, arrange }) => {
   await arrange();

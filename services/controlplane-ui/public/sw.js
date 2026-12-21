@@ -1,4 +1,4 @@
-const CACHE_NAME = "zonity-shell-v31";
+const CACHE_NAME = "zonity-shell-v32";
 const OFFLINE_URL = "/offline.html";
 
 function offlineResponse() {
@@ -6,16 +6,16 @@ function offlineResponse() {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, "/offline.css"])).then(() => self.skipWaiting()));
+  const fallbackAssets = [OFFLINE_URL, "/offline.css", "/offline.js"].map(url => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(fallbackAssets)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((key) => key.startsWith("zonity-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -26,14 +26,7 @@ self.addEventListener("fetch", (event) => {
       /^\/(?:app|provider)\/mini-apps(?:\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      event.respondWith(offlineResponse());
-      return;
-    }
-
-    event.respondWith(
-      fetch(request).catch(offlineResponse)
-    );
+    event.respondWith(fetch(request).catch(offlineResponse));
     return;
   }
 
