@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../platform/api/transport";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { StatusBadge } from "../../platform/components/StatusBadge";
@@ -12,11 +12,13 @@ import { useProviderOfferings } from "../provider/useOfferings";
 import { commerceAPI, money, type DeliveredLine, type Order, type OrderPage, type WorkFilters } from "./api";
 import { orderStatusLabel, orderStatusLabels } from "./orderStatus";
 import { WaterKhata } from "./WaterKhata";
+import { WaterOrderAdjustment } from "./WaterPricing";
 import "./commerce.css";
 
-const nextStatuses: Record<string, string[]> = { submitted: ["accepted", "acknowledged", "declined"], acknowledged: ["accepted", "declined"], accepted: ["fulfilled", "cancelled"] };
-const nextLabels: Record<string, string> = { acknowledged: "Acknowledge", accepted: "Accept", declined: "Decline", fulfilled: "Mark completed", cancelled: "Cancel order" };
+const nextStatuses: Record<string, string[]> = { submitted: ["accepted", "declined"], acknowledged: ["accepted", "declined"], accepted: ["fulfilled", "cancelled"] };
+const nextLabels: Record<string, string> = { accepted: "Accept", declined: "Decline", fulfilled: "Mark completed", cancelled: "Cancel order" };
 const allOrders = { offering: "", status: "" };
+const maxWaterDeliveryQuantity = 1000;
 
 export function ProviderWork({ provider, canFulfill, canManage }: {
   provider: string; canFulfill: boolean; canManage: boolean;
@@ -71,38 +73,48 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
 }) {
   const [pages, setPages] = useState<OrderPage[]>([]);
   const [completing, setCompleting] = useState<string>();
-  const [waterDialog, setWaterDialog] = useState<{ orderID: string; opener: HTMLButtonElement }>();
+  const [waterDialog, setWaterDialog] = useState<{ kind: "khata" | "adjustment"; orderID: string; opener: HTMLButtonElement }>();
+  const [refreshingOrders, setRefreshingOrders] = useState(false);
+  const [pageError, setPageError] = useState("");
+  const activeRefresh = useRef<AbortController>();
   const cursor = pages.length ? pages.at(-1)?.next_cursor : resource.data?.next_cursor;
   const action = useAction();
   const { retry } = resource;
+  const orderError = resource.error || pageError;
+  const updating = action.working || resource.refreshing || refreshingOrders;
   const more = pages.flatMap(page => page.orders);
   const orders = new Map([...more, ...resource.data?.orders ?? []].map(order => [order.id, order]));
   const hasOpenWaterOrder = [...orders.values()].some(order =>
     order.offering_slug === "water-can" && Object.hasOwn(nextStatuses, order.status));
+  const refreshOrders = useCallback(async (signal?: AbortSignal) => {
+    const first = await retry();
+    const orders = first.data as OrderPage | null | undefined;
+    if (!orders || first.error || signal?.aborted) return;
+    try {
+      const refreshed: OrderPage[] = [];
+      let next = orders.next_cursor;
+      while (next && refreshed.length < pages.length) {
+        const page = await loadMore(next, signal);
+        refreshed.push(page);
+        next = page.next_cursor;
+      }
+      if (signal?.aborted) return;
+      if (pages.length) setPages(refreshed);
+      setPageError("");
+    } catch (error) {
+      if (provider && !signal?.aborted) setPageError(error instanceof Error ? error.message : "Try refreshing the orders again.");
+    }
+  }, [loadMore, pages.length, provider, retry]);
+  useEffect(() => () => activeRefresh.current?.abort(), []);
   useEffect(() => {
-    if (!hasOpenWaterOrder || action.working) return;
+    if (!hasOpenWaterOrder || action.working || refreshingOrders || waterDialog?.kind === "adjustment") return;
     const lifetime = new AbortController();
     let refreshing = false;
     async function refresh() {
       if (refreshing || document.visibilityState === "hidden") return;
       refreshing = true;
-      try {
-        const first = await retry();
-        const orders = first.data as OrderPage | null | undefined;
-        if (!orders || first.error || !pages.length || lifetime.signal.aborted) return;
-        const refreshed: OrderPage[] = [];
-        let next = orders.next_cursor;
-        while (next && refreshed.length < pages.length) {
-          const page = await loadMore(next, lifetime.signal);
-          refreshed.push(page);
-          next = page.next_cursor;
-        }
-        if (!lifetime.signal.aborted) setPages(refreshed);
-      } catch {
-        // Retain already loaded pages so a subsequent focus can retry the read.
-      } finally {
-        refreshing = false;
-      }
+      try { await refreshOrders(lifetime.signal); }
+      finally { refreshing = false; }
     }
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -111,7 +123,19 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [action.working, hasOpenWaterOrder, loadMore, pages.length, retry]);
+  }, [action.working, hasOpenWaterOrder, refreshOrders, refreshingOrders, waterDialog?.kind]);
+
+  async function reloadWork() {
+    if (activeRefresh.current) return;
+    const request = new AbortController();
+    activeRefresh.current = request;
+    setRefreshingOrders(true);
+    try { await refreshOrders(request.signal); }
+    finally {
+      activeRefresh.current = undefined;
+      if (!request.signal.aborted) setRefreshingOrders(false);
+    }
+  }
   const availableOfferings = new Map(offerings);
   const groups = new Map<string, Order[]>();
   for (const order of [...resource.data?.orders ?? [], ...more]) {
@@ -131,7 +155,7 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
     }, "Status updated.", refresh);
   }
   const filtered = Boolean(filters.offering || (filters.status && filters.status !== "open"));
-  const empty = resource.data && !resource.refreshing && !resource.error && groups.size === 0 && !cursor;
+  const empty = resource.data && !updating && !orderError && groups.size === 0 && !cursor;
   return <section className="workspace-page">
     {provider ? <h1 className="sr-only">Work</h1> : <WorkspacePageHeading title="Activity" />}
     {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
@@ -141,7 +165,8 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}>
         {!openFilterUnavailable && <option value="open">Open orders</option>}<option value="">All statuses</option>{Object.entries(orderStatusLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>}
-    <ResourceState {...resource} label={provider ? "work" : "activity"}
+    <ResourceState {...resource} error={orderError} refreshing={resource.refreshing || refreshingOrders}
+      retry={provider ? reloadWork : retry} label={provider ? "work" : "activity"}
       empty={empty ? (provider ? (filtered ? "No orders match these filters." : "No work orders yet.") : "No activity yet.") : undefined} />
     {[...groups].map(([purchase, items]) => <section className="workspace-resource offering-menu-product order-receipt" key={purchase}>
       <header className="customer-order__header">
@@ -152,13 +177,13 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
         <summary><span className="customer-order__summary">
           <strong className="workspace-row__title">{order.offering_name}</strong><span className="sr-only"> · </span>
           <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
-        </span></summary>
+        </span>{order.delivered_total_minor !== undefined && <>{" "}<DeliveryQuantity lines={order.lines} /></>}</summary>
         <div className="customer-order__details">
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
           <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>
             {line.delivered_quantity === undefined ? `${line.quantity} × ${line.offering_name}`
-              : `${line.offering_name} · ${line.delivered_quantity} of ${line.quantity} delivered`}
+              : `${line.offering_name} · ${line.delivered_quantity} delivered`}
             {order.offering_slug === "water-can" && ` · ${money(line.unit_price_minor, order.currency)} per can`}
           </span>{money(line.delivered_quantity === undefined ? line.line_total_minor : line.delivered_quantity * line.unit_price_minor, order.currency)}</li>)}</ul>
           <div className="offering-menu-row">
@@ -166,17 +191,22 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
             <strong>{money(order.delivered_total_minor ?? order.total_minor, order.currency)}</strong>
             {provider && canFulfill && completing !== order.id && Object.hasOwn(nextStatuses, order.status) && <div className="workspace-actions">{nextStatuses[order.status].map(next => (
               <button className={`button button--${next === "accepted" || next === "fulfilled" ? "primary" : "secondary"}`}
-                key={next} type="button" disabled={action.working || resource.refreshing || !!resource.error}
+                key={next} type="button" disabled={updating || !!orderError}
                 onClick={() => next === "fulfilled" && order.offering_slug === "water-can" ? setCompleting(order.id) : changeStatus(order, next)}>{nextLabels[next]}</button>
             ))}</div>}
           </div>
           {provider && completing === order.id && order.status === "accepted" && <WaterDeliveryForm key={order.id} order={order}
-            saving={action.working || resource.refreshing || !!resource.error} onCancel={() => setCompleting(undefined)}
+            saving={updating || !!orderError} onCancel={() => setCompleting(undefined)}
             onConfirm={lines => changeStatus(order, "fulfilled", lines)} />}
           {provider && order.feedback && <FeedbackDetails feedback={order.feedback} />}
           {provider && order.offering_slug === "water-can" && <div className="workspace-actions">
             <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
-              onClick={event => setWaterDialog({ orderID: order.id, opener: event.currentTarget })}>Customer khata</button>
+              onClick={event => setWaterDialog({ kind: "khata", orderID: order.id, opener: event.currentTarget })}>Customer khata</button>
+            {canManage && Object.hasOwn(nextStatuses, order.status) &&
+              <button type="button" className="button button--secondary" aria-disabled={updating || !!orderError || undefined}
+                onClick={event => {
+                  if (!updating && !orderError) setWaterDialog({ kind: "adjustment", orderID: order.id, opener: event.currentTarget });
+                }}>Customer adjustment</button>}
           </div>}
           {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order}
             readPending={resource.refreshing || !!resource.error} onSaved={async feedback => {
@@ -189,22 +219,37 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
         </div>
       </details>)}
     </section>)}
-    {cursor && <button className="button button--secondary" type="button" disabled={action.working} onClick={() => void action.run(() => loadMore(cursor), page => { setPages(current => [...current, page]); }, "")}>More orders</button>}
+    {cursor && <button className="button button--secondary" type="button" disabled={action.working || refreshingOrders} onClick={() => void action.run(() => loadMore(cursor), page => { setPages(current => [...current, page]); }, "")}>More orders</button>}
     <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />
-    {provider && waterDialog && <WaterKhata provider={provider} orderID={waterDialog.orderID} canRecord={canManage}
+    {provider && waterDialog?.kind === "khata" && <WaterKhata provider={provider} orderID={waterDialog.orderID} canRecord={canManage}
       opener={waterDialog.opener} onClose={() => setWaterDialog(undefined)} />}
+    {provider && canManage && waterDialog?.kind === "adjustment" &&
+      <WaterOrderAdjustment provider={provider} orderID={waterDialog.orderID} opener={waterDialog.opener}
+        onClose={() => setWaterDialog(undefined)} onSaved={() => {
+          setWaterDialog(undefined);
+          void reloadWork();
+        }} />}
   </section>;
+}
+
+function DeliveryQuantity({ lines }: { lines: Order["lines"] }) {
+  const cans = lines.reduce((total, line) => total + (line.delivered_quantity ?? line.quantity), 0);
+  return <span className="customer-order__delivery-count workspace-muted">{cans} {cans === 1 ? "can" : "cans"} delivered</span>;
 }
 
 function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
   order: Order; saving: boolean; onCancel: () => void; onConfirm: (lines: DeliveredLine[]) => void;
 }) {
   const [problem, setProblem] = useState("");
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const counts = order.lines.map(line => ({
+    line_number: line.line_number, quantity: Number(quantities[line.line_number] || NaN)
+  }));
+  const complete = counts.every(({ quantity }) => Number.isInteger(quantity) && quantity >= 0 && quantity <= maxWaterDeliveryQuantity);
+  const amount = counts.reduce((total, line, index) => total + line.quantity * order.lines[index].unit_price_minor, 0);
   return <form className="order-feedback" onSubmit={event => {
     event.preventDefault();
-    if (saving) return;
-    const values = new FormData(event.currentTarget);
-    const counts = order.lines.map(line => ({ line_number: line.line_number, quantity: Number(values.get(String(line.line_number))) }));
+    if (saving || !complete) return;
     if (!counts.some(line => line.quantity > 0)) {
       setProblem("Enter at least one delivered can.");
       return;
@@ -212,11 +257,17 @@ function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
     setProblem("");
     onConfirm(counts);
   }}>
-    <p>Enter the number of cans actually delivered for each item. Enter 0 for an undelivered item.</p>
+    <p>Enter the final quantity delivered for each item. Enter 0 for any undelivered item.</p>
     {order.lines.map(line => <label className="workspace-field" key={line.line_number}>
       {line.offering_name} ({line.quantity} ordered)
-      <input className="workspace-input" name={String(line.line_number)} type="number" min="0" max={line.quantity} step="1" required />
+      <input className="workspace-input" name={String(line.line_number)} type="number" min="0" max={maxWaterDeliveryQuantity} step="1"
+        required disabled={saving} value={quantities[line.line_number] ?? ""} onChange={event => {
+          const value = event.currentTarget.value;
+          setQuantities(current => ({ ...current, [line.line_number]: value }));
+          setProblem("");
+        }} />
     </label>)}
+    {complete && Number.isSafeInteger(amount) && <output>Final delivery charge <strong>{money(amount, order.currency)}</strong></output>}
     {problem && <p role="alert">{problem}</p>}
     <div className="workspace-actions">
       <button type="submit" className="button button--primary" disabled={saving}>Confirm delivery</button>

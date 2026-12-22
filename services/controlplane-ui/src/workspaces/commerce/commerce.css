@@ -117,6 +117,7 @@
 .order-receipt > details > summary { min-block-size: var(--workspace-touch-min); align-content: center; cursor: pointer; }
 .order-receipt > details > summary:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .customer-order__summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--workspace-space-2); }
+.customer-order__delivery-count { white-space: nowrap; }
 .customer-order__details { display: grid; gap: var(--workspace-space-2, .5rem); min-width: 0; padding-block-start: var(--workspace-space-2, .5rem); padding-inline-start: clamp(var(--workspace-space-4, 1rem), 4vw, var(--workspace-space-6, 1.5rem)); }
 .customer-order__provider { color: var(--workspace-muted, #765f58); font-size: var(--workspace-type-caption, .875rem); }
 

@@ -320,13 +320,13 @@ function NearbyDiscoveryPage(props: { onJoined: (result: ZonityJoinResult) => vo
   if (status === "joined") return <FeedbackMessage tone="pending">Opening your join result…</FeedbackMessage>;
 
   return <section className="workspace-page">
-    <WorkspacePageHeading title="Find nearby zonities" description="We’ll use your current location to find nearby zonities. Choose another location only if you need to search elsewhere." />
+    <WorkspacePageHeading title="Find nearby zonities" description="We’ll use your current location to find nearby zonities. Choose another location only if you need to search elsewhere."
+      back={<WorkspaceBack label="Back to dashboard" onBack={() => navigate("/app")} />} />
     <div className="workspace-section">
       <Card headingLevel={2} title={choosingAnother ? "Choose another location" : "Nearby zonities"} subtitle={choosingAnother ? "Move the pin to choose a different place, then search this location." : "Your current location is used to find nearby zonities."}>
         <div className="workspace-actions">
           {!location && status !== "locating" && status !== "loading" ? <button className="button button--primary" type="button" onClick={() => void locate()}>Try current location</button> : null}
           {location && status !== "locating" && status !== "loading" && !choosingAnother ? <button className="button button--ghost" type="button" onClick={startMapPick}>Choose another location</button> : null}
-          <button className="button button--ghost" type="button" onClick={() => navigate("/app")}>Back</button>
         </div>
         {location && choosingAnother ? <div className="application-location-panel">
           <LocationMap location={location} zones={[]} interactive={mapInteractive} onSelect={selectAnother} label={locationSource === "current" ? "Current location map" : "Pinned location map"} />

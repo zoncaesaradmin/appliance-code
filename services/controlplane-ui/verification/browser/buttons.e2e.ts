@@ -19,7 +19,7 @@ async function expectAuthButton(button: Locator, background: string) {
   await expect(button).toHaveCSS("box-shadow", "none");
 }
 
-test("discovery ghost actions use the workspace palette and keep their navigation", async ({ page, context, arrange }) => {
+test("discovery puts Back in the page heading and keeps the map action", async ({ page, context, arrange }) => {
   await arrange();
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
@@ -29,12 +29,12 @@ test("discovery ghost actions use the workspace palette and keep their navigatio
   await page.setViewportSize(phone);
   await page.goto("/app/discover");
   const choose = page.getByRole("button", { name: "Choose another location" });
-  const back = page.getByRole("button", { name: "Back", exact: true });
-  for (const button of [choose, back]) {
-    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(button).toHaveCSS("color", burgundy);
-    await expect(button).toHaveCSS("min-block-size", "44px");
-  }
+  const heading = page.locator("header").filter({ has: page.getByRole("heading", { name: "Find nearby zonities", exact: true }) });
+  const back = heading.getByRole("button", { name: "Back to dashboard" });
+  await expectSquareTarget(back);
+  await expect(choose).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(choose).toHaveCSS("color", burgundy);
+  await expect(choose).toHaveCSS("min-block-size", "44px");
   await capture(page, "discovery-ghost-360");
   await page.setViewportSize(desktop);
   await capture(page, "discovery-ghost-1440");
@@ -42,7 +42,7 @@ test("discovery ghost actions use the workspace palette and keep their navigatio
   await choose.hover();
   await expect(choose).toHaveCSS("background-color", "rgba(234, 217, 198, 0.48)");
   await choose.focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(back).toBeFocused();
   await expect(back).toHaveCSS("outline-color", deepSage);
   await expect(back).toHaveCSS("outline-width", "2px");

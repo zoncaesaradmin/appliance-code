@@ -95,6 +95,14 @@ type OrderLine struct {
 	waterBasePrice    *int64
 }
 
+func (line *OrderLine) applyDelivery(quantity *int) {
+	if quantity != nil {
+		// Confirmation validates the charge and freezes the unit price.
+		line.Quantity = *quantity
+		line.LineTotalMinor = line.UnitPriceMinor * int64(line.Quantity)
+	}
+}
+
 type Order struct {
 	OperatorAccountID string      `json:"-"`
 	ID                string      `json:"id"`
@@ -357,21 +365,27 @@ type queryRow interface {
 
 func (s *PostgresStore) getOrderTx(ctx context.Context, row queryRow, userID, orderID string) (Order, error) {
 	var order Order
-	if err := row.QueryRowContext(ctx, `SELECT id,user_id,operator_account_id,provider_id,geo_zone_id,channel_id,COALESCE(conversation_id,''),correlation_id,status,currency,total_minor,created_at,updated_at FROM offering_orders WHERE id=$1 AND user_id=$2 AND operator_account_id=$3`, orderID, userID, foundation.OperatorAccount(ctx)).Scan(&order.ID, &order.UserID, &order.OperatorAccountID, &order.ProviderID, &order.GeoZoneID, &order.ChannelID, &order.ConversationID, &order.CorrelationID, &order.Status, &order.Currency, &order.TotalMinor, &order.CreatedAt, &order.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
+	if err := row.QueryRowContext(ctx, `SELECT o.id,o.user_id,o.operator_account_id,o.provider_id,o.geo_zone_id,o.channel_id,COALESCE(o.conversation_id,''),o.correlation_id,o.status,o.currency,COALESCE(d.amount_minor,o.total_minor),o.created_at,o.updated_at
+		FROM offering_orders o LEFT JOIN offering_water_deliveries d ON d.order_id=o.id
+		WHERE o.id=$1 AND o.user_id=$2 AND o.operator_account_id=$3`, orderID, userID, foundation.OperatorAccount(ctx)).Scan(&order.ID, &order.UserID, &order.OperatorAccountID, &order.ProviderID, &order.GeoZoneID, &order.ChannelID, &order.ConversationID, &order.CorrelationID, &order.Status, &order.Currency, &order.TotalMinor, &order.CreatedAt, &order.UpdatedAt); errors.Is(err, sql.ErrNoRows) {
 		return Order{}, foundation.ErrNotFound
 	} else if err != nil {
 		return Order{}, fmt.Errorf("read order: %w", err)
 	}
-	rows, err := row.QueryContext(ctx, `SELECT line_number,offering_id,offering_name,unit_price_minor,quantity,line_total_minor FROM offering_order_lines WHERE order_id=$1 ORDER BY line_number`, order.ID)
+	rows, err := row.QueryContext(ctx, `SELECT l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,d.delivered_quantity
+		FROM offering_order_lines l LEFT JOIN offering_water_delivery_lines d USING(order_id,line_number)
+		WHERE l.order_id=$1 ORDER BY l.line_number`, order.ID)
 	if err != nil {
 		return Order{}, fmt.Errorf("read order lines: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var line OrderLine
-		if err := rows.Scan(&line.LineNumber, &line.OfferingID, &line.OfferingName, &line.UnitPriceMinor, &line.Quantity, &line.LineTotalMinor); err != nil {
+		var deliveredQuantity *int
+		if err := rows.Scan(&line.LineNumber, &line.OfferingID, &line.OfferingName, &line.UnitPriceMinor, &line.Quantity, &line.LineTotalMinor, &deliveredQuantity); err != nil {
 			return Order{}, fmt.Errorf("scan order line: %w", err)
 		}
+		line.applyDelivery(deliveredQuantity)
 		order.Lines = append(order.Lines, line)
 	}
 	if err := rows.Err(); err != nil {

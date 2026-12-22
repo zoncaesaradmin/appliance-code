@@ -662,7 +662,74 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   expect(adjustmentWrites).toEqual([-425, null]);
 });
 
-test("provider work completes Water Can and customer activity shows the saved rate", async ({ page, arrange }) => {
+test("provider adjusts the first submitted Water Can order before accepting", async ({ page, arrange }) => {
+  await arrange();
+  let order = {
+    id: "first-water-order", purchase_id: "water-first", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
+    status: "submitted", currency: "INR", total_minor: 8000, created_at: "2026-12-01T10:00:00Z",
+    lines: [{ line_number: 1, offering_name: "Water can · 25 L", quantity: 2, unit_price_minor: 4000, line_total_minor: 8000 }]
+  };
+  const key = { provider_id: order.provider_id, order_id: order.id };
+  let workReads = 0;
+  let failSave = true;
+  await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({ ...key, status: "submitted", next_status: "accepted" });
+      expect(order.total_minor).toBe(9000);
+      order = { ...order, status: "accepted" };
+      return route.fulfill({ status: 204 });
+    }
+    workReads++;
+    return route.fulfill({ json: { orders: [order] } });
+  });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
+    if (route.request().method() === "GET") {
+      expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual(key);
+      return route.fulfill({ json: { currency: "INR", amount_minor: null } });
+    }
+    expect(route.request().postDataJSON()).toEqual({ ...key, amount_minor: 500 });
+    if (failSave) {
+      failSave = false;
+      return route.fulfill({ status: 503, json: { detail: "Temporarily unavailable" } });
+    }
+    order = { ...order, total_minor: 9000, lines: [{ ...order.lines[0], unit_price_minor: 4500, line_total_minor: 9000 }] };
+    return route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/provider/work");
+  const card = page.locator(".order-receipt");
+  await card.locator("summary").click();
+  await expect(card.getByText("Submitted", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Acknowledge", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Accept", exact: true })).toBeEnabled();
+  const adjustment = card.getByRole("button", { name: "Customer adjustment" });
+  await adjustment.click();
+  const dialog = page.getByRole("dialog", { name: "Customer adjustment" });
+  await expect(dialog.getByRole("combobox")).toHaveCount(0);
+  const amount = dialog.getByRole("spinbutton", { name: "Adjustment per can (INR)" });
+  await expect(amount).toHaveValue("0");
+  await amount.fill("5");
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-first-order-adjustment");
+  const save = dialog.getByRole("button", { name: "Save rate" });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("Temporarily unavailable");
+  await expect(amount).toHaveValue("5");
+  const readsBeforeSave = workReads;
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByText(/45\.00 per can/)).toBeVisible();
+  await expect(card.locator("strong").filter({ hasText: "₹90.00" })).toBeVisible();
+  expect(workReads).toBe(readsBeforeSave + 1);
+  await expect(adjustment).toBeFocused();
+  await page.setViewportSize(wide);
+  await capture(page, "provider-1440-first-order-adjusted");
+  await card.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(card.getByText("Accepted", { exact: true })).toBeVisible();
+});
+
+test("provider settles extra Water Can deliveries at the saved rate for Work, Activity and khata", async ({ page, arrange }) => {
   await arrange();
   let order = {
     id: "water-order", purchase_id: "water-receipt", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
@@ -670,7 +737,12 @@ test("provider work completes Water Can and customer activity shows the saved ra
     lines: [{ line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3000, line_total_minor: 6000 }]
   };
   let completed = false;
-  const delivered = () => ({ delivered_total_minor: 3500, lines: [{ ...order.lines[0], delivered_quantity: 1 }] });
+  const deliveredCount = 3;
+  const deliveryCharge = 10500;
+  const delivered = () => ({
+    total_minor: deliveryCharge, delivered_total_minor: deliveryCharge,
+    lines: [{ ...order.lines[0], quantity: deliveredCount, delivered_quantity: deliveredCount, line_total_minor: deliveryCharge }]
+  });
   const later = { ...order, id: "later-order", purchase_id: "later-receipt", status: "declined" };
   let paid = 0;
   let failJuly = true;
@@ -688,15 +760,15 @@ test("provider work completes Water Can and customer activity shows the saved ra
       return route.fulfill({ status: 503, json: {} });
     }
     return route.fulfill({ json: { month, current_month: current, accounts: month === current ? [{
-      provider_id: order.provider_id, provider_name: business, currency: "INR", cans: 1, opening_minor: 0,
-      charges_minor: 3500, payments_minor: paid, balance_minor: 3500 - paid
+      provider_id: order.provider_id, provider_name: business, currency: "INR", cans: deliveredCount, opening_minor: 0,
+      charges_minor: deliveryCharge, payments_minor: paid, balance_minor: deliveryCharge - paid
     }] : [] } });
   });
   await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
     if (route.request().method() === "PATCH") {
       expect(route.request().postDataJSON()).toEqual({
         provider_id: order.provider_id, order_id: order.id, status: "accepted", next_status: "fulfilled",
-        delivered_lines: [{ line_number: 1, quantity: 1 }]
+        delivered_lines: [{ line_number: 1, quantity: deliveredCount }]
       });
       order = { ...order, status: "fulfilled" };
       completed = true;
@@ -738,7 +810,8 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await count.fill("0");
   await page.getByRole("button", { name: "Confirm delivery" }).click();
   await expect(page.getByText("Enter at least one delivered can.")).toBeVisible();
-  await count.fill("1");
+  await count.fill(String(deliveredCount));
+  await expect(page.getByText(/Final delivery charge.*105\.00/)).toBeVisible();
   await noOverflow(page);
   await accessibility(page);
   await capture(page, "provider-320-water-delivery");
@@ -749,7 +822,7 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await expect(original.getByRole("button", { name: "Customer adjustment" })).toHaveCount(0);
   await expect(next.getByRole("button", { name: "Customer adjustment" })).toHaveCount(0);
   await original.locator("summary").click();
-  await expect(page.getByText(/Refill 10 L · 1 of 2 delivered · .*35\.00 per can/)).toBeVisible();
+  await expect(page.getByText(/Refill 10 L · 3 delivered · .*35\.00 per can/)).toBeVisible();
   await expect(page.getByText("Delivery charge")).toBeVisible();
   await page.setViewportSize(wide);
   await capture(page, "provider-1440-water-delivered");
@@ -760,6 +833,7 @@ test("provider work completes Water Can and customer activity shows the saved ra
   const month = khata.getByRole("combobox", { name: "Month" });
   const year = khata.getByRole("spinbutton", { name: "Year" });
   await expect(khata.getByRole("heading", { name: "August 2026" })).toBeVisible();
+  await expect(khata.getByText("₹105.00", { exact: true }).first()).toBeVisible();
   await expect(khata.getByRole("button", { name: "Show month" })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 720 });
   await noOverflow(page);
@@ -788,7 +862,7 @@ test("provider work completes Water Can and customer activity shows the saved ra
   await expect(payment).toHaveValue("1");
   await payment.fill("10.25");
   await khata.getByRole("button", { name: "Record payment" }).click();
-  await expect(khata.getByText(/24\.75/)).toBeVisible();
+  await expect(khata.getByText(/94\.75/)).toBeVisible();
   await capture(page, "provider-1440-water-khata");
   await expect(khata.getByRole("button", { name: "Close" })).toBeEnabled();
   await page.keyboard.press("Escape");
@@ -796,9 +870,11 @@ test("provider work completes Water Can and customer activity shows the saved ra
 
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/app/activity");
+  await expect(page.getByText("3 cans delivered", { exact: true })).toBeVisible();
   await page.locator("summary").filter({ hasText: "Water Can" }).click();
-  await expect(page.getByText(/Refill 10 L · 1 of 2 delivered · .*35\.00 per can/)).toBeVisible();
+  await expect(page.getByText(/Refill 10 L · 3 delivered · .*35\.00 per can/)).toBeVisible();
   await expect(page.getByText("Delivery charge")).toBeVisible();
+  await expect(page.getByText("₹105.00", { exact: true }).last()).toBeVisible();
   await noOverflow(page);
   await capture(page, "customer-320-water-delivered");
 });

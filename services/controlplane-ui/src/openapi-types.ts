@@ -3579,8 +3579,12 @@ export interface components {
             offering_name: string;
             /** Format: int64 */
             unit_price_minor: number;
+            /** @description Final delivered quantity after a Water Can delivery is confirmed. */
             quantity: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Final line charge after a Water Can delivery is confirmed.
+             */
             line_total_minor: number;
         };
         OfferingOrder: {
@@ -3594,7 +3598,10 @@ export interface components {
             /** @enum {string} */
             status: "submitted" | "acknowledged" | "accepted" | "declined" | "fulfilled" | "cancelled";
             currency: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Final delivery charge after a Water Can delivery is confirmed.
+             */
             total_minor: number;
             /** Format: date-time */
             created_at: string;
@@ -4509,6 +4516,7 @@ export interface components {
             status: string;
             fulfillment_details: string;
             currency: string;
+            /** @description Final delivery charge after a Water Can delivery is confirmed. */
             total_minor: number;
             /** @description Charge based on explicitly confirmed Water Can delivery quantities. */
             delivered_total_minor?: number;
@@ -4524,7 +4532,9 @@ export interface components {
                 offering_id: string;
                 offering_name: string;
                 unit_price_minor: number;
+                /** @description Final delivered quantity after a Water Can delivery is confirmed. */
                 quantity: number;
+                /** @description Final line charge after a Water Can delivery is confirmed. */
                 line_total_minor: number;
                 delivered_quantity?: number;
             }[];
@@ -4544,9 +4554,10 @@ export interface components {
             order_id: string;
             status: string;
             next_status: string;
-            /** @description Required when completing a Water Can order. Supply each order line once with its actual delivered count. */
+            /** @description Required when completing a Water Can order. Supply each line once with its final delivered count, which may be below or above the ordered count. At least one line must have a positive count. */
             delivered_lines?: {
                 line_number: number;
+                /** @description Whole cans delivered, up to 1,000 per line. */
                 quantity: number;
             }[];
         };

@@ -14,6 +14,7 @@ import (
 const waterOrderSlug = `COALESCE((SELECT p.catalog_slug FROM offering_purchase_orders p WHERE p.order_id=o.id),
 	(SELECT CASE WHEN count(DISTINCT f.catalog_slug)=1 THEN min(f.catalog_slug) END
 	 FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id WHERE l.order_id=o.id),'')`
+const maxWaterDeliveryQuantity = 1000
 
 var khataTime = time.FixedZone("IST", 5*60*60+30*60)
 
@@ -97,7 +98,7 @@ func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provide
 	}
 	delivered := make(map[int]int, len(counts))
 	for _, line := range counts {
-		if _, seen := delivered[line.Number]; seen || line.Number < 1 || line.Count == nil || *line.Count < 0 || *line.Count > 1000 {
+		if _, seen := delivered[line.Number]; seen || line.Number < 1 || line.Count == nil || *line.Count < 0 || *line.Count > maxWaterDeliveryQuantity {
 			return foundation.ErrInvalid
 		}
 		delivered[line.Number] = *line.Count
@@ -117,7 +118,7 @@ func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provide
 	if status != "accepted" && status != "fulfilled" {
 		return foundation.ErrConflict
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT l.line_number,l.quantity,l.unit_price_minor,d.delivered_quantity FROM offering_order_lines l
+	rows, err := tx.QueryContext(ctx, `SELECT l.line_number,l.unit_price_minor,d.delivered_quantity FROM offering_order_lines l
 		LEFT JOIN offering_water_delivery_lines d USING(order_id,line_number) WHERE l.order_id=$1`, id)
 	if err != nil {
 		return err
@@ -126,14 +127,14 @@ func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provide
 	var cans, amount int64
 	lineCount := 0
 	for rows.Next() {
-		var number, ordered int
+		var number int
 		var unit int64
 		var saved sql.NullInt64
-		if err := rows.Scan(&number, &ordered, &unit, &saved); err != nil {
+		if err := rows.Scan(&number, &unit, &saved); err != nil {
 			return err
 		}
 		count, ok := delivered[number]
-		if !ok || count > ordered {
+		if !ok {
 			return foundation.ErrInvalid
 		}
 		if status == "fulfilled" && (!saved.Valid || saved.Int64 != int64(count)) {

@@ -743,7 +743,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		orderID := purchaseOrderID(purchase.ID)
 		customerKey := commerce.MenuPricingKey{ProviderID: contractProvider, OrderID: orderID}
-		assertOrderRate := func(id string, unit, total int64) {
+		assertOrderRate := func(id string, unit, total int64, delivered ...int) {
 			t.Helper()
 			for _, view := range []struct{ path, audience string }{
 				{work + "?provider_id=" + contractProvider + "&offering_slug=water-can", "provider"},
@@ -758,6 +758,14 @@ func TestOfferingHTTPContract(t *testing.T) {
 						order := page.Orders[index]
 						if order.Total != total || len(order.Lines) != 1 || order.Lines[0].UnitPriceMinor != unit || order.Lines[0].LineTotalMinor != total {
 							t.Fatalf("%s price should be %d per can and %d total: %+v", view.audience, unit, total, order)
+						}
+						if len(delivered) != 0 {
+							line := order.Lines[0]
+							if order.Status != "fulfilled" || line.Quantity != delivered[0] ||
+								line.DeliveredQuantity == nil || *line.DeliveredQuantity != delivered[0] ||
+								order.DeliveredTotal == nil || *order.DeliveredTotal != total {
+								t.Fatalf("%s order should be settled at %d cans and %d total: %+v", view.audience, delivered[0], total, order)
+							}
 						}
 						break
 					}
@@ -895,10 +903,10 @@ func TestOfferingHTTPContract(t *testing.T) {
 		change(deliveryOrder, "accepted", "fulfilled", nil, 409)
 		change(deliveryOrder, "accepted", "fulfilled", []map[string]int{{"line_number": 1}}, 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(0), 400)
-		change(deliveryOrder, "accepted", "fulfilled", count(3), 400)
+		change(deliveryOrder, "accepted", "fulfilled", count(1001), 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
 		success("PUT", pricing, write(laterKey, nil), "provider", 204)
-		assertOrderRate(deliveryOrder, 3600, 7200)
+		assertOrderRate(deliveryOrder, 3600, 3600, 1)
 		assertOrderRate(laterKey.OrderID, 4600, 4600)
 		var open commerce.WorkPage
 		decode(request("GET", work+"?provider_id="+contractProvider+"&offering_slug=water-can&status=open", "", "provider", 200), &open)
@@ -964,5 +972,26 @@ func TestOfferingHTTPContract(t *testing.T) {
 		request("POST", providerKhata, payment(500), "provider", 204, "khata-upi-two")
 		assertStatement(customerKhata, "customer", 0, 2600, 0, 500, 2100)
 		assertStatement(providerStatement, "provider", 0, 2600, 0, 500, 2100)
+
+		for _, quantity := range []int{2, 3} {
+			add(refill.ID, 2, cartState().Version)
+			var receipt commerce.PurchaseReceipt
+			decode(request("POST", purchases, orderInput(cartState()), "customer", 201, fmt.Sprintf("water-delivered-%d", quantity)), &receipt)
+			id := purchaseOrderID(receipt.ID)
+			change(id, "submitted", "accepted", nil, 204)
+			change(id, "accepted", "fulfilled", count(quantity), 204)
+			change(id, "accepted", "fulfilled", count(quantity), 204)
+			change(id, "accepted", "fulfilled", count(quantity-1), 409)
+			total := int64(quantity) * 4000
+			assertOrderRate(id, 4000, total, quantity)
+			var order commerce.Order
+			decode(request("GET", "/api/offering/v1/orders/"+id, "", "customer", 200), &order)
+			if order.Status != "fulfilled" || order.TotalMinor != total || len(order.Lines) != 1 ||
+				order.Lines[0].Quantity != quantity || order.Lines[0].LineTotalMinor != total {
+				t.Fatalf("customer order should be settled at %d cans and %d total: %+v", quantity, total, order)
+			}
+		}
+		assertStatement(customerKhata, "customer", 5, 2600, 20000, 500, 22100)
+		assertStatement(providerStatement, "provider", 5, 2600, 20000, 500, 22100)
 	}
 }

@@ -289,9 +289,11 @@ export function CustomerCart() {
   const busy = action.working || checkout.working || resource.refreshing || !!resource.error;
   const reviewingOrder = resource.data?.groups.some(group =>
     reviewed?.groupKey === `${group.provider_id}:${group.currency}` && reviewed.quote === group.quote);
+  const back = reviewingOrder
+    ? <WorkspaceBack label="Back to cart" onBack={() => history.back()} disabled={checkout.working} />
+    : handoff && <WorkspaceBack href={handoff.href} label="Back to Water Can" disabled={busy} />;
   return <div className="workspace-page customer-checkout">
-    <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }}
-      back={handoff && !reviewingOrder && <WorkspaceBack href={handoff.href} label="Back to Water Can" disabled={busy} />}>
+    <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }} back={back}>
       {!handoff && <ResourceLink className="workspace-inline-link" href="/app/offerings">Continue browsing</ResourceLink>}
     </WorkspacePageHeading>
     <ResourceState {...resource} label="cart"
@@ -321,10 +323,7 @@ export function CustomerCart() {
           {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line.id, 0, event.currentTarget); }}>Remove</button>}
         </li>)}</ul>
         {reviewing && <div className="customer-checkout__review">
-          <div className="workspace-heading-with-back">
-            <WorkspaceBack label="Back to cart" onBack={() => history.back()} disabled={checkout.working} />
-            <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>
-          </div>
+          <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>
           <label className="workspace-field">Additional instructions (optional)
             <textarea className="workspace-input" value={details} maxLength={300} disabled={checkout.working}
               onChange={event => updateDetails(groupKey, event.target.value)} />

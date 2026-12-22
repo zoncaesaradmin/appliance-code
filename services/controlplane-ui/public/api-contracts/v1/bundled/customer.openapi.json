@@ -441,9 +441,11 @@
             "format": "int64"
           },
           "quantity": {
+            "description": "Final delivered quantity after a Water Can delivery is confirmed.",
             "type": "integer"
           },
           "line_total_minor": {
+            "description": "Final line charge after a Water Can delivery is confirmed.",
             "type": "integer",
             "format": "int64"
           }
@@ -502,6 +504,7 @@
             "type": "string"
           },
           "total_minor": {
+            "description": "Final delivery charge after a Water Can delivery is confirmed.",
             "type": "integer",
             "format": "int64"
           },
@@ -990,6 +993,7 @@
             "type": "string"
           },
           "total_minor": {
+            "description": "Final delivery charge after a Water Can delivery is confirmed.",
             "type": "integer"
           },
           "delivered_total_minor": {
@@ -1047,9 +1051,11 @@
                   "type": "integer"
                 },
                 "quantity": {
+                  "description": "Final delivered quantity after a Water Can delivery is confirmed.",
                   "type": "integer"
                 },
                 "line_total_minor": {
+                  "description": "Final line charge after a Water Can delivery is confirmed.",
                   "type": "integer"
                 },
                 "delivered_quantity": {

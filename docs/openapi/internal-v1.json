@@ -1745,9 +1745,11 @@
             "format": "int64"
           },
           "quantity": {
+            "description": "Final delivered quantity after a Water Can delivery is confirmed.",
             "type": "integer"
           },
           "line_total_minor": {
+            "description": "Final line charge after a Water Can delivery is confirmed.",
             "type": "integer",
             "format": "int64"
           }
@@ -1806,6 +1808,7 @@
             "type": "string"
           },
           "total_minor": {
+            "description": "Final delivery charge after a Water Can delivery is confirmed.",
             "type": "integer",
             "format": "int64"
           },
@@ -5171,6 +5174,7 @@
             "type": "string"
           },
           "total_minor": {
+            "description": "Final delivery charge after a Water Can delivery is confirmed.",
             "type": "integer"
           },
           "delivered_total_minor": {
@@ -5228,9 +5232,11 @@
                   "type": "integer"
                 },
                 "quantity": {
+                  "description": "Final delivered quantity after a Water Can delivery is confirmed.",
                   "type": "integer"
                 },
                 "line_total_minor": {
+                  "description": "Final line charge after a Water Can delivery is confirmed.",
                   "type": "integer"
                 },
                 "delivered_quantity": {
@@ -5304,7 +5310,7 @@
             "type": "string"
           },
           "delivered_lines": {
-            "description": "Required when completing a Water Can order. Supply each order line once with its actual delivered count.",
+            "description": "Required when completing a Water Can order. Supply each line once with its final delivered count, which may be below or above the ordered count. At least one line must have a positive count.",
             "type": "array",
             "minItems": 1,
             "maxItems": 50,
@@ -5320,6 +5326,7 @@
                   "minimum": 1
                 },
                 "quantity": {
+                  "description": "Whole cans delivered, up to 1,000 per line.",
                   "type": "integer",
                   "minimum": 0
                 }

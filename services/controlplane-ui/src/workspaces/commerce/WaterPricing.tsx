@@ -19,6 +19,15 @@ export function WaterPricing({ provider, item, opener, onClose }: {
   </WorkspaceDialog>;
 }
 
+export function WaterOrderAdjustment({ provider, orderID, opener, onClose, onSaved }: {
+  provider: string; orderID: string; opener: HTMLElement; onClose: () => void; onSaved: () => void;
+}) {
+  const action = useAction();
+  return <WorkspaceDialog title="Customer adjustment" opener={opener} onDismiss={onClose} busy={action.working}>
+    <RateEditor scope={{ provider_id: provider, order_id: orderID }} action={action} onSaved={onSaved} />
+  </WorkspaceDialog>;
+}
+
 function CustomerPricing({ provider, action, onSaved }: {
   provider: string; action: ReturnType<typeof useAction>; onSaved: () => void;
 }) {
@@ -192,7 +201,7 @@ function RateEditor({ scope, action, onSaved }: {
   return <>
     <ResourceState {...rate} label={customer ? "customer adjustment" : "variant price in this Zonity"} />
     {data && <form key={data.amount_minor ?? "default"} className="offering-menu-stack" onSubmit={save}>
-      {customer ? <p>Use a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
+      {customer ? <p>This adjustment applies to open and future orders. Use a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
         : data.default_price_minor !== undefined && <p>Base price is {money(data.default_price_minor, data.currency)} per can.</p>}
       <label className="workspace-field">{customer ? "Adjustment per can" : "Price per can"} ({data.currency})
         <input className="workspace-input" type="number" name="amount" required min={customer ? undefined : 0}

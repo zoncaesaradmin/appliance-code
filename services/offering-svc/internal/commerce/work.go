@@ -127,7 +127,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 			WHERE l.order_id=o.id AND f.catalog_slug=$6))
 		ORDER BY created_at DESC,id DESC LIMIT $5
 	)
-	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,o.total_minor,o.created_at,b.id,p.catalog_slug,b.details,
+	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,COALESCE(d.amount_minor,o.total_minor),o.created_at,b.id,p.catalog_slug,b.details,
 		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,d.amount_minor,dl.delivered_quantity,
  f.order_id,f.rating,f.not_served,f.comment
 	FROM recent b
@@ -180,6 +180,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 			out.Orders = append(out.Orders, o)
 		}
 		last := &out.Orders[len(out.Orders)-1]
+		l.applyDelivery(l.DeliveredQuantity)
 		last.Lines = append(last.Lines, l)
 	}
 	return out, rows.Err()
