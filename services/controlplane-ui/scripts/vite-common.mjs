@@ -24,6 +24,23 @@ const mockGeoZones = [
   }
 ];
 
+const mockGeoSnapshots = [
+  {
+    snapshotId: "20261221T054000Z-bbbbbbbbbbbbbbbb",
+    exportedAt: "2026-12-21T05:40:00Z",
+    zoneCount: 12,
+    compressedBytes: 4096,
+    contentSha256: "b".repeat(64)
+  },
+  {
+    snapshotId: "20261220T120000Z-aaaaaaaaaaaaaaaa",
+    exportedAt: "2026-12-20T12:00:00Z",
+    zoneCount: 9,
+    compressedBytes: 2048,
+    contentSha256: "a".repeat(64)
+  }
+];
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -43,7 +60,7 @@ function geoEntryPlugin() {
         if (req.method === "GET" && hostUsesProviderRoot && providerPath) {
           req.url = `/provider.html${query ? `?${query}` : ""}`;
         }
-        if (req.method === "GET" && ["/geo", "/geo/login", "/geo/zones"].includes(path)) {
+        if (req.method === "GET" && ["/geo", "/geo/login", "/geo/zones", "/geo/snapshots"].includes(path)) {
           req.url = `/geo.html${query ? `?${query}` : ""}`;
         }
         if (req.method === "GET" && !hostUsesControlPlaneRoot && (path === "/" || path === "/app" || path.startsWith("/app/"))) {
@@ -105,6 +122,23 @@ function mockApiPlugin(enabled) {
         }
         if (req.method === "GET" && path === "/api/v1/geo/zones") {
           return json(res, 200, mockGeoZones);
+        }
+        if (req.method === "GET" && path === "/api/v1/geo/snapshots") {
+          return json(res, 200, {
+            prefix: "geo/zones",
+            snapshots: mockGeoSnapshots
+          });
+        }
+        if (req.method === "POST" && path === "/api/v1/geo/snapshots/export") {
+          const created = {
+            snapshotId: "20261221T054500Z-cccccccccccccccc",
+            exportedAt: "2026-12-21T05:45:00Z",
+            zoneCount: 12,
+            compressedBytes: 4096,
+            contentSha256: "c".repeat(64)
+          };
+          mockGeoSnapshots.unshift(created);
+          return json(res, 201, created);
         }
         if (req.method === "GET" && path === "/api/app/v1/auth/session") {
           return json(res, 200, { authenticated: false });

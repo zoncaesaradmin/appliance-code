@@ -483,6 +483,10 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   A sibling **Map** tab lazy-loads the complete live collection, fits all
   Polygon/MultiPolygon boundaries into one MapLibre view, and reveals only the
   zone name plus `latitude, longitude` center coordinates on boundary click.
+  Snapshot create, refresh, and the snapshot list live on `/geo/snapshots`,
+  not in the map editor’s left panel. The page uses the same ledger surface
+  as the registry and shows when each copy was taken, its zone count, size,
+  snapshot ID, and digest. The newest row is marked current.
 - The Geo editor must make persistence intent explicit. A new draft uses
   **Save microzone** and inserts a new stable ID; a loaded record uses
   **Update microzone**. If a user clears a loaded boundary and draws a

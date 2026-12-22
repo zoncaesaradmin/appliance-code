@@ -102,9 +102,9 @@ cases that require a point guaranteed to lie inside a concave boundary.
 `GET /api/v1/geo/snapshots` lists the snapshot manifests currently present in
 the configured target. `POST /api/v1/geo/snapshots/export` creates a new one;
 both control-plane routes require Geo authentication, and creation requires
-`geo.write`. The Geo workspace has a Snapshots panel with Refresh and Create
-snapshot actions, while the server keeps all S3 credentials out of the
-browser. When the `geo.snapshot` target is configured, the Geo API reads one
+`geo.write`. The Geo workspace links to `/geo/snapshots`, which lists each
+snapshot’s time, zone count, size, ID, and digest, and offers Refresh and
+Create snapshot. The server keeps all S3 credentials out of the browser. When the `geo.snapshot` target is configured, the Geo API reads one
 consistent Postgres export and publishes three S3-compatible objects in this
 order:
 

@@ -262,7 +262,7 @@ func TestSPARoutesServeIndexAndAssets(t *testing.T) {
 	})
 
 	t.Run("Geo paths serve the Geo entrypoint", func(t *testing.T) {
-		for _, path := range []string{"/geo", "/geo/login"} {
+		for _, path := range []string{"/geo", "/geo/login", "/geo/zones", "/geo/snapshots"} {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)

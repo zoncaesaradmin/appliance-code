@@ -15,7 +15,10 @@ root.innerHTML = `
   <div class="records-page">
     <header class="records-header">
       <div class="brand"><span class="brand-mark">◈</span><span>GEO-ZONE<small>GEOGRAPHIC WORKSPACE</small></span></div>
-      <a class="records-back" href="/geo">← Back to editor</a>
+      <nav class="records-header__links" aria-label="Geo workspace">
+        <a class="records-back" href="/geo/snapshots">Snapshots</a>
+        <a class="records-back" href="/geo">← Editor</a>
+      </nav>
     </header>
     <main class="records-main">
       <div class="records-card">
