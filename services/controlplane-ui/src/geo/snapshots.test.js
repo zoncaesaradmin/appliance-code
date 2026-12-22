@@ -72,7 +72,8 @@ test("create snapshot posts an export and reloads the list", async () => {
   expect(fetch.mock.calls[1][0]).toBe("/api/v1/geo/snapshots/export");
   expect(fetch.mock.calls[1][1].method).toBe("POST");
   expect(fetch.mock.calls[2][0]).toBe("/api/v1/geo/snapshots");
-  await vi.waitFor(() => expect(document.querySelector("#snapshots-status").textContent).toBe("Snapshot 20261221T054000Z-bbbbbbbbbbbbbbbb created."));
+  await vi.waitFor(() => expect(document.querySelector("#snapshots-status").textContent).toBe(""));
+  expect(document.body.textContent).not.toContain("created.");
 });
 
 test("unconfigured storage is shown on the snapshots page", async () => {

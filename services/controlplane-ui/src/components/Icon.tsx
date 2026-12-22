@@ -6,6 +6,7 @@ export type IconName =
   | "admin"
   | "alerts"
   | "analyze"
+  | "arrow-left"
   | "artifacts"
   | "cart"
   | "catalog"
@@ -43,6 +44,8 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
   };
 
   switch (props.name) {
+    case "arrow-left":
+      return <svg {...common}><path d="m12 19-7-7 7-7M5 12h14" /></svg>;
     case "home":
       return (
         <svg {...common}>

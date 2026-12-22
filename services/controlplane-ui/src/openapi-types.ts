@@ -2457,9 +2457,26 @@ export interface paths {
         get: operations["getProviderMenuPricing"];
         /**
          * Set or clear a Water Can Zonity price or customer adjustment
-         * @description Supply the same scope as the read. A Zonity price replaces the variant default; an order-scoped adjustment adds to or discounts the effective per-can price for this customer at this provider in the order currency. A null amount removes the exception.
+         * @description A Zonity price replaces the covered variant default; an order-scoped adjustment adds to or discounts the effective per-can price for this customer at this provider in the order currency. A null amount removes the exception, including a saved Zonity override after coverage ends.
          */
         put: operations["setProviderMenuPricing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/offering/menu-zonity-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved Zonity prices for a Water Can variant */
+        get: operations["listProviderMenuZonityPrices"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4366,6 +4383,13 @@ export interface components {
         ActiveRosterMember: {
             id: string;
             phone_suffix: string;
+        };
+        ProviderZonityPriceOverride: {
+            geo_zone_id: string;
+            name: string;
+            amount_minor: number;
+            currency: string;
+            editable: boolean;
         };
         ProviderMenuProductUpdate: {
             provider_id: string;
@@ -10595,6 +10619,68 @@ export interface operations {
             };
             /** @description Pricing target unavailable. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listProviderMenuZonityPrices: {
+        parameters: {
+            query: {
+                provider_id: string;
+                item_id: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved overrides in the variant's current currency. An unavailable Zonity has an empty name and cannot be edited. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        next_cursor?: string;
+                        overrides: components["schemas"]["ProviderZonityPriceOverride"][];
+                    };
+                };
+            };
+            /** @description Invalid variant or cursor. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider sign-in required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Provider administrator access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Water Can variant unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pricing or Zonity names unavailable. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

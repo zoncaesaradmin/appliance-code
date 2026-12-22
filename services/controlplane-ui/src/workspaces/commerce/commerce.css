@@ -63,6 +63,11 @@
 }
 .provider-menu-item__name { overflow-wrap: anywhere; font-size: var(--workspace-type-body); }
 .provider-menu-item__details:not([hidden]) { display: grid; gap: var(--workspace-space-3); padding: var(--workspace-space-3) var(--workspace-space-4); border-inline-start: 2px solid var(--workspace-border); overflow-wrap: anywhere; }
+.water-price-table :is(th, td) { vertical-align: middle; }
+.water-price-table :is(th, td):last-child { inline-size: 7.25rem; text-align: end; }
+.water-price-table tbody th { padding-block: var(--workspace-space-1); }
+.water-price-link { text-align: start; overflow-wrap: anywhere; }
+.water-price-edit-heading { margin: 0; font-size: var(--workspace-type-card-title); }
 .provider-menu-item__price {
   font-size: var(--workspace-type-caption);
   font-weight: 650;

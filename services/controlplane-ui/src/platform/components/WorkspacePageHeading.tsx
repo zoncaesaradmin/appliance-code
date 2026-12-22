@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
-export function WorkspacePageHeading({ title, id, eyebrow, scope, description, children }: {
+export function WorkspacePageHeading({ title, id, eyebrow, scope, description, back, children }: {
   title: ReactNode;
   id?: string;
   eyebrow?: string;
   scope?: { label: string; name: string };
   description?: string;
+  back?: ReactNode;
   children?: ReactNode;
 }) {
   return <header className="workspace-page-heading">
@@ -14,7 +15,10 @@ export function WorkspacePageHeading({ title, id, eyebrow, scope, description, c
       <span className="workspace-scope__label">{scope.label}</span>
       <strong className="workspace-scope__name">{scope.name}</strong>
     </div>}
-    <div className="workspace-page-heading__title"><h1 id={id}>{title}</h1>{children}</div>
+    <div className="workspace-page-heading__title">
+      {back ? <div className="workspace-heading-with-back">{back}<h1 id={id}>{title}</h1></div> : <h1 id={id}>{title}</h1>}
+      {children}
+    </div>
     {description && <p className="workspace-muted">{description}</p>}
   </header>;
 }

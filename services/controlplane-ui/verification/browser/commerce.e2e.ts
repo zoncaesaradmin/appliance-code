@@ -114,6 +114,41 @@ test("checkout requires a fresh review after a quote change and opens Activity a
   await expect(page.locator("summary").filter({ hasText: "Laundry pickup" })).toContainText("Submitted");
 });
 
+test("Water Can checkout returns to the supplier and keeps instructions through Back", async ({ page, arrange }) => {
+  await arrange({ journey: "checkout" });
+  const id = "6b048e3a815540f490ec152bb7af07c9";
+  const waterCan = `/app/mini-apps/water-can/?zone_id=greenwood&checkout_id=${id}&supplier_id=water-supply`;
+  const cart = `/app/cart?zone_id=greenwood&source=water-can&checkout_id=${id}&supplier_id=water-supply`;
+  await page.route(url => url.pathname === "/app/mini-apps/water-can/", route => route.fulfill({
+    contentType: "text/html", body: `<!doctype html><title>Water Can</title><h1>Water Can supplier</h1><a href="${cart.replaceAll("&", "&amp;")}">View cart</a>`
+  }));
+  await page.setViewportSize(narrow);
+  await page.goto(waterCan);
+  await page.getByRole("link", { name: "View cart" }).click();
+  await expect(page.getByRole("link", { name: "Back to Water Can" })).toHaveAttribute("href", waterCan);
+  const review = page.getByRole("button", { name: "Review order" });
+  const details = page.getByRole("textbox", { name: "Additional instructions (optional)" });
+  await review.click();
+  await details.fill("Leave at reception.");
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "water-can-checkout-back-320");
+  await page.getByRole("button", { name: "Back to cart" }).click();
+  await expect(review).toBeFocused();
+  await review.click();
+  await expect(details).toHaveValue("Leave at reception.");
+  await page.goBack();
+  await expect(review).toBeVisible();
+  await page.getByRole("link", { name: "Back to Water Can" }).click();
+  await expect(page).toHaveURL(url => url.pathname + url.search === waterCan);
+  await page.getByRole("link", { name: "View cart" }).click();
+  await review.click();
+  await expect(details).toHaveValue("Leave at reception.");
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByText("Order placed.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("zonited.water-can.checkout") ?? "null")?.details ?? {})).toEqual({});
+});
+
 test("checkout retries the same reviewed intent after an unavailable response", async ({ page, arrange }) => {
   await arrange({ journey: "checkout", failUpdate: true, retryCheckout: true });
   const keys: string[] = [];

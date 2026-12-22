@@ -3,7 +3,7 @@ import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFe
 import { WorkspaceDialog } from "../../platform/components/WorkspaceDialog";
 import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
-import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope } from "./api";
+import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope, type ZonityPriceOverride } from "./api";
 
 export function WaterPricing({ provider, item, opener, onClose }: {
   provider: string;
@@ -14,7 +14,7 @@ export function WaterPricing({ provider, item, opener, onClose }: {
   const action = useAction();
   return <WorkspaceDialog title={item ? `Zonity price · ${item.name}${item.variant ? ` · ${item.variant}` : ""}` : "Customer pricing"}
     opener={opener} onDismiss={onClose} busy={action.working}>
-    {item ? <ZonityPricing provider={provider} item={item} action={action} />
+    {item ? <ZonityPricing provider={provider} item={item} action={action} onSaved={onClose} />
       : <CustomerPricing provider={provider} action={action} onSaved={onClose} />}
   </WorkspaceDialog>;
 }
@@ -49,10 +49,82 @@ function CustomerPricing({ provider, action, onSaved }: {
   </>;
 }
 
-function ZonityPricing({ provider, item, action }: { provider: string; item: MenuItem; action: ReturnType<typeof useAction> }) {
+type PricingEditor = { provider: string; item: MenuItem; action: ReturnType<typeof useAction>; onSaved: () => void };
+
+function zonityPriceName(price: ZonityPriceOverride) {
+  return price.name || `Unavailable Zonity (${price.geo_zone_id})`;
+}
+
+function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
+  // Undefined is the list, null is the add form, and a row opens its editor.
+  const [editing, setEditing] = useState<ZonityPriceOverride | null>();
+  const overridesKey = ["provider", "water-zonity-prices", provider, item.id];
+  const overrides = useResource(signal => commerceAPI.zonityPriceOverrides(provider, item.id, signal),
+    { key: overridesKey, staleTime: 0 });
+  const rows = [...(overrides.data ?? [])].sort((first, second) => zonityPriceName(first).localeCompare(zonityPriceName(second)));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const listAction = useRef<HTMLButtonElement>(null);
+  const restore = useRef<string | null>();
+
+  useLayoutEffect(() => {
+    if (editing !== undefined) heading.current?.focus();
+    else if (restore.current !== undefined) {
+      listAction.current?.focus();
+      restore.current = undefined;
+    }
+  }, [editing]);
+
+  function complete() {
+    void overrides.invalidate([overridesKey], false);
+    onSaved();
+  }
+
+  if (editing !== undefined) {
+    const scope = editing && { provider_id: provider, item_id: item.id, geo_zone_id: editing.geo_zone_id };
+    return <>
+      <div><button className="button button--secondary" type="button" disabled={action.working} onClick={() => {
+        restore.current = editing?.geo_zone_id ?? null;
+        action.clearFeedback();
+        setEditing(undefined);
+      }}>Back to prices</button></div>
+      <h3 ref={heading} tabIndex={-1} className="water-price-edit-heading">{editing ? zonityPriceName(editing) : "Add Zonity price"}</h3>
+      {editing && scope ? editing.editable
+        ? <RateEditor scope={scope} action={action} onSaved={complete} />
+        : <>
+          <p>This override is inactive. You can remove it to use the base price.</p>
+          <div><button className="button button--secondary" type="button" disabled={action.working}
+            onClick={() => void action.run(() => commerceAPI.saveMenuPricing(scope, null), complete, "")}>Use base price</button></div>
+          <ActionFeedback {...action} />
+        </>
+        : <AddZonityPrice provider={provider} item={item} action={action} onSaved={complete} overrides={rows} />}
+    </>;
+  }
+
+  return <>
+    <p>Base price is {money(item.price_minor, item.currency)} per can.</p>
+    <ResourceState {...overrides} label="Zonity prices" empty={rows.length === 0 ? "No Zonity price overrides yet." : undefined} />
+    {!!rows.length && <div className="workspace-resource workspace-table-surface">
+      <table className="workspace-table water-price-table" aria-label="Saved Zonity prices">
+        <thead><tr><th scope="col">Zonity</th><th scope="col">Price</th></tr></thead>
+        <tbody>{rows.map(price => <tr key={price.geo_zone_id}>
+          <th scope="row"><button type="button" className="workspace-inline-link water-price-link"
+            ref={restore.current === price.geo_zone_id ? listAction : undefined}
+            aria-label={`Manage price for ${zonityPriceName(price)}`} disabled={!!overrides.error || overrides.refreshing}
+            onClick={() => setEditing(price)}>{zonityPriceName(price)}</button></th>
+          <td>{money(price.amount_minor, price.currency)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+    <div><button type="button" className="button button--primary" disabled={!overrides.data || !!overrides.error || overrides.refreshing}
+      ref={restore.current === null ? listAction : undefined} onClick={() => setEditing(null)}>Add Zonity price</button></div>
+  </>;
+}
+
+function AddZonityPrice({ provider, item, action, onSaved, overrides }: PricingEditor & { overrides: ZonityPriceOverride[] }) {
   const [search, setSearch] = useState("");
   const [zone, setZone] = useState("");
   const zones = useResource(signal => commerceAPI.pricingZonities(provider, search, signal), { key: ["provider", "pricing-zonities", provider, search] });
+  const available = zones.data?.zonities.filter(entry => !overrides.some(price => price.geo_zone_id === entry.id)) ?? [];
   return <>
     <form className="offering-menu-stack" onSubmit={event => {
       event.preventDefault();
@@ -65,23 +137,23 @@ function ZonityPricing({ provider, item, action }: { provider: string; item: Men
       </label>
       <div><button type="submit" className="button button--secondary" disabled={action.working}>Search</button></div>
     </form>
-    <ResourceState {...zones} label="Zonities" empty={zones.data?.zonities.length === 0 ? "No matching Zonities." : undefined} />
-    {!!zones.data?.zonities.length && !zones.error && <label className="workspace-field">Zonity
+    <ResourceState {...zones} label="Zonities" empty={available.length === 0 ? "No Zonities available to add in these results." : undefined} />
+    {!!available.length && !zones.error && <label className="workspace-field">Zonity
       <select className="workspace-input" value={zone} disabled={action.working || zones.refreshing} onChange={event => {
         setZone(event.target.value);
         action.clearFeedback();
       }}>
         <option value="">Choose a Zonity</option>
-        {zones.data.zonities.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        {available.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
       </select>
     </label>}
     {zones.data && zones.data.total > zones.data.zonities.length && <p>Refine your search to find other Zonities.</p>}
-    {zone && <RateEditor key={zone} scope={{ provider_id: provider, geo_zone_id: zone, item_id: item.id }} action={action} />}
+    {zone && <RateEditor key={zone} scope={{ provider_id: provider, geo_zone_id: zone, item_id: item.id }} action={action} onSaved={onSaved} />}
   </>;
 }
 
 function RateEditor({ scope, action, onSaved }: {
-  scope: MenuPricingScope; action: ReturnType<typeof useAction>; onSaved?: () => void;
+  scope: MenuPricingScope; action: ReturnType<typeof useAction>; onSaved: () => void;
 }) {
   const customer = Boolean(scope.order_id);
   const rateScope = ["provider", customer ? "water-customer-rate" : "water-zonity-rate", scope.provider_id];
@@ -111,22 +183,17 @@ function RateEditor({ scope, action, onSaved }: {
       const minor = value === null ? null : minorAmount(value, scale);
       const amount = customer && minor === 0 ? null : minor;
       await commerceAPI.saveMenuPricing(scope, amount);
-      return amount;
-    }, amount => {
-      if (onSaved) {
-        // Other orders may identify the same customer. Revalidate their rates when reopened.
-        void rate.invalidate([rateScope, ["provider", "orders", scope.provider_id]], false);
-        onSaved();
-        return;
-      }
-      rate.update(current => ({ ...current, amount_minor: amount }));
-    }, onSaved ? "" : "Rate saved for future orders.");
+    }, () => {
+      // Other orders may identify the same customer. Revalidate their rates when reopened.
+      void rate.invalidate(customer ? [rateScope, ["provider", "orders", scope.provider_id]] : [rateScope], false);
+      onSaved();
+    }, "");
   }
   return <>
     <ResourceState {...rate} label={customer ? "customer adjustment" : "variant price in this Zonity"} />
     {data && <form key={data.amount_minor ?? "default"} className="offering-menu-stack" onSubmit={save}>
       {customer ? <p>Use a positive amount for a surcharge, a negative amount for a discount, or zero for standard pricing.</p>
-        : data.default_price_minor !== undefined && <p>Supplier default is {money(data.default_price_minor, data.currency)} per can.</p>}
+        : data.default_price_minor !== undefined && <p>Base price is {money(data.default_price_minor, data.currency)} per can.</p>}
       <label className="workspace-field">{customer ? "Adjustment per can" : "Price per can"} ({data.currency})
         <input className="workspace-input" type="number" name="amount" required min={customer ? undefined : 0}
           step={customer ? 1 : 1 / scale} disabled={disabled}
@@ -141,7 +208,7 @@ function RateEditor({ scope, action, onSaved }: {
         <button className="button button--primary" type="submit" disabled={disabled}>Save rate</button>
         {(customer || data.amount_minor !== null) && <button className="button button--secondary" type="button"
           disabled={disabled || data.amount_minor === null || (customer && data.amount_minor === 0)} onClick={() => save()}>
-          {customer ? "Remove adjustment" : "Use supplier default"}
+          {customer ? "Remove adjustment" : "Use base price"}
         </button>}
       </div>
     </form>}

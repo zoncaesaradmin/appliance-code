@@ -165,6 +165,13 @@ there is no active scope.
 Use `--zonapp-content-width` and `--zonapp-page-gutter` to align the header
 with the app content. Account switching and sign-out live in the workspace.
 
+Use `createWorkspaceBack({ label, onBack })` from the same module for a
+step within the app, or pass a scoped `href` for a link to a parent screen.
+Place the arrow beside the screen heading and name its destination in the
+label, such as **Back to schedules**. The app owns its history entries and
+drafts. When Back returns to a list, restore the opener and keep any draft
+available to reopen.
+
 ### Put checkout actions where users shop
 
 For a mini-app that adds items to the platform cart, show a prominent **View cart**

@@ -1050,7 +1050,7 @@ paths:
     put:
       operationId: setProviderMenuPricing
       summary: Set or clear a Water Can Zonity price or customer adjustment
-      description: Supply the same scope as the read. A Zonity price replaces the variant default; an order-scoped adjustment adds to or discounts the effective per-can price for this customer at this provider in the order currency. A null amount removes the exception.
+      description: A Zonity price replaces the covered variant default; an order-scoped adjustment adds to or discounts the effective per-can price for this customer at this provider in the order currency. A null amount removes the exception, including a saved Zonity override after coverage ends.
       security:
         - providerSession: []
       requestBody:
@@ -1080,6 +1080,42 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/menu-pricing
+  /api/provider/v1/offering/menu-zonity-prices:
+    get:
+      operationId: listProviderMenuZonityPrices
+      summary: List saved Zonity prices for a Water Can variant
+      security: [{providerSession: []}]
+      parameters:
+        - {name: provider_id, in: query, required: true, schema: {type: string}}
+        - {name: item_id, in: query, required: true, schema: {type: string}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Saved overrides in the variant's current currency. An unavailable Zonity has an empty name and cannot be edited.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [overrides]
+                properties:
+                  next_cursor: {type: string}
+                  overrides:
+                    type: array
+                    items: {$ref: '#/components/schemas/ProviderZonityPriceOverride'}
+        '400': {description: Invalid variant or cursor.}
+        '401': {description: Provider sign-in required.}
+        '403': {description: Provider administrator access required.}
+        '404': {description: Water Can variant unavailable.}
+        '503': {description: Pricing or Zonity names unavailable.}
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/menu-zonity-prices
   /api/provider/v1/offering/menu-zonities:
     get:
       operationId: findProviderMenuZonities
@@ -1295,6 +1331,15 @@ paths:
         implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/provider/v1/offering/menu-products}
 components:
   schemas:
+    ProviderZonityPriceOverride:
+      type: object
+      required: [geo_zone_id, name, amount_minor, currency, editable]
+      properties:
+        geo_zone_id: {type: string}
+        name: {type: string}
+        amount_minor: {type: integer, minimum: 0}
+        currency: {type: string}
+        editable: {type: boolean}
     ProviderMenuProductUpdate:
       type: object
       required: [provider_id, offering_slug, name, variants]

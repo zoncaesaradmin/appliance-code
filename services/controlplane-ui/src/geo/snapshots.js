@@ -166,9 +166,8 @@ async function createSnapshot() {
   button.disabled = true;
   $("#snapshots-status").textContent = "Creating snapshot…";
   try {
-    const snapshot = await request("snapshots/export", { method: "POST" });
+    await request("snapshots/export", { method: "POST" });
     await refreshSnapshots();
-    $("#snapshots-status").textContent = `Snapshot ${snapshot.snapshotId} created.`;
   } catch (error) {
     $("#snapshots-status").textContent = storageMessage(error, "Could not create snapshot");
   } finally {

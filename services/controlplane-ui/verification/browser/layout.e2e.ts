@@ -171,6 +171,72 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
 }
 
 for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 }]) {
+  test(`first Service Provider profile save opens the dashboard at ${viewport.width}px`, async ({ page, arrange }) => {
+    await arrange();
+    await page.setViewportSize(viewport);
+    const provider = { id: "fixture-provider", name: business, description: "", provider_type: "external", active: true };
+    let authenticated = false;
+    let created = false;
+    let attempts = 0;
+    await page.route("**/api/provider/v1/auth/session", route => route.fulfill({
+      json: { authenticated, work_type: created ? "service-provider" : "" }
+    }));
+    await page.route("**/api/provider/v1/auth/otp/challenges", route => route.fulfill({ json: { challenge_id: "fixture-challenge" } }));
+    await page.route("**/api/provider/v1/auth/otp/verify", route => {
+      authenticated = true;
+      return route.fulfill({ json: {} });
+    });
+    await page.route("**/api/provider/v1/provider/me", route => route.fulfill({
+      json: created ? { user_id: "fixture-owner", providers: [provider], selected_provider_id: provider.id, role: "provider-admin" }
+        : { user_id: "fixture-owner", providers: [] }
+    }));
+    await page.route("**/api/provider/v1/provider/providers", route => {
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toEqual({ name: business, description: "" });
+      if (++attempts === 1) return route.fulfill({ status: 503, json: { detail: "Provider setup is unavailable." } });
+      created = true;
+      return route.fulfill({ status: 201, json: provider });
+    });
+    await page.route(`**/api/provider/v1/provider/providers/${provider.id}`, route => {
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ name: business, description: "Local service" });
+      return route.fulfill({ json: { ...provider, description: "Local service" } });
+    });
+
+    await page.goto("/provider/login");
+    await page.getByLabel("Work mobile number").fill("9876543210");
+    await page.getByRole("button", { name: "Send verification code" }).click();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Continue to workspace" }).click();
+    await expect(page).toHaveURL(/\/provider\/profile$/);
+    await page.getByRole("combobox", { name: "Work type" }).selectOption({ label: "Service Provider" });
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    const save = page.getByRole("button", { name: "Save provider profile" });
+    await name.fill(business);
+    await save.click();
+    await expect(page.getByRole("alert")).toHaveText("Provider setup is unavailable.");
+    await expect(page).toHaveURL(/\/provider\/profile$/);
+    await expect(name).toHaveValue(business);
+
+    await save.press("Enter");
+    await expect(page).toHaveURL(/\/provider$/);
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeAttached();
+    await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(save).toHaveCount(0);
+    await expect(page.getByText("No offerings are enabled for this provider yet.")).toBeVisible();
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `provider-first-save-dashboard-${viewport.width}`);
+
+    await page.getByRole("button", { name: `${business} account` }).click();
+    await page.getByRole("link", { name: "Profile" }).click();
+    await page.getByLabel("Description (optional)").fill("Local service");
+    await save.click();
+    await expect(page.getByText("Provider profile saved.")).toBeVisible();
+    await expect(page).toHaveURL(/\/provider\/profile$/);
+  });
+
   test(`Zonity Admin Team setup and billing link use the selected Zonity at ${viewport.width}px`, async ({ page, arrange }) => {
     await arrange();
     await page.setViewportSize(viewport);

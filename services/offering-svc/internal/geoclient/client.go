@@ -72,15 +72,20 @@ func (c *Client) zonities(ctx context.Context, account string, q url.Values) (co
 }
 
 func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
+	_, err := c.Zonity(ctx, account, zoneID)
+	return err
+}
+
+func (c *Client) Zonity(ctx context.Context, account, zoneID string) (commerce.ZonityOption, error) {
 	if c.origin == "" {
-		return foundation.ErrUnavailable
+		return commerce.ZonityOption{}, foundation.ErrUnavailable
 	}
 	if account == "" || zoneID == "" || strings.Contains(zoneID, "/") {
-		return foundation.ErrInvalid
+		return commerce.ZonityOption{}, foundation.ErrInvalid
 	}
 	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/"+url.PathEscape(zoneID))
 	if err != nil {
-		return err
+		return commerce.ZonityOption{}, err
 	}
 	var zone struct {
 		ID      string `json:"id"`
@@ -90,12 +95,12 @@ func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
 		Type    string `json:"zone_type"`
 	}
 	if json.Unmarshal(body, &zone) != nil || zone.ID != zoneID || strings.TrimSpace(zone.Name) == "" || (zone.Type != "residential" && zone.Type != "commercial") {
-		return foundation.ErrUnavailable
+		return commerce.ZonityOption{}, foundation.ErrUnavailable
 	}
 	if zone.Account != account && zone.Scope != "platform_shared" {
-		return foundation.ErrForbidden
+		return commerce.ZonityOption{}, foundation.ErrForbidden
 	}
-	return nil
+	return commerce.ZonityOption{ID: zone.ID, Name: zone.Name}, nil
 }
 
 func (c *Client) get(ctx context.Context, account, target string) ([]byte, error) {

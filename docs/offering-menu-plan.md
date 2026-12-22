@@ -48,6 +48,11 @@ nonzero customer adjustment only when configured, keyed by operator account,
 provider, offering, customer, and currency. A price change or discount setting
 updates one row. Clearing a setting removes the exception.
 
+In **Menus**, **Zonity price** lists the selected variant's saved overrides.
+Choose a row to edit it or use **Use base price** to remove the override.
+Search for a Zonity from **Add Zonity price**. Both pricing dialogs close
+after a successful save and retain the entered amount if the save fails.
+
 The customer price is the Zonity price when present, or the variant default,
 plus the signed adjustment in the same currency. Discounts stop at a final
 price of zero. The menu and cart resolve only their selected variants with one

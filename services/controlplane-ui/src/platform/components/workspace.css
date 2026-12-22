@@ -267,6 +267,7 @@ textarea.workspace-input { resize: vertical; }
   gap: var(--workspace-space-2) var(--workspace-space-4);
 }
 .workspace-page-heading > p { margin: 0; max-inline-size: 70ch; }
+.workspace-heading-with-back { display: flex; align-items: center; gap: var(--workspace-space-2); }
 .workspace-inline-link {
   display: inline-flex;
   align-items: center;

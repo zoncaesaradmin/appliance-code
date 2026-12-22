@@ -4187,6 +4187,34 @@
           }
         }
       },
+      "ProviderZonityPriceOverride": {
+        "type": "object",
+        "required": [
+          "geo_zone_id",
+          "name",
+          "amount_minor",
+          "currency",
+          "editable"
+        ],
+        "properties": {
+          "geo_zone_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
+          }
+        }
+      },
       "ProviderMenuProductUpdate": {
         "type": "object",
         "required": [

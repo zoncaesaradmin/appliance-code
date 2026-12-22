@@ -20,6 +20,7 @@ func TestWorkspaceHeaderAssets(t *testing.T) {
 		{"header.css", "text/css", ".zon-workspace-header"},
 		{"header.js", "text/javascript", "export function mountWorkspaceHeader"},
 		{"dashboard.svg", "image/svg+xml", "<svg"},
+		{"back.svg", "image/svg+xml", "<svg"},
 		{"logo-circle.png", "image/png", "\x89PNG\r\n\x1a\n"},
 		{"provider-logo-square.png", "image/png", "\x89PNG\r\n\x1a\n"},
 	} {

@@ -77,6 +77,22 @@
 .zon-workspace-header__actions { margin-inline-start: auto; }
 .zon-workspace-header__actions:empty { display: none; }
 
+.zon-workspace-back {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-inline-size: var(--workspace-touch-min);
+  min-block-size: var(--workspace-touch-min);
+  padding: 0;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-surface);
+  cursor: pointer;
+}
+.zon-workspace-back:hover { background: var(--workspace-secondary); }
+.zon-workspace-back:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+
 .zon-workspace-header__context {
   max-inline-size: min(24rem, 100%);
   box-sizing: border-box;

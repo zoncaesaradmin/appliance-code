@@ -79,12 +79,94 @@ type MenuPricing struct {
 	Default  *int64 `json:"default_price_minor,omitempty"`
 }
 
+type ZonityPriceOverride struct {
+	ZoneID   string `json:"geo_zone_id"`
+	Name     string `json:"name"`
+	Amount   int64  `json:"amount_minor"`
+	Currency string `json:"currency"`
+	Editable bool   `json:"editable"`
+}
+
+type ZonityPricePage struct {
+	Overrides []ZonityPriceOverride `json:"overrides"`
+	Next      string                `json:"next_cursor,omitempty"`
+}
+
+func (s *PostgresStore) ListZonityPrices(ctx context.Context, actor, provider, item, cursor string) (ZonityPricePage, error) {
+	account := foundation.OperatorAccount(ctx)
+	if account == "" || !idPattern.MatchString(provider) || !idPattern.MatchString(item) || (cursor != "" && !geoZonePattern.MatchString(cursor)) {
+		return ZonityPricePage{}, foundation.ErrInvalid
+	}
+	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, true); err != nil {
+		return ZonityPricePage{}, err
+	}
+	const size = 20
+	rows, err := s.db.QueryContext(ctx, `SELECT z.geo_zone_id,z.price_minor,o.currency,
+		EXISTS (SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=z.geo_zone_id)
+		FROM `+menuTables+` LEFT JOIN offering_menu_zonity_prices z ON z.item_id=o.id AND z.currency=o.currency AND z.geo_zone_id>$5
+		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id=$4 AND o.active
+		ORDER BY z.geo_zone_id LIMIT $6`, account, provider, waterCanSlug, item, cursor, size+1)
+	if err != nil {
+		return ZonityPricePage{}, err
+	}
+	defer rows.Close()
+	foundItem := false
+	page := ZonityPricePage{Overrides: []ZonityPriceOverride{}}
+	for rows.Next() {
+		foundItem = true
+		var zone sql.NullString
+		var amount sql.NullInt64
+		var price ZonityPriceOverride
+		if err := rows.Scan(&zone, &amount, &price.Currency, &price.Editable); err != nil {
+			return ZonityPricePage{}, err
+		}
+		if zone.Valid {
+			price.ZoneID, price.Amount = zone.String, amount.Int64
+			page.Overrides = append(page.Overrides, price)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return ZonityPricePage{}, err
+	}
+	if !foundItem {
+		return ZonityPricePage{}, foundation.ErrNotFound
+	}
+	if len(page.Overrides) > size {
+		page.Overrides = page.Overrides[:size]
+		page.Next = page.Overrides[size-1].ZoneID
+	}
+	if len(page.Overrides) == 0 {
+		return page, nil
+	}
+	directory, ok := s.zones.(interface {
+		Zonity(context.Context, string, string) (ZonityOption, error)
+	})
+	if !ok {
+		return ZonityPricePage{}, foundation.ErrUnavailable
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for i := range page.Overrides {
+		price := &page.Overrides[i]
+		zone, err := directory.Zonity(lookupCtx, account, price.ZoneID)
+		if errors.Is(err, foundation.ErrNotFound) || errors.Is(err, foundation.ErrForbidden) {
+			price.Editable = false
+			continue
+		}
+		if err != nil {
+			return ZonityPricePage{}, err
+		}
+		price.Name = zone.Name
+	}
+	return page, nil
+}
+
 type pricingTarget struct {
 	account, currency, user string
 	defaultPrice            *int64
 }
 
-func (s *PostgresStore) resolvePricingTarget(ctx context.Context, tx *sql.Tx, actor string, key MenuPricingKey) (pricingTarget, error) {
+func (s *PostgresStore) resolvePricingTarget(ctx context.Context, tx *sql.Tx, actor string, key MenuPricingKey, requireCoverage bool) (pricingTarget, error) {
 	target := pricingTarget{account: foundation.OperatorAccount(ctx)}
 	if target.account == "" || !idPattern.MatchString(key.ProviderID) {
 		return target, foundation.ErrInvalid
@@ -106,8 +188,8 @@ func (s *PostgresStore) resolvePricingTarget(ctx context.Context, tx *sql.Tx, ac
 	var price int64
 	err := tx.QueryRowContext(ctx, `SELECT o.currency,o.price_minor FROM `+menuTables+`
 		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id=$4 AND o.active
-		AND EXISTS (SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$5)
-		FOR UPDATE OF o`, target.account, key.ProviderID, waterCanSlug, key.ItemID, key.ZoneID).Scan(&target.currency, &price)
+		AND (NOT $6::boolean OR EXISTS (SELECT 1 FROM offering_effective_menu_coverage c WHERE c.item_id=o.id AND c.geo_zone_id=$5))
+		FOR UPDATE OF o`, target.account, key.ProviderID, waterCanSlug, key.ItemID, key.ZoneID, requireCoverage).Scan(&target.currency, &price)
 	target.defaultPrice = &price
 	if errors.Is(err, sql.ErrNoRows) {
 		return target, foundation.ErrNotFound
@@ -121,7 +203,7 @@ func (s *PostgresStore) MenuPricing(ctx context.Context, actor string, key MenuP
 		return MenuPricing{}, err
 	}
 	defer tx.Rollback()
-	target, err := s.resolvePricingTarget(ctx, tx, actor, key)
+	target, err := s.resolvePricingTarget(ctx, tx, actor, key, true)
 	if err != nil {
 		return MenuPricing{}, err
 	}
@@ -149,7 +231,7 @@ func (s *PostgresStore) SetMenuPricing(ctx context.Context, actor string, key Me
 		return err
 	}
 	defer tx.Rollback()
-	target, err := s.resolvePricingTarget(ctx, tx, actor, key)
+	target, err := s.resolvePricingTarget(ctx, tx, actor, key, amount != nil)
 	if err != nil {
 		return err
 	}

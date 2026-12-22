@@ -4,9 +4,11 @@ import { ResourceLink } from "../../platform/ResourceLink";
 import { installedMiniApp } from "../../offerings/MiniAppLinks";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
+import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
 import { useAction, useResource } from "../../platform/useResource";
 import { ApiError } from "../../platform/api/transport";
 import { randomUUID } from "../../lib/randomUUID";
+import { waterCanCheckout } from "../../lib/waterCanCheckout";
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
 import { commerceAPI, money, type Menu, type MenuItem, type MenuPage } from "./api";
@@ -200,23 +202,50 @@ function Quantity({ label, value, disabled, onChange }: {
   </div>;
 }
 
+type CartReview = { groupKey: string; quote: string };
+
 export function CustomerCart() {
   const membership = useCustomerOfferingContext();
   const zone = membership.zone_id;
-  const { resource, action, update } = useCart(zone, membership.operator_account_id ?? "");
+  const account = membership.operator_account_id ?? "";
+  const handoff = waterCanCheckout(zone, account);
+  const { resource, action, update } = useCart(zone, account);
   const checkout = useAction();
   const keys = useRef(new Map<string, string>());
-  const [reviewed, setReviewed] = useState<{ groupKey: string; quote: string }>();
-  const [detailsByGroup, setDetailsByGroup] = useState<Record<string, string>>({});
+  const [reviewed, setReviewed] = useState<CartReview | undefined>(() => history.state?.customerCartReview ?? undefined);
+  const [detailsByGroup, setDetailsByGroup] = useState<Record<string, string>>(() => handoff?.read() ?? {});
   const [priceChanged, setPriceChanged] = useState(false);
   const previousPrices = useRef(new Map<string, string>());
   const status = useRef<HTMLParagraphElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewOpener = useRef<HTMLButtonElement | null>(null);
+  const focusReviewHeading = useRef(false);
+  const focusReviewOpener = useRef(false);
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (checkout.message) status.current?.focus(); }, [checkout.message]);
   useEffect(() => { if (priceChanged && checkout.error) problem.current?.focus(); }, [checkout.error, priceChanged]);
-  useEffect(() => { if (reviewed) reviewHeading.current?.focus(); }, [reviewed]);
+  useEffect(() => {
+    const restoreReview = () => {
+      if (location.pathname !== "/app/cart") return;
+      const review = history.state?.customerCartReview;
+      focusReviewHeading.current = !!review;
+      focusReviewOpener.current = !review;
+      setReviewed(review ?? undefined);
+    };
+    window.addEventListener("popstate", restoreReview);
+    return () => window.removeEventListener("popstate", restoreReview);
+  }, []);
+  useEffect(() => {
+    if (reviewed && focusReviewHeading.current) {
+      focusReviewHeading.current = false;
+      reviewHeading.current?.focus();
+    }
+    else if (focusReviewOpener.current) {
+      focusReviewOpener.current = false;
+      reviewOpener.current?.focus();
+    }
+  }, [reviewed]);
   useLayoutEffect(() => {
     const trigger = removeTrigger.current;
     if (!trigger) return;
@@ -234,16 +263,33 @@ export function CustomerCart() {
     }
   }, [action.working, resource.data]);
 
+  function clearReview() {
+    if (history.state?.customerCartReviewStep)
+      history.replaceState({ ...history.state, customerCartReview: null }, "");
+    setReviewed(undefined);
+  }
+
+  function updateDetails(groupKey: string, details: string) {
+    const next = { ...detailsByGroup };
+    if (details) next[groupKey] = details;
+    else delete next[groupKey];
+    setDetailsByGroup(next);
+    handoff?.write(next);
+  }
+
   function changeQuantity(id: string, quantity: number, trigger: HTMLButtonElement) {
     if (quantity === 0 && document.activeElement === trigger) removeTrigger.current = trigger;
-    setReviewed(undefined);
+    clearReview();
     update(id, quantity);
   }
 
   const busy = action.working || checkout.working || resource.refreshing || !!resource.error;
+  const reviewingOrder = resource.data?.groups.some(group =>
+    reviewed?.groupKey === `${group.provider_id}:${group.currency}` && reviewed.quote === group.quote);
   return <div className="workspace-page customer-checkout">
-    <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }}>
-      <ResourceLink className="workspace-inline-link" href="/app/offerings">Continue browsing</ResourceLink>
+    <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }}
+      back={handoff && !reviewingOrder && <WorkspaceBack href={handoff.href} label="Back to Water Can" disabled={busy} />}>
+      {!handoff && <ResourceLink className="workspace-inline-link" href="/app/offerings">Continue browsing</ResourceLink>}
     </WorkspacePageHeading>
     <ResourceState {...resource} label="cart"
       empty={resource.data?.lines.length === 0 && !checkout.message ? "Your cart is empty." : undefined} />
@@ -272,15 +318,25 @@ export function CustomerCart() {
           {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line.id, 0, event.currentTarget); }}>Remove</button>}
         </li>)}</ul>
         {reviewing && <div className="customer-checkout__review">
-          <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>
+          <div className="workspace-heading-with-back">
+            <WorkspaceBack label="Back to cart" onBack={() => history.back()} disabled={checkout.working} />
+            <h3 ref={reviewHeading} tabIndex={-1}>Review your order</h3>
+          </div>
           <label className="workspace-field">Additional instructions (optional)
-            <textarea className="workspace-input" value={details} maxLength={300} disabled={checkout.working} onChange={event => { const value = event.target.value; setDetailsByGroup(current => ({ ...current, [groupKey]: value })); }} />
+            <textarea className="workspace-input" value={details} maxLength={300} disabled={checkout.working}
+              onChange={event => updateDetails(groupKey, event.target.value)} />
           </label>
         </div>}
         <div className="offering-menu-row customer-checkout__total"><div><span className="workspace-muted">Order total</span><br /><strong>{money(group.total_minor, group.currency)}</strong></div>
-          {!reviewing ? <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={() => {
+          {!reviewing ? <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={event => {
             checkout.clearFeedback();
-            setReviewed({ groupKey, quote: group.quote });
+            reviewOpener.current = event.currentTarget;
+            focusReviewHeading.current = true;
+            const review = { groupKey, quote: group.quote };
+            const entry = { ...history.state, customerCartReviewStep: true, customerCartReview: review };
+            if (history.state?.customerCartReviewStep) history.replaceState(entry, "");
+            else history.pushState(entry, "");
+            setReviewed(review);
             setPriceChanged(false);
           }}>Review order</button>
             : <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={() => {
@@ -289,9 +345,10 @@ export function CustomerCart() {
               previousPrices.current = new Map(lines.map(line => [line.id, `${line.currency}:${line.price_minor}`]));
               void checkout.run(async () => {
                 try { return await commerceAPI.checkout(zone, group, key, details.trim()); }
-                catch (error) { if (error instanceof ApiError && error.status === 409) { setReviewed(undefined); setPriceChanged(true); } throw error; }
+                catch (error) { if (error instanceof ApiError && error.status === 409) { clearReview(); setPriceChanged(true); } throw error; }
               }, async () => {
-                setReviewed(undefined);
+                clearReview();
+                updateDetails(groupKey, "");
                 await resource.invalidate([customerResources.orders], false, false);
                 return await resource.reconcile();
               }, "Order placed.", async () => {

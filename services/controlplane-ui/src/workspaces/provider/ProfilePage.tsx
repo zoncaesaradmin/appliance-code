@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { navigate } from "../../lib/navigate";
 import { customerWorkspaceHref } from "../../lib/workspace";
 import type { ProviderType } from "../../offerings/contracts";
 import { useAction, useResource } from "../../platform/useResource";
@@ -14,6 +15,10 @@ export function ProviderProfilePage({ choosingWorkType = false }: { choosingWork
   const [adding, setAdding] = useState(false);
   const creating = adding || providerCount === 0;
   const firstProfile = choosingWorkType && providerCount === 0;
+  function handleCreated() {
+    setAdding(false);
+    if (firstProfile && window.location.pathname === "/provider/profile") navigate("/provider", true);
+  }
   return <section className="workspace-page">
     <WorkspacePageHeading title="Profile">
       {!creating && <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>
@@ -22,7 +27,7 @@ export function ProviderProfilePage({ choosingWorkType = false }: { choosingWork
     </WorkspacePageHeading>
     {creating && providerCount === 0 && !firstProfile && <p><a href="/provider/office">Set up Zonity Admin Team</a></p>}
     {creating
-      ? <ProviderProfileForm key="new" firstProfile={firstProfile} onCancel={adding ? () => setAdding(false) : undefined} onCreated={() => setAdding(false)} />
+      ? <ProviderProfileForm key="new" firstProfile={firstProfile} onCancel={adding ? () => setAdding(false) : undefined} onCreated={handleCreated} />
       : !provider
         ? <p>Choose a provider to view its profile.</p>
         : provider.provider_type === "internal"

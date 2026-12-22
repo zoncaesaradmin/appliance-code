@@ -14,6 +14,24 @@ function element(tag, className) {
   return node;
 }
 
+export function createWorkspaceBack({ label, href, onBack }) {
+  const control = element(href ? "a" : "button", "zon-workspace-back");
+  if (href) control.href = href;
+  else {
+    control.type = "button";
+    control.onclick = onBack;
+  }
+  control.setAttribute("aria-label", label);
+  control.title = label;
+  const icon = element("img", "zon-workspace-back__icon");
+  icon.src = new URL("back.svg", import.meta.url).href;
+  icon.alt = "";
+  icon.width = 20;
+  icon.height = 20;
+  control.append(icon);
+  return control;
+}
+
 // Supply context only after resolving the active scope from a platform read.
 export function mountWorkspaceHeader(header, { backHref, backLabel = "Dashboard", title, actions }) {
   const inner = element("div", "zon-workspace-header__inner");

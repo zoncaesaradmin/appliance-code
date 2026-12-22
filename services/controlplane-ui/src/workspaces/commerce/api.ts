@@ -11,6 +11,8 @@ export type MenuItem = {
 export type MenuProductUpdate = components["schemas"]["ProviderMenuProductUpdate"];
 export type MenuPricingScope = operations["getProviderMenuPricing"]["parameters"]["query"];
 type MenuPricing = operations["getProviderMenuPricing"]["responses"][200]["content"]["application/json"];
+export type ZonityPriceOverride = components["schemas"]["ProviderZonityPriceOverride"];
+type ZonityPricePage = operations["listProviderMenuZonityPrices"]["responses"][200]["content"]["application/json"];
 type WaterKhata = components["schemas"]["WaterKhataStatement"];
 type WaterPayment = operations["recordProviderWaterKhataPayment"]["requestBody"]["content"]["application/json"];
 export type Zonity = components["schemas"]["OfferingZonityOption"];
@@ -57,6 +59,10 @@ export const commerceAPI = {
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   pricingZonities: (provider: string, query: string, signal: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, q: query }, { signal }),
+  zonityPriceOverrides: (provider: string, item: string, signal: AbortSignal) => collectPages(async cursor => {
+    const page = await call<ZonityPricePage>("provider", "menu-zonity-prices", { provider_id: provider, item_id: item, cursor: cursor ?? "" }, { signal });
+    return { items: page.overrides, nextCursor: page.next_cursor };
+  }, signal),
   pricingCustomers: (provider: string, signal: AbortSignal) =>
     call<operations["listProviderPricingCustomers"]["responses"][200]["content"]["application/json"]>("provider", "pricing-customers", { provider_id: provider }, { signal }),
   menuPricing: (scope: MenuPricingScope, signal: AbortSignal) => call<MenuPricing>("provider", "menu-pricing", scope, { signal }),

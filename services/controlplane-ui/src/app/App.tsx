@@ -19,6 +19,7 @@ import {
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
 import { applicationAuth } from "../lib/applicationAuth";
 import { providerAuth, type ProviderSessionStatus } from "../lib/providerAuth";
+import { clearWaterCanCheckout } from "../lib/waterCanCheckout";
 import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
 import type { AppShellState } from "./AppShellState";
@@ -61,7 +62,12 @@ export function App(): React.JSX.Element {
     const expired = (event: Event) => {
       const audience = (event as CustomEvent<string>).detail;
       if (audience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); navigate("/provider/login", true); }
-      else if (audience === "customer") { cookieGeneration.current.app++; setApplicationAuthenticated(false); navigate("/app/login", true); }
+      else if (audience === "customer") {
+        clearWaterCanCheckout();
+        cookieGeneration.current.app++;
+        setApplicationAuthenticated(false);
+        navigate("/app/login", true);
+      }
       else if (audience === "console" || audience === "operator") {
         clearAuth(); setShellState((current) => ({ ...current, session: null }));
         navigate(audience === "operator" ? "/operator/login" : "/console/login", true);
@@ -70,7 +76,11 @@ export function App(): React.JSX.Element {
     const reset = (event: Event) => {
       const audience = (event as CustomEvent<string>).detail;
       if (audience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); }
-      else if (audience === "customer") { cookieGeneration.current.app++; setApplicationAuthenticated(false); }
+      else if (audience === "customer") {
+        clearWaterCanCheckout();
+        cookieGeneration.current.app++;
+        setApplicationAuthenticated(false);
+      }
     };
     window.addEventListener("zon-resource-expired", expired);
     window.addEventListener("zon-resource-session", reset);
@@ -348,6 +358,7 @@ export function App(): React.JSX.Element {
   }
 
   async function handleApplicationLogout(): Promise<void> {
+    clearWaterCanCheckout();
     setApplicationAuthenticated(false);
     navigate("/app/login", true);
     await applicationAuth.logout().catch(() => undefined);

@@ -64,6 +64,14 @@ func (contractZones) Search(context.Context, string, string, int) (commerce.Zoni
 	return commerce.ZonityPage{Zonities: []commerce.ZonityOption{{ID: "zone-a", Name: "North Court"}}, Total: 1}, nil
 }
 
+func (z *contractZones) Zonity(ctx context.Context, account, id string) (commerce.ZonityOption, error) {
+	if err := z.Validate(ctx, account, id); err != nil {
+		return commerce.ZonityOption{}, err
+	}
+	names := map[string]string{"zone-a": "North Court", "zone-b": "South Court"}
+	return commerce.ZonityOption{ID: id, Name: names[id]}, nil
+}
+
 func (contractZones) Nearby(_ context.Context, account string, search foundation.ZonitySearch, offset int, selected []string) (commerce.ZonityPage, error) {
 	if account != "operator-a" || search.Latitude == nil || *search.Latitude != 12.72 ||
 		search.Longitude == nil || *search.Longitude != 77.71 {
@@ -652,6 +660,15 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		var rate commerce.MenuPricing
 		zoneQuery := pricing + "?provider_id=" + contractProvider + "&item_id=" + refill.ID + "&geo_zone_id=zone-a"
+		const zonityPrices = "/api/provider/v1/offering/menu-zonity-prices"
+		priceList := zonityPrices + "?provider_id=" + contractProvider + "&item_id=" + refill.ID
+		request("GET", priceList, "", "customer", 403)
+		request("GET", zonityPrices+"?provider_id="+contractOtherProvider+"&item_id="+refill.ID, "", "provider", 404)
+		var overrides commerce.ZonityPricePage
+		decode(success("GET", priceList, "", "provider", 200), &overrides)
+		if overrides.Overrides == nil || len(overrides.Overrides) != 0 {
+			t.Fatalf("expected an empty overrides array: %+v", overrides)
+		}
 		request("GET", pricing+"?provider_id=33333333333333333333333333333333&item_id="+refill.ID+"&geo_zone_id=zone-a", "", "provider", 403)
 		request("PUT", pricing, `{`, "provider", 400)
 		request("PUT", pricing, encode(commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-a"}), "provider", 400)
@@ -668,6 +685,24 @@ func TestOfferingHTTPContract(t *testing.T) {
 		zoneKey := commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-a"}
 		request("PUT", pricing, write(zoneKey, -500), "provider", 400)
 		success("PUT", pricing, write(zoneKey, 4600), "provider", 204)
+		secondZoneKey := commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-b"}
+		success("PUT", pricing, write(secondZoneKey, 0), "provider", 204)
+		setCoverage("water-can", "zone-b", false)
+		decode(success("GET", priceList, "", "provider", 200), &overrides)
+		if len(overrides.Overrides) != 2 || overrides.Overrides[0] != (commerce.ZonityPriceOverride{
+			ZoneID: "zone-a", Name: "North Court", Amount: 4600, Currency: "INR", Editable: true,
+		}) || overrides.Overrides[1] != (commerce.ZonityPriceOverride{
+			ZoneID: "zone-b", Name: "South Court", Amount: 0, Currency: "INR", Editable: false,
+		}) {
+			t.Fatalf("unexpected configured overrides: %+v", overrides)
+		}
+		request("PUT", pricing, write(secondZoneKey, 200), "provider", 404)
+		success("PUT", pricing, write(secondZoneKey, nil), "provider", 204)
+		setCoverage("water-can", "zone-b", true)
+		decode(success("GET", priceList, "", "provider", 200), &overrides)
+		if len(overrides.Overrides) != 1 || overrides.Overrides[0].ZoneID != "zone-a" {
+			t.Fatalf("reset left a saved override: %+v", overrides)
+		}
 		readRate := func(user, zone string) commerce.MenuItem {
 			t.Helper()
 			page, err := c.CustomerMenus(foundation.WithOperatorAccount(t.Context(), "operator-a"), user, zone, "water-can", contractProvider, "", "")

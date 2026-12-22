@@ -507,7 +507,18 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
     const path = new URL(request.url()).pathname;
     if (request.method() === "GET" && /\/offering\/(menu-items|pricing-customers|menu-pricing)$/.test(path)) pricingReads.push(path);
   });
-  let current: number | null = null;
+  let current: number | null = 3800;
+  let rejectZonityRate = true;
+  let zonitySearches = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/provider/v1/offering/menu-zonities") zonitySearches++;
+  });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-zonity-prices", route => {
+    expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({ provider_id: "laundry-shop", item_id: "refill" });
+    return route.fulfill({ json: { overrides: current === null ? [] : [
+      { geo_zone_id: "greenwood", name: locality, amount_minor: current, currency: "INR", editable: true }
+    ] } });
+  });
   await page.route(url => url.pathname === "/api/provider/v1/offering/menu-pricing", route => {
     if (route.request().method() === "PUT") {
       const body = route.request().postDataJSON();
@@ -523,6 +534,10 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
         return route.fulfill({ status: 204 });
       }
       expect(body).toEqual({ provider_id: "laundry-shop", item_id: "refill", geo_zone_id: "greenwood", amount_minor: body.amount_minor });
+      if (rejectZonityRate) {
+        rejectZonityRate = false;
+        return route.fulfill({ status: 503, json: { detail: "Could not save the Zonity price. Try again." } });
+      }
       current = body.amount_minor;
       return route.fulfill({ status: 204 });
     }
@@ -542,19 +557,55 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   const trigger = page.getByRole("button", { name: "Zonity price for Water refill · 20 L" });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: /Zonity price/ });
-  await dialog.getByRole("combobox", { name: "Zonity", exact: true }).selectOption("greenwood");
-  await dialog.getByRole("spinbutton", { name: "Price per can (INR)" }).fill("40");
-  await dialog.getByRole("button", { name: "Save rate" }).click();
-  await expect(dialog.getByText("Rate saved for future orders.")).toBeVisible();
-  expect(current).toBe(4000);
+  const table = dialog.getByRole("table", { name: "Saved Zonity prices" });
+  const edit = table.getByRole("button", { name: `Manage price for ${locality}` });
+  const price = dialog.getByRole("spinbutton", { name: "Price per can (INR)" });
+  const saveZonityRate = dialog.getByRole("button", { name: "Save rate" });
+  await expect(table.getByRole("columnheader")).toHaveText(["Zonity", "Price"]);
+  await expect(table.getByRole("cell")).toHaveText("₹38.00");
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  expect(zonitySearches).toBe(0);
   await noOverflow(page);
   await accessibility(page);
   await capture(page, "provider-320-water-zonity-price");
-  await dialog.getByRole("button", { name: "Use supplier default" }).click();
-  await expect(dialog.getByRole("spinbutton", { name: "Price per can (INR)" })).toHaveValue("");
+  await edit.click();
+  await expect(price).toHaveValue("38");
+  await dialog.getByRole("button", { name: "Back to prices" }).click();
+  await expect(edit).toBeFocused();
+  await edit.press("Enter");
+  await price.fill("40");
+  await saveZonityRate.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Could not save the Zonity price. Try again.");
+  await expect(price).toHaveValue("40");
+  await saveZonityRate.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(current).toBe(4000);
+
+  await page.setViewportSize(wide);
+  await trigger.click();
+  await expect(table.getByRole("cell")).toHaveText("₹40.00");
+  await accessibility(page);
+  await capture(page, "provider-1440-water-zonity-price");
+  await edit.click();
+  await dialog.getByRole("button", { name: "Use base price" }).click();
+  await expect(dialog).toHaveCount(0);
   expect(current).toBeNull();
+  await trigger.click();
+  await expect(dialog.getByText("No Zonity price overrides yet.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Add Zonity price", exact: true }).click();
+  await expect(dialog.getByRole("searchbox", { name: "Find a Zonity" })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Zonity", exact: true }).selectOption("greenwood");
+  await expect(price).toHaveValue("");
+  await price.fill("41");
+  await saveZonityRate.click();
+  await expect(dialog).toHaveCount(0);
+  expect(current).toBe(4100);
+  await trigger.click();
+  await expect(table.getByRole("cell")).toHaveText("₹41.00");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 720 });
 
   const pricingTrigger = page.getByRole("button", { name: "Customer pricing", exact: true });
   const waterMenu = page.getByRole("listitem").filter({ has: pricingTrigger });
