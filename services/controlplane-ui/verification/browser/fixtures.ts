@@ -47,6 +47,7 @@ type Scenario = {
   multipleBusinesses?: boolean;
   failUpdate?: boolean;
   retryCheckout?: boolean;
+  waterCanCart?: boolean;
   readOnly?: boolean;
   operator?: boolean;
   fullOperatorNavigation?: boolean;
@@ -67,11 +68,18 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
       let failActivityContinuation = !!scenario.pagedActivity && !!scenario.failRefresh;
       let quantity = journey === "checkout" ? 1 : 0;
       let cartVersion = 1;
-      let price = item.price_minor;
+      const cartItem = scenario.waterCanCart ? {
+        ...item, provider_id: "water-supply", offering_slug: "water-can",
+        id: "water-can-item", product_id: "water-can", name: "Drinking water can",
+        description: "", variant: "25 Litre", price_minor: 4800,
+        base_price_minor: 4000, customer_adjustment_minor: 800
+      } : item;
+      const cartProvider = scenario.waterCanCart ? "Greenwood Waters" : business;
+      let price = cartItem.price_minor;
       let menuItems = scenario.empty ? [] : [item];
       let enabled = false;
       let failCoverageRefresh = journey === "coverage" && !!scenario.failRefresh;
-      const quote = () => `laundry-quote-${cartVersion}`;
+      const quote = () => `cart-quote-${cartVersion}`;
       const search = { latitude: 12.97, longitude: 77.59, radius_km: 10 };
       const menuOffering = {
         slug: laundry.offering_slug, name: laundry.name, menu_enabled: true, enabled: true,
@@ -127,9 +135,9 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
               if (journey === "checkout" && failRead) { failRead = false; return unavailable(); }
               return reply({
                 version: cartVersion,
-                lines: quantity ? [{ ...item, price_minor: price, quantity, available: true }] : [],
-                groups: quantity ? [{ provider_id: laundry.provider_id, provider_name: business,
-                  currency: item.currency, total_minor: price * quantity, quote: quote(), available: true }] : []
+                lines: quantity ? [{ ...cartItem, price_minor: price, quantity, available: true }] : [],
+                groups: quantity ? [{ provider_id: cartItem.provider_id, provider_name: cartProvider,
+                  currency: cartItem.currency, total_minor: price * quantity, quote: quote(), available: true }] : []
               });
             case "/api/offering/v1/menus": {
               const slug = url.searchParams.get("offering_slug");
@@ -229,7 +237,7 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
         }
         if (journey === "checkout" && method === "PUT" && path === "/api/offering/v1/cart") {
           const body = request.postDataJSON();
-          if (body.geo_zone_id === "greenwood" && body.item_id === item.id && body.version === cartVersion) {
+          if (body.geo_zone_id === "greenwood" && body.item_id === cartItem.id && body.version === cartVersion) {
             quantity = body.quantity;
             cartVersion++;
             return route.fulfill({ status: 204 });
@@ -237,7 +245,7 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
         }
         if (journey === "checkout" && method === "POST" && path === "/api/offering/v1/purchases") {
           const body = request.postDataJSON();
-          if (quantity > 0 && body.geo_zone_id === "greenwood" && body.provider_id === laundry.provider_id &&
+          if (quantity > 0 && body.geo_zone_id === "greenwood" && body.provider_id === cartItem.provider_id &&
               body.quote === quote() && request.headers()["idempotency-key"]) {
             if (failUpdate) {
               failUpdate = false;
@@ -247,8 +255,10 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
               return reply({ title: "Quote changed", status: 409 }, 409);
             }
             const total = price * quantity;
-            activity = [{ ...firstOrder, total_minor: total, fulfillment_details: body.fulfillment_details,
-              lines: [{ ...firstOrder.lines[0], quantity, line_total_minor: total }] }];
+            activity = [{ ...firstOrder, provider_id: cartItem.provider_id, provider_name: cartProvider,
+              offering_slug: cartItem.offering_slug, offering_name: scenario.waterCanCart ? "Water Can" : firstOrder.offering_name,
+              total_minor: total, fulfillment_details: body.fulfillment_details,
+              lines: [{ ...firstOrder.lines[0], offering_name: cartItem.name, quantity, line_total_minor: total }] }];
             quantity = 0;
             cartVersion++;
             return reply({ id: firstOrder.purchase_id }, 201);

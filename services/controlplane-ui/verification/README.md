@@ -80,7 +80,7 @@ Use a device and screen reader to verify announcements and touch exploration.
   headers, visible provider access statuses, and semantic operator review
   badges. Captures cover 320px and desktop layouts. Order, catalog, and
   outreach checks continue to exercise status changes during writes.
-- The commerce browser tests exercise Activity feedback, checkout review and
+- The commerce browser tests exercise Activity feedback, direct cart confirmation and
   quote recovery, menu item creation, and coverage toggles against the same
   local fixture server. Checkout verifies both a new key for a changed quote
   and reuse of the same key for an explicit retry of the same order intent.

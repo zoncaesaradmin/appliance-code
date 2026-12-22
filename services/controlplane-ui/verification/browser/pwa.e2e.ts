@@ -309,7 +309,7 @@ test("shared commerce stays discoverable and orderable without mini-apps", async
   await page.getByRole("button", { name: "Add Laundry wash 5 kg" }).click();
   await expect(page.getByRole("group", { name: "Quantity for Laundry wash 5 kg" }).getByRole("status")).toHaveText("1");
   await page.getByRole("link", { name: "Cart, 1 item", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Review order" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm order" })).toBeVisible();
   await expect(page.getByText("Laundry wash · 5 kg", { exact: true })).toBeVisible();
   await accessibility(page);
   for (const viewport of [phone, wide]) {
@@ -795,6 +795,49 @@ test("provider adjusts the first submitted Water Can order before accepting", as
   await expect(card.getByText("Accepted", { exact: true })).toBeVisible();
 });
 
+test("provider can confirm ordered Water Can quantities without editing", async ({ page, arrange }) => {
+  await arrange();
+  const order = {
+    id: "water-order", purchase_id: "water-receipt", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
+    status: "accepted", currency: "INR", total_minor: 11000, created_at: "2026-12-01T10:00:00Z",
+    lines: [
+      { line_number: 1, offering_name: "Refill 10 L", quantity: 2, unit_price_minor: 3000, line_total_minor: 6000 },
+      { line_number: 2, offering_name: "Refill 25 L", quantity: 1, unit_price_minor: 5000, line_total_minor: 5000 }
+    ]
+  };
+  const submissions: unknown[] = [];
+  await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
+    if (route.request().method() === "PATCH") {
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { orders: submissions.length ? [] : [order] } });
+  });
+  const narrow = { width: 320, height: 800 };
+  await page.setViewportSize(narrow);
+  await page.goto("/provider/work");
+  await page.locator("summary").filter({ hasText: "Water Can" }).click();
+  await page.getByRole("button", { name: "Mark completed" }).click();
+  const confirm = page.getByRole("button", { name: "Confirm delivery" });
+  await expect(page.getByRole("spinbutton", { name: "Refill 10 L (2 ordered)" })).toHaveValue("2");
+  await expect(page.getByRole("spinbutton", { name: "Refill 25 L (1 ordered)" })).toHaveValue("1");
+  await expect(page.getByText(/Final delivery charge.*110\.00/)).toBeVisible();
+  for (const viewport of [narrow, wide]) {
+    await page.setViewportSize(viewport);
+    await confirm.scrollIntoViewIfNeeded();
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `provider-${viewport.width}-water-delivery-defaults`);
+  }
+  await confirm.click();
+  await expect(page.getByText("Status updated.")).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  expect(submissions).toEqual([{
+    provider_id: order.provider_id, order_id: order.id, status: "accepted", next_status: "fulfilled",
+    delivered_lines: [{ line_number: 1, quantity: 2 }, { line_number: 2, quantity: 1 }]
+  }]);
+});
+
 test("provider settles extra Water Can deliveries at the saved rate for Work, Activity and khata", async ({ page, arrange }) => {
   await arrange();
   let order = {
@@ -872,7 +915,11 @@ test("provider settles extra Water Can deliveries at the saved rate for Work, Ac
   await expect(original.locator("strong").filter({ hasText: /70\.00/ })).toBeVisible();
   await page.getByRole("button", { name: "Mark completed" }).click();
   const count = page.getByRole("spinbutton", { name: "Refill 10 L (2 ordered)" });
+  await expect(count).toHaveValue("2");
+  await count.clear();
+  await page.getByRole("button", { name: "Confirm delivery" }).click();
   await expect(count).toHaveValue("");
+  expect(await count.evaluate(input => (input as HTMLInputElement).validity.valueMissing)).toBe(true);
   await count.fill("0");
   await page.getByRole("button", { name: "Confirm delivery" }).click();
   await expect(page.getByText("Enter at least one delivered can.")).toBeVisible();

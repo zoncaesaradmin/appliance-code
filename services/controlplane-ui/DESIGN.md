@@ -966,10 +966,10 @@ shows submitted feedback; operators may complete orders and viewers remain
 read-only.
 
 The cart, Menus, and coverage screens use a shared heading with explicit
-locality or business scope. In checkout, separate the provider total from
-unit prices and focus the review heading after Review order. A changed quote
-gets a focused recovery message and a fresh review. Keep notes with their
-provider group and offer Activity after confirmation.
+locality or business scope. Put Back at the top of checkout and show quantities,
+the provider total, and **Confirm order** in each cart card. A changed quote
+gets a focused recovery message and requires a new confirmation. Offer Activity
+after confirmation.
 
 Menus keeps long item names readable at phone widths and shows save feedback
 in the editor. Coverage shows the configured radius, a textual enabled count,

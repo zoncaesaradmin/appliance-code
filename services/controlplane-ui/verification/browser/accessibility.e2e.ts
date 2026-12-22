@@ -2,7 +2,7 @@ import type { Locator } from "@playwright/test";
 import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 const workspaces = [
-  { journey: "checkout", path: "/app/cart", nav: "Activity", destination: "Activity", first: "Continue browsing" },
+  { journey: "checkout", path: "/app/cart", nav: "Activity", destination: "Activity", first: "Back to offerings" },
   { journey: "menus", path: "/provider/menus", nav: "Work", destination: "Work", first: "Zonities we serve" },
   { journey: "catalog", path: "/operator/offerings", nav: "Offering requests", destination: "Offering access requests", first: "Laundry pickup for external providers" }
 ] as const;
@@ -70,20 +70,18 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 1440, height: 900 
         await expect(firstControl).toBeFocused();
       }
       if (workspace.journey === "checkout") {
-        await main.getByRole("button", { name: "Review order" }).press("Enter");
-        await expect(main.getByRole("heading", { name: "Review your order" })).toBeFocused();
         await page.keyboard.press("Tab");
-        const notes = main.getByRole("textbox", { name: "Additional instructions (optional)" });
-        await expect(notes).toBeFocused();
-        await expect(notes).toHaveCSS("outline-style", "solid");
-        await expectFieldContrast(notes);
+        await expect(main.getByRole("button", { name: "Remove one Wash and fold" })).toBeFocused();
         await page.keyboard.press("Tab");
-        const place = main.getByRole("button", { name: "Place order", exact: true });
-        await expect(place).toBeFocused();
-        await expect(place).toBeInViewport({ ratio: 1 });
+        await expect(main.getByRole("button", { name: "Add one Wash and fold" })).toBeFocused();
+        await page.keyboard.press("Tab");
+        const confirm = main.getByRole("button", { name: "Confirm order", exact: true });
+        await expect(confirm).toBeFocused();
+        await expect(confirm).toHaveCSS("outline-style", "solid");
+        await expect(confirm).toBeInViewport({ ratio: 1 });
         if (viewport.width === 320) {
           const bottomNav = page.getByRole("navigation", { name: "Customer workspace" });
-          const target = (await place.boundingBox())!;
+          const target = (await confirm.boundingBox())!;
           expect(target.y + target.height).toBeLessThanOrEqual((await bottomNav.boundingBox())!.y);
         }
         await capture(page, `customer-checkout-keyboard-${viewport.width}`);
@@ -119,8 +117,8 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 1440, height: 900 
     await page.getByRole("button", { name: "Remove one Wash and fold", exact: true }).press("Enter");
     await expect(page.getByText("Your cart is empty.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cart", exact: true })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Continue browsing" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("main").getByRole("link", { name: "Back to offerings" })).toBeFocused();
   });
 
   test(`operator user form has visible and readable keyboard focus at ${viewport.width}px`, async ({ page, arrange }) => {

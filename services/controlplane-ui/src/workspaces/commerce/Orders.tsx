@@ -241,9 +241,12 @@ function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
   order: Order; saving: boolean; onCancel: () => void; onConfirm: (lines: DeliveredLine[]) => void;
 }) {
   const [problem, setProblem] = useState("");
-  const [quantities, setQuantities] = useState<Record<number, string>>({});
-  const counts = order.lines.map(line => ({
-    line_number: line.line_number, quantity: Number(quantities[line.line_number] || NaN)
+  const [edits, setEdits] = useState<Record<number, string>>({});
+  const fields = order.lines.map(line => ({
+    line, value: edits[line.line_number] ?? String(line.quantity)
+  }));
+  const counts = fields.map(({ line, value }) => ({
+    line_number: line.line_number, quantity: value === "" ? NaN : Number(value)
   }));
   const complete = counts.every(({ quantity }) => Number.isInteger(quantity) && quantity >= 0 && quantity <= maxWaterDeliveryQuantity);
   const amount = counts.reduce((total, line, index) => total + line.quantity * order.lines[index].unit_price_minor, 0);
@@ -257,13 +260,13 @@ function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
     setProblem("");
     onConfirm(counts);
   }}>
-    <p>Enter the final quantity delivered for each item. Enter 0 for any undelivered item.</p>
-    {order.lines.map(line => <label className="workspace-field" key={line.line_number}>
+    <p>Adjust the quantities if needed. Enter 0 for any undelivered item.</p>
+    {fields.map(({ line, value }) => <label className="workspace-field" key={line.line_number}>
       {line.offering_name} ({line.quantity} ordered)
       <input className="workspace-input" name={String(line.line_number)} type="number" min="0" max={maxWaterDeliveryQuantity} step="1"
-        required disabled={saving} value={quantities[line.line_number] ?? ""} onChange={event => {
-          const value = event.currentTarget.value;
-          setQuantities(current => ({ ...current, [line.line_number]: value }));
+        required disabled={saving} value={value} onChange={event => {
+          const entered = event.currentTarget.value;
+          setEdits(current => ({ ...current, [line.line_number]: entered }));
           setProblem("");
         }} />
     </label>)}

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { accessibility, business, capture, expect, locality, noOverflow, test } from "./fixtures";
+import { accessibility, business, capture, expect, expectIconControl, locality, noOverflow, test } from "./fixtures";
 
 const phone = { width: 360, height: 800 };
 const narrow = { width: 320, height: 800 };
@@ -71,7 +71,7 @@ test("Activity recovers a receipt read and preserves failed feedback", async ({ 
   await expect(feedback).toHaveValue("Pickup was straightforward.");
 });
 
-test("checkout requires a fresh review after a quote change and opens Activity after confirmation", async ({ page, arrange }) => {
+test("checkout requires a fresh confirmation after a quote change and opens Activity after confirmation", async ({ page, arrange }) => {
   await arrange({ journey: "checkout", failRead: true, failUpdate: true });
   const submissions: { key: string; instructions: string }[] = [];
   page.on("request", request => {
@@ -86,36 +86,30 @@ test("checkout requires a fresh review after a quote change and opens Activity a
   await page.getByRole("button", { name: "Retry cart" }).click();
   await page.getByRole("button", { name: "Add one Wash and fold" }).click();
   await expect(page.getByText(/₹158/)).toBeVisible();
-  const review = page.getByRole("button", { name: "Review order" });
-  const place = page.getByRole("button", { name: "Place order" });
-  await expect(place).toHaveCount(0);
-  await review.click();
-  await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
-  const details = page.getByRole("textbox", { name: "Additional instructions (optional)" });
-  await details.fill("Collect from reception.");
-  await inspectLayouts(page, "checkout-review");
-  if (process.env.UI_COMPARE) await expect(page).toHaveScreenshot("checkout-review-360.png");
-  await place.click();
-  await expect(page.getByRole("alert")).toContainText("Review the updated order");
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  await expect(confirm).toBeEnabled();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await inspectLayouts(page, "checkout-confirm");
+  if (process.env.UI_COMPARE) await expect(page).toHaveScreenshot("checkout-confirm-360.png");
+  await confirm.click();
+  await expect(page.getByRole("alert")).toContainText("Check the updated total before confirming");
   await expect(page.getByRole("alert")).toBeFocused();
   await expect(page.getByText(/₹178/)).toBeVisible();
-  await expect(place).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
   await expect(page.getByText("Order placed.")).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
   await capture(page, "checkout-changed-quote-360");
-  await review.click();
-  await expect(details).toHaveValue("Collect from reception.");
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await place.click();
+  await confirm.click();
   await expect(page.getByText("Order placed.")).toBeVisible();
-  expect(submissions.map(entry => entry.instructions)).toEqual(["Collect from reception.", "Collect from reception."]);
+  expect(submissions.map(entry => entry.instructions)).toEqual(["", ""]);
   expect(new Set(submissions.map(entry => entry.key)).size).toBe(2);
   await page.getByRole("link", { name: "View activity" }).click();
   await expect(page).toHaveURL(/\/app\/activity$/);
   await expect(page.locator("summary").filter({ hasText: "Laundry pickup" })).toContainText("Submitted");
 });
 
-test("Water Can checkout returns to the supplier and keeps instructions through Back", async ({ page, arrange }) => {
-  await arrange({ journey: "checkout" });
+test("Water Can cart can return to the supplier or remove its last item", async ({ page, arrange }) => {
+  await arrange({ journey: "checkout", waterCanCart: true });
   const id = "6b048e3a815540f490ec152bb7af07c9";
   const waterCan = `/app/mini-apps/water-can/?zone_id=greenwood&checkout_id=${id}&supplier_id=water-supply`;
   const cart = `/app/cart?zone_id=greenwood&source=water-can&checkout_id=${id}&supplier_id=water-supply`;
@@ -125,40 +119,35 @@ test("Water Can checkout returns to the supplier and keeps instructions through 
   await page.setViewportSize(narrow);
   await page.goto(waterCan);
   await page.getByRole("link", { name: "View cart" }).click();
-  const cartHeading = page.locator("header").filter({ has: page.getByRole("heading", { name: "Cart", exact: true }) });
-  const supplierBack = cartHeading.getByRole("link", { name: "Back to Water Can" });
+  const cartHeading = page.getByRole("heading", { name: "Cart", exact: true });
+  const supplierBack = page.getByRole("main").getByRole("link", { name: "Back to Water Can" });
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  await expect(confirm).toBeEnabled();
   await expect(supplierBack).toHaveAttribute("href", waterCan);
-  const review = page.getByRole("button", { name: "Review order" });
-  const details = page.getByRole("textbox", { name: "Additional instructions (optional)" });
-  await review.click();
-  await details.fill("Leave at reception.");
-  const cartBack = cartHeading.getByRole("button", { name: "Back to cart" });
-  await expect(cartBack).toBeVisible();
-  await expect(supplierBack).toHaveCount(0);
-  await cartBack.scrollIntoViewIfNeeded();
-  await noOverflow(page);
-  await accessibility(page);
-  await capture(page, "water-can-checkout-back-320");
-  await page.setViewportSize(desktop);
-  await capture(page, "water-can-checkout-back-1440");
-  await page.setViewportSize(narrow);
-  await cartBack.click();
-  await expect(review).toBeFocused();
-  await review.click();
-  await expect(details).toHaveValue("Leave at reception.");
+  await expectIconControl(supplierBack, "Back to Water Can");
+  for (const viewport of [narrow, desktop]) {
+    await page.setViewportSize(viewport);
+    const back = (await supplierBack.boundingBox())!;
+    expect(back.y + back.height).toBeLessThan((await cartHeading.boundingBox())!.y);
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `water-can-cart-${viewport.width}`);
+  }
+
   await page.goBack();
-  await expect(review).toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname + url.search === waterCan);
+  await page.goForward();
   await supplierBack.click();
   await expect(page).toHaveURL(url => url.pathname + url.search === waterCan);
   await page.getByRole("link", { name: "View cart" }).click();
-  await review.click();
-  await expect(details).toHaveValue("Leave at reception.");
-  await page.getByRole("button", { name: "Place order" }).click();
-  await expect(page.getByText("Order placed.")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("zonited.water-can.checkout") ?? "null")?.details ?? {})).toEqual({});
+  await page.getByRole("button", { name: "Remove one Drinking water can" }).click();
+  await expect(page.getByText("Your cart is empty.")).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText("Order placed.")).toHaveCount(0);
+  await expect(supplierBack).toBeEnabled();
 });
 
-test("checkout retries the same reviewed intent after an unavailable response", async ({ page, arrange }) => {
+test("checkout retries the same order after an unavailable response", async ({ page, arrange }) => {
   await arrange({ journey: "checkout", failUpdate: true, retryCheckout: true });
   const keys: string[] = [];
   page.on("request", request => {
@@ -167,14 +156,13 @@ test("checkout retries the same reviewed intent after an unavailable response", 
   });
   await page.setViewportSize(phone);
   await page.goto("/app/cart");
-  await page.getByRole("button", { name: "Review order" }).click();
-  const place = page.getByRole("button", { name: "Place order" });
-  await place.click();
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  await confirm.click();
   await expect(page.getByRole("alert")).toContainText("Temporarily unavailable");
   await expect(page.getByText("Order placed.")).toHaveCount(0);
-  await expect(place).toBeEnabled();
+  await expect(confirm).toBeEnabled();
   expect(keys).toHaveLength(1);
-  await place.click();
+  await confirm.click();
   await expect(page.getByText("Order placed.")).toBeVisible();
   expect(keys).toEqual([keys[0], keys[0]]);
 });

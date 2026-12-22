@@ -43,7 +43,7 @@ for (const [journey, path, settled] of [
 
 for (const [journey, path, settled] of [
   ["activity", "/app/activity", "Laundry pickup · Completed"],
-  ["checkout", "/app/cart", "Review order"],
+  ["checkout", "/app/cart", "Confirm order"],
   ["menus", "/provider/menus", "Wash and fold"],
   ["coverage", "/provider/zonities", "Greenwood Residency"]
 ] as const) {
@@ -53,7 +53,6 @@ for (const [journey, path, settled] of [
       await page.setViewportSize(size);
       await page.goto(path);
       await expect(page.locator("main").getByText(settled, { exact: journey !== "activity" })).toBeVisible();
-      if (journey === "checkout") await page.getByRole("button", { name: "Review order" }).click();
       await capture(page, `${journey}-${size.width}`);
     }
   });

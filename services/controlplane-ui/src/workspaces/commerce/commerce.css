@@ -123,8 +123,6 @@
 
 .customer-checkout__line { column-gap: var(--workspace-space-2); }
 .customer-checkout__item { flex: 1 1 8rem; min-inline-size: 0; }
-.customer-checkout__review { display: grid; gap: var(--workspace-space-3); }
-.customer-checkout__review textarea { font-weight: 400; }
 .customer-checkout__total { padding-block-start: var(--workspace-space-3); border-block-start: 1px solid var(--workspace-border); }
 .customer-checkout__confirmation { padding: var(--workspace-space-3) var(--workspace-space-4); background: var(--workspace-secondary); border-radius: var(--workspace-radius); }
 
