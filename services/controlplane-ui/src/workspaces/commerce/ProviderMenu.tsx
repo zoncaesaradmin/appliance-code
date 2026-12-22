@@ -38,7 +38,6 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; opener: HTMLButtonElement | null }>();
   const [zonityPrice, setZonityPrice] = useState<{ item: MenuItem; opener: HTMLButtonElement }>();
   const [customerPrices, setCustomerPrices] = useState<HTMLButtonElement>();
-  const [customerPricingMessage, setCustomerPricingMessage] = useState("");
   const deleteCancel = useRef<HTMLButtonElement>(null);
   const menuHeader = useRef<HTMLElement>(null);
   const action = useAction();
@@ -118,7 +117,6 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
           onClick={event => openEditor({}, event.currentTarget)} disabled={stale || action.working || !!editor}>Add item</button>
       </div>}
     </header>}
-    {slug === "water-can" && !zonities && <ActionFeedback message={customerPricingMessage} />}
     <ResourceState {...resource} label="offering menu"
       empty={!zonities && resource.data?.length === 0 ? "No menu items yet." : undefined} />
     {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={stale || action.working} onSave={save} search={search} /> : <>
@@ -175,8 +173,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
     {!editor && !pendingDelete && feedback}
     {zonityPrice && <WaterPricing provider={provider} item={zonityPrice.item}
       opener={zonityPrice.opener} onClose={() => setZonityPrice(undefined)} />}
-    {customerPrices && <WaterPricing provider={provider} opener={customerPrices} onClose={() => setCustomerPrices(undefined)}
-      onAdjustmentSaved={setCustomerPricingMessage} />}
+    {customerPrices && <WaterPricing provider={provider} opener={customerPrices} onClose={() => setCustomerPrices(undefined)} />}
     {pendingDelete && <WorkspaceDialog title="Delete menu item?" size="compact" opener={pendingDelete.opener}
       fallbackFocus={menuHeader} initialFocus={deleteCancel} busy={action.working} onDismiss={dismissDelete}
       description={<>This will delete <strong>{pendingDelete.name}</strong> and all its variants.</>}

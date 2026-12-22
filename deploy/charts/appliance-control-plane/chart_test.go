@@ -1224,6 +1224,14 @@ func TestGeoTokenIsPreparedForAceSystemBeforeGeoWorkload(t *testing.T) {
 	if geoDeployment == nil || !strings.Contains(fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes")), "/data/zon/logs/geo-data-api") {
 		t.Fatal("Geo data API must retain its host-visible log mount")
 	}
+	geoVolumes := fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "volumes"))
+	geoEnv := fmt.Sprint(at(geoDeployment, "spec", "template", "spec", "containers"))
+	if !strings.Contains(geoVolumes, "/data/zon/geo/snapshots") || !strings.Contains(geoEnv, "GEO_SNAPSHOT_STORAGE_DIR") {
+		t.Fatal("Geo data API must store snapshots on the local appliance path when S3 is not configured")
+	}
+	if strings.Contains(geoEnv, "GEO_SNAPSHOT_STORAGE_PREFIX") {
+		t.Fatal("local Geo snapshots must use snapshot-id directories under /data/zon/geo/snapshots")
+	}
 	if findByKindAndName(appsDocs, "StatefulSet", "geo-postgres") != nil {
 		t.Fatal("Geo must use platform-postgres and must not render a second database server")
 	}

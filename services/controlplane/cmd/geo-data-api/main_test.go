@@ -45,6 +45,34 @@ func TestIdentityKeyFileDecodesMountedSecret(t *testing.T) {
 	}
 }
 
+func TestSnapshotStoreFromEnvUsesLocalDirectoryWhenS3IsUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GEO_SNAPSHOT_STORAGE_ENDPOINT", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_BUCKET", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_REGION", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_PREFIX", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_DIR", dir)
+	store, prefix, err := snapshotStoreFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store == nil || prefix != "" {
+		t.Fatalf("store=%v prefix=%q, want local store and empty prefix", store, prefix)
+	}
+}
+
+func TestSnapshotStoreFromEnvRejectsPartialS3Configuration(t *testing.T) {
+	t.Setenv("GEO_SNAPSHOT_STORAGE_ENDPOINT", "https://s3.example.test")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_BUCKET", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE", "")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE", "")
+	if _, _, err := snapshotStoreFromEnv(); err == nil {
+		t.Fatal("partial S3 configuration accepted")
+	}
+}
+
 func TestIdentityKeyFileRejectsInvalidEncoding(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "identity-key")
 	if err := os.WriteFile(path, []byte("not-base64\n"), 0o600); err != nil {

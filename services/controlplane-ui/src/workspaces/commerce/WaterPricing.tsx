@@ -5,47 +5,31 @@ import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope } from "./api";
 
-export function WaterPricing({ provider, item, opener, onClose, onAdjustmentSaved }: {
+export function WaterPricing({ provider, item, opener, onClose }: {
   provider: string;
   item?: MenuItem;
   opener: HTMLElement;
   onClose: () => void;
-  onAdjustmentSaved?: (message: string) => void;
 }) {
   const action = useAction();
   return <WorkspaceDialog title={item ? `Zonity price · ${item.name}${item.variant ? ` · ${item.variant}` : ""}` : "Customer pricing"}
     opener={opener} onDismiss={onClose} busy={action.working}>
     {item ? <ZonityPricing provider={provider} item={item} action={action} />
-      : <CustomerPricing provider={provider} action={action} onSaved={message => {
-        onAdjustmentSaved?.(message);
-        onClose();
-      }} />}
+      : <CustomerPricing provider={provider} action={action} onSaved={onClose} />}
   </WorkspaceDialog>;
 }
 
 function CustomerPricing({ provider, action, onSaved }: {
-  provider: string; action: ReturnType<typeof useAction>; onSaved: (message: string) => void;
+  provider: string; action: ReturnType<typeof useAction>; onSaved: () => void;
 }) {
-  const [reference, setReference] = useState("");
   const [orderID, setOrderID] = useState("");
-  const people = useResource(signal => commerceAPI.pricingCustomers(provider, reference, signal),
-    { key: ["provider", "water-pricing-customers", provider, reference], staleTime: 0 });
+  const people = useResource(signal => commerceAPI.pricingCustomers(provider, signal),
+    { key: ["provider", "water-pricing-customers", provider], staleTime: 0 });
   const matches = people.data?.customers ?? [];
   const selected = matches.find(customer => customer.order_id === orderID);
   return <>
-    <form className="workspace-actions water-pricing-search" onSubmit={event => {
-      event.preventDefault();
-      setReference(String(new FormData(event.currentTarget).get("reference")).trim());
-      setOrderID("");
-      action.clearFeedback();
-    }}>
-      <label className="workspace-field">Find by order number
-        <input className="workspace-input" name="reference" type="search" maxLength={38} disabled={action.working} />
-      </label>
-      <button className="button button--secondary" type="submit" disabled={action.working}>Search</button>
-    </form>
-    <ResourceState {...people} label="customers" empty={matches.length ? undefined :
-      reference ? "No Water Can customer matched that order number." : "Customers appear here after their first Water Can order."} />
+    <ResourceState {...people} label="customers"
+      empty={matches.length ? undefined : "Customers appear here after their first Water Can order."} />
     {!!matches.length && !people.error && <label className="workspace-field">Customer
       <select className="workspace-input" value={orderID} disabled={people.refreshing || action.working} onChange={event => {
         setOrderID(event.target.value);
@@ -60,12 +44,7 @@ function CustomerPricing({ provider, action, onSaved }: {
     {selected && !people.error && <>
       {selected.fulfillment_details && <p>{selected.fulfillment_details}</p>}
       <RateEditor key={selected.order_id} scope={{ provider_id: provider, order_id: selected.order_id }} action={action}
-        onSaved={(amount, currency) => {
-          const reference = selected.order_reference.slice(0, 8).toUpperCase();
-          const change = amount === null ? "Standard pricing restored"
-            : `${money(Math.abs(amount), currency)} ${amount < 0 ? "discount" : "surcharge"} per can saved`;
-          onSaved(`Order ${reference} · ${change} for open and future orders.`);
-        }} />
+        onSaved={onSaved} />
     </>}
   </>;
 }
@@ -102,7 +81,7 @@ function ZonityPricing({ provider, item, action }: { provider: string; item: Men
 }
 
 function RateEditor({ scope, action, onSaved }: {
-  scope: MenuPricingScope; action: ReturnType<typeof useAction>; onSaved?: (amount: number | null, currency: string) => void;
+  scope: MenuPricingScope; action: ReturnType<typeof useAction>; onSaved?: () => void;
 }) {
   const customer = Boolean(scope.order_id);
   const rateScope = ["provider", customer ? "water-customer-rate" : "water-zonity-rate", scope.provider_id];
@@ -137,11 +116,11 @@ function RateEditor({ scope, action, onSaved }: {
       if (onSaved) {
         // Other orders may identify the same customer. Revalidate their rates when reopened.
         void rate.invalidate([rateScope, ["provider", "orders", scope.provider_id]], false);
-        onSaved(amount, data.currency);
+        onSaved();
         return;
       }
       rate.update(current => ({ ...current, amount_minor: amount }));
-    }, "Rate saved for future orders.");
+    }, onSaved ? "" : "Rate saved for future orders.");
   }
   return <>
     <ResourceState {...rate} label={customer ? "customer adjustment" : "variant price in this Zonity"} />

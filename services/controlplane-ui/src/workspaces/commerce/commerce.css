@@ -1,6 +1,4 @@
 .offering-menu-stack { display: grid; gap: var(--workspace-space-4, 1rem); min-width: 0; }
-.water-pricing-search { align-items: end; }
-.water-pricing-search .workspace-field { flex: 1 1 9rem; }
 .water-khata-period { align-items: end; }
 .water-khata-period .workspace-field { flex: 1 1 6rem; }
 .water-khata-totals { display: grid; gap: var(--workspace-space-2, .5rem); }

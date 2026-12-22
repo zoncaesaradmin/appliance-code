@@ -103,8 +103,10 @@ cases that require a point guaranteed to lie inside a concave boundary.
 the configured target. `POST /api/v1/geo/snapshots/export` creates a new one;
 both control-plane routes require Geo authentication, and creation requires
 `geo.write`. The Geo workspace links to `/geo/snapshots`, which lists each
-snapshot’s time, zone count, size, ID, and digest, and offers Refresh and
-Create snapshot. The server keeps all S3 credentials out of the browser. When the `geo.snapshot` target is configured, the Geo API reads one
+snapshot’s time, zone count, size, and ID, and offers Refresh and
+Create snapshot. The server keeps all S3 credentials out of the browser. When S3 is not configured, the Geo API writes each snapshot under
+`/data/zon/geo/snapshots/<snapshot-id>/` and keeps `current.json` in
+`/data/zon/geo/snapshots`. When the `geo.snapshot` target is configured, the Geo API reads one
 consistent Postgres export and publishes three S3-compatible objects in this
 order:
 
@@ -115,6 +117,12 @@ order:
    counts, object key, and SHA-256 of the uncompressed GeoJSON.
 3. `<prefix>/current.json` — a pointer containing the same manifest fields.
 
+Local disk uses the same three objects with a shorter layout:
+
+1. `/data/zon/geo/snapshots/<snapshot-id>/zones.geojson.gz`
+2. `/data/zon/geo/snapshots/<snapshot-id>/manifest.json`
+3. `/data/zon/geo/snapshots/current.json`
+
 The receiver reads `current.json`, downloads the manifest and content, checks
 the SHA-256 and `zoneCount`, decompresses GeoJSON, validates the
 `FeatureCollection`, and replaces its target in one transaction. Immutable
@@ -122,18 +130,21 @@ snapshot objects are written before `current.json`, so a failed upload leaves
 the previous pointer intact. The format is a single read-all snapshot and is
 appropriate for the current POC scale of roughly 2,000 polygons.
 
-The UI and APIs are always part of the Geo service. The S3 target is an
-explicit operator configuration, so S3 does not become a hidden install
-dependency. For an appliance install, put the target-specific settings in
+The UI and APIs are always part of the Geo service. Local disk is the
+default snapshot store for single-node and test installs, so S3 does not
+become a hidden install dependency. The local directory is
+`/data/zon/geo/snapshots`, owned by the Geo API identity `10008:10008` with
+mode `0700`. For an appliance install that should export off-box, put the
+target-specific S3 settings in
 `install.geo_snapshot` in the release install config and point
 `credentials_file` at a mode-0600 JSON file containing `accessKey` and
 `secretKey`. The release runner copies that file only for the install, creates
 the operator-managed Secret in `ace-app-geo`, and removes the temporary copy.
 It overlays the non-secret values onto the prepared Helm values; they are not
-embedded in the portable signed bundle. Until that is configured, the UI
-shows a clear “storage is not configured” state rather than pretending that a
-snapshot was created. The receiving application should use a read-only
-credential scoped to that prefix.
+embedded in the portable signed bundle. Until S3 is configured, snapshots
+stay on the local appliance disk and can later be copied to S3. The
+receiving application should use a read-only credential scoped to that
+prefix when the objects live in S3.
 
 The non-secret Helm values are intentionally ordinary configuration:
 

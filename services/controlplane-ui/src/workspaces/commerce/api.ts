@@ -57,8 +57,8 @@ export const commerceAPI = {
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
   pricingZonities: (provider: string, query: string, signal: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, q: query }, { signal }),
-  pricingCustomers: (provider: string, orderRef: string, signal: AbortSignal) =>
-    call<operations["listProviderPricingCustomers"]["responses"][200]["content"]["application/json"]>("provider", "pricing-customers", { provider_id: provider, order_ref: orderRef }, { signal }),
+  pricingCustomers: (provider: string, signal: AbortSignal) =>
+    call<operations["listProviderPricingCustomers"]["responses"][200]["content"]["application/json"]>("provider", "pricing-customers", { provider_id: provider }, { signal }),
   menuPricing: (scope: MenuPricingScope, signal: AbortSignal) => call<MenuPricing>("provider", "menu-pricing", scope, { signal }),
   saveMenuPricing: (scope: MenuPricingScope, amount_minor: number | null) => call<void>("provider", "menu-pricing", {}, { method: "PUT", body: { ...scope, amount_minor } }),
   waterKhata: (provider: string, order: string, month: string, signal: AbortSignal) => call<WaterKhata>("provider", "water-khata", { provider_id: provider, order_id: order, month }, { signal }),

@@ -20,9 +20,10 @@ metadata:
   labels:
     app.kubernetes.io/part-of: zon-appliance
     # Geo exposes its application log through a hostPath so operators can
-    # inspect /data/zon/logs/geo-data-api. That documented host-visible
-    # storage interface requires the namespace-level PSA exception; the
-    # workloads themselves still run non-root with all capabilities dropped.
+    # inspect /data/zon/logs/geo-data-api, and stores local snapshots under
+    # /data/zon/geo/snapshots when S3 is not configured. Those documented
+    # host mounts require the namespace-level PSA exception; the workloads
+    # themselves still run non-root with all capabilities dropped.
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged
@@ -101,6 +102,8 @@ spec:
             - {name: GEO_SNAPSHOT_STORAGE_PREFIX, value: {{ .Values.geo.snapshot.prefix | quote }}}
             - {name: GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE, value: /var/run/appliance/geo/snapshot/access-key}
             - {name: GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE, value: /var/run/appliance/geo/snapshot/secret-key}
+            {{- else }}
+            - {name: GEO_SNAPSHOT_STORAGE_DIR, value: /data/zon/geo/snapshots}
             {{- end }}
           securityContext: {{- toYaml .Values.geo.api.containerSecurityContext | nindent 12 }}
           startupProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 5, failureThreshold: 24}
@@ -118,6 +121,8 @@ spec:
             {{- if .Values.geo.snapshot.enabled }}
             - {name: geo-snapshot-access-key, mountPath: /var/run/appliance/geo/snapshot/access-key, subPath: accessKey, readOnly: true}
             - {name: geo-snapshot-secret-key, mountPath: /var/run/appliance/geo/snapshot/secret-key, subPath: secretKey, readOnly: true}
+            {{- else }}
+            - {name: geo-snapshots, mountPath: /data/zon/geo/snapshots}
             {{- end }}
       volumes:
         - {name: geo-database, secret: {secretName: {{ $dbSecret }}, defaultMode: 0440}}
@@ -128,6 +133,9 @@ spec:
         - {name: schema, configMap: {name: geo-schema, defaultMode: 0440}}
         - {name: tmp, emptyDir: {}}
         - {name: logs, hostPath: {path: /data/zon/logs/geo-data-api, type: Directory}}
+        {{- if not .Values.geo.snapshot.enabled }}
+        - {name: geo-snapshots, hostPath: {path: /data/zon/geo/snapshots, type: Directory}}
+        {{- end }}
         {{- if .Values.geo.snapshot.enabled }}
         - {name: geo-snapshot-access-key, secret: {secretName: {{ $snapshotCredentials }}, items: [{key: accessKey, path: accessKey}], defaultMode: 0440}}
         - {name: geo-snapshot-secret-key, secret: {secretName: {{ $snapshotCredentials }}, items: [{key: secretKey, path: secretKey}], defaultMode: 0440}}

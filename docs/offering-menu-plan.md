@@ -57,8 +57,8 @@ confirmed unit price in the order lines. No prices are materialized for every
 customer and Zonity combination.
 
 In **Menus**, a Water Can variant has **Zonity price**, and the Water Can
-section has **Customer pricing**. Administrators can select a recent customer
-or find one by an order number, including a completed order. The order
+section has **Customer pricing**. Administrators select a recent customer
+from the dropdown. The customer's order
 identifies the customer and currency. Saving a rate recalculates the unit prices
 and totals for submitted, acknowledged, and accepted Water Can orders from that
 supplier. It also sets the rate for new orders. Open orders use their saved

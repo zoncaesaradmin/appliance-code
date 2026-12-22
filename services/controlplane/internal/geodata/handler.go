@@ -81,9 +81,10 @@ type PagedStore interface {
 }
 
 // SnapshotObjectStore is the small object-storage contract needed for Geo
-// snapshots. The concrete implementation is the appliance's S3-compatible
-// blob client; keeping this interface here makes the export atomic and easy to
-// test without coupling the Geo API to a storage implementation.
+// snapshots. The Geo API uses local disk by default and an S3-compatible
+// blob client when that target is configured. Keeping this interface here
+// makes the export atomic and easy to test without coupling the Geo API to
+// a storage implementation.
 type SnapshotObjectStore = geosnapshot.Store
 type SnapshotObject = geosnapshot.SnapshotObject
 type SnapshotExport = geosnapshot.Manifest
@@ -107,9 +108,6 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 	}
 	if snapshots != nil {
 		snapshotPrefix = strings.Trim(strings.TrimSpace(snapshotPrefix), "/")
-		if snapshotPrefix == "" {
-			snapshotPrefix = "geo/zones"
-		}
 	}
 	expected := sha256.Sum256([]byte(internalToken))
 	mux := http.NewServeMux()
@@ -736,7 +734,7 @@ func listSnapshots(ctx context.Context, snapshots SnapshotObjectStore, prefix st
 	}
 	result := SnapshotList{Prefix: prefix, Snapshots: make([]SnapshotExport, 0)}
 	for _, key := range keys {
-		if !strings.HasSuffix(key, ".manifest.json") {
+		if !geosnapshot.IsManifestKey(key) {
 			continue
 		}
 		body, err := snapshots.Get(ctx, key)

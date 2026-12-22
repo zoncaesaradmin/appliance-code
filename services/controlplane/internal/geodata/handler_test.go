@@ -348,6 +348,43 @@ func TestSnapshotExportPublishesVerifiableCurrentSnapshot(t *testing.T) {
 	}
 }
 
+func TestSnapshotExportUsesLocalSnapshotIDDirectories(t *testing.T) {
+	store := &fakeStore{}
+	snapshots := &fakeSnapshotStore{}
+	h, err := NewHandlerWithSnapshotStore(store, "test-internal-token", snapshots, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/export", nil)
+	req.Header.Set(InternalAuthHeader, "test-internal-token")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status %d, want %d", rec.Code, http.StatusCreated)
+	}
+	var result SnapshotExport
+	if err := json.NewDecoder(rec.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.ContentKey != result.SnapshotID+"/zones.geojson.gz" || result.ManifestKey != result.SnapshotID+"/manifest.json" || result.CurrentKey != "current.json" {
+		t.Fatalf("local snapshot keys %+v, want snapshot-id directories", result)
+	}
+	listReq := httptest.NewRequest(http.MethodGet, "/api/v1/geo/snapshots", nil)
+	listReq.Header.Set(InternalAuthHeader, "test-internal-token")
+	listRec := httptest.NewRecorder()
+	h.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list status %d, want %d", listRec.Code, http.StatusOK)
+	}
+	var listed SnapshotList
+	if err := json.NewDecoder(listRec.Body).Decode(&listed); err != nil {
+		t.Fatal(err)
+	}
+	if listed.Prefix != "" || len(listed.Snapshots) != 1 || listed.Snapshots[0] != result {
+		t.Fatalf("listed snapshots %+v, want local snapshot %+v", listed, result)
+	}
+}
+
 func TestSnapshotExportRequiresStorageConfiguration(t *testing.T) {
 	h, err := NewHandler(&fakeStore{}, "test-internal-token")
 	if err != nil {

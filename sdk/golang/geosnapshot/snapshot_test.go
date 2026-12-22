@@ -124,6 +124,25 @@ func TestWriteAndReadRoundTrip(t *testing.T) {
 	}
 }
 
+func TestWriteAndReadLocalDirectoryLayout(t *testing.T) {
+	content := []byte(`{"type":"FeatureCollection","features":[]}`)
+	store := &memoryStore{objects: map[string][]byte{}}
+	manifest, err := Write(context.Background(), store, "", content, time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.ContentKey != manifest.SnapshotID+"/zones.geojson.gz" || manifest.ManifestKey != manifest.SnapshotID+"/manifest.json" || manifest.CurrentKey != "current.json" {
+		t.Fatalf("local keys %+v", manifest)
+	}
+	snapshot, err := Read(context.Background(), store, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Manifest != manifest || len(snapshot.Zones) != 0 {
+		t.Fatalf("local round trip mismatch: manifest=%+v zones=%+v", snapshot.Manifest, snapshot.Zones)
+	}
+}
+
 func TestReadRejectsDigestMismatch(t *testing.T) {
 	content := []byte(`{"type":"FeatureCollection","features":[]}`)
 	manifest := Manifest{SchemaVersion: SchemaVersion, SnapshotID: "snapshot", ZoneCount: 0, ContentKey: "geo/zones/snapshot.geojson.gz", ManifestKey: "geo/zones/snapshot.manifest.json", CurrentKey: "geo/zones/current.json", ContentSHA256: "0000000000000000000000000000000000000000000000000000000000000000", ContentBytes: int64(len(content))}

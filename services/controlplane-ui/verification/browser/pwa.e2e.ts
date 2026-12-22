@@ -487,13 +487,17 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
     order_id: "later-order", order_reference: "ab01ab01", fulfillment_details: "Leave at reception",
     currency: "INR", ordered_at: "2026-12-01T10:00:00Z"
   };
+  let customersUnavailable = true;
   await page.route(url => url.pathname === "/api/provider/v1/offering/pricing-customers", route => {
     const query = new URL(route.request().url()).searchParams;
-    expect(query.get("provider_id")).toBe("laundry-shop");
-    const ref = query.get("order_ref");
-    return route.fulfill({ json: { customers: [ref
-      ? { ...pricingCustomer, order_id: "older-order", order_reference: ref }
-      : pricingCustomer] } });
+    expect(Object.fromEntries(query)).toEqual({ provider_id: "laundry-shop" });
+    if (customersUnavailable) {
+      customersUnavailable = false;
+      return route.fulfill({ status: 503, json: { detail: "Customers are temporarily unavailable." } });
+    }
+    return route.fulfill({ json: { customers: [
+      pricingCustomer, { ...pricingCustomer, order_id: "older-order", order_reference: "ab02ab02" }
+    ] } });
   });
   let adjustment: number | null = 502;
   const adjustmentWrites: (number | null)[] = [];
@@ -558,14 +562,21 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   const customerPricing = page.getByRole("dialog", { name: "Customer pricing" });
   const customer = customerPricing.getByRole("combobox", { name: "Customer", exact: true });
   const amount = customerPricing.getByRole("spinbutton", { name: "Adjustment per can (INR)" });
+  await expect(customerPricing.getByRole("searchbox")).toHaveCount(0);
+  await expect(customerPricing.getByRole("button", { name: "Search", exact: true })).toHaveCount(0);
+  await customerPricing.getByRole("button", { name: "Retry customers" }).click();
+  await expect(customer).toHaveValue("");
+  await expect(customer.getByRole("option")).toHaveText(["Choose a customer", /^Order AB01AB01/, /^Order AB02AB02/]);
+  await expect(amount).toHaveCount(0);
+  await noOverflow(page);
+  await accessibility(page);
+  await capture(page, "provider-320-water-customer-picker");
   await customer.selectOption("later-order");
   await expect(amount).toHaveValue("5.02");
   await amount.press("ArrowUp");
   await expect(amount).toHaveValue("6.02");
   await amount.press("ArrowDown");
   await expect(amount).toHaveValue("5.02");
-  await customerPricing.getByRole("searchbox", { name: "Find by order number" }).fill("AB02AB02");
-  await customerPricing.getByRole("button", { name: "Search" }).click();
   await customer.selectOption("older-order");
   await expect(amount).toHaveValue("5.02");
   await amount.fill("-5.25");
@@ -578,8 +589,8 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   await expect(amount).toHaveValue("-4.25");
   await saveRate.click();
   await expect(customerPricing).toHaveCount(0);
-  const summary = waterMenu.getByRole("status").filter({ hasText: "Order AB02AB02" });
-  await expect(summary).toHaveText(/Order AB02AB02 · .*4\.25 discount per can saved for open and future orders\./);
+  const menuStatus = waterMenu.getByRole("status").filter({ hasText: /\S/ });
+  await expect(menuStatus).toHaveCount(0);
   await expect(pricingTrigger).toBeFocused();
   expect(pricingReads).toHaveLength(readsBeforeSave);
   expect(adjustmentWrites).toEqual([-425]);
@@ -590,13 +601,13 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   await noOverflow(page);
   await capture(page, "provider-1440-water-customer-pricing");
   await pricingTrigger.click();
-  await customerPricing.getByRole("searchbox", { name: "Find by order number" }).fill("AB02AB02");
-  await customerPricing.getByRole("button", { name: "Search" }).click();
+  await expect(customer).toHaveValue("");
+  await capture(page, "provider-1440-water-customer-picker");
   await customer.selectOption("older-order");
   await expect(amount).toHaveValue("-4.25");
   await customerPricing.getByRole("button", { name: "Remove adjustment" }).click();
   await expect(customerPricing).toHaveCount(0);
-  await expect(summary).toHaveText("Order AB02AB02 · Standard pricing restored for open and future orders.");
+  await expect(menuStatus).toHaveCount(0);
   expect(adjustmentWrites).toEqual([-425, null]);
 });
 

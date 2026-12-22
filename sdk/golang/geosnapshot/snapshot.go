@@ -111,10 +111,7 @@ func Write(ctx context.Context, store Store, prefix string, content []byte, expo
 	exportedAt = exportedAt.UTC()
 	snapshotID := exportedAt.Format("20060102T150405Z") + "-" + digestHex[:16]
 	prefix = normalizePrefix(prefix)
-	base := prefix + "/" + snapshotID
-	contentKey := base + ".geojson.gz"
-	manifestKey := base + ".manifest.json"
-	currentKey := prefix + "/current.json"
+	contentKey, manifestKey, currentKey := snapshotObjectKeys(prefix, snapshotID)
 	var compressed bytes.Buffer
 	writer := gzip.NewWriter(&compressed)
 	if _, err := writer.Write(content); err != nil {
@@ -162,7 +159,19 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 		return Snapshot{}, errors.New("snapshot object store is required")
 	}
 	prefix = normalizePrefix(prefix)
-	currentKey := prefix + "/current.json"
+	snapshot, err := readSnapshot(ctx, store, prefix)
+	if err == nil || prefix != "" {
+		return snapshot, err
+	}
+	legacy, legacyErr := readSnapshot(ctx, store, DefaultPrefix)
+	if legacyErr == nil {
+		return legacy, nil
+	}
+	return Snapshot{}, err
+}
+
+func readSnapshot(ctx context.Context, store ObjectStore, prefix string) (Snapshot, error) {
+	_, _, currentKey := snapshotObjectKeys(prefix, "snapshot")
 	current, err := readManifest(ctx, store, currentKey)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read current snapshot pointer: %w", err)
@@ -170,7 +179,7 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 	if current.SchemaVersion != SchemaVersion || current.CurrentKey != currentKey {
 		return Snapshot{}, errors.New("current snapshot pointer has an unsupported schema")
 	}
-	if !hasPrefixKey(current.ManifestKey, prefix) || !strings.HasSuffix(current.ManifestKey, ".manifest.json") {
+	if !validManifestKey(current.ManifestKey, prefix) {
 		return Snapshot{}, errors.New("current snapshot pointer has an invalid manifest key")
 	}
 	manifest, err := readManifest(ctx, store, current.ManifestKey)
@@ -180,7 +189,7 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 	if manifest != current {
 		return Snapshot{}, errors.New("current snapshot pointer does not match its manifest")
 	}
-	if !hasPrefixKey(manifest.ContentKey, prefix) || !strings.HasSuffix(manifest.ContentKey, ".geojson.gz") {
+	if !validContentKey(manifest.ContentKey, prefix) {
 		return Snapshot{}, errors.New("snapshot manifest has an invalid content key")
 	}
 	content, err := readContent(ctx, store, manifest.ContentKey)
@@ -246,15 +255,46 @@ func (l PostgresLoader) ReplaceZones(ctx context.Context, zones []Zone) (int, er
 }
 
 func normalizePrefix(prefix string) string {
-	prefix = strings.Trim(strings.TrimSpace(prefix), "/")
-	if prefix == "" {
-		return DefaultPrefix
-	}
-	return prefix
+	return strings.Trim(strings.TrimSpace(prefix), "/")
 }
 
-func hasPrefixKey(key, prefix string) bool {
-	return strings.HasPrefix(key, prefix+"/")
+// snapshotObjectKeys returns the object keys for one snapshot. An empty prefix
+// is the local-disk layout: each snapshot ID is a directory under the store
+// root, with current.json beside those directories. A non-empty prefix keeps
+// the S3 object layout under that prefix.
+func snapshotObjectKeys(prefix, snapshotID string) (contentKey, manifestKey, currentKey string) {
+	prefix = normalizePrefix(prefix)
+	if prefix == "" {
+		return snapshotID + "/zones.geojson.gz", snapshotID + "/manifest.json", "current.json"
+	}
+	base := prefix + "/" + snapshotID
+	return base + ".geojson.gz", base + ".manifest.json", prefix + "/current.json"
+}
+
+func validManifestKey(key, prefix string) bool {
+	if prefix == "" {
+		id, name, ok := strings.Cut(key, "/")
+		return ok && validLocalSnapshotID(id) && name == "manifest.json"
+	}
+	return strings.HasPrefix(key, prefix+"/") && strings.HasSuffix(key, ".manifest.json")
+}
+
+func validContentKey(key, prefix string) bool {
+	if prefix == "" {
+		id, name, ok := strings.Cut(key, "/")
+		return ok && validLocalSnapshotID(id) && name == "zones.geojson.gz"
+	}
+	return strings.HasPrefix(key, prefix+"/") && strings.HasSuffix(key, ".geojson.gz")
+}
+
+func validLocalSnapshotID(id string) bool {
+	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`)
+}
+
+// IsManifestKey reports whether key is a snapshot manifest in either the local
+// directory layout or the S3 object layout.
+func IsManifestKey(key string) bool {
+	return strings.HasSuffix(key, ".manifest.json") || strings.HasSuffix(key, "/manifest.json")
 }
 
 func readManifest(ctx context.Context, store ObjectStore, key string) (Manifest, error) {

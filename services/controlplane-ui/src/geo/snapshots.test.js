@@ -50,6 +50,8 @@ test("lists snapshot time, zone count, size, and marks the newest as current", a
   expect(rows[0].textContent).toContain("12");
   expect(rows[0].textContent).toContain("4.0 KB");
   expect(rows[0].textContent).toContain("20261221T054000Z-bbbbbbbbbbbbbbbb");
+  expect(rows[0].textContent).not.toContain("Digest");
+  expect(document.querySelector(".snapshots-table thead").textContent).not.toContain("Digest");
   expect(rows[0].textContent).toContain("Current");
   expect(rows[1].textContent).not.toContain("Current");
   expect(document.querySelector("#snapshots-count").textContent).toBe("2 snapshots under geo/zones");
@@ -80,6 +82,6 @@ test("unconfigured storage is shown on the snapshots page", async () => {
     json: async () => ({}),
   });
   await import("./snapshots.js");
-  await vi.waitFor(() => expect(document.querySelector("#snapshots-status").textContent).toBe("Snapshot storage is not configured. Ask an operator to configure the S3 target."));
-  expect(document.querySelector("#snapshots-list").textContent).toContain("Snapshot storage is not configured");
+  await vi.waitFor(() => expect(document.querySelector("#snapshots-status").textContent).toBe("Snapshot storage is unavailable."));
+  expect(document.querySelector("#snapshots-list").textContent).toContain("Snapshot storage is unavailable");
 });

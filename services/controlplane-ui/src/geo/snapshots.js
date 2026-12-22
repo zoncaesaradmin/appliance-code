@@ -36,10 +36,9 @@ root.innerHTML = `
                 <th scope="col" class="record-number">Zones</th>
                 <th scope="col" class="record-number">Size</th>
                 <th scope="col">Snapshot ID</th>
-                <th scope="col">Digest</th>
               </tr>
             </thead>
-            <tbody id="snapshots-list"><tr><td class="records-empty" colspan="5">Loading snapshots…</td></tr></tbody>
+            <tbody id="snapshots-list"><tr><td class="records-empty" colspan="4">Loading snapshots…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -90,7 +89,7 @@ function request(path, options = {}, retryAuth = true) {
 
 function storageMessage(error, fallback) {
   return error.message.includes("(503)")
-    ? "Snapshot storage is not configured. Ask an operator to configure the S3 target."
+    ? "Snapshot storage is unavailable."
     : `${fallback}: ${error.message}`;
 }
 
@@ -105,7 +104,7 @@ function renderSnapshots(snapshots, prefix) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 5;
+    cell.colSpan = 4;
     cell.textContent = "No snapshots have been created yet.";
     row.append(cell);
     body.append(row);
@@ -131,11 +130,7 @@ function renderSnapshots(snapshots, prefix) {
     const id = document.createElement("td");
     id.className = "record-id";
     id.textContent = snapshot.snapshotId || "—";
-    const digest = document.createElement("td");
-    digest.className = "record-id";
-    digest.title = snapshot.contentSha256 || "";
-    digest.textContent = snapshot.contentSha256 ? `${snapshot.contentSha256.slice(0, 16)}…` : "—";
-    row.append(taken, zones, size, id, digest);
+    row.append(taken, zones, size, id);
     body.append(row);
   });
 }
@@ -147,7 +142,7 @@ function showListError(message) {
   const row = document.createElement("tr");
   const cell = document.createElement("td");
   cell.className = "records-empty";
-  cell.colSpan = 5;
+  cell.colSpan = 4;
   cell.textContent = message;
   row.append(cell);
   body.append(row);

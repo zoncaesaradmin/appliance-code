@@ -15,11 +15,14 @@ import (
 	"syscall"
 	"time"
 
+	"appliance-code/sdk/golang/geosnapshot"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/geodata"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
+
+const defaultSnapshotDir = "/data/zon/geo/snapshots"
 
 func main() {
 	closeLog, err := configureLog()
@@ -115,9 +118,9 @@ func snapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {
 	prefix := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_PREFIX"))
 	accessKeyFile := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE"))
 	secretKeyFile := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE"))
-	configured := endpoint != "" || bucket != "" || region != "" || prefix != "" || accessKeyFile != "" || secretKeyFile != ""
+	configured := endpoint != "" || bucket != "" || region != "" || accessKeyFile != "" || secretKeyFile != ""
 	if !configured {
-		return nil, "", nil
+		return localSnapshotStoreFromEnv()
 	}
 	if endpoint == "" || bucket == "" || accessKeyFile == "" || secretKeyFile == "" {
 		return nil, "", errors.New("geo snapshot storage requires endpoint, bucket, access key file, and secret key file")
@@ -138,6 +141,18 @@ func snapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {
 		prefix = "geo/zones"
 	}
 	return snapshotBlobStore{client: client}, prefix, nil
+}
+
+func localSnapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {
+	dir := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_DIR"))
+	if dir == "" {
+		dir = defaultSnapshotDir
+	}
+	store, err := geosnapshot.NewDirStore(dir)
+	if err != nil {
+		return nil, "", fmt.Errorf("configure local geo snapshot storage: %w", err)
+	}
+	return store, "", nil
 }
 
 func readSecretPath(path, label string) (string, error) {

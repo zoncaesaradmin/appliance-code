@@ -2,8 +2,18 @@
 
 `geosnapshot` is the shared producer/consumer contract for Geo-Zone snapshots.
 
-Consumers provide an S3-compatible `ObjectStore`, then verify and decode one
-snapshot with:
+Consumers provide an `ObjectStore`. That store may be S3-compatible or the
+local `DirStore`. S3 keeps objects under a prefix such as `geo/zones`. Local
+disk uses an empty prefix, so each snapshot ID is a directory under the store
+root:
+
+```
+/data/zon/geo/snapshots/current.json
+/data/zon/geo/snapshots/<snapshot-id>/manifest.json
+/data/zon/geo/snapshots/<snapshot-id>/zones.geojson.gz
+```
+
+Verify and decode one snapshot with:
 
 ```go
 snapshot, err := geosnapshot.Read(ctx, objectStore, "geo/zones")

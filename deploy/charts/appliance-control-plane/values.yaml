@@ -278,11 +278,12 @@ geo:
       readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
-  # Optional operator-directed export target. When enabled, the Geo API writes
-  # immutable gzip GeoJSON snapshots and a current.json pointer to this
-  # S3-compatible bucket. The credentials Secret must already exist in the Geo
-  # namespace with accessKey and secretKey keys; no credentials are generated
-  # or logged by the chart.
+  # Snapshot export target. When S3 is not enabled, the Geo API writes each
+  # snapshot under /data/zon/geo/snapshots/<snapshot-id>/ and keeps
+  # current.json in /data/zon/geo/snapshots. When enabled, it writes those
+  # objects to this S3-compatible bucket. The credentials Secret must already
+  # exist in the Geo namespace with accessKey and secretKey keys; no
+  # credentials are generated or logged by the chart.
   snapshot:
     enabled: false
     endpoint: ""

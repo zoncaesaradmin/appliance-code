@@ -19,33 +19,28 @@
 }
 
 .snapshots-table {
-  min-width: 760px;
+  min-width: 640px;
 }
 
 .snapshots-table th:nth-child(1),
 .snapshots-table td:nth-child(1) {
-  width: 24%;
+  width: 28%;
   white-space: nowrap;
 }
 
 .snapshots-table th:nth-child(2),
 .snapshots-table td:nth-child(2) {
-  width: 10%;
+  width: 12%;
 }
 
 .snapshots-table th:nth-child(3),
 .snapshots-table td:nth-child(3) {
-  width: 10%;
+  width: 12%;
 }
 
 .snapshots-table th:nth-child(4),
 .snapshots-table td:nth-child(4) {
-  width: 34%;
-}
-
-.snapshots-table th:nth-child(5),
-.snapshots-table td:nth-child(5) {
-  width: 22%;
+  width: 48%;
 }
 
 .snapshots-table .record-id {
