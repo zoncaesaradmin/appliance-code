@@ -154,6 +154,18 @@ $('#description').addEventListener('input',()=>setDirty(true));
 $('#zone-type').addEventListener('change',()=>setDirty(true));
 $('#access-scope').addEventListener('change',()=>setDirty(true));
 $('#refresh').addEventListener('click',refresh);$('#search').addEventListener('input',render);
+window.addEventListener("pageshow", async event => {
+  if (!event.persisted) return;
+  await refresh();
+  if (!selected || dirty) return;
+  const current = zones.find(zone => zone.id === selected.id);
+  if (!current) {
+    $("#new").click();
+    status("The previously selected zone is no longer in the registry.");
+  } else if (current.revision !== selected.revision) {
+    openZone(current);
+  }
+});
 $('#sign-out').addEventListener('click',async()=>{await client.logout().catch(()=>undefined);window.location.replace('/geo/login');});
 $('#save').addEventListener('submit',async e=>{e.preventDefault();const feature=polygon();if(!feature){status('Draw a polygon before saving.',true);return;}const intent=zoneSaveIntent(selected,feature);if(intent==='replace'&&!window.confirm(`Replace the saved boundary for “${selected.name}”? Choose Cancel, then New zone, to create a separate microzone instead.`)){status('Update cancelled. Choose New zone to save this boundary as a separate microzone.');return;}try{const id=await request('editor/rpc/save_zone',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_name:$('#name').value.trim(),p_description:$('#description').value,p_zone_type:$('#zone-type').value,p_access_scope:$('#access-scope').value,p_geometry:feature.geometry,p_id:selected?.id||null,p_revision:selected?.revision||null})});await refresh();const saved=zones.find(z=>z.id===id);if(saved)openZone(saved);status(intent==='create'?'Microzone created. Choose New zone before drawing another boundary.':'Microzone updated.');}catch(err){status(err.message,true);}});
 $('#export').addEventListener('click',()=>{if(!selected||dirty){status('Save your changes before exporting.',true);return;}const blob=new Blob([JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',id:selected.id,properties:{name:selected.name,description:selected.description,operator_account_id:selected.operator_account_id||defaultOperatorAccountID,zone_type:selected.zone_type||'residential',access_scope:selected.access_scope||'operator',revision:selected.revision},geometry:selected.geometry}]},null,2)],{type:'application/geo+json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`microzone-${selected.id}.geojson`;a.click();URL.revokeObjectURL(url);});

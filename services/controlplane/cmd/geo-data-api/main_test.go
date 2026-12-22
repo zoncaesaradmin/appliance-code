@@ -2,9 +2,21 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"appliance-code/sdk/golang/geosnapshot"
+	"appliance-code/services/controlplane/internal/geodata"
 )
 
 func TestSecretFileRequiresNonemptyFile(t *testing.T) {
@@ -45,7 +57,8 @@ func TestIdentityKeyFileDecodesMountedSecret(t *testing.T) {
 	}
 }
 
-func TestSnapshotStoreFromEnvUsesLocalDirectoryWhenS3IsUnset(t *testing.T) {
+func setLocalSnapshotEnv(t *testing.T) string {
+	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("GEO_SNAPSHOT_STORAGE_ENDPOINT", "")
 	t.Setenv("GEO_SNAPSHOT_STORAGE_BUCKET", "")
@@ -54,22 +67,137 @@ func TestSnapshotStoreFromEnvUsesLocalDirectoryWhenS3IsUnset(t *testing.T) {
 	t.Setenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE", "")
 	t.Setenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE", "")
 	t.Setenv("GEO_SNAPSHOT_STORAGE_DIR", dir)
+	return dir
+}
+
+func TestSnapshotStoreFromEnvUsesLocalDirectoryWhenS3IsUnset(t *testing.T) {
+	setLocalSnapshotEnv(t)
 	store, prefix, err := snapshotStoreFromEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store == nil || prefix != "" {
+	if _, local := store.(*geosnapshot.DirStore); !local || prefix != "" {
 		t.Fatalf("store=%v prefix=%q, want local store and empty prefix", store, prefix)
 	}
 }
 
 func TestSnapshotStoreFromEnvRejectsPartialS3Configuration(t *testing.T) {
-	t.Setenv("GEO_SNAPSHOT_STORAGE_ENDPOINT", "https://s3.example.test")
-	t.Setenv("GEO_SNAPSHOT_STORAGE_BUCKET", "")
-	t.Setenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE", "")
-	t.Setenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE", "")
-	if _, _, err := snapshotStoreFromEnv(); err == nil {
-		t.Fatal("partial S3 configuration accepted")
+	for name, value := range map[string]string{
+		"GEO_SNAPSHOT_STORAGE_ENDPOINT": "https://s3.example.test",
+		"GEO_SNAPSHOT_STORAGE_PREFIX":   "private/geo",
+	} {
+		t.Run(name, func(t *testing.T) {
+			setLocalSnapshotEnv(t)
+			t.Setenv(name, value)
+			if _, _, err := snapshotStoreFromEnv(); err == nil {
+				t.Fatal("partial S3 configuration fell back to local storage")
+			}
+		})
+	}
+}
+
+func TestConfiguredS3ExcludesLocalSnapshotHistory(t *testing.T) {
+	dir := setLocalSnapshotEnv(t)
+	local, err := geosnapshot.NewDirStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const content = `{"type":"FeatureCollection","features":[]}`
+	now := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	localSnapshot, err := geosnapshot.Write(t.Context(), local, "", []byte(content), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const prefix = "remote/geo"
+	const bucketPath = "/snapshots"
+	objects := map[string][]byte{}
+	var mu sync.Mutex
+	s3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == http.MethodGet && r.URL.Path == bucketPath && r.URL.Query().Get("prefix") == prefix+"/" {
+			fmt.Fprint(w, "<ListBucketResult>")
+			for key := range objects {
+				fmt.Fprintf(w, "<Contents><Key>%s</Key></Contents>", key)
+			}
+			fmt.Fprint(w, "</ListBucketResult>")
+			return
+		}
+		key, ok := strings.CutPrefix(r.URL.Path, bucketPath+"/")
+		if !ok || !strings.HasPrefix(key, prefix+"/") {
+			http.Error(w, "unexpected snapshot path", http.StatusBadRequest)
+			return
+		}
+		switch r.Method {
+		case http.MethodPut:
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				http.Error(w, "read test upload", http.StatusBadRequest)
+				return
+			}
+			objects[key] = body
+			w.WriteHeader(http.StatusOK)
+		case http.MethodGet:
+			body, ok := objects[key]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write(body)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer s3.Close()
+	t.Setenv("GEO_SNAPSHOT_STORAGE_ENDPOINT", s3.URL)
+	t.Setenv("GEO_SNAPSHOT_STORAGE_BUCKET", "snapshots")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_REGION", "us-east-1")
+	t.Setenv("GEO_SNAPSHOT_STORAGE_PREFIX", "/"+prefix+"/")
+	for _, name := range []string{"ACCESS_KEY_FILE", "SECRET_KEY_FILE"} {
+		file := filepath.Join(t.TempDir(), "test-credential")
+		if err := os.WriteFile(file, []byte("synthetic-key"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GEO_SNAPSHOT_STORAGE_"+name, file)
+	}
+	active, activePrefix, err := snapshotStoreFromEnv()
+	if err != nil || activePrefix != prefix {
+		t.Fatalf("S3 configuration failed: prefix=%q, err=%v", activePrefix, err)
+	}
+	remote, err := geosnapshot.Write(t.Context(), active, activePrefix, []byte(content), now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := geosnapshot.ReadByID(t.Context(), active, activePrefix, remote.SnapshotID); err != nil {
+		t.Fatalf("could not read the S3 snapshot: %v", err)
+	}
+	if _, err := geosnapshot.ReadByID(t.Context(), active, activePrefix, localSnapshot.SnapshotID); !errors.Is(err, geosnapshot.ErrSnapshotNotFound) {
+		t.Fatalf("S3 read should exclude the local snapshot: %v", err)
+	}
+	if _, err := geosnapshot.ReadByID(t.Context(), local, "", remote.SnapshotID); !errors.Is(err, geosnapshot.ErrSnapshotNotFound) {
+		t.Fatalf("S3 export wrote to the local directory: %v", err)
+	}
+	handler, err := geodata.NewHandlerWithSnapshotStore(geodata.PostgresStore{}, "synthetic-token", active, activePrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func() *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/geo/snapshots", nil)
+		r.Header.Set(geodata.InternalAuthHeader, "synthetic-token")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	response := list()
+	var snapshots geodata.SnapshotList
+	if response.Code != http.StatusOK || json.NewDecoder(response.Body).Decode(&snapshots) != nil ||
+		len(snapshots.Snapshots) != 1 || snapshots.Snapshots[0].SnapshotID != remote.SnapshotID {
+		t.Fatalf("snapshot list did not exclusively use S3: status=%d, list=%+v", response.Code, snapshots)
+	}
+	s3.Close()
+	if unavailable := list(); unavailable.Code != http.StatusBadGateway {
+		t.Fatalf("S3 outage should fail the list: %d %s", unavailable.Code, unavailable.Body)
 	}
 }
 

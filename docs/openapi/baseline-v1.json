@@ -718,7 +718,7 @@
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "POST /api/v1/geo/snapshots/export"
       },
-      "wireSha256": "8e6a004546df6b1e70ca532c7dbaa11784c461bc194ddddbd0fd806937877f55"
+      "wireSha256": "0469677f05635d8a8698f3f78057ada545e538fc8dd76a086ab145a0c16ab29b"
     },
     {
       "operationId": "findIdentityNearbyGeoZones",
@@ -1646,7 +1646,7 @@
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /api/v1/geo/snapshots"
       },
-      "wireSha256": "825fc2dd681b0b191ba9217e6bde9e4cb2edaaafcfa345b1caea09f45b9ff9da"
+      "wireSha256": "f78b6ae5fef5fe45919ac5b1a8900d825f5a7ec2f502646ec1bf7bb2e76155ce"
     },
     {
       "operationId": "listGeoZones",

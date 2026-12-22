@@ -1826,7 +1826,7 @@ export interface paths {
         };
         /**
          * List published Geo snapshot manifests
-         * @description Lists configured snapshot storage prefix; current implementation does not filter manifests by operator account.
+         * @description Lists snapshots for the caller's operator account and older snapshots whose account is checked when loaded.
          */
         get: operations["listGeoSnapshots"];
         put?: never;
@@ -1851,6 +1851,26 @@ export interface paths {
          * @description No request body. Exports account-visible zones and publishes content digest metadata via the configured snapshot store; this is not an HTTP GeoJSON download.
          */
         post: operations["exportGeoSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/snapshots/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the operator account's live Geo zones with a selected snapshot
+         * @description Verifies the selected snapshot before applying an atomic replacement of the caller's owned zones, including owned shared zones. Geo writes are serialized. Other operators' zones and saved snapshot files are preserved. Older snapshots must contain at least one zone owned by the caller to establish the restore scope.
+         */
+        post: operations["loadGeoSnapshot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4262,6 +4282,7 @@ export interface components {
             contentBytes: number;
             /** Format: int64 */
             compressedBytes: number;
+            operatorAccountId?: string;
         };
         HostInfo: {
             hostname: string;
@@ -8389,6 +8410,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["GeoTextError"];
             401: components["responses"]["GeoAuthError"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["GeoUpstreamOrProxyError"];
@@ -8416,6 +8438,39 @@ export interface operations {
             400: components["responses"]["GeoTextError"];
             401: components["responses"]["GeoAuthError"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoUpstreamOrProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    loadGeoSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Snapshot ID and count of live zones loaded for this operator account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshotId: string;
+                        zoneCount: number;
+                    };
+                };
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GeoTextError"];
+            409: components["responses"]["GeoTextError"];
+            422: components["responses"]["GeoTextError"];
             502: components["responses"]["GeoUpstreamOrProxyError"];
             503: components["responses"]["GeoTextError"];
         };

@@ -7,7 +7,7 @@ vi.mock("../auth.ts", () => ({
 
 vi.mock("../lib/api.ts", () => ({
   client: {
-    getSession: vi.fn().mockResolvedValue({}),
+    getSession: vi.fn().mockResolvedValue({ permissions: ["geo.read", "geo.write"] }),
     refresh: vi.fn().mockResolvedValue({}),
   },
 }));
@@ -40,7 +40,7 @@ beforeEach(() => {
   });
 });
 
-test("lists snapshot time, zone count, size, and marks the newest as current", async () => {
+test("lists saved snapshots with a load action for each row", async () => {
   await import("./snapshots.js");
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   expect(fetch.mock.calls[0][0]).toBe("/api/v1/geo/snapshots");
@@ -52,8 +52,10 @@ test("lists snapshot time, zone count, size, and marks the newest as current", a
   expect(rows[0].textContent).toContain("20261221T054000Z-bbbbbbbbbbbbbbbb");
   expect(rows[0].textContent).not.toContain("Digest");
   expect(document.querySelector(".snapshots-table thead").textContent).not.toContain("Digest");
-  expect(rows[0].textContent).toContain("Current");
-  expect(rows[1].textContent).not.toContain("Current");
+  expect(rows[0].textContent).toContain("Latest");
+  expect(rows[1].textContent).not.toContain("Latest");
+  expect(rows[0].querySelector("button").getAttribute("aria-label")).toBe(`Load snapshot ${snapshots[0].snapshotId}`);
+  expect(rows[1].querySelector("button").getAttribute("aria-label")).toBe(`Load snapshot ${snapshots[1].snapshotId}`);
   expect(document.querySelector("#snapshots-count").textContent).toBe("2 snapshots under geo/zones");
 });
 

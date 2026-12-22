@@ -8,13 +8,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"appliance-code/sdk/golang/geosnapshot"
 	"appliance-code/sdk/golang/testdb"
 )
 
@@ -214,9 +216,95 @@ func (s *fakeSnapshotStore) List(_ context.Context, _ string) ([]string, error) 
 func (s *fakeSnapshotStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	content, ok := s.objects[key]
 	if !ok {
-		return nil, errors.New("object not found")
+		return nil, fs.ErrNotExist
 	}
 	return io.NopCloser(bytes.NewReader(content)), nil
+}
+
+type restoreTestStore struct {
+	fakeStore
+	account string
+	zones   []geosnapshot.Zone
+	calls   int
+	err     error
+}
+
+func (s *restoreTestStore) RestoreZones(_ context.Context, account string, zones []geosnapshot.Zone) error {
+	s.account, s.zones = account, zones
+	s.calls++
+	return s.err
+}
+
+func TestLoadSelectedSnapshotVerifiesContentAndScope(t *testing.T) {
+	const id = "2ddd1784-e279-4767-a247-79ec8ad46454"
+	const account = DefaultOperatorAccountID
+	const olderContent = `{"type":"FeatureCollection","features":[{"type":"Feature","id":"` + id + `","properties":{"name":"Original boundary","operator_account_id":"` + account + `","access_scope":"platform_shared"},"geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]}}]}`
+	const emptyContent = `{"type":"FeatureCollection","features":[]}`
+	store := &restoreTestStore{}
+	snapshots := &fakeSnapshotStore{}
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	older, err := geosnapshot.Write(t.Context(), snapshots, "", []byte(olderContent), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer, err := geosnapshot.WriteForAccount(t.Context(), snapshots, "", []byte(emptyContent), now.Add(time.Hour), account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := geosnapshot.WriteForAccount(t.Context(), snapshots, "", []byte(emptyContent), now.Add(time.Hour), "another-operator")
+	if err != nil || newer.SnapshotID == other.SnapshotID {
+		t.Fatalf("account exports must have separate keys: %+v, %+v, %v", newer, other, err)
+	}
+	h, err := NewHandlerWithSnapshotStore(store, "test-internal-token", snapshots, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(id, operator, token string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/"+id+"/load", nil)
+		r.Header.Set(InternalAuthHeader, token)
+		r.Header.Set(OperatorAccountHeader, operator)
+		w := testdb.TraceHTTP(t, h, r)
+		if w.Code != status {
+			t.Fatalf("load %s returned %d, want %d: %s", id, w.Code, status, w.Body)
+		}
+		return w
+	}
+	load(older.SnapshotID, account, "", 401)
+	load(other.SnapshotID, account, "test-internal-token", 404)
+	load(older.SnapshotID, "another-operator", "test-internal-token", 422)
+	load("not-a-snapshot", account, "test-internal-token", 400)
+	load("20261219T100000Z-0000000000000000", account, "test-internal-token", 404)
+	if store.calls != 0 {
+		t.Fatal("a rejected request attempted a restore")
+	}
+	w := load(older.SnapshotID, account, "test-internal-token", 200)
+	var result geosnapshot.LoadResult
+	if err := json.NewDecoder(w.Body).Decode(&result); err != nil || result.SnapshotID != older.SnapshotID || result.ZoneCount != 1 ||
+		store.account != account || len(store.zones) != 1 || store.zones[0].ID != id {
+		t.Fatalf("did not restore the selected older copy: %+v, %+v, %v", result, store.zones, err)
+	}
+	store.err = errRestoreBusy
+	load(newer.SnapshotID, account, "test-internal-token", 409)
+	store.err = nil
+	load(newer.SnapshotID, account, "test-internal-token", 200)
+	if store.calls != 3 || len(store.zones) != 0 {
+		t.Fatalf("scoped empty snapshot did not load: %+v", store)
+	}
+	snapshots.objects[older.ContentKey] = []byte("invalid gzip")
+	load(older.SnapshotID, account, "test-internal-token", 502)
+	if store.calls != 3 {
+		t.Fatal("corrupt snapshot reached the restore transaction")
+	}
+	list := httptest.NewRequest(http.MethodGet, "/api/v1/geo/snapshots", nil)
+	list.Header.Set(InternalAuthHeader, "test-internal-token")
+	list.Header.Set(OperatorAccountHeader, account)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, list)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), other.SnapshotID) ||
+		!strings.Contains(rec.Body.String(), older.SnapshotID) || !strings.Contains(rec.Body.String(), newer.SnapshotID) {
+		t.Fatalf("snapshot list did not retain account history: %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestEditorEndpointsRequireInternalAuthentication(t *testing.T) {

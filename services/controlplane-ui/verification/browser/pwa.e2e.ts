@@ -7,6 +7,72 @@ import { accessibility, business, capture, expect, locality, longLocality, noOve
 const phone = { width: 360, height: 800 };
 const wide = { width: 1440, height: 900 };
 
+for (const viewport of [{ width: 320, height: 760 }, wide]) {
+  test(`Geo snapshots load the selected copy at ${viewport.width}px`, async ({ page, arrange }) => {
+    await arrange({ operator: true });
+    const latest = "20261222T120000Z-bbbbbbbbbbbbbbbb";
+    const older = "20261221T120000Z-aaaaaaaaaaaaaaaa";
+    const writes: string[] = [];
+    const zones = { current: "Live Hill", restored: "Old Riverside" };
+    let activeZone = zones.current;
+    await page.setViewportSize(viewport);
+    await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
+    await page.route("**/api/v1/geo/snapshots", route => route.fulfill({ json: { prefix: "", snapshots: [
+      { snapshotId: latest, exportedAt: "2026-12-22T12:00:00Z", zoneCount: 2, compressedBytes: 4096 },
+      { snapshotId: older, exportedAt: "2026-12-21T12:00:00Z", zoneCount: 1, compressedBytes: 2048 }
+    ] } }));
+    await page.route("**/api/v1/geo/snapshots/*/load", async route => {
+      expect(route.request().method()).toBe("POST");
+      const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+      writes.push(id);
+      if (writes.length === 1) return route.fulfill({ status: 409, body: "another Geo write is in progress" });
+      activeZone = zones.restored;
+      return route.fulfill({ json: { snapshotId: id, zoneCount: 1 } });
+    });
+    await page.route("**/api/v1/geo/zones/search?**", route => route.fulfill({ json: {
+      total: 1, limit: 25, offset: 0, zones: [{
+        id: "2ddd1784-e279-4767-a247-79ec8ad46454", name: activeZone, zone_type: "residential",
+        center_latitude: 12.9, center_longitude: 77.6, area_sq_m: 100, updated_at: "2026-12-22T12:00:00Z"
+      }]
+    } }));
+
+    await page.goto("/geo/snapshots");
+    await expect(page.getByText("2 snapshots", { exact: true })).toBeVisible();
+    const actions = page.getByLabel(`Actions for snapshot ${older}`);
+    const load = page.getByRole("button", { name: `Load snapshot ${older}` });
+    await actions.press("Enter");
+    await expect(load).toBeInViewport({ ratio: 1 });
+    await noOverflow(page);
+    await capture(page, `geo-snapshot-actions-${viewport.width}`);
+    await load.click();
+    const confirm = page.getByRole("dialog", { name: "Load this snapshot?" });
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expect(confirm.getByText(new RegExp(older))).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    expect(writes).toEqual([]);
+
+    await actions.click();
+    await load.click();
+    const submit = confirm.getByRole("button", { name: "Load snapshot", exact: true });
+    await submit.click();
+    await expect(confirm.getByRole("alert")).toHaveText("Another Geo update is in progress. Try again.");
+    await expect(submit).toBeFocused();
+    await accessibility(page, ".snapshot-load-dialog");
+    await capture(page, `geo-snapshot-confirm-${viewport.width}`);
+    await submit.click();
+    await expect(confirm).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    await expect(page.getByRole("status")).toContainText("Loaded 1 zone");
+    await expect(page.getByText("2 snapshots", { exact: true })).toBeVisible();
+    expect(writes).toEqual([older, older]);
+    await page.getByRole("link", { name: "Registry", exact: true }).click();
+    await expect(page.getByText(zones.restored, { exact: true })).toBeVisible();
+    await expect(page.getByText(zones.current, { exact: true })).toHaveCount(0);
+  });
+}
+
 test.describe("static PWA fallback", () => {
   test.use({ serviceWorkers: "allow" });
 

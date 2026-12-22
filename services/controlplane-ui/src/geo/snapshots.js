@@ -23,10 +23,10 @@ root.innerHTML = `
           </div>
           <div class="snapshots-actions">
             <button id="snapshots-refresh" class="records-refresh" type="button">Refresh <span aria-hidden="true">↻</span></button>
-            <button id="snapshots-create" class="primary" type="button">Create snapshot</button>
+            <button id="snapshots-create" class="primary" type="button" hidden>Create snapshot</button>
           </div>
         </div>
-        <p class="snapshots-lede">Each snapshot is a verified copy of every saved zone. The newest one is the current copy. Zone count and size show what that copy contains.</p>
+        <p class="snapshots-lede">A snapshot is a saved copy of your Geo zones. Open a row’s actions to load that copy into the registry.</p>
         <div class="records-meta"><span id="snapshots-count">Loading snapshots…</span><span id="snapshots-status" class="records-status" role="status" aria-live="polite"></span></div>
         <div class="records-table-wrap">
           <table class="records-table snapshots-table">
@@ -36,9 +36,10 @@ root.innerHTML = `
                 <th scope="col" class="record-number">Zones</th>
                 <th scope="col" class="record-number">Size</th>
                 <th scope="col">Snapshot ID</th>
+                <th scope="col" class="snapshots-row-actions"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody id="snapshots-list"><tr><td class="records-empty" colspan="4">Loading snapshots…</td></tr></tbody>
+            <tbody id="snapshots-list"><tr><td class="records-empty" colspan="5">Loading snapshots…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -46,10 +47,41 @@ root.innerHTML = `
   </div>`;
 
 const $ = (selector) => document.querySelector(selector);
+let canWrite = false;
+let restoring = false;
+let selected;
+let actionMenu;
+
+root.insertAdjacentHTML("beforeend", `
+  <dialog id="snapshot-load-dialog" class="snapshot-load-dialog" aria-labelledby="snapshot-load-title" aria-describedby="snapshot-load-description">
+    <form id="snapshot-load-form">
+      <h2 id="snapshot-load-title">Load this snapshot?</h2>
+      <p id="snapshot-load-details"></p>
+      <p id="snapshot-load-description">This replaces the Geo zones owned by your operator account. Zones added since this snapshot will be removed.</p>
+      <p id="snapshot-load-error" role="alert" hidden></p>
+      <div class="snapshots-actions">
+        <button id="snapshot-load-cancel" type="button" class="records-refresh">Cancel</button>
+        <button id="snapshot-load-confirm" type="submit" class="primary">Load snapshot</button>
+      </div>
+    </form>
+  </dialog>`);
+const loadDialog = $("#snapshot-load-dialog");
+
+class SnapshotRequestError extends Error {
+  constructor(status) {
+    super(`Request failed (${status})`);
+    this.status = status;
+  }
+}
 
 function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function formatZoneCount(count) {
+  const value = Number(count);
+  return `${value.toLocaleString()} ${value === 1 ? "zone" : "zones"}`;
 }
 
 function formatBytes(bytes) {
@@ -82,13 +114,13 @@ function request(path, options = {}, retryAuth = true) {
       window.location.href = `/geo/login?next=${encodeURIComponent(window.location.pathname)}`;
       throw new Error("Authentication required.");
     }
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    if (!response.ok) throw new SnapshotRequestError(response.status);
     return response.json();
   });
 }
 
 function storageMessage(error, fallback) {
-  return error.message.includes("(503)")
+  return error.status === 503
     ? "Snapshot storage is unavailable."
     : `${fallback}: ${error.message}`;
 }
@@ -104,7 +136,7 @@ function renderSnapshots(snapshots, prefix) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
-    cell.colSpan = 4;
+    cell.colSpan = 5;
     cell.textContent = "No snapshots have been created yet.";
     row.append(cell);
     body.append(row);
@@ -112,13 +144,13 @@ function renderSnapshots(snapshots, prefix) {
   }
   snapshots.forEach((snapshot, index) => {
     const row = document.createElement("tr");
-    if (index === 0) row.className = "snapshots-row--current";
+    if (index === 0) row.className = "snapshots-row--latest";
     const taken = document.createElement("td");
     taken.textContent = formatDate(snapshot.exportedAt);
     if (index === 0) {
       const current = document.createElement("span");
-      current.className = "snapshots-current";
-      current.textContent = "Current";
+      current.className = "snapshots-latest";
+      current.textContent = "Latest";
       taken.append(current);
     }
     const zones = document.createElement("td");
@@ -130,10 +162,84 @@ function renderSnapshots(snapshots, prefix) {
     const id = document.createElement("td");
     id.className = "record-id";
     id.textContent = snapshot.snapshotId || "—";
-    row.append(taken, zones, size, id);
+    const actions = document.createElement("td");
+    actions.className = "snapshots-row-actions";
+    if (canWrite && snapshot.snapshotId) actions.append(snapshotActions(snapshot));
+    row.append(taken, zones, size, id, actions);
     body.append(row);
   });
 }
+
+function snapshotActions(snapshot) {
+  const actions = document.createElement("details");
+  actions.className = "snapshot-actions-menu";
+  actions.setAttribute("name", "snapshot-actions");
+  const trigger = document.createElement("summary");
+  trigger.textContent = "⋯";
+  trigger.setAttribute("aria-label", `Actions for snapshot ${snapshot.snapshotId}`);
+  const load = document.createElement("button");
+  load.type = "button";
+  load.className = "records-refresh";
+  load.textContent = "Load";
+  load.setAttribute("aria-label", `Load snapshot ${snapshot.snapshotId}`);
+  load.addEventListener("click", () => {
+    selected = snapshot;
+    actionMenu = actions;
+    $("#snapshot-load-details").textContent = `${formatDate(snapshot.exportedAt)} · ${formatZoneCount(snapshot.zoneCount)} · ${snapshot.snapshotId}`;
+    $("#snapshot-load-error").hidden = true;
+    loadDialog.showModal();
+    $("#snapshot-load-cancel").focus();
+  });
+  actions.append(trigger, load);
+  return actions;
+}
+
+function snapshotLoadMessage(error) {
+  switch (error.status) {
+    case 403: return "You need Geo write access to load a snapshot.";
+    case 404: return "This snapshot is no longer available.";
+    case 409: return "Another Geo update is in progress. Try again.";
+    case 422: return "This snapshot’s zones cannot be restored for your operator account.";
+    default: return "The snapshot load could not be confirmed. Check the registry before trying again.";
+  }
+}
+
+loadDialog.addEventListener("cancel", event => { if (restoring) event.preventDefault(); });
+loadDialog.addEventListener("close", () => {
+  if (actionMenu) {
+    actionMenu.open = false;
+    (actionMenu.isConnected ? actionMenu.querySelector("summary") : $("#snapshots-refresh")).focus();
+  }
+  selected = undefined;
+  actionMenu = undefined;
+});
+$("#snapshot-load-cancel").addEventListener("click", () => loadDialog.close());
+$("#snapshot-load-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!selected || restoring) return;
+  restoring = true;
+  const cancel = $("#snapshot-load-cancel");
+  const confirm = $("#snapshot-load-confirm");
+  const error = $("#snapshot-load-error");
+  cancel.disabled = true;
+  confirm.disabled = true;
+  confirm.textContent = "Loading…";
+  error.hidden = true;
+  try {
+    const result = await request(`snapshots/${encodeURIComponent(selected.snapshotId)}/load`, { method: "POST" });
+    $("#snapshots-status").textContent = `Loaded ${formatZoneCount(result.zoneCount)} from ${formatDate(selected.exportedAt)}.`;
+    loadDialog.close();
+  } catch (failure) {
+    error.textContent = snapshotLoadMessage(failure);
+    error.hidden = false;
+  } finally {
+    restoring = false;
+    cancel.disabled = false;
+    confirm.disabled = false;
+    confirm.textContent = "Load snapshot";
+    if (loadDialog.open) confirm.focus();
+  }
+});
 
 function showListError(message) {
   $("#snapshots-count").textContent = "Snapshots unavailable";
@@ -142,7 +248,7 @@ function showListError(message) {
   const row = document.createElement("tr");
   const cell = document.createElement("td");
   cell.className = "records-empty";
-  cell.colSpan = 4;
+  cell.colSpan = 5;
   cell.textContent = message;
   row.append(cell);
   body.append(row);
@@ -179,7 +285,9 @@ $("#snapshots-refresh").addEventListener("click", () => { void refreshSnapshots(
 $("#snapshots-create").addEventListener("click", () => { void createSnapshot(); });
 
 try {
-  await client.getSession();
+  const session = await client.getSession();
+  canWrite = session.permissions?.includes("geo.write") ?? false;
+  $("#snapshots-create").hidden = !canWrite;
   await refreshSnapshots();
 } catch {
   clearAuth();

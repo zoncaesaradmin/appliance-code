@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -105,6 +106,9 @@ func (s snapshotBlobStore) List(ctx context.Context, prefix string) ([]string, e
 
 func (s snapshotBlobStore) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	response, _, err := s.client.Get(ctx, key, "")
+	if errors.Is(err, blobstore.ErrNotFound) {
+		return nil, fs.ErrNotExist
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +122,7 @@ func snapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {
 	prefix := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_PREFIX"))
 	accessKeyFile := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_ACCESS_KEY_FILE"))
 	secretKeyFile := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_SECRET_KEY_FILE"))
-	configured := endpoint != "" || bucket != "" || region != "" || accessKeyFile != "" || secretKeyFile != ""
+	configured := endpoint != "" || bucket != "" || region != "" || prefix != "" || accessKeyFile != "" || secretKeyFile != ""
 	if !configured {
 		return localSnapshotStoreFromEnv()
 	}
@@ -137,8 +141,9 @@ func snapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("configure geo snapshot storage: %w", err)
 	}
+	prefix = strings.Trim(prefix, "/")
 	if prefix == "" {
-		prefix = "geo/zones"
+		prefix = geosnapshot.DefaultPrefix
 	}
 	return snapshotBlobStore{client: client}, prefix, nil
 }

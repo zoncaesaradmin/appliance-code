@@ -99,8 +99,11 @@ type are added by `006_zone_scope.sql`. The API continues to expose a
 separate `representative_point` calculated with `ST_PointOnSurface` for use
 cases that require a point guaranteed to lie inside a concave boundary.
 
-`GET /api/v1/geo/snapshots` lists the snapshot manifests currently present in
-the configured target. `POST /api/v1/geo/snapshots/export` creates a new one;
+`GET /api/v1/geo/snapshots` lists the snapshot manifests in the active storage
+backend. With S3 configured, listing, creation, and loading use only the
+configured bucket and prefix. Local snapshots stay on disk and are visible
+only in local storage mode. S3 outages return an error.
+`POST /api/v1/geo/snapshots/export` creates a new snapshot;
 both control-plane routes require Geo authentication, and creation requires
 `geo.write`. The Geo workspace links to `/geo/snapshots`, which lists each
 snapshot’s time, zone count, size, and ID, and offers Refresh and
@@ -174,6 +177,24 @@ The loader invokes the canonical `api.import_zones(jsonb)` function from the
 Geo schema, which validates geometry, preserves stable UUIDs, and replaces the
 target set atomically. This keeps the producer and future application-core
 consumer on one snapshot format and one decompression/verification path.
+
+### Load a saved snapshot
+
+From the Geo Editor or Registry, open **Snapshots**, then open the actions for
+the desired row and choose **Load**. Confirm the snapshot’s time and ID. The
+server verifies that exact saved copy and replaces the signed-in operator
+account’s owned zones in one PostGIS transaction. This includes shared zones
+owned by that account. Stable IDs in the snapshot stay the same and saved
+zones omitted from it are removed. Zones owned by other operators stay in
+place. The Registry and Editor read the restored set after commit.
+
+Geo readers continue to see the previous committed set while the load runs.
+A concurrent write or load returns a conflict, and a failed restore rolls
+back the entire transaction. A loaded snapshot stays available in storage
+alongside the other saved copies. The **Latest** badge refers to export time.
+New snapshots record their exporting account, so an empty snapshot can be
+loaded into that account. An older snapshot needs to contain at least one zone
+owned by the account before it can replace the live set.
 
 The standalone Zone Studio catalog remains useful as the source inventory, but
 its `ingress`, `auth-service`, and `backups` components map to appliance-owned

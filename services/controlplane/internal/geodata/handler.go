@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"appliance-code/sdk/golang/geosnapshot"
@@ -111,6 +112,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 	}
 	expected := sha256.Sum256([]byte(internalToken))
 	mux := http.NewServeMux()
+	var snapshotLoad sync.Mutex
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		if err := store.Ready(r.Context()); err != nil {
@@ -296,7 +298,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "snapshot export is not configured", http.StatusServiceUnavailable)
 			return
 		}
-		list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix)
+		account, err := operatorAccountID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix, account)
 		if err != nil {
 			http.Error(w, "could not list zone snapshots", http.StatusBadGateway)
 			return
@@ -322,6 +329,26 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(export)
+	}))
+	mux.HandleFunc("POST /api/v1/geo/snapshots/{id}/load", protect(func(w http.ResponseWriter, r *http.Request) {
+		loader, ok := store.(snapshotLoader)
+		if snapshots == nil || !ok {
+			http.Error(w, "snapshot loading is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		account, err := operatorAccountID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if !snapshotLoad.TryLock() {
+			http.Error(w, "another snapshot is being loaded", http.StatusConflict)
+			return
+		}
+		defer snapshotLoad.Unlock()
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		loadSnapshot(w, r.WithContext(ctx), loader, snapshots, snapshotPrefix, account)
 	}))
 	mux.HandleFunc("POST /api/v1/geo/editor/rpc/save_zone", protect(func(w http.ResponseWriter, r *http.Request) {
 		var request SaveRequest
@@ -724,10 +751,10 @@ func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectSt
 	if err != nil {
 		return SnapshotExport{}, err
 	}
-	return geosnapshot.Write(ctx, snapshots, prefix, content, now())
+	return geosnapshot.WriteForAccount(ctx, snapshots, prefix, content, now(), operatorAccountID)
 }
 
-func listSnapshots(ctx context.Context, snapshots SnapshotObjectStore, prefix string) (SnapshotList, error) {
+func listSnapshots(ctx context.Context, snapshots SnapshotObjectStore, prefix, account string) (SnapshotList, error) {
 	keys, err := snapshots.List(ctx, prefix)
 	if err != nil {
 		return SnapshotList{}, fmt.Errorf("list snapshot objects: %w", err)
@@ -759,7 +786,9 @@ func listSnapshots(ctx context.Context, snapshots SnapshotObjectStore, prefix st
 		if snapshot.SchemaVersion != 1 || snapshot.SnapshotID == "" || snapshot.ContentKey == "" || snapshot.ManifestKey != key {
 			return SnapshotList{}, fmt.Errorf("invalid snapshot manifest %q", key)
 		}
-		result.Snapshots = append(result.Snapshots, snapshot)
+		if snapshot.OperatorAccount == "" || snapshot.OperatorAccount == account {
+			result.Snapshots = append(result.Snapshots, snapshot)
+		}
 	}
 	sort.Slice(result.Snapshots, func(i, j int) bool {
 		if result.Snapshots[i].ExportedAt == result.Snapshots[j].ExportedAt {

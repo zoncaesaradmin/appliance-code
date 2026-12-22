@@ -27,6 +27,11 @@ if err != nil {
 _ = result
 ```
 
+Use `ReadByID(ctx, store, prefix, id)` to verify a specific saved copy without
+following `current.json`. `WriteForAccount` records the exporting account in
+the manifest. Account-scoped callers check ownership before applying a
+replacement, including when the snapshot is empty.
+
 `Read` follows `current.json`, verifies the manifest and SHA-256 digest, limits
 the decompressed payload, and parses stable zone IDs plus GeoJSON geometry.
 Each exported feature carries its persisted `center` GeoJSON Point together

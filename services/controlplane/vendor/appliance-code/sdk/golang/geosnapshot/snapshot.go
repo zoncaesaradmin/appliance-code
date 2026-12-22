@@ -16,7 +16,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -28,6 +30,12 @@ const (
 	MaxContentBytes     = 256 << 20
 	MaxZones            = 10000
 	DefaultZoneRevision = 1
+)
+
+var (
+	ErrInvalidSnapshotID = errors.New("invalid snapshot ID")
+	ErrSnapshotNotFound  = errors.New("snapshot not found")
+	snapshotIDPattern    = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$`)
 )
 
 // Manifest is the metadata written beside each immutable snapshot payload.
@@ -43,6 +51,7 @@ type Manifest struct {
 	ContentSHA256   string `json:"contentSha256"`
 	ContentBytes    int64  `json:"contentBytes"`
 	CompressedBytes int64  `json:"compressedBytes"`
+	OperatorAccount string `json:"operatorAccountId,omitempty"`
 }
 
 // Zone is the canonical snapshot representation consumed by Postgres loaders.
@@ -98,6 +107,19 @@ type LoadResult struct {
 // export function. Immutable content and manifest objects are written before
 // current.json is updated.
 func Write(ctx context.Context, store Store, prefix string, content []byte, exportedAt time.Time) (Manifest, error) {
+	return write(ctx, store, prefix, content, exportedAt, "")
+}
+
+// WriteForAccount records the account whose visible zone set was exported,
+// including when that account has no zones.
+func WriteForAccount(ctx context.Context, store Store, prefix string, content []byte, exportedAt time.Time, account string) (Manifest, error) {
+	if strings.TrimSpace(account) == "" {
+		return Manifest{}, errors.New("operator account is required")
+	}
+	return write(ctx, store, prefix, content, exportedAt, account)
+}
+
+func write(ctx context.Context, store Store, prefix string, content []byte, exportedAt time.Time, account string) (Manifest, error) {
 	if store == nil {
 		return Manifest{}, errors.New("snapshot object store is required")
 	}
@@ -109,7 +131,12 @@ func Write(ctx context.Context, store Store, prefix string, content []byte, expo
 	digest := sha256.Sum256(content)
 	digestHex := hex.EncodeToString(digest[:])
 	exportedAt = exportedAt.UTC()
-	snapshotID := exportedAt.Format("20060102T150405Z") + "-" + digestHex[:16]
+	idDigest := digestHex
+	if account != "" {
+		accountDigest := sha256.Sum256([]byte(account + "\n" + digestHex))
+		idDigest = hex.EncodeToString(accountDigest[:])
+	}
+	snapshotID := exportedAt.Format("20060102T150405Z") + "-" + idDigest[:16]
 	prefix = normalizePrefix(prefix)
 	contentKey, manifestKey, currentKey := snapshotObjectKeys(prefix, snapshotID)
 	var compressed bytes.Buffer
@@ -134,6 +161,7 @@ func Write(ctx context.Context, store Store, prefix string, content []byte, expo
 		ContentSHA256:   digestHex,
 		ContentBytes:    int64(len(content)),
 		CompressedBytes: int64(compressed.Len()),
+		OperatorAccount: account,
 	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -170,6 +198,37 @@ func Read(ctx context.Context, store ObjectStore, prefix string) (Snapshot, erro
 	return Snapshot{}, err
 }
 
+// ReadByID verifies an immutable snapshot without following current.json.
+func ReadByID(ctx context.Context, store ObjectStore, prefix, id string) (Snapshot, error) {
+	if store == nil {
+		return Snapshot{}, errors.New("snapshot object store is required")
+	}
+	if !snapshotIDPattern.MatchString(id) {
+		return Snapshot{}, ErrInvalidSnapshotID
+	}
+	prefix = normalizePrefix(prefix)
+	snapshot, err := readSnapshotByID(ctx, store, prefix, id)
+	if prefix == "" && errors.Is(err, ErrSnapshotNotFound) {
+		return readSnapshotByID(ctx, store, DefaultPrefix, id)
+	}
+	return snapshot, err
+}
+
+func readSnapshotByID(ctx context.Context, store ObjectStore, prefix, id string) (Snapshot, error) {
+	contentKey, manifestKey, currentKey := snapshotObjectKeys(prefix, id)
+	manifest, err := readManifest(ctx, store, manifestKey)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Snapshot{}, ErrSnapshotNotFound
+	}
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("read snapshot manifest: %w", err)
+	}
+	if manifest.SnapshotID != id || manifest.ContentKey != contentKey || manifest.ManifestKey != manifestKey || manifest.CurrentKey != currentKey {
+		return Snapshot{}, errors.New("snapshot manifest does not match the selected ID")
+	}
+	return verifySnapshot(ctx, store, manifest)
+}
+
 func readSnapshot(ctx context.Context, store ObjectStore, prefix string) (Snapshot, error) {
 	_, _, currentKey := snapshotObjectKeys(prefix, "snapshot")
 	current, err := readManifest(ctx, store, currentKey)
@@ -192,6 +251,10 @@ func readSnapshot(ctx context.Context, store ObjectStore, prefix string) (Snapsh
 	if !validContentKey(manifest.ContentKey, prefix) {
 		return Snapshot{}, errors.New("snapshot manifest has an invalid content key")
 	}
+	return verifySnapshot(ctx, store, manifest)
+}
+
+func verifySnapshot(ctx context.Context, store ObjectStore, manifest Manifest) (Snapshot, error) {
 	content, err := readContent(ctx, store, manifest.ContentKey)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read snapshot content: %w", err)

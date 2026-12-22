@@ -77,6 +77,67 @@ func (s PostgresStore) ReplaceZones(ctx context.Context, zones []geosnapshot.Zon
 	return geosnapshot.PostgresLoader{DB: s.DB}.ReplaceZones(ctx, zones)
 }
 
+var errRestoreBusy = errors.New("zone data is being updated")
+
+// RestoreZones replaces the account's full owned set. The lock conflicts
+// with inserts, updates and deletes while allowing readers to see the old
+// committed set until the restore commits.
+func (s PostgresStore) RestoreZones(ctx context.Context, account string, zones []geosnapshot.Zone) error {
+	if s.DB == nil {
+		return errors.New("geo database is required")
+	}
+	for _, zone := range zones {
+		if zone.OperatorAccountID != account {
+			return errors.New("zone is outside the restore account")
+		}
+	}
+	if zones == nil {
+		zones = []geosnapshot.Zone{}
+	}
+	payload, err := json.Marshal(zones)
+	if err != nil {
+		return fmt.Errorf("encode zone restore: %w", err)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin zone restore: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `LOCK TABLE public.zones IN SHARE ROW EXCLUSIVE MODE NOWAIT`); err != nil {
+		var state interface{ SQLState() string }
+		if errors.As(err, &state) && state.SQLState() == "55P03" {
+			return errRestoreBusy
+		}
+		return fmt.Errorf("lock zones for restore: %w", err)
+	}
+	// Preserve UUIDs, and advance revisions of existing zones to invalidate
+	// edits that were opened against the previous runtime view.
+	var count int
+	err = tx.QueryRowContext(ctx, `
+		SELECT api.import_zones(COALESCE(jsonb_agg(
+			CASE WHEN live.id IS NULL THEN zone
+				ELSE jsonb_set(zone, '{revision}', to_jsonb(greatest(live.revision + 1, (zone->>'revision')::integer)))
+			END ORDER BY ordinality), '[]'::jsonb))
+		FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS snapshot(zone, ordinality)
+		LEFT JOIN public.zones live ON live.id = (zone->>'id')::uuid AND live.operator_account_id = $2`, string(payload), account).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("import zones: %w", err)
+	}
+	if count != len(zones) {
+		return fmt.Errorf("zone restore reported %d rows, expected %d", count, len(zones))
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM public.zones live WHERE live.operator_account_id = $2
+		AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements($1::jsonb) zone WHERE (zone->>'id')::uuid = live.id)`,
+		string(payload), account); err != nil {
+		return fmt.Errorf("remove zones absent from snapshot: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit zone restore: %w", err)
+	}
+	return nil
+}
+
 func (s PostgresStore) Save(ctx context.Context, operatorAccountID string, request SaveRequest) (SavedZone, error) {
 	if s.DB == nil {
 		return SavedZone{}, errors.New("geo database is required")

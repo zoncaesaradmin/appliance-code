@@ -463,6 +463,12 @@ $("#records-refresh").addEventListener("click", () => {
   $("#records-search").value = "";
   void loadPage(0);
 });
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  allZones = undefined;
+  if (activeView === "map") void loadMapZones(true);
+  else void loadPage(0);
+});
 $("#records-list-tab").addEventListener("click", () => switchRegistryView("list"));
 $("#records-map-tab").addEventListener("click", () => switchRegistryView("map"));
 for (const tab of [$("#records-list-tab"), $("#records-map-tab")]) {

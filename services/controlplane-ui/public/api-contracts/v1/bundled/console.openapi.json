@@ -2598,6 +2598,9 @@
           "compressedBytes": {
             "type": "integer",
             "format": "int64"
+          },
+          "operatorAccountId": {
+            "type": "string"
           }
         }
       },
@@ -7834,7 +7837,7 @@
       "get": {
         "operationId": "listGeoSnapshots",
         "summary": "List published Geo snapshot manifests",
-        "description": "Lists configured snapshot storage prefix; current implementation does not filter manifests by operator account.",
+        "description": "Lists snapshots for the caller's operator account and older snapshots whose account is checked when loaded.",
         "x-zon": {
           "owner": "geo-data-api",
           "visibility": "public",
@@ -7877,6 +7880,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
           },
           "401": {
             "$ref": "#/components/responses/GeoAuthError"
@@ -7934,6 +7940,90 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoUpstreamOrProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/snapshots/{id}/load": {
+      "post": {
+        "operationId": "loadGeoSnapshot",
+        "summary": "Replace the operator account's live Geo zones with a selected snapshot",
+        "description": "Verifies the selected snapshot before applying an atomic replacement of the caller's owned zones, including owned shared zones. Geo writes are serialized. Other operators' zones and saved snapshot files are preserved. Older snapshots must contain at least one zone owned by the caller to establish the restore scope.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/snapshots/{id}/load",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "POST /api/v1/geo/snapshots/{id}/load"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snapshot ID and count of live zones loaded for this operator account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "snapshotId",
+                    "zoneCount"
+                  ],
+                  "properties": {
+                    "snapshotId": {
+                      "type": "string"
+                    },
+                    "zoneCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "409": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "422": {
+            "$ref": "#/components/responses/GeoTextError"
           },
           "502": {
             "$ref": "#/components/responses/GeoUpstreamOrProxyError"

@@ -4139,6 +4139,9 @@
           "compressedBytes": {
             "type": "integer",
             "format": "int64"
+          },
+          "operatorAccountId": {
+            "type": "string"
           }
         }
       },

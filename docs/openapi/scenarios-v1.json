@@ -22,6 +22,7 @@
     "getProviderZonityCoverage": {"owner":"offering-svc","statuses":[200,403]},
     "setProviderZonityCoverage": {"owner":"offering-svc","statuses":[204,403]},
     "searchIdentityZonities": {"owner":"geo-data-api","statuses":[200,401]},
+    "loadGeoSnapshot": {"owner":"geo-data-api","statuses":[200,401,404,409,422,502]},
     "listCustomerMenus": {"owner":"offering-svc","statuses":[200,403]},
     "readOfferingCart": {"owner":"offering-svc","statuses":[200,403]},
     "changeOfferingCart": {"owner":"offering-svc","statuses":[204,403]},
