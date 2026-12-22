@@ -1,4 +1,14 @@
 import type { WorkspaceDestination } from "../../platform/components/WorkspaceNavigation";
+import { workspaceBackDestination } from "../../platform/components/WorkspaceBack";
+
+export function providerWorkspaceBack(providerID: string, parent: string, label: string, sources = { [parent]: label }) {
+  return workspaceBackDestination(sources, {
+    href: `${parent}?${new URLSearchParams({ provider_id: providerID })}`, label
+  }, url => {
+    const scope = url.searchParams.get("provider_id");
+    return !scope || scope === providerID;
+  });
+}
 
 export const providerRoutes = {
   "/provider": "home",

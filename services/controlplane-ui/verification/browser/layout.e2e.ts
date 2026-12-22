@@ -28,6 +28,8 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.setViewportSize(viewport);
     await page.goto("/app/offerings");
     await checkFrame(page, "Services near you");
+    const back = page.getByRole("link", { name: "Back to offerings" });
+    await expect(back).toHaveCount(0);
     const service = page.getByRole("link", { name: "Laundry pickup" });
     await expect(page.getByText(longLocality, { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(service).toBeInViewport({ ratio: 1 });
@@ -37,6 +39,10 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await checkFrame(page, /Laundry pickup.*Greenwood Laundry/);
     await accessibility(page);
     await capture(page, `customer-service-layout-${viewport.width}`);
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await back.press("Enter");
+    await expect(page).toHaveURL(/\/app\/offerings$/);
+    await expect(page.getByText(longLocality, { exact: true })).toBeVisible();
   });
 
   test(`provider Menus and Profile share the page layout at ${viewport.width}px`, async ({ page, arrange }) => {

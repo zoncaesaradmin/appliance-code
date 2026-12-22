@@ -172,6 +172,12 @@ label, such as **Back to schedules**. The app owns its history entries and
 drafts. When Back returns to a list, restore the opener and keep any draft
 available to reopen.
 
+For a mini-app launched from the workspace, use
+`header.setPrevious(workspaceBackDestination(sources, fallback))`. Supply an
+object of allowed launcher paths and their accessible labels, plus a scoped
+`{ href, label }` for direct entry. Call `header.setPrevious()` to clear the
+arrow, such as on a step with an existing Close or Cancel action.
+
 ### Put checkout actions where users shop
 
 For a mini-app that adds items to the platform cart, show a prominent **View cart**

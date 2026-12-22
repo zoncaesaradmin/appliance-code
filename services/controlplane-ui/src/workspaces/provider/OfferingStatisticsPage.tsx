@@ -1,7 +1,10 @@
 import { hasEnabledParticipation, useProviderOfferings } from "./useOfferings";
 import { OfferingStatisticsDetail } from "../../offerings/ProviderStatistics";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
+import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { orderStatistics, useProviderOrderStatistics } from "./orderStatistics";
+import { providerWorkspaceBack } from "./routes";
 
 export function OfferingStatisticsPage(props: { providerID: string; slug: string }) {
   const { catalog } = useProviderOfferings(props.providerID);
@@ -11,7 +14,8 @@ export function OfferingStatisticsPage(props: { providerID: string; slug: string
 
   return (
     <section className="workspace-page">
-      <h1>{offering ? `${offering.name} statistics` : "Offering statistics"}</h1>
+      <WorkspacePageHeading title={offering ? `${offering.name} statistics` : "Offering statistics"}
+        back={<WorkspaceBack spa {...providerWorkspaceBack(props.providerID, "/provider", "Back to dashboard")} />} />
       <ResourceState {...catalog} label="offerings" />
       {offering && <OrderStatisticsDetail offeringSlug={offering.slug} providerID={props.providerID} />}
       {!offering && catalog.data && !catalog.error && <p>This offering isn’t enabled for the selected provider.</p>}

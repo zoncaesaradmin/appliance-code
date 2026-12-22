@@ -444,7 +444,7 @@ button.workspace-icon-control:not(:disabled) { cursor: pointer; }
 }
 .workspace-auth__secondary { inline-size: 100%; }
 
-:is(.provider-shell, .operator-shell, .application-shell) a.button {
+:is(.provider-shell, .operator-shell, .application-shell) a.button:not(.workspace-icon-control) {
   display: inline-flex;
   align-items: center;
 }

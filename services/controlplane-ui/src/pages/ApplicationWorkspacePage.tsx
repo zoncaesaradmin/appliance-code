@@ -11,13 +11,14 @@ import { StatusBadge } from "../platform/components/StatusBadge";
 import { ResourceLink } from "../platform/ResourceLink";
 import { CustomerOfferingContext, selectedMembership, useCustomerMemberships, zonityKey, type CustomerZonitySelection } from "../workspaces/customer/OfferingContext";
 import { membershipTypeLabels } from "../workspaces/customer/MembershipStatus";
-import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome } from "../workspaces/customer/routes";
+import { customerJoinResultPath, customerMembershipStatusPath, isCustomerOfferingsHome, customerOfferingBack } from "../workspaces/customer/routes";
 import { CustomerCart, CustomerMenu, CustomerMenus, MiniAppOfferingEntry } from "../workspaces/commerce/CustomerMenu";
 import { OrderList } from "../workspaces/commerce/Orders";
 import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
 import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
 import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
+import { WorkspaceBack } from "../platform/components/WorkspaceBack";
 import { WorkspaceDialog } from "../platform/components/WorkspaceDialog";
 import "../workspaces/customer/offerings.css";
 
@@ -54,7 +55,8 @@ export function ApplicationWorkspacePage(props: {
 }): React.JSX.Element {
   const [selection, setSelection] = useState<CustomerZonitySelection>(() => ({
     key: "",
-    preferredZoneID: props.pathname === "/app/cart" ? new URLSearchParams(window.location.search).get("zone_id") ?? undefined : undefined
+    preferredZoneID: props.pathname === "/app/cart" || isCustomerOfferingsHome(props.pathname) || props.pathname.startsWith("/app/offerings/")
+      ? new URLSearchParams(window.location.search).get("zone_id") ?? undefined : undefined
   }));
   const [joinResult, setJoinResult] = useState<ZonityJoinResult>();
   function finishJoin(result: ZonityJoinResult) {
@@ -123,15 +125,11 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
     <ResourceState {...membership} label="zonity memberships" />
     {memberships && !membership.error && (selected
       ? <>
-        {props.Component === CustomerMenu && <div className="customer-offerings__scope">
-          <div className="workspace-scope"><span className="workspace-scope__label">Your locality</span><strong className="workspace-scope__name">{selected.name}</strong></div>
-          <ResourceLink className="workspace-inline-link" href="/app/offerings">Back to offerings</ResourceLink>
-        </div>}
         <CustomerOfferingContext membership={selected}><props.Component key={zonityKey(selected)} pathname={props.pathname} /></CustomerOfferingContext>
       </>
-      : <div className="workspace-resource workspace-section"><h1>Choose a zonity</h1>
+      : <div className="workspace-resource workspace-section"><WorkspacePageHeading title="Choose a zonity"
+        back={<WorkspaceBack spa {...customerOfferingBack()} />} />
         {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a zonity to use offerings.</p>}
-        <ResourceLink className="button button--secondary" href="/app/offerings">Back to offerings</ResourceLink>
       </div>)}
   </section>;
 }

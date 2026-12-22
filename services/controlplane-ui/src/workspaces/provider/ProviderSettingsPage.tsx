@@ -1,12 +1,15 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from "react";
 import type { MapLocation } from "../../components/LocationMap";
 import { readCurrentLocation } from "../../lib/currentLocation";
-import { SettingsForm } from "../../platform/components/SettingsForm";
+import { SettingsForm, type SettingsEdits } from "../../platform/components/SettingsForm";
+import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
+import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { useAction } from "../../platform/useResource";
 import { providerClient } from "./api/provider";
 import { settingsSchema, validate } from "./api/provider-settings-schema.generated.mjs";
 import { ActionFeedback } from "./components";
 import { useProviderContext } from "./ProviderContext";
+import { providerWorkspaceBack } from "./routes";
 
 const LocationMap = lazy(() => import("../../components/LocationMap").then(module => ({ default: module.LocationMap })));
 const searchPath = "/zonities/search";
@@ -17,7 +20,9 @@ const worldView = { latitude: 0, longitude: 0 };
 
 type MapPick = { center: MapLocation; zoom?: number; selected?: MapLocation };
 
-export function ProviderSettingsPage() {
+export function ProviderSettingsPage({ fromCoverage, edits, setEdits }: {
+  fromCoverage: boolean; edits: SettingsEdits; setEdits: Dispatch<SetStateAction<SettingsEdits>>;
+}) {
   const { provider, canManage, role, updateSettings, refresh } = useProviderContext();
   const save = useAction();
   const location = useAction();
@@ -25,16 +30,22 @@ export function ProviderSettingsPage() {
   const [showLocationError, setShowLocationError] = useState(false);
 
   return <section className="workspace-page">
-    <h1>Settings</h1>
+    {fromCoverage && provider && !mapPick
+      ? <WorkspacePageHeading title="Settings" back={<WorkspaceBack spa disabled={save.working || location.working}
+        {...providerWorkspaceBack(provider.id, "/provider/zonities", "Back to zonities we serve")} />} />
+      : <h1>Settings</h1>}
     {provider?.active && role === "provider-admin" ? <SettingsForm
       schema={settingsSchema}
       value={provider.settings ?? {}}
       validate={validate}
+      edits={edits}
+      onEdit={(path, value) => setEdits(current => ({ ...current, [path]: value }))}
       disabled={!canManage || save.working || location.working}
       saveDisabled={!!mapPick}
       onSave={settings => {
         void save.run(() => providerClient.updateSettings(provider.id, settings), updated => {
           updateSettings(provider.id, updated);
+          setEdits(current => current === edits ? {} : current);
         }, "Settings saved.", refresh);
       }}
       renderGroup={({ path, draft, errors, setField, renderField }) => {

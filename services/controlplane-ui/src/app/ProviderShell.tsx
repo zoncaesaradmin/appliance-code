@@ -43,7 +43,7 @@ export function ProviderShell(props: { pathname: string; choosingWorkType?: bool
           <WorkspaceMain pathname={props.pathname}>{content}</WorkspaceMain>
         </div>
       )}>
-        <ProviderPage key={tabVisit} pathname={props.pathname} choosingWorkType={props.choosingWorkType} />
+        <ProviderPage tabVisit={tabVisit} pathname={props.pathname} choosingWorkType={props.choosingWorkType} />
       </ProviderContextBoundary>
     </ResourceBoundary>
   );

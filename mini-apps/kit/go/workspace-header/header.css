@@ -65,14 +65,23 @@
   outline-offset: 2px;
 }
 
-.zon-workspace-header__title {
+.zon-workspace-header__heading {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
   flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.zon-workspace-header__title {
   min-inline-size: 0;
   margin: 0;
   font-size: clamp(1.25rem, 1.125rem + .5vw, 1.5rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+.zon-workspace-back[hidden] { display: none; }
+.zon-workspace-back[aria-disabled="true"] { cursor: default; opacity: .62; }
 
 .zon-workspace-header__actions { margin-inline-start: auto; }
 .zon-workspace-header__actions:empty { display: none; }
@@ -106,6 +115,6 @@
 
 @media (max-width: 36rem) {
   .zon-workspace-header__inner { gap: .5rem .75rem; }
-  .zon-workspace-header__title { order: 1; flex-basis: 100%; }
+  .zon-workspace-header__heading { order: 1; flex-basis: 100%; }
   .zon-workspace-header__context { order: 2; inline-size: 100%; margin-inline-start: 0; }
 }

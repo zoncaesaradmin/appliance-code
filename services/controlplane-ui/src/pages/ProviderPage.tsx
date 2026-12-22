@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, type Dispatch, type SetStateAction } from "react";
 import { useProviderContext } from "../workspaces/provider/ProviderContext";
 import { providerMenuRoute, providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
 import { ProviderProfilePage } from "../workspaces/provider/ProfilePage";
@@ -14,9 +14,19 @@ import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
 import { ProviderWork } from "../workspaces/commerce/Orders";
 import { ResourceLink } from "../platform/ResourceLink";
 import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountPages";
+import type { SettingsEdits } from "../platform/components/SettingsForm";
+
+type ProviderPageProps = { pathname: string; choosingWorkType?: boolean };
+
+export function ProviderPage({ tabVisit, ...props }: ProviderPageProps & { tabVisit?: number }): React.JSX.Element {
+  const [settingsEdits, setSettingsEdits] = useState<SettingsEdits>({});
+  return <ProviderRouteContent key={tabVisit} {...props} settingsEdits={settingsEdits} setSettingsEdits={setSettingsEdits} />;
+}
 
 /** Exact route dispatch only. Context is loaded once by ProviderShell. */
-export function ProviderPage(props: { pathname: string; choosingWorkType?: boolean }): React.JSX.Element {
+function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: ProviderPageProps & {
+  settingsEdits: SettingsEdits; setSettingsEdits: Dispatch<SetStateAction<SettingsEdits>>;
+}): React.JSX.Element {
   const { provider, role } = useProviderContext();
   const internal = provider?.provider_type === "internal";
   const menu = providerMenuRoute(props.pathname);
@@ -38,7 +48,8 @@ export function ProviderPage(props: { pathname: string; choosingWorkType?: boole
     return <ProviderProfilePage key={provider?.id || "new"} choosingWorkType={props.choosingWorkType} />;
   if (route === "notifications") return <WorkspaceNotifications />;
   if (route === "roles") return <ProviderRolesPage />;
-  if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"} />;
+  if (route === "settings") return <ProviderSettingsPage key={provider?.id || "public"}
+    fromCoverage={props.pathname === "/provider/settings/zonities"} edits={settingsEdits} setEdits={setSettingsEdits} />;
   if (route === "menus") return provider?.active && role === "provider-admin"
     ? <ProviderMenusPage key={provider.id} provider={provider} />
     : <section className="workspace-page"><h1 className="sr-only">Menus</h1><p>Only provider admins can manage menus.</p></section>;

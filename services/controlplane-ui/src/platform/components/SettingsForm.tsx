@@ -20,7 +20,7 @@ export type SettingsObjectSchema = {
   required?: string[];
 };
 type SettingsDocument = Record<string, unknown>;
-type Draft = Record<string, Scalar | undefined>;
+export type SettingsEdits = Record<string, Scalar | undefined>;
 type ValidationError = { instancePath: string; keyword: string; message?: string; params: { missingProperty?: string } };
 export type SettingsValidator<T> = {
   (value: unknown): value is T;
@@ -29,7 +29,7 @@ export type SettingsValidator<T> = {
 type SetField = (path: string, value: Scalar | undefined) => void;
 type RenderGroup = (context: {
   path: string;
-  draft: Readonly<Draft>;
+  draft: Readonly<SettingsEdits>;
   errors: Readonly<Record<string, string>>;
   setField: SetField;
   renderField: (name: string, label?: string) => ReactNode;
@@ -43,7 +43,7 @@ function object(value: unknown): SettingsDocument {
   return value && typeof value === "object" && !Array.isArray(value) ? value as SettingsDocument : {};
 }
 
-function settingsDraft(schema: SettingsObjectSchema, value: SettingsDocument, path: string): Draft {
+function settingsDraft(schema: SettingsObjectSchema, value: SettingsDocument, path: string): SettingsEdits {
   return Object.fromEntries(Object.entries(schema.properties).flatMap(([name, field]) => {
     const key = pointer(path, name);
     if (field.type === "object") return Object.entries(settingsDraft(field, object(value[name]), key));
@@ -54,7 +54,7 @@ function settingsDraft(schema: SettingsObjectSchema, value: SettingsDocument, pa
   }));
 }
 
-function settingsValues(schema: SettingsObjectSchema, draft: Draft, path: string): SettingsDocument {
+function settingsValues(schema: SettingsObjectSchema, draft: SettingsEdits, path: string): SettingsDocument {
   const values: SettingsDocument = {};
   for (const [name, field] of Object.entries(schema.properties)) {
     const key = pointer(path, name);
@@ -77,24 +77,23 @@ function settingsValues(schema: SettingsObjectSchema, draft: Draft, path: string
   return values;
 }
 
-export function SettingsForm<T extends SettingsDocument>({ schema, section, value, validate, onSave, disabled, saveDisabled, saveLabel = "Save settings", renderGroup, children }: {
+export function SettingsForm<T extends SettingsDocument>({ schema, section, value, validate, onSave, disabled, saveDisabled, saveLabel = "Save settings", renderGroup, children, edits, onEdit }: {
   schema: SettingsObjectSchema; section?: string; value: T; validate: SettingsValidator<T>; onSave: (settings: T) => void;
   disabled?: boolean; saveDisabled?: boolean; saveLabel?: string; renderGroup?: RenderGroup; children?: ReactNode;
-}) {
+} & ({ edits: SettingsEdits; onEdit: SetField } | { edits?: never; onEdit?: never })) {
   const selected = section ? schema.properties[section] : schema;
   if (selected?.type !== "object") throw new Error(`Missing settings section: ${section}`);
   const group: SettingsObjectSchema = selected;
   const path = section ? pointer("", section) : "";
   const id = useId();
-  const [draft, setDraft] = useState(() => settingsDraft(group, section ? object(value[section]) : value, path));
-  const [dirtySections, setDirtySections] = useState<string[]>([]);
+  const savedValues = section ? object(value[section]) : value;
+  const [initialDraft] = useState(() => settingsDraft(group, savedValues, path));
+  const [localEdits, setLocalEdits] = useState<SettingsEdits>({});
+  const draft = edits ? { ...settingsDraft(group, savedValues, path), ...edits } : { ...initialDraft, ...localEdits };
   const [errors, setErrors] = useState<Record<string, string>>({});
   function setField(key: string, nextValue: Scalar | undefined) {
-    setDraft(current => ({ ...current, [key]: nextValue }));
-    if (!section) {
-      const rootPath = key.split("/", 2).join("/");
-      setDirtySections(current => current.includes(rootPath) ? current : [...current, rootPath]);
-    }
+    if (onEdit) onEdit(key, nextValue);
+    else setLocalEdits(current => ({ ...current, [key]: nextValue }));
     setErrors(current => {
       if (!(key in current)) return current;
       const next = { ...current };
@@ -106,9 +105,10 @@ export function SettingsForm<T extends SettingsDocument>({ schema, section, valu
     event.preventDefault();
     if (disabled || saveDisabled) return;
     const values = settingsValues(group, draft, path);
+    const dirtySections = new Set(Object.keys(edits ?? localEdits).map(key => key.split("/", 2).join("/")));
     // A single PATCH saves the edited sections and preserves unrelated changes.
-    const settings = section ? { [section]: values } : dirtySections.length
-      ? Object.fromEntries(Object.entries(values).filter(([name]) => dirtySections.includes(pointer("", name))))
+    const settings = section ? { [section]: values } : dirtySections.size
+      ? Object.fromEntries(Object.entries(values).filter(([name]) => dirtySections.has(pointer("", name))))
       : values;
     if (!validate(settings)) {
       const form = event.currentTarget;
@@ -138,7 +138,7 @@ export function SettingsForm<T extends SettingsDocument>({ schema, section, valu
 }
 
 function SettingsFields({ schema, path, id, title, draft, errors, setField, renderGroup }: {
-  schema: SettingsObjectSchema; path: string; id: string; draft: Draft; errors: Record<string, string>;
+  schema: SettingsObjectSchema; path: string; id: string; draft: SettingsEdits; errors: Record<string, string>;
   title?: string; setField: SetField; renderGroup?: RenderGroup;
 }) {
   function renderField(name: string, labelOverride?: string) {

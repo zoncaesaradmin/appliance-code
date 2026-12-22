@@ -254,6 +254,40 @@ test("coverage keeps the open locality and confirmed switch state through retry"
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 });
 
+test("coverage Back preserves location settings edits and returns to Menus", async ({ page, arrange }) => {
+  await arrange({ journey: "coverage" });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-items", route => route.fulfill({
+    json: { items: [] }
+  }));
+  await page.setViewportSize(narrow);
+  await page.goto("/provider/menus");
+  const coverage = page.getByRole("link", { name: "Zonities we serve" });
+  await expect(page.getByRole("link", { name: "Back to menus" })).toHaveCount(0);
+  await coverage.click();
+  const settings = page.getByRole("link", { name: "Location settings" });
+  await settings.click();
+  const radius = page.getByRole("spinbutton", { name: "Serving area radius (km)" });
+  await radius.fill("24");
+  const back = page.getByRole("link", { name: "Back to zonities we serve" });
+  await back.focus();
+  await noOverflow(page);
+  await capture(page, "provider-settings-draft-320");
+  await back.press("Enter");
+  await expect(page.getByText("Serving radius · 10 km")).toBeVisible();
+  await settings.click();
+  await expect(radius).toHaveValue("24");
+  await page.setViewportSize(desktop);
+  await capture(page, "provider-settings-draft-1440");
+  await page.getByRole("button", { name: "Choose on map" }).click();
+  await expect(back).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(radius).toHaveValue("24");
+  await back.click();
+  await page.getByRole("link", { name: "Back to menus" }).click();
+  await expect(page).toHaveURL(/\/provider\/menus$/);
+  await expect(coverage).toBeVisible();
+});
+
 test("Menus blocks a stale edit after reconciling an item conflict", async ({ page, arrange }) => {
   await arrange({ journey: "menus", failUpdate: true, menuConflict: true });
   await page.setViewportSize(phone);

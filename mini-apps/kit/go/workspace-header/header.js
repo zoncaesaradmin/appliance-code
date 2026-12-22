@@ -14,10 +14,37 @@ function element(tag, className) {
   return node;
 }
 
+function previousEntryURL() {
+  const navigation = window.navigation;
+  return navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url;
+}
+
+// Resolve local launchers, with a normal link available on direct entry.
+export function workspaceBackDestination(sources, fallback) {
+  const previous = previousEntryURL() ?? document.referrer;
+  if (!previous) return fallback;
+  const url = new URL(previous);
+  return url.origin === location.origin && Object.hasOwn(sources, url.pathname)
+    ? { href: url.pathname + url.search + url.hash, label: sources[url.pathname] }
+    : fallback;
+}
+
 export function createWorkspaceBack({ label, href, onBack }) {
   const control = element(href ? "a" : "button", "zon-workspace-back");
-  if (href) control.href = href;
-  else {
+  if (href) {
+    control.href = href;
+    control.onclick = event => {
+      if (control.ariaDisabled === "true") {
+        event.preventDefault();
+        return;
+      }
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (previousEntryURL() === control.href) {
+        event.preventDefault();
+        history.back();
+      }
+    };
+  } else {
     control.type = "button";
     control.onclick = onBack;
   }
@@ -58,9 +85,12 @@ export function mountWorkspaceHeader(header, { backHref, backLabel = "Dashboard"
   context.setAttribute("aria-live", "polite");
   context.append(roleLabel, scopeName);
   inner.append(back);
+  const heading = element("div", "zon-workspace-header__heading");
+  let previous;
   if (title) {
     title.classList.add("zon-workspace-header__title");
-    inner.append(title);
+    heading.append(title);
+    inner.append(heading);
   }
   if (actions) {
     actions.classList.add("zon-workspace-header__actions");
@@ -75,6 +105,13 @@ export function mountWorkspaceHeader(header, { backHref, backLabel = "Dashboard"
     destination.textContent = label;
   }
 
+  function setPrevious(destination) {
+    previous?.remove();
+    previous = destination ? createWorkspaceBack(destination) : undefined;
+    if (previous) heading.prepend(previous);
+    return previous;
+  }
+
   function setContext(role, name) {
     const label = Object.hasOwn(roleLabels, role) ? roleLabels[role] : "";
     roleLabel.textContent = name && label ? `${label} · ` : label;
@@ -84,5 +121,5 @@ export function mountWorkspaceHeader(header, { backHref, backLabel = "Dashboard"
 
   setBack(backHref);
   setContext();
-  return { setBack, setContext };
+  return { setBack, setContext, setPrevious };
 }

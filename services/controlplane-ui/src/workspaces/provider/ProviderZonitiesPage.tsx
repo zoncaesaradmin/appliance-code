@@ -4,19 +4,35 @@ import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/c
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { StatusBadge } from "../../platform/components/StatusBadge";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
+import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, type Zonity } from "../commerce/api";
 import { useNearbyProviderZonities } from "../commerce/useNearbyProviderZonities";
 import type { CatalogOffering, ProviderSummary, ProviderZonitySearch } from "./api/types";
 import { offeringStatus } from "./OfferingRow";
 import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
+import { providerWorkspaceBack } from "./routes";
+
+const coverageSettings = "/provider/settings/zonities";
+const coverageSources = {
+  "/provider/menus": "Back to menus",
+  "/provider": "Back to dashboard",
+  "/provider/work": "Back to work",
+  "/provider/tools": "Back to tools",
+  "/provider/profile": "Back to profile",
+  "/provider/offerings": "Back to offerings",
+  "/provider/users": "Back to staff",
+  "/provider/notifications": "Back to notifications",
+  "/provider/settings": "Back to settings"
+};
 
 export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }) {
   const search = provider.settings?.zonities?.search;
   return <section className="workspace-page">
-    <WorkspacePageHeading title="Zonities we serve" scope={{ label: "Business", name: provider.name }} />
+    <WorkspacePageHeading title="Zonities we serve" scope={{ label: "Business", name: provider.name }}
+      back={<WorkspaceBack spa {...providerWorkspaceBack(provider.id, "/provider/menus", "Back to menus", coverageSources)} />} />
     {search ? <ProviderZonityList providerID={provider.id} search={search} /> : <div className="workspace-actions">
-      <ResourceLink className="workspace-inline-link" href="/provider/settings">Set a provider location and serving radius</ResourceLink>
+      <ResourceLink className="workspace-inline-link" href={coverageSettings}>Set a provider location and serving radius</ResourceLink>
     </div>}
   </section>;
 }
@@ -61,7 +77,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
   return <div className="offering-menu-stack">
     <div className="workspace-actions provider-coverage__context">
       <span className="workspace-muted">Serving radius · {search.radius_km} km</span>
-      <ResourceLink className="workspace-inline-link" href="/provider/settings">Location settings</ResourceLink>
+      <ResourceLink className="workspace-inline-link" href={coverageSettings}>Location settings</ResourceLink>
     </div>
     <ResourceState {...resource} label="nearby zonities" />
     <ResourceState {...catalog} label="offerings" />

@@ -866,7 +866,7 @@ it.each(["/provider/zonities", "/provider/dashboard/water-can/zonities", "/provi
 
 it("requires a saved location before discovering nearby zonities", async () => {
   await render("/provider/zonities");
-  expect(element.querySelector('a[href="/provider/settings"]')?.textContent).toBe("Set a provider location and serving radius");
+  expect(element.querySelector('a[href="/provider/settings/zonities"]')?.textContent).toBe("Set a provider location and serving radius");
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
 });
 

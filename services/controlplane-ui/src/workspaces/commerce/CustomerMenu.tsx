@@ -11,6 +11,7 @@ import { randomUUID } from "../../lib/randomUUID";
 import { waterCanCheckout } from "../../lib/waterCanCheckout";
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
+import { customerOfferingBack } from "../customer/routes";
 import { commerceAPI, money, type Menu, type MenuItem, type MenuPage } from "./api";
 import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
@@ -38,7 +39,8 @@ export function MiniAppOfferingEntry({ pathname }: { pathname: string }) {
   const app = installedMiniApp("customer", pathname.slice("/app/offerings/".length));
   if (!app) return null;
   return <section className="workspace-resource workspace-section">
-    <WorkspacePageHeading title={app.title} />
+    <WorkspacePageHeading title={app.title} scope={{ label: "Your locality", name: membership.name }}
+      back={<WorkspaceBack spa {...customerOfferingBack()} />} />
     <a className="button button--primary" href={customerAppLink(app.path, membership.zone_id)}>Open {app.title}</a>
   </section>;
 }
@@ -85,7 +87,8 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
   const sole = directory.data?.menus.length === 1 && !directory.data.next_cursor ? directory.data.menus[0] : undefined;
   const selected = sole ?? profile;
   return <div className="workspace-page">
-    <WorkspacePageHeading title={<>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</>} />
+    <WorkspacePageHeading title={<>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</>}
+      scope={{ label: "Your locality", name: membership.name }} back={<WorkspaceBack spa {...customerOfferingBack()} />} />
     <ResourceState {...directory} label="offering menu"
       empty={directory.data && !directoryOptions.length && !cursor ? "No providers have an offering menu in this zonity yet." : undefined} />
     {directory.data === null && !directory.error && <p>Offerings are unavailable right now.</p>}

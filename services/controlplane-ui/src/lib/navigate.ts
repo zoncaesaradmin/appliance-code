@@ -13,9 +13,9 @@ export function navigate(path: string, replace = false): void {
   // or duplicate history entries when the destination is already current.
   if (path === window.location.pathname + window.location.search + window.location.hash) return;
   if (replace) {
-    window.history.replaceState({}, "", path);
+    window.history.replaceState({ workspacePrevious: window.history.state?.workspacePrevious }, "", path);
   } else {
-    window.history.pushState({}, "", path);
+    window.history.pushState({ workspacePrevious: window.location.href }, "", path);
   }
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
