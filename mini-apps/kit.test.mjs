@@ -215,7 +215,7 @@ test('preview starts a starter app on available ports and stops both processes',
   assert.equal((await fetch(`${origin}/_zon/fixture-picker.mjs`)).headers.get('content-type'), 'text/javascript');
   const uiURL = origin + entryPoints(manifest)[0].ui;
   const ui = await fetch(uiURL);
-  assert.match(await ui.text(), /Open my note/);
+  assert.match(await ui.text(), /class="zon-workspace-tile__label">My note</);
   const dashboard = await fetch(`${uiURL}workspace-header/dashboard.svg`);
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.headers.get('content-type'), 'image/svg+xml');

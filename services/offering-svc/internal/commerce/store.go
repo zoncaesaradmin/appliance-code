@@ -90,6 +90,7 @@ type OrderLine struct {
 	OfferingName      string `json:"offering_name"`
 	UnitPriceMinor    int64  `json:"unit_price_minor"`
 	Quantity          int    `json:"quantity"`
+	OrderedQuantity   *int   `json:"ordered_quantity,omitempty"`
 	LineTotalMinor    int64  `json:"line_total_minor"`
 	DeliveredQuantity *int   `json:"delivered_quantity,omitempty"`
 	waterBasePrice    *int64
@@ -98,6 +99,8 @@ type OrderLine struct {
 func (line *OrderLine) applyDelivery(quantity *int) {
 	if quantity != nil {
 		// Confirmation validates the charge and freezes the unit price.
+		ordered := line.Quantity
+		line.OrderedQuantity = &ordered
 		line.Quantity = *quantity
 		line.LineTotalMinor = line.UnitPriceMinor * int64(line.Quantity)
 	}

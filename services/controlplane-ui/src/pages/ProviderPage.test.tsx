@@ -71,8 +71,8 @@ it("links to Bills for the selected internal provider with enabled participation
   ]);
   const path = `/provider/mini-apps/bills/?provider_id=${selected.id}`;
   await render("/provider");
-  expect(element.querySelector(`[aria-label="Mini apps"] a[href="${path}"]`)?.textContent).toBe("Bills");
-  expect(element.querySelector('a[href="/provider/dashboard/bills"]')).toBeNull();
+  expect(element.querySelector(`.dashboard-services a[href="${path}"]`)?.textContent).toBe("Bills");
+  expect(element.querySelector('a[href^="/provider/dashboard/bills"]')).toBeNull();
   expect(element.querySelector('a[href*="/mini-apps/water-can/"]')).toBeNull();
   await render("/provider/offerings");
   expect(element.querySelector(`a[href="${path}"]`)?.textContent).toBe("Bills");
@@ -159,14 +159,14 @@ it("shows statistics and a detail link only for offerings enabled for the select
     }]
   });
   await render("/provider");
-  const [water] = element.querySelectorAll(".provider-offering-card");
-  expect(water.querySelector("h2")?.textContent).toBe("Water cans");
-  expect(water.querySelector("a")?.getAttribute("href")).toBe("/provider/dashboard/water");
-  expect(water.querySelector("button")).toBeNull();
-  expect(water.querySelector(".provider-offering-state .sr-only")?.textContent).toBe("Enabled");
-  expect(Array.from(water.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4", "9"]);
+  const water = element.querySelector(".dashboard-service");
+  expect(water?.textContent).toBe("Water cans");
+  expect(water?.getAttribute("href")).toBe(`/provider/dashboard/water?provider_id=${provider.id}`);
+  const work = element.querySelector(".dashboard-summary");
+  expect(work?.getAttribute("href")).toBe(`/provider/work?provider_id=${provider.id}`);
+  expect(Array.from(work!.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4"]);
   expect(element.textContent).not.toContain("Sample definition");
-  expect(element.querySelectorAll(".provider-offering-card")).toHaveLength(1);
+  expect(element.querySelectorAll(".dashboard-service")).toHaveLength(1);
   expect(api.listOrderStatistics).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
 
   await render("/provider/dashboard/water");
@@ -197,7 +197,7 @@ it("keeps the offering visible when counts fail without substituting zeros", asy
   api.listOperatorOfferings.mockResolvedValue([offering()]);
   api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
   await render("/provider");
-  expect(element.querySelector('a[href="/provider/dashboard/sample"]')).not.toBeNull();
+  expect(element.querySelector(`a[href="/provider/dashboard/sample?provider_id=${provider.id}"]`)).not.toBeNull();
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Reporting is temporarily down");
   expect(element.querySelector("dd")).toBeNull();
 });
@@ -308,7 +308,7 @@ it.each(["provider-viewer", "provider-operator", undefined])("blocks direct mana
   expect(api.listOperatorOfferings).not.toHaveBeenCalled();
   api.listOperatorOfferings.mockResolvedValue([offering({ authorized_actions: [] })]);
   await render("/provider");
-  expect(element.querySelector(".provider-offering-card h2")?.textContent).toBe("Sample");
+  expect(element.querySelector(".dashboard-service")?.textContent).toBe("Sample");
   expect(element.querySelector('a[href="/provider/offerings"]')).toBeNull();
 });
 

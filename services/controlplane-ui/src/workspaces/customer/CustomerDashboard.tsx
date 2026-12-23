@@ -1,25 +1,26 @@
-import { MiniAppLinks, workspaceApps } from "../../offerings/MiniAppLinks";
-import { ResourceLink } from "../../platform/ResourceLink";
+import { DashboardServices, DashboardSummary } from "../../offerings/DashboardCards";
+import { DashboardPromotions, type DashboardPromotion } from "../../offerings/DashboardPromotions";
+import { workspaceApps } from "../../offerings/MiniAppLinks";
 import { ResourceState } from "../../platform/components/AsyncFeedback";
-import { OfferingMetrics } from "../../offerings/ProviderStatistics";
 import { useCustomerPurchases } from "./useCustomerPurchases";
-import "./dashboard.css";
+
+const memberPromotions: readonly DashboardPromotion[] = [
+  { id: "zonities", title: "Explore Zonities", href: "/app/memberships", image: "/login-neighborhood-optimized.jpg" },
+  { id: "local-services", title: "Services near you", href: "/app/offerings" }
+];
 
 export function CustomerDashboard() {
   const activity = useCustomerPurchases();
   const summary = activity.data?.summary;
-  return <section className="workspace-page customer-dashboard">
+  const tiles = workspaceApps("customer").map(app => ({ ...app, documentLink: true }));
+  return <section className="workspace-page dashboard">
     <h1 className="sr-only">Dashboard</h1>
-    <MiniAppLinks links={workspaceApps("customer")} />
-    <ResourceState {...activity} label="order summary" />
-    {summary && !activity.error && <ResourceLink className="workspace-resource customer-dashboard__orders" href="/app/activity" aria-label="View order activity">
-      <div className="customer-dashboard__heading"><h2>Orders</h2><span aria-hidden="true">›</span></div>
-      <OfferingMetrics metrics={[
-        { id: "total", label: "Total", value: summary.total },
-        { id: "progress", label: "In progress", value: summary.in_progress },
-        { id: "completed", label: "Completed", value: summary.completed }
-      ]} />
-    </ResourceLink>}
+    {summary && summary.in_progress > 0 && <DashboardSummary title="Activity" href="/app/activity" metrics={[
+      { label: "In progress", value: summary.in_progress }, { label: "Completed", value: summary.completed }
+    ]} />}
+    <DashboardPromotions promotions={memberPromotions} />
+    <DashboardServices tiles={tiles} />
+    <ResourceState {...activity} label="order summary" quiet />
     {!activity.error && (activity.data === null || (activity.data && !summary)) && <p className="workspace-muted">Order summary is unavailable.</p>}
   </section>;
 }

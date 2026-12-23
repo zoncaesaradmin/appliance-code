@@ -27,7 +27,7 @@ export type Order = {
   status: string; fulfillment_details: string; currency: string; total_minor: number; created_at: string;
   feedback?: { rating?: number; not_served: boolean; comment: string };
   delivered_total_minor?: number;
-  lines: { line_number: number; offering_name: string; quantity: number; unit_price_minor: number; line_total_minor: number; delivered_quantity?: number }[];
+  lines: { line_number: number; offering_name: string; quantity: number; unit_price_minor: number; line_total_minor: number; ordered_quantity?: number; delivered_quantity?: number }[];
 };
 export type WorkFilters = { offering: string; status: string };
 export type OrderPage = { orders: Order[]; next_cursor?: string; summary?: { total: number; in_progress: number; completed: number } };

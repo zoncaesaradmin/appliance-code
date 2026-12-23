@@ -11,7 +11,17 @@
   <header id="workspace-header"></header>
   <main>
     <h1>Example mini-app</h1>
-    <a href="/api/customer/v1/applications/example-mini-app/note">Open my note</a>
+    <ul class="zon-workspace-tiles" aria-label="Actions">
+      <li>
+        <a id="my-note" class="zon-workspace-tile" href="/api/customer/v1/applications/example-mini-app/note">
+          <span class="zon-workspace-tile__art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h4"/>
+          </svg></span>
+          <span class="zon-workspace-tile__label">My note</span>
+        </a>
+      </li>
+    </ul>
   </main>
 </body>
 </html>

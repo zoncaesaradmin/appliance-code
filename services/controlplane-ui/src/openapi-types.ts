@@ -3601,6 +3601,8 @@ export interface components {
             unit_price_minor: number;
             /** @description Final delivered quantity after a Water Can delivery is confirmed. */
             quantity: number;
+            /** @description Original quantity ordered for a confirmed Water Can delivery. */
+            ordered_quantity?: number;
             /**
              * Format: int64
              * @description Final line charge after a Water Can delivery is confirmed.
@@ -4555,6 +4557,8 @@ export interface components {
                 unit_price_minor: number;
                 /** @description Final delivered quantity after a Water Can delivery is confirmed. */
                 quantity: number;
+                /** @description Original quantity ordered for a confirmed Water Can delivery. */
+                ordered_quantity?: number;
                 /** @description Final line charge after a Water Can delivery is confirmed. */
                 line_total_minor: number;
                 delivered_quantity?: number;

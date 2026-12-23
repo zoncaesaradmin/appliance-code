@@ -54,7 +54,7 @@ it("enables an offering with one write and one composed read, keeping warm route
   await render("/provider/operator-offerings");
   expect(Array.from(element.querySelectorAll(".provider-resource-list > li h2"), (item) => item.textContent)).toEqual(["Sample service"]);
   await render("/provider");
-  expect(Array.from(element.querySelectorAll(".provider-offering-card h2"), (item) => item.textContent)).toEqual(["Sample service"]);
+  expect(Array.from(element.querySelectorAll(".dashboard-service"), (item) => item.textContent)).toEqual(["Sample service"]);
   expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   expect(calls.filter((call) => call.path.endsWith("/operator-offerings"))).toHaveLength(2);
   expect(calls.filter((call) => call.path.endsWith("/provider/me"))).toHaveLength(1);

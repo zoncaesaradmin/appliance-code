@@ -12,7 +12,8 @@ export function WaterPricing({ provider, item, opener, onClose }: {
   onClose: () => void;
 }) {
   const action = useAction();
-  return <WorkspaceDialog title={item ? `Zonity price · ${item.name}${item.variant ? ` · ${item.variant}` : ""}` : "Customer pricing"}
+  const variantName = item && (item.variant ? `${item.name} · ${item.variant}` : item.name);
+  return <WorkspaceDialog title={item ? "Zonity prices" : "Customer pricing"} subtitle={variantName}
     opener={opener} onDismiss={onClose} busy={action.working}>
     {item ? <ZonityPricing provider={provider} item={item} action={action} onSaved={onClose} />
       : <CustomerPricing provider={provider} action={action} onSaved={onClose} />}

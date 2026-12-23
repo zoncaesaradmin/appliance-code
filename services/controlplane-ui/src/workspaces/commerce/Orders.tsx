@@ -183,7 +183,10 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
           <ul className="offering-menu-list">{order.lines.map(line => <li className="offering-menu-row" key={line.line_number}><span>
             {line.delivered_quantity === undefined ? `${line.quantity} × ${line.offering_name}`
-              : `${line.offering_name} · ${line.delivered_quantity} delivered`}
+              : <>{line.offering_name}
+                {line.ordered_quantity !== undefined && line.ordered_quantity !== line.delivered_quantity && ` · ${line.ordered_quantity} ordered`}
+                {` · ${line.delivered_quantity} delivered`}
+              </>}
             {order.offering_slug === "water-can" && ` · ${money(line.unit_price_minor, order.currency)} per can`}
           </span>{money(line.delivered_quantity === undefined ? line.line_total_minor : line.delivered_quantity * line.unit_price_minor, order.currency)}</li>)}</ul>
           <div className="offering-menu-row">
@@ -270,7 +273,7 @@ function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
           setProblem("");
         }} />
     </label>)}
-    {complete && Number.isSafeInteger(amount) && <output>Final delivery charge <strong>{money(amount, order.currency)}</strong></output>}
+    {complete && Number.isSafeInteger(amount) && <output>Final charge <strong>{money(amount, order.currency)}</strong></output>}
     {problem && <p role="alert">{problem}</p>}
     <div className="workspace-actions">
       <button type="submit" className="button button--primary" disabled={saving}>Confirm delivery</button>

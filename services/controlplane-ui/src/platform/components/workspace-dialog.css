@@ -45,12 +45,22 @@
   gap: var(--workspace-space-2);
 }
 
+.workspace-dialog__heading { min-inline-size: 0; }
+
 .workspace-dialog__header .workspace-dialog__title {
   margin: 0;
   color: var(--workspace-ink);
   font-size: var(--workspace-type-dialog);
   font-weight: 700;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.workspace-dialog__subtitle {
+  margin: var(--workspace-space-1) 0 0;
+  color: var(--workspace-muted);
+  font-size: var(--workspace-type-body);
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 

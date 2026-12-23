@@ -19,6 +19,8 @@ func TestWorkspaceHeaderAssets(t *testing.T) {
 	for _, asset := range []struct{ name, contentType, marker string }{
 		{"header.css", "text/css", ".zon-workspace-header"},
 		{"header.js", "text/javascript", "export function mountWorkspaceHeader"},
+		{"header.js", "text/javascript", "export function createWorkspaceTile"},
+		{"header.css", "text/css", ".zon-workspace-tile:focus-visible"},
 		{"dashboard.svg", "image/svg+xml", "<svg"},
 		{"back.svg", "image/svg+xml", "<svg"},
 		{"logo-circle.png", "image/png", "\x89PNG\r\n\x1a\n"},

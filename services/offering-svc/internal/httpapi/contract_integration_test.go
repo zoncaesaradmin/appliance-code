@@ -763,8 +763,9 @@ func TestOfferingHTTPContract(t *testing.T) {
 							line := order.Lines[0]
 							if order.Status != "fulfilled" || line.Quantity != delivered[0] ||
 								line.DeliveredQuantity == nil || *line.DeliveredQuantity != delivered[0] ||
+								line.OrderedQuantity == nil || *line.OrderedQuantity != 2 ||
 								order.DeliveredTotal == nil || *order.DeliveredTotal != total {
-								t.Fatalf("%s order should be settled at %d cans and %d total: %+v", view.audience, delivered[0], total, order)
+								t.Fatalf("%s order should show 2 cans ordered and be settled at %d cans and %d total: %+v", view.audience, delivered[0], total, order)
 							}
 						}
 						break
@@ -987,8 +988,9 @@ func TestOfferingHTTPContract(t *testing.T) {
 			var order commerce.Order
 			decode(request("GET", "/api/offering/v1/orders/"+id, "", "customer", 200), &order)
 			if order.Status != "fulfilled" || order.TotalMinor != total || len(order.Lines) != 1 ||
-				order.Lines[0].Quantity != quantity || order.Lines[0].LineTotalMinor != total {
-				t.Fatalf("customer order should be settled at %d cans and %d total: %+v", quantity, total, order)
+				order.Lines[0].Quantity != quantity || order.Lines[0].LineTotalMinor != total ||
+				order.Lines[0].OrderedQuantity == nil || *order.Lines[0].OrderedQuantity != 2 {
+				t.Fatalf("customer order should show 2 cans ordered and be settled at %d cans and %d total: %+v", quantity, total, order)
 			}
 		}
 		assertStatement(customerKhata, "customer", 5, 2600, 20000, 500, 22100)

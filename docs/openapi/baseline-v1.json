@@ -254,7 +254,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/offering/v1/orders"
       },
-      "wireSha256": "fda162c35963ac0dc7a1cdf104566710e9c927e7fa765ce2ab6bde2c9f2dbdaf",
+      "wireSha256": "3b1b5c6855dba89cdbf6e8baf6a8a33e3fc76fa3d2a6cc86bd54010045005c33",
       "capabilities": [
         "commerce"
       ]
@@ -868,7 +868,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/offering/v1/orders/"
       },
-      "wireSha256": "e280e812e9cac8f56756e45a024ba795cb05479cca6a759dea0abd751e1e13b0",
+      "wireSha256": "184fd566dab2703ea1157f154f1f70372e46e4b24a4669a422c87aeb9bf7f5a4",
       "capabilities": [
         "commerce"
       ]

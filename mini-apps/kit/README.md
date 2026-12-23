@@ -125,7 +125,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -b "$cookies/provider" "$note_url" # 4
 
 For a browser check, open the UI path on the gateway, run
 `fetch('/_zon/fixture-session/customer', {method: 'POST'})` in the browser
-console, then follow **Open my note**. Use the session endpoints in
+console, then follow **My note**. Use the session endpoints in
 `platform.openapi.json` for signed-in UI state. Installed users sign in at
 `/app/login` or `/provider/login` with appliance sessions. The synthetic login
 endpoints belong to the fixture gateway. The gateway adds
@@ -177,6 +177,22 @@ For a mini-app launched from the workspace, use
 object of allowed launcher paths and their accessible labels, plus a scoped
 `{ href, label }` for direct entry. Call `header.setPrevious()` to clear the
 arrow, such as on a step with an existing Close or Cancel action.
+
+### Make the main actions easy to recognize
+
+- Lead with a familiar picture and a short label, such as a receipt and **Bills**.
+- Use one action per tile. Keep the whole tile tappable, with a visible focus ring.
+- Give icon-only controls an accessible name. Pair status colors with an icon or short label.
+- Check the main journey at 320 px, with touch, keyboard and enlarged text. Ask someone to find the next action without coaching.
+
+Use `createWorkspaceTile({ href, label, icon })` from `workspace-header/header.js`.
+It requires a destination, a visible label and an SVG or image icon. It builds
+one native link and treats the image as decorative for screen readers. Place
+tiles in a `zon-workspace-tiles` list with one tile in each list item. The
+included stylesheet provides 44 px minimum targets and a wrapping grid.
+
+Keep guidance close to the task. Show detailed instructions where a user
+needs them. Keep sponsored placement on the platform dashboard.
 
 ### Put checkout actions where users shop
 

@@ -14,6 +14,25 @@ function element(tag, className) {
   return node;
 }
 
+export function createWorkspaceTile({ href, label, icon }) {
+  if (typeof href !== "string" || !href.trim() || typeof label !== "string" || !label.trim()) {
+    throw new TypeError("A workspace tile needs a destination and a short label");
+  }
+  if (!(icon instanceof SVGElement || icon instanceof HTMLImageElement)) {
+    throw new TypeError("A workspace tile needs an SVG or image icon");
+  }
+  const link = element("a", "zon-workspace-tile");
+  link.href = href;
+  const art = element("span", "zon-workspace-tile__art");
+  art.setAttribute("aria-hidden", "true");
+  art.inert = true;
+  art.append(icon.cloneNode(true));
+  const caption = element("span", "zon-workspace-tile__label");
+  caption.textContent = label.trim();
+  link.append(art, caption);
+  return link;
+}
+
 function previousEntryURL() {
   const navigation = window.navigation;
   return navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url;

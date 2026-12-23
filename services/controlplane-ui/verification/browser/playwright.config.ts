@@ -8,7 +8,7 @@ const uiDirectory = fileURLToPath(new URL("../../", import.meta.url));
 export default defineConfig({
   testDir: ".",
   // Distinct extensions keep browser specs out of the existing Vitest runs.
-  testMatch: process.env.UI_CAPTURE_BASELINE ? "baseline.e2e.ts" : ["accessibility.e2e.ts", "pwa.e2e.ts", "commerce.e2e.ts", "buttons.e2e.ts", "navigation.e2e.ts", "dialogs.e2e.ts", "feedback.e2e.ts", "layout.e2e.ts", "operator*.e2e.ts"],
+  testMatch: process.env.UI_CAPTURE_BASELINE ? "baseline.e2e.ts" : ["accessibility.e2e.ts", "pwa.e2e.ts", "dashboard.e2e.ts", "commerce.e2e.ts", "buttons.e2e.ts", "navigation.e2e.ts", "dialogs.e2e.ts", "feedback.e2e.ts", "layout.e2e.ts", "operator*.e2e.ts"],
   snapshotPathTemplate: `{testDir}/snapshots/{platform}-${process.arch}/{arg}{ext}`,
   updateSnapshots: "none",
   outputDir: process.env.UI_RESULTS_DIR || "results",

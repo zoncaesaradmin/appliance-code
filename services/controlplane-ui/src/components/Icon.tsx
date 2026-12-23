@@ -10,6 +10,7 @@ export type IconName =
   | "artifacts"
   | "cart"
   | "catalog"
+  | "chevron-right"
   | "check-circle"
   | "close"
   | "dns"
@@ -22,10 +23,13 @@ export type IconName =
   | "minus"
   | "more"
   | "pencil"
+  | "pause"
+  | "play"
   | "plus"
   | "profiles"
   | "search"
   | "session"
+  | "service-grid"
   | "status"
   | "connectivity"
   | "user"
@@ -46,6 +50,14 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
   switch (props.name) {
     case "arrow-left":
       return <svg {...common}><path d="m12 19-7-7 7-7M5 12h14" /></svg>;
+    case "chevron-right":
+      return <svg {...common}><path d="m9 6 6 6-6 6" /></svg>;
+    case "pause":
+      return <svg {...common}><path d="M9 6v12m6-12v12" /></svg>;
+    case "play":
+      return <svg {...common}><path d="m9 5 10 7-10 7z" /></svg>;
+    case "service-grid":
+      return <svg {...common}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4" /><rect x="14" y="14" width="6.5" height="6.5" rx="1.4" /></svg>;
     case "home":
       return (
         <svg {...common}>

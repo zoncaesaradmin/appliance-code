@@ -573,18 +573,20 @@ it("opens the dashboard with accurate order highlights and shares the first page
   expect(element.querySelector('nav a[href="/app"]')?.getAttribute("aria-current")).toBe("page");
   expect(element.querySelector('nav a[href="/app/offerings"]')?.textContent).toContain("Offerings");
   const card = element.querySelector('main a[href="/app/activity"]')!;
-  expect(card.textContent).toContain("Orders");
-  expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["42", "3", "36"]);
+  expect(card.textContent).toContain("Activity");
+  expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["3", "36"]);
+  expect(card.nextElementSibling?.getAttribute("aria-label")).toBe("Promotions");
   await openShell("/app/activity");
   expect(element.querySelector('main button')?.textContent).toBe("More orders");
   await openShell("/app");
   expect(commerce.activity).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal));
 });
 
-it("shows zero order counts for a member with no purchases and never treats errors as zero", async () => {
+it("starts with promotions when the member has no ongoing orders and keeps read errors visible", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   await open("/app");
-  expect(Array.from(element.querySelectorAll("dd"), n => n.textContent)).toEqual(["0", "0", "0"]);
+  expect(element.querySelector(".dashboard-summary")).toBeNull();
+  expect(element.querySelector(".dashboard-promotion")).not.toBeNull();
   commerce.activity.mockRejectedValue(new Error("Unavailable"));
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000);
   try {
@@ -615,7 +617,7 @@ it("removes the former Bills link from the account menu", async () => {
   await openShell("/app");
   await act(async () => element.querySelector<HTMLButtonElement>(".workspace-header__account")!.click());
   expect(element.querySelector('[aria-label="Account options"] a[href="/app/bills"]')).toBeNull();
-  expect(element.querySelector('main a[href="/app/activity"]')?.textContent).toContain("Orders");
+  expect(element.querySelector('nav a[href="/app/activity"]')?.textContent).toContain("Activity");
   await openShell("/app/bills");
   expect(element.querySelector("main h1")?.textContent).toBe("Page not found");
 });
@@ -627,7 +629,7 @@ it("links only the selected customer mini-app documents", async () => {
     { id: "fixture-roster", title: "Roster", audiences: ["provider"] }
   ]);
   await open("/app");
-  const links = Array.from(element.querySelectorAll('[aria-label="Mini apps"] a'));
+  const links = Array.from(element.querySelectorAll(".dashboard-services a"));
   expect(links.map(link => link.getAttribute("href"))).toEqual(["/app/mini-apps/bills/"]);
   expect(links[0].textContent).toBe("Bills");
 });

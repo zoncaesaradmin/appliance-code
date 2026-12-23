@@ -677,11 +677,9 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 ### Shared rules and prototype acceptance
 
-- Start the provider dashboard with the offering cards. The navigation and
-  account menu already identify the page and selected provider. Use the full
-  card as the link to its reporting screen. Put the availability indicator
-  at the top right and keep operational counts in the card body. Generic
-  commerce shows received today, pending, completed, and received this month.
+- Start the provider dashboard with Work when reporting is available, followed
+  by the grouped Services tiles. The account menu identifies the selected
+  provider. Keep detailed volume and status counts on the reporting screen.
   Use compact rows for order volume and status on the detail screen. Group
   submitted, acknowledged, and accepted orders under an expandable Pending
   count. Link a count once its matching provider-scoped order list is available
@@ -931,9 +929,35 @@ Keep the offering name, item count and **Add item** in the card header. Inset th
 
 The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.
 
+## Member and provider dashboards
+
+| Audience | Mobile reading order | First task |
+| --- | --- | --- |
+| Member with ongoing orders | Activity → promotion → Services | Check the ongoing order |
+| Member without ongoing orders | Promotion → Services | Discover a promotion or open a service |
+| Provider | Work → Services | Check pending work or open an enabled offering |
+
+- **Services.** Group the icon, 16px heading and service links in one card. Each link pairs a compact bundled illustration with a wrapping label. Use two columns for a small list and three when space permits. Show up to six links initially and reveal the rest in place with **Show all**.
+- **Activity and Work.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Work with Pending and keep it above Services. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
+- **Promotion.** Reserve one member slot above Services, directly below ongoing Activity when present. Give each ad a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited promotion can use the slot when available. Collapse an empty ad list and show a single ad without carousel controls.
+- **Multiple promotions.** Render one ad at a time from the supplied list. Use horizontal swipe and labeled dot buttons, with a visually distinct current dot. Rotate on a configurable interval with a smooth transition, defaulting to seven seconds. Use an icon-only pause and resume control with an accessible name. Pause on hover, stop on keyboard entry or manual navigation, and start paused for reduced motion.
+- **Initial promotions.** Explore Zonities opens My Zonities. Services near you opens Offerings. Both use bundled artwork and platform destinations.
+- **Implementation.** Share the tile and summary layout. Reuse the audience, membership and selected-provider gates, current routes, and existing resource states. Keep details in the mini-app, offering report, Activity or Work as appropriate.
+- **Acceptance.** Check full-surface taps, 44px minimum targets, keyboard focus and Back at 320px and desktop widths. Verify promotion order, zero to several ads, swipe and button navigation, timed rotation, pause, and reduced motion. Cover failed reads, wrapped labels, and zero, one, three and more than six services. Expanding Services keeps focus on the disclosure.
+
+Visual references for the category tiles and short labels. [Urban Company](https://uc-investor-reports.s3.ap-southeast-1.amazonaws.com/Urban_Company_Management_presentation_FY26.pdf#page=15), [Swiggy](https://www.swiggy.com/corporate/wp-content/uploads/2025/08/Corporate-Deck-FY24-25.pdf#page=4).
+
+Card interaction references. [Queensland Design System](https://www.designsystem.qld.gov.au/components/card), [Red Hat Design System](https://ux.redhat.com/elements/card/guidelines/).
+
+Promotion placement references. [DoorDash homepage sponsored listings](https://merchants.doordash.com/en-us/products/sponsored-listings), [Swiggy app home screen](https://www.swiggy.com/corporate/wp-content/uploads/2025/11/Swiggy-Limited-Preliminary-Placement-Document.pdf#page=139).
+
+Carousel interaction reference. [W3C carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/).
+
 ## Customer dashboard
 
-The customer home is a compact order summary, with checkout totals, in-progress and completed counts linking to Activity. Counts come from the complete customer history, grouped like Activity; errors remain visible instead of becoming zero. Offerings remains a separate primary tab.
+The member home shows in-progress and completed counts when an order is in
+progress. Counts come from the complete customer history. Activity and
+Offerings remain separate primary tabs.
 
 On Offerings, keep the full locality name above the visible service heading as
 a wrapping link to My Zonities. Show the existing selection control when

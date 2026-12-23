@@ -66,6 +66,10 @@ component styles for titles, rows and action groups.
 - Use `Icon` and `workspace-icon-control` for icon-only workspace actions. Give
   each control an accessible name with context for repeated actions. Check
   glyph alignment, touch targets, visible focus, and keyboard operation.
+- Lead routine actions with familiar icons and short labels. Use a full tile
+  as the tap target for a single destination. Keep copy that helps users act,
+  understand a status or recover. Check that the main task can be found from
+  the visual cues at phone width.
 - Use the shared skip link and main landmark in application shells. Test
   keyboard navigation through route changes, dialogs, forms and recovery at
   phone and desktop widths. Keep labels stable, link field errors, and verify

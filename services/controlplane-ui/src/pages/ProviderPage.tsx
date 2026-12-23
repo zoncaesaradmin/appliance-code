@@ -41,7 +41,7 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
   if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
   const route = providerRoute(props.pathname);
   if (!route) return <section className="workspace-page"><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
-  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} /> : <ProviderProfilePage choosingWorkType={props.choosingWorkType} />;
+  if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} active={provider.active} /> : <ProviderProfilePage choosingWorkType={props.choosingWorkType} />;
   if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id}
     canManage={role === "provider-admin"} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="workspace-page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
