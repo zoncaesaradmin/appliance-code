@@ -27,8 +27,8 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await arrange({ longName: true, activeOrder: true });
     await page.setViewportSize(viewport);
     await page.goto("/app/offerings");
-    await checkFrame(page, "Services near you");
-    const back = page.getByRole("link", { name: "Back to offerings" });
+    await checkFrame(page, "Products & services");
+    const back = page.getByRole("link", { name: "Back to Explore" });
     await expect(back).toHaveCount(0);
     const service = page.getByRole("link", { name: "Laundry pickup" });
     await expect(page.getByText(longLocality, { exact: true })).toBeInViewport({ ratio: 1 });
@@ -230,7 +230,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("main")).toBeFocused();
     await expect(save).toHaveCount(0);
-    await expect(page.getByText("No offerings are enabled for this provider yet.")).toBeVisible();
+    await expect(page.getByText("No products or services are enabled yet.")).toBeVisible();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `provider-first-save-dashboard-${viewport.width}`);

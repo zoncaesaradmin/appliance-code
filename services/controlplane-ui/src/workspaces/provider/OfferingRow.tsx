@@ -9,8 +9,8 @@ export function offeringStatus(offering: CatalogOffering): { label: string; tone
   if (access?.status === "pending") return { label: "Pending review", tone: "warning", hint: "The operator is reviewing this request." };
   if (access?.status === "rejected") return { label: "Declined", tone: "error", hint: "The operator declined this request." };
   if (access?.status !== "approved") return { label: "Approval required", tone: "neutral", hint: "Approval is required before this provider can offer it." };
-  if (!access.enabled) return { label: "Disabled", tone: "neutral", hint: "This offering is disabled." };
-  return { label: "Active", tone: "success", hint: "This offering is active." };
+  if (!access.enabled) return { label: "Disabled", tone: "neutral", hint: "This item is disabled." };
+  return { label: "Active", tone: "success", hint: "This item is active." };
 }
 
 export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, openPath }: {

@@ -26,6 +26,9 @@ it.each([
   ["videos", "/api/v1/video/playback-session", () => client.prepareVideoPlayback(), "POST", undefined],
   ["focus", "/api/v1/focus-content", () => client.clearFocusContent(), "DELETE", undefined],
   ["backup", "/api/v1/system-backups/set%2Fone/restore", () => client.restoreSystemBackup("set/one"), "POST", {}],
+  ["configuration backups", "/api/v1/system-backups/configuration", () => client.createConfigurationBackup(), "POST", undefined],
+  ["configuration restore preview", "/api/v1/system-backups/configuration/restore-preview", () => client.previewConfigurationRestore({ archiveId: "saved" }), "POST", { archiveId: "saved" }],
+  ["configuration restore", "/api/v1/system-backups/configuration/restore", () => client.restoreConfigurationBackup({ archiveId: "saved" }, "reviewed"), "POST", { archiveId: "saved", confirmation: "reviewed" }],
   ["notifications", "/api/v1/notifications/note%2Fone/acknowledge", () => client.acknowledgeNotification("note/one"), "POST", undefined]
 ] as const)("preserves %s domain wire behavior", async (_domain, path, call, method, body) => {
   fetchMock.mockResolvedValueOnce(new Response("{}"));

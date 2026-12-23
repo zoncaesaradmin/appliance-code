@@ -8,10 +8,10 @@ Use this guide with [DESIGN.md](../services/controlplane-ui/DESIGN.md), the
 
 | Audience | Main job and route | Interaction priorities |
 | --- | --- | --- |
-| Resident on a phone | Sign in and start at `/app`. Customers with no active membership see Find a Zonity and can search nearby communities. Members see the dashboard, can open a service from `/app/offerings`, and follow orders in `/app/activity`. | Show current locality and useful actions without a tour. Use service names people recognize. Keep a clear way back and show confirmed order status. |
+| Resident on a phone | Sign in and start at `/app`. Customers with no active membership see Find a Zonity and can search nearby communities. Members open products and services in Explore at `/app/offerings` and follow orders in `/app/activity`. | Show current locality and useful actions without a tour. Use names people recognize. Keep a clear way back and show confirmed order status. |
 | Provider staff in the field | Resolve the selected business, open `/provider/work`, inspect a request, and take an authorized action. | Keep business and status visible, provide large touch targets, and preserve filters and open context during a confirmed write or retry. |
-| Provider manager | Use `/provider/menus`, Account → Offerings, Staff, and Zonities we serve to manage a business. | Keep management and fulfillment distinct. Show the owning business, read-only state and saved state. Reuse the workspace form and list patterns. |
-| Zone operator at a desk | Start from `/operator`, review offering requests, provider access, or the catalog. | Favor scan-friendly rows, visible scope, keyboard navigation and a clear review step for consequential actions. The appliance console serves a separate audience. |
+| Provider manager | Use `/provider/menus`, Account → Products & services, Staff, and Zonities we serve to manage a business. | Keep management and fulfillment distinct. Show the owning business, read-only state and saved state. Reuse the workspace form and list patterns. |
+| Zone operator at a desk | Start from `/operator`, review access requests, provider access, or the catalog. | Favor scan-friendly rows, visible scope, keyboard navigation and a clear review step for consequential actions. The appliance console serves a separate audience. |
 
 Plan first for affordable Android phones, constrained networks, and users who
 may be unfamiliar with the product. Use visible labels, plain action verbs,
@@ -21,6 +21,10 @@ representative longer local-script string when reviewing a localized flow.
 Icons and status color support the text. Keep a typed or browse path if a
 future journey adds voice. Specify microphone consent, record, stop, review,
 discard, upload error, and retry before adding that interaction.
+
+Use **Explore** for member discovery and **Products & services** for headings
+that name the collection. Use **Catalog** where operators manage availability.
+`offering` and `offerings` are technical terms for routes, APIs, and code.
 
 ## States and boundaries
 
@@ -35,7 +39,7 @@ discard, upload error, and retry before adding that interaction.
 
 ## Pilot briefs
 
-**Customer Offerings.** A signed-in resident confirms locality and opens a
+**Explore.** A signed-in resident confirms locality and opens a product or
 service. At 360 × 800, the locality and first row are visible above the
 navigation. A confirmed order summary sits after the directory. The locality
 link wraps and opens My Zonities. Pricing and fulfillment appear on detail

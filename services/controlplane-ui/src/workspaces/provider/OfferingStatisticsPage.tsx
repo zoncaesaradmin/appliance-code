@@ -14,11 +14,11 @@ export function OfferingStatisticsPage(props: { providerID: string; slug: string
 
   return (
     <section className="workspace-page">
-      <WorkspacePageHeading title={offering ? `${offering.name} statistics` : "Offering statistics"}
+      <WorkspacePageHeading title={offering ? `${offering.name} statistics` : "Statistics"}
         back={<WorkspaceBack spa {...providerWorkspaceBack(props.providerID, "/provider", "Back to dashboard")} />} />
-      <ResourceState {...catalog} label="offerings" />
+      <ResourceState {...catalog} label="products and services" />
       {offering && <OrderStatisticsDetail offeringSlug={offering.slug} providerID={props.providerID} />}
-      {!offering && catalog.data && !catalog.error && <p>This offering isn’t enabled for the selected provider.</p>}
+      {!offering && catalog.data && !catalog.error && <p>This item isn’t enabled for the selected provider.</p>}
     </section>
   );
 }

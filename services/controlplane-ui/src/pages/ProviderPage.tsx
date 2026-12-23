@@ -35,7 +35,7 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
     if (zonities && internal) return <ProviderProfilePage key={provider.id} />;
     return provider?.active && role === "provider-admin"
       ? <ProviderMenu key={`${provider.id}:${menu[1]}:${menu[2]}`} provider={provider.id} slug={menu[1]} zonities={zonities} search={provider.settings?.zonities?.search} />
-      : <section className="workspace-page"><h1>{zonities ? "Zonities" : "Offering menu"}</h1><p>Only provider admins can manage this offering.</p></section>;
+      : <section className="workspace-page"><h1>{zonities ? "Zonities" : "Menu"}</h1><p>Only provider admins can manage this menu.</p></section>;
   }
   const statisticsSlug = providerStatisticsSlug(props.pathname);
   if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
@@ -57,11 +57,11 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
     ? <ProviderZonitiesPage key={provider.id} provider={provider} />
     : <section className="workspace-page"><h1>Zonities we serve</h1><p>Only provider admins can manage zonities.</p></section>;
   if (route === "tools") return <ProviderToolsPage key={provider?.id || "public"} />;
-  if (!provider) return <section className="workspace-page"><h1>Complete your provider profile</h1><p>A provider profile is required before managing offerings or staff.</p><a href="/provider">Complete profile</a></section>;
+  if (!provider) return <section className="workspace-page"><h1>Complete your provider profile</h1><p>Complete your profile to manage your catalog and staff.</p><a href="/provider">Complete profile</a></section>;
   if (route === "offerings" && (!provider.active || role !== "provider-admin")) {
     return <section className="workspace-page">
-      <h1>Offerings</h1>
-      <p>Only provider admins can manage this provider’s offerings.</p>
+      <h1>Products &amp; services</h1>
+      <p>Only provider admins can manage products and services.</p>
       <ResourceLink href="/provider">Back to dashboard</ResourceLink>
     </section>;
   }

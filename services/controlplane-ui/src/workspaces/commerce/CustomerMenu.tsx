@@ -54,8 +54,8 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
   const offerings = new Map([...resource.data?.menus ?? [], ...extra].map(menu => [menu.offering_slug, menu.name]));
   const error = resource.error;
   return <div className="offering-menu-stack">
-    <ResourceState {...resource} label="offerings"
-      empty={resource.data && !offerings.size && !cursor ? "No offerings are available in this zonity right now." : undefined} />
+    <ResourceState {...resource} label="products and services"
+      empty={resource.data && !offerings.size && !cursor ? "No products or services are available here right now." : undefined} />
     {offerings.size > 0 ? <ul className="offering-menu-list">
       {[...offerings].map(([slug, name]) => {
         const app = installedMiniApp("customer", slug);
@@ -64,9 +64,9 @@ export function CustomerMenus({ zone, account }: { zone: string; account?: strin
           ? <a className="offering-menu-entry" href={customerAppLink(app.path, zone)}>{label}</a>
           : <ResourceLink className="offering-menu-entry" href={`/app/offerings/${slug}`}>{label}</ResourceLink>}</li>;
       })}
-    </ul> : resource.data === null && !error && !resource.refreshing && <p>Offerings are unavailable right now.</p>}
-    {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>More offerings</button>}
-    <ActionFeedback {...action} workingLabel="Loading more offerings…" />
+    </ul> : resource.data === null && !error && !resource.refreshing && <p>Products and services are unavailable right now.</p>}
+    {cursor && <button type="button" className="button button--secondary" disabled={action.working} onClick={() => void action.run(() => commerceAPI.menus(zone, "", cursor), page => { setExtra(current => [...current, ...page.menus]); setAfter(page.next_cursor ?? null); }, "")}>Show more</button>}
+    <ActionFeedback {...action} workingLabel="Loading more…" />
   </div>;
 }
 
@@ -87,11 +87,11 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
   const sole = directory.data?.menus.length === 1 && !directory.data.next_cursor ? directory.data.menus[0] : undefined;
   const selected = sole ?? profile;
   return <div className="workspace-page">
-    <WorkspacePageHeading title={<>{directoryOptions[0]?.name ?? "Offering menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</>}
+    <WorkspacePageHeading title={<>{directoryOptions[0]?.name ?? "Menu"}{selected?.provider_name && <> <span className="customer-menu-provider">(by {selected.provider_name})</span></>}</>}
       scope={{ label: "Your locality", name: membership.name }} back={<WorkspaceBack spa {...customerOfferingBack()} />} />
-    <ResourceState {...directory} label="offering menu"
-      empty={directory.data && !directoryOptions.length && !cursor ? "No providers have an offering menu in this zonity yet." : undefined} />
-    {directory.data === null && !directory.error && <p>Offerings are unavailable right now.</p>}
+    <ResourceState {...directory} label="menu"
+      empty={directory.data && !directoryOptions.length && !cursor ? "No providers have a menu in this Zonity yet." : undefined} />
+    {directory.data === null && !directory.error && <p>Products and services are unavailable right now.</p>}
     {directoryOptions.length > 0 && !sole && <div className="offering-menu-stack" aria-label="Providers">
       <div className="offering-provider-switch">
         {directoryOptions.slice(0, 3).map(menu => <button type="button" key={menu.provider_id} className="button button--secondary" aria-pressed={menu.provider_id === profile?.provider_id} onClick={() => setProvider(menu.provider_id)}>{menu.provider_name}</button>)}

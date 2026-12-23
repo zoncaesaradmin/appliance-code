@@ -28,7 +28,7 @@ export function RecoveryExamples() {
         <ConfirmedSave />
         <section className="workspace-resource" aria-labelledby="showcase-read-only">
           <h3 id="showcase-read-only">Read-only access</h3>
-          <p>You can view offering availability. An administrator can change it.</p>
+          <p>You can see which items are available. An administrator can change availability.</p>
           <StatusBadge status="active" label="Enabled" />
         </section>
       </div>

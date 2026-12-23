@@ -150,19 +150,40 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 }
 
 func (c *Client) List(ctx context.Context, prefix string) (ListResult, error) {
-	return c.list(ctx, prefix, true)
+	result, _, _, err := c.listPage(ctx, prefix, true, "")
+	return result, err
 }
 
-// ListAll returns every object below prefix. It is used only for deliberate
-// recursive deletes; normal directory rendering uses List with a delimiter.
+// ListAll returns every object below prefix, including continuation pages.
 func (c *Client) ListAll(ctx context.Context, prefix string) (ListResult, error) {
-	return c.list(ctx, prefix, false)
+	result := ListResult{Objects: []Object{}, CommonPrefixes: []string{}}
+	seen := make(map[string]bool)
+	token := ""
+	for {
+		page, next, truncated, err := c.listPage(ctx, prefix, false, token)
+		if err != nil {
+			return ListResult{}, err
+		}
+		result.Objects = append(result.Objects, page.Objects...)
+		result.CommonPrefixes = append(result.CommonPrefixes, page.CommonPrefixes...)
+		if !truncated {
+			break
+		}
+		if next == "" || seen[next] {
+			return ListResult{}, fmt.Errorf("S3 truncated list has a missing or repeated continuation token")
+		}
+		seen[next] = true
+		token = next
+	}
+	sort.Slice(result.Objects, func(i, j int) bool { return result.Objects[i].Key < result.Objects[j].Key })
+	sort.Strings(result.CommonPrefixes)
+	return result, nil
 }
 
-func (c *Client) list(ctx context.Context, prefix string, delimiter bool) (ListResult, error) {
+func (c *Client) listPage(ctx context.Context, prefix string, delimiter bool, token string) (ListResult, string, bool, error) {
 	request, err := c.newRequest(ctx, http.MethodGet, "", nil, 0, "")
 	if err != nil {
-		return ListResult{}, err
+		return ListResult{}, "", false, err
 	}
 	query := request.URL.Query()
 	query.Set("list-type", "2")
@@ -172,18 +193,23 @@ func (c *Client) list(ctx context.Context, prefix string, delimiter bool) (ListR
 	if prefix != "" {
 		query.Set("prefix", prefix)
 	}
+	if token != "" {
+		query.Set("continuation-token", token)
+	}
 	request.URL.RawQuery = awsCanonicalQuery(query)
 	c.sign(request, "UNSIGNED-PAYLOAD")
 	response, err := c.do(request)
 	if err != nil {
-		return ListResult{}, err
+		return ListResult{}, "", false, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return ListResult{}, responseError(response)
+		return ListResult{}, "", false, responseError(response)
 	}
 	var document struct {
-		Contents []struct {
+		IsTruncated           bool   `xml:"IsTruncated"`
+		NextContinuationToken string `xml:"NextContinuationToken"`
+		Contents              []struct {
 			Key          string    `xml:"Key"`
 			LastModified time.Time `xml:"LastModified"`
 			Size         int64     `xml:"Size"`
@@ -194,7 +220,7 @@ func (c *Client) list(ctx context.Context, prefix string, delimiter bool) (ListR
 		} `xml:"CommonPrefixes"`
 	}
 	if err := xml.NewDecoder(response.Body).Decode(&document); err != nil {
-		return ListResult{}, fmt.Errorf("decode S3 list response: %w", err)
+		return ListResult{}, "", false, fmt.Errorf("decode S3 list response: %w", err)
 	}
 	result := ListResult{Objects: make([]Object, 0, len(document.Contents)), CommonPrefixes: make([]string, 0, len(document.Prefixes))}
 	for _, item := range document.Contents {
@@ -205,7 +231,7 @@ func (c *Client) list(ctx context.Context, prefix string, delimiter bool) (ListR
 	}
 	sort.Slice(result.Objects, func(i, j int) bool { return result.Objects[i].Key < result.Objects[j].Key })
 	sort.Strings(result.CommonPrefixes)
-	return result, nil
+	return result, document.NextContinuationToken, document.IsTruncated, nil
 }
 
 var ErrNotFound = fmt.Errorf("blob not found")

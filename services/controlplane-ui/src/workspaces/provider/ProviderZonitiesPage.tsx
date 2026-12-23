@@ -20,7 +20,7 @@ const coverageSources = {
   "/provider/work": "Back to work",
   "/provider/tools": "Back to tools",
   "/provider/profile": "Back to profile",
-  "/provider/offerings": "Back to offerings",
+  "/provider/offerings": "Back to products & services",
   "/provider/users": "Back to staff",
   "/provider/notifications": "Back to notifications",
   "/provider/settings": "Back to settings"
@@ -80,7 +80,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
       <ResourceLink className="workspace-inline-link" href={coverageSettings}>Location settings</ResourceLink>
     </div>
     <ResourceState {...resource} label="nearby zonities" />
-    <ResourceState {...catalog} label="offerings" />
+    <ResourceState {...catalog} label="products and services" />
     <ResourceState {...coverage} label="zonity coverage" />
     {ready && !!zonities.length && <ul className="provider-resource-list" aria-label="Zonities">
       {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} outside={outsideIDs.has(zone.id)}
@@ -112,20 +112,20 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
           {outside && <span className="workspace-muted">Outside serving radius</span>}
         </span>
         <StatusBadge status={serving ? "enabled" : "disabled"} label={`${enabledCount} enabled`} />
-        <span className="sr-only">{enabledCount === 1 ? " offering" : " offerings"}</span>
+        <span className="sr-only">{enabledCount === 1 ? " item" : " items"}</span>
       </summary>
-      {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Offerings in ${zone.name}`}>
+      {offerings.length ? <ul className="offering-menu-list provider-zonity-card__offerings" aria-label={`Products and services in ${zone.name}`}>
         {offerings.map(offering => {
           const enabled = configured?.has(offering.slug) ?? false;
           const available = isEnabledMenuOffering(offering);
           const status = offeringStatus(offering);
           return <li className="offering-menu-row" key={offering.slug}>
-            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable offering first" : status.label}</p>}</div>
+            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable this item first" : status.label}</p>}</div>
             <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
               onChange={() => onToggle(offering.slug, !enabled)} />
           </li>;
         })}
-      </ul> : <p className="workspace-muted provider-zonity-card__offerings">No offerings are available.</p>}
+      </ul> : <p className="workspace-muted provider-zonity-card__offerings">No products or services are available.</p>}
       {feedback}
     </details>
     </div>

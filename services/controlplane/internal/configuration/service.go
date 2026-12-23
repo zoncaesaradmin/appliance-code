@@ -11,12 +11,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"appliance-code/services/controlplane/internal/dnsrecords"
 	"appliance-code/services/controlplane/internal/storage"
 )
 
@@ -78,20 +80,33 @@ type MetadataBundleIdentity struct {
 // Stores groups the existing domain repositories used to form a coherent
 // desired-state snapshot. They must all be constructed from the same DB.
 type Stores struct {
-	DB        storage.DB
-	Revisions storage.ConfigurationRevisionStore
-	Licensing storage.LicensingStore
-	DNS       storage.DNSRecordStore
-	Metadata  storage.MetadataBundleStore
+	DB           storage.DB
+	Revisions    storage.ConfigurationRevisionStore
+	Licensing    storage.LicensingStore
+	DNS          storage.DNSRecordStore
+	Metadata     storage.MetadataBundleStore
+	ReconcileDNS func(context.Context) error
 }
 
-type Service struct{ stores Stores }
+type Service struct {
+	stores    Stores
+	previewID string
+}
 
 func NewService(stores Stores) (*Service, error) {
 	if stores.DB == nil || stores.Revisions == nil || stores.Licensing == nil || stores.DNS == nil || stores.Metadata == nil {
 		return nil, fmt.Errorf("configuration: all persistence stores are required")
 	}
-	return &Service{stores: stores}, nil
+	return &Service{stores: stores, previewID: uuid.NewString()}, nil
+}
+
+func (s *Service) withConfigurationTx(ctx context.Context, fn func(context.Context) error) error {
+	if db, ok := s.stores.DB.(interface {
+		WithSerializableTx(context.Context, func(context.Context) error) error
+	}); ok {
+		return db.WithSerializableTx(ctx, fn)
+	}
+	return s.stores.DB.WithTx(ctx, fn)
 }
 
 // Capture creates a new immutable revision from the control plane's current
@@ -99,7 +114,7 @@ func NewService(stores Stores) (*Service, error) {
 // one database transaction, avoiding a mixed-time export.
 func (s *Service) Capture(ctx context.Context, actorID string) (storage.ConfigurationRevision, error) {
 	var created storage.ConfigurationRevision
-	err := s.stores.DB.WithTx(ctx, func(txCtx context.Context) error {
+	err := s.withConfigurationTx(ctx, func(txCtx context.Context) error {
 		snapshot, err := s.snapshot(txCtx)
 		if err != nil {
 			return err
@@ -145,6 +160,10 @@ func (s *Service) ReconcileLatest(ctx context.Context) (storage.ConfigurationRev
 	if err != nil {
 		return storage.ConfigurationRevision{}, err
 	}
+	return s.reconcile(ctx, revision)
+}
+
+func (s *Service) reconcile(ctx context.Context, revision storage.ConfigurationRevision) (storage.ConfigurationRevision, error) {
 	if revision.Status == storage.ConfigurationRevisionApplied {
 		return revision, nil
 	}
@@ -158,6 +177,9 @@ func (s *Service) ReconcileLatest(ctx context.Context) (storage.ConfigurationRev
 		if reconcileErr == nil {
 			reconcileErr = s.validateStagedMetadata(ctx, snapshot.Metadata)
 		}
+	}
+	if reconcileErr == nil && s.stores.ReconcileDNS != nil {
+		reconcileErr = s.stores.ReconcileDNS(ctx)
 	}
 	if reconcileErr != nil {
 		_ = s.stores.Revisions.SetConfigurationRevisionStatus(ctx, revision.ID, storage.ConfigurationRevisionFailed, "reconciliation failed: "+reconcileErr.Error(), nil)
@@ -189,10 +211,16 @@ func (s *Service) Replace(ctx context.Context, payload []byte, actorID string) (
 	if _, _, err := validateSnapshot(payload); err != nil {
 		return storage.ConfigurationRevision{}, err
 	}
-	if _, err := s.Capture(ctx, actorID); err != nil {
-		return storage.ConfigurationRevision{}, fmt.Errorf("configuration: capture pre-replacement revision: %w", err)
-	}
-	return s.importSnapshot(ctx, payload, actorID, true)
+	var revision storage.ConfigurationRevision
+	err := s.withConfigurationTx(ctx, func(txCtx context.Context) error {
+		if _, err := s.Capture(txCtx, actorID); err != nil {
+			return fmt.Errorf("configuration: capture pre-replacement revision: %w", err)
+		}
+		var err error
+		revision, err = s.importSnapshot(txCtx, payload, actorID, true)
+		return err
+	})
+	return revision, err
 }
 
 // ReplaceAndReconcile is the runtime configuration-import operation. Unlike
@@ -204,14 +232,7 @@ func (s *Service) ReplaceAndReconcile(ctx context.Context, payload []byte, actor
 	if err != nil {
 		return storage.ConfigurationRevision{}, err
 	}
-	reconciled, err := s.ReconcileLatest(ctx)
-	if err != nil {
-		return storage.ConfigurationRevision{}, err
-	}
-	if reconciled.ID != imported.ID {
-		return storage.ConfigurationRevision{}, fmt.Errorf("configuration: replacement reconciliation selected unexpected revision %s", reconciled.ID)
-	}
-	return reconciled, nil
+	return s.reconcile(ctx, imported)
 }
 
 func (s *Service) importSnapshot(ctx context.Context, payload []byte, actorID string, replace bool) (storage.ConfigurationRevision, error) {
@@ -222,6 +243,9 @@ func (s *Service) importSnapshot(ctx context.Context, payload []byte, actorID st
 	var imported storage.ConfigurationRevision
 	err = s.stores.DB.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.validateStagedMetadata(txCtx, snapshot.Metadata); err != nil {
+			return err
+		}
+		if err := s.validateDNSOwnership(txCtx, snapshot.DNSRecords); err != nil {
 			return err
 		}
 		if replace {
@@ -241,14 +265,20 @@ func (s *Service) importSnapshot(ctx context.Context, payload []byte, actorID st
 				return fmt.Errorf("configuration: import custom profile %q: %w", profile.ID, err)
 			}
 		}
-		if err := s.stores.Licensing.PutActivation(txCtx, storage.ProfileActivationRecord{
-			DesiredProfileID:        snapshot.ProfileActivation.DesiredProfileID,
-			Status:                  storage.ProfileActivationPendingRestart,
-			Message:                 "configuration import pending reconciliation",
-			UpdatedAt:               now,
-			UpdatedByOperatorUserID: strings.TrimSpace(actorID),
-		}); err != nil {
-			return fmt.Errorf("configuration: import profile activation: %w", err)
+		activation, err := s.stores.Licensing.GetActivation(txCtx)
+		if err != nil {
+			return fmt.Errorf("configuration: inspect target profile activation: %w", err)
+		}
+		if activation.DesiredProfileID != snapshot.ProfileActivation.DesiredProfileID {
+			if err := s.stores.Licensing.PutActivation(txCtx, storage.ProfileActivationRecord{
+				DesiredProfileID:        snapshot.ProfileActivation.DesiredProfileID,
+				Status:                  storage.ProfileActivationPendingRestart,
+				Message:                 "configuration import pending restart",
+				UpdatedAt:               now,
+				UpdatedByOperatorUserID: strings.TrimSpace(actorID),
+			}); err != nil {
+				return fmt.Errorf("configuration: import profile activation: %w", err)
+			}
 		}
 		for _, record := range snapshot.DNSRecords {
 			if err := s.stores.DNS.Upsert(txCtx, storage.DNSRecord{
@@ -294,8 +324,10 @@ func (s *Service) clearDesiredState(ctx context.Context) error {
 		return fmt.Errorf("configuration: list DNS records for replacement: %w", err)
 	}
 	for _, record := range dnsRecords {
-		if err := s.stores.DNS.Delete(ctx, record.Name); err != nil {
-			return fmt.Errorf("configuration: remove DNS record %q: %w", record.Name, err)
+		if record.Source == storage.DNSRecordSourceAdmin {
+			if err := s.stores.DNS.Delete(ctx, record.Name); err != nil {
+				return fmt.Errorf("configuration: remove DNS record %q: %w", record.Name, err)
+			}
 		}
 	}
 	profiles, err := s.stores.Licensing.ListCustomProfiles(ctx)
@@ -324,8 +356,13 @@ func (s *Service) ensureEmpty(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("configuration: inspect destination DNS records: %w", err)
 	}
-	if len(profiles) != 0 || len(dnsRecords) != 0 {
+	if len(profiles) != 0 {
 		return fmt.Errorf("%w: desired configuration already exists", ErrDestinationNotClean)
+	}
+	for _, record := range dnsRecords {
+		if record.Source == storage.DNSRecordSourceAdmin {
+			return fmt.Errorf("%w: desired configuration already exists", ErrDestinationNotClean)
+		}
 	}
 	return nil
 }
@@ -371,15 +408,28 @@ func validateSnapshot(payload []byte) (Snapshot, []byte, error) {
 		}
 		seenProfiles[profile.ID] = struct{}{}
 	}
+	portableDNS := make([]DNSRecord, 0, len(snapshot.DNSRecords))
 	for _, record := range snapshot.DNSRecords {
-		if record.Name == "" || record.IPv4 == "" || record.TTL <= 0 {
+		switch storage.DNSRecordSource(record.Source) {
+		case storage.DNSRecordSourceBootstrap, storage.DNSRecordSourcePeer:
+			// Older archives included records generated by the source host.
+			continue
+		case storage.DNSRecordSourceAdmin:
+		default:
+			return Snapshot{}, nil, fmt.Errorf("%w: invalid DNS record source", ErrInvalidSnapshot)
+		}
+		name, nameErr := dnsrecords.NormalizeName(record.Name)
+		ip, ipErr := netip.ParseAddr(record.IPv4)
+		if nameErr != nil || record.Name != name || ipErr != nil || !ip.Unmap().Is4() || record.TTL <= 0 {
 			return Snapshot{}, nil, fmt.Errorf("%w: invalid DNS record", ErrInvalidSnapshot)
 		}
 		if _, exists := seenDNS[record.Name]; exists {
 			return Snapshot{}, nil, fmt.Errorf("%w: duplicate DNS record %q", ErrInvalidSnapshot, record.Name)
 		}
 		seenDNS[record.Name] = struct{}{}
+		portableDNS = append(portableDNS, record)
 	}
+	snapshot.DNSRecords = portableDNS
 	if metadata := snapshot.Metadata; metadata != nil && (metadata.Version == "" || metadata.SoftwareVersion == "" || metadata.Digest == "") {
 		return Snapshot{}, nil, fmt.Errorf("%w: incomplete metadata bundle identity", ErrInvalidSnapshot)
 	}
@@ -417,7 +467,9 @@ func (s *Service) snapshot(ctx context.Context) (Snapshot, error) {
 		snapshot.CustomProfiles = append(snapshot.CustomProfiles, CustomProfile{ID: profile.ID, DisplayName: profile.DisplayName, Description: profile.Description, Capabilities: capabilities})
 	}
 	for _, record := range dnsRecords {
-		snapshot.DNSRecords = append(snapshot.DNSRecords, DNSRecord{Name: record.Name, IPv4: record.IPv4, TTL: record.TTL, Source: string(record.Source), Owner: record.Owner})
+		if record.Source == storage.DNSRecordSourceAdmin {
+			snapshot.DNSRecords = append(snapshot.DNSRecords, DNSRecord{Name: record.Name, IPv4: record.IPv4, TTL: record.TTL, Source: string(record.Source), Owner: record.Owner})
+		}
 	}
 	if active, err := s.stores.Metadata.GetMetadataBundle(ctx, "active"); err == nil {
 		// Development/bootstrap metadata can exist before it has a signed,

@@ -144,6 +144,30 @@ func TestAPIExchangeLogDoesNotBufferLargeUploadBodies(t *testing.T) {
 	}
 }
 
+func TestAPIExchangeLogOmitsConfigurationBodies(t *testing.T) {
+	for _, path := range []string{"/api/v1/configuration/revisions/import", "/api/v1/system-backups/configuration/restore"} {
+		t.Run(path, func(t *testing.T) {
+			var logs bytes.Buffer
+			logger, err := logging.NewWithWriter("info", &logs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			handler := APIExchangeLog(logger)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(w, r.Body)
+			}))
+			body := `{"payload":{"dnsRecords":["private-appliance-host"]}}`
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+			if response.Body.String() != body || strings.Contains(logs.String(), "private-appliance-host") {
+				t.Fatalf("body was modified or logged: %s", logs.String())
+			}
+			if !strings.Contains(logs.String(), path) {
+				t.Fatal("configuration request path was omitted from logs")
+			}
+		})
+	}
+}
+
 func TestStatusRecorderUnwrapExposesUnderlyingWriter(t *testing.T) {
 	inner := httptest.NewRecorder()
 	wrapped := &statusRecorder{ResponseWriter: inner, status: http.StatusOK}

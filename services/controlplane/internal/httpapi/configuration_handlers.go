@@ -28,8 +28,8 @@ type configurationArchiveImportRequest struct {
 
 // ListArchives returns only cryptographically verified archive manifests.
 func (h *ConfigurationHandlers) ListArchives(w http.ResponseWriter, r *http.Request) {
-	archives, err := h.Archives.ListVerified(r.Context())
-	if err != nil {
+	archives, unavailable, err := h.Archives.Inventory(r.Context())
+	if err != nil || len(unavailable) != 0 {
 		WriteProblem(w, r, http.StatusConflict, "configuration_archive_list_failed", "Configuration archive listing failed", "")
 		return
 	}

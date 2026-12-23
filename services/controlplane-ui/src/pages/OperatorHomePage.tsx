@@ -8,7 +8,7 @@ import "../workspaces/operator/overview.css";
 
 const shortcuts = [
   { href: "/operator/providers", title: "Providers", detail: "View providers and manage Zonity administrators." },
-  { href: "/operator/offerings", title: "Offering catalog", detail: "Set service availability by provider type." }
+  { href: "/operator/offerings", title: "Products & services", detail: "Set availability by provider type." }
 ];
 
 export function OperatorHomePage() {
@@ -28,13 +28,13 @@ export function OperatorHomePage() {
           <ResourceLink href="/operator/providers/requests" className="button button--primary">Open request queue</ResourceLink>
         </div>
         <ResourceState {...overview} label="overview" empty={data && requests.length === 0
-          ? (data.pending_request_count === 0 ? "No pending offering access requests."
+          ? (data.pending_request_count === 0 ? "No pending access requests."
             : "No recent requests to preview. Open the queue to review pending requests.") : undefined} />
         {data && error && <p className="workspace-muted">Requests and counts are from the last successful load.</p>}
         {data && requests.length > 0 && <>
           {data.pending_request_count > requests.length &&
             <p className="workspace-muted">Showing the {requests.length} most recent requests.</p>}
-          <ul className="workspace-list operator-workspace-list" aria-label="Recent pending offering requests">
+          <ul className="workspace-list operator-workspace-list" aria-label="Recent pending access requests">
             {requests.map(request => {
               const requestedAt = new Date(request.requested_at);
               return <li key={request.id} className="workspace-resource workspace-row operator-overview__request">
@@ -74,7 +74,7 @@ export function OperatorHomePage() {
                 ? data.provider_count.toLocaleString() : "Unavailable"}</dd>
             </div>
             <div>
-              <dt>Enabled offerings</dt>
+              <dt>Enabled items</dt>
               <dd>{data.enabled_offering_count.toLocaleString()}</dd>
             </div>
           </dl>

@@ -100,7 +100,7 @@ cursors; complete catalog editing and overview counts consume all cursors so an
 atomic replacement cannot silently omit unseen entries. Intermediate-page failures
 fail the complete resource rather than displaying a partial list as complete.
 
-Offering requests and the catalog reuse the workspace heading, status, fields,
+Access requests and the catalog reuse the workspace heading, status, fields,
 switches and feedback. Request rows lead with provider, offering and status. A
 keyboard-operable disclosure opens the reason, authorized decision controls and
 audit details. Decision feedback follows the affected row. Catalog groups keep
@@ -120,7 +120,7 @@ returns focus to the row action.
 Overview uses the shared heading, compact rows, link and resource feedback
 patterns. Pending work comes first. The provider and offering names in the
 preview wrap on phone widths. One queue link leads to the review screen, and
-the Providers and Offering catalog shortcuts remain available during a failed
+the Providers and Products & services shortcuts remain available during a failed
 read. Counts follow the shortcuts on phones. Retry reloads the overview and a
 failed refresh labels retained data as the last successful result.
 
@@ -154,7 +154,7 @@ those roots. Appliance administration keeps its existing blue/slate console pale
 shared refresh components inherit their surrounding audience's colors. No runtime
 fonts, assets, APIs or styling depend on a public network.
 
-The join dialog on Offerings and My Zonities and the `/app/discover` page use
+The join dialog on Explore and My Zonities and the `/app/discover` page use
 `workspaces/customer/useNearbyDiscovery.ts`. Presentation stays with each entry:
 list-first current-location search, explicitly opened map, pin selection followed
 by an explicit search, boundary-match labels and auto/manual approval messages.
@@ -170,7 +170,7 @@ it is empty. Show each zonity and its recorded membership type in one row. Use
 the shared labels for Resident and Non-resident, and extend them as new types
 are introduced. Keep discovery available from the collection itself.
 
-The provider Offerings page uses one compact, full-width card per offering.
+The provider Products & services page uses one compact, full-width card per item.
 The name and brief description lead the row, with operator notes included in
 the description. The platform access indicator sits immediately to the left of
 the provider control at the right edge. The green active indicator keeps an accessible text label, with
@@ -179,7 +179,7 @@ operator unavailability have short visible labels. The status reflects access
 and provider enablement. The provider switch reflects the saved configuration;
 the same switch requests access or changes enablement according to `authorized_actions`. Disabled
 operator availability can still leave a provider's enabled participation visible
-so the provider can turn it off if authorized. The provider Offerings page
+so the provider can turn it off if authorized. The provider Products & services page
 links to an installed app when its catalog entry is runnable and returns the
 `open` action. Both dashboards list signed apps for their audience.
 
@@ -432,7 +432,7 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   `zonited.com` or another public origin. Prefer a product-grade digital
   composition over the marketing-site neighborhood painting, with no story
   card or wordmark overlay so the artwork stays fully visible.
-- The application shell has customer-only destinations. Its Offerings page
+- The application shell has customer-only destinations. Its Explore page
   shows a nearby-discovery action and resolves the current zonity from the
   authorized memberships. Activity shares the tab bar and Account is in the header.
 - Customer Profile uses a Burgundy header for the profile completion meter,
@@ -442,7 +442,7 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   memberships. Mark the name unavailable until profile data is exposed and
   omit the percentage when membership status cannot be confirmed.
 - Activity uses a compact empty state while requests and updates are unavailable.
-  Profile and Activity use the workspace navigation to reach Offerings.
+  Profile and Activity use the workspace navigation to reach Explore.
 - Inputs retain visible labels, focus rings, keyboard operation, and inline errors.
 - Mobile OTP entry separates country selection from the local number; India (+91) is the default and the local number is digit-only with country-specific length validation.
 - Authentication actions use full-width, vertically separated primary and secondary buttons so the code step has a clear next action and a calm recovery path.
@@ -465,7 +465,7 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   a successful current-location search. Preselect **Resident** for each new
   zonity choice and let customers change it to **Non-resident** before sending
   the request. After a join request, return to the
-  Offerings home and show the outcome there. Select the newly joined zonity
+  Explore and show the outcome there. Select the newly joined zonity
   once it appears in the membership list. Keep **Find a zonity** in Settings
   for customers who want to join another zonity later.
 - The Geo microzone registry is a compact data tool, not a landing page. It
@@ -535,7 +535,7 @@ local, familiar and calm. Both use the current Zonited typography and palette.
 Keep the first viewport for a decision or task. Use quiet surfaces, compact
 headers, descriptive titles, and Burgundy for the main action. Use readable
 text with status colors. Provider rows can be denser than customer offering tiles.
-Offerings and Tools use the same compact row layout. Tool rows show the name,
+Products & services and Tools use the same compact row layout. Tool rows show the name,
 saved status, and provider toggle. The Tools tab label supplies the page context.
 
 Use the same header structure in both workspaces. The logo links home and the
@@ -565,17 +565,17 @@ for stable destinations and predictable back stacks.
 
 ```text
 PROVIDER                                  CUSTOMER
-Dashboard             Ganesh Services     Offerings                 Lakeview ▾
+Dashboard             Ganesh Services     Explore                   Lakeview ▾
 Needs attention                           In progress
   3 requests to review           ›          Water cans · Delivery today    ›
 
-Your offerings                            Available here
+Products & services                       Available here
   Water cans                     ›          Water cans                     ›
   2 to review · 6 scheduled                 Order drinking water
   Laundry                        ›          Laundry                        ›
   1 to review · 4 pickups                   Schedule a pickup
 
-Dashboard      Work      Tools                  Offerings     Activity
+Dashboard      Work      Tools                  Explore       Activity
 ```
 
 ### Provider
@@ -585,7 +585,7 @@ Dashboard      Work      Tools                  Offerings     Activity
 | Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
 | Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
 | Menus | Provider admins see each eligible offering’s menu and can add or edit its items and variants on the page. |
-| Account → Offerings | Provider admins see available and enabled offerings in one list. Each card shows the access status and the provider's authorized controls. |
+| Account → Products & services | Provider admins see available and enabled items in one list. Each card shows the access status and the provider's authorized controls. |
 | Account → Staff | Provider admins see team roles and status. Add staff opens the current account-reference form. |
 | Account → My roles | Staff use the provider selector to see their own role for each provider they work with. |
 | Tools | See supported business tools and manage their status for the active provider account. |
@@ -594,7 +594,7 @@ Dashboard      Work      Tools                  Offerings     Activity
    profile has one completion action. With several providers, show the
    selected business explicitly and prompt for a choice when the context
    cannot resolve one. Keep profile and sign-out in the provider account menu.
-   Show Staff and Offerings to admins of the selected provider. Show My roles
+   Show Staff and Products & services to admins of the selected provider. Show My roles
    to staff. Use familiar role labels and hide internal IDs in team rows.
    Keep counts, roles and work scoped to the selected provider.
 2. Use one card per enabled offering and link its name to the statistics page.
@@ -617,7 +617,7 @@ Dashboard      Work      Tools                  Offerings     Activity
    summary and queue. A conflict should reload the current state and state
    who or what changed when the API supplies that information. Preserve
    inputs on failure and guard against repeated submissions.
-5. Keep participation management in Offerings. Distinguish available to
+5. Keep participation management in Products & services. Distinguish available to
    request, pending approval, approved but off, enabled, suspended and
    unavailable from the operator. Respect auto-approval and manual review as
    configured. A catalog entry with no working module may appear in
@@ -629,11 +629,11 @@ Dashboard      Work      Tools                  Offerings     Activity
 
 | Destination | Job |
 | --- | --- |
-| Offerings | See the selected zonity, resume an active request, and open an available offering in one tap. |
+| Explore | See the selected zonity, resume an active request, and open a product or service in one tap. |
 | Activity | Follow current and completed items across offerings without remembering which one created them. |
 | Account dropdown | Open Profile or Settings, manage zonity membership, and sign out. |
 
-1. Show Offerings after sign-in. Customers with one active zonity go straight
+1. Show Explore after sign-in. Customers with one active zonity go straight
    to the offerings there. With several, show the current zonity and let the
    customer switch it. Keep a previously selected zonity only while access
    remains valid. With no membership, show Find a zonity and the status of
@@ -654,7 +654,7 @@ Dashboard      Work      Tools                  Offerings     Activity
    service area and current address visible when the address affects whether
    a provider can take the request. A provider row shows its name and the
    availability, price or estimate, and next slot when the offering supplies
-   those facts. Offer a clear empty state with a way back to Offerings.
+   those facts. Offer a clear empty state with a way back to Explore.
    Favorites and other customer preferences can influence ranking in a later
    phase while the full provider list remains accessible.
 4. Tapping a provider opens the offering form directly, with the provider
@@ -670,7 +670,7 @@ Dashboard      Work      Tools                  Offerings     Activity
    offering's own rules decide which fields, amounts and choices apply.
 5. Confirm submission only after the server confirms it. Show the request
    reference, current status, expected next step and a link to its Activity
-   detail. Returning customers can follow the item from Offerings or Activity.
+   detail. Returning customers can follow the item from Explore or Activity.
    A future repeat action can reuse prior choices after rechecking the
    price and availability. Switching zonity must ask before discarding or
    reusing an open draft with a different destination.
@@ -709,7 +709,7 @@ Dashboard      Work      Tools                  Offerings     Activity
   different inputs and states. Include several water providers in ranked
   order, with one temporarily unavailable. Verify that a customer can see
   the full list, pick a provider below the first result, and review that
-  same provider before submitting. Check that a customer can return to Offerings
+  same provider before submitting. Check that a customer can return to Explore
   from the bottom bar, a provider can work across several offerings, and
   browser Back restores the correct context. Review at narrow mobile widths,
   with larger text, an open keyboard, and a slow connection. Keep imagery
@@ -927,21 +927,21 @@ Keep the offering name, item count and **Add item** in the card header. Inset th
 
 **Account → Zonities we serve** opens the zonity list. Sort nearby results by distance. Show a green dot and count when one or more offerings are enabled, and a red dot and zero otherwise. Expand each zonity to manage its offering switches; no separate serving switch is needed. Keep coverage outside the configured radius reachable below nearby results.
 
-The offering name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items. The Offerings tab provides the visible label for the landing page.
+The product or service name leads the customer page and a sole provider’s name can sit directly below it. Show provider choices in a wrapping row with a full picker when the names need more space. Prices and quantity actions stay in the same row when space permits. Reuse workspace headings, fields, buttons, and spacing, with full-width wrapping at narrow viewports. The header cart shortcut shares the selected-zonity draft with menus and checkout. Keep the icon visible in the signed-in workspace and show a count only when the draft contains items.
 
 ## Member and provider dashboards
 
 | Audience | Mobile reading order | First task |
 | --- | --- | --- |
-| Member with ongoing orders | Activity → promotion → Services | Check the ongoing order |
-| Member without ongoing orders | Promotion → Services | Discover a promotion or open a service |
-| Provider | Work → Services | Check pending work or open an enabled offering |
+| Member with ongoing orders | Activity → promotion → Products & services | Check the ongoing order |
+| Member without ongoing orders | Promotion → Products & services | Discover a promotion or open a product or service |
+| Provider | Work → Products & services | Check pending work or open an enabled item |
 
-- **Services.** Group the icon, 16px heading and service links in one card. Each link pairs a compact bundled illustration with a wrapping label. Use two columns for a small list and three when space permits. Show up to six links initially and reveal the rest in place with **Show all**.
-- **Activity and Work.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Work with Pending and keep it above Services. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
-- **Promotion.** Reserve one member slot above Services, directly below ongoing Activity when present. Give each ad a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited promotion can use the slot when available. Collapse an empty ad list and show a single ad without carousel controls.
+- **Products & services.** Group the icon, 16px heading and links in one card. Each link pairs a compact bundled illustration with a wrapping label. Use two columns for a small list and three when space permits. Show up to six links initially and reveal the rest in place with **Show all**.
+- **Activity and Work.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Work with Pending and place it above the tiles. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
+- **Promotion.** Reserve one member slot above the tiles, directly below ongoing Activity when present. Give each ad a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited promotion can use the slot when available. Collapse an empty ad list and show a single ad without carousel controls.
 - **Multiple promotions.** Render one ad at a time from the supplied list. Use horizontal swipe and labeled dot buttons, with a visually distinct current dot. Rotate on a configurable interval with a smooth transition, defaulting to seven seconds. Use an icon-only pause and resume control with an accessible name. Pause on hover, stop on keyboard entry or manual navigation, and start paused for reduced motion.
-- **Initial promotions.** Explore Zonities opens My Zonities. Services near you opens Offerings. Both use bundled artwork and platform destinations.
+- **Initial promotions.** Explore Zonities opens My Zonities. Explore nearby opens Explore. Both use bundled artwork and platform destinations.
 - **Implementation.** Share the tile and summary layout. Reuse the audience, membership and selected-provider gates, current routes, and existing resource states. Keep details in the mini-app, offering report, Activity or Work as appropriate.
 - **Acceptance.** Check full-surface taps, 44px minimum targets, keyboard focus and Back at 320px and desktop widths. Verify promotion order, zero to several ads, swipe and button navigation, timed rotation, pause, and reduced motion. Cover failed reads, wrapped labels, and zero, one, three and more than six services. Expanding Services keeps focus on the disclosure.
 
@@ -957,13 +957,13 @@ Carousel interaction reference. [W3C carousel pattern](https://www.w3.org/WAI/AR
 
 The member home shows in-progress and completed counts when an order is in
 progress. Counts come from the complete customer history. Activity and
-Offerings remain separate primary tabs.
+Explore remain separate primary tabs.
 
-On Offerings, keep the full locality name above the visible service heading as
+On Explore, keep the full locality name above the Products & services heading as
 a wrapping link to My Zonities. Show the existing selection control when
 several memberships are eligible. Place a confirmed active order from the current locality below
 the service rows. Keep price and fulfillment descriptions on detail when the
-directory response does not supply them. Offerings and its detail view keep
+directory response does not supply them. Explore and its detail view keep
 the same session scope.
 
 ### Pilot visual review

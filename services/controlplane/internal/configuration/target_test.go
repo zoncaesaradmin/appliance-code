@@ -13,7 +13,7 @@ import (
 	"appliance-code/services/controlplane/internal/storage"
 )
 
-func TestFileArchiveTargetRoundTripAndRejectsTampering(t *testing.T) {
+func TestFileArchiveTargetRoundTripAndListsArchiveIDs(t *testing.T) {
 	payload := []byte(`{"apiVersion":"configuration.zon/v1","customProfiles":[],"profileActivation":{},"dnsRecords":[]}`)
 	sum := sha256.Sum256(payload)
 	revision := storage.ConfigurationRevision{ID: "revision-1", SchemaVersion: SchemaVersion, Payload: payload, PayloadDigest: "sha256:" + hex.EncodeToString(sum[:]), CreatedAt: time.Now().UTC()}
@@ -32,11 +32,11 @@ func TestFileArchiveTargetRoundTripAndRejectsTampering(t *testing.T) {
 	if !bytes.Equal(got, data) {
 		t.Fatal("stored archive bytes changed")
 	}
-	archives, err := target.List(context.Background())
+	archives, err := target.ListIDs(context.Background())
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(archives) != 1 || archives[0].ArchiveID != manifest.ArchiveID {
+	if len(archives) != 1 || archives[0] != manifest.ArchiveID {
 		t.Fatalf("List = %#v", archives)
 	}
 	info, err := os.Stat(filepath.Join(target.Root, manifest.ArchiveID+".json"))
@@ -50,8 +50,8 @@ func TestFileArchiveTargetRoundTripAndRejectsTampering(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(target.Root, manifest.ArchiveID+".json"), []byte("not-an-archive"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := target.List(context.Background()); err == nil {
-		t.Fatal("List accepted corrupted archive")
+	if ids, err := target.ListIDs(context.Background()); err != nil || len(ids) != 1 || ids[0] != manifest.ArchiveID {
+		t.Fatalf("corrupted archive remains identifiable: %v, %v", ids, err)
 	}
 }
 

@@ -54,7 +54,7 @@ function OperatorShellContent(props: {
       </WorkspaceMain>
       <footer className="operator-shell__footer">
         <span>Zonited Operator Dashboard</span>
-        <span>Provider access · offerings · coverage</span>
+        <span>Provider access · catalog · coverage</span>
       </footer>
     </div>
   );

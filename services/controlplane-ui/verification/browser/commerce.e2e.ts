@@ -176,7 +176,7 @@ test("Menus retries reads and keeps a new item draft after a failed save", async
   await expect(page.getByRole("main").getByText(business, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("main").getByText("Business", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Zonities we serve" })).toHaveAttribute("href", "/provider/zonities");
-  await page.getByRole("button", { name: "Retry offering menu" }).click();
+  await page.getByRole("button", { name: "Retry menu" }).click();
   await page.getByRole("button", { name: /^Wash and fold ₹/ }).click();
   await expect(page.getByRole("list", { name: "Wash and fold variants" })).toBeVisible();
   await inspectLayouts(page, "provider-menus");
@@ -204,12 +204,12 @@ test("Menus retries reads and keeps a new item draft after a failed save", async
   const save = page.getByRole("button", { name: "Save item" });
   await save.click();
   await expect(page.locator("form").getByRole("alert")).toContainText("Temporarily unavailable");
-  await expect(page.getByText(/Could not refresh offering menu/)).toBeVisible();
+  await expect(page.getByText(/Could not refresh menu/)).toBeVisible();
   await expect(price).toHaveValue("349");
   await expect(save).toBeDisabled();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeEnabled();
   await capture(page, "provider-menu-save-retry-360");
-  await page.getByRole("button", { name: "Retry offering menu" }).click();
+  await page.getByRole("button", { name: "Retry menu" }).click();
   await expect(price).toHaveValue("349");
   await save.click();
   await expect(page.getByText("Menu saved.")).toBeVisible();

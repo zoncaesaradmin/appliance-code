@@ -107,7 +107,7 @@ test("operator outreach keeps the send form behind the existing permission", asy
 test("operator outreach stops queued sends after leaving the screen", async ({ page, arrange }) => {
   await arrange({ journey: "outreach" });
   await page.goto(outreachPath);
-  const offerings = page.getByRole("heading", { level: 1, name: "Platform offerings" });
+  const offerings = page.getByRole("heading", { level: 1, name: "Products & services" });
   await page.route(`**${outreachEndpoint}`, async route => {
     await offerings.waitFor();
     await route.fallback();
@@ -121,7 +121,7 @@ test("operator outreach stops queued sends after leaving the screen", async ({ p
   expect(request.postDataJSON().phone).toBe(`+${outreachPhones.accepted}`);
   const next = page.waitForRequest(candidate => new URL(candidate.url()).pathname === outreachEndpoint, { timeout: 750 });
   const stopped = expect(next).rejects.toThrow(/timeout/i);
-  await page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Offerings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Catalog", exact: true }).click();
   await expect(offerings).toBeVisible();
   expect((await request.response())?.status()).toBe(200);
   await stopped;

@@ -68,9 +68,9 @@ export function OperatorOfferingCatalogPage() {
   }
 
   return <section className="workspace-page">
-    <WorkspacePageHeading title="Platform offerings" description="Set availability by provider type. Changes take effect when you save the catalog." />
-    <ResourceState {...catalog} label="offering catalog"
-      empty={displayRows?.length === 0 ? "No platform offerings are available." : undefined} />
+    <WorkspacePageHeading title="Products & services" description="Set availability by provider type. Changes take effect when you save the catalog." />
+    <ResourceState {...catalog} label="catalog"
+      empty={displayRows?.length === 0 ? "No products or services are available." : undefined} />
     {!!displayRows?.length && groups.map(({ type, label }) => {
       const rows = displayRows.filter((item) => item.provider_type === type);
       return <section key={type} aria-label={label} className="workspace-section">
@@ -94,7 +94,7 @@ export function OperatorOfferingCatalogPage() {
                 disabled={unconfirmed || baselineChanged || !editable} onChange={() => toggle(item)} />
             </li>;
           })}
-        </ul> : !catalog.error && !catalog.refreshing && <FeedbackMessage tone="empty">No offerings for this provider type.</FeedbackMessage>}
+        </ul> : !catalog.error && !catalog.refreshing && <FeedbackMessage tone="empty">No products or services for this provider type.</FeedbackMessage>}
       </section>;
     })}
     {!!displayRows?.length && <div className="operator-catalog-save">

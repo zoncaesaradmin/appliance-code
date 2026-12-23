@@ -197,35 +197,6 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 	focusContentStore := stores.FocusContentStore
 	webuiGrantStore := stores.WebUIGrantStore
 	webuiBridgeStore := stores.WebUIBridgeStore
-	configurationSvc, err := configuration.NewService(configuration.Stores{
-		DB:        db,
-		Revisions: stores.ConfigurationStore,
-		Licensing: licensingStore,
-		DNS:       dnsRecordStore,
-		Metadata:  stores.MetadataStore,
-	})
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("app: wiring configuration revisions: %w", err)
-	}
-	var archiveTarget configuration.ArchiveTarget = configuration.FileArchiveTarget{Root: filepath.Join(cfg.DataDir, "configuration-archives")}
-	if strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "s3") {
-		archiveClient, archiveErr := blobstore.New(cfg.ConfigurationArchiveEndpoint, cfg.ConfigurationArchiveBucket, cfg.ConfigurationArchiveAccessKey, cfg.ConfigurationArchiveSecretKey, cfg.ConfigurationArchiveRegion)
-		if archiveErr != nil {
-			db.Close()
-			return nil, fmt.Errorf("app: wiring configuration archive target: %w", archiveErr)
-		}
-		archiveTarget = configuration.S3ArchiveTarget{Client: archiveClient, Prefix: cfg.ConfigurationArchivePrefix}
-	}
-	configurationArchive := configuration.ArchiveService{
-		Revisions: stores.ConfigurationStore,
-		Config:    configurationSvc,
-		Keys:      keyMaterial,
-		// ArchiveTarget is deliberately storage-neutral: appliance profiles use
-		// a local protected directory, while cloud profiles use a dedicated
-		// S3-compatible prefix with separately scoped credentials.
-		Target: archiveTarget,
-	}
 	var inferenceSvc *inference.Service
 	var webuiSvc *webui.Service
 	if inferenceEnabled {
@@ -287,6 +258,41 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 			db.Close()
 			return nil, fmt.Errorf("app: reconciling dns zone: %w", err)
 		}
+	}
+
+	var reconcileDNS func(context.Context) error
+	if dnsSvc != nil {
+		reconcileDNS = dnsSvc.ReconcileZone
+	}
+	configurationSvc, err := configuration.NewService(configuration.Stores{
+		DB:           db,
+		Revisions:    stores.ConfigurationStore,
+		Licensing:    licensingStore,
+		DNS:          dnsRecordStore,
+		Metadata:     stores.MetadataStore,
+		ReconcileDNS: reconcileDNS,
+	})
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("app: wiring configuration revisions: %w", err)
+	}
+	var archiveTarget configuration.ArchiveTarget = configuration.FileArchiveTarget{Root: filepath.Join(cfg.DataDir, "configuration-archives")}
+	if strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "s3") {
+		archiveClient, archiveErr := blobstore.New(cfg.ConfigurationArchiveEndpoint, cfg.ConfigurationArchiveBucket, cfg.ConfigurationArchiveAccessKey, cfg.ConfigurationArchiveSecretKey, cfg.ConfigurationArchiveRegion)
+		if archiveErr != nil {
+			db.Close()
+			return nil, fmt.Errorf("app: wiring configuration archive target: %w", archiveErr)
+		}
+		archiveTarget = configuration.S3ArchiveTarget{Client: archiveClient, Prefix: cfg.ConfigurationArchivePrefix}
+	}
+	configurationArchive := configuration.ArchiveService{
+		Revisions: stores.ConfigurationStore,
+		Config:    configurationSvc,
+		Keys:      keyMaterial,
+		// ArchiveTarget is deliberately storage-neutral: appliance profiles use
+		// a local protected directory, while cloud profiles use a dedicated
+		// S3-compatible prefix with separately scoped credentials.
+		Target: archiveTarget,
 	}
 
 	return &Services{

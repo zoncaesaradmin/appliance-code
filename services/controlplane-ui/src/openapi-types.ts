@@ -33,7 +33,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Capture current portable desired configuration */
+        /**
+         * Capture current portable desired configuration
+         * @description Compatibility endpoint. New clients use POST /api/v1/system-backups/configuration/export.
+         */
         post: operations["captureConfigurationRevision"];
         delete?: never;
         options?: never;
@@ -69,9 +72,95 @@ export interface paths {
         put?: never;
         /**
          * Validate and replace desired state from a decrypted snapshot
-         * @description Requires replace=true and a clean compatible destination. Does not restore a PostgreSQL recovery set. No merge behavior.
+         * @description Compatibility endpoint. Requires replace=true and replaces desired state on a compatible destination. New clients use the restore preview and restore operations under /api/v1/system-backups/configuration.
          */
         post: operations["importConfigurationRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-backups/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List verified configuration backups */
+        get: operations["listConfigurationBackups"];
+        put?: never;
+        /** Capture and store a configuration-only backup */
+        post: operations["createConfigurationBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-backups/configuration/{archiveID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify and inspect a stored configuration backup */
+        get: operations["inspectConfigurationBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-backups/configuration/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export current settings or a verified backup for client-side portable encryption */
+        post: operations["capturePortableConfigurationBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-backups/configuration/restore-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check compatibility and preview configuration replacement */
+        post: operations["previewConfigurationBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-backups/configuration/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a reviewed configuration replacement */
+        post: operations["applyConfigurationBackupRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -85,10 +174,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List cryptographically verified archive manifests */
+        /**
+         * List cryptographically verified archive manifests
+         * @description Compatibility endpoint. New clients use GET /api/v1/system-backups/configuration.
+         */
         get: operations["listConfigurationArchives"];
         put?: never;
-        /** Seal a desired-state revision into the configured archive target */
+        /**
+         * Seal a desired-state revision into the configured archive target
+         * @description Compatibility endpoint. New clients create backups with POST /api/v1/system-backups/configuration.
+         */
         post: operations["createConfigurationArchive"];
         delete?: never;
         options?: never;
@@ -103,7 +198,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Authenticate and decrypt an archive without applying it */
+        /**
+         * Authenticate and decrypt an archive without applying it
+         * @description Compatibility endpoint. New clients inspect saved backups under /api/v1/system-backups/configuration.
+         */
         get: operations["verifyConfigurationArchive"];
         put?: never;
         post?: never;
@@ -120,7 +218,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a verified encrypted configuration archive */
+        /**
+         * Download a verified encrypted configuration archive
+         * @description Compatibility endpoint for downloading bytes sealed to the configured target. New clients use the configuration export operation to create portable archives.
+         */
         get: operations["downloadConfigurationArchive"];
         put?: never;
         post?: never;
@@ -139,7 +240,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore an archive from this appliance's configured target */
+        /**
+         * Restore an archive from this appliance's configured target
+         * @description Compatibility endpoint. New clients use the restore preview and restore operations under /api/v1/system-backups/configuration.
+         */
         post: operations["importConfigurationArchive"];
         delete?: never;
         options?: never;
@@ -3505,6 +3609,49 @@ export interface components {
             status: string;
             applyMessage?: string;
         };
+        ConfigurationBackup: {
+            id: string;
+            /** @enum {string} */
+            scope: "configuration";
+            /** @enum {string} */
+            status: "ready";
+            archive: components["schemas"]["InventoryArchiveManifest"];
+        };
+        ConfigurationBackupList: {
+            backups: components["schemas"]["ConfigurationBackup"][];
+            /** @description IDs of stored archives that could not be verified. Verified backups remain available. */
+            unavailable?: string[];
+        };
+        /** @description Select a saved backup ID or a portable payload already verified and decrypted by the client. */
+        ConfigurationRestoreSource: {
+            archiveId?: string;
+            payload?: {
+                [key: string]: unknown;
+            };
+        } & (unknown | unknown);
+        ConfigurationRestoreRequest: components["schemas"]["ConfigurationRestoreSource"] & {
+            /** @description Value from the preview for this source and current appliance configuration. */
+            confirmation: string;
+        };
+        ConfigurationRestoreSummary: {
+            customProfiles: number;
+            dnsRecords: number;
+            desiredProfileId?: string;
+            metadataVersion?: string;
+        };
+        ConfigurationRestorePreview: {
+            confirmation: string;
+            current: components["schemas"]["ConfigurationRestoreSummary"];
+            incoming: components["schemas"]["ConfigurationRestoreSummary"];
+        };
+        ConfigurationRestoreResult: {
+            /** @enum {string} */
+            scope: "configuration";
+            revisionId: string;
+            /** @enum {string} */
+            status: "applied";
+            applyMessage: string;
+        };
         InventoryArchiveManifest: {
             format: string;
             archiveId: string;
@@ -5248,6 +5395,163 @@ export interface operations {
             400: components["responses"]["ValidationProblem"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    listConfigurationBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration backup operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationBackupList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createConfigurationBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration backup operation result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationBackup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    inspectConfigurationBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archiveID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration backup operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationBackup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    capturePortableConfigurationBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Omit to capture current settings. */
+                    archiveId?: string;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["InventoryConfigurationRevision"];
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    previewConfigurationBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationRestoreSource"];
+            };
+        };
+        responses: {
+            /** @description Configuration backup operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationRestorePreview"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InventoryInternalError"];
+        };
+    };
+    applyConfigurationBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigurationRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Configuration backup operation result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationRestoreResult"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             500: components["responses"]["InventoryInternalError"];
         };

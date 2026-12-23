@@ -123,7 +123,7 @@ Paths identify existing API families; exact route/method contracts remain in
 | Metadata validate/install/rollback | Validate: local result only. Install/rollback: returned metadata state plus profiles/setup/licensing/alerts/bootstrap effects |
 | Host Wi-Fi enable/apply, AP apply, mDNS apply | Existing returned host state and draft semantics; Wi-Fi connects poll only while connecting, with existing 75-second timeout |
 | Inference import/load/delete | Accepted operation state and affected runtime/models/nodes/catalog; terminal operation refresh; identity stays cached |
-| Configuration capture/export/import | Export: download only. Import: explicit bulk configuration invalidation and bootstrap |
+| Configuration backup/export/restore | Save refreshes the verified backup inventory. Export downloads a portable file. Restore previews the selected source, then refreshes the affected DNS and profile resources and the shell bootstrap state. |
 | System backup/restore POST | Returned operation card, GET `/api/v1/system-backups/{id}` every three seconds only while running; stop on terminal/error |
 | Outreach POST, AI workspace launch, video playback-session POST | Delivery result or launch/session side effect only; no unrelated collection refresh |
 

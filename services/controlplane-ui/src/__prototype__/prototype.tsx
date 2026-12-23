@@ -170,7 +170,7 @@ export function Prototype() {
   switch (screen) {
     case "offerings":
       content = <>
-        <h1>Offerings</h1><p>Lakeview zonity</p>
+        <h1>Products &amp; services</h1><p>Lakeview zonity</p>
         {active.length === 1 && <button onClick={() => openRequest(active[0])}>Track {active[0].id}</button>}
         {active.length > 1 && <button onClick={() => go({ screen: "activity" })}>View {active.length} active requests</button>}
         <div className="cards">{kinds.map((value) => (
@@ -182,7 +182,7 @@ export function Prototype() {
       break;
     case "providers":
       content = <>
-        <button onClick={() => window.history.back()}>‹ Offerings</button>
+        <button onClick={() => window.history.back()}>‹ Explore</button>
         <h1>{names[kind!]}</h1><p>Lakeview zonity</p>
         <ProviderList providers={matched.slice(0, visible).map((candidate) => ({
           id: candidate.id,
@@ -271,8 +271,8 @@ export function Prototype() {
           <label>Work status<select value={stage} onChange={(event) => go({ ...route, stage: event.target.value as Stage }, true)}>
             {stages.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-          <label>Offering<select value={filter ?? ""} onChange={(event) => go({ ...route, filter: (event.target.value || undefined) as Kind | undefined }, true)}>
-            <option value="">All offerings</option>
+          <label>Product or service<select value={filter ?? ""} onChange={(event) => go({ ...route, filter: (event.target.value || undefined) as Kind | undefined }, true)}>
+            <option value="">All</option>
             {providers.filter((candidate) => candidate.id === business).map((candidate) => <option key={candidate.kind} value={candidate.kind}>{names[candidate.kind]}</option>)}
           </select></label>
           {relevant.length ? requestList(relevant) : <p>No requests in this view.</p>}
@@ -292,7 +292,7 @@ export function Prototype() {
   }
 
   return <div className="prototype">
-    <header><strong>Offering workflows</strong><small>Local prototype · sample data only</small></header>
+    <header><strong>Product and service workflows</strong><small>Local prototype · sample data only</small></header>
     <main>
       {providerMode && <label>Provider<select value={business} onChange={(event) => go({
         screen: screen === "dashboard" ? "dashboard" : "work", business: event.target.value
@@ -309,7 +309,7 @@ export function Prototype() {
         <button onClick={() => showWork()}>Work</button>
         <button onClick={() => go(initial)}>Customer view</button>
       </> : <>
-        <button onClick={() => go(initial)}>Offerings</button>
+        <button onClick={() => go(initial)}>Explore</button>
         <button onClick={() => go({ screen: "activity" })}>Activity</button>
         <button onClick={() => go({ screen: "dashboard" })}>Provider view</button>
       </>}

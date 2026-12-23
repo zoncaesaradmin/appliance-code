@@ -3,22 +3,36 @@ import type {
 } from "../../../types";
 
 import type { ConsoleTransport } from "./transport";
-import type { SystemBackupOperation } from "./types";
+import type {
+  ConfigurationBackup, ConfigurationBackupList, ConfigurationRestorePreview, ConfigurationRestoreResult,
+  ConfigurationRestoreSource, SystemBackupOperation
+} from "./types";
+
+const configurationBackups = "/api/v1/system-backups/configuration";
 
 export function createBackupClient({ request: send }: ConsoleTransport) {
   return {
-    async captureConfiguration(): Promise<ConfigurationRevision> {
-      return send("/api/v1/configuration/revisions", { method: "POST", body: {} });
+    listConfigurationBackups(signal?: AbortSignal): Promise<ConfigurationBackupList> {
+      return send(configurationBackups, { signal });
     },
 
-    async importConfigurationPayload(payload: unknown, replace: boolean): Promise<ConfigurationRevision> {
-      return send("/api/v1/configuration/revisions/import", {
-        method: "POST",
-        body: { payload, replace }
-      });
+    createConfigurationBackup(): Promise<ConfigurationBackup> {
+      return send(configurationBackups, { method: "POST" });
     },
 
-    async createSystemBackup(archive: Uint8Array): Promise<SystemBackupOperation> { return send("/api/v1/system-backups", { method: "POST", body: { archive: btoa(String.fromCharCode(...archive)) } }); },
+    exportConfigurationBackup(archiveId?: string): Promise<ConfigurationRevision> {
+      return send(`${configurationBackups}/export`, { method: "POST", body: { archiveId } });
+    },
+
+    previewConfigurationRestore(source: ConfigurationRestoreSource): Promise<ConfigurationRestorePreview> {
+      return send(`${configurationBackups}/restore-preview`, { method: "POST", body: source });
+    },
+
+    restoreConfigurationBackup(source: ConfigurationRestoreSource, confirmation: string): Promise<ConfigurationRestoreResult> {
+      return send(`${configurationBackups}/restore`, { method: "POST", body: { ...source, confirmation } });
+    },
+
+    async createSystemBackup(archive: string): Promise<SystemBackupOperation> { return send("/api/v1/system-backups", { method: "POST", body: { archive } }); },
 
     async getSystemBackup(id: string, signal?: AbortSignal): Promise<SystemBackupOperation> { return send(`/api/v1/system-backups/${encodeURIComponent(id)}`, { signal }); },
 

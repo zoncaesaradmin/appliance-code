@@ -1142,6 +1142,172 @@
           }
         }
       },
+      "ConfigurationBackup": {
+        "type": "object",
+        "required": [
+          "id",
+          "scope",
+          "status",
+          "archive"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "configuration"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready"
+            ]
+          },
+          "archive": {
+            "$ref": "#/components/schemas/InventoryArchiveManifest"
+          }
+        }
+      },
+      "ConfigurationBackupList": {
+        "type": "object",
+        "required": [
+          "backups"
+        ],
+        "properties": {
+          "backups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfigurationBackup"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "description": "IDs of stored archives that could not be verified. Verified backups remain available.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ConfigurationRestoreSource": {
+        "type": "object",
+        "description": "Select a saved backup ID or a portable payload already verified and decrypted by the client.",
+        "properties": {
+          "archiveId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "archiveId"
+            ]
+          },
+          {
+            "required": [
+              "payload"
+            ]
+          }
+        ]
+      },
+      "ConfigurationRestoreRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConfigurationRestoreSource"
+          },
+          {
+            "type": "object",
+            "required": [
+              "confirmation"
+            ],
+            "properties": {
+              "confirmation": {
+                "type": "string",
+                "description": "Value from the preview for this source and current appliance configuration."
+              }
+            }
+          }
+        ]
+      },
+      "ConfigurationRestoreSummary": {
+        "type": "object",
+        "required": [
+          "customProfiles",
+          "dnsRecords"
+        ],
+        "properties": {
+          "customProfiles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dnsRecords": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "desiredProfileId": {
+            "type": "string"
+          },
+          "metadataVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfigurationRestorePreview": {
+        "type": "object",
+        "required": [
+          "confirmation",
+          "current",
+          "incoming"
+        ],
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/ConfigurationRestoreSummary"
+          },
+          "incoming": {
+            "$ref": "#/components/schemas/ConfigurationRestoreSummary"
+          }
+        }
+      },
+      "ConfigurationRestoreResult": {
+        "type": "object",
+        "required": [
+          "scope",
+          "revisionId",
+          "status",
+          "applyMessage"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "configuration"
+            ]
+          },
+          "revisionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied"
+            ]
+          },
+          "applyMessage": {
+            "type": "string"
+          }
+        }
+      },
       "InventoryArchiveManifest": {
         "type": "object",
         "required": [

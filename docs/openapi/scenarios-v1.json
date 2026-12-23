@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "policy": "Required success/rejection receipts for foundation and authentication; legacy owner-test-only exclusions remain explicit and cannot be inherited by new operations.",
   "operations": {
+    "listConfigurationBackups": {"owner": "controlplane", "statuses": [200, 401]},
+    "createConfigurationBackup": {"owner": "controlplane", "statuses": [201, 401]},
+    "inspectConfigurationBackup": {"owner": "controlplane", "statuses": [200, 404]},
+    "capturePortableConfigurationBackup": {"owner": "controlplane", "statuses": [201]},
+    "previewConfigurationBackupRestore": {"owner": "controlplane", "statuses": [200, 400]},
+    "applyConfigurationBackupRestore": {"owner": "controlplane", "statuses": [201, 409]},
     "getOfficeAppContext": {"owner":"application-identity","statuses":[200,403]},
     "listOfficeZonities": {"owner":"application-identity","statuses":[200,401,409]},
     "setUpZonityOffice": {"owner":"application-identity","statuses":[200,409,422]},

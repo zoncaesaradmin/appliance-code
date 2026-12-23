@@ -116,7 +116,7 @@ func (m *Manager) Restore(ctx context.Context, id string) (Status, error) {
 			v.Message = "restore failed"
 		} else {
 			v.Status = "succeeded"
-			v.Message = "system data restored; import configuration archive"
+			v.Message = "system data and database-backed configuration restored"
 		}
 		m.operations[id] = v
 	}()

@@ -76,7 +76,7 @@ export function ApplicationWorkspacePage(props: {
       return <CustomerOfferingPage key={props.pathname} Component={Component} pathname={props.pathname} selection={selection} onSelectZonity={selectZonity} />;
     }
     if (props.pathname.startsWith("/app/offerings/") && !isCustomerOfferingsHome(props.pathname)) {
-      return <section className="workspace-page"><h1>Offering page not found</h1><ResourceLink href="/app/offerings">Back to offerings</ResourceLink></section>;
+      return <section className="workspace-page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to Explore</ResourceLink></section>;
     }
     if (props.pathname === "/app/discover") {
       return <NearbyDiscoveryPage onJoined={finishJoin} />;
@@ -92,7 +92,7 @@ export function ApplicationWorkspacePage(props: {
     if (isCustomerOfferingsHome(props.pathname)) {
       return <ApplicationLandingPage selection={selection} onSelectZonity={selectZonity} onJoined={finishJoin} />;
     }
-    return <section className="workspace-page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to offerings</ResourceLink></section>;
+    return <section className="workspace-page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to Explore</ResourceLink></section>;
   }
 }
 
@@ -105,7 +105,7 @@ function CustomerHomePage({ onJoined }: { onJoined: (result: ZonityJoinResult) =
 
   return <section className="workspace-page">
     <WorkspacePageHeading title={needsMembership ? "Find a Zonity" : "Your Zonity memberships"}
-      description={needsMembership ? "Join a Zonity to see the services available in your community." : undefined} />
+      description={needsMembership ? "Join a Zonity to explore nearby products and services." : undefined} />
     <ResourceState {...membership} label="zonity memberships" quiet={needsMembership} />
     {needsMembership && <div className="workspace-actions">
       <button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setJoinOpener(event.currentTarget)}>Find nearby Zonities</button>
@@ -129,7 +129,7 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
       </>
       : <div className="workspace-resource workspace-section"><WorkspacePageHeading title="Choose a zonity"
         back={<WorkspaceBack spa {...customerOfferingBack()} />} />
-        {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a zonity to use offerings.</p>}
+        {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a Zonity to explore nearby.</p>}
       </div>)}
   </section>;
 }
@@ -189,10 +189,10 @@ function ApplicationLandingPage({ selection, onSelectZonity, onJoined }: {
       </label>}
     </div>}
     <div className="workspace-section">
-      <h1 id="customer-services-heading">Services near you</h1>
+      <h1 id="customer-services-heading">Products &amp; services</h1>
       <ResourceState {...membership} label="zonity memberships" />
       {verified ? <CustomerMenus key={zonityKey(verified)} zone={verified.zone_id} account={verified.operator_account_id} />
-        : memberships && !membership.error && !membership.refreshing && <p>{memberships.length ? "Choose a zonity to see its offerings." : "Join a zonity to find offerings near you."}</p>}
+        : memberships && !membership.error && !membership.refreshing && <p>{memberships.length ? "Choose a Zonity to explore." : "Join a Zonity to explore nearby."}</p>}
       {canFindZonity && <div><button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setJoinOpener(event.currentTarget)}>Find a zonity</button></div>}
     </div>
     {verified && <ActiveOrderSummary zone={verified.zone_id} account={verified.operator_account_id} />}

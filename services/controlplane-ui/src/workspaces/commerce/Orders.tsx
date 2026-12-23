@@ -161,7 +161,7 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
     {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
     {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
     {provider && (resource.data || filtered) && onFilter && <div className="provider-work__filters" role="group" aria-label="Order filters">
-      <label className="workspace-field">Offering<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All offerings</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label className="workspace-field">Product or service<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}>
         {!openFilterUnavailable && <option value="open">Open orders</option>}<option value="">All statuses</option>{Object.entries(orderStatusLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>}

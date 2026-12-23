@@ -1,8 +1,22 @@
 import { randomUUID } from "../../lib/randomUUID";
 
+const catalogProblemCopy = new Map([
+  ["invalid offering input", "Check the product or service details and try again."],
+  ["offering access forbidden", "You don’t have access to this item."],
+  ["offering unavailable", "This item is unavailable right now."],
+  ["offering catalog entry is disabled", "This item is disabled in the catalog."],
+  ["offering not found", "This item could not be found."],
+  ["provider offering not found", "This item is unavailable for the selected provider."],
+  ["provider offering route not found", "This provider page is unavailable."],
+  ["offering access route not found", "This access page is unavailable."],
+  ["offering menu is unavailable", "This menu is unavailable."],
+  ["offerings are required", "Select at least one product or service."],
+  ["each offering enabled state and version are required", "Reload the catalog and try again."]
+]);
+
 export class ApiError extends Error {
   constructor(public status: number, public detail: string, public code?: string, public requestId?: string) {
-    super(detail);
+    super(catalogProblemCopy.get(detail.trim().toLowerCase()) ?? detail);
     this.name = "ApiError";
   }
 

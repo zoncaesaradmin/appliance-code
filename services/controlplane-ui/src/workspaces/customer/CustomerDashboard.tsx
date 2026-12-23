@@ -6,7 +6,7 @@ import { useCustomerPurchases } from "./useCustomerPurchases";
 
 const memberPromotions: readonly DashboardPromotion[] = [
   { id: "zonities", title: "Explore Zonities", href: "/app/memberships", image: "/login-neighborhood-optimized.jpg" },
-  { id: "local-services", title: "Services near you", href: "/app/offerings" }
+  { id: "local-services", title: "Explore nearby", href: "/app/offerings" }
 ];
 
 export function CustomerDashboard() {

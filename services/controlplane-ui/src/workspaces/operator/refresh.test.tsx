@@ -72,11 +72,11 @@ it("marks retained counts after a refresh failure and suppresses the successful 
   api.getOverview.mockResolvedValueOnce({ pending_request_count: 0, enabled_offering_count: 2, provider_count: 0,
     provider_statistics_available: true, recent_pending_requests: [] });
   await render(true);
-  expect(element.textContent).toContain("No pending offering access requests.");
+  expect(element.textContent).toContain("No pending access requests.");
   api.getOverview.mockRejectedValueOnce(new Error("Overview unavailable"));
   await act(async () => { await cache.invalidate([operatorResources.overview]); });
   expect(element.textContent).toContain("Requests and counts are from the last successful load.");
-  expect(element.textContent).not.toContain("No pending offering access requests.");
+  expect(element.textContent).not.toContain("No pending access requests.");
   expect(element.querySelector('[aria-labelledby="overview-network"] dd')?.textContent).toBe("0");
   await click("Retry overview");
   expect(element.textContent).not.toContain("last successful load");

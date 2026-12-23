@@ -132,11 +132,20 @@ export interface ControlPlaneClient {
   getInferenceLoadProgress(nodeRef?: string, signal?: AbortSignal): Promise<InferenceLoadProgress>;
   deleteInferenceModel(modelId: string, nodeRef?: string): Promise<void>;
   launchAIWorkspace(): Promise<void>;
-  captureConfiguration(): Promise<ConfigurationRevision>;
-  importConfigurationPayload(payload: unknown, replace: boolean): Promise<ConfigurationRevision>;
-  createSystemBackup(archive: Uint8Array): Promise<SystemBackupOperation>;
+  listConfigurationBackups(signal?: AbortSignal): Promise<ConfigurationBackupList>;
+  createConfigurationBackup(): Promise<ConfigurationBackup>;
+  exportConfigurationBackup(archiveId?: string): Promise<ConfigurationRevision>;
+  previewConfigurationRestore(source: ConfigurationRestoreSource): Promise<ConfigurationRestorePreview>;
+  restoreConfigurationBackup(source: ConfigurationRestoreSource, confirmation: string): Promise<ConfigurationRestoreResult>;
+  createSystemBackup(archive: string): Promise<SystemBackupOperation>;
   getSystemBackup(id: string, signal?: AbortSignal): Promise<SystemBackupOperation>;
   restoreSystemBackup(id: string): Promise<SystemBackupOperation>;
   listAuditEvents(params?: { limit?: number; cursor?: string }, signal?: AbortSignal): Promise<AuditEventsResult>;
 }
 export type SystemBackupOperation = { id: string; status: string; message?: string; recoverySetPath?: string };
+type BackupSchemas = import("../../../openapi-types").components["schemas"];
+export type ConfigurationBackup = BackupSchemas["ConfigurationBackup"];
+export type ConfigurationBackupList = BackupSchemas["ConfigurationBackupList"];
+export type ConfigurationRestorePreview = BackupSchemas["ConfigurationRestorePreview"];
+export type ConfigurationRestoreResult = BackupSchemas["ConfigurationRestoreResult"];
+export type ConfigurationRestoreSource = { archiveId: string; payload?: never } | { archiveId?: never; payload: unknown };

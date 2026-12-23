@@ -30,7 +30,7 @@ export function ProviderShell(props: { pathname: string; choosingWorkType?: bool
             accountLinks={[
               { label: "Profile", path: "/provider/profile" },
               ...(canManage ? [
-                { label: "Offerings", path: "/provider/offerings" },
+                { label: "Products & services", path: "/provider/offerings" },
                 ...(provider?.provider_type !== "internal" ? [{ label: "Zonities we serve", path: "/provider/zonities" }] : []),
                 { label: "Staff", path: "/provider/users" }
               ] : hasProviders ? [{ label: "My roles", path: "/provider/roles" }] : []),

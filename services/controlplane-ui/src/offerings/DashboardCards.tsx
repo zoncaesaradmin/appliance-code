@@ -22,7 +22,7 @@ export function DashboardServices({ tiles }: { tiles: readonly ServiceTile[] }) 
   return <section className="workspace-resource dashboard-services" aria-labelledby={headingID}>
     <div className="dashboard-card-heading">
       <Icon name="service-grid" />
-      <h2 id={headingID}>Services</h2>
+      <h2 id={headingID}>Products &amp; services</h2>
       {tiles.length > initialTileCount &&
         <button type="button" className="dashboard-services__toggle" aria-controls={gridID} aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Show all"}</button>}

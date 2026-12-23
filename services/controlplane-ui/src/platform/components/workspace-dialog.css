@@ -1,14 +1,14 @@
 :root:has(.workspace-dialog[open]) { overflow: hidden; }
 
 .workspace-dialog {
-  --dialog-inset-top: max(var(--workspace-space-4), env(safe-area-inset-top));
-  --dialog-inset-bottom: max(var(--workspace-space-4), env(safe-area-inset-bottom));
-  --dialog-inset-left: max(var(--workspace-space-4), env(safe-area-inset-left));
-  --dialog-inset-right: max(var(--workspace-space-4), env(safe-area-inset-right));
+  --dialog-inset-top: max(var(--workspace-space-4, 1rem), env(safe-area-inset-top));
+  --dialog-inset-bottom: max(var(--workspace-space-4, 1rem), env(safe-area-inset-bottom));
+  --dialog-inset-left: max(var(--workspace-space-4, 1rem), env(safe-area-inset-left));
+  --dialog-inset-right: max(var(--workspace-space-4, 1rem), env(safe-area-inset-right));
   --dialog-max-height: calc(100dvh - var(--dialog-inset-top) - var(--dialog-inset-bottom));
   --dialog-width: 38rem;
-  --dialog-padding: clamp(var(--workspace-space-4), 3vw, var(--workspace-space-8));
-  --dialog-gap: clamp(var(--workspace-space-4), 0.875rem + 0.75vw, var(--workspace-space-6));
+  --dialog-padding: clamp(var(--workspace-space-4, 1rem), 3vw, var(--workspace-space-8, 2rem));
+  --dialog-gap: clamp(var(--workspace-space-4, 1rem), 0.875rem + 0.75vw, var(--workspace-space-6, 1.5rem));
   box-sizing: border-box;
   inline-size: min(var(--dialog-width), calc(100% - var(--dialog-inset-left) - var(--dialog-inset-right)));
   max-inline-size: none;
@@ -17,10 +17,10 @@
   margin: auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--workspace-border);
-  border-radius: var(--workspace-dialog-radius);
-  background: var(--workspace-bg);
-  color: var(--workspace-ink);
+  border: 1px solid var(--workspace-border, var(--line, #d9e0e8));
+  border-radius: var(--workspace-dialog-radius, 1.25rem);
+  background: var(--workspace-bg, #fff);
+  color: var(--workspace-ink, var(--ink, #0f172a));
   box-shadow: 0 1.5rem 4rem rgb(59 44 44 / 22%);
 }
 
@@ -42,58 +42,76 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: var(--workspace-space-2);
+  gap: var(--workspace-space-2, .5rem);
 }
 
 .workspace-dialog__heading { min-inline-size: 0; }
 
 .workspace-dialog__header .workspace-dialog__title {
   margin: 0;
-  color: var(--workspace-ink);
-  font-size: var(--workspace-type-dialog);
+  color: var(--workspace-ink, var(--ink, #0f172a));
+  font-size: var(--workspace-type-dialog, 1.25rem);
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .workspace-dialog__subtitle {
-  margin: var(--workspace-space-1) 0 0;
-  color: var(--workspace-muted);
-  font-size: var(--workspace-type-body);
+  margin: var(--workspace-space-1, .25rem) 0 0;
+  color: var(--workspace-muted, var(--muted, #475569));
+  font-size: var(--workspace-type-body, 1rem);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 
 .workspace-dialog__close {
-  border: 1px solid var(--workspace-border);
+  flex: none;
+  inline-size: var(--workspace-touch-min, 2.75rem);
+  block-size: var(--workspace-touch-min, 2.75rem);
+  border: 1px solid var(--workspace-border, var(--line, #d9e0e8));
+  border-radius: var(--workspace-radius, .75rem);
   background: transparent;
-  color: var(--workspace-primary);
+  color: var(--workspace-primary, var(--navy, #16365e));
   cursor: pointer;
 }
 
-.workspace-dialog__close:hover:not(:disabled) { background: var(--workspace-secondary); }
+.workspace-dialog__close > svg {
+  inline-size: var(--workspace-icon-size, 1.25rem);
+  block-size: var(--workspace-icon-size, 1.25rem);
+}
+
+.workspace-dialog__close:focus-visible {
+  outline: 2px solid var(--workspace-focus, var(--navy, #16365e));
+  outline-offset: 2px;
+}
+
+.workspace-dialog__close:hover:not(:disabled) { background: var(--workspace-secondary, #edf2f7); }
 .workspace-dialog__close:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .workspace-dialog__body {
   display: grid;
   align-content: start;
-  gap: var(--workspace-space-3);
+  gap: var(--workspace-space-3, .75rem);
   min-block-size: 0;
-  margin: calc(-1 * var(--workspace-space-1));
-  padding: var(--workspace-space-1);
+  margin: calc(-1 * var(--workspace-space-1, .25rem));
+  padding: var(--workspace-space-1, .25rem);
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 .workspace-dialog__body > p { margin: 0; }
-.workspace-dialog__body > .workspace-dialog__form { gap: var(--workspace-space-3); margin: 0; }
+.workspace-dialog__body > .workspace-dialog__form { gap: var(--workspace-space-3, .75rem); margin: 0; }
 .workspace-dialog__form p { margin-block: 0; }
 
 .workspace-dialog__actions {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--workspace-space-2);
+  gap: var(--workspace-space-2, .5rem);
+}
+
+.workspace-dialog__actions .button {
+  min-block-size: var(--workspace-touch-min, 2.75rem);
 }
 
 .workspace-dialog__actions .button--danger {
@@ -102,7 +120,7 @@
 }
 
 .workspace-dialog__actions .button--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--state-error), var(--workspace-ink) 16%);
+  background: color-mix(in srgb, var(--state-error), var(--workspace-ink, var(--ink, #0f172a)) 16%);
 }
 
 @media (max-width: 680px) {
@@ -118,8 +136,8 @@
   .workspace-dialog--mobile-full .workspace-dialog__panel {
     block-size: 100%;
     max-block-size: none;
-    padding: calc(var(--workspace-space-4) + env(safe-area-inset-top))
-      var(--dialog-inset-right) calc(var(--workspace-space-4) + env(safe-area-inset-bottom)) var(--dialog-inset-left);
+    padding: calc(var(--workspace-space-4, 1rem) + env(safe-area-inset-top))
+      var(--dialog-inset-right) calc(var(--workspace-space-4, 1rem) + env(safe-area-inset-bottom)) var(--dialog-inset-left);
   }
 
   .workspace-dialog--mobile-full .workspace-dialog__body { flex: 1; }

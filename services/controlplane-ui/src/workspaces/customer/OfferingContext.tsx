@@ -12,7 +12,7 @@ export function CustomerOfferingContext(props: { membership: ActiveMembership; c
 
 export function useCustomerOfferingContext(): ActiveMembership {
   const membership = useContext(Context);
-  if (!membership) throw new Error("Customer offering screens require a selected zonity.");
+  if (!membership) throw new Error("Customer catalog screens require a selected Zonity.");
   return membership;
 }
 

@@ -20,8 +20,8 @@ export function ProviderMenu(props: ProviderMenuScope) {
   const base = `/provider/dashboard/${props.slug}`;
   return <section className="workspace-page">
     <div className="workspace-section">
-      <h1>{props.zonities ? "Zonities" : "Offering menu"}</h1>
-      <WorkspaceNavigation label="Offering management" placement="inline" pathname={`${base}/${props.zonities ? "zonities" : "menu"}`}
+      <h1>{props.zonities ? "Zonities" : "Menu"}</h1>
+      <WorkspaceNavigation label="Menu management" placement="inline" pathname={`${base}/${props.zonities ? "zonities" : "menu"}`}
         destinations={[{ label: "Menu", path: `${base}/menu` }, { label: "Zonities", path: `${base}/zonities` }]} />
     </div>
     <ProviderMenuContent {...props} />
@@ -106,7 +106,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
   }
   return <div className="offering-menu-stack">
     {(offeringName || (!zonities && resource.data)) && <header ref={menuHeader} tabIndex={-1}
-      aria-label={offeringName ? `${offeringName} menu` : "Offering menu"} className="offering-menu-row provider-menu-card__header">
+      aria-label={offeringName ? `${offeringName} menu` : "Menu"} className="offering-menu-row provider-menu-card__header">
       {offeringName && <h2>{offeringName}</h2>}
       {!zonities && resource.data && <div className="workspace-actions provider-menu-actions">
         <span className="workspace-muted provider-menu-count">{products.size} {products.size === 1 ? "item" : "items"}</span>
@@ -117,7 +117,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
           onClick={event => openEditor({}, event.currentTarget)} disabled={stale || action.working || !!editor}>Add item</button>
       </div>}
     </header>}
-    <ResourceState {...resource} label="offering menu"
+    <ResourceState {...resource} label="menu"
       empty={!zonities && resource.data?.length === 0 ? "No menu items yet." : undefined} />
     {resource.data && (zonities ? <ProviderMenuZonities provider={provider} items={resource.data} saving={stale || action.working} onSave={save} search={search} /> : <>
       {editor && !editor.productID && <MenuProductEditor provider={provider} slug={slug} heading={ItemHeading}
@@ -182,7 +182,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
         <button type="button" className="button button--secondary" ref={deleteCancel} disabled={action.working} onClick={dismissDelete}>Cancel</button>
       </>}>
       <ActionFeedback {...action} workingLabel="Deleting item…" />
-      {resource.error && <ResourceState {...resource} label="offering menu" />}
+      {resource.error && <ResourceState {...resource} label="menu" />}
     </WorkspaceDialog>}
   </div>;
 }

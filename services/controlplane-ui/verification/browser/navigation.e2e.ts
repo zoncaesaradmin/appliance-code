@@ -47,11 +47,11 @@ for (const viewport of [phone, desktop]) {
     const header = page.getByRole("banner");
     const nav = page.getByRole("navigation", { name: "Customer workspace" });
     const trigger = header.getByRole("button", { name: "Account" });
-    await current(nav, "Offerings");
+    await current(nav, "Explore");
     await checkPlacement(page, nav, viewport === phone);
     await page.getByRole("link", { name: "Laundry pickup", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/offerings\/laundry$/);
-    await current(nav, "Offerings", "location");
+    await current(nav, "Explore", "location");
     await noOverflow(page);
     await capture(page, `customer-navigation-${suffix}`);
 
@@ -69,7 +69,7 @@ for (const viewport of [phone, desktop]) {
     await page.getByRole("heading", { name: "My Zonities" }).click();
     await expect(menu).toHaveCount(0);
     await page.goBack();
-    await current(nav, "Offerings", "location");
+    await current(nav, "Explore", "location");
     const notifications = header.getByRole("link", { name: "Notifications", exact: true });
     await expectIconControl(notifications, "Notifications");
     await notifications.click();
@@ -83,7 +83,7 @@ for (const viewport of [phone, desktop]) {
     await page.setViewportSize(viewport);
     await page.goto("/provider/dashboard/laundry/menu");
     const nav = page.getByRole("navigation", { name: "Provider workspace" });
-    const scoped = page.getByRole("navigation", { name: "Offering management" });
+    const scoped = page.getByRole("navigation", { name: "Menu management" });
     const trigger = page.getByRole("button", { name: `${business} account` });
     await current(nav, "Menus", "location");
     await current(scoped, "Menu");
@@ -125,7 +125,7 @@ for (const viewport of [phone, desktop]) {
     const header = page.getByRole("banner");
     const nav = page.getByRole("navigation", { name: "Operator workspace" });
     const trigger = header.getByRole("button", { name: "Greenwood Service Network Coordinator account" });
-    await current(nav, "Offering requests");
+    await current(nav, "Access requests");
     await checkPlacement(page, nav, false);
     await expect(nav.getByRole("link")).toHaveCount(6);
     const links = await nav.getByRole("link").all();
@@ -138,7 +138,7 @@ for (const viewport of [phone, desktop]) {
     await nav.getByRole("link", { name: "Providers", exact: true }).click();
     await current(nav, "Providers");
     await page.goBack();
-    await current(nav, "Offering requests");
+    await current(nav, "Access requests");
 
     const menu = await openAccountWithKeyboard(page, trigger, "Profile");
     await trigger.click();

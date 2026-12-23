@@ -10,7 +10,7 @@ export function OperatorProvidersPage(props: { pathname: string }): React.JSX.El
   if (route === "providers") return <OperatorProviderNetworkPage />;
   if (route === "requests") return <OperatorOfferingRequestsPage />;
   if (route === "offerings") return <OperatorOfferingCatalogPage />;
-  return <PageFrame title="Operator" eyebrow="OPERATOR" description="Manage providers, offering access, and the platform service catalog for this appliance." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
+  return <PageFrame title="Operator" eyebrow="OPERATOR" description="Manage providers, access requests, and the catalog." pathname={props.pathname} onNavigate={() => undefined} tabs={[]}>
     <p role="alert">Operator page not found.</p>
   </PageFrame>;
 }

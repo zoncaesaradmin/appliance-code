@@ -21,6 +21,105 @@ async function checkFocusReturn(dialog: Locator, opener: Locator) {
 }
 
 for (const size of [{ width: 320, height: 720 }, { width: 1440, height: 900 }]) {
+  test(`configuration backup can be saved and reviewed at ${size.width}px`, async ({ page, arrange }) => {
+    await arrange({ operator: true });
+    await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
+      operatorUserId: "backup-admin", username: "backup-admin", domain: "local",
+      authMethod: "password", permissions: ["system.read", "system.operate"],
+    } }));
+    await page.route("**/api/v1/appliance/setup-state", route => route.fulfill({ json: { activeProfile: "storage" } }));
+    await page.route("**/api/v1/notifications", route => route.fulfill({ json: { notifications: [] } }));
+    const path = "/api/v1/system-backups/configuration";
+    const backup = {
+      id: "archive-configuration-fixture", scope: "configuration", status: "ready",
+      archive: { createdAt: "2026-12-20T10:00:00Z" },
+    };
+    let saved = false;
+    let restores = 0;
+    await page.route(`**${path}`, route => {
+      if (route.request().method() === "POST") {
+        saved = true;
+        return route.fulfill({ status: 201, json: backup });
+      }
+      return route.fulfill({ json: {
+        backups: saved ? [backup] : [],
+        unavailable: saved ? ["archive-unavailable-fixture"] : [],
+      } });
+    });
+    await page.route(`**${path}/restore-preview`, route => {
+      expect(route.request().postDataJSON()).toEqual({ archiveId: backup.id });
+      return route.fulfill({ json: {
+        confirmation: "reviewed",
+        current: { customProfiles: 0, dnsRecords: 0 },
+        incoming: { customProfiles: 1, dnsRecords: 3, desiredProfileId: "storage", metadataVersion: "1.0.0" },
+      } });
+    });
+    await page.route(`**${path}/restore`, route => {
+      expect(route.request().postDataJSON()).toEqual({ archiveId: backup.id, confirmation: "reviewed" });
+      restores++;
+      if (restores === 1) {
+        return route.fulfill({ status: 409, json: { title: "Review a new restore preview", status: 409 } });
+      }
+      return route.fulfill({ status: 201, json: {
+        scope: "configuration", revisionId: "restored-revision", status: "applied",
+        applyMessage: "persisted desired configuration reconciled",
+      } });
+    });
+    await page.setViewportSize(size);
+    await page.goto("/admin/backup-restore");
+    await expect(page.getByText("No configuration backups saved.")).toBeVisible();
+    await page.getByRole("button", { name: "Save configuration backup" }).press("Enter");
+    await expect(page.getByText("Configuration backup saved.")).toBeVisible();
+    const unavailable = page.getByText("archive-unavailable-fixture");
+    await expect(unavailable).toBeVisible();
+    await unavailable.scrollIntoViewIfNeeded();
+    await noOverflow(page);
+    await capture(page, `configuration-backup-inventory-${size.width}`);
+    const opener = page.getByRole("button", { name: /Review restore for/ });
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Restore configuration" });
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+    await expectIconControl(dialog.getByRole("button", { name: "Close" }), "Close");
+    await expect(dialog.getByText("0 → 3")).toBeVisible();
+    await noOverflow(page);
+    await accessibility(page, "dialog");
+    await capture(page, `configuration-backup-restore-${size.width}`);
+    await page.keyboard.press("Escape");
+    await checkFocusReturn(dialog, opener);
+    expect(restores).toBe(0);
+
+    await opener.press("Enter");
+    const restore = dialog.getByRole("button", { name: "Restore configuration" });
+    await restore.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText("Review a new restore preview");
+    await dialog.getByRole("button", { name: "Review again" }).press("Enter");
+    await expect(restore).toBeEnabled();
+    await restore.press("Enter");
+    await expect(page.getByText("Configuration restored as revision restored-revision.")).toBeVisible();
+    await checkFocusReturn(dialog, opener);
+    expect(restores).toBe(2);
+
+    const revision = { id: "system-configuration", schemaVersion: "1", payload: { settings: "x".repeat(200_000) } };
+    await page.route(`**${path}/export`, route => {
+      expect(route.request().postDataJSON()).toEqual({});
+      return route.fulfill({ status: 201, json: revision });
+    });
+    const operation = { id: "recovery-fixture", status: "succeeded" };
+    await page.route("**/api/v1/system-backups/recovery-fixture", route => route.fulfill({ json: operation }));
+    await page.route("**/api/v1/system-backups", route => {
+      const request = route.request().postDataJSON();
+      expect(Object.keys(request)).toEqual(["archive"]);
+      const archive = JSON.parse(Buffer.from(request.archive, "base64").toString("utf8"));
+      expect(archive.manifest.revisionId).toBe(revision.id);
+      expect(Buffer.from(archive.ciphertext, "base64").length).toBeGreaterThan(200_000);
+      return route.fulfill({ status: 202, json: operation });
+    });
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Take system backup" }).press("Enter");
+    expect((await download).suggestedFilename()).toMatch(/^archive-[a-f0-9]+\.key$/);
+    await expect(page.getByText("System backup recovery-fixture was accepted.")).toBeVisible();
+  });
+
   test(`customer Zonity picker traps focus and closes at ${size.width}px`, async ({ page, context, arrange }) => {
     await arrange();
     await context.grantPermissions(["geolocation"]);

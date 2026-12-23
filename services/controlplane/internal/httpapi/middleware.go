@@ -195,10 +195,19 @@ func APIExchangeLog(logger logging.Logger) func(http.Handler) http.Handler {
 				return
 			}
 
-			requestSummary := peekRequestBodyForLog(r)
+			logBodies := r.URL.Path != "/api/v1/system-backups/configuration" &&
+				!strings.HasPrefix(r.URL.Path, "/api/v1/system-backups/configuration/") &&
+				!strings.HasPrefix(r.URL.Path, "/api/v1/configuration/")
+			var requestSummary, responseSummary any
+			if logBodies {
+				requestSummary = peekRequestBodyForLog(r)
+			}
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
+			if logBodies {
+				responseSummary = summarizeBodyForLog(rec.body.Bytes())
+			}
 
 			logger.WithContext(r.Context()).Infow("http api exchange",
 				"method", r.Method,
@@ -206,7 +215,7 @@ func APIExchangeLog(logger logging.Logger) func(http.Handler) http.Handler {
 				"status", rec.status,
 				"duration", time.Since(start).String(),
 				"request", requestSummary,
-				"response", summarizeBodyForLog(rec.body.Bytes()),
+				"response", responseSummary,
 				"responseTruncated", rec.truncated,
 			)
 		})

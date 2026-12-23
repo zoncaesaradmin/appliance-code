@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"appliance-code/services/controlplane/internal/blobstore"
@@ -31,7 +30,7 @@ var ErrArchiveNotFound = errors.New("configuration: archive not found")
 type ArchiveTarget interface {
 	Put(ctx context.Context, manifest ArchiveManifest, data []byte) error
 	Get(ctx context.Context, archiveID string) ([]byte, error)
-	List(ctx context.Context) ([]ArchiveManifest, error)
+	ListIDs(ctx context.Context) ([]string, error)
 }
 
 // FileArchiveTarget stores archives in one dedicated local directory. It is
@@ -103,41 +102,28 @@ func (t FileArchiveTarget) Get(ctx context.Context, archiveID string) ([]byte, e
 	return data, nil
 }
 
-func (t FileArchiveTarget) List(ctx context.Context) ([]ArchiveManifest, error) {
+func (t FileArchiveTarget) ListIDs(ctx context.Context) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	entries, err := os.ReadDir(t.Root)
 	if os.IsNotExist(err) {
-		return []ArchiveManifest{}, nil
+		return []string{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("configuration: list archives: %w", err)
 	}
-	archives := make([]ArchiveManifest, 0, len(entries))
+	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
 		archiveID := strings.TrimSuffix(entry.Name(), ".json")
-		if err := validateArchiveID(archiveID); err != nil {
-			return nil, fmt.Errorf("configuration: invalid archive target entry %q: %w", entry.Name(), err)
+		if validateArchiveID(archiveID) == nil {
+			ids = append(ids, archiveID)
 		}
-		data, err := t.Get(ctx, archiveID)
-		if err != nil {
-			return nil, err
-		}
-		manifest, err := manifestFromArchive(data)
-		if err != nil {
-			return nil, fmt.Errorf("configuration: inspect archive %q: %w", archiveID, err)
-		}
-		if manifest.ArchiveID != archiveID {
-			return nil, fmt.Errorf("configuration: archive target entry %q has mismatched manifest ID", entry.Name())
-		}
-		archives = append(archives, manifest)
 	}
-	sort.Slice(archives, func(i, j int) bool { return archives[i].CreatedAt.After(archives[j].CreatedAt) })
-	return archives, nil
+	return ids, nil
 }
 
 func (t FileArchiveTarget) path(archiveID string) string {
@@ -195,7 +181,7 @@ func (t S3ArchiveTarget) Get(ctx context.Context, archiveID string) ([]byte, err
 	return data, nil
 }
 
-func (t S3ArchiveTarget) List(ctx context.Context) ([]ArchiveManifest, error) {
+func (t S3ArchiveTarget) ListIDs(ctx context.Context) ([]string, error) {
 	if t.Client == nil {
 		return nil, fmt.Errorf("configuration: archive S3 client is required")
 	}
@@ -203,27 +189,14 @@ func (t S3ArchiveTarget) List(ctx context.Context) ([]ArchiveManifest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configuration: list archive objects: %w", err)
 	}
-	archives := make([]ArchiveManifest, 0, len(result.Objects))
+	ids := make([]string, 0, len(result.Objects))
 	for _, object := range result.Objects {
 		archiveID, ok := t.archiveIDForKey(object.Key)
-		if !ok {
-			return nil, fmt.Errorf("configuration: invalid archive object key %q", object.Key)
+		if ok {
+			ids = append(ids, archiveID)
 		}
-		data, err := t.Get(ctx, archiveID)
-		if err != nil {
-			return nil, err
-		}
-		manifest, err := manifestFromArchive(data)
-		if err != nil {
-			return nil, fmt.Errorf("configuration: inspect archive object %q: %w", object.Key, err)
-		}
-		if manifest.ArchiveID != archiveID {
-			return nil, fmt.Errorf("configuration: archive object %q has mismatched manifest ID", object.Key)
-		}
-		archives = append(archives, manifest)
 	}
-	sort.Slice(archives, func(i, j int) bool { return archives[i].CreatedAt.After(archives[j].CreatedAt) })
-	return archives, nil
+	return ids, nil
 }
 
 func (t S3ArchiveTarget) prefix() string {

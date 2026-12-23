@@ -27,6 +27,17 @@ it("presents backend error strings and preserves their status", async () => {
   expect(error.detail).toBe("approval request version conflict");
 });
 
+it("uses plain catalog language without changing the API problem details", async () => {
+  const error = await ApiError.fromResponse(new Response(JSON.stringify({
+    detail: "offering catalog entry is disabled", code: "catalog_disabled"
+  }), { status: 409, headers: { "X-Request-ID": "catalog-request" } }));
+  expect(error.message).toBe("This item is disabled in the catalog.");
+  expect(error.detail).toBe("offering catalog entry is disabled");
+  expect(error.status).toBe(409);
+  expect(error.code).toBe("catalog_disabled");
+  expect(error.requestId).toBe("catalog-request");
+});
+
 it("ignores non-string fields and retains meaningful error precedence", async () => {
   const error = await ApiError.fromResponse(new Response(JSON.stringify({ detail: { internal: true }, title: "", message: false, error: "Provider is inactive" }), { status: 403 }));
   expect(error.detail).toBe("Provider is inactive");

@@ -150,6 +150,12 @@ func NewPublicMux(deps Deps, capabilities appliance.Set, modules []appliance.Mod
 		mux.Handle("GET /api/v1/configuration/archives/{archiveID}/verify", w.protect(roles.PermSystemRead, deps.ConfigurationH.VerifyArchive))
 		mux.Handle("GET /api/v1/configuration/archives/{archiveID}/download", w.protect(roles.PermSystemRead, deps.ConfigurationH.DownloadArchive))
 		mux.Handle("POST /api/v1/configuration/archives/{archiveID}/import", w.protect(roles.PermSystemOperate, deps.ConfigurationH.ImportArchive))
+		mux.Handle("GET /api/v1/system-backups/configuration", w.protect(roles.PermSystemRead, deps.ConfigurationH.ListBackups))
+		mux.Handle("POST /api/v1/system-backups/configuration", w.protect(roles.PermSystemOperate, deps.ConfigurationH.CreateBackup))
+		mux.Handle("GET /api/v1/system-backups/configuration/{archiveID}", w.protect(roles.PermSystemRead, deps.ConfigurationH.InspectBackup))
+		mux.Handle("POST /api/v1/system-backups/configuration/export", w.protect(roles.PermSystemOperate, deps.ConfigurationH.ExportBackup))
+		mux.Handle("POST /api/v1/system-backups/configuration/restore-preview", w.protect(roles.PermSystemOperate, deps.ConfigurationH.PreviewBackupRestore))
+		mux.Handle("POST /api/v1/system-backups/configuration/restore", w.protect(roles.PermSystemOperate, deps.ConfigurationH.RestoreBackup))
 	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

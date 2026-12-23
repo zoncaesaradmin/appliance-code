@@ -49,9 +49,9 @@ export function OperatorOfferingRequestsPage() {
   const next = requests.data?.next_cursor;
   const pagingBlocked = action.working || requests.loading || requests.refreshing;
   return <section className="workspace-page">
-    <WorkspacePageHeading title="Offering access requests" description="Review which services providers can offer." />
-    <ResourceState {...requests} label="offering access requests"
-      empty={requests.data?.requests.length === 0 ? "No offering access requests on this page." : undefined} />
+    <WorkspacePageHeading title="Access requests" description="Review which products and services providers can offer." />
+    <ResourceState {...requests} label="access requests"
+      empty={requests.data?.requests.length === 0 ? "No access requests on this page." : undefined} />
     {action.error && !requests.data?.requests.some((request) => request.id === action.errorKey) &&
       <ActionFeedback working={false} error={action.error} message="" />}
     {!!requests.data?.requests.length && <ul className="workspace-list operator-workspace-list">
@@ -66,7 +66,7 @@ export function OperatorOfferingRequestsPage() {
         </li>;
       })}
     </ul>}
-    {(previous.length > 0 || next) && <nav className="workspace-actions" aria-label="Offering request pages">
+    {(previous.length > 0 || next) && <nav className="workspace-actions" aria-label="Access request pages">
       <button className="button button--secondary" type="button" disabled={!previous.length || pagingBlocked} onClick={() => {
         action.clearFeedback();
         setCursor(previous[previous.length - 1]);

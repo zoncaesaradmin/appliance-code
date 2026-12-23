@@ -3,6 +3,7 @@ package configuration
 import (
 	"context"
 	"fmt"
+	"sort"
 
 	"appliance-code/services/controlplane/internal/storage"
 )
@@ -73,26 +74,40 @@ func (s ArchiveService) Verify(ctx context.Context, archiveID string) (ArchiveMa
 	return manifest, err
 }
 
-// ListVerified returns only archives whose envelope authenticates with this
-// appliance's archive key. Targets are untrusted storage: parsed manifests
-// alone must never be presented as recoverable archives.
-func (s ArchiveService) ListVerified(ctx context.Context) ([]ArchiveManifest, error) {
+// Inventory authenticates each archive in one read. Storage failures for a
+// single archive leave the other verified backups available for recovery.
+func (s ArchiveService) Inventory(ctx context.Context) (ready []ArchiveManifest, unavailable []string, err error) {
 	if err := s.validateExportDependencies(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	candidates, err := s.Target.List(ctx)
+	ids, err := s.Target.ListIDs(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	verified := make([]ArchiveManifest, 0, len(candidates))
-	for _, candidate := range candidates {
-		manifest, err := s.Verify(ctx, candidate.ArchiveID)
+	key, keyID, err := s.Keys.ConfigurationArchiveKey(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("configuration: resolve archive key: %w", err)
+	}
+	ready = make([]ArchiveManifest, 0, len(ids))
+	for _, id := range ids {
+		manifest, _, _, err := s.readArchive(ctx, id, key, keyID)
 		if err != nil {
-			return nil, fmt.Errorf("configuration: verify listed archive %s: %w", candidate.ArchiveID, err)
+			if ctx.Err() != nil {
+				return nil, nil, ctx.Err()
+			}
+			unavailable = append(unavailable, id)
+			continue
 		}
-		verified = append(verified, manifest)
+		ready = append(ready, manifest)
 	}
-	return verified, nil
+	sort.Slice(ready, func(i, j int) bool {
+		if ready[i].CreatedAt.Equal(ready[j].CreatedAt) {
+			return ready[i].ArchiveID < ready[j].ArchiveID
+		}
+		return ready[i].CreatedAt.After(ready[j].CreatedAt)
+	})
+	sort.Strings(unavailable)
+	return ready, unavailable, nil
 }
 
 // ReadVerified returns the original sealed archive bytes only after their
@@ -100,43 +115,50 @@ func (s ArchiveService) ListVerified(ctx context.Context) ([]ArchiveManifest, er
 // used for an explicit operator download; callers must not expose bytes from
 // an unverified target object.
 func (s ArchiveService) ReadVerified(ctx context.Context, archiveID string) (ArchiveManifest, []byte, error) {
+	manifest, data, _, err := s.readVerified(ctx, archiveID)
+	return manifest, data, err
+}
+
+// ReadPayload returns the desired-state payload from an authenticated archive.
+func (s ArchiveService) ReadPayload(ctx context.Context, archiveID string) (ArchiveManifest, []byte, error) {
+	manifest, _, payload, err := s.readVerified(ctx, archiveID)
+	return manifest, payload, err
+}
+
+func (s ArchiveService) readVerified(ctx context.Context, archiveID string) (ArchiveManifest, []byte, []byte, error) {
 	if err := s.validateExportDependencies(); err != nil {
-		return ArchiveManifest{}, nil, err
-	}
-	data, err := s.Target.Get(ctx, archiveID)
-	if err != nil {
-		return ArchiveManifest{}, nil, fmt.Errorf("configuration: read archive: %w", err)
+		return ArchiveManifest{}, nil, nil, err
 	}
 	key, keyID, err := s.Keys.ConfigurationArchiveKey(ctx)
 	if err != nil {
-		return ArchiveManifest{}, nil, fmt.Errorf("configuration: resolve archive key: %w", err)
+		return ArchiveManifest{}, nil, nil, fmt.Errorf("configuration: resolve archive key: %w", err)
 	}
-	manifest, _, err := Open(data, key, keyID)
+	return s.readArchive(ctx, archiveID, key, keyID)
+}
+
+func (s ArchiveService) readArchive(ctx context.Context, archiveID string, key []byte, keyID string) (ArchiveManifest, []byte, []byte, error) {
+	data, err := s.Target.Get(ctx, archiveID)
 	if err != nil {
-		return ArchiveManifest{}, nil, err
+		return ArchiveManifest{}, nil, nil, fmt.Errorf("configuration: read archive: %w", err)
 	}
-	return manifest, data, nil
+	manifest, payload, err := Open(data, key, keyID)
+	if err != nil {
+		return ArchiveManifest{}, nil, nil, err
+	}
+	if manifest.ArchiveID != archiveID {
+		return ArchiveManifest{}, nil, nil, fmt.Errorf("configuration: archive identity does not match requested archive")
+	}
+	return manifest, data, payload, nil
 }
 
 // Import verifies/decrypts an archive before sending its canonical payload to
 // the configuration import service. replace is explicit because applying an
 // archive over an active appliance replaces desired state.
 func (s ArchiveService) Import(ctx context.Context, archiveID, actorID string, replace bool) (storage.ConfigurationRevision, error) {
-	if err := s.validateExportDependencies(); err != nil {
-		return storage.ConfigurationRevision{}, err
-	}
 	if s.Config == nil {
 		return storage.ConfigurationRevision{}, fmt.Errorf("configuration: archive import service is required")
 	}
-	data, err := s.Target.Get(ctx, archiveID)
-	if err != nil {
-		return storage.ConfigurationRevision{}, fmt.Errorf("configuration: read archive: %w", err)
-	}
-	key, keyID, err := s.Keys.ConfigurationArchiveKey(ctx)
-	if err != nil {
-		return storage.ConfigurationRevision{}, fmt.Errorf("configuration: resolve archive key: %w", err)
-	}
-	_, payload, err := Open(data, key, keyID)
+	_, payload, err := s.ReadPayload(ctx, archiveID)
 	if err != nil {
 		return storage.ConfigurationRevision{}, err
 	}

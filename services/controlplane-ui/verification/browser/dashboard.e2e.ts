@@ -16,9 +16,9 @@ test("member dashboard keeps ongoing activity above swipeable promotions and exp
 
   const activity = page.getByRole("link", { name: /^Activity In progress/ });
   const promotions = page.getByRole("region", { name: "Promotions" });
-  const services = page.getByRole("region", { name: "Services", exact: true });
+  const services = page.getByRole("region", { name: "Products & services", exact: true });
   const zonities = promotions.getByRole("button", { name: "Show Explore Zonities" });
-  const nearby = promotions.getByRole("button", { name: "Show Services near you" });
+  const nearby = promotions.getByRole("button", { name: "Show Explore nearby" });
   await expect(activity).toBeVisible();
   await expect(zonities).toHaveAttribute("aria-current", "true");
   await expect(promotions.getByRole("link", { name: "Explore Zonities" })).toHaveAttribute("href", "/app/memberships");
@@ -66,8 +66,8 @@ test("member dashboard leads with promotions when orders are complete and honors
   await expect(promotions.getByRole("button", { name: "Resume ad rotation" })).toBeVisible();
   await page.clock.runFor(8000);
   await expect(promotions.getByRole("button", { name: "Show Explore Zonities" })).toHaveAttribute("aria-current", "true");
-  await promotions.getByRole("button", { name: "Show Services near you" }).press("Enter");
-  await expect(promotions.getByRole("link", { name: "Services near you" })).toHaveAttribute("href", "/app/offerings");
+  await promotions.getByRole("button", { name: "Show Explore nearby" }).press("Enter");
+  await expect(promotions.getByRole("link", { name: "Explore nearby" })).toHaveAttribute("href", "/app/offerings");
   await expect(page.getByRole("navigation", { name: "Customer workspace" }).getByRole("link", { name: "Activity" })).toBeVisible();
 });
 

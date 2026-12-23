@@ -106,7 +106,7 @@ it("lists every zonity without picking the first and remembers the explicit choi
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(picker.selectedOptions[0].label).toBe("South Court · Non-resident");
-  expect(element.textContent).toContain("No offerings are available in this zonity right now.");
+  expect(element.textContent).toContain("No products or services are available here right now.");
 
   await open("/app/activity");
   expect(element.querySelector("h1")?.textContent).toBe("Activity");
@@ -123,8 +123,8 @@ it("distinguishes unavailable ordering from an empty offering list", async () =>
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   commerce.menus.mockRejectedValue(new ApiError(404, "Unavailable"));
   await open("/app/offerings");
-  expect(element.textContent).toContain("Offerings are unavailable right now.");
-  expect(element.textContent).not.toContain("No offerings are available in this zonity");
+  expect(element.textContent).toContain("Products and services are unavailable right now.");
+  expect(element.textContent).not.toContain("No products or services are available here");
 });
 
 it("refreshes offering availability when returning to the home page", async () => {
@@ -132,7 +132,7 @@ it("refreshes offering availability when returning to the home page", async () =
   commerce.menus.mockResolvedValueOnce({ menus: [], items: [] })
     .mockResolvedValue({ menus: [{ name: "Water cans", offering_slug: "water-can", provider_id: "one", provider_name: "Supplier" }], items: [] });
   await open("/app/offerings");
-  expect(element.textContent).toContain("No offerings are available in this zonity right now.");
+  expect(element.textContent).toContain("No products or services are available here right now.");
   await open("/app/activity");
   await open("/app/offerings");
   expect(element.textContent).toContain("Water cans");
@@ -315,7 +315,7 @@ it("ignores a discovery response after navigating away", async () => {
 
 it("keeps unregistered offering paths out of the discovery/landing fallback", async () => {
   await act(async () => root.render(<ApplicationWorkspacePage pathname="/app/offerings/definition-only/settings" authenticated />));
-  expect(element.textContent).toContain("Offering page not found");
+  expect(element.textContent).toContain("Page not found");
   expect(api.memberships).not.toHaveBeenCalled();
   expect(api.nearby).not.toHaveBeenCalled();
 });
@@ -352,11 +352,11 @@ it("distinguishes an unavailable offering menu from an empty provider list", asy
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   commerce.menus.mockRejectedValueOnce(new ApiError(404, "Unavailable"));
   await open("/app/offerings/water-can");
-  expect(element.textContent).toContain("Offerings are unavailable right now.");
-  expect(element.textContent).not.toContain("No providers have an offering menu");
+  expect(element.textContent).toContain("Products and services are unavailable right now.");
+  expect(element.textContent).not.toContain("No providers have a menu");
   await open("/app/settings");
   await open("/app/offerings/water-can");
-  expect(element.textContent).toContain("No providers have an offering menu");
+  expect(element.textContent).toContain("No providers have a menu");
 });
 
 it("keeps several providers selectable on the same menu page", async () => {
@@ -571,7 +571,7 @@ it("opens the dashboard with accurate order highlights and shares the first page
   commerce.activity.mockResolvedValue({ orders: [], next_cursor: "more", summary: { total: 42, in_progress: 3, completed: 36 } });
   await openShell("/app");
   expect(element.querySelector('nav a[href="/app"]')?.getAttribute("aria-current")).toBe("page");
-  expect(element.querySelector('nav a[href="/app/offerings"]')?.textContent).toContain("Offerings");
+  expect(element.querySelector('nav a[href="/app/offerings"]')?.textContent).toContain("Explore");
   const card = element.querySelector('main a[href="/app/activity"]')!;
   expect(card.textContent).toContain("Activity");
   expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["3", "36"]);

@@ -112,9 +112,9 @@ export function AuthLayout(props: {
             : isGeo
                 ? "The Geo-Zone workspace for creating and managing geographic boundaries."
                 : isProvider
-                  ? "The provider workspace for managing your organization and offerings."
+                  ? "The provider workspace for managing your organization, products, and services."
                 : isOperator
-                  ? "The operator workspace for coordinating providers, offerings, and local service coverage."
+                  ? "The operator workspace for managing providers, the catalog, and local coverage."
                 : "A single place to discover, manage, and use the Zonited application."}
           </p>
           <div className="hero-diagram" aria-hidden="true">

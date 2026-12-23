@@ -7,6 +7,7 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"appliance-code/sdk/golang/servicehealth"
+	"appliance-code/services/controlplane/internal/storage"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
 )
@@ -94,11 +96,26 @@ func OpenSQLite(path string) (*DB, error) {
 // Committing happens only if fn returns nil; any error, including a panic
 // recovered and re-raised by the caller, rolls back.
 func (db *DB) WithTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return db.withTx(ctx, nil, fn)
+}
+
+// WithSerializableTx gives configuration capture and restore a stable
+// snapshot and rejects conflicting writes to that snapshot.
+func (db *DB) WithSerializableTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	err := db.withTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, fn)
+	var conflict interface{ SQLState() string }
+	if errors.As(err, &conflict) && conflict.SQLState() == "40001" {
+		return fmt.Errorf("%w: configuration changed during transaction", storage.ErrConflict)
+	}
+	return err
+}
+
+func (db *DB) withTx(ctx context.Context, opts *sql.TxOptions, fn func(ctx context.Context) error) error {
 	if _, alreadyInTx := ctx.Value(txKey{}).(*sql.Tx); alreadyInTx {
 		return fn(ctx)
 	}
 
-	tx, err := db.sqlDB.BeginTx(ctx, nil)
+	tx, err := db.sqlDB.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("sqlite: beginning transaction: %w", err)
 	}

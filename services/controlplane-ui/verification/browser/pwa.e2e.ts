@@ -181,7 +181,7 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   });
 
   const heading = page.getByRole("heading", { name: "Find a Zonity", exact: true });
-  const miniApps = page.getByRole("region", { name: "Services", exact: true });
+  const miniApps = page.getByRole("region", { name: "Products & services", exact: true });
   try {
     await page.goto("/app/login");
     await page.getByLabel("Mobile number").fill("9876543210");
@@ -255,7 +255,7 @@ test("standalone links respect the workspace and the selected provider's enabled
   }));
 
   await page.goto("/app");
-  const apps = page.getByRole("region", { name: "Services", exact: true });
+  const apps = page.getByRole("region", { name: "Products & services", exact: true });
   await expect(apps.getByRole("link", { name: "Private notes" })).toHaveAttribute("href", "/app/mini-apps/private-notes/");
   await expect(apps.getByRole("link", { name: "Bills" })).toHaveAttribute("href", "/app/mini-apps/bills/");
   await expect(apps.getByRole("link", { name: "Water Can" })).toHaveCount(0);
@@ -340,7 +340,7 @@ for (const variant of [
     const visibleLocality = page.getByText(variant.longName ? longLocality : locality, { exact: true });
     const service = page.getByRole("link", { name: "Laundry pickup" });
     const summary = page.getByRole("complementary", { name: "Active order" });
-    await expect(page.getByRole("heading", { name: "Services near you" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products & services" })).toBeVisible();
     await firstScreen(visibleLocality, page);
     await firstScreen(service, page);
     const localityLink = page.getByRole("link", { name: /view My Zonities/ });
@@ -415,12 +415,12 @@ test("customer recovers the directory in the same locality", async ({ page, arra
   await arrange({ failRead: true });
   await page.setViewportSize(phone);
   await page.goto("/app/offerings");
-  const failure = page.getByRole("alert").filter({ hasText: "Could not load offerings" });
+  const failure = page.getByRole("alert").filter({ hasText: "Could not load products and services" });
   await expect(failure).toBeVisible();
-  await expect(page.getByText("No offerings are available", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("No products or services are available", { exact: false })).toHaveCount(0);
   await accessibility(page);
   await capture(page, "customer-360-retry");
-  await page.getByRole("button", { name: "Retry offerings" }).press("Enter");
+  await page.getByRole("button", { name: "Retry products and services" }).press("Enter");
   await expect(page.getByRole("link", { name: "Laundry pickup" })).toBeVisible();
   await expect(page.getByText(locality, { exact: true })).toBeVisible();
   await expect(failure).toHaveCount(0);
@@ -431,7 +431,7 @@ test("customer selects an eligible locality and sees only its services and activ
   await page.setViewportSize(phone);
   await page.goto("/app/offerings");
   const laundry = page.getByRole("link", { name: "Laundry pickup" });
-  await expect(page.getByText("Choose a zonity to see its offerings.")).toBeVisible();
+  await expect(page.getByText("Choose a Zonity to explore.")).toBeVisible();
   await expect(laundry).toHaveCount(0);
   await page.getByRole("combobox", { name: "Locality", exact: true }).selectOption({ label: `${locality} · Resident` });
   await expect(laundry).toBeVisible();
@@ -489,7 +489,7 @@ test("customer skips older Activity pages when the summary confirms no active or
 test("customer sees distinct empty and offline states and reconnects", async ({ page, context, arrange }) => {
   await arrange({ empty: true });
   await page.goto("/app/offerings");
-  const empty = page.getByText("No offerings are available in this zonity right now.");
+  const empty = page.getByText("No products or services are available here right now.");
   await expect(empty).toBeVisible();
   await context.setOffline(true);
   await expect(page.getByRole("alert").filter({ hasText: "You are offline." })).toBeVisible();
@@ -514,7 +514,7 @@ test("provider handles work and recovers a failed update without leaving the que
   await accessibility(page);
   await capture(page, "provider-360-queue");
   if (process.env.UI_COMPARE) await expect(page).toHaveScreenshot("provider-360.png");
-  const offeringFilter = page.getByRole("combobox", { name: "Offering", exact: true });
+  const offeringFilter = page.getByRole("combobox", { name: "Product or service", exact: true });
   await expect(offeringFilter).toHaveCSS("height", "44px");
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveCSS("height", "44px");
   await offeringFilter.selectOption({ label: "Laundry pickup" });

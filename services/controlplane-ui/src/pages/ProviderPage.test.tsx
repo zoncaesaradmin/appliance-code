@@ -261,14 +261,14 @@ it("uses one direct list with distinct loading, failure and empty states", async
   let reject!: (reason: Error) => void;
   api.listOperatorOfferings.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; })).mockResolvedValueOnce([]);
   await render("/provider/offerings");
-  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Offerings");
-  expect(element.textContent).toContain("Loading offerings");
-  expect(element.textContent).not.toContain("No offerings are available.");
+  expect(element.querySelector("h1.sr-only")?.textContent).toBe("Products & services");
+  expect(element.textContent).toContain("Loading products and services");
+  expect(element.textContent).not.toContain("No products or services are available.");
   await act(async () => reject(new Error("Catalog unavailable")));
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Catalog unavailable");
-  expect(element.textContent).not.toContain("No offerings are available.");
+  expect(element.textContent).not.toContain("No products or services are available.");
   await click("button");
-  expect(element.querySelector(".workspace-page p")?.textContent).toBe("No offerings are available.");
+  expect(element.querySelector(".workspace-page p")?.textContent).toBe("No products or services are available.");
   expect(element.querySelector(".workspace-page :is(a, button)")).toBeNull();
 });
 
@@ -281,7 +281,7 @@ it("keeps enabled participation visible and disableable when operator availabili
   await click('[role="switch"]');
   expect(api.setProviderOfferingAccess).toHaveBeenCalledWith(provider.id, "sample", false);
   expect(element.querySelectorAll(".workspace-resource")).toHaveLength(0);
-  expect(element.textContent).toContain("No offerings are available.");
+  expect(element.textContent).toContain("No products or services are available.");
 });
 
 it("shows enabled and disabled offerings in one list on both routes", async () => {
@@ -664,7 +664,7 @@ it("shows an unavailable menu as a failure without reporting zero items or enabl
   vi.stubGlobal("fetch", fetchMenu);
   commerce.providerMenu.mockImplementation(commerceAPI.providerMenu);
   await render("/provider/menus");
-  expect(element.querySelector('[role="alert"]')?.textContent).toContain("This offering menu is unavailable.");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("This menu is unavailable.");
   expect(element.textContent).not.toContain("0 items");
   expect(element.textContent).not.toContain("Add item");
   expect(commerce.providerMenu).toHaveBeenCalledOnce();

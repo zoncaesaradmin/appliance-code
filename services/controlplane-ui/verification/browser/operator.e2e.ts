@@ -9,7 +9,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await page.setViewportSize(size);
     await page.goto(requestRoute);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1, name: "Offering access requests" })).toBeVisible();
+    await expect(main.getByRole("heading", { level: 1, name: "Access requests" })).toBeVisible();
     const laundry = main.getByRole("listitem").filter({ hasText: "Greenwood Laundry" });
     const summary = laundry.locator("summary");
     await expect(laundry.getByText("Pending", { exact: true })).toHaveClass(/workspace-status--warning/);
@@ -43,7 +43,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await expect(reason).toHaveValue("  Please include your Saturday pickup hours.  ");
     await laundry.getByRole("button", { name: "Reject" }).click();
     await expect(laundry.getByText("Rejected", { exact: true })).toHaveClass(/workspace-status--error/);
-    await expect(laundry.getByRole("status")).toContainText("Offering access rejected for Greenwood Laundry.");
+    await expect(laundry.getByRole("status")).toContainText("Access rejected for Greenwood Laundry.");
     await expect(laundry.getByText("Please include your Saturday pickup hours.")).toBeVisible();
 
     const kitchen = main.getByRole("listitem").filter({ hasText: "East Courtyard Kitchen" });
@@ -64,9 +64,9 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await page.setViewportSize(size);
     await page.goto(catalogRoute);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1, name: "Platform offerings" })).toBeVisible();
-    await expect(main.getByRole("alert")).toContainText("Could not load offering catalog");
-    await main.getByRole("button", { name: "Retry offering catalog" }).click();
+    await expect(main.getByRole("heading", { level: 1, name: "Products & services" })).toBeVisible();
+    await expect(main.getByRole("alert")).toContainText("Could not load catalog");
+    await main.getByRole("button", { name: "Retry catalog" }).click();
     const external = main.getByRole("region", { name: "External provider" });
     const internal = main.getByRole("region", { name: "Internal provider" });
     const externalLaundry = external.getByRole("listitem").filter({ hasText: "Laundry pickup" });
@@ -75,7 +75,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await expect(externalSwitch).toBeInViewport();
     await expect(externalSwitch).toHaveCSS("min-block-size", "44px");
     await expect(externalSwitch).toHaveCSS("gap", "8px");
-    await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Offerings", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("navigation", { name: "Operator workspace" }).getByRole("link", { name: "Catalog", exact: true })).toBeInViewport({ ratio: 1 });
     await expect(internal.getByRole("switch", { name: "Resident concierge for internal providers" })).toBeDisabled();
     await noOverflow(page);
     await capture(page, `operator-catalog-${size.width}`);

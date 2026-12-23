@@ -19,8 +19,8 @@
   document.querySelector('meta[name="description"]')?.setAttribute(
     "content",
     providerHost
-      ? "Zonited Provider — manage your local services and provider operations."
-      : "Zonited Operator — coordinate providers, offerings, and local service coverage."
+      ? "Zonited Provider — manage your products, services, and work."
+      : "Zonited Operator — manage providers, the catalog, and local coverage."
   );
   if (providerHost) {
     document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/provider-manifest.webmanifest");

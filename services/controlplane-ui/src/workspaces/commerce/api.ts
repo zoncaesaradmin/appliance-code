@@ -53,7 +53,7 @@ export const commerceAPI = {
       const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
       return { items: page.items, nextCursor: page.next_cursor };
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) throw new ApiError(error.status, "This offering menu is unavailable.", error.code, error.requestId);
+      if (error instanceof ApiError && error.status === 404) throw new ApiError(error.status, "This menu is unavailable.", error.code, error.requestId);
       throw error;
     }
   }, signal),

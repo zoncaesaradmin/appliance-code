@@ -27,8 +27,8 @@ export function ProviderHomePage({ providerID, active }: { providerID: string; a
       <h1 className="sr-only">Dashboard</h1>
       {active && statistics.size > 0 && <ProviderWorkSummary providerID={providerID} slugs={statistics} />}
       <DashboardServices key={providerID} tiles={tiles} />
-      <ResourceState {...catalog} label="offerings"
-        empty={visible?.length === 0 ? "No offerings are enabled for this provider yet." : undefined} />
+      <ResourceState {...catalog} label="products and services"
+        empty={visible?.length === 0 ? "No products or services are enabled yet." : undefined} />
     </section>
   );
 }

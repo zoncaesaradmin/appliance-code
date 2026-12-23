@@ -67,6 +67,7 @@ paths:
     post:
       operationId: captureConfigurationRevision
       summary: Capture current portable desired configuration
+      description: Compatibility endpoint. New clients use POST /api/v1/system-backups/configuration/export.
       x-zon-owner: controlplane
       responses:
         '201':
@@ -113,8 +114,8 @@ paths:
       summary: Validate and replace desired state from a decrypted snapshot
       x-zon-owner: controlplane
       description: >-
-        Requires replace=true and a clean compatible destination. Does not restore a PostgreSQL recovery set.
-        No merge behavior.
+        Compatibility endpoint. Requires replace=true and replaces desired state on a compatible destination.
+        New clients use the restore preview and restore operations under /api/v1/system-backups/configuration.
       requestBody:
         required: true
         content:
@@ -149,10 +150,185 @@ paths:
           - appliance
         permissions:
           - system.operate
+  /api/v1/system-backups/configuration:
+    get:
+      operationId: listConfigurationBackups
+      summary: List verified configuration backups
+      responses:
+        '200':
+          description: Configuration backup operation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigurationBackupList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.read]
+    post:
+      operationId: createConfigurationBackup
+      summary: Capture and store a configuration-only backup
+      responses:
+        '201':
+          description: Configuration backup operation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigurationBackup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.operate]
+  /api/v1/system-backups/configuration/{archiveID}:
+    get:
+      operationId: inspectConfigurationBackup
+      summary: Verify and inspect a stored configuration backup
+      parameters:
+        - name: archiveID
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configuration backup operation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigurationBackup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.read]
+  /api/v1/system-backups/configuration/export:
+    post:
+      operationId: capturePortableConfigurationBackup
+      summary: Export current settings or a verified backup for client-side portable encryption
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                archiveId:
+                  type: string
+                  description: Omit to capture current settings.
+      responses:
+        '201':
+          $ref: '#/components/responses/InventoryConfigurationRevision'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.operate]
+  /api/v1/system-backups/configuration/restore-preview:
+    post:
+      operationId: previewConfigurationBackupRestore
+      summary: Check compatibility and preview configuration replacement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigurationRestoreSource'
+      responses:
+        '200':
+          description: Configuration backup operation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigurationRestorePreview'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.operate]
+  /api/v1/system-backups/configuration/restore:
+    post:
+      operationId: applyConfigurationBackupRestore
+      summary: Apply a reviewed configuration replacement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigurationRestoreRequest'
+      responses:
+        '201':
+          description: Configuration backup operation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigurationRestoreResult'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InventoryInternalError'
+      x-zon:
+        owner: controlplane
+        visibility: public
+        audiences: [appliance]
+        permissions: [system.operate]
   /api/v1/configuration/archives:
     get:
       operationId: listConfigurationArchives
       summary: List cryptographically verified archive manifests
+      description: Compatibility endpoint. New clients use GET /api/v1/system-backups/configuration.
       x-zon-owner: controlplane
       responses:
         '200':
@@ -184,6 +360,7 @@ paths:
     post:
       operationId: createConfigurationArchive
       summary: Seal a desired-state revision into the configured archive target
+      description: Compatibility endpoint. New clients create backups with POST /api/v1/system-backups/configuration.
       x-zon-owner: controlplane
       requestBody:
         required: true
@@ -217,6 +394,7 @@ paths:
     get:
       operationId: verifyConfigurationArchive
       summary: Authenticate and decrypt an archive without applying it
+      description: Compatibility endpoint. New clients inspect saved backups under /api/v1/system-backups/configuration.
       x-zon-owner: controlplane
       parameters:
         - name: archiveID
@@ -246,6 +424,7 @@ paths:
     get:
       operationId: downloadConfigurationArchive
       summary: Download a verified encrypted configuration archive
+      description: Compatibility endpoint for downloading bytes sealed to the configured target. New clients use the configuration export operation to create portable archives.
       x-zon-owner: controlplane
       parameters:
         - name: archiveID
@@ -292,6 +471,7 @@ paths:
     post:
       operationId: importConfigurationArchive
       summary: Restore an archive from this appliance's configured target
+      description: Compatibility endpoint. New clients use the restore preview and restore operations under /api/v1/system-backups/configuration.
       x-zon-owner: controlplane
       parameters:
         - name: archiveID

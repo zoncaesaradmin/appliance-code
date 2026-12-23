@@ -6,7 +6,7 @@ export const customerMembershipStatusPath = "/app/memberships";
 
 export const customerNavigation = [
   { label: "Dashboard", path: "/app", icon: "home" },
-  { label: "Offerings", path: "/app/offerings", icon: "catalog" },
+  { label: "Explore", path: "/app/offerings", icon: "catalog" },
   { label: "Activity", path: "/app/activity", icon: "files" }
 ] satisfies readonly WorkspaceDestination[];
 
@@ -24,7 +24,7 @@ export function customerOfferingBack() {
   return workspaceBackDestination({
     "/app": "Back to dashboard",
     "/app/": "Back to dashboard",
-    "/app/offerings": "Back to offerings",
-    "/app/offerings/": "Back to offerings"
-  }, { href: "/app/offerings", label: "Back to offerings" });
+    "/app/offerings": "Back to Explore",
+    "/app/offerings/": "Back to Explore"
+  }, { href: "/app/offerings", label: "Back to Explore" });
 }

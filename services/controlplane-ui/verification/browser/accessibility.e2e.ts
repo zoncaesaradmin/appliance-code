@@ -2,9 +2,9 @@ import type { Locator } from "@playwright/test";
 import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 const workspaces = [
-  { journey: "checkout", path: "/app/cart", nav: "Activity", destination: "Activity", first: "Back to offerings" },
+  { journey: "checkout", path: "/app/cart", nav: "Activity", destination: "Activity", first: "Back to Explore" },
   { journey: "menus", path: "/provider/menus", nav: "Work", destination: "Work", first: "Zonities we serve" },
-  { journey: "catalog", path: "/operator/offerings", nav: "Offering requests", destination: "Offering access requests", first: "Laundry pickup for external providers" }
+  { journey: "catalog", path: "/operator/offerings", nav: "Access requests", destination: "Access requests", first: "Laundry pickup for external providers" }
 ] as const;
 
 async function expectFieldContrast(field: Locator) {
@@ -118,7 +118,7 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 1440, height: 900 
     await expect(page.getByText("Your cart is empty.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cart", exact: true })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("main").getByRole("link", { name: "Back to offerings" })).toBeFocused();
+    await expect(page.getByRole("main").getByRole("link", { name: "Back to Explore" })).toBeFocused();
   });
 
   test(`operator user form has visible and readable keyboard focus at ${viewport.width}px`, async ({ page, arrange }) => {
