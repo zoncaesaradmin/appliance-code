@@ -299,6 +299,13 @@ container; `dev-sudo-setup` keeps those names in sudo `env_keep`.
 `DEV_RUN` also passes `--entrypoint ""` so a wrongly tagged service image
 (whose entrypoint does `mkdir /data/zon/logs/…`) cannot hijack `dev-shell`.
 
+For offline builds, the build host resolves the LAN registry and the hostname
+in its HTTPS token challenge before starting the tooling container. Podman adds
+those addresses to the container's hosts file so split DNS on a multihomed
+build host works for nested image pulls. Both names must resolve on the build
+host. The challenge probe follows the configured registry TLS verification
+setting.
+
 If `make dev-shell` still lacks `go`/`buildah` after a pull, inspect the
 tag — `development-container/dev-build` may have been overwritten by a
 service push. Set `ZON_WS` to the absolute workspace, then republish with

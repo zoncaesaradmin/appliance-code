@@ -17,6 +17,7 @@ dry_run_dev_run() {
   make -n \
     SUDO= \
     CONTAINER_ENGINE=podman \
+    OFFLINE_BUILD=0 \
     DEV_STORAGE_DRIVER="${driver}" \
     DEV_CACHE_DIR=/tmp/appliance-code-dev-cache-test \
     DEV_MINI_APP_INPUT_DIR= \
@@ -40,6 +41,9 @@ assert_contains "${out}" '/tmp/appliance-code-dev-cache-test/containers/overlay/
 assert_contains "${out}" '/tmp/appliance-code-dev-cache-test/go-build:/home/devcontainer/.cache/go-build'
 assert_contains "${out}" 'mkdir -p "/tmp/appliance-code-dev-cache-test/go-build"'
 [[ "${out}" != *:/reviewed-mini-apps:ro* ]] || fail "default build mounted reviewed mini-app inputs"
+[[ "${out}" != *dev_registry_hosts.py* ]] || fail "online build probed the LAN registry"
+
+python3 scripts/package/test_dev_registry_hosts.py
 
 mount_fixture="$(mktemp -d)"
 trap 'rm -rf "${mount_fixture}"' EXIT
@@ -53,6 +57,30 @@ mkdir "${reviewed}"
 mount_out="$(make SUDO= CONTAINER_ENGINE="${mount_fixture}/engine" DEV_CACHE_DIR="${mount_fixture}/cache" \
   DEV_MINI_APP_INPUT_DIR="${reviewed}" SCRIPT=scripts/package/oci-pull.sh dev-run)"
 assert_contains "${mount_out}" "engine argv: <${reviewed}:/reviewed-mini-apps:ro>"
+
+cat >"${mount_fixture}/python3" <<'REGISTRY_HOSTS'
+#!/usr/bin/env bash
+if [[ "${1##*/}" != dev_registry_hosts.py || "$DEV_REGISTRY_HOST" != registry.example.internal ]]; then
+  exit 2
+fi
+if [[ "${MOCK_REGISTRY_DNS_FAILURE:-0}" == 1 ]]; then
+  exit 3
+fi
+printf '%s\n' '--add-host=registry.example.internal:192.0.2.16' '--add-host=tokens.example.internal:192.0.2.15'
+REGISTRY_HOSTS
+chmod +x "${mount_fixture}/python3"
+offline_run() {
+  PATH="${mount_fixture}:${PATH}" make SUDO= CONTAINER_ENGINE="${mount_fixture}/engine" \
+    OFFLINE_BUILD=1 DEV_REGISTRY=registry.example.internal DEV_CACHE_DIR="${mount_fixture}/cache" \
+    SCRIPT=scripts/package/oci-pull.sh dev-run
+}
+offline_out="$(offline_run)"
+assert_contains "${offline_out}" "engine argv: <--add-host=registry.example.internal:192.0.2.16>"
+assert_contains "${offline_out}" "engine argv: <--add-host=tokens.example.internal:192.0.2.15>"
+if failed_out="$(MOCK_REGISTRY_DNS_FAILURE=1 offline_run 2>&1)"; then
+  fail "offline build accepted failed registry host resolution"
+fi
+[[ "${failed_out}" != *'engine argv:'* ]] || fail "offline build started the engine after registry host resolution failed"
 
 out="$(dry_run_dev_run vfs)"
 assert_contains "${out}" 'STORAGE_DRIVER="vfs"'

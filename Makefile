@@ -155,6 +155,13 @@ DEV_ENGINE_TLS_FLAGS += --tls-verify=$(DEV_REGISTRY_TLS_VERIFY)
 # digest; without this, make dev-shell reuses a stale local image forever.
 DEV_ENGINE_PULL_FLAGS += --pull=newer
 endif
+ifneq ($(filter 1 true TRUE yes YES on ON,$(OFFLINE_BUILD)),)
+export DEV_REGISTRY_HOST DEV_REGISTRY_TLS_VERIFY
+# Podman's container DNS can lose the build host's per-link resolver selection.
+# The helper emits only validated --add-host options.
+DEV_RUN_REGISTRY_SETUP = registry_hosts="$$(python3 "$(CURDIR)/scripts/package/dev_registry_hosts.py")" &&
+DEV_RUN_REGISTRY_FLAGS = $$registry_hosts
+endif
 DEV_FORWARD_ENV_VARS := DEV_REGISTRY_USER DEV_REGISTRY_TOKEN DEV_IMAGE_TAG DEV_IMAGE_NAME DEV_REGISTRY DEV_IMAGE_REPO DEV_REGISTRY_TLS_VERIFY SERVICE_IMAGE_REGISTRY SERVICE_IMAGE_REPO SERVICE_IMAGE_NAME SERVICE_IMAGE_TAG OFFLINE_BUILD TARGET_ARCH HOST_ARCH
 DEV_FORWARD_ENV_FLAGS := $(foreach var,$(DEV_FORWARD_ENV_VARS),-e $(var))
 SUDOERS_FILE := /etc/sudoers.d/appliance-podman-nopasswd
@@ -755,12 +762,13 @@ endif
 ifeq ($(shell test -d "$(HOME)/.ssh" && echo yes),yes)
 DEV_SSH_FLAGS += -v "$(HOME)/.ssh:$(DEV_CONTAINER_HOME)/.ssh:ro"
 endif
-DEV_RUN = $(SUDO) $(CONTAINER_ENGINE) run --rm --privileged --device /dev/fuse \
+DEV_RUN = $(DEV_RUN_REGISTRY_SETUP) $(SUDO) $(CONTAINER_ENGINE) run --rm --privileged --device /dev/fuse \
 	--arch $(TOOLING_ARCH) \
 	--entrypoint "" \
 	$(DEV_ENGINE_AUTH_FLAGS) \
 	$(DEV_ENGINE_TLS_FLAGS) \
 	$(DEV_ENGINE_PULL_FLAGS) \
+	$(DEV_RUN_REGISTRY_FLAGS) \
 	$(DEV_FORWARD_ENV_FLAGS) \
 	-e STORAGE_DRIVER="$(DEV_STORAGE_DRIVER)" \
 	-e TARGET_ARCH="$(PRODUCT_ARCH)" \
