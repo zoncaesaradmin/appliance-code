@@ -215,6 +215,8 @@ contracts remain in the categorized OpenAPI sources and generated bundles.
 | `/app/activity` | `GET`, `PATCH /api/offering/v1/purchases` | Activity and feedback use customer and account ownership. Customer ForwardAuth admits the feedback request with the configured origin, and the offering service accepts feedback only for a completed order owned by the customer. |
 | `/provider/menus`, `/provider/dashboard/{slug}/menu` (existing individual menu link) | `GET`, `POST /api/provider/v1/offering/menu-items`, `POST`, `DELETE /api/provider/v1/offering/menu-products` | Provider admin within the selected provider. The item form saves the item and all variants together. Publication controls update an individual variant. Deleting an item archives its variants together and retains order history. |
 | `/provider/dashboard/{slug}/zonities` | `GET /api/provider/v1/offering/menu-zonities?nearby=true`, `GET`, `POST /api/provider/v1/offering/menu-items` | Provider admin within the selected provider. The nearby read resolves the provider settings and uses Geo distance paging. Existing selections remain visible outside the range. Coverage for the selected menu item shares the menu resource with the Menu tab. |
+| `/provider/zonities` → Water Can → Delivery schedule | `GET`, `PUT /api/provider/v1/offering/water-schedule` | Provider admins manage one schedule for the selected provider and Zonity. Saving checks the version and coverage. |
+| `/provider/work` → Delivery schedule | `GET /api/provider/v1/offering/water-delivery-day` and `GET /api/provider/v1/offering/work` with run filters | Shows the full selected day in time order. A run opens its booked orders. Editing refreshes the current day. Distance is straight line between the saved provider location and the Zonity centre. |
 | `/provider/work` | `GET`, `PATCH /api/provider/v1/offering/work` | Selected provider. Open orders appear by default, with offering and status filters for history. Provider admins and operators may progress individual orders. Water Can completion starts with each ordered quantity filled in. Providers can confirm those quantities or enter the actual delivery. Completed orders in Work and Activity show the ordered and delivered quantities for any item that changed. The resulting charge posts to the customer's khata. |
 
 Offering calls use the existing offering-service ingress and audience bridges. See the [Offering menu plan](offering-menu-plan.md) for domain ownership and the checkout scope.
@@ -226,8 +228,11 @@ Offerings opens `/app/mini-apps/water-can/` with the selected Zonity. The old
 `/app/offerings/water-can` route offers the same link after resolving membership.
 After the customer adds an item, **View cart** on the ordering page opens the
 shared `/app/cart?zone_id=…` checkout with the same Zonity selected. The
-customer checks the items and total and confirms the order on the cart card. Providers use **Menus** to manage
-variants and **Work** for deliveries and customer khata. Older links to
+customer sees the next eligible delivery on the supplier menu, reviews the
+exact window with the total in the cart, and can see the saved window in
+**Activity**. A changed window requires a fresh confirmation. Providers use
+**Menus** for variants, **Zonities we serve** for delivery settings, and **Work**
+for day coordination, deliveries, and customer khata. Older links to
 `/provider/mini-apps/water-can/` open the Water Can work queue for the selected
 provider. Standalone fixture previews include provider screens for local testing.
 

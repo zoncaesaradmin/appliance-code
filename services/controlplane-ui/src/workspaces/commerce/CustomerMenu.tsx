@@ -12,14 +12,28 @@ import { clearWaterCanCheckout, waterCanCheckout } from "../../lib/waterCanCheck
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
 import { customerOfferingBack } from "../customer/routes";
-import { commerceAPI, money, type Menu, type MenuItem, type MenuPage } from "./api";
+import { commerceAPI, money, type Menu, type MenuItem, type MenuPage, type WaterAvailability } from "./api";
+import { deliveryDateTime, deliveryOrderBy } from "./waterDeliveryTime";
 import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
+import "./water-delivery.css";
 
 function PriceAdjustment({ item }: { item: MenuItem }) {
   const adjustment = item.customer_adjustment_minor;
   if (!adjustment || item.base_price_minor === undefined) return null;
   return <small className="workspace-muted"> · {money(item.base_price_minor, item.currency)} base {adjustment > 0 ? "+" : "−"} {money(Math.abs(adjustment), item.currency)} per can</small>;
+}
+
+function WaterDelivery({ delivery, upcoming = false }: { delivery?: WaterAvailability; upcoming?: boolean }) {
+  if (!delivery) return null;
+  const [next, ...later] = delivery.windows;
+  if (!next) return <p className="workspace-muted">{delivery.state === "paused" ? "This supplier has paused new Water Can orders." : "No delivery window is available yet."}</p>;
+  return <div className="water-customer-window">
+    <p><strong>Next delivery</strong> · {deliveryDateTime(next)} · IST</p>
+    <p className="workspace-muted">Order by {deliveryOrderBy(next)}</p>
+    {upcoming && later.length > 0 && <ul aria-label="Following deliveries">{later.map(window =>
+      <li key={window.start}>{deliveryDateTime(window)}</li>)}</ul>}
+  </div>;
 }
 
 async function menuDirectory(zone: string, slug: string, signal: AbortSignal): Promise<MenuPage | null> {
@@ -108,6 +122,7 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
         <ActionFeedback {...action} workingLabel="Loading more providers…" />
       </div>}
     </div>}
+    {selected && <WaterDelivery delivery={selected.water_delivery} upcoming />}
     {!directory.error && directory.data && (sole
       ? <MenuItems key={sole.provider_id} scope={scope} zone={zone} menu={sole} page={directory.data} />
       : profile && <SelectedProviderMenu key={profile.provider_id} scope={scope} zone={zone} menu={profile} />)}
@@ -215,6 +230,8 @@ export function CustomerCart() {
   const keys = useRef(new Map<string, string>());
   const [priceChanged, setPriceChanged] = useState(false);
   const previousPrices = useRef(new Map<string, string>());
+  const attemptedDelivery = useRef<WaterAvailability>();
+  const attemptedGroup = useRef("");
   const status = useRef<HTMLParagraphElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
@@ -247,6 +264,9 @@ export function CustomerCart() {
   const back = waterCanHref
     ? <WorkspaceBack href={waterCanHref} label="Back to Water Can" disabled={checkout.working || action.working} />
     : <WorkspaceBack spa {...customerOfferingBack()} disabled={checkout.working || action.working} />;
+  const latestDelivery = resource.data?.groups.find(group => `${group.provider_id}:${group.currency}` === attemptedGroup.current)?.water_delivery;
+  const deliveryChanged = priceChanged && (attemptedDelivery.current?.windows[0]?.start !== latestDelivery?.windows[0]?.start ||
+    attemptedDelivery.current?.windows[0]?.end !== latestDelivery?.windows[0]?.end || attemptedDelivery.current?.state !== latestDelivery?.state);
   return <div className="workspace-page">
     <WorkspacePageHeading id="customer-cart-heading" title="Cart" scope={{ label: "Your locality", name: membership.name }}
       back={back} backAboveTitle />
@@ -255,7 +275,7 @@ export function CustomerCart() {
     <ActionFeedback working={action.working} error={action.error} message="" />
     {checkout.working && !checkout.message && <FeedbackMessage tone="pending">Placing order…</FeedbackMessage>}
     {checkout.error && <FeedbackMessage tone="error" ref={problem} tabIndex={-1}>
-      {priceChanged ? "Your cart, prices, or availability changed. Check the updated total before confirming." : checkout.error}
+      {deliveryChanged ? "Your delivery window changed. Review the updated delivery details before confirming." : priceChanged ? "Your cart, prices, or availability changed. Check the updated total before confirming." : checkout.error}
     </FeedbackMessage>}
     {checkout.message && <FeedbackMessage tone="success" className="customer-checkout__confirmation" ref={status} tabIndex={-1}>
       {checkout.message} <ResourceLink className="workspace-inline-link" href="/app/activity">View activity</ResourceLink>
@@ -266,6 +286,7 @@ export function CustomerCart() {
       const lines = resource.data?.lines.filter(line => line.provider_id === group.provider_id && line.currency === group.currency) ?? [];
       return <section className="offering-menu-product offering-menu-stack" key={groupKey}>
         <h2>{group.provider_name || "Provider order"}</h2>
+        <WaterDelivery delivery={group.water_delivery} />
         <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row customer-checkout__line" key={line.id}>
           <div className="customer-checkout__item"><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
             ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`
@@ -281,6 +302,9 @@ export function CustomerCart() {
             keys.current.set(intent, key);
             previousPrices.current = new Map(lines.map(line => [line.id, `${line.currency}:${line.price_minor}`]));
             setPriceChanged(false);
+            attemptedGroup.current = groupKey;
+            attemptedDelivery.current = group.water_delivery;
+            const delivery = group.water_delivery?.windows[0];
             void checkout.run(async () => {
               try { return await commerceAPI.checkout(zone, group, key, ""); }
               catch (error) {
@@ -290,7 +314,7 @@ export function CustomerCart() {
             }, async () => {
               await resource.invalidate([customerResources.orders], false, false);
               return await resource.reconcile();
-            }, "Order placed.", async () => {
+            }, delivery ? `Order placed for ${deliveryDateTime(delivery)} · IST.` : "Order placed.", async () => {
               await resource.invalidate([customerResources.orders], false, false);
               return await resource.retry();
             });

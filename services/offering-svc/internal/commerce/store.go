@@ -316,6 +316,20 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		}
 	}
 	order.ProviderID, order.Currency = providerID, currency
+	// Scheduled Water Can requires the shared cart, where the customer
+	// confirms a quote that includes the delivery window.
+	if _, water := slugs[waterCanSlug]; water {
+		if err := lockWaterSchedule(ctx, tx, order.OperatorAccountID, providerID, input.GeoZoneID); err != nil {
+			return Order{}, err
+		}
+		schedule, err := readWaterSchedule(ctx, tx, order.OperatorAccountID, providerID, input.GeoZoneID)
+		if err != nil {
+			return Order{}, err
+		}
+		if schedule.Version > 0 {
+			return Order{}, foundation.ErrConflict
+		}
+	}
 	if _, water := slugs[waterCanSlug]; water && len(slugs) == 1 {
 		if err := priceLegacyWaterOrder(ctx, tx, &order); err != nil {
 			return Order{}, err

@@ -21,6 +21,8 @@ func CoreManifest(commerceEnabled bool) []Descriptor {
 			"/api/provider/v1/offering/menu-zonity-prices",
 			"/api/provider/v1/offering/pricing-customers",
 			"/api/provider/v1/offering/zonity-coverage",
+			"/api/provider/v1/offering/water-schedule",
+			"/api/provider/v1/offering/water-delivery-day",
 		}})
 	}
 	return result

@@ -7,6 +7,7 @@ import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHea
 import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, type Zonity } from "../commerce/api";
+import { WaterScheduleEditor } from "../commerce/WaterDeliverySchedule";
 import { useNearbyProviderZonities } from "../commerce/useNearbyProviderZonities";
 import type { CatalogOffering, ProviderSummary, ProviderZonitySearch } from "./api/types";
 import { offeringStatus } from "./OfferingRow";
@@ -45,6 +46,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
   });
   const action = useAction();
   const [changedZone, setChangedZone] = useState("");
+  const [schedule, setSchedule] = useState<{ zone: Zonity; opener: HTMLButtonElement }>();
   const offerings = catalog.data?.filter(offering => offering.menu_enabled && (offering.enabled || offering.participation)) ?? [];
   const configured = new Map<string, Set<string>>();
   for (const entry of coverage.data?.enabled ?? []) {
@@ -86,6 +88,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
       {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} outside={outsideIDs.has(zone.id)}
         offerings={offerings} configured={configured.get(zone.id)} disabled={disabled}
         onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)}
+        onSchedule={canManage ? opener => setSchedule({ zone, opener }) : undefined}
         feedback={zone.id === changedZone ? feedback : undefined} />)}
     </ul>}
     {ready && resource.data?.total === 0 && !resource.error && !coverage.error && !catalog.error &&
@@ -94,12 +97,15 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
     {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
     {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
     {(!ready || !zonities.some(zone => zone.id === changedZone)) && feedback}
+    {schedule && <WaterScheduleEditor provider={providerID} zonity={schedule.zone} opener={schedule.opener}
+      onClose={() => setSchedule(undefined)} />}
   </div>;
 }
 
-function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onToggle, feedback }: {
+function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onToggle, onSchedule, feedback }: {
   zone: Zonity; offerings: CatalogOffering[]; configured?: Set<string>; disabled: boolean;
-  outside: boolean; onToggle: (slug: string, enabled: boolean) => void; feedback?: React.ReactNode;
+  outside: boolean; onToggle: (slug: string, enabled: boolean) => void;
+  onSchedule?: (opener: HTMLButtonElement) => void; feedback?: React.ReactNode;
 }) {
   const enabledCount = offerings.filter(offering => configured?.has(offering.slug) && isEnabledMenuOffering(offering)).length;
   const serving = enabledCount > 0;
@@ -109,6 +115,9 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
       <summary className="provider-zonity-card__summary">
         <span className="provider-zonity-card__name">
           <strong>{zone.name}</strong>
+          {zone.distance_km !== undefined && <span className="workspace-muted">
+            {new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zone.distance_km)} km to centre
+          </span>}
           {outside && <span className="workspace-muted">Outside serving radius</span>}
         </span>
         <StatusBadge status={serving ? "enabled" : "disabled"} label={`${enabledCount} enabled`} />
@@ -120,7 +129,12 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
           const available = isEnabledMenuOffering(offering);
           const status = offeringStatus(offering);
           return <li className="offering-menu-row" key={offering.slug}>
-            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable this item first" : status.label}</p>}</div>
+            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable this item first" : status.label}</p>}
+              {offering.slug === "water-can" && available && enabled && onSchedule && <div>
+                <button type="button" className="button button--secondary" disabled={disabled}
+                  aria-label={`Delivery schedule for ${zone.name}`} onClick={event => onSchedule(event.currentTarget)}>Delivery schedule</button>
+              </div>}
+            </div>
             <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
               onChange={() => onToggle(offering.slug, !enabled)} />
           </li>;

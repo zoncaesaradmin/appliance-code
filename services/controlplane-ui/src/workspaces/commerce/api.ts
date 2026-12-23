@@ -16,10 +16,14 @@ type ZonityPricePage = operations["listProviderMenuZonityPrices"]["responses"][2
 type WaterKhata = components["schemas"]["WaterKhataStatement"];
 type WaterPayment = operations["recordProviderWaterKhataPayment"]["requestBody"]["content"]["application/json"];
 export type Zonity = components["schemas"]["OfferingZonityOption"];
-export type Menu = { provider_id: string; provider_name: string; offering_slug: string; name: string };
+export type WaterSchedule = components["schemas"]["WaterSchedule"];
+export type WaterWindow = components["schemas"]["WaterWindow"];
+export type WaterAvailability = components["schemas"]["WaterAvailability"];
+export type WaterDay = components["schemas"]["WaterDeliveryDay"];
+export type Menu = components["schemas"]["OfferingMenuSummary"];
 export type MenuPage = { menus: Menu[]; items: MenuItem[]; next_cursor?: string; next_item?: string };
 export type CartLine = MenuItem & { quantity: number; available: boolean };
-export type CartGroup = { provider_id: string; provider_name?: string; currency: string; total_minor: number; quote: string; available: boolean };
+export type CartGroup = components["schemas"]["OfferingCartGroup"];
 export type Cart = { version: number; lines: CartLine[]; groups: CartGroup[] };
 export type DeliveredLine = { line_number: number; quantity: number };
 export type Order = {
@@ -27,9 +31,10 @@ export type Order = {
   status: string; fulfillment_details: string; currency: string; total_minor: number; created_at: string;
   feedback?: { rating?: number; not_served: boolean; comment: string };
   delivered_total_minor?: number;
+  water_delivery?: WaterWindow;
   lines: { line_number: number; offering_name: string; quantity: number; unit_price_minor: number; line_total_minor: number; ordered_quantity?: number; delivered_quantity?: number }[];
 };
-export type WorkFilters = { offering: string; status: string };
+export type WorkFilters = { offering: string; status: string; run?: WaterWindow & { zone: string; name: string } };
 export type OrderPage = { orders: Order[]; next_cursor?: string; summary?: { total: number; in_progress: number; completed: number } };
 
 const base = import.meta.env.VITE_CONTROL_PLANE_BASE_URL || "";
@@ -74,7 +79,13 @@ export const commerceAPI = {
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   saveProduct: (input: MenuProductUpdate) => call<{ items: MenuItem[] }>("provider", "menu-products", {}, { method: "POST", body: input }),
   deleteProduct: (provider: string, slug: string, product: string) => call<void>("provider", "menu-products", {}, { method: "DELETE", body: { provider_id: provider, offering_slug: slug, product_id: product } }),
-  work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", { provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor }, { signal }),
+  waterSchedule: (provider: string, zone: string, signal?: AbortSignal) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { signal }),
+  saveWaterSchedule: (provider: string, zone: string, body: WaterSchedule) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { method: "PUT", body }),
+  waterDeliveryDay: (provider: string, date: string, signal?: AbortSignal) => call<WaterDay>("provider", "water-delivery-day", { provider_id: provider, date }, { signal }),
+  work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", {
+    provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor,
+    run_zone: filters.run?.zone ?? "", run_start: filters.run?.start ?? "", run_end: filters.run?.end ?? ""
+  }, { signal }),
   setStatus: (provider: string, item: Order, next: string, delivered?: DeliveredLine[]) => call<void>("provider", "work", {}, {
     method: "PATCH", body: { provider_id: provider, order_id: item.id, status: item.status, next_status: next, delivered_lines: delivered }
   })

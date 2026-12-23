@@ -155,3 +155,16 @@ CREATE TABLE IF NOT EXISTS offering_water_khata_payments (
     recorded_by text NOT NULL, recorded_at timestamptz NOT NULL,
     PRIMARY KEY (account_id,user_id,provider_id,currency,request_key)
 );
+
+CREATE TABLE IF NOT EXISTS offering_water_schedules (
+    account_id text NOT NULL, provider_id text NOT NULL, zone_id text NOT NULL,
+    version bigint NOT NULL CHECK (version > 0), settings jsonb NOT NULL,
+    PRIMARY KEY (account_id,provider_id,zone_id)
+);
+CREATE TABLE IF NOT EXISTS offering_water_order_windows (
+    order_id text PRIMARY KEY REFERENCES offering_orders(id),
+    window_start timestamptz NOT NULL, window_end timestamptz NOT NULL,
+    CHECK (window_start < window_end)
+);
+CREATE INDEX IF NOT EXISTS offering_water_order_windows_start_idx
+    ON offering_water_order_windows (window_start,order_id);

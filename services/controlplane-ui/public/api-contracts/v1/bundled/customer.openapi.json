@@ -719,6 +719,48 @@
           }
         }
       },
+      "WaterWindow": {
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WaterAvailability": {
+        "type": "object",
+        "required": [
+          "state",
+          "windows"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "available",
+              "paused",
+              "no_windows"
+            ]
+          },
+          "windows": {
+            "type": "array",
+            "maxItems": 3,
+            "description": "Earliest eligible windows first. Orders close one hour before a window starts.",
+            "items": {
+              "$ref": "#/components/schemas/WaterWindow"
+            }
+          }
+        }
+      },
       "OfferingMenuSummary": {
         "type": "object",
         "required": [
@@ -728,6 +770,9 @@
           "name"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterAvailability"
+          },
           "provider_id": {
             "type": "string"
           },
@@ -844,6 +889,9 @@
           "available"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterAvailability"
+          },
           "provider_id": {
             "type": "string"
           },
@@ -967,6 +1015,9 @@
           "lines"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterWindow"
+          },
           "id": {
             "type": "string"
           },

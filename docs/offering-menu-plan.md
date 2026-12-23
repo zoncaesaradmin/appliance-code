@@ -40,6 +40,30 @@ Start with the offerings the operator makes available in the selected zonity. An
 
 ## Customer workflow
 
+### Water Can delivery schedules
+
+Provider admins manage one Water Can schedule per provider and Zonity. The
+editor shows the selected Zonity, enabled setting, weekly windows and date
+exceptions. A weekly window can apply to several weekdays and can be disabled
+independently. An exception replaces the entire local day. An empty exception
+closes the day and removing the exception restores its weekly windows.
+Overlapping active windows and overnight windows are rejected.
+
+Times use India Standard Time. Orders close one hour before a window starts.
+A configured schedule that is paused or has no eligible window blocks new
+orders and retains the customer's cart. Existing unscheduled checkout remains
+available where no schedule has been saved. Checkout validates the quote
+against the next window under the same database lock used by schedule edits
+and saves the occurrence on the order in the checkout transaction. Idempotent
+retries return the original receipt.
+
+The supplier menu shows up to three upcoming windows. The cart confirms the
+first, and Activity shows the recorded window. Provider **Work → Delivery
+schedule** shows an entire date across Zonities, including empty planned
+windows and bookings retained after a schedule change. Past dates show booked
+windows. Each run shows order and can counts and links to its orders. Distances
+use the straight line from the saved provider location to each Zonity centre.
+
 ### Water Can rates
 
 `offering-svc` keeps the menu variant's default price. It stores a Zonity

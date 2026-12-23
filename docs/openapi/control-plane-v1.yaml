@@ -3557,6 +3557,141 @@ components:
           type: array
           items:
             type: string
+    WaterHours:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+        end:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+    WaterSchedule:
+      type: object
+      required:
+        - version
+        - enabled
+        - weekly
+        - exceptions
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: Use the returned version when replacing the schedule.
+        enabled:
+          type: boolean
+        weekly:
+          type: array
+          maxItems: 56
+          items:
+            allOf:
+              - $ref: '#/components/schemas/WaterHours'
+              - type: object
+                required:
+                  - days
+                  - enabled
+                properties:
+                  days:
+                    type: array
+                    minItems: 1
+                    maxItems: 7
+                    uniqueItems: true
+                    items:
+                      type: integer
+                      minimum: 0
+                      maximum: 6
+                    description: Sunday is 0 and Saturday is 6.
+                  enabled:
+                    type: boolean
+        exceptions:
+          type: array
+          maxItems: 366
+          items:
+            type: object
+            required:
+              - date
+              - windows
+            properties:
+              date:
+                type: string
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+                description: Local date in India Standard Time.
+              windows:
+                type: array
+                maxItems: 24
+                description: Replaces the entire day. An empty array closes it.
+                items:
+                  $ref: '#/components/schemas/WaterHours'
+    WaterWindow:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+    WaterAvailability:
+      type: object
+      required:
+        - state
+        - windows
+      properties:
+        state:
+          type: string
+          enum:
+            - available
+            - paused
+            - no_windows
+        windows:
+          type: array
+          maxItems: 3
+          description: Earliest eligible windows first. Orders close one hour before a window starts.
+          items:
+            $ref: '#/components/schemas/WaterWindow'
+    WaterDeliveryDay:
+      type: object
+      required:
+        - date
+        - runs
+      properties:
+        date:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+        runs:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/WaterWindow'
+              - type: object
+                required:
+                  - zonity
+                  - scheduled
+                  - orders
+                  - open_orders
+                  - cans
+                properties:
+                  zonity:
+                    $ref: '#/components/schemas/OfferingZonityOption'
+                  scheduled:
+                    type: boolean
+                    description: The current schedule still contains this window.
+                  orders:
+                    type: integer
+                    minimum: 0
+                  open_orders:
+                    type: integer
+                    minimum: 0
+                  cans:
+                    type: integer
+                    minimum: 0
+                    description: Ordered cans excluding declined and cancelled orders.
     OfferingMenuSummary:
       type: object
       required:
@@ -3565,6 +3700,8 @@ components:
         - offering_slug
         - name
       properties:
+        water_delivery:
+          $ref: '#/components/schemas/WaterAvailability'
         provider_id:
           type: string
         provider_name:
@@ -3659,6 +3796,8 @@ components:
         - quote
         - available
       properties:
+        water_delivery:
+          $ref: '#/components/schemas/WaterAvailability'
         provider_id:
           type: string
         provider_name:
@@ -3746,6 +3885,8 @@ components:
         - created_at
         - lines
       properties:
+        water_delivery:
+          $ref: '#/components/schemas/WaterWindow'
         id:
           type: string
         purchase_id:
@@ -10336,6 +10477,21 @@ paths:
               - fulfilled
               - declined
               - cancelled
+        - name: run_zone
+          in: query
+          schema:
+            type: string
+          description: Supply all three run parameters to select one saved delivery window.
+        - name: run_start
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: run_end
+          in: query
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: Successful response.
@@ -11180,6 +11336,222 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/zonity-coverage
+  /api/provider/v1/offering/water-schedule:
+    get:
+      operationId: getProviderWaterSchedule
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: zonity_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Water Can delivery settings or runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterSchedule'
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-schedule
+    put:
+      operationId: saveProviderWaterSchedule
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: zonity_id
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WaterSchedule'
+      responses:
+        '200':
+          description: Water Can delivery settings or runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterSchedule'
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-schedule
+  /api/provider/v1/offering/water-delivery-day:
+    get:
+      operationId: getProviderWaterDeliveryDay
+      security:
+        - providerSession: []
+      parameters:
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+      responses:
+        '200':
+          description: Water Can delivery settings or runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaterDeliveryDay'
+        '400':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Request rejected.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences:
+          - provider
+        permissions: []
+        capabilities:
+          - commerce
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-delivery-day
   /api/provider/v1/offering/menu-products:
     delete:
       operationId: deleteProviderMenuProduct

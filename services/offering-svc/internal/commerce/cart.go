@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"appliance-code/services/offering-svc/internal/foundation"
@@ -32,12 +33,13 @@ type CartView struct {
 }
 
 type CartGroup struct {
-	ProviderID   string `json:"provider_id"`
-	ProviderName string `json:"provider_name,omitempty"`
-	Currency     string `json:"currency"`
-	Total        int64  `json:"total_minor"`
-	Quote        string `json:"quote"`
-	Available    bool   `json:"available"`
+	ProviderID    string             `json:"provider_id"`
+	ProviderName  string             `json:"provider_name,omitempty"`
+	Currency      string             `json:"currency"`
+	Total         int64              `json:"total_minor"`
+	Quote         string             `json:"quote"`
+	Available     bool               `json:"available"`
+	WaterDelivery *WaterAvailability `json:"water_delivery,omitempty"`
 }
 
 type CartChange struct {
@@ -119,6 +121,27 @@ func (s *PostgresStore) Cart(ctx context.Context, user, zone string) (CartView, 
 	if err != nil {
 		return out, err
 	}
+	waterProviders := make(map[string]bool)
+	for _, line := range lines {
+		if line.Slug == waterCanSlug {
+			waterProviders[line.ProviderID] = true
+		}
+	}
+	if len(waterProviders) > 0 {
+		deliveries, err := s.waterAvailability(ctx, foundation.OperatorAccount(ctx), zone, slices.Sorted(maps.Keys(waterProviders)))
+		if err != nil {
+			return out, err
+		}
+		for i := range out.Groups {
+			group := &out.Groups[i]
+			for _, line := range lines {
+				if line.ProviderID == group.ProviderID && line.Currency == group.Currency && line.Slug == waterCanSlug {
+					group.applyWaterDelivery(deliveries[group.ProviderID])
+					break
+				}
+			}
+		}
+	}
 	if lookup, ok := s.policy.(interface {
 		ProviderDisplayName(context.Context, string) (string, error)
 	}); ok {
@@ -129,6 +152,23 @@ func (s *PostgresStore) Cart(ctx context.Context, user, zone string) (CartView, 
 		}
 	}
 	return out, nil
+}
+
+// Include the reviewed occurrence in the quote. Preserve the existing quote
+// for providers using unscheduled ordering.
+func (group *CartGroup) applyWaterDelivery(delivery *WaterAvailability) {
+	if delivery == nil {
+		return
+	}
+	group.WaterDelivery = delivery
+	if len(delivery.Windows) == 0 {
+		group.Available = false
+		return
+	}
+	window := delivery.Windows[0]
+	quote := group.Quote + ":" + window.Start.Format(time.RFC3339) + ":" + window.End.Format(time.RFC3339)
+	hash := sha256.Sum256([]byte(quote))
+	group.Quote = hex.EncodeToString(hash[:])
 }
 
 func readCartLines(ctx context.Context, tx *sql.Tx, scope []any) ([]CartLine, error) {
@@ -402,7 +442,22 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 	if err != nil {
 		return receipt, err
 	}
-	if len(view.Groups) != 1 || view.Groups[0].Quote != in.Quote {
+	if len(view.Groups) != 1 {
+		return receipt, foundation.ErrConflict
+	}
+	group := &view.Groups[0]
+	if _, water := eligibility[waterCanSlug]; water {
+		account := foundation.OperatorAccount(ctx)
+		if err := lockWaterSchedule(ctx, tx, account, in.Provider, in.Zone); err != nil {
+			return receipt, err
+		}
+		schedule, err := readWaterSchedule(ctx, tx, account, in.Provider, in.Zone)
+		if err != nil {
+			return receipt, err
+		}
+		group.applyWaterDelivery(schedule.availability(time.Now()))
+	}
+	if !group.Available || group.Quote != in.Quote {
 		return receipt, foundation.ErrConflict
 	}
 	receipt.ID, err = newID()
@@ -461,6 +516,12 @@ func (s *PostgresStore) Checkout(ctx context.Context, user, key, channel, correl
 		o := orders[slug]
 		if err = insertOrder(ctx, tx, o); err != nil {
 			return receipt, err
+		}
+		if slug == waterCanSlug && group.WaterDelivery != nil {
+			window := group.WaterDelivery.Windows[0]
+			if _, err = tx.ExecContext(ctx, `INSERT INTO offering_water_order_windows(order_id,window_start,window_end) VALUES($1,$2,$3)`, o.ID, window.Start, window.End); err != nil {
+				return receipt, err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO offering_purchase_orders(order_id,purchase_id,catalog_slug) VALUES($1,$2,$3)`, o.ID, receipt.ID, slug); err != nil {
 			return receipt, err

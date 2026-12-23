@@ -37,10 +37,11 @@ type MenuUpdate struct {
 }
 
 type MenuSummary struct {
-	ProviderID   string `json:"provider_id"`
-	ProviderName string `json:"provider_name"`
-	Slug         string `json:"offering_slug"`
-	Name         string `json:"name"`
+	ProviderID    string             `json:"provider_id"`
+	ProviderName  string             `json:"provider_name"`
+	Slug          string             `json:"offering_slug"`
+	Name          string             `json:"name"`
+	WaterDelivery *WaterAvailability `json:"water_delivery,omitempty"`
 }
 
 type MenuPage struct {
@@ -418,6 +419,23 @@ func (s *PostgresStore) CustomerMenus(ctx context.Context, user, zone, slug, pro
 		}
 		if out.Next != "" || len(batch) < size {
 			break
+		}
+	}
+	var waterProviders []string
+	for _, menu := range out.Menus {
+		if menu.Slug == waterCanSlug {
+			waterProviders = append(waterProviders, menu.ProviderID)
+		}
+	}
+	if len(waterProviders) > 0 {
+		deliveries, err := s.waterAvailability(ctx, foundation.OperatorAccount(ctx), zone, waterProviders)
+		if err != nil {
+			return out, err
+		}
+		for i := range out.Menus {
+			if out.Menus[i].Slug == waterCanSlug {
+				out.Menus[i].WaterDelivery = deliveries[out.Menus[i].ProviderID]
+			}
 		}
 	}
 	if len(out.Menus) == 1 && out.Next == "" && slug != "" && after == "" {

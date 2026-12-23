@@ -2640,6 +2640,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provider/v1/offering/water-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProviderWaterSchedule"];
+        put: operations["saveProviderWaterSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/provider/v1/offering/water-delivery-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProviderWaterDeliveryDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/provider/v1/offering/menu-products": {
         parameters: {
             query?: never;
@@ -4614,7 +4646,52 @@ export interface components {
             version: number;
             zonities?: string[];
         };
+        WaterHours: {
+            start: string;
+            end: string;
+        };
+        WaterSchedule: {
+            /** @description Use the returned version when replacing the schedule. */
+            version: number;
+            enabled: boolean;
+            weekly: (components["schemas"]["WaterHours"] & {
+                /** @description Sunday is 0 and Saturday is 6. */
+                days: number[];
+                enabled: boolean;
+            })[];
+            exceptions: {
+                /** @description Local date in India Standard Time. */
+                date: string;
+                /** @description Replaces the entire day. An empty array closes it. */
+                windows: components["schemas"]["WaterHours"][];
+            }[];
+        };
+        WaterWindow: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        WaterAvailability: {
+            /** @enum {string} */
+            state: "available" | "paused" | "no_windows";
+            /** @description Earliest eligible windows first. Orders close one hour before a window starts. */
+            windows: components["schemas"]["WaterWindow"][];
+        };
+        WaterDeliveryDay: {
+            date: string;
+            runs: (components["schemas"]["WaterWindow"] & {
+                zonity: components["schemas"]["OfferingZonityOption"];
+                /** @description The current schedule still contains this window. */
+                scheduled: boolean;
+                orders: number;
+                open_orders: number;
+                /** @description Ordered cans excluding declined and cancelled orders. */
+                cans: number;
+            })[];
+        };
         OfferingMenuSummary: {
+            water_delivery?: components["schemas"]["WaterAvailability"];
             provider_id: string;
             provider_name: string;
             offering_slug: string;
@@ -4647,6 +4724,7 @@ export interface components {
             available: boolean;
         };
         OfferingCartGroup: {
+            water_delivery?: components["schemas"]["WaterAvailability"];
             provider_id: string;
             provider_name?: string;
             currency: string;
@@ -4676,6 +4754,7 @@ export interface components {
             id: string;
         };
         OfferingWorkItem: {
+            water_delivery?: components["schemas"]["WaterWindow"];
             id: string;
             purchase_id: string;
             provider_id: string;
@@ -10417,6 +10496,10 @@ export interface operations {
                 offering_slug?: string;
                 /** @description The open filter includes submitted, acknowledged and accepted orders. */
                 status?: "open" | "submitted" | "acknowledged" | "accepted" | "fulfilled" | "declined" | "cancelled";
+                /** @description Supply all three run parameters to select one saved delivery window. */
+                run_zone?: string;
+                run_start?: string;
+                run_end?: string;
             };
             header?: never;
             path?: never;
@@ -11301,6 +11384,241 @@ export interface operations {
             };
             /** @description Request rejected. */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProviderWaterSchedule: {
+        parameters: {
+            query: {
+                provider_id: string;
+                zonity_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Water Can delivery settings or runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterSchedule"];
+                };
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    saveProviderWaterSchedule: {
+        parameters: {
+            query: {
+                provider_id: string;
+                zonity_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaterSchedule"];
+            };
+        };
+        responses: {
+            /** @description Water Can delivery settings or runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterSchedule"];
+                };
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProviderWaterDeliveryDay: {
+        parameters: {
+            query: {
+                provider_id: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Water Can delivery settings or runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterDeliveryDay"];
+                };
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

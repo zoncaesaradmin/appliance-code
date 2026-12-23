@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/services/offering-svc/internal/commerce"
@@ -14,6 +15,9 @@ import (
 )
 
 type MenuStore interface {
+	WaterSchedule(context.Context, string, string, string) (commerce.WaterSchedule, error)
+	SaveWaterSchedule(context.Context, string, string, string, commerce.WaterSchedule) (commerce.WaterSchedule, error)
+	WaterDeliveryDay(context.Context, string, string, string) (commerce.WaterDeliveryDay, error)
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)
@@ -381,7 +385,17 @@ func (h Handler) providerWork(w http.ResponseWriter, r *http.Request) {
 		if writeOfferingError(w, r, err) {
 			return
 		}
-		out, err := h.Menus.Work(foundation.WithOperatorAccount(r.Context(), account), actor, provider, commerce.WorkQuery{Cursor: q.Get("cursor"), Slug: q.Get("offering_slug"), Status: q.Get("status")})
+		filters := commerce.WorkQuery{Cursor: q.Get("cursor"), Slug: q.Get("offering_slug"), Status: q.Get("status")}
+		if zone, start, end := q.Get("run_zone"), q.Get("run_start"), q.Get("run_end"); zone != "" || start != "" || end != "" {
+			from, startErr := time.Parse(time.RFC3339, start)
+			to, endErr := time.Parse(time.RFC3339, end)
+			if zone == "" || startErr != nil || endErr != nil {
+				writeOfferingError(w, r, foundation.ErrInvalid)
+				return
+			}
+			filters.Run = &commerce.WaterRunFilter{Zone: zone, WaterWindow: commerce.WaterWindow{Start: from, End: to}}
+		}
+		out, err := h.Menus.Work(foundation.WithOperatorAccount(r.Context(), account), actor, provider, filters)
 		if !writeOfferingError(w, r, err) {
 			status(w, 200, out)
 		}

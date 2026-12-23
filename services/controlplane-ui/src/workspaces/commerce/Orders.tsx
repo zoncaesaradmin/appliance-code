@@ -11,6 +11,8 @@ import { providerResources } from "../provider/resources";
 import { useProviderOfferings } from "../provider/useOfferings";
 import { commerceAPI, money, type DeliveredLine, type Order, type OrderPage, type WorkFilters } from "./api";
 import { orderStatusLabel, orderStatusLabels } from "./orderStatus";
+import { WaterDeliveryDayView } from "./WaterDeliverySchedule";
+import { deliveryDateTime, todayInIndia } from "./waterDeliveryTime";
 import { WaterKhata } from "./WaterKhata";
 import { WaterOrderAdjustment } from "./WaterPricing";
 import "./commerce.css";
@@ -26,15 +28,18 @@ export function ProviderWork({ provider, canFulfill, canManage }: {
   const { catalog } = useProviderOfferings(provider);
   const query = new URLSearchParams(window.location.search);
   const requested = query.get("status");
+  const [view, setView] = useState<"orders" | "schedule">("orders");
+  const [date, setDate] = useState(todayInIndia);
   const [filters, setFilters] = useState<WorkFilters>({
     offering: query.get("offering") ?? "",
     status: requested !== null && (requested === "" || Object.hasOwn(orderStatusLabels, requested)) ? requested : "open"
   });
   const offerings = new Map(catalog.data?.map(item => [item.slug, item.name]));
-  const { offering, status } = filters;
+  const { offering, status, run } = filters;
   const load = useCallback((cursor: string, signal?: AbortSignal, selectedStatus = status) =>
-    commerceAPI.work(provider, { offering, status: selectedStatus }, cursor, signal), [provider, offering, status]);
+    commerceAPI.work(provider, { offering, status: selectedStatus, run }, cursor, signal), [provider, offering, status, run]);
   const resource = useResource<(OrderPage & { openFilterUnavailable?: true }) | null>(async signal => {
+    if (view === "schedule") return null;
     try { return await load("", signal); }
     catch (error) {
       if (error instanceof ApiError) {
@@ -46,14 +51,30 @@ export function ProviderWork({ provider, canFulfill, canManage }: {
       }
       throw error;
     }
-  }, { key: ["provider", "orders", provider, filters.offering, filters.status], staleTime: 0 });
+  }, { key: ["provider", "orders", provider, offering, status, run?.zone ?? "", run?.start ?? "", run?.end ?? "", view], staleTime: 0 });
   const openFilterUnavailable = !!resource.data?.openFilterUnavailable;
   const effectiveStatus = openFilterUnavailable ? "" : status;
   const loadMore = useCallback((cursor: string, signal?: AbortSignal) =>
     load(cursor, signal, effectiveStatus), [load, effectiveStatus]);
-  return <OrderListContent key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} canManage={canManage}
-    filters={{ offering, status: effectiveStatus }} offerings={offerings} onFilter={setFilters}
-    openFilterUnavailable={openFilterUnavailable} resource={resource} loadMore={loadMore} />;
+  const water = catalog.data?.some(item => item.slug === "water-can" && (item.enabled || item.participation)) ||
+    resource.data?.orders.some(order => order.offering_slug === "water-can");
+  return <>
+    {(water || view === "schedule") && <div className="workspace-page">
+      <div className="workspace-actions" role="group" aria-label="Work view">
+        <button type="button" className="button button--secondary" aria-pressed={view === "orders"} onClick={() => setView("orders")}>Orders</button>
+        <button type="button" className="button button--secondary" aria-pressed={view === "schedule"} onClick={() => setView("schedule")}>Delivery schedule</button>
+      </div>
+      {view === "schedule" && <WaterDeliveryDayView provider={provider} date={date} setDate={setDate} canManage={canManage}
+        onOrders={item => {
+          setFilters({ offering: "water-can", status: "", run: { start: item.start, end: item.end, zone: item.zonity.id, name: item.zonity.name } });
+          setView("orders");
+        }} />}
+    </div>}
+    {view === "orders" && <OrderListContent key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} canManage={canManage}
+      filters={{ offering, status: effectiveStatus, run }} offerings={offerings}
+      onFilter={next => setFilters({ ...next, run: next.offering === "water-can" ? next.run : undefined })}
+      openFilterUnavailable={openFilterUnavailable} resource={resource} loadMore={loadMore} />}
+  </>;
 }
 
 export function OrderList() {
@@ -77,6 +98,8 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
   const [refreshingOrders, setRefreshingOrders] = useState(false);
   const [pageError, setPageError] = useState("");
   const activeRefresh = useRef<AbortController>();
+  const runHeading = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (filters.run) runHeading.current?.focus(); }, [filters.run]);
   const cursor = pages.length ? pages.at(-1)?.next_cursor : resource.data?.next_cursor;
   const action = useAction();
   const { retry } = resource;
@@ -150,7 +173,7 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
     const refresh = async () => { setPages([]); return await retry(); };
     void action.run(() => commerceAPI.setStatus(provider, order, next, delivered), async () => {
       setCompleting(undefined);
-      await resource.invalidate([providerResources.orderStatistics(provider), ["provider", "orders", provider]], false, false);
+      await resource.invalidate([providerResources.orderStatistics(provider), ["provider", "orders", provider], ["provider", "water-delivery-day", provider]], false, false);
       return await refresh();
     }, "Status updated.", refresh);
   }
@@ -160,6 +183,10 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
     {provider ? <h1 className="sr-only">Work</h1> : <WorkspacePageHeading title="Activity" />}
     {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
     {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
+    {provider && filters.run && <div className="workspace-actions">
+      <p ref={runHeading} tabIndex={-1}>{filters.run.name} · {deliveryDateTime(filters.run)}</p>
+      <button type="button" className="button button--secondary" onClick={() => onFilter?.({ ...filters, run: undefined })}>Show all windows</button>
+    </div>}
     {provider && (resource.data || filtered) && onFilter && <div className="provider-work__filters" role="group" aria-label="Order filters">
       <label className="workspace-field">Product or service<select className="workspace-input" value={filters.offering} onChange={event => onFilter({ ...filters, offering: event.target.value })}><option value="">All</option>{[...availableOfferings].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="workspace-field">Status<select className="workspace-input" value={filters.status} onChange={event => onFilter({ ...filters, status: event.target.value })}>
@@ -177,7 +204,7 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
         <summary><span className="customer-order__summary">
           <strong className="workspace-row__title">{order.offering_name}</strong><span className="sr-only"> · </span>
           <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
-        </span>{order.delivered_total_minor !== undefined && <>{" "}<DeliveryQuantity lines={order.lines} /></>}</summary>
+        </span>{order.water_delivery && <p>Delivery {deliveryDateTime(order.water_delivery)} · IST</p>}{order.delivered_total_minor !== undefined && <>{" "}<DeliveryQuantity lines={order.lines} /></>}</summary>
         <div className="customer-order__details">
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}

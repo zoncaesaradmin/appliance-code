@@ -307,3 +307,119 @@ test("Menus blocks a stale edit after reconciling an item conflict", async ({ pa
   await expect(name).toHaveValue("Wash and fold updated");
   await expect(save).toBeEnabled();
 });
+
+test("Water Can providers edit a Zonity schedule and open a delivery run for the whole day", async ({ page, arrange }) => {
+  await arrange({ journey: "coverage" });
+  const water = { slug: "water-can", name: "Water Can", menu_enabled: true, enabled: true, participation: { status: "approved", enabled: true } };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => route.fulfill({ json: { offerings: [water] } }));
+  const zone = { id: "greenwood", name: locality, distance_km: 2.4 };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/menu-zonities", route => route.fulfill({ json: { total: 1, zonities: [zone] } }));
+  await page.route(url => url.pathname === "/api/provider/v1/offering/zonity-coverage", route => route.fulfill({
+    json: { enabled: [{ zonity_id: zone.id, offering_slug: water.slug }], outside_range: [] }
+  }));
+  let schedule = {
+    version: 1, enabled: true, exceptions: [] as { date: string; windows: unknown[] }[],
+    weekly: [{ start: "07:00", end: "09:00", days: [1, 3], enabled: true }]
+  };
+  await page.route(url => url.pathname === "/api/provider/v1/offering/water-schedule", route => {
+    expect(new URL(route.request().url()).searchParams.get("zonity_id")).toBe(zone.id);
+    if (route.request().method() === "PUT") {
+      const input = route.request().postDataJSON();
+      expect(input.version).toBe(schedule.version);
+      schedule = { ...input, version: input.version + 1 };
+    }
+    return route.fulfill({ json: schedule });
+  });
+  const runs = [
+    { zonity: zone, start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z", scheduled: true, orders: 0, open_orders: 0, cans: 0 },
+    { zonity: { id: "river", name: "River Court", distance_km: 1.3 }, start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z",
+      scheduled: false, orders: 2, open_orders: 1, cans: 6 },
+  ];
+  await page.route(url => url.pathname === "/api/provider/v1/offering/water-delivery-day", route => {
+    const date = new URL(route.request().url()).searchParams.get("date");
+    return route.fulfill({ json: { date, runs: date === "2027-01-04" ? runs : [] } });
+  });
+  await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.has("run_zone")) {
+      expect(query.get("run_zone")).toBe("river");
+      expect(query.get("run_start")).toBe(runs[1].start);
+      expect(query.get("run_end")).toBe(runs[1].end);
+    }
+    return route.fulfill({ json: { orders: [] } });
+  });
+  await page.setViewportSize(narrow);
+  await page.goto("/provider/zonities");
+  await page.getByText(locality, { exact: true }).click();
+  const opener = page.getByRole("button", { name: `Delivery schedule for ${locality}` });
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Delivery schedule" });
+  await expect(dialog.getByRole("checkbox", { name: "Take scheduled orders" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Add weekly window" }).click();
+  const evening = dialog.getByRole("group", { name: "Weekly window 2" });
+  await evening.getByLabel("Start time").fill("17:00");
+  await evening.getByLabel("End time").fill("19:00");
+  await evening.getByRole("checkbox", { name: "Wed" }).check();
+  await dialog.getByRole("button", { name: "Add date exception" }).click();
+  await dialog.getByRole("group", { name: "Date exception 1" }).getByLabel("Date", { exact: true }).fill("2027-01-04");
+  await dialog.getByRole("button", { name: "Save schedule" }).click();
+  await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
+  expect(schedule.weekly.map(window => window.start)).toEqual(["07:00", "17:00"]);
+  expect(schedule.exceptions).toEqual([{ date: "2027-01-04", windows: [] }]);
+  await noOverflow(page);
+  await capture(page, "water-schedule-editor-320");
+  await dialog.getByRole("checkbox", { name: "Take scheduled orders" }).uncheck();
+  await dialog.getByRole("button", { name: "Save schedule" }).click();
+  await expect.poll(() => schedule.enabled).toBe(false);
+  await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+
+  await page.goto("/provider/work");
+  await page.getByRole("button", { name: "Delivery schedule", exact: true }).click();
+  await page.getByLabel("Delivery date").fill("2027-01-04");
+  const rows = page.getByRole("list", { name: "Delivery windows in time order" }).getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("2.4 km");
+  await expect(rows.last()).toContainText("River Court");
+  await expect(rows.last()).toContainText("2 orders · 6 cans");
+  await noOverflow(page);
+  await capture(page, "water-delivery-day-320");
+  await page.setViewportSize(desktop);
+  await capture(page, "water-delivery-day-1440");
+  await rows.last().getByRole("button", { name: /View orders/ }).press("Enter");
+  await expect(page.getByText(/River Court · Mon/)).toBeFocused();
+});
+
+test("Water Can checkout shows a changed delivery window and requires confirmation again", async ({ page, arrange }) => {
+  await arrange({ waterCanCart: true });
+  const window = { start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z" };
+  const later = { start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z" };
+  let attempts = 0;
+  await page.route(url => url.pathname === "/api/offering/v1/cart", async route => {
+    const item = { id: "refill", product_id: "refill", name: "Drinking water can", variant: "20 L", price_minor: 4000,
+      offering_slug: "water-can", provider_id: "water-supply", published: true, currency: "INR", quantity: 2, available: true };
+    return route.fulfill({ json: attempts >= 2 ? { version: 2, lines: [], groups: [] } : {
+      version: 1, lines: [item], groups: [{ provider_id: item.provider_id, provider_name: "Southside Water Supply",
+        available: true, currency: "INR", total_minor: 8000, quote: attempts ? "evening" : "morning",
+        water_delivery: { state: "available", windows: attempts ? [later] : [window] }
+      }]
+    } });
+  });
+  await page.route(url => url.pathname === "/api/offering/v1/purchases", route => {
+    expect(route.request().postDataJSON().quote).toBe(attempts ? "evening" : "morning");
+    attempts++;
+    return route.fulfill(attempts === 1 ? { status: 409, json: { detail: "The quote changed." } }
+      : { status: 201, json: { id: "scheduled-order" } });
+  });
+  await page.goto("/app/cart");
+  await expect(page.getByText("Next delivery")).toBeVisible();
+  const confirm = page.getByRole("button", { name: "Confirm order" });
+  await confirm.click();
+  await expect(page.getByRole("alert")).toContainText("Your delivery window changed");
+  await expect(confirm).toBeEnabled();
+  expect(attempts).toBe(1);
+  await confirm.click();
+  await expect(page.getByText(/Order placed for Mon/)).toBeVisible();
+  expect(attempts).toBe(2);
+});

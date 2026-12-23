@@ -5051,6 +5051,200 @@
           }
         }
       },
+      "WaterHours": {
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        }
+      },
+      "WaterSchedule": {
+        "type": "object",
+        "required": [
+          "version",
+          "enabled",
+          "weekly",
+          "exceptions"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Use the returned version when replacing the schedule."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "weekly": {
+            "type": "array",
+            "maxItems": 56,
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/WaterHours"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "days",
+                    "enabled"
+                  ],
+                  "properties": {
+                    "days": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      "description": "Sunday is 0 and Saturday is 6."
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "exceptions": {
+            "type": "array",
+            "maxItems": 366,
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "windows"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "description": "Local date in India Standard Time."
+                },
+                "windows": {
+                  "type": "array",
+                  "maxItems": 24,
+                  "description": "Replaces the entire day. An empty array closes it.",
+                  "items": {
+                    "$ref": "#/components/schemas/WaterHours"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "WaterWindow": {
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WaterAvailability": {
+        "type": "object",
+        "required": [
+          "state",
+          "windows"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "available",
+              "paused",
+              "no_windows"
+            ]
+          },
+          "windows": {
+            "type": "array",
+            "maxItems": 3,
+            "description": "Earliest eligible windows first. Orders close one hour before a window starts.",
+            "items": {
+              "$ref": "#/components/schemas/WaterWindow"
+            }
+          }
+        }
+      },
+      "WaterDeliveryDay": {
+        "type": "object",
+        "required": [
+          "date",
+          "runs"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/WaterWindow"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "zonity",
+                    "scheduled",
+                    "orders",
+                    "open_orders",
+                    "cans"
+                  ],
+                  "properties": {
+                    "zonity": {
+                      "$ref": "#/components/schemas/OfferingZonityOption"
+                    },
+                    "scheduled": {
+                      "type": "boolean",
+                      "description": "The current schedule still contains this window."
+                    },
+                    "orders": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "open_orders": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cans": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Ordered cans excluding declined and cancelled orders."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "OfferingMenuSummary": {
         "type": "object",
         "required": [
@@ -5060,6 +5254,9 @@
           "name"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterAvailability"
+          },
           "provider_id": {
             "type": "string"
           },
@@ -5194,6 +5391,9 @@
           "available"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterAvailability"
+          },
           "provider_id": {
             "type": "string"
           },
@@ -5317,6 +5517,9 @@
           "lines"
         ],
         "properties": {
+          "water_delivery": {
+            "$ref": "#/components/schemas/WaterWindow"
+          },
           "id": {
             "type": "string"
           },
