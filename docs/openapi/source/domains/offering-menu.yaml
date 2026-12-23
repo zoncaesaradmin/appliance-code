@@ -251,6 +251,7 @@ paths:
       security:
         - customerSession: []
       parameters:
+        - {name: delivery_updates, in: query, schema: {type: boolean}, description: Return only orders with a changed delivery window.}
         - name: cursor
           in: query
           required: false
@@ -1332,6 +1333,42 @@ paths:
         permissions: []
         capabilities: [commerce]
         implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/provider/v1/offering/water-delivery-day}
+    patch:
+      operationId: changeProviderWaterDayWindow
+      summary: Turn one delivery window on or off for the selected date.
+      security: [{providerSession: []}]
+      parameters:
+        - {name: provider_id, in: query, required: true, schema: {type: string}}
+        - {name: date, in: query, required: true, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WaterWindow'
+                - type: object
+                  required: [zonity_id, enabled]
+                  properties:
+                    zonity_id: {type: string}
+                    enabled: {type: boolean}
+      responses:
+        '204': {description: The dated window setting is saved. Turning off a window moves affected open orders to the next available window or marks them as waiting.}
+        '400': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '401': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '403': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: The window has started or is no longer in the plan for this date., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '413': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '415': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/provider/v1/offering/water-delivery-day}
   /api/provider/v1/offering/menu-products:
     delete:
       operationId: deleteProviderMenuProduct
@@ -1509,10 +1546,10 @@ components:
         end: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
     WaterSchedule:
       type: object
-      required: [version, enabled, weekly, exceptions]
+      description: Delivery windows for a provider in a Zonity. Zonity coverage controls whether the provider serves Water Can there. Without active windows, the provider takes orders without a delivery window.
+      required: [version, weekly, exceptions]
       properties:
         version: {type: integer, minimum: 0, description: Use the returned version when replacing the schedule.}
-        enabled: {type: boolean}
         weekly:
           type: array
           maxItems: 56
@@ -1535,7 +1572,13 @@ components:
               windows:
                 type: array
                 maxItems: 24
-                description: Replaces the entire day. An empty array closes it.
+                description: Replaces the weekly windows for this date. An empty array closes the date unless inherit_weekly is set.
+                items: {$ref: '#/components/schemas/WaterHours'}
+              inherit_weekly: {type: boolean, description: Apply disabled_windows to the repeating plan for this date.}
+              disabled_windows:
+                type: array
+                maxItems: 56
+                description: Exact times turned off for new orders on this date.
                 items: {$ref: '#/components/schemas/WaterHours'}
     WaterWindow:
       type: object
@@ -1547,7 +1590,7 @@ components:
       type: object
       required: [state, windows]
       properties:
-        state: {type: string, enum: [available, paused, no_windows]}
+        state: {type: string, enum: [available, no_windows]}
         windows:
           type: array
           maxItems: 3
@@ -1564,10 +1607,12 @@ components:
             allOf:
               - $ref: '#/components/schemas/WaterWindow'
               - type: object
-                required: [zonity, scheduled, orders, open_orders, cans]
+                required: [zonity, scheduled, skipped, can_change, orders, open_orders, cans]
                 properties:
                   zonity: {$ref: '#/components/schemas/OfferingZonityOption'}
                   scheduled: {type: boolean, description: The current schedule still contains this window.}
+                  skipped: {type: boolean, description: The window is off for new bookings on this date.}
+                  can_change: {type: boolean, description: The window is in the plan and has not started. Writing also requires provider admin access.}
                   orders: {type: integer, minimum: 0}
                   open_orders: {type: integer, minimum: 0}
                   cans: {type: integer, minimum: 0, description: Ordered cans excluding declined and cancelled orders.}
@@ -1763,6 +1808,13 @@ components:
         - lines
       properties:
         water_delivery: {$ref: '#/components/schemas/WaterWindow'}
+        delivery_change:
+          type: object
+          description: The most recent window change. Without a current water_delivery an open order is waiting for a replacement.
+          required: [previous, changed_at]
+          properties:
+            previous: {$ref: '#/components/schemas/WaterWindow'}
+            changed_at: {type: string, format: date-time}
         id:
           type: string
         purchase_id:

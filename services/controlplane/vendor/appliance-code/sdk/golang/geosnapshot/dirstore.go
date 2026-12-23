@@ -23,7 +23,7 @@ type DirStore struct {
 	root string
 }
 
-var _ Store = (*DirStore)(nil)
+var _ DeleteStore = (*DirStore)(nil)
 
 // NewDirStore opens an existing directory as a snapshot object store.
 func NewDirStore(root string) (*DirStore, error) {
@@ -122,6 +122,24 @@ func (s *DirStore) Put(_ context.Context, key string, body io.Reader, size int64
 		return SnapshotObject{}, fmt.Errorf("publish snapshot file: %w", err)
 	}
 	return SnapshotObject{Key: key, Size: written}, nil
+}
+
+func (s *DirStore) Delete(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := s.resolve(key); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(s.root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.Remove(filepath.FromSlash(strings.TrimSpace(key))); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 func (s *DirStore) resolve(key string) (string, error) {

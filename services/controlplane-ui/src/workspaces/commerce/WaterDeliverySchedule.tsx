@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useState } from "react";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { WorkspaceDialog } from "../../platform/components/WorkspaceDialog";
@@ -12,11 +12,10 @@ const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
 const initialHours = { start: "07:00", end: "09:00" };
 
 type EditorProps = {
-  provider: string; zonity: Zonity; opener: HTMLButtonElement; onClose: () => void; onSaved?: () => void;
-  fallbackFocus?: RefObject<HTMLElement>;
+  provider: string; zonity: Zonity; opener: HTMLButtonElement; onClose: () => void;
 };
 
-export function WaterScheduleEditor({ provider, zonity, opener, onClose, onSaved, fallbackFocus }: EditorProps) {
+export function WaterScheduleEditor({ provider, zonity, opener, onClose }: EditorProps) {
   const resource = useResource(signal => commerceAPI.waterSchedule(provider, zonity.id, signal), {
     key: ["provider", "water-schedule", provider, zonity.id], staleTime: 0,
   });
@@ -34,12 +33,11 @@ export function WaterScheduleEditor({ provider, zonity, opener, onClose, onSaved
     }, saved => {
       resource.setData(saved);
       setDraft(undefined);
-      onSaved?.();
     }, "Delivery schedule saved.");
   }
-  return <WorkspaceDialog title="Delivery schedule" subtitle={zonity.name}
-    description="Water Can · India Standard Time · Orders close 1 hour before each window."
-    opener={opener} fallbackFocus={fallbackFocus} busy={action.working} onDismiss={onClose}
+  return <WorkspaceDialog title="Weekly delivery schedule" subtitle={zonity.name}
+    description="Times are in IST. Orders close 1 hour before each window."
+    opener={opener} busy={action.working} onDismiss={onClose}
     actions={<>
       <button className="button button--secondary" type="button" disabled={action.working} onClick={onClose}>Close</button>
       <button className="button button--primary" type="submit" form="water-schedule"
@@ -47,14 +45,7 @@ export function WaterScheduleEditor({ provider, zonity, opener, onClose, onSaved
     </>}>
     <ResourceState {...resource} label="delivery schedule" />
     {current && <form id="water-schedule" className="water-schedule" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <label className="water-schedule__choice"><input type="checkbox" checked={current.enabled}
-        disabled={action.working} onChange={event => change(schedule => ({ ...schedule, enabled: event.target.checked }))} /> Take scheduled orders</label>
-      {!current.enabled && current.version > 0 && <p className="workspace-muted">
-        {draft && resource.data?.enabled ? "Saving pauses new orders. Booked orders keep their windows." : "Paused. Booked orders keep their windows."}
-      </p>}
-      {!current.enabled && current.version === 0 && <p className="workspace-muted">Saving a paused schedule stops new orders for this Zonity until you enable it.</p>}
       <section className="water-schedule__section" aria-label="Weekly windows">
-        <h3>Weekly windows</h3>
         {current.weekly.map((window, index) => <fieldset className="water-schedule__window" key={index}>
           <legend>Weekly window {index + 1}</legend>
           <Hours hours={window} setHours={hours => change(schedule => ({
@@ -79,43 +70,6 @@ export function WaterScheduleEditor({ provider, zonity, opener, onClose, onSaved
         </fieldset>)}
         <button type="button" className="button button--secondary"
           onClick={() => change(schedule => ({ ...schedule, weekly: [...schedule.weekly, { ...initialHours, days: [1], enabled: true }] }))}>Add weekly window</button>
-      </section>
-      <section className="water-schedule__section" aria-label="Date exceptions">
-        <h3>Date exceptions</h3>
-        <p className="workspace-muted">Close a date or replace that day’s weekly windows.</p>
-        {current.exceptions.map((exception, index) => {
-          const updateException = (update: (entry: typeof exception) => typeof exception) => change(schedule => ({
-            ...schedule, exceptions: schedule.exceptions.map((entry, i) => i === index ? update(entry) : entry),
-          }));
-          return <fieldset className="water-schedule__window" key={index}>
-            <legend>Date exception {index + 1}</legend>
-            <label className="workspace-field">Date
-              <input type="date" className="workspace-input" required value={exception.date}
-                onChange={event => updateException(entry => ({ ...entry, date: event.target.value }))} />
-            </label>
-            <label className="workspace-field">Delivery that day
-              <select className="workspace-input" value={exception.windows.length ? "custom" : "closed"}
-                onChange={event => updateException(entry => ({ ...entry, windows: event.target.value === "custom" ? [initialHours] : [] }))}>
-                <option value="closed">Closed all day</option><option value="custom">Custom windows</option>
-              </select>
-            </label>
-            {exception.windows.map((window, row) => <div className="water-schedule__section" key={row}>
-              <Hours hours={window} setHours={hours => updateException(entry => ({
-                ...entry, windows: entry.windows.map((value, i) => i === row ? hours : value),
-              }))} />
-              <button type="button" className="button button--secondary" aria-label={`Remove custom window ${row + 1}`}
-                onClick={() => updateException(entry => ({ ...entry, windows: entry.windows.filter((_, i) => i !== row) }))}>Remove window</button>
-            </div>)}
-            <div className="water-schedule__actions">
-              {exception.windows.length > 0 && <button type="button" className="button button--secondary"
-                onClick={() => updateException(entry => ({ ...entry, windows: [...entry.windows, initialHours] }))}>Add custom window</button>}
-              <button type="button" className="button button--secondary" aria-label={`Remove date exception ${index + 1}`}
-                onClick={() => change(schedule => ({ ...schedule, exceptions: schedule.exceptions.filter((_, i) => i !== index) }))}>Remove exception</button>
-            </div>
-          </fieldset>;
-        })}
-        <button type="button" className="button button--secondary"
-          onClick={() => change(schedule => ({ ...schedule, exceptions: [...schedule.exceptions, { date: "", windows: [] }] }))}>Add date exception</button>
       </section>
     </form>}
     <ActionFeedback {...action} workingLabel="Saving delivery schedule…" />
@@ -147,13 +101,10 @@ function validateSchedule(schedule: WaterSchedule) {
   if (schedule.weekly.some(window => !window.days.length)) throw new Error("Choose at least one day for each weekly window.");
   for (const window of schedule.weekly.filter(window => !window.enabled)) verify([window], "Weekly windows");
   for (const day of weekdayOrder) verify(schedule.weekly.filter(window => window.enabled && window.days.includes(day)), weekdays[day]);
-  const dates = new Set<string>();
-  for (const exception of schedule.exceptions) {
-    if (!exception.date || dates.has(exception.date)) throw new Error("Choose a different date for each exception.");
-    dates.add(exception.date);
-    verify(exception.windows, exception.date);
-  }
 }
+
+type DeliveryRun = WaterDay["runs"][number];
+const runKey = (run: DeliveryRun) => `${run.zonity.id}:${run.start}:${run.end}`;
 
 export function WaterDeliveryDayView({ provider, date, setDate, canManage, onOrders }: {
   provider: string; date: string; setDate: (date: string) => void; canManage: boolean;
@@ -162,18 +113,33 @@ export function WaterDeliveryDayView({ provider, date, setDate, canManage, onOrd
   const resource = useResource(signal => commerceAPI.waterDeliveryDay(provider, date, signal), {
     key: ["provider", "water-delivery-day", provider, date], staleTime: 0,
   });
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [editor, setEditor] = useState<{ zone: Zonity; opener: HTMLButtonElement }>();
+  const action = useAction();
   const runs = resource.data?.runs;
+  function changeWindow(run: DeliveryRun) {
+    if (!run.can_change || !canManage || action.working || resource.refreshing) return;
+    const key = runKey(run);
+    const enabled = !!run.skipped;
+    void action.run(() => commerceAPI.changeWaterDayWindow(provider, date, {
+      zonity_id: run.zonity.id, start: run.start, end: run.end, enabled,
+    }), async () => {
+      resource.update(current => ({
+        ...current, runs: current.runs.map(row => runKey(row) === key ? { ...row, scheduled: enabled, skipped: !enabled } : row),
+      }));
+      await resource.invalidate([["provider", "orders", provider], ["provider", "water-delivery-day", provider]], false, false);
+      return resource.reconcile();
+    }, enabled ? "Window restored for this date." : run.open_orders
+      ? "Window turned off. Open orders will use the next available window."
+      : "Window turned off for this date.", resource.retry, key);
+  }
   function moveDate(days: number) {
     const next = new Date(date + "T12:00:00Z");
     next.setUTCDate(next.getUTCDate() + days);
     setDate(next.toISOString().slice(0, 10));
   }
   return <section className="water-schedule" aria-labelledby="water-delivery-heading">
-    <h1 id="water-delivery-heading" ref={heading} tabIndex={-1}>Water Can delivery schedule</h1>
+    <h1 id="water-delivery-heading">Water Can delivery schedule</h1>
     <div className="water-schedule__date">
-      <label className="workspace-field">Delivery date
+      <label className="workspace-field">Delivery date (IST)
         <input className="workspace-input" type="date" value={date} onChange={event => {
           if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setDate(event.target.value);
         }} />
@@ -183,28 +149,35 @@ export function WaterDeliveryDayView({ provider, date, setDate, canManage, onOrd
         <button className="button button--secondary" type="button" aria-label="Next day" onClick={() => moveDate(1)}>Next</button>
         <button className="button button--secondary" type="button" onClick={() => setDate(todayInIndia())}>Today</button>
       </div>
+      {canManage && <ResourceLink className="workspace-inline-link"
+        href={`/provider/zonities?${new URLSearchParams({ provider_id: provider })}`}>Plan weekly schedule</ResourceLink>}
     </div>
-    <p className="workspace-muted">India Standard Time · Straight-line distance from your saved location to each Zonity centre.</p>
     <ResourceState {...resource} label="delivery day" empty={runs?.length === 0 ? "No delivery windows or booked orders for this date." : undefined} />
     {!!runs?.length && <ol className="water-runs" aria-label="Delivery windows in time order">
-      {runs.map(run => <li className="workspace-resource water-runs__row" key={`${run.zonity.id}:${run.start}:${run.end}`}>
+      {runs.map(run => <li className="workspace-resource water-runs__row" key={runKey(run)}>
         <strong><time dateTime={run.start}>{deliveryTime(run)}</time></strong>
         <div><strong>{run.zonity.name}</strong><p className="workspace-muted">
-          {run.zonity.distance_km === undefined ? "Distance unavailable" : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(run.zonity.distance_km)} km`}
+          {run.zonity.distance_km === undefined ? "Distance unavailable" : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(run.zonity.distance_km)} km to centre`}
         </p></div>
         <div><span>{run.orders} {run.orders === 1 ? "order" : "orders"} · {run.cans} {run.cans === 1 ? "can" : "cans"}</span>
-          <p className="workspace-muted">{run.open_orders > 0 && `${run.open_orders} open`}{!run.scheduled && <>{run.open_orders > 0 && " · "}Booked window</>}</p>
+          <p className="workspace-muted">
+            {run.open_orders > 0 && `${run.open_orders} open`}
+            {run.skipped && <>{run.open_orders > 0 && " · "}Off for this date</>}
+            {!run.scheduled && !run.skipped && <>{run.open_orders > 0 && " · "}Booked window</>}
+          </p>
         </div>
         <div className="water-schedule__actions">
           {run.orders > 0 && <button type="button" className="button button--secondary" aria-label={`View orders for ${run.zonity.name} at ${deliveryTime(run)}`} onClick={() => onOrders(run)}>View orders</button>}
-          {canManage && <button type="button" className="button button--secondary" aria-label={`Edit delivery schedule for ${run.zonity.name}`}
-            onClick={event => setEditor({ zone: run.zonity, opener: event.currentTarget })}>Edit schedule</button>}
+          {canManage && run.can_change && <button type="button" className="button button--secondary"
+            aria-disabled={action.working || resource.refreshing}
+            aria-label={`${run.skipped ? "Turn on" : "Turn off"} window for ${run.zonity.name} at ${deliveryTime(run)}`}
+            onClick={() => changeWindow(run)}>{run.skipped ? "Turn on" : "Turn off"}</button>}
+        </div>
+        <div className="water-runs__feedback">
+          <ActionFeedback {...action.feedbackFor(runKey(run))} working={action.workingFor(runKey(run))}
+            workingLabel="Saving window…" resourceReportsRefresh />
         </div>
       </li>)}
     </ol>}
-    {canManage && <ResourceLink className="workspace-inline-link"
-      href={`/provider/zonities?${new URLSearchParams({ provider_id: provider })}`}>Zonities we serve</ResourceLink>}
-    {editor && <WaterScheduleEditor provider={provider} zonity={editor.zone} opener={editor.opener} fallbackFocus={heading}
-      onClose={() => setEditor(undefined)} onSaved={() => { void resource.reconcile(); }} />}
   </section>;
 }

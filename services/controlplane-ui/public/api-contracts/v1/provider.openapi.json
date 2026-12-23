@@ -1988,6 +1988,163 @@
             "registration": "/api/provider/v1/offering/water-delivery-day"
           }
         }
+      },
+      "patch": {
+        "operationId": "changeProviderWaterDayWindow",
+        "summary": "Turn one delivery window on or off for the selected date.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "./common.openapi.json#/components/schemas/WaterWindow"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "zonity_id",
+                      "enabled"
+                    ],
+                    "properties": {
+                      "zonity_id": {
+                        "type": "string"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The dated window setting is saved. Turning off a window moves affected open orders to the next available window or marks them as waiting."
+          },
+          "400": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The window has started or is no longer in the plan for this date.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/offering/water-delivery-day"
+          }
+        }
       }
     },
     "/api/provider/v1/offering/menu-products": {

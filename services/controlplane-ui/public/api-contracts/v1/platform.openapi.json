@@ -5280,6 +5280,123 @@
             "registration": "/api/offering/v1/orders/"
           }
         }
+      },
+      "patch": {
+        "operationId": "cancelCustomerChangedWaterOrder",
+        "summary": "Cancel an open Water Can order after a delivery window change.",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Order cancelled. An already cancelled order may be retried."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The customer has no cancellable order with that ID and a changed delivery.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/orders/"
+          }
+        }
       }
     },
     "/api/app/v1/auth/capabilities": {
@@ -6201,6 +6318,67 @@
           },
           "403": {
             "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "502": {
+            "$ref": "./common.openapi.json#/components/responses/GeoUpstreamOrProxyError"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
+    "/api/v1/geo/snapshots/{id}": {
+      "delete": {
+        "operationId": "deleteGeoSnapshot",
+        "summary": "Delete a saved snapshot owned by the authenticated account",
+        "description": "Removes the saved copy from the configured snapshot store. A deleted current pointer is replaced with the newest remaining snapshot for the same account, or removed if none remains.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/snapshots/{id}",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "DELETE /api/v1/geo/snapshots/{id}"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved snapshot deleted."
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/GeoTextError"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/GeoTextError"
           },
           "502": {
             "$ref": "./common.openapi.json#/components/responses/GeoUpstreamOrProxyError"
@@ -7357,6 +7535,14 @@
           }
         ],
         "parameters": [
+          {
+            "name": "delivery_updates",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Return only orders with a changed delivery window."
+          },
           {
             "name": "cursor",
             "in": "query",
@@ -9737,6 +9923,163 @@
             }
           },
           "404": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/offering/water-delivery-day"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeProviderWaterDayWindow",
+        "summary": "Turn one delivery window on or off for the selected date.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "./common.openapi.json#/components/schemas/WaterWindow"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "zonity_id",
+                      "enabled"
+                    ],
+                    "properties": {
+                      "zonity_id": {
+                        "type": "string"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The dated window setting is saved. Turning off a window moves affected open orders to the next available window or marks them as waiting."
+          },
+          "400": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The window has started or is no longer in the plan for this date.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request rejected.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
             "description": "Request rejected.",
             "content": {
               "application/problem+json": {

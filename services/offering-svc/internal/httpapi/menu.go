@@ -18,6 +18,7 @@ type MenuStore interface {
 	WaterSchedule(context.Context, string, string, string) (commerce.WaterSchedule, error)
 	SaveWaterSchedule(context.Context, string, string, string, commerce.WaterSchedule) (commerce.WaterSchedule, error)
 	WaterDeliveryDay(context.Context, string, string, string) (commerce.WaterDeliveryDay, error)
+	ChangeWaterDayWindow(context.Context, string, string, string, commerce.WaterDayWindowChange) error
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)
@@ -35,7 +36,8 @@ type MenuStore interface {
 	ChangeCart(context.Context, string, commerce.CartChange) error
 	CheckoutReplay(context.Context, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
 	Checkout(context.Context, string, string, string, string, commerce.PurchaseInput) (commerce.PurchaseReceipt, error)
-	Activity(context.Context, string, string) (commerce.WorkPage, error)
+	Activity(context.Context, string, string, bool) (commerce.WorkPage, error)
+	CancelChangedWaterOrder(context.Context, string, string) error
 	SaveFeedback(context.Context, string, commerce.FeedbackInput) error
 	Work(context.Context, string, string, commerce.WorkQuery) (commerce.WorkPage, error)
 	SetWorkStatus(context.Context, string, string, string, string, string) error
@@ -254,7 +256,8 @@ func (h Handler) customerPurchases(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		list, err := h.Menus.Activity(r.Context(), actor, r.URL.Query().Get("cursor"))
+		query := r.URL.Query()
+		list, err := h.Menus.Activity(r.Context(), actor, query.Get("cursor"), query.Get("delivery_updates") == "true")
 		if !writeOfferingError(w, r, err) {
 			status(w, 200, list)
 		}

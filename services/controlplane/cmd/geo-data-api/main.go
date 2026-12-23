@@ -82,7 +82,7 @@ func identityKeyFile(env string) (string, error) {
 
 type snapshotBlobStore struct{ client *blobstore.Client }
 
-var _ geodata.SnapshotObjectStore = snapshotBlobStore{}
+var _ geosnapshot.DeleteStore = snapshotBlobStore{}
 
 func (s snapshotBlobStore) Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) (geodata.SnapshotObject, error) {
 	object, err := s.client.Put(ctx, key, body, size, contentType)
@@ -113,6 +113,10 @@ func (s snapshotBlobStore) Get(ctx context.Context, key string) (io.ReadCloser, 
 		return nil, err
 	}
 	return response.Body, nil
+}
+
+func (s snapshotBlobStore) Delete(ctx context.Context, key string) error {
+	return s.client.Delete(ctx, key)
 }
 
 func snapshotStoreFromEnv() (geodata.SnapshotObjectStore, string, error) {

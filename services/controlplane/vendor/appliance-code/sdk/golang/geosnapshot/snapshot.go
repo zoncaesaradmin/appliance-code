@@ -215,18 +215,26 @@ func ReadByID(ctx context.Context, store ObjectStore, prefix, id string) (Snapsh
 }
 
 func readSnapshotByID(ctx context.Context, store ObjectStore, prefix, id string) (Snapshot, error) {
+	manifest, err := readSnapshotManifestByID(ctx, store, prefix, id)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return verifySnapshot(ctx, store, manifest)
+}
+
+func readSnapshotManifestByID(ctx context.Context, store ObjectStore, prefix, id string) (Manifest, error) {
 	contentKey, manifestKey, currentKey := snapshotObjectKeys(prefix, id)
 	manifest, err := readManifest(ctx, store, manifestKey)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Snapshot{}, ErrSnapshotNotFound
+		return Manifest{}, ErrSnapshotNotFound
 	}
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("read snapshot manifest: %w", err)
+		return Manifest{}, fmt.Errorf("read snapshot manifest: %w", err)
 	}
 	if manifest.SnapshotID != id || manifest.ContentKey != contentKey || manifest.ManifestKey != manifestKey || manifest.CurrentKey != currentKey {
-		return Snapshot{}, errors.New("snapshot manifest does not match the selected ID")
+		return Manifest{}, errors.New("snapshot manifest does not match the selected ID")
 	}
-	return verifySnapshot(ctx, store, manifest)
+	return manifest, nil
 }
 
 func readSnapshot(ctx context.Context, store ObjectStore, prefix string) (Snapshot, error) {

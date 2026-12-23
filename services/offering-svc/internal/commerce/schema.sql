@@ -168,3 +168,11 @@ CREATE TABLE IF NOT EXISTS offering_water_order_windows (
 );
 CREATE INDEX IF NOT EXISTS offering_water_order_windows_start_idx
     ON offering_water_order_windows (window_start,order_id);
+
+CREATE TABLE IF NOT EXISTS offering_water_delivery_changes (
+    order_id text PRIMARY KEY REFERENCES offering_orders(id),
+    previous_start timestamptz NOT NULL,
+    previous_end timestamptz NOT NULL,
+    changed_at timestamptz NOT NULL,
+    CHECK (previous_start < previous_end)
+);

@@ -1673,6 +1673,67 @@
         }
       }
     },
+    "/api/v1/geo/snapshots/{id}": {
+      "delete": {
+        "operationId": "deleteGeoSnapshot",
+        "summary": "Delete a saved snapshot owned by the authenticated account",
+        "description": "Removes the saved copy from the configured snapshot store. A deleted current pointer is replaced with the newest remaining snapshot for the same account, or removed if none remains.",
+        "x-zon": {
+          "owner": "geo-data-api",
+          "visibility": "public",
+          "audiences": [
+            "console",
+            "operator"
+          ],
+          "permissions": [
+            "geo.write"
+          ],
+          "capability": "geo-data-api",
+          "upstreamPath": "/api/v1/geo/snapshots/{id}",
+          "implementation": {
+            "file": "services/controlplane/internal/geodata/handler.go",
+            "registration": "DELETE /api/v1/geo/snapshots/{id}"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved snapshot deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "401": {
+            "$ref": "#/components/responses/GeoAuthError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "409": {
+            "$ref": "#/components/responses/GeoTextError"
+          },
+          "502": {
+            "$ref": "#/components/responses/GeoUpstreamOrProxyError"
+          },
+          "503": {
+            "$ref": "#/components/responses/GeoTextError"
+          }
+        }
+      }
+    },
     "/api/v1/geo/snapshots/{id}/load": {
       "post": {
         "operationId": "loadGeoSnapshot",

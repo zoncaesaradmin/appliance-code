@@ -31,20 +31,21 @@ func (h Handler) providerWaterSchedule(w http.ResponseWriter, r *http.Request) {
 		out, err = h.Menus.WaterSchedule(ctx, actor, provider, zone)
 	} else {
 		var request struct {
-			Version    *int64                         `json:"version"`
-			Enabled    *bool                          `json:"enabled"`
-			Weekly     *[]commerce.WaterWeeklyWindow  `json:"weekly"`
-			Exceptions *[]commerce.WaterDateException `json:"exceptions"`
+			Version *int64 `json:"version"`
+			// Accept this field from older editors. Zonity coverage controls ordering.
+			LegacyEnabled *bool                          `json:"enabled"`
+			Weekly        *[]commerce.WaterWeeklyWindow  `json:"weekly"`
+			Exceptions    *[]commerce.WaterDateException `json:"exceptions"`
 		}
 		if decodeJSON(w, r, &request, 128<<10) != nil {
 			return
 		}
-		if request.Version == nil || request.Enabled == nil || request.Weekly == nil || request.Exceptions == nil {
+		if request.Version == nil || request.Weekly == nil || request.Exceptions == nil {
 			writeOfferingError(w, r, foundation.ErrInvalid)
 			return
 		}
 		out, err = h.Menus.SaveWaterSchedule(ctx, actor, provider, zone, commerce.WaterSchedule{
-			Version: *request.Version, Enabled: *request.Enabled, Weekly: *request.Weekly, Exceptions: *request.Exceptions,
+			Version: *request.Version, Weekly: *request.Weekly, Exceptions: *request.Exceptions,
 		})
 	}
 	if !writeOfferingError(w, r, err) {
@@ -60,8 +61,8 @@ func (h Handler) providerWaterDeliveryDay(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if r.Method != http.MethodGet {
-		menuMethod(w, r, "GET")
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		menuMethod(w, r, "GET, PATCH")
 		return
 	}
 	query := r.URL.Query()
@@ -70,7 +71,19 @@ func (h Handler) providerWaterDeliveryDay(w http.ResponseWriter, r *http.Request
 	if writeOfferingError(w, r, err) {
 		return
 	}
-	out, err := h.Menus.WaterDeliveryDay(foundation.WithOperatorAccount(r.Context(), account), actor, provider, query.Get("date"))
+	ctx := foundation.WithOperatorAccount(r.Context(), account)
+	date := query.Get("date")
+	if r.Method == http.MethodPatch {
+		var request commerce.WaterDayWindowChange
+		if decodeJSON(w, r, &request, 4<<10) != nil {
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.ChangeWaterDayWindow(ctx, actor, provider, date, request)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
+	out, err := h.Menus.WaterDeliveryDay(ctx, actor, provider, date)
 	if !writeOfferingError(w, r, err) {
 		status(w, http.StatusOK, out)
 	}

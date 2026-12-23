@@ -395,6 +395,123 @@
             "registration": "/api/offering/v1/orders/"
           }
         }
+      },
+      "patch": {
+        "operationId": "cancelCustomerChangedWaterOrder",
+        "summary": "Cancel an open Water Can order after a delivery window change.",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Order cancelled. An already cancelled order may be retried."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The customer has no cancellable order with that ID and a changed delivery.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/offering/v1/orders/"
+          }
+        }
       }
     },
     "/api/app/v1/auth/capabilities": {
@@ -1409,6 +1526,14 @@
           }
         ],
         "parameters": [
+          {
+            "name": "delivery_updates",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Return only orders with a changed delivery window."
+          },
           {
             "name": "cursor",
             "in": "query",

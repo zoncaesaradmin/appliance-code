@@ -15,7 +15,7 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 .provider-coverage__context { justify-content: space-between; }
 .provider-zonity-card__name { display: grid; gap: var(--workspace-space-1); padding-block: var(--workspace-space-2); }
 .provider-zonity-card__summary:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
-.provider-zonity-card__row > details { min-width: 0; }
+.provider-zonity-card > details { min-inline-size: 0; }
 
 .provider-zonity-card__summary {
   display: grid;
@@ -42,10 +42,35 @@ ul.provider-grid { list-style: none; margin: 0; padding: 0; }
 .provider-zonity-card details[open] > summary::after { transform: rotate(225deg); }
 .provider-zonity-card .provider-zonity-card__offerings {
   padding-block: var(--workspace-space-2);
-  padding-inline-start: clamp(var(--workspace-space-4), 4vw, var(--workspace-space-6));
+  padding-inline-start: clamp(var(--workspace-space-2), 3vw, var(--workspace-space-6));
   border-block-start: 1px solid var(--workspace-border);
 }
-.provider-zonity-card__offerings .offering-menu-row { padding-block: var(--workspace-space-2); }
+.provider-zonity-card__service { padding-block: var(--workspace-space-2); }
+.provider-zonity-card__service + .provider-zonity-card__service { border-block-start: 1px solid var(--workspace-border); }
+.provider-zonity-card__service-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--workspace-space-2);
+}
+.provider-zonity-card__settings {
+  margin-inline-start: var(--workspace-space-2);
+  padding-inline-start: var(--workspace-space-3);
+  border-inline-start: 2px solid var(--workspace-border);
+}
+.provider-zonity-card__settings .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--workspace-space-2);
+  white-space: normal;
+  text-align: start;
+}
+.provider-zonity-card__settings .button:disabled {
+  background: var(--workspace-surface-muted);
+  color: var(--workspace-muted);
+  opacity: 1;
+}
+.provider-zonity-card > details > .workspace-feedback:not(.sr-only) { margin-block-end: var(--workspace-space-2); }
 
 .workspace-resource.provider-resource-row {
   display: grid;

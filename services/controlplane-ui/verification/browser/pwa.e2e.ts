@@ -73,6 +73,66 @@ for (const viewport of [{ width: 320, height: 760 }, wide]) {
   });
 }
 
+for (const viewport of [{ width: 320, height: 760 }, wide]) {
+  test(`Geo snapshots delete only the confirmed copy at ${viewport.width}px`, async ({ page, arrange }) => {
+    await arrange({ operator: true });
+    const latest = "20261222T120000Z-bbbbbbbbbbbbbbbb";
+    const older = "20261221T120000Z-aaaaaaaaaaaaaaaa";
+    const deletes: string[] = [];
+    let removed = false;
+    await page.setViewportSize(viewport);
+    await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
+    await page.route("**/api/v1/geo/snapshots", route => route.fulfill({ json: { prefix: "", snapshots: [
+      ...(!removed ? [{ snapshotId: latest, exportedAt: "2026-12-22T12:00:00Z", zoneCount: 2, compressedBytes: 4096, operatorAccountId: "default-operator-account" }] : []),
+      { snapshotId: older, exportedAt: "2026-12-21T12:00:00Z", zoneCount: 1, compressedBytes: 2048 }
+    ] } }));
+    await page.route("**/api/v1/geo/snapshots/*", route => {
+      expect(route.request().method()).toBe("DELETE");
+      deletes.push(new URL(route.request().url()).pathname.split("/").at(-1)!);
+      if (deletes.length === 1) return route.fulfill({ status: 502, body: "temporary storage failure" });
+      removed = true;
+      return route.fulfill({ status: 204 });
+    });
+
+    await page.goto("/geo/snapshots");
+    await expect(page.getByText("2 snapshots", { exact: true })).toBeVisible();
+    const actions = page.getByLabel(`Actions for snapshot ${latest}`);
+    const remove = page.getByRole("button", { name: `Delete snapshot ${latest}` });
+    await actions.press("Enter");
+    await expect(page.getByRole("button", { name: `Load snapshot ${latest}` })).toBeVisible();
+    await expect(remove).toBeInViewport({ ratio: 1 });
+    await noOverflow(page);
+    await capture(page, `geo-snapshot-delete-actions-${viewport.width}`);
+    await remove.click();
+    const dialog = page.getByRole("dialog", { name: "Delete this snapshot?" });
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expect(dialog.getByText("This permanently deletes the saved copy. Your live Geo zones will stay in the registry.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
+    expect(deletes).toEqual([]);
+
+    await actions.click();
+    await remove.click();
+    const confirm = dialog.getByRole("button", { name: "Delete snapshot", exact: true });
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toHaveText("The snapshot could not be deleted. Try again.");
+    await expect(confirm).toBeFocused();
+    await accessibility(page, ".snapshot-load-dialog");
+    await capture(page, `geo-snapshot-delete-confirm-${viewport.width}`);
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Refresh" })).toBeFocused();
+    await expect(page.getByText("1 snapshot", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(`Actions for snapshot ${older}`)).toBeVisible();
+    await expect(page.getByText("Latest", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Deleted snapshot");
+    await page.getByLabel(`Actions for snapshot ${older}`).click();
+    await expect(page.getByRole("button", { name: `Load snapshot ${older}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Delete snapshot ${older}` })).toHaveCount(0);
+    expect(deletes).toEqual([latest, latest]);
+  });
+}
+
 test.describe("static PWA fallback", () => {
   test.use({ serviceWorkers: "allow" });
 

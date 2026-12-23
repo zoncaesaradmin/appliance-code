@@ -190,8 +190,12 @@ func (s *PostgresStore) listOfferingCandidates(ctx context.Context, geoZoneID st
   FROM offering_offerings o
   JOIN offering_zonity_coverage z ON z.offering_id=o.id AND z.geo_zone_id=$1 AND z.active AND NOT z.restricted
   WHERE o.active AND o.status='published' AND NOT EXISTS (SELECT 1 FROM offering_menu_variants m WHERE m.item_id=o.id)
+   AND (o.catalog_slug <> $5 OR NOT EXISTS (
+       SELECT 1 FROM offering_menu_zonity_coverage c WHERE c.operator_account_id=$6 AND c.provider_id=o.provider_id
+       AND c.catalog_slug=o.catalog_slug AND c.geo_zone_id=$1 AND NOT c.enabled
+   ))
    AND ($3='' OR (o.created_at,o.id)>($4,$3))
-  ORDER BY o.created_at,o.id LIMIT $2`, geoZoneID, limit, afterID, afterCreated)
+  ORDER BY o.created_at,o.id LIMIT $2`, geoZoneID, limit, afterID, afterCreated, waterCanSlug, foundation.OperatorAccount(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("list offerings: %w", err)
 	}
@@ -319,14 +323,28 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 	// Scheduled Water Can requires the shared cart, where the customer
 	// confirms a quote that includes the delivery window.
 	if _, water := slugs[waterCanSlug]; water {
-		if err := lockWaterSchedule(ctx, tx, order.OperatorAccountID, providerID, input.GeoZoneID); err != nil {
+		account, zone := order.OperatorAccountID, input.GeoZoneID
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))`, menuCoverageLockKey(account, providerID, waterCanSlug, zone)); err != nil {
 			return Order{}, err
 		}
-		schedule, err := readWaterSchedule(ctx, tx, order.OperatorAccountID, providerID, input.GeoZoneID)
+		var disabled bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM offering_menu_zonity_coverage
+			WHERE operator_account_id=$1 AND provider_id=$2 AND catalog_slug=$3 AND geo_zone_id=$4 AND NOT enabled)`,
+			account, providerID, waterCanSlug, zone).Scan(&disabled); err != nil {
+			return Order{}, err
+		}
+		if disabled {
+			return Order{}, foundation.ErrNotFound
+		}
+		if err := lockWaterSchedule(ctx, tx, account, providerID, zone); err != nil {
+			return Order{}, err
+		}
+		schedule, err := readWaterSchedule(ctx, tx, account, providerID, zone)
 		if err != nil {
 			return Order{}, err
 		}
-		if schedule.Version > 0 {
+		if schedule.hasWindowsOnOrAfter(waterDay(time.Now())) {
 			return Order{}, foundation.ErrConflict
 		}
 	}

@@ -92,7 +92,19 @@
 }
 
 .snapshot-actions-menu summary::-webkit-details-marker { display: none; }
-.snapshot-actions-menu .records-refresh { min-height: 44px; }
+.snapshot-actions-menu .records-refresh {
+  min-width: 56px;
+  min-height: 44px;
+  padding-inline: 6px;
+}
+
+.snapshot-delete-action { color: #a52820; }
+.snapshot-load-dialog .snapshot-delete-confirm {
+  background: #a52820;
+  border-color: #a52820;
+  color: white;
+}
+.snapshot-load-dialog .snapshot-delete-confirm:hover { background: #862018; }
 
 .snapshot-load-dialog {
   width: min(28rem, calc(100% - 32px));
@@ -110,7 +122,7 @@
 .snapshot-load-dialog :is(h2, p) { margin: 0; }
 .snapshot-load-dialog h2 { font-size: 1.2rem; }
 .snapshot-load-dialog .snapshots-actions { justify-content: flex-end; }
-.snapshot-load-dialog button { min-height: 44px; }
+.snapshot-load-dialog .snapshots-actions button { min-height: 44px; }
 #snapshot-load-error { color: oklch(42% 0.17 30); }
 
 @media (max-width: 700px) {

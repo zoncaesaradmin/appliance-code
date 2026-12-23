@@ -71,6 +71,58 @@ test("Activity recovers a receipt read and preserves failed feedback", async ({ 
   await expect(feedback).toHaveValue("Pickup was straightforward.");
 });
 
+test("a customer sees a Water Can delivery change and can cancel the affected order", async ({ page, arrange }) => {
+  await arrange({ journey: "activity" });
+  const id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  let cancelled = false;
+  let noticeReads = 0;
+  await page.route(url => url.pathname === "/api/offering/v1/purchases", route => {
+    if (new URL(route.request().url()).searchParams.get("delivery_updates") === "true") noticeReads++;
+    return route.fulfill({ json: { orders: [{
+      id, purchase_id: id, provider_id: "test-provider", provider_name: "Greenwood Waters",
+      geo_zone_id: "greenwood", offering_slug: "water-can", offering_name: "Water Can",
+      status: cancelled ? "cancelled" : "accepted", fulfillment_details: "", total_minor: 4000, currency: "INR",
+      created_at: "2027-01-03T10:00:00Z", lines: [],
+      water_delivery: { start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z" },
+      delivery_change: {
+        previous: { start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z" },
+        changed_at: "2027-01-03T12:00:00Z"
+      }
+    }] } });
+  });
+  await page.route("**/api/offering/v1/orders/" + id, route => {
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual({ status: "cancelled" });
+    cancelled = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize(narrow);
+  await page.goto("/app/notifications");
+  await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  const order = page.locator("summary").filter({ hasText: "Water Can" });
+  await expect(order).toContainText("Delivery changed");
+  await expect(order).toContainText(/5:00\s*pm/i);
+  await order.press("Enter");
+  await expect(page.getByText(/Previous delivery/)).toContainText(/7:00\s*am/i);
+  const cancelButton = page.getByRole("button", { name: "Cancel order" });
+  await expect(cancelButton).toBeEnabled();
+  await noOverflow(page);
+  await capture(page, "water-delivery-changed-320");
+  await page.setViewportSize(desktop);
+  await capture(page, "water-delivery-changed-1440");
+  await cancelButton.click();
+  const dialog = page.getByRole("dialog", { name: "Cancel this order?" });
+  await dialog.getByRole("button", { name: "Keep order" }).click();
+  expect(cancelled).toBe(false);
+  await cancelButton.click();
+  await dialog.getByRole("button", { name: "Cancel order" }).click();
+  await expect(order).toContainText("Cancelled");
+  await expect(dialog).toBeHidden();
+  expect(noticeReads).toBeGreaterThan(0);
+  await page.goto("/app/activity");
+  await expect(order).toContainText("Cancelled");
+});
+
 test("checkout requires a fresh confirmation after a quote change and opens Activity after confirmation", async ({ page, arrange }) => {
   await arrange({ journey: "checkout", failRead: true, failUpdate: true });
   const submissions: { key: string; instructions: string }[] = [];
@@ -308,17 +360,26 @@ test("Menus blocks a stale edit after reconciling an item conflict", async ({ pa
   await expect(save).toBeEnabled();
 });
 
-test("Water Can providers edit a Zonity schedule and open a delivery run for the whole day", async ({ page, arrange }) => {
+test("Water Can providers plan weekly windows and turn one dated window off or on from the day view", async ({ page, arrange }) => {
   await arrange({ journey: "coverage" });
   const water = { slug: "water-can", name: "Water Can", menu_enabled: true, enabled: true, participation: { status: "approved", enabled: true } };
   await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => route.fulfill({ json: { offerings: [water] } }));
   const zone = { id: "greenwood", name: locality, distance_km: 2.4 };
   await page.route(url => url.pathname === "/api/provider/v1/offering/menu-zonities", route => route.fulfill({ json: { total: 1, zonities: [zone] } }));
-  await page.route(url => url.pathname === "/api/provider/v1/offering/zonity-coverage", route => route.fulfill({
-    json: { enabled: [{ zonity_id: zone.id, offering_slug: water.slug }], outside_range: [] }
-  }));
+  let coverageEnabled = false;
+  await page.route(url => url.pathname === "/api/provider/v1/offering/zonity-coverage", route => {
+    if (route.request().method() === "PUT") {
+      const input = route.request().postDataJSON();
+      expect(input).toMatchObject({ zonity_id: zone.id, offering_slug: water.slug });
+      coverageEnabled = input.enabled;
+      return route.fulfill({ status: 204 });
+    }
+    const enabled = coverageEnabled ? [{ zonity_id: zone.id, offering_slug: water.slug }] : [];
+    return route.fulfill({ json: { enabled, outside_range: [] } });
+  });
+  const existingExceptions = [{ date: "2027-01-11", windows: [] }];
   let schedule = {
-    version: 1, enabled: true, exceptions: [] as { date: string; windows: unknown[] }[],
+    version: 1, exceptions: existingExceptions,
     weekly: [{ start: "07:00", end: "09:00", days: [1, 3], enabled: true }]
   };
   await page.route(url => url.pathname === "/api/provider/v1/offering/water-schedule", route => {
@@ -326,67 +387,122 @@ test("Water Can providers edit a Zonity schedule and open a delivery run for the
     if (route.request().method() === "PUT") {
       const input = route.request().postDataJSON();
       expect(input.version).toBe(schedule.version);
+      expect(input).not.toHaveProperty("enabled");
       schedule = { ...input, version: input.version + 1 };
     }
     return route.fulfill({ json: schedule });
   });
   const runs = [
-    { zonity: zone, start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z", scheduled: true, orders: 0, open_orders: 0, cans: 0 },
+    { zonity: zone, start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z", scheduled: true, skipped: false,
+      can_change: true, orders: 1, open_orders: 1, cans: 3 },
+    { zonity: zone, start: "2027-01-04T07:30:00Z", end: "2027-01-04T09:30:00Z", scheduled: true, skipped: false,
+      can_change: true, orders: 0, open_orders: 0, cans: 0 },
     { zonity: { id: "river", name: "River Court", distance_km: 1.3 }, start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z",
-      scheduled: false, orders: 2, open_orders: 1, cans: 6 },
+      scheduled: false, skipped: false, can_change: false, orders: 2, open_orders: 1, cans: 6 },
   ];
+  let changes = 0;
   await page.route(url => url.pathname === "/api/provider/v1/offering/water-delivery-day", route => {
     const date = new URL(route.request().url()).searchParams.get("date");
+    if (route.request().method() === "PATCH") {
+      expect(date).toBe("2027-01-04");
+      expect(route.request().postDataJSON()).toEqual({
+        zonity_id: zone.id, start: runs[0].start, end: runs[0].end, enabled: changes === 2
+      });
+      if (++changes === 1) return route.fulfill({ status: 409, json: { title: "This window changed." } });
+      runs[0].skipped = changes === 2;
+      runs[0].scheduled = !runs[0].skipped;
+      if (runs[0].skipped) {
+        Object.assign(runs[0], { orders: 0, open_orders: 0, cans: 0 });
+        Object.assign(runs[1], { orders: 1, open_orders: 1, cans: 3 });
+      }
+      return route.fulfill({ status: 204 });
+    }
     return route.fulfill({ json: { date, runs: date === "2027-01-04" ? runs : [] } });
   });
   await page.route(url => url.pathname === "/api/provider/v1/offering/work", route => {
     const query = new URL(route.request().url()).searchParams;
     if (query.has("run_zone")) {
       expect(query.get("run_zone")).toBe("river");
-      expect(query.get("run_start")).toBe(runs[1].start);
-      expect(query.get("run_end")).toBe(runs[1].end);
+      expect(query.get("run_start")).toBe(runs[2].start);
+      expect(query.get("run_end")).toBe(runs[2].end);
     }
     return route.fulfill({ json: { orders: [] } });
   });
   await page.setViewportSize(narrow);
   await page.goto("/provider/zonities");
   await page.getByText(locality, { exact: true }).click();
+  const coverageSwitch = page.getByRole("switch", { name: `Water Can in ${locality}` });
   const opener = page.getByRole("button", { name: `Delivery schedule for ${locality}` });
-  await opener.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Delivery schedule" });
-  await expect(dialog.getByRole("checkbox", { name: "Take scheduled orders" })).toBeChecked();
+  await expect(coverageSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(opener).toBeDisabled();
+  await noOverflow(page);
+  await capture(page, "water-coverage-disabled-320");
+  await coverageSwitch.press("Space");
+  await expect(coverageSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(opener).toBeEnabled();
+  await capture(page, "water-coverage-enabled-320");
+  await page.setViewportSize(desktop);
+  await noOverflow(page);
+  await capture(page, "water-coverage-enabled-1440");
+  await page.setViewportSize(narrow);
+  await coverageSwitch.focus();
+  await page.keyboard.press("Tab");
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Weekly delivery schedule" });
+  await expect(dialog.getByRole("checkbox", { name: "Take scheduled orders" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Add weekly window" }).click();
   const evening = dialog.getByRole("group", { name: "Weekly window 2" });
   await evening.getByLabel("Start time").fill("17:00");
   await evening.getByLabel("End time").fill("19:00");
   await evening.getByRole("checkbox", { name: "Wed" }).check();
-  await dialog.getByRole("button", { name: "Add date exception" }).click();
-  await dialog.getByRole("group", { name: "Date exception 1" }).getByLabel("Date", { exact: true }).fill("2027-01-04");
+  await expect(dialog.getByRole("button", { name: "Add date exception" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Save schedule" }).click();
   await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
   expect(schedule.weekly.map(window => window.start)).toEqual(["07:00", "17:00"]);
-  expect(schedule.exceptions).toEqual([{ date: "2027-01-04", windows: [] }]);
+  expect(schedule.exceptions).toEqual(existingExceptions);
   await noOverflow(page);
   await capture(page, "water-schedule-editor-320");
-  await dialog.getByRole("checkbox", { name: "Take scheduled orders" }).uncheck();
-  await dialog.getByRole("button", { name: "Save schedule" }).click();
-  await expect.poll(() => schedule.enabled).toBe(false);
-  await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
+  await page.setViewportSize(desktop);
+  await noOverflow(page);
+  await capture(page, "water-schedule-editor-1440");
+  await page.setViewportSize(narrow);
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
+  await expect(coverageSwitch).toHaveAttribute("aria-checked", "true");
+  await coverageSwitch.click();
+  await expect(coverageSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(opener).toBeDisabled();
+  await coverageSwitch.click();
+  await expect(coverageSwitch).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/provider/work");
   await page.getByRole("button", { name: "Delivery schedule", exact: true }).click();
   await page.getByLabel("Delivery date").fill("2027-01-04");
   const rows = page.getByRole("list", { name: "Delivery windows in time order" }).getByRole("listitem");
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("2.4 km");
+  const turnOff = rows.first().getByRole("button", { name: /Turn off window/ });
+  const turnOn = rows.first().getByRole("button", { name: /Turn on window/ });
+  await turnOff.press("Enter");
+  await expect(rows.first().getByRole("alert")).toBeVisible();
+  await expect(turnOff).toBeEnabled();
+  await turnOff.click();
+  await expect(turnOn).toBeVisible();
+  await expect(rows.first()).toContainText("Off for this date");
+  await expect(rows.first()).toContainText("0 orders · 0 cans");
+  await expect(rows.nth(1)).toContainText("1 order · 3 cans");
+  await expect(rows.nth(1).getByRole("button", { name: /View orders/ })).toBeVisible();
   await expect(rows.last()).toContainText("River Court");
   await expect(rows.last()).toContainText("2 orders · 6 cans");
   await noOverflow(page);
   await capture(page, "water-delivery-day-320");
   await page.setViewportSize(desktop);
   await capture(page, "water-delivery-day-1440");
+  await turnOn.press("Enter");
+  await expect(turnOff).toBeVisible();
+  await expect(rows.first()).not.toContainText("Off for this date");
+  expect(changes).toBe(3);
   await rows.last().getByRole("button", { name: /View orders/ }).press("Enter");
   await expect(page.getByText(/River Court · Mon/)).toBeFocused();
 });

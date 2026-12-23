@@ -16,7 +16,7 @@ import { CustomerCart, CustomerMenu, CustomerMenus, MiniAppOfferingEntry } from 
 import { OrderList } from "../workspaces/commerce/Orders";
 import { CustomerDashboard } from "../workspaces/customer/CustomerDashboard";
 import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
-import { WorkspaceNotifications, WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
+import { WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
 import { WorkspaceBack } from "../platform/components/WorkspaceBack";
 import { WorkspaceDialog } from "../platform/components/WorkspaceDialog";
@@ -83,10 +83,10 @@ export function ApplicationWorkspacePage(props: {
     }
     if (props.pathname === customerJoinResultPath && joinResult) return <ApplicationJoinResult result={joinResult} />;
     if (props.pathname === customerMembershipStatusPath || props.pathname === customerJoinResultPath) return <MyZonitiesPage onJoined={finishJoin} />;
-    if (props.pathname === "/app/activity") return <OrderList />;
+    if (props.pathname === "/app/activity") return <OrderList key="activity" />;
     if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerHomePage onJoined={finishJoin} />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
-    if (props.pathname === "/app/notifications") return <WorkspaceNotifications />;
+    if (props.pathname === "/app/notifications") return <OrderList key="notifications" deliveryUpdates />;
     if (props.pathname === "/app/settings") return <WorkspaceSettings />;
     // The router renders the workspace at the host root before replacing it with /app.
     if (isCustomerOfferingsHome(props.pathname)) {

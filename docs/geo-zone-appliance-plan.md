@@ -100,14 +100,17 @@ separate `representative_point` calculated with `ST_PointOnSurface` for use
 cases that require a point guaranteed to lie inside a concave boundary.
 
 `GET /api/v1/geo/snapshots` lists the snapshot manifests in the active storage
-backend. With S3 configured, listing, creation, and loading use only the
+backend. With S3 configured, listing, creation, loading, and deletion use only the
 configured bucket and prefix. Local snapshots stay on disk and are visible
 only in local storage mode. S3 outages return an error.
-`POST /api/v1/geo/snapshots/export` creates a new snapshot;
-both control-plane routes require Geo authentication, and creation requires
-`geo.write`. The Geo workspace links to `/geo/snapshots`, which lists each
-snapshot’s time, zone count, size, and ID, and offers Refresh and
-Create snapshot. The server keeps all S3 credentials out of the browser. When S3 is not configured, the Geo API writes each snapshot under
+`POST /api/v1/geo/snapshots/export` creates a new snapshot. The three-dot
+menu under `/geo/snapshots` loads or deletes the selected copy. These writes
+require `geo.write`. Delete applies to snapshots with a recorded owner and
+leaves the live zone registry in place. If the deleted copy was current, its
+pointer moves to the newest remaining copy for the same account, or is removed
+when that account has no other copy. S3 credentials for deletion need
+`s3:DeleteObject` on the configured prefix. The server keeps storage
+credentials out of the browser. When S3 is not configured, the Geo API writes each snapshot under
 `/data/zon/geo/snapshots/<snapshot-id>/` and keeps `current.json` in
 `/data/zon/geo/snapshots`. When the `geo.snapshot` target is configured, the Geo API reads one
 consistent Postgres export and publishes three S3-compatible objects in this

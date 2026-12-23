@@ -32,6 +32,7 @@ export type Order = {
   feedback?: { rating?: number; not_served: boolean; comment: string };
   delivered_total_minor?: number;
   water_delivery?: WaterWindow;
+  delivery_change?: { previous: WaterWindow; changed_at: string };
   lines: { line_number: number; offering_name: string; quantity: number; unit_price_minor: number; line_total_minor: number; ordered_quantity?: number; delivered_quantity?: number }[];
 };
 export type WorkFilters = { offering: string; status: string; run?: WaterWindow & { zone: string; name: string } };
@@ -53,6 +54,10 @@ export const commerceAPI = {
   }),
   saveFeedback: (body: operations["saveCustomerOrderFeedback"]["requestBody"]["content"]["application/json"]) => call<void>("customer", "purchases", {}, { method: "PATCH", body }),
   activity: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor }, { signal }),
+  deliveryUpdates: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor, delivery_updates: "true" }, { signal }),
+  cancelChangedDelivery: (order: string) => call<void>("customer", `orders/${encodeURIComponent(order)}`, {}, {
+    method: "PATCH", body: { status: "cancelled" }
+  }),
   providerMenu: (provider: string, slug: string, signal?: AbortSignal) => collectPages(async cursor => {
     try {
       const page = await call<{ items: MenuItem[]; next_cursor?: string }>("provider", "menu-items", { provider_id: provider, offering_slug: slug, cursor: cursor ?? "" }, { signal });
@@ -82,6 +87,8 @@ export const commerceAPI = {
   waterSchedule: (provider: string, zone: string, signal?: AbortSignal) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { signal }),
   saveWaterSchedule: (provider: string, zone: string, body: WaterSchedule) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { method: "PUT", body }),
   waterDeliveryDay: (provider: string, date: string, signal?: AbortSignal) => call<WaterDay>("provider", "water-delivery-day", { provider_id: provider, date }, { signal }),
+  changeWaterDayWindow: (provider: string, date: string, body: operations["changeProviderWaterDayWindow"]["requestBody"]["content"]["application/json"]) =>
+    call<void>("provider", "water-delivery-day", { provider_id: provider, date }, { method: "PATCH", body }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", {
     provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor,
     run_zone: filters.run?.zone ?? "", run_start: filters.run?.start ?? "", run_end: filters.run?.end ?? ""

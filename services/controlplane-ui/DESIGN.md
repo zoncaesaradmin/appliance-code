@@ -483,11 +483,18 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   A sibling **Map** tab lazy-loads the complete live collection, fits all
   Polygon/MultiPolygon boundaries into one MapLibre view, and reveals only the
   zone name plus `latitude, longitude` center coordinates on boundary click.
-  Snapshot create, refresh, and the snapshot list live on `/geo/snapshots`,
-  not in the map editor’s left panel. The page uses the same ledger surface
+  Snapshot create, refresh, and the snapshot list live on `/geo/snapshots`.
+  The page uses the same ledger surface
   as the registry and shows when each copy was taken, its zone count, size,
   and snapshot ID. The newest row is marked current. When S3 is not
   configured, snapshots are stored on the appliance disk.
+- The Geo editor starts with an unobstructed map. **Zones** opens a drawer
+  with saved-zone search, coordinate entry, Registry, and Snapshots.
+  **New zone** starts drawing on the map. The drawing controls show progress,
+  Undo, and Finish boundary. Finishing opens **Zone details** in a right-side
+  panel on desktop and a bottom sheet with a persistent Save action on mobile.
+  Closing either panel keeps the current map and draft. Write controls use
+  the session’s existing Geo permission.
 - The Geo editor must make persistence intent explicit. A new draft uses
   **Save microzone** and inserts a new stable ID; a loaded record uses
   **Update microzone**. If a user clears a loaded boundary and draws a

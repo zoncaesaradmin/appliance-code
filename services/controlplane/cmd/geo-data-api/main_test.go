@@ -145,6 +145,9 @@ func TestConfiguredS3ExcludesLocalSnapshotHistory(t *testing.T) {
 				return
 			}
 			_, _ = w.Write(body)
+		case http.MethodDelete:
+			delete(objects, key)
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
@@ -165,7 +168,7 @@ func TestConfiguredS3ExcludesLocalSnapshotHistory(t *testing.T) {
 	if err != nil || activePrefix != prefix {
 		t.Fatalf("S3 configuration failed: prefix=%q, err=%v", activePrefix, err)
 	}
-	remote, err := geosnapshot.Write(t.Context(), active, activePrefix, []byte(content), now.Add(time.Hour))
+	remote, err := geosnapshot.WriteForAccount(t.Context(), active, activePrefix, []byte(content), now.Add(time.Hour), geodata.DefaultOperatorAccountID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +197,22 @@ func TestConfiguredS3ExcludesLocalSnapshotHistory(t *testing.T) {
 	if response.Code != http.StatusOK || json.NewDecoder(response.Body).Decode(&snapshots) != nil ||
 		len(snapshots.Snapshots) != 1 || snapshots.Snapshots[0].SnapshotID != remote.SnapshotID {
 		t.Fatalf("snapshot list did not exclusively use S3: status=%d, list=%+v", response.Code, snapshots)
+	}
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/geo/snapshots/"+remote.SnapshotID, nil)
+	req.Header.Set(geodata.InternalAuthHeader, "synthetic-token")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("S3 delete returned %d: %s", rec.Code, rec.Body)
+	}
+	mu.Lock()
+	remaining := len(objects)
+	mu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("S3 delete left %d objects", remaining)
+	}
+	if _, err := geosnapshot.Read(t.Context(), local, ""); err != nil {
+		t.Fatalf("S3 delete changed the local snapshot: %v", err)
 	}
 	s3.Close()
 	if unavailable := list(); unavailable.Code != http.StatusBadGateway {

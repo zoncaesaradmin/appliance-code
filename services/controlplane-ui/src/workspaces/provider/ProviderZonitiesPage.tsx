@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
@@ -110,7 +111,6 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
   const enabledCount = offerings.filter(offering => configured?.has(offering.slug) && isEnabledMenuOffering(offering)).length;
   const serving = enabledCount > 0;
   return <li className="workspace-resource provider-zonity-card">
-    <div className="provider-zonity-card__row">
     <details>
       <summary className="provider-zonity-card__summary">
         <span className="provider-zonity-card__name">
@@ -128,20 +128,25 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
           const enabled = configured?.has(offering.slug) ?? false;
           const available = isEnabledMenuOffering(offering);
           const status = offeringStatus(offering);
-          return <li className="offering-menu-row" key={offering.slug}>
-            <div><strong>{offering.name}</strong>{!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable this item first" : status.label}</p>}
-              {offering.slug === "water-can" && available && enabled && onSchedule && <div>
-                <button type="button" className="button button--secondary" disabled={disabled}
-                  aria-label={`Delivery schedule for ${zone.name}`} onClick={event => onSchedule(event.currentTarget)}>Delivery schedule</button>
-              </div>}
+          return <li className="provider-zonity-card__service" key={offering.slug}>
+            <div className="provider-zonity-card__service-header">
+              <div>
+                <strong>{offering.name}</strong>
+                {!available && <p className="workspace-muted">{status.label === "Disabled" ? "Enable this item first" : status.label}</p>}
+              </div>
+              <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
+                onChange={() => onToggle(offering.slug, !enabled)} />
             </div>
-            <ToggleSwitch name={`${offering.name} in ${zone.name}`} enabled={enabled} disabled={disabled || (!available && !enabled)}
-              onChange={() => onToggle(offering.slug, !enabled)} />
+            {offering.slug === "water-can" && available && onSchedule && <div className="provider-zonity-card__settings">
+              <button type="button" className="button button--secondary" disabled={disabled || !enabled}
+                aria-label={`Delivery schedule for ${zone.name}`} onClick={event => onSchedule(event.currentTarget)}>
+                Delivery schedule <Icon name="chevron-right" className="h-4 w-4" />
+              </button>
+            </div>}
           </li>;
         })}
       </ul> : <p className="workspace-muted provider-zonity-card__offerings">No products or services are available.</p>}
       {feedback}
     </details>
-    </div>
   </li>;
 }

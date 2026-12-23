@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -593,5 +594,74 @@ func TestOwnedZonitySearchFiltersBeforePagination(t *testing.T) {
 			result.Total != tt.total || len(result.Zonities) != 1 || result.Zonities[0].Name != tt.name {
 			t.Fatalf("query %q: got %d %s, %v", tt.query, response.Code, response.Body, err)
 		}
+	}
+}
+
+func TestDeleteGeoSnapshotPreservesLiveZonesAndRepointsCurrent(t *testing.T) {
+	const account = DefaultOperatorAccountID
+	const otherAccount = "another-operator"
+	const content = `{"type":"FeatureCollection","features":[]}`
+	ctx := t.Context()
+	archive, err := geosnapshot.NewDirStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	save := func(offset time.Duration, owner string) geosnapshot.Manifest {
+		t.Helper()
+		manifest, err := geosnapshot.WriteForAccount(ctx, archive, "", []byte(content), now.Add(offset), owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return manifest
+	}
+	older := save(0, account)
+	foreign := save(time.Hour, otherAccount)
+	legacy, err := geosnapshot.Write(ctx, archive, "", []byte(content), now.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := save(3*time.Hour, account)
+	live := &restoreTestStore{}
+	handler, err := NewHandlerWithSnapshotStore(live, "test-internal-token", archive, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleteCopy := func(id, token string, status int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/geo/snapshots/"+id, nil)
+		req.Header.Set(InternalAuthHeader, token)
+		req.Header.Set(OperatorAccountHeader, account)
+		rec := testdb.TraceHTTP(t, handler, req)
+		if rec.Code != status {
+			t.Fatalf("delete %s returned %d, want %d: %s", id, rec.Code, status, rec.Body)
+		}
+	}
+	deleteCopy(current.SnapshotID, "", 401)
+	deleteCopy(foreign.SnapshotID, "test-internal-token", 404)
+	deleteCopy(legacy.SnapshotID, "test-internal-token", 404)
+	deleteCopy("invalid-id", "test-internal-token", 400)
+	deleteCopy(current.SnapshotID, "test-internal-token", 204)
+	deleteCopy(current.SnapshotID, "test-internal-token", 404)
+	snapshot, err := geosnapshot.Read(ctx, archive, "")
+	if err != nil || snapshot.Manifest.SnapshotID != older.SnapshotID {
+		t.Fatalf("replacement current = %+v, %v", snapshot.Manifest, err)
+	}
+	deleteCopy(older.SnapshotID, "test-internal-token", 204)
+	for _, key := range []string{current.ContentKey, current.ManifestKey, older.ContentKey, older.ManifestKey, current.CurrentKey} {
+		if body, err := archive.Get(ctx, key); !errors.Is(err, fs.ErrNotExist) {
+			if body != nil {
+				_ = body.Close()
+			}
+			t.Fatalf("deleted object %s remains: %v", key, err)
+		}
+	}
+	for _, manifest := range []geosnapshot.Manifest{foreign, legacy} {
+		if _, err := geosnapshot.ReadByID(ctx, archive, "", manifest.SnapshotID); err != nil {
+			t.Fatalf("unrelated snapshot was changed: %v", err)
+		}
+	}
+	if live.calls != 0 {
+		t.Fatalf("snapshot deletion tried to restore live zones %d times", live.calls)
 	}
 }

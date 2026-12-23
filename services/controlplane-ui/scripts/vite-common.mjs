@@ -135,10 +135,19 @@ function mockApiPlugin(enabled) {
             exportedAt: "2026-12-21T05:45:00Z",
             zoneCount: 12,
             compressedBytes: 4096,
-            contentSha256: "c".repeat(64)
+            contentSha256: "c".repeat(64),
+            operatorAccountId: "default-operator-account"
           };
           mockGeoSnapshots.unshift(created);
           return json(res, 201, created);
+        }
+        if (req.method === "DELETE" && path.startsWith("/api/v1/geo/snapshots/")) {
+          const id = path.split("/").at(-1);
+          const index = mockGeoSnapshots.findIndex(snapshot => snapshot.snapshotId === id && snapshot.operatorAccountId);
+          if (index === -1) return json(res, 404, { detail: "Snapshot not found." });
+          mockGeoSnapshots.splice(index, 1);
+          res.statusCode = 204;
+          return res.end();
         }
         if (req.method === "GET" && path === "/api/app/v1/auth/session") {
           return json(res, 200, { authenticated: false });

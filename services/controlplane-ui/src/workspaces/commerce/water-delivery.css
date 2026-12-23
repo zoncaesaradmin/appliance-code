@@ -38,6 +38,11 @@
   min-height: 2.75rem;
 }
 .water-schedule__choice input { accent-color: var(--workspace-primary); }
+.water-schedule__date > .workspace-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
 .water-runs {
   width: 100%;
   display: grid;
@@ -48,11 +53,13 @@
 }
 .water-runs__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.6fr);
   gap: 0.625rem;
   align-items: start;
 }
 .water-runs__row p { margin: 0; }
+.water-runs__feedback { grid-column: 1 / -1; }
+.water-runs__feedback:empty { display: none; }
 @media (max-width: 780px) {
   .water-runs__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

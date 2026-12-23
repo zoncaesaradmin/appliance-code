@@ -112,7 +112,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 	}
 	expected := sha256.Sum256([]byte(internalToken))
 	mux := http.NewServeMux()
-	var snapshotLoad sync.Mutex
+	var snapshotOperations sync.RWMutex
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		if err := store.Ready(r.Context()); err != nil {
@@ -303,6 +303,8 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		snapshotOperations.RLock()
+		defer snapshotOperations.RUnlock()
 		list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix, account)
 		if err != nil {
 			http.Error(w, "could not list zone snapshots", http.StatusBadGateway)
@@ -321,6 +323,8 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		snapshotOperations.Lock()
+		defer snapshotOperations.Unlock()
 		export, err := exportSnapshot(r.Context(), store, snapshots, snapshotPrefix, operatorAccountID, time.Now)
 		if err != nil {
 			http.Error(w, "could not export zone snapshot", http.StatusBadGateway)
@@ -329,6 +333,26 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(export)
+	}))
+	mux.HandleFunc("DELETE /api/v1/geo/snapshots/{id}", protect(func(w http.ResponseWriter, r *http.Request) {
+		deletable, ok := snapshots.(geosnapshot.DeleteStore)
+		if !ok {
+			http.Error(w, "snapshot deletion is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		account, err := operatorAccountID(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if !snapshotOperations.TryLock() {
+			http.Error(w, "another snapshot operation is in progress", http.StatusConflict)
+			return
+		}
+		defer snapshotOperations.Unlock()
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		deleteSnapshot(w, r.WithContext(ctx), deletable, snapshotPrefix, account)
 	}))
 	mux.HandleFunc("POST /api/v1/geo/snapshots/{id}/load", protect(func(w http.ResponseWriter, r *http.Request) {
 		loader, ok := store.(snapshotLoader)
@@ -341,11 +365,11 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if !snapshotLoad.TryLock() {
+		if !snapshotOperations.TryLock() {
 			http.Error(w, "another snapshot is being loaded", http.StatusConflict)
 			return
 		}
-		defer snapshotLoad.Unlock()
+		defer snapshotOperations.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
 		loadSnapshot(w, r.WithContext(ctx), loader, snapshots, snapshotPrefix, account)

@@ -48,6 +48,20 @@ func loadSnapshot(w http.ResponseWriter, r *http.Request, loader snapshotLoader,
 	_ = json.NewEncoder(w).Encode(geosnapshot.LoadResult{SnapshotID: snapshot.Manifest.SnapshotID, ZoneCount: len(zones)})
 }
 
+func deleteSnapshot(w http.ResponseWriter, r *http.Request, store geosnapshot.DeleteStore, prefix, account string) {
+	err := geosnapshot.DeleteForAccount(r.Context(), store, prefix, r.PathValue("id"), account)
+	switch {
+	case errors.Is(err, geosnapshot.ErrInvalidSnapshotID):
+		http.Error(w, "invalid snapshot ID", http.StatusBadRequest)
+	case errors.Is(err, geosnapshot.ErrSnapshotNotFound):
+		http.Error(w, "snapshot not found", http.StatusNotFound)
+	case err != nil:
+		http.Error(w, "could not delete the selected snapshot", http.StatusBadGateway)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 func ownedSnapshotZones(snapshot geosnapshot.Snapshot, account string) ([]geosnapshot.Zone, error) {
 	zones := make([]geosnapshot.Zone, 0, len(snapshot.Zones))
 	for _, zone := range snapshot.Zones {

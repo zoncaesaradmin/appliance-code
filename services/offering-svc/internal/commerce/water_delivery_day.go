@@ -15,6 +15,8 @@ type WaterRun struct {
 	Zonity ZonityOption `json:"zonity"`
 	WaterWindow
 	Scheduled  bool  `json:"scheduled"`
+	Skipped    bool  `json:"skipped"`
+	CanChange  bool  `json:"can_change"`
 	Orders     int64 `json:"orders"`
 	OpenOrders int64 `json:"open_orders"`
 	Cans       int64 `json:"cans"`
@@ -28,6 +30,86 @@ type WaterDeliveryDay struct {
 type waterRunKey struct {
 	zone       string
 	start, end time.Time
+}
+
+type WaterDayWindowChange struct {
+	WaterWindow
+	ZonityID string `json:"zonity_id"`
+	Enabled  *bool  `json:"enabled"`
+}
+
+func (s *PostgresStore) ChangeWaterDayWindow(ctx context.Context, actor, provider, date string, change WaterDayWindowChange) error {
+	day, err := time.ParseInLocation(waterDateLayout, date, khataTime)
+	if err != nil || day.Format(waterDateLayout) != date || change.Enabled == nil ||
+		!waterDay(change.Start).Equal(day) || !change.Start.Before(change.End) {
+		return foundation.ErrInvalid
+	}
+	account, zone := foundation.OperatorAccount(ctx), change.ZonityID
+	if err := s.authorizeWaterScheduleEdit(ctx, account, actor, provider, zone); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := lockWaterSchedule(ctx, tx, account, provider, zone); err != nil {
+		return err
+	}
+	schedule, err := readWaterSchedule(ctx, tx, account, provider, zone)
+	if err != nil {
+		return err
+	}
+	hours, disabled := schedule.dayHours(day)
+	index := slices.IndexFunc(hours, func(hours WaterHours) bool {
+		window := windowOn(day, hours)
+		return window.Start.Equal(change.Start) && window.End.Equal(change.End)
+	})
+	now := time.Now()
+	if index < 0 || !change.Start.After(now) {
+		return foundation.ErrConflict
+	}
+	window := hours[index]
+	currentlyEnabled := !slices.Contains(disabled, window)
+	if *change.Enabled == currentlyEnabled {
+		return nil
+	}
+	if *change.Enabled {
+		disabled = slices.DeleteFunc(slices.Clone(disabled), func(hours WaterHours) bool { return hours == window })
+	} else {
+		disabled = append(slices.Clone(disabled), window)
+	}
+	index = slices.IndexFunc(schedule.Exceptions, func(exception WaterDateException) bool { return exception.Date == date })
+	exception := WaterDateException{Date: date, Windows: []WaterHours{}, InheritWeekly: true, DisabledWindows: disabled}
+	if index >= 0 {
+		// A legacy whole-day closure becomes individual skipped windows when one is restored.
+		if windows := schedule.Exceptions[index].Windows; len(windows) > 0 {
+			exception.Windows = windows
+			exception.InheritWeekly = false
+		}
+		if exception.InheritWeekly && len(disabled) == 0 {
+			schedule.Exceptions = slices.Delete(schedule.Exceptions, index, index+1)
+		} else {
+			schedule.Exceptions[index] = exception
+		}
+	} else {
+		schedule.Exceptions = append(schedule.Exceptions, exception)
+	}
+	if err := schedule.normalize(); err != nil {
+		return err
+	}
+	schedule.Version++
+	if err := writeWaterSchedule(ctx, tx, account, provider, zone, schedule); err != nil {
+		return err
+	}
+	var source *WaterWindow
+	if !*change.Enabled {
+		source = &change.WaterWindow
+	}
+	if err := updateWaterAssignments(ctx, tx, account, provider, zone, schedule, source, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *PostgresStore) WaterDeliveryDay(ctx context.Context, actor, provider, date string) (WaterDeliveryDay, error) {
@@ -106,6 +188,7 @@ func (s *PostgresStore) loadWaterDaySchedules(ctx context.Context, account, prov
 		return err
 	}
 	defer rows.Close()
+	now := time.Now()
 	for rows.Next() {
 		var zone string
 		var data []byte
@@ -116,8 +199,13 @@ func (s *PostgresStore) loadWaterDaySchedules(ctx context.Context, account, prov
 		if err = json.Unmarshal(data, &schedule); err != nil {
 			return err
 		}
-		for _, window := range schedule.windowsOn(day) {
-			runs[waterRunKey{zone, window.Start, window.End}] = WaterRun{WaterWindow: window, Scheduled: true}
+		hours, disabled := schedule.dayHours(day)
+		for _, entry := range hours {
+			window := windowOn(day, entry)
+			skipped := slices.Contains(disabled, entry)
+			runs[waterRunKey{zone, window.Start, window.End}] = WaterRun{
+				WaterWindow: window, Scheduled: !skipped, Skipped: skipped, CanChange: window.Start.After(now),
+			}
 		}
 	}
 	return rows.Err()
@@ -147,7 +235,8 @@ func (s *PostgresStore) loadWaterDayOrders(ctx context.Context, account, provide
 		}
 		run.Start, run.End = run.Start.UTC(), run.End.UTC()
 		key := waterRunKey{zone, run.Start, run.End}
-		run.Scheduled = runs[key].Scheduled
+		plan := runs[key]
+		run.Scheduled, run.Skipped, run.CanChange = plan.Scheduled, plan.Skipped, plan.CanChange
 		runs[key] = run
 	}
 	return rows.Err()

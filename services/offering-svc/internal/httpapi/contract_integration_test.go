@@ -998,6 +998,17 @@ func TestOfferingHTTPContract(t *testing.T) {
 
 		const schedulePath = "/api/provider/v1/offering/water-schedule"
 		const dayPath = "/api/provider/v1/offering/water-delivery-day"
+		const legacyWaterID = "98989898989898989898989898989898"
+		const legacyOrders = "/api/offering/v1/orders"
+		legacyOrder := `{"geo_zone_id":"zone-b","lines":[{"offering_id":"` + legacyWaterID + `","quantity":1}]}`
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_offerings(id,provider_id,catalog_slug,name,price_minor,currency,status)
+			VALUES($1,$2,'water-can','Legacy water',4000,'INR','published');
+			`, legacyWaterID, contractProvider); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO offering_zonity_coverage (offering_id,geo_zone_id) VALUES($1,'zone-b')`, legacyWaterID); err != nil {
+			t.Fatal(err)
+		}
 		scope := "?provider_id=" + contractProvider + "&zonity_id=zone-b"
 		var schedule commerce.WaterSchedule
 		decode(success("GET", schedulePath+scope, "", "provider", 200), &schedule)
@@ -1005,7 +1016,6 @@ func TestOfferingHTTPContract(t *testing.T) {
 		ist := time.FixedZone("IST", 19800)
 		tomorrow := time.Now().In(ist).AddDate(0, 0, 1)
 		date := tomorrow.Format("2006-01-02")
-		schedule.Enabled = true
 		schedule.Weekly = []commerce.WaterWeeklyWindow{
 			{WaterHours: commerce.WaterHours{Start: "06:00", End: "07:00"}, Days: []int{int(tomorrow.Weekday())}, Enabled: true},
 		}
@@ -1015,7 +1025,12 @@ func TestOfferingHTTPContract(t *testing.T) {
 		firstSave := encode(schedule)
 		decode(success("PUT", schedulePath+scope, firstSave, "provider", 200), &schedule)
 		request("PUT", schedulePath+scope, firstSave, "provider", 409)
-		request("PUT", schedulePath+scope, `{"version":1,"enabled":false}`, "provider", 400)
+		request("PUT", schedulePath+scope, `{"version":1}`, "provider", 400)
+		// A previously paused schedule still has its saved delivery windows.
+		if _, err := db.ExecContext(t.Context(), `UPDATE offering_water_schedules
+			SET settings = settings || '{"enabled":false}'::jsonb WHERE provider_id=$1 AND zone_id='zone-b'`, contractProvider); err != nil {
+			t.Fatal(err)
+		}
 		request("GET", dayPath+"?provider_id="+contractProvider+"&date="+date, "", "customer", 403)
 		dayURL := dayPath + "?provider_id=" + contractProvider + "&date=" + date
 		var day commerce.WaterDeliveryDay
@@ -1025,6 +1040,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 			t.Fatalf("date exception did not replace weekly windows or report distance: %+v", day)
 		}
 		firstWindow := day.Runs[0].WaterWindow
+		secondWindow := day.Runs[1].WaterWindow
 		zoneBMenu := "/api/offering/v1/menus?geo_zone_id=zone-b&offering_slug=water-can"
 		var zoneBListing commerce.MenuPage
 		decode(success("GET", zoneBMenu, "", "customer", 200), &zoneBListing)
@@ -1032,6 +1048,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 			zoneBListing.Menus[0].WaterDelivery.Windows[0] != firstWindow {
 			t.Fatalf("supplier showed a different next window: %+v", zoneBListing.Menus)
 		}
+		request("POST", legacyOrders, legacyOrder, "customer", 409, "water-legacy-scheduled")
 		var zoneBCart commerce.CartView
 		cartBURL := cart + "?geo_zone_id=zone-b"
 		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
@@ -1045,6 +1062,75 @@ func TestOfferingHTTPContract(t *testing.T) {
 		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
 		stale := orderB
 		stale.Quote = zoneBCart.Groups[0].Quote
+		off, on := false, true
+		dayChange := commerce.WaterDayWindowChange{WaterWindow: firstWindow, ZonityID: "zone-b", Enabled: &off}
+		request("PATCH", dayURL, encode(dayChange), "customer", 403)
+		missing := dayChange
+		missing.End = missing.End.Add(time.Minute)
+		request("PATCH", dayURL, encode(missing), "provider", 409)
+		success("PATCH", dayURL, encode(dayChange), "provider", 204)
+		success("PATCH", dayURL, encode(dayChange), "provider", 204)
+		decode(success("GET", dayURL, "", "provider", 200), &day)
+		if len(day.Runs) != 2 || !day.Runs[0].CanChange || !day.Runs[0].Skipped || day.Runs[0].Scheduled ||
+			day.Runs[0].WaterWindow != firstWindow || day.Runs[0].Orders != 0 || day.Runs[1].Orders != 1 {
+			t.Fatalf("the skipped window did not move its open booking: %+v", day.Runs)
+		}
+		bookedID := purchaseOrderID(booked.ID)
+		updatesURL := purchases + "?delivery_updates=true"
+		var updates commerce.WorkPage
+		decode(success("GET", updatesURL, "", "customer", 200), &updates)
+		if len(updates.Orders) != 1 || updates.Orders[0].ID != bookedID || updates.Orders[0].DeliveryChange == nil ||
+			updates.Orders[0].DeliveryChange.Previous != firstWindow || updates.Orders[0].WaterDelivery == nil ||
+			*updates.Orders[0].WaterDelivery != secondWindow {
+			t.Fatalf("the customer did not receive the expected delivery update: %+v", updates)
+		}
+		decode(success("GET", zoneBMenu, "", "customer", 200), &zoneBListing)
+		if delivery := zoneBListing.Menus[0].WaterDelivery; delivery == nil || len(delivery.Windows) == 0 || delivery.Windows[0] != day.Runs[1].WaterWindow {
+			t.Fatalf("customers can still book the skipped window: %+v", zoneBListing.Menus)
+		}
+		request("POST", purchases, encode(stale), "customer", 409, "water-window-skipped")
+		dayChange.Enabled = &on
+		success("PATCH", dayURL, encode(dayChange), "provider", 204)
+		decode(success("GET", dayURL, "", "provider", 200), &day)
+		if !day.Runs[0].Scheduled || day.Runs[0].Skipped || day.Runs[0].Orders != 0 || day.Runs[1].Orders != 1 {
+			t.Fatalf("restoring the window moved an order back from its replacement: %+v", day.Runs)
+		}
+
+		weeklyURL := dayPath + "?provider_id=" + contractProvider + "&date="
+		nextWeek := weeklyURL + tomorrow.AddDate(0, 0, 7).Format("2006-01-02")
+		followingWeek := weeklyURL + tomorrow.AddDate(0, 0, 14).Format("2006-01-02")
+		decode(success("GET", nextWeek, "", "provider", 200), &day)
+		weeklyChange := commerce.WaterDayWindowChange{WaterWindow: day.Runs[0].WaterWindow, ZonityID: "zone-b", Enabled: &off}
+		success("PATCH", nextWeek, encode(weeklyChange), "provider", 204)
+		request("PUT", schedulePath+scope, encode(schedule), "provider", 409)
+		decode(success("GET", nextWeek, "", "provider", 200), &day)
+		if len(day.Runs) != 1 || day.Runs[0].Scheduled || !day.Runs[0].Skipped || day.Runs[0].Orders != 0 {
+			t.Fatalf("a skipped window with no orders is missing from the day view: %+v", day.Runs)
+		}
+		decode(success("GET", followingWeek, "", "provider", 200), &day)
+		if len(day.Runs) != 1 || !day.Runs[0].Scheduled || day.Runs[0].Skipped {
+			t.Fatalf("skipping one date changed the following week's window: %+v", day.Runs)
+		}
+		weeklyChange.Enabled = &on
+		success("PATCH", nextWeek, encode(weeklyChange), "provider", 204)
+		decode(success("GET", schedulePath+scope, "", "provider", 200), &schedule)
+		if len(schedule.Exceptions) != 1 || len(schedule.Exceptions[0].DisabledWindows) != 0 || len(schedule.Weekly) != 1 {
+			t.Fatalf("dated changes altered the weekly plan: %+v", schedule)
+		}
+		schedule.Exceptions = append(schedule.Exceptions, commerce.WaterDateException{
+			Date: tomorrow.AddDate(0, 0, 14).Format("2006-01-02"), Windows: []commerce.WaterHours{},
+		})
+		decode(success("PUT", schedulePath+scope, encode(schedule), "provider", 200), &schedule)
+		decode(success("GET", followingWeek, "", "provider", 200), &day)
+		if len(day.Runs) != 1 || !day.Runs[0].Skipped || !day.Runs[0].CanChange {
+			t.Fatalf("an existing closure should show its weekly window as off: %+v", day.Runs)
+		}
+		weeklyChange.WaterWindow = day.Runs[0].WaterWindow
+		success("PATCH", followingWeek, encode(weeklyChange), "provider", 204)
+		decode(success("GET", schedulePath+scope, "", "provider", 200), &schedule)
+		if len(schedule.Exceptions) != 1 {
+			t.Fatalf("restoring the weekly window did not remove the old closure: %+v", schedule)
+		}
 		schedule.Exceptions[0].Windows = []commerce.WaterHours{{Start: "16:00", End: "18:00"}}
 		decode(success("PUT", schedulePath+scope, encode(schedule), "provider", 200), &schedule)
 		request("POST", purchases, encode(stale), "customer", 409, "water-window-second")
@@ -1054,22 +1140,89 @@ func TestOfferingHTTPContract(t *testing.T) {
 			t.Fatal("replay changed the booking")
 		}
 		decode(success("GET", dayURL, "", "provider", 200), &day)
-		if len(day.Runs) != 2 || day.Runs[0].WaterWindow != firstWindow || day.Runs[0].Scheduled ||
+		if len(day.Runs) != 1 || day.Runs[0].WaterWindow != secondWindow || !day.Runs[0].Scheduled ||
 			day.Runs[0].Cans != 3 || day.Runs[0].OpenOrders != 1 {
 			t.Fatalf("editing moved or hid a booked order: %+v", day.Runs)
 		}
 		var run commerce.WorkPage
-		runPath := work + "?provider_id=" + contractProvider + "&run_zone=zone-b&run_start=" + firstWindow.Start.Format(time.RFC3339) + "&run_end=" + firstWindow.End.Format(time.RFC3339)
+		runPath := work + "?provider_id=" + contractProvider + "&run_zone=zone-b&run_start=" + secondWindow.Start.Format(time.RFC3339) + "&run_end=" + secondWindow.End.Format(time.RFC3339)
 		decode(success("GET", runPath, "", "provider", 200), &run)
 		if len(run.Orders) != 1 || run.Orders[0].PurchaseID != booked.ID || run.Orders[0].WaterDelivery == nil ||
-			*run.Orders[0].WaterDelivery != firstWindow {
+			*run.Orders[0].WaterDelivery != secondWindow {
 			t.Fatalf("drilldown returned the wrong orders: %+v", run.Orders)
 		}
-		schedule.Enabled = false
-		success("PUT", schedulePath+scope, encode(schedule), "provider", 200)
 		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
-		if len(zoneBCart.Lines) != 1 || zoneBCart.Groups[0].Available || zoneBCart.Groups[0].WaterDelivery.State != "paused" {
-			t.Fatalf("pausing did not preserve the cart and stop checkout: %+v", zoneBCart)
+		stale.Quote = zoneBCart.Groups[0].Quote
+		setCoverage("water-can", "zone-b", false)
+		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
+		if len(zoneBCart.Lines) != 1 || zoneBCart.Groups[0].Available {
+			t.Fatalf("disabling coverage did not preserve the cart and stop checkout: %+v", zoneBCart)
 		}
+		request("POST", purchases, encode(stale), "customer", 409, "water-coverage-off")
+		request("POST", legacyOrders, legacyOrder, "customer", 404, "water-legacy-coverage-off")
+		legacyListing := success("GET", "/api/offering/v1/offerings?geo_zone_id=zone-b", "", "customer", 200)
+		if strings.Contains(legacyListing.Body.String(), legacyWaterID) {
+			t.Fatal("disabled Water Can coverage still exposed the legacy item")
+		}
+		request("PUT", schedulePath+scope, encode(schedule), "provider", 403)
+		decode(success("GET", dayURL, "", "provider", 200), &day)
+		if len(day.Runs) != 1 || day.Runs[0].WaterWindow != secondWindow || day.Runs[0].Scheduled {
+			t.Fatalf("disabling coverage moved an existing order or showed an empty run: %+v", day.Runs)
+		}
+
+		setCoverage("water-can", "zone-b", true)
+		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
+		group := zoneBCart.Groups[0]
+		if !group.Available || group.WaterDelivery == nil || len(group.WaterDelivery.Windows) == 0 ||
+			group.WaterDelivery.Windows[0].Start.In(ist).Format("15:04") != "16:00" {
+			t.Fatalf("re-enabling coverage did not reuse the saved windows: %+v", group)
+		}
+		schedule.Weekly = []commerce.WaterWeeklyWindow{}
+		decode(success("PUT", schedulePath+scope, encode(schedule), "provider", 200), &schedule)
+		dayChange.WaterWindow, dayChange.Enabled = secondWindow, &off
+		success("PATCH", dayURL, encode(dayChange), "provider", 204)
+		updates = commerce.WorkPage{}
+		decode(success("GET", updatesURL, "", "customer", 200), &updates)
+		if len(updates.Orders) != 1 || updates.Orders[0].ID != bookedID || updates.Orders[0].WaterDelivery != nil ||
+			updates.Orders[0].DeliveryChange == nil || updates.Orders[0].DeliveryChange.Previous != secondWindow {
+			t.Fatalf("an order without a replacement window was not shown as waiting: %+v", updates)
+		}
+		dayChange.Enabled = &on
+		success("PATCH", dayURL, encode(dayChange), "provider", 204)
+		updates = commerce.WorkPage{}
+		decode(success("GET", updatesURL, "", "customer", 200), &updates)
+		if len(updates.Orders) != 1 || updates.Orders[0].WaterDelivery == nil || *updates.Orders[0].WaterDelivery != secondWindow {
+			t.Fatalf("restoring an available window did not assign the waiting order: %+v", updates)
+		}
+		const cancel = `{"status":"cancelled"}`
+		request("PATCH", legacyOrders+"/"+bookedID, cancel, "provider", 403)
+		request("PATCH", legacyOrders+"/12345678901234567890123456789012", cancel, "customer", 404)
+		success("PATCH", legacyOrders+"/"+bookedID, cancel, "customer", 204)
+		success("PATCH", legacyOrders+"/"+bookedID, cancel, "customer", 204)
+		decode(success("GET", legacyOrders+"/"+bookedID, "", "customer", 200), &order)
+		if order.Status != "cancelled" {
+			t.Fatalf("order cancellation was not persisted: %+v", order)
+		}
+		decode(success("GET", schedulePath+scope, "", "provider", 200), &schedule)
+		stale.Quote = group.Quote
+		schedule.Weekly = []commerce.WaterWeeklyWindow{}
+		schedule.Exceptions = []commerce.WaterDateException{}
+		success("PUT", schedulePath+scope, encode(schedule), "provider", 200)
+		request("POST", purchases, encode(stale), "customer", 409, "water-schedule-cleared")
+		zoneBCart = commerce.CartView{}
+		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
+		group = zoneBCart.Groups[0]
+		if !group.Available || group.WaterDelivery != nil {
+			t.Fatalf("clearing the schedule should restore regular ordering: %+v", group)
+		}
+		orderB.Quote = group.Quote
+		var regular commerce.PurchaseReceipt
+		decode(request("POST", purchases, encode(orderB), "customer", 201, "water-regular-after-clearing"), &regular)
+		var bookedWindow bool
+		if err := db.QueryRowContext(t.Context(), `SELECT EXISTS (
+			SELECT 1 FROM offering_water_order_windows WHERE order_id=$1)`, purchaseOrderID(regular.ID)).Scan(&bookedWindow); err != nil || bookedWindow {
+			t.Fatalf("regular order had a scheduled window: %t, %v", bookedWindow, err)
+		}
+		request("POST", legacyOrders, legacyOrder, "customer", 201, "water-legacy-regular")
 	}
 }

@@ -1,68 +1,164 @@
 import * as maplibregl from 'maplibre-gl';
-import { clearAuth, loadAuth } from "../auth.ts";
-import { client } from "../lib/api.ts";
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { TerraDraw, TerraDrawPolygonMode, TerraDrawSelectMode } from 'terra-draw';
+import { TerraDraw, TerraDrawModeUndoRedo, TerraDrawPolygonMode, TerraDrawSelectMode } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+import { clearAuth, loadAuth } from '../auth.ts';
+import { client } from '../lib/api.ts';
 import { createOfflineBasemapStyle, updateOfflineGrid } from './basemap.js';
 import { parseCoordinates } from './coordinates.js';
 import { zoneSaveIntent } from './editor-state.js';
+import { editorView } from './editor-view.js';
 import './style.css';
 import './vertices.css';
-import './location.css';
+import './editor.css';
+
 maplibregl.setWorkerUrl(workerUrl);
+document.querySelector('#geo-app').innerHTML = editorView;
 
-document.querySelector('#geo-app').innerHTML = `
-<header><div class="brand"><span class="brand-mark">◈</span><span>GEO-ZONE<small>GEOGRAPHIC WORKSPACE</small></span></div><span class="header-note">Microzone registry <span class="dot">●</span> <button id="sign-out" class="text-button" type="button">Sign out</button></span></header>
-<main><aside><div class="section-label">WORKSPACE / 01</div><h1>Microzones<span>.</span></h1><p class="intro">Define the boundaries that connect a place to its community.</p>
-<section><div class="section-heading"><h2>Latitude and Longitude</h2><span>WGS 84</span></div><form id="navigate"><label for="coordinates">Coordinates<input id="coordinates" type="text" placeholder="12.9716, 77.5946" autocomplete="off" spellcheck="false" aria-describedby="coordinate-help coordinate-status" required></label><p id="coordinate-help" class="coordinate-help">Paste latitude, longitude separated by a comma or space.</p><div class="coordinate-actions"><button class="secondary" type="submit">Show on map ↗</button><button id="current-location" class="secondary" type="button">◎ Current location</button></div><p id="coordinate-status" class="coordinate-status" role="status" aria-live="polite"></p></form></section>
-<section class="registry"><div class="section-heading"><h2>Saved zones</h2><button id="refresh" class="text-button">Refresh ↻</button></div><p class="registry-summary">Use this quick picker, or open the full registry for every saved microzone.</p><p class="registry-links"><a class="registry-link" href="/geo/zones">Open full registry ↗</a><a class="registry-link" href="/geo/snapshots">Snapshots ↗</a></p><label class="sr-only" for="search">Search saved zones</label><input id="search" placeholder="Search by name or ID"><div id="zones" class="zone-list">Loading zones…</div></section>
-<div class="aside-foot">GEO-ZONE <span> / </span> GEO DATA SERVICES</div></aside>
-<div class="workspace"><div id="map" aria-label="Interactive map"></div><div class="map-label"><span>MAP EXPLORER</span><strong>Define a place.</strong><small id="hint">Navigate to a location, then draw its boundary.</small></div>
-<div class="tools" role="group" aria-label="Map editing tools"><button id="new" title="Start a new zone">＋ New zone</button><button id="draw" title="Draw a polygon">⌁ Draw</button><button id="edit" title="Select and edit vertices">✥ Edit vertices</button><button id="clear" title="Clear the current boundary">Clear</button></div>
-<div class="editor"><div class="section-heading"><div><div class="section-label">ZONE DETAILS</div><h2 id="editor-title">New microzone</h2></div><span class="badge" id="state">UNSAVED</span></div><form id="save"><label>Microzone name<input id="name" maxlength="120" placeholder="e.g. Riverside community" required></label><label>Description <span class="optional">optional</span><textarea id="description" rows="2" placeholder="Add a note about this area"></textarea></label><fieldset class="zone-context"><legend>ZONE CLASSIFICATION</legend><label for="zone-type">Type<select id="zone-type" aria-describedby="zone-type-help"><option value="residential">Residential</option><option value="commercial">Commercial</option></select></label><p id="zone-type-help" class="field-help">Residential is the default. Choose Commercial only when this area has been authorized as commercial.</p><label for="access-scope">Access scope<select id="access-scope" aria-describedby="access-scope-help"><option value="platform_shared" selected>Platform-shared</option><option value="operator">Operator-only</option></select></label><p id="access-scope-help" class="field-help">Platform-shared is the default for new zones. Choose Operator-only to restrict access.</p></fieldset><div id="metrics" class="metrics">Draw a polygon to begin.</div><details><summary>View vertices</summary><pre id="vertices">No vertices yet.</pre></details><div class="actions"><button id="save-zone" type="submit" class="primary">Save microzone</button><button id="export" type="button" class="secondary">Export GeoJSON ↓</button></div></form><p id="status" role="status" aria-live="polite"></p></div></div></main>`;
-
-const $ = (selector) => document.querySelector(selector);
-async function ensureSession() { try { return await client.getSession(); } catch { clearAuth(); window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname); return null; } }
-const defaultOperatorAccountID = "default-operator-account";
+const $ = selector => document.querySelector(selector);
+const defaultOperatorAccountID = 'default-operator-account';
+const finishKey = 'Enter';
 let draw, selected = null, zones = [], dirty = false, loadingZone = false;
+let canWrite = false, saving = false, drawing = false, drafting = false;
+let confirmedSaveID = null;
+let listRequest;
+let openPanel = '';
 let pendingOpenZoneID = new URLSearchParams(window.location.search).get('zone');
-function selectZone(zone) { selected = zone; $('#save-zone').textContent = zone ? 'Update microzone' : 'Save microzone'; }
-function setDirty(value) { dirty = value; $('#state').textContent = value ? 'UNSAVED' : selected ? 'SAVED' : 'UNSAVED'; }
-function canDiscard() { return !dirty || window.confirm('Discard your unsaved changes?'); }
-window.addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
+let openFromPicker = false;
+
+const panels = {
+  zones: { toggle: $('#show-zones'), panel: $('#zones-panel'), heading: $('#zones-heading') },
+  details: { toggle: $('#show-details'), panel: $('#details-panel'), heading: $('#details-heading') },
+};
+
+function setPanel(name, returnFocus = true) {
+  const previous = panels[openPanel];
+  openPanel = name;
+  $('.geo-workspace').dataset.panel = name;
+  for (const [key, {toggle, panel}] of Object.entries(panels)) {
+    const visible = key === name;
+    toggle.setAttribute('aria-expanded', String(visible));
+    panel.hidden = !visible;
+  }
+  if (name) {
+    panels[name].heading.focus({preventScroll: true});
+  } else if (returnFocus && previous) {
+    previous.toggle.focus({preventScroll: true});
+  }
+}
+
+for (const [name, {toggle, panel}] of Object.entries(panels)) {
+  toggle.addEventListener('click', () => setPanel(openPanel === name ? '' : name));
+  panel.querySelector('.geo-panel-close').addEventListener('click', () => setPanel(''));
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && openPanel) {
+    event.preventDefault();
+    setPanel('');
+  }
+});
+
+function feedback(selector, message, error = false) {
+  const element = $(selector);
+  element.textContent = message;
+  element.classList.toggle('error', error);
+}
+
+function polygon() {
+  return draw?.getSnapshot().find(feature => feature.geometry.type === 'Polygon' && feature.properties.mode === 'polygon');
+}
+
+function updateControls(feature = polygon()) {
+  const locked = saving || !!confirmedSaveID;
+  $('#new').hidden = !canWrite;
+  $('#new').disabled = !draw || locked;
+  $('#draw-controls').hidden = !drawing;
+  $('#zone-summary').hidden = drawing || (!selected && !drafting);
+  $('#draw').hidden = !canWrite || !!feature;
+  $('#draw').disabled = locked;
+  $('#boundary-actions').hidden = !canWrite || !feature;
+  $('#save-zone').hidden = !canWrite;
+  $('#save-zone').disabled = locked || !feature || drawing;
+  $('#save-zone').textContent = saving ? 'Saving…' : selected ? 'Update microzone' : 'Save microzone';
+  $('#export').disabled = !selected || dirty || locked;
+  for (const selector of ['#name', '#description', '#zone-type', '#access-scope', '#edit', '#clear']) {
+    $(selector).disabled = !canWrite || locked;
+  }
+
+  const title = $('#name').value.trim() || 'New microzone';
+  $('#zone-name').textContent = title;
+  $('#editor-title').textContent = title;
+  const state = dirty || (!selected && !confirmedSaveID) ? 'Unsaved' : 'Saved';
+  $('#state').textContent = state.toUpperCase();
+  $('#zone-state').textContent = state;
+
+  if (drawing) {
+    const count = feature?.properties.committedCoordinateCount ?? 0;
+    $('#draw-help').textContent = count < 3
+      ? `Click or tap the corners. ${count} of 3 minimum.`
+      : `${count} vertices. Add more or finish the boundary.`;
+    $('#finish').disabled = count < 3;
+    $('#undo').disabled = !draw.canUndo();
+  }
+}
+
+function canDiscard() {
+  return !saving && !confirmedSaveID && (!dirty || window.confirm('Discard your unsaved changes?'));
+}
+window.addEventListener('beforeunload', event => {
+  if (dirty) event.preventDefault();
+});
+
 const initialCenter = [77.5946, 12.9716];
-// Keep the standalone Zone Studio behavior as the usable default. A release
-// can override this with its local signed style through VITE_MAP_STYLE; the
-// explicit "offline" value remains available for development without tiles.
+// Release builds can provide a local signed basemap through VITE_MAP_STYLE.
 const defaultMapStyle = 'https://tiles.openfreemap.org/styles/bright';
 const configuredMapStyle = import.meta.env.VITE_MAP_STYLE?.trim();
 const offlineMap = configuredMapStyle === 'offline';
 const mapStyle = offlineMap ? createOfflineBasemapStyle(initialCenter) : (configuredMapStyle || defaultMapStyle);
-const map = new maplibregl.Map({container:'map',style:mapStyle,center:initialCenter,zoom:13});
+const map = new maplibregl.Map({container: 'map', style: mapStyle, center: initialCenter, zoom: 13});
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 map.addControl(new maplibregl.AttributionControl({customAttribution: offlineMap ? 'Offline coordinate map' : undefined}), 'bottom-left');
-if (offlineMap) $('#hint').textContent = 'Offline coordinate map · navigate to a location, then draw its boundary.';
-if (!offlineMap) $('#hint').textContent = 'Loading map…';
 map.on('moveend', () => { if (offlineMap) updateOfflineGrid(map); });
-map.on('load', () => {
-  // The Geo entry can be opened while the shell is still laying out the
-  // workspace. Resize after the first paint so the canvas and interactions
-  // cover the full map pane instead of a zero-sized initial measurement.
-  requestAnimationFrame(() => map.resize());
-  if (!offlineMap) $('#hint').textContent = 'Navigate to a location, then draw its boundary.';
-});
 if (typeof ResizeObserver !== 'undefined') {
   const resizeObserver = new ResizeObserver(() => map.resize());
   resizeObserver.observe($('#map'));
   map.once('remove', () => resizeObserver.disconnect());
 }
+map.on('load', () => {
+  requestAnimationFrame(() => map.resize());
+  draw = new TerraDraw({
+    adapter: new TerraDrawMapLibreGLAdapter({map}),
+    modes: [
+      new TerraDrawPolygonMode({keyEvents: {cancel: null, finish: finishKey}, showCoordinatePoints: true}),
+      new TerraDrawSelectMode({flags: {polygon: {feature: {draggable: true, coordinates: {draggable: true, midpoints: true, deletable: true}}}}}),
+    ],
+    undoRedo: {modeLevel: new TerraDrawModeUndoRedo()},
+  });
+  draw.start();
+  draw.setMode('static');
+  draw.on('finish', (_id, context) => {
+    if (!drawing || context.action !== 'draw') return;
+    drawing = false;
+    draw.setMode('static');
+    feedback('#map-status', '');
+    updateEditor();
+    setPanel('details');
+  });
+  draw.on('change', (_ids, _event, context) => {
+    if (loadingZone) return;
+    if (drawing || context?.target === 'geometry' || (drafting && !polygon())) dirty = true;
+    // Terra Draw records the mode's undo step after the store emits its change.
+    queueMicrotask(updateEditor);
+  });
+  updateControls();
+  openRequestedZone();
+});
+map.on('error', () => {
+  feedback('#map-status', 'Basemap unavailable. Check the map style and tile source.', true);
+});
+
 let locationMarker, locationRequest = 0;
-function locationStatus(message, error = false) {
-  $('#coordinate-status').textContent = message;
-  $('#coordinate-status').classList.toggle('error', error);
-}
 function showLocation(lat, lon) {
   if (!locationMarker) {
     locationMarker = new maplibregl.Marker({color: '#c35222'});
@@ -70,103 +166,388 @@ function showLocation(lat, lon) {
     locationMarker.getElement().setAttribute('title', 'Selected location');
   }
   locationMarker.setLngLat([lon, lat]).addTo(map);
-  map.flyTo({center:[lon, lat], zoom:15});
+  map.flyTo({center: [lon, lat], zoom: 15});
 }
-map.on('load', () => {
-  draw = new TerraDraw({adapter:new TerraDrawMapLibreGLAdapter({map}),modes:[new TerraDrawPolygonMode(),new TerraDrawSelectMode({flags:{polygon:{feature:{draggable:true,coordinates:{draggable:true,midpoints:true,deletable:true}}}}})]});
-  draw.start(); draw.setMode('select');
-  openRequestedZone();
-  draw.on('finish', () => { draw.setMode('select'); $('#hint').textContent = 'Select the boundary to move its vertices.'; });
-  draw.on('change', () => { if (!loadingZone) setDirty(true); updateGeometryReadout(); });
-});
-map.on('error', () => {
-  $('#status').textContent = 'The basemap could not load. Check the map style, tile source, and network.';
-  $('#status').classList.add('error');
-  $('#hint').textContent = 'Basemap unavailable · check the map style and tile source.';
-});
-function polygon() { return draw?.getSnapshot().find(f => f.geometry.type === 'Polygon' && f.properties.mode === 'polygon'); }
-function updateGeometryReadout() {
-  const points = polygon()?.geometry.coordinates[0];
+
+function updateEditor() {
+  const feature = polygon();
+  const points = feature?.geometry.coordinates[0];
   if (points?.length) {
-    $('#metrics').textContent = `${Math.max(points.length - 1, 0)} vertices · Save to calculate area`;
-    $('#vertices').textContent = points.slice(0, -1).map((p, i) => `${i + 1}. ${p[1].toFixed(6)}, ${p[0].toFixed(6)}`).join('\n');
+    $('#metrics').textContent = selected && !dirty
+      ? `${Math.round(selected.area_sq_m).toLocaleString()} m² · ${Math.round(selected.perimeter_m).toLocaleString()} m perimeter`
+      : `${points.length - 1} vertices · Save to calculate area`;
+    $('#vertices').textContent = points.slice(0, -1).map((point, index) =>
+      `${index + 1}. ${point[1].toFixed(6)}, ${point[0].toFixed(6)}`).join('\n');
   } else {
-    $('#metrics').textContent = 'Draw a polygon to begin.';
+    $('#metrics').textContent = 'Draw a boundary to continue.';
     $('#vertices').textContent = 'No vertices yet.';
   }
+  updateControls(feature);
 }
-function status(text, error=false) { $('#status').textContent=text; $('#status').classList.toggle('error',error); }
-async function request(path, options = {}, retryAuth = true) { const auth = loadAuth(); const headers = new Headers(options.headers || {}); if (auth?.accessToken) headers.set('Authorization', `Bearer ${auth.accessToken}`); const response = await fetch('/api/v1/geo/' + path, {...options, headers}); if (response.status === 401 && retryAuth && auth?.refreshToken) { try { await client.refresh(); return request(path, options, false); } catch { /* fall through to the login redirect below */ } } if (response.status === 401) { clearAuth(); window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname); throw new Error('Authentication required.'); } if(!response.ok){let data;try{data=await response.json();}catch{data={};}throw new Error(data.message || `Request failed (${response.status})`);} return response.json(); }
-async function refresh(){try{zones=await request('zones?order=name.asc');render();openRequestedZone();}catch(e){status('Could not load zones: '+e.message,true);}}
-function render(){const term=$('#search').value.trim().toLowerCase();const list=$('#zones');list.replaceChildren();const matches=zones.filter(z=>z.name.toLowerCase().includes(term)||z.id.toLowerCase().includes(term));if(!matches.length){list.textContent='No matching microzones yet.';return;}for(const z of matches){const b=document.createElement('button');b.className='zone-item';const title=document.createElement('strong');title.textContent=z.name;const sub=document.createElement('small');sub.textContent=`${z.id} · ${Math.round(z.area_sq_m).toLocaleString()} m² · revision ${z.revision}`;b.append(title,sub);b.addEventListener('click',()=>{if(canDiscard())openZone(z);});list.append(b);}}
-function openRequestedZone(){if(!pendingOpenZoneID||!draw)return;const zone=zones.find((candidate)=>candidate.id===pendingOpenZoneID);if(!zone)return;pendingOpenZoneID=null;if(canDiscard())openZone(zone);}
-function openZone(z){if(!draw){status('Map is still loading.',true);return;}const geom=z.geometry.type==='MultiPolygon'&&z.geometry.coordinates.length===1?{type:'Polygon',coordinates:z.geometry.coordinates[0]}:z.geometry;if(geom.type!=='Polygon'){status('Editing multiple polygon parts is not yet supported.',true);return;}loadingZone=true;draw.clear();const result=draw.addFeatures([{type:'Feature',id:z.id,properties:{mode:'polygon'},geometry:geom}]);loadingZone=false;if(result.some(r=>r.valid===false)){status('This boundary cannot be opened in the editor.',true);return;}selectZone(z);$('#name').value=z.name;$('#description').value=z.description;$('#zone-type').value=z.zone_type||'residential';$('#access-scope').value=z.access_scope||((z.operator_account_id||defaultOperatorAccountID)==='default-operator-account'?'platform_shared':'operator');$('#editor-title').textContent=z.name;setDirty(false);updateGeometryReadout();$('#metrics').textContent=`${Math.round(z.area_sq_m).toLocaleString()} m² · ${Math.round(z.perimeter_m).toLocaleString()} m perimeter`;const bounds=new maplibregl.LngLatBounds();for(const ring of geom.coordinates) for(const point of ring)bounds.extend(point);map.fitBounds(bounds,{padding:100,maxZoom:16});draw.setMode('select');status('Zone loaded. Select the boundary to edit.');}
-$('#navigate').addEventListener('submit', e => {
-  e.preventDefault();
+
+async function request(path, options = {}, retryAuth = true) {
+  const headers = new Headers(options.headers);
+  const auth = loadAuth();
+  if (auth?.accessToken) headers.set('Authorization', `Bearer ${auth.accessToken}`);
+  const response = await fetch('/api/v1/geo/' + path, {...options, headers});
+  if (response.status === 401 && retryAuth && auth?.refreshToken) {
+    try {
+      await client.refresh();
+      return request(path, options, false);
+    } catch { /* The login redirect handles an expired refresh token. */ }
+  }
+  if (response.status === 401) {
+    clearAuth();
+    window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname);
+    throw new Error('Authentication required.');
+  }
+  if (!response.ok) {
+    const body = await response.text();
+    let message = body;
+    try { message = JSON.parse(body).message; } catch { /* Geo errors may be plain text. */ }
+    throw new Error(message || `Request failed (${response.status})`);
+  }
+  return response.json();
+}
+
+async function refreshZones() {
+  $('#refresh').disabled = true;
+  try {
+    zones = await request('zones?order=name.asc');
+    renderZones();
+    if (confirmedSaveID) {
+      const saved = zones.find(zone => zone.id === confirmedSaveID);
+      if (saved && openZone(saved, false)) confirmedSaveID = null;
+    }
+    openRequestedZone();
+  } catch (error) {
+    feedback('#zones-status', 'Could not load zones. ' + error.message, true);
+  } finally {
+    $('#refresh').disabled = false;
+    updateControls();
+  }
+}
+
+function refresh() {
+  listRequest ??= refreshZones().finally(() => { listRequest = null; });
+  return listRequest;
+}
+
+function renderZones(searching = false) {
+  const term = $('#search').value.trim().toLowerCase();
+  const list = $('#zones');
+  list.replaceChildren();
+  const matches = zones.filter(zone => zone.name.toLowerCase().includes(term) || zone.id.toLowerCase().includes(term));
+  if (!searching || !$('#zones-status').classList.contains('error')) {
+    feedback('#zones-status', matches.length ? '' : term ? 'No matching microzones.' : 'No saved microzones yet.');
+  }
+  for (const zone of matches) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'zone-item';
+    const title = document.createElement('strong');
+    title.textContent = zone.name;
+    const meta = document.createElement('small');
+    meta.textContent = `${zone.id} · ${Math.round(zone.area_sq_m).toLocaleString()} m² · revision ${zone.revision}`;
+    button.append(title, meta);
+    button.addEventListener('click', () => {
+      if (saving || confirmedSaveID) return;
+      pendingOpenZoneID = zone.id;
+      openFromPicker = true;
+      if (!draw) feedback('#zones-status', 'Opening zone when the map is ready…');
+      openRequestedZone();
+    });
+    list.append(button);
+  }
+}
+
+function openRequestedZone() {
+  if (!pendingOpenZoneID || !draw || saving || confirmedSaveID) return;
+  const zone = zones.find(candidate => candidate.id === pendingOpenZoneID);
+  if (!zone) return;
+  const fromPicker = openFromPicker;
+  pendingOpenZoneID = null;
+  openFromPicker = false;
+  if (canDiscard() && openZone(zone) && fromPicker) {
+    feedback('#zones-status', '');
+    if (openPanel === 'zones') {
+      setPanel('', false);
+      $('#show-details').focus();
+    }
+  }
+}
+
+function openZone(zone, fit = true) {
+  const geometry = zone.geometry?.type === 'MultiPolygon' && zone.geometry.coordinates.length === 1
+    ? {type: 'Polygon', coordinates: zone.geometry.coordinates[0]}
+    : zone.geometry;
+  if (geometry?.type !== 'Polygon') {
+    feedback('#zones-status', 'Editing multiple polygon parts is not yet supported.', true);
+    feedback('#map-status', 'Editing multiple polygon parts is not yet supported.', true);
+    return false;
+  }
+
+  // Add/validate first so an unsupported boundary cannot destroy an open draft.
+  const previous = polygon();
+  loadingZone = true;
+  try {
+    if (previous?.id === zone.id) {
+      draw.updateFeatureGeometry(zone.id, geometry);
+    } else {
+      const [result] = draw.addFeatures([{type: 'Feature', id: zone.id, properties: {mode: 'polygon'}, geometry}]);
+      if (!result?.valid) throw new Error('Invalid boundary');
+    }
+    drawing = false;
+    draw.setMode('static');
+    if (previous && previous.id !== zone.id && draw.hasFeature(previous.id)) draw.removeFeatures([previous.id]);
+  } catch {
+    feedback('#zones-status', 'This boundary cannot be opened in the editor.', true);
+    feedback('#map-status', 'This boundary cannot be opened in the editor.', true);
+    return false;
+  } finally {
+    loadingZone = false;
+  }
+  selected = zone;
+  drafting = true;
+  dirty = false;
+  $('#name').value = zone.name;
+  $('#description').value = zone.description ?? '';
+  $('#zone-type').value = zone.zone_type || 'residential';
+  $('#access-scope').value = zone.access_scope || ((zone.operator_account_id || defaultOperatorAccountID) === defaultOperatorAccountID ? 'platform_shared' : 'operator');
+  feedback('#map-status', '');
+  feedback('#status', '');
+  updateEditor();
+  if (fit) {
+    const bounds = new maplibregl.LngLatBounds();
+    for (const ring of geometry.coordinates) for (const point of ring) bounds.extend(point);
+    const padding = Math.min(84, Math.max(8, Math.min(map.getContainer().clientWidth, map.getContainer().clientHeight) / 4));
+    map.fitBounds(bounds, {padding, maxZoom: 16});
+  }
+  return true;
+}
+
+function startDrawing() {
+  feedback('#status', '');
+  feedback('#map-status', '');
+  setPanel('', false);
+  drawing = true;
+  draw.setMode('polygon');
+  updateControls();
+  map.getCanvas().focus();
+}
+
+function resetDraft() {
+  loadingZone = true;
+  drawing = false;
+  draw.setMode('static');
+  draw.clear();
+  loadingZone = false;
+  selected = null;
+  drafting = false;
+  dirty = false;
+  $('#save').reset();
+  feedback('#status', '');
+  updateEditor();
+}
+
+$('#new').addEventListener('click', () => {
+  if (!canWrite || !draw || !canDiscard()) return;
+  resetDraft();
+  drafting = true;
+  startDrawing();
+});
+$('#draw').addEventListener('click', startDrawing);
+$('#undo').addEventListener('click', () => {
+  draw.undo();
+  updateEditor();
+});
+$('#finish').addEventListener('click', () => {
+  // Use the same Terra Draw finish path as Enter in the map or tapping the first point.
+  map.getCanvas().dispatchEvent(new KeyboardEvent('keyup', {key: finishKey}));
+});
+$('#cancel-draw').addEventListener('click', () => {
+  if (!canDiscard()) return;
+  if (selected && openZone(selected, false)) {
+    $('#show-details').focus();
+  } else {
+    resetDraft();
+    $('#new').focus();
+  }
+});
+$('#edit').addEventListener('click', () => {
+  const feature = polygon();
+  if (!feature) return;
+  setPanel('', false);
+  draw.selectFeature(feature.id);
+  feedback('#map-status', 'Drag a vertex to move it or a midpoint to add a corner.');
+  $('#show-details').focus();
+});
+$('#clear').addEventListener('click', () => {
+  if (!window.confirm(selected ? 'Clear this boundary? The saved zone will remain until you update it.' : 'Clear this boundary?')) return;
+  loadingZone = true;
+  draw.clear();
+  loadingZone = false;
+  dirty = true;
+  startDrawing();
+});
+$('#save').addEventListener('input', () => {
+  dirty = true;
+  feedback('#status', '');
+  updateControls();
+});
+
+$('#navigate').addEventListener('submit', event => {
+  event.preventDefault();
   ++locationRequest;
   $('#current-location').disabled = false;
   try {
     const {lat, lon} = parseCoordinates($('#coordinates').value);
     $('#coordinates').removeAttribute('aria-invalid');
+    feedback('#coordinate-error', '');
     showLocation(lat, lon);
-    locationStatus('Location marked on the map.');
+    setPanel('');
+    feedback('#coordinate-status', 'Location marked on the map.');
   } catch (error) {
     $('#coordinates').setAttribute('aria-invalid', 'true');
-    locationStatus(error.message, true);
+    feedback('#coordinate-error', error.message, true);
   }
 });
 $('#coordinates').addEventListener('input', () => {
   ++locationRequest;
   $('#current-location').disabled = false;
   $('#coordinates').removeAttribute('aria-invalid');
-  locationStatus('');
+  feedback('#coordinate-error', '');
+  feedback('#coordinate-status', '');
 });
 $('#current-location').addEventListener('click', () => {
   if (!window.isSecureContext || !navigator.geolocation) {
-    locationStatus('Current location requires HTTPS or localhost and browser location access.', true);
+    feedback('#coordinate-status', 'Current location requires HTTPS or localhost and browser location access.', true);
     return;
   }
-  const requestId = ++locationRequest;
+  const requestID = ++locationRequest;
   const button = $('#current-location');
   button.disabled = true;
-  locationStatus('Finding your location…');
+  feedback('#coordinate-status', 'Finding your location…');
   navigator.geolocation.getCurrentPosition(position => {
-    if (requestId !== locationRequest) return;
+    if (requestID !== locationRequest) return;
     button.disabled = false;
     const {latitude, longitude} = position.coords;
     $('#coordinates').value = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
     $('#coordinates').removeAttribute('aria-invalid');
+    feedback('#coordinate-error', '');
     showLocation(latitude, longitude);
-    locationStatus('Current location marked on the map.');
+    feedback('#coordinate-status', 'Current location marked on the map.');
   }, error => {
-    if (requestId !== locationRequest) return;
+    if (requestID !== locationRequest) return;
     button.disabled = false;
-    const message = error.code === 1 ? 'Location access was denied. Allow it in your browser settings.' : error.code === 3 ? 'Location request timed out. Please try again.' : 'Could not determine your location. Please try again.';
-    locationStatus(message, true);
+    const message = error.code === 1 ? 'Location access was denied. Allow it in your browser settings.'
+      : error.code === 3 ? 'Location request timed out. Please try again.' : 'Could not determine your location. Please try again.';
+    feedback('#coordinate-status', message, true);
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
 });
-$('#new').addEventListener('click',()=>{if(!draw||!canDiscard())return;loadingZone=true;draw.clear();loadingZone=false;selectZone(null);$('#save').reset();setDirty(false);$('#editor-title').textContent='New microzone';updateGeometryReadout();status('');draw.setMode('polygon');});
-$('#draw').addEventListener('click',()=>{if(!draw)return;if(polygon()){status('Clear the current polygon before drawing a new one.',true);return;}draw.setMode('polygon');$('#hint').textContent='Click to add vertices. Close the polygon at its first point.';});
-$('#edit').addEventListener('click',()=>{if(!draw)return;if(!polygon()){status('Draw a polygon before editing vertices.',true);return;}draw.setMode('select');$('#hint').textContent='Click the boundary to show vertices. Drag points to move them; drag midpoints to add points.';status('Click the boundary to edit its vertices.');});
-$('#clear').addEventListener('click',()=>{if(!draw||!canDiscard())return;draw.clear();setDirty(true);updateGeometryReadout();$('#hint').textContent='Boundary cleared. Draw a replacement, or choose New zone for another microzone.';status(selected?`Boundary cleared for ${selected.name}. Choose New zone to create a separate record; otherwise Update microzone will replace this zone.`:'Boundary cleared. Draw a polygon to continue.');});
-$('#name').addEventListener('input',()=>setDirty(true));
-$('#description').addEventListener('input',()=>setDirty(true));
-$('#zone-type').addEventListener('change',()=>setDirty(true));
-$('#access-scope').addEventListener('change',()=>setDirty(true));
-$('#refresh').addEventListener('click',refresh);$('#search').addEventListener('input',render);
-window.addEventListener("pageshow", async event => {
+
+$('#refresh').addEventListener('click', () => refresh());
+$('#search').addEventListener('input', () => renderZones(true));
+window.addEventListener('pageshow', async event => {
   if (!event.persisted) return;
   await refresh();
-  if (!selected || dirty) return;
+  if (!selected || dirty || saving || confirmedSaveID) return;
   const current = zones.find(zone => zone.id === selected.id);
   if (!current) {
-    $("#new").click();
-    status("The previously selected zone is no longer in the registry.");
+    resetDraft();
+    setPanel('');
+    feedback('#map-status', 'The previously selected zone is no longer in the registry.');
   } else if (current.revision !== selected.revision) {
     openZone(current);
   }
 });
-$('#sign-out').addEventListener('click',async()=>{await client.logout().catch(()=>undefined);window.location.replace('/geo/login');});
-$('#save').addEventListener('submit',async e=>{e.preventDefault();const feature=polygon();if(!feature){status('Draw a polygon before saving.',true);return;}const intent=zoneSaveIntent(selected,feature);if(intent==='replace'&&!window.confirm(`Replace the saved boundary for “${selected.name}”? Choose Cancel, then New zone, to create a separate microzone instead.`)){status('Update cancelled. Choose New zone to save this boundary as a separate microzone.');return;}try{const id=await request('editor/rpc/save_zone',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_name:$('#name').value.trim(),p_description:$('#description').value,p_zone_type:$('#zone-type').value,p_access_scope:$('#access-scope').value,p_geometry:feature.geometry,p_id:selected?.id||null,p_revision:selected?.revision||null})});await refresh();const saved=zones.find(z=>z.id===id);if(saved)openZone(saved);status(intent==='create'?'Microzone created. Choose New zone before drawing another boundary.':'Microzone updated.');}catch(err){status(err.message,true);}});
-$('#export').addEventListener('click',()=>{if(!selected||dirty){status('Save your changes before exporting.',true);return;}const blob=new Blob([JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',id:selected.id,properties:{name:selected.name,description:selected.description,operator_account_id:selected.operator_account_id||defaultOperatorAccountID,zone_type:selected.zone_type||'residential',access_scope:selected.access_scope||'operator',revision:selected.revision},geometry:selected.geometry}]},null,2)],{type:'application/geo+json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`microzone-${selected.id}.geojson`;a.click();URL.revokeObjectURL(url);});
-ensureSession().then((session) => { if (session) refresh(); });
+$('#sign-out').addEventListener('click', async () => {
+  await client.logout().catch(() => undefined);
+  window.location.replace('/geo/login');
+});
+
+$('#save').addEventListener('submit', async event => {
+  event.preventDefault();
+  const feature = polygon();
+  if (!canWrite || saving || confirmedSaveID || drawing || !feature) return;
+  const intent = zoneSaveIntent(selected, feature);
+  if (intent === 'replace' && !window.confirm(`Replace the saved boundary for “${selected.name}”? Choose Cancel, then New zone, to create a separate microzone instead.`)) return;
+  const name = $('#name').value.trim();
+  if (!name) {
+    feedback('#status', 'Enter a microzone name.', true);
+    $('#name').focus();
+    return;
+  }
+  saving = true;
+  draw.setMode('static');
+  feedback('#status', '');
+  updateControls();
+  try {
+    const savedID = await request('editor/rpc/save_zone', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        p_name: name,
+        p_description: $('#description').value,
+        p_zone_type: $('#zone-type').value,
+        p_access_scope: $('#access-scope').value,
+        p_geometry: feature.geometry,
+        p_id: selected?.id || null,
+        p_revision: selected?.revision || null,
+      }),
+    });
+    dirty = false;
+    // A list request started before the write may still hold an older revision.
+    if (listRequest) await listRequest;
+    confirmedSaveID = savedID;
+    await refresh();
+    const message = intent === 'create' ? 'Microzone created.' : 'Microzone updated.';
+    feedback('#status', confirmedSaveID ? message + ' Refresh saved zones in the Zones drawer to continue editing.' : message);
+    if (openPanel !== 'details') feedback('#map-status', message);
+  } catch (error) {
+    feedback('#status', error.message, true);
+    if (openPanel !== 'details') feedback('#map-status', error.message, true);
+  } finally {
+    saving = false;
+    updateControls();
+    if (openPanel === 'details' && document.activeElement === document.body) {
+      const target = confirmedSaveID ? $('#details-heading') : $('#save-zone');
+      target.focus({preventScroll: true});
+    }
+  }
+});
+
+$('#export').addEventListener('click', () => {
+  if (!selected || dirty) return;
+  const blob = new Blob([JSON.stringify({
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      id: selected.id,
+      properties: {
+        name: selected.name,
+        description: selected.description,
+        operator_account_id: selected.operator_account_id || defaultOperatorAccountID,
+        zone_type: selected.zone_type || 'residential',
+        access_scope: selected.access_scope || 'operator',
+        revision: selected.revision,
+      },
+      geometry: selected.geometry,
+    }],
+  }, null, 2)], {type: 'application/geo+json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `microzone-${selected.id}.geojson`;
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
+client.getSession().then(session => {
+  canWrite = session.permissions?.includes('geo.write') ?? false;
+  updateControls();
+  refresh();
+}, () => {
+  clearAuth();
+  window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname);
+});

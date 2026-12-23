@@ -26,7 +26,7 @@ root.innerHTML = `
             <button id="snapshots-create" class="primary" type="button" hidden>Create snapshot</button>
           </div>
         </div>
-        <p class="snapshots-lede">A snapshot is a saved copy of your Geo zones. Open a row’s actions to load that copy into the registry.</p>
+        <p class="snapshots-lede">A snapshot is a saved copy of your Geo zones. Open a row’s actions to load or delete that copy.</p>
         <div class="records-meta"><span id="snapshots-count">Loading snapshots…</span><span id="snapshots-status" class="records-status" role="status" aria-live="polite"></span></div>
         <div class="records-table-wrap">
           <table class="records-table snapshots-table">
@@ -48,9 +48,12 @@ root.innerHTML = `
 
 const $ = (selector) => document.querySelector(selector);
 let canWrite = false;
-let restoring = false;
+let working = false;
 let selected;
 let actionMenu;
+let listedSnapshots = [];
+let listedPrefix = "";
+let listRequest = 0;
 
 root.insertAdjacentHTML("beforeend", `
   <dialog id="snapshot-load-dialog" class="snapshot-load-dialog" aria-labelledby="snapshot-load-title" aria-describedby="snapshot-load-description">
@@ -115,7 +118,7 @@ function request(path, options = {}, retryAuth = true) {
       throw new Error("Authentication required.");
     }
     if (!response.ok) throw new SnapshotRequestError(response.status);
-    return response.json();
+    return response.status === 204 ? undefined : response.json();
   });
 }
 
@@ -126,6 +129,8 @@ function storageMessage(error, fallback) {
 }
 
 function renderSnapshots(snapshots, prefix) {
+  listedSnapshots = snapshots;
+  listedPrefix = prefix;
   const body = $("#snapshots-list");
   body.replaceChildren();
   const place = prefix ? ` under ${prefix}` : "";
@@ -177,34 +182,48 @@ function snapshotActions(snapshot) {
   const trigger = document.createElement("summary");
   trigger.textContent = "⋯";
   trigger.setAttribute("aria-label", `Actions for snapshot ${snapshot.snapshotId}`);
-  const load = document.createElement("button");
-  load.type = "button";
-  load.className = "records-refresh";
-  load.textContent = "Load";
-  load.setAttribute("aria-label", `Load snapshot ${snapshot.snapshotId}`);
-  load.addEventListener("click", () => {
-    selected = snapshot;
+  actions.append(trigger, snapshotAction("Load", snapshot, actions));
+  if (snapshot.operatorAccountId) actions.append(snapshotAction("Delete", snapshot, actions));
+  return actions;
+}
+
+function snapshotAction(label, snapshot, actions) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = label === "Delete" ? "records-refresh snapshot-delete-action" : "records-refresh";
+  button.textContent = label;
+  button.setAttribute("aria-label", `${label} snapshot ${snapshot.snapshotId}`);
+  button.addEventListener("click", () => {
+    const deleting = label === "Delete";
+    selected = { snapshot, deleting };
     actionMenu = actions;
+    $("#snapshot-load-title").textContent = `${label} this snapshot?`;
     $("#snapshot-load-details").textContent = `${formatDate(snapshot.exportedAt)} · ${formatZoneCount(snapshot.zoneCount)} · ${snapshot.snapshotId}`;
+    $("#snapshot-load-description").textContent = deleting
+      ? "This permanently deletes the saved copy. Your live Geo zones will stay in the registry."
+      : "This replaces the Geo zones owned by your operator account. Zones added since this snapshot will be removed.";
+    const confirm = $("#snapshot-load-confirm");
+    confirm.textContent = `${label} snapshot`;
+    confirm.classList.toggle("snapshot-delete-confirm", deleting);
     $("#snapshot-load-error").hidden = true;
     loadDialog.showModal();
     $("#snapshot-load-cancel").focus();
   });
-  actions.append(trigger, load);
-  return actions;
+  return button;
 }
 
-function snapshotLoadMessage(error) {
+function snapshotActionMessage(error, deleting) {
   switch (error.status) {
-    case 403: return "You need Geo write access to load a snapshot.";
+    case 403: return `You need Geo write access to ${deleting ? "delete" : "load"} a snapshot.`;
     case 404: return "This snapshot is no longer available.";
-    case 409: return "Another Geo update is in progress. Try again.";
+    case 409: return deleting ? "Another snapshot operation is in progress. Try again." : "Another Geo update is in progress. Try again.";
     case 422: return "This snapshot’s zones cannot be restored for your operator account.";
-    default: return "The snapshot load could not be confirmed. Check the registry before trying again.";
+    case 503: return deleting ? "Snapshot storage is unavailable." : "The snapshot load could not be confirmed. Check the registry before trying again.";
+    default: return deleting ? "The snapshot could not be deleted. Try again." : "The snapshot load could not be confirmed. Check the registry before trying again.";
   }
 }
 
-loadDialog.addEventListener("cancel", event => { if (restoring) event.preventDefault(); });
+loadDialog.addEventListener("cancel", event => { if (working) event.preventDefault(); });
 loadDialog.addEventListener("close", () => {
   if (actionMenu) {
     actionMenu.open = false;
@@ -216,27 +235,36 @@ loadDialog.addEventListener("close", () => {
 $("#snapshot-load-cancel").addEventListener("click", () => loadDialog.close());
 $("#snapshot-load-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!selected || restoring) return;
-  restoring = true;
+  if (!selected || working) return;
+  const { snapshot, deleting } = selected;
+  const path = `snapshots/${encodeURIComponent(snapshot.snapshotId)}`;
+  working = true;
   const cancel = $("#snapshot-load-cancel");
   const confirm = $("#snapshot-load-confirm");
   const error = $("#snapshot-load-error");
   cancel.disabled = true;
   confirm.disabled = true;
-  confirm.textContent = "Loading…";
+  confirm.textContent = deleting ? "Deleting…" : "Loading…";
   error.hidden = true;
   try {
-    const result = await request(`snapshots/${encodeURIComponent(selected.snapshotId)}/load`, { method: "POST" });
-    $("#snapshots-status").textContent = `Loaded ${formatZoneCount(result.zoneCount)} from ${formatDate(selected.exportedAt)}.`;
+    if (deleting) {
+      await request(path, { method: "DELETE" });
+      listRequest += 1;
+      renderSnapshots(listedSnapshots.filter(item => item.snapshotId !== snapshot.snapshotId), listedPrefix);
+      $("#snapshots-status").textContent = `Deleted snapshot from ${formatDate(snapshot.exportedAt)}.`;
+    } else {
+      const result = await request(`${path}/load`, { method: "POST" });
+      $("#snapshots-status").textContent = `Loaded ${formatZoneCount(result.zoneCount)} from ${formatDate(snapshot.exportedAt)}.`;
+    }
     loadDialog.close();
   } catch (failure) {
-    error.textContent = snapshotLoadMessage(failure);
+    error.textContent = snapshotActionMessage(failure, deleting);
     error.hidden = false;
   } finally {
-    restoring = false;
+    working = false;
     cancel.disabled = false;
     confirm.disabled = false;
-    confirm.textContent = "Load snapshot";
+    confirm.textContent = deleting ? "Delete snapshot" : "Load snapshot";
     if (loadDialog.open) confirm.focus();
   }
 });
@@ -255,12 +283,15 @@ function showListError(message) {
 }
 
 async function refreshSnapshots() {
+  const requestID = ++listRequest;
   $("#snapshots-status").textContent = "";
   try {
     const result = await request("snapshots");
+    if (requestID !== listRequest) return;
     const snapshots = Array.isArray(result.snapshots) ? result.snapshots : [];
     renderSnapshots(snapshots, result.prefix || "");
   } catch (error) {
+    if (requestID !== listRequest) return;
     const message = storageMessage(error, "Could not load snapshots");
     showListError(message);
     $("#snapshots-status").textContent = message;

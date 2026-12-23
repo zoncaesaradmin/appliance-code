@@ -30,13 +30,14 @@ type WaterWeeklyWindow struct {
 }
 
 type WaterDateException struct {
-	Date    string       `json:"date"`
-	Windows []WaterHours `json:"windows"`
+	Date            string       `json:"date"`
+	Windows         []WaterHours `json:"windows"`
+	InheritWeekly   bool         `json:"inherit_weekly,omitempty"`
+	DisabledWindows []WaterHours `json:"disabled_windows,omitempty"`
 }
 
 type WaterSchedule struct {
 	Version    int64                `json:"version"`
-	Enabled    bool                 `json:"enabled"`
 	Weekly     []WaterWeeklyWindow  `json:"weekly"`
 	Exceptions []WaterDateException `json:"exceptions"`
 }
@@ -110,12 +111,19 @@ func (schedule *WaterSchedule) normalize() error {
 	}
 	dates := make(map[string]bool)
 	for i, exception := range schedule.Exceptions {
-		if day, err := time.Parse(waterDateLayout, exception.Date); err != nil || day.Format(waterDateLayout) != exception.Date || dates[exception.Date] || len(exception.Windows) > 24 {
+		if day, err := time.Parse(waterDateLayout, exception.Date); err != nil || day.Format(waterDateLayout) != exception.Date ||
+			dates[exception.Date] || len(exception.Windows) > 24 || len(exception.DisabledWindows) > 56 ||
+			(exception.InheritWeekly && len(exception.Windows) > 0) {
 			return foundation.ErrInvalid
 		}
 		dates[exception.Date] = true
 		if err := validateWaterHours(exception.Windows); err != nil {
 			return err
+		}
+		for _, window := range exception.DisabledWindows {
+			if err := validateWaterHours([]WaterHours{window}); err != nil {
+				return err
+			}
 		}
 		if exception.Windows == nil {
 			schedule.Exceptions[i].Windows = []WaterHours{}
@@ -124,43 +132,69 @@ func (schedule *WaterSchedule) normalize() error {
 	return nil
 }
 
-func (schedule WaterSchedule) windowsOn(day time.Time) []WaterWindow {
-	if !schedule.Enabled {
-		return nil
-	}
+func (schedule WaterSchedule) weeklyHours(day time.Time) []WaterHours {
 	var hours []WaterHours
 	for _, rule := range schedule.Weekly {
 		if rule.Enabled && slices.Contains(rule.Days, int(day.Weekday())) {
 			hours = append(hours, rule.WaterHours)
 		}
 	}
+	return hours
+}
+
+func (schedule WaterSchedule) dayHours(day time.Time) (hours, disabled []WaterHours) {
 	date := day.Format(waterDateLayout)
-	for _, exception := range schedule.Exceptions {
-		if exception.Date == date {
-			hours = exception.Windows
-			break
-		}
+	index := slices.IndexFunc(schedule.Exceptions, func(exception WaterDateException) bool { return exception.Date == date })
+	if index < 0 {
+		return schedule.weeklyHours(day), nil
 	}
+	exception := schedule.Exceptions[index]
+	if exception.InheritWeekly {
+		return schedule.weeklyHours(day), exception.DisabledWindows
+	}
+	if len(exception.Windows) == 0 {
+		// Older all-day closures still show their weekly windows as off in the day view.
+		hours = schedule.weeklyHours(day)
+		return hours, hours
+	}
+	return exception.Windows, exception.DisabledWindows
+}
+
+func windowOn(day time.Time, hours WaterHours) WaterWindow {
+	date := day.Format(waterDateLayout)
+	start, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+hours.Start, khataTime)
+	end, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+hours.End, khataTime)
+	return WaterWindow{start.UTC(), end.UTC()}
+}
+
+func (schedule WaterSchedule) windowsOn(day time.Time) []WaterWindow {
+	hours, disabled := schedule.dayHours(day)
 	result := make([]WaterWindow, 0, len(hours))
 	for _, window := range hours {
-		start, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+window.Start, khataTime)
-		end, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+window.End, khataTime)
-		result = append(result, WaterWindow{start.UTC(), end.UTC()})
+		if !slices.Contains(disabled, window) {
+			result = append(result, windowOn(day, window))
+		}
 	}
 	slices.SortFunc(result, func(a, b WaterWindow) int { return a.Start.Compare(b.Start) })
 	return result
 }
 
+func (schedule WaterSchedule) hasWindowsOnOrAfter(day time.Time) bool {
+	if slices.ContainsFunc(schedule.Weekly, func(window WaterWeeklyWindow) bool { return window.Enabled }) {
+		return true
+	}
+	date := day.Format(waterDateLayout)
+	return slices.ContainsFunc(schedule.Exceptions, func(exception WaterDateException) bool {
+		return exception.Date >= date && len(exception.Windows) > 0
+	})
+}
+
 func (schedule WaterSchedule) availability(now time.Time) *WaterAvailability {
-	if schedule.Version == 0 {
+	day := waterDay(now)
+	if !schedule.hasWindowsOnOrAfter(day) {
 		return nil
 	}
-	result := &WaterAvailability{State: "paused", Windows: []WaterWindow{}}
-	if !schedule.Enabled {
-		return result
-	}
-	result.State = "no_windows"
-	day := waterDay(now)
+	result := &WaterAvailability{State: "no_windows", Windows: []WaterWindow{}}
 	for offset := 0; offset < 366; offset++ {
 		for _, window := range schedule.windowsOn(day.AddDate(0, 0, offset)) {
 			if now.Before(window.Start.Add(-waterCutoff)) {
@@ -209,26 +243,11 @@ func (s *PostgresStore) WaterSchedule(ctx context.Context, actor, provider, zone
 
 func (s *PostgresStore) SaveWaterSchedule(ctx context.Context, actor, provider, zone string, schedule WaterSchedule) (WaterSchedule, error) {
 	account := foundation.OperatorAccount(ctx)
-	if account == "" || !idPattern.MatchString(provider) || !geoZonePattern.MatchString(zone) {
-		return WaterSchedule{}, foundation.ErrInvalid
-	}
-	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, true); err != nil {
+	if err := s.authorizeWaterScheduleEdit(ctx, account, actor, provider, zone); err != nil {
 		return WaterSchedule{}, err
 	}
 	if err := schedule.normalize(); err != nil {
 		return WaterSchedule{}, err
-	}
-	if schedule.Enabled || schedule.Version == 0 {
-		coverage, err := s.enabledMenuCoverage(ctx, account, provider)
-		if err != nil {
-			return WaterSchedule{}, err
-		}
-		if !slices.Contains(coverage, MenuCoverageKey{ZonityID: zone, Slug: waterCanSlug}) {
-			return WaterSchedule{}, foundation.ErrForbidden
-		}
-		if err = s.zones.Validate(ctx, account, zone); err != nil {
-			return WaterSchedule{}, err
-		}
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -246,21 +265,45 @@ func (s *PostgresStore) SaveWaterSchedule(ctx context.Context, actor, provider, 
 		return WaterSchedule{}, foundation.ErrConflict
 	}
 	// Keep an untouched schedule in the existing unscheduled mode.
-	if current.Version == 0 && !schedule.Enabled && len(schedule.Weekly) == 0 && len(schedule.Exceptions) == 0 {
+	if current.Version == 0 && len(schedule.Weekly) == 0 && len(schedule.Exceptions) == 0 {
 		return current, nil
 	}
 	schedule.Version++
+	if err := writeWaterSchedule(ctx, tx, account, provider, zone, schedule); err != nil {
+		return WaterSchedule{}, err
+	}
+	if err := updateWaterAssignments(ctx, tx, account, provider, zone, schedule, nil, time.Now()); err != nil {
+		return WaterSchedule{}, err
+	}
+	return schedule, tx.Commit()
+}
+
+func (s *PostgresStore) authorizeWaterScheduleEdit(ctx context.Context, account, actor, provider, zone string) error {
+	if account == "" || !idPattern.MatchString(provider) || !geoZonePattern.MatchString(zone) {
+		return foundation.ErrInvalid
+	}
+	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, true); err != nil {
+		return err
+	}
+	coverage, err := s.enabledMenuCoverage(ctx, account, provider)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(coverage, MenuCoverageKey{ZonityID: zone, Slug: waterCanSlug}) {
+		return foundation.ErrForbidden
+	}
+	return s.zones.Validate(ctx, account, zone)
+}
+
+func writeWaterSchedule(ctx context.Context, tx *sql.Tx, account, provider, zone string, schedule WaterSchedule) error {
 	data, err := json.Marshal(schedule)
 	if err != nil {
-		return WaterSchedule{}, err
+		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO offering_water_schedules(account_id,provider_id,zone_id,version,settings)
 		VALUES($1,$2,$3,$4,$5) ON CONFLICT(account_id,provider_id,zone_id)
 		DO UPDATE SET version=excluded.version,settings=excluded.settings`, account, provider, zone, schedule.Version, data)
-	if err != nil {
-		return WaterSchedule{}, err
-	}
-	return schedule, tx.Commit()
+	return err
 }
 
 func (s *PostgresStore) waterAvailability(ctx context.Context, account, zone string, providers []string) (map[string]*WaterAvailability, error) {

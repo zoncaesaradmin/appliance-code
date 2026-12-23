@@ -4599,9 +4599,9 @@
       },
       "WaterSchedule": {
         "type": "object",
+        "description": "Delivery windows for a provider in a Zonity. Zonity coverage controls whether the provider serves Water Can there. Without active windows, the provider takes orders without a delivery window.",
         "required": [
           "version",
-          "enabled",
           "weekly",
           "exceptions"
         ],
@@ -4610,9 +4610,6 @@
             "type": "integer",
             "minimum": 0,
             "description": "Use the returned version when replacing the schedule."
-          },
-          "enabled": {
-            "type": "boolean"
           },
           "weekly": {
             "type": "array",
@@ -4667,7 +4664,19 @@
                 "windows": {
                   "type": "array",
                   "maxItems": 24,
-                  "description": "Replaces the entire day. An empty array closes it.",
+                  "description": "Replaces the weekly windows for this date. An empty array closes the date unless inherit_weekly is set.",
+                  "items": {
+                    "$ref": "#/components/schemas/WaterHours"
+                  }
+                },
+                "inherit_weekly": {
+                  "type": "boolean",
+                  "description": "Apply disabled_windows to the repeating plan for this date."
+                },
+                "disabled_windows": {
+                  "type": "array",
+                  "maxItems": 56,
+                  "description": "Exact times turned off for new orders on this date.",
                   "items": {
                     "$ref": "#/components/schemas/WaterHours"
                   }
@@ -4705,7 +4714,6 @@
             "type": "string",
             "enum": [
               "available",
-              "paused",
               "no_windows"
             ]
           },
@@ -4742,6 +4750,8 @@
                   "required": [
                     "zonity",
                     "scheduled",
+                    "skipped",
+                    "can_change",
                     "orders",
                     "open_orders",
                     "cans"
@@ -4753,6 +4763,14 @@
                     "scheduled": {
                       "type": "boolean",
                       "description": "The current schedule still contains this window."
+                    },
+                    "skipped": {
+                      "type": "boolean",
+                      "description": "The window is off for new bookings on this date."
+                    },
+                    "can_change": {
+                      "type": "boolean",
+                      "description": "The window is in the plan and has not started. Writing also requires provider admin access."
                     },
                     "orders": {
                       "type": "integer",
@@ -5048,6 +5066,23 @@
         "properties": {
           "water_delivery": {
             "$ref": "#/components/schemas/WaterWindow"
+          },
+          "delivery_change": {
+            "type": "object",
+            "description": "The most recent window change. Without a current water_delivery an open order is waiting for a replacement.",
+            "required": [
+              "previous",
+              "changed_at"
+            ],
+            "properties": {
+              "previous": {
+                "$ref": "#/components/schemas/WaterWindow"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
           },
           "id": {
             "type": "string"

@@ -67,7 +67,8 @@ server ordering.
 | Customer Activity | A visible Activity heading and receipt rows that lead with the service and named status. Open a receipt for provider and item details, or leave feedback on a completed order. | Activity belongs to the signed-in account. Retry a failed read in place. Keep feedback input on a failed write and confirm it only after saving. |
 | Customer cart | Put Back at the top of the cart. Show the selected locality and each provider’s items, quantity controls, total, and **Confirm order** on the same card. | Use the displayed locality-scoped quote. Refresh the cart after a price or availability conflict and require another confirmation. Suppress stale actions while refreshing and link confirmation to Activity. |
 | Provider Menus | Show the selected business, eligible offering, item name, price, and a clear Add item action. Open a row to inspect variants or use its actions to edit. | Use the existing provider-scoped catalog and menu writes. Separate empty and failed reads. Keep draft content visible on a failed save. |
-| Provider coverage | Show the selected business and configured radius. Expand a locality to manage its offering switches. Identify locations outside the configured radius so existing coverage remains easy to find. | Use the existing coverage and nearby-locality reads. Switches reflect confirmed saved values. Keep the opened locality available when retrying a write, and keep paging and settings accessible. |
+| Provider coverage | Show the selected business and configured radius. Expand a Zonity to see each product or service with its coverage switch on the same row. Indent Delivery schedule under Water Can and make it available when coverage is enabled. Identify locations outside the configured radius so existing coverage remains easy to find. | Use the existing coverage and nearby-Zonity reads. Switches reflect confirmed saved values. Keep the opened Zonity available when retrying a write, and keep paging and settings accessible. |
+| Water Can delivery day | Show windows for the selected date in time order. Provider admins turn windows off or on from their rows. Link to the weekly plan. | Turning off a window moves open orders to the next available window or marks them as waiting. Customers see a notice in Activity and Notifications and can cancel affected open orders. Show the confirmed state after a failed write. |
 
 ### Operator screen briefs
 
@@ -81,6 +82,14 @@ server ordering.
 | Outreach | Staff with outreach permission enter customer phone numbers, optionally select the configured WhatsApp channel by ID, and confirm opt-in. Send onboarding and review one outcome per recipient. | Use the existing audited, single-recipient API. Flag invalid input before sending, process duplicate numbers once, and distinguish channel acceptance, eligibility skips and errors. Keep results visible and offer an explicit retry for confirmed rejections. Mark an uncertain response as unconfirmed. |
 
 ## Workflow for the next screen
+
+**Geo Zone Editor.** Operator staff work with the microzones visible to their
+Geo session. The map fills the first viewport, with Zones, Locate, and New
+zone within reach. Draw and finish a boundary on the map, then enter its
+details and save in a desktop side panel or a mobile bottom sheet. The
+existing Geo list and save endpoints own visibility, write access, and
+revisions. Verify empty and failed reads, unfinished boundaries, save
+recovery, and reopening a saved zone. Closing a panel keeps the draft.
 
 Before editing, write the actor and scope, one success task, first-viewport
 order, real data owners, and applicable states. Link any reference with the

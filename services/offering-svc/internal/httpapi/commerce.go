@@ -254,22 +254,36 @@ func (h Handler) orders(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) order(w http.ResponseWriter, r *http.Request) {
-	if _, ok := customerActor(w, r); !ok {
+	id, ok := customerActor(w, r)
+	if !ok {
 		return
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	id, err := userID(r)
-	if err != nil {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		menuMethod(w, r, "GET, PATCH")
 		return
 	}
 	orderID := strings.TrimPrefix(r.URL.Path, "/api/offering/v1/orders/")
 	if orderID == "" || strings.Contains(orderID, "/") {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusNotFound, "order not found")
+		return
+	}
+	if r.Method == http.MethodPatch {
+		if !h.menuEnabled(w, r) {
+			return
+		}
+		var input struct {
+			Status string `json:"status"`
+		}
+		if decodeJSON(w, r, &input, 4096) != nil {
+			return
+		}
+		if input.Status != "cancelled" {
+			writeOfferingError(w, r, foundation.ErrInvalid)
+			return
+		}
+		if !writeOfferingError(w, r, h.Menus.CancelChangedWaterOrder(r.Context(), id, orderID)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
 		return
 	}
 	item, err := h.Orders.GetOrder(r.Context(), id, orderID)

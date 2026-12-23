@@ -21,22 +21,23 @@ type FeedbackInput struct {
 	OrderFeedback
 }
 type WorkOrder struct {
-	ID             string         `json:"id"`
-	PurchaseID     string         `json:"purchase_id"`
-	ProviderID     string         `json:"provider_id"`
-	ProviderName   string         `json:"provider_name,omitempty"`
-	Zone           string         `json:"geo_zone_id"`
-	Slug           string         `json:"offering_slug"`
-	Offering       string         `json:"offering_name"`
-	Status         string         `json:"status"`
-	Currency       string         `json:"currency"`
-	Total          int64          `json:"total_minor"`
-	DeliveredTotal *int64         `json:"delivered_total_minor,omitempty"`
-	Details        string         `json:"fulfillment_details"`
-	Created        time.Time      `json:"created_at"`
-	Lines          []OrderLine    `json:"lines"`
-	Feedback       *OrderFeedback `json:"feedback,omitempty"`
-	WaterDelivery  *WaterWindow   `json:"water_delivery,omitempty"`
+	ID             string               `json:"id"`
+	PurchaseID     string               `json:"purchase_id"`
+	ProviderID     string               `json:"provider_id"`
+	ProviderName   string               `json:"provider_name,omitempty"`
+	Zone           string               `json:"geo_zone_id"`
+	Slug           string               `json:"offering_slug"`
+	Offering       string               `json:"offering_name"`
+	Status         string               `json:"status"`
+	Currency       string               `json:"currency"`
+	Total          int64                `json:"total_minor"`
+	DeliveredTotal *int64               `json:"delivered_total_minor,omitempty"`
+	Details        string               `json:"fulfillment_details"`
+	Created        time.Time            `json:"created_at"`
+	Lines          []OrderLine          `json:"lines"`
+	Feedback       *OrderFeedback       `json:"feedback,omitempty"`
+	WaterDelivery  *WaterWindow         `json:"water_delivery,omitempty"`
+	DeliveryChange *WaterDeliveryChange `json:"delivery_change,omitempty"`
 }
 
 type CustomerOrderSummary struct {
@@ -52,10 +53,11 @@ type WorkPage struct {
 }
 
 type WorkQuery struct {
-	Cursor string
-	Slug   string
-	Status string
-	Run    *WaterRunFilter
+	Cursor          string
+	Slug            string
+	Status          string
+	Run             *WaterRunFilter
+	DeliveryUpdates bool
 }
 
 type WaterRunFilter struct {
@@ -70,12 +72,12 @@ func (s *PostgresStore) Work(ctx context.Context, actor, provider string, q Work
 	return s.purchaseOrders(ctx, "", provider, q)
 }
 
-func (s *PostgresStore) Activity(ctx context.Context, user, after string) (WorkPage, error) {
+func (s *PostgresStore) Activity(ctx context.Context, user, after string, deliveryUpdates bool) (WorkPage, error) {
 	if !actorIDPattern.MatchString(user) {
 		return WorkPage{}, foundation.ErrInvalid
 	}
-	page, err := s.purchaseOrders(ctx, user, "", WorkQuery{Cursor: after})
-	if err != nil || after != "" {
+	page, err := s.purchaseOrders(ctx, user, "", WorkQuery{Cursor: after, DeliveryUpdates: deliveryUpdates})
+	if err != nil || after != "" || deliveryUpdates {
 		return page, err
 	}
 	// Count checkout groups, like Activity, rather than individual offering orders.
@@ -118,26 +120,35 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	}
 	const size = 30
 	const statusMatches = `($7='' OR o.status=$7 OR ($7='open' AND o.status IN ('submitted','acknowledged','accepted')))`
+	const deliveryMatches = `(NOT $11::boolean OR EXISTS (SELECT 1 FROM offering_water_delivery_changes c WHERE c.order_id=o.id))`
 	// Page by checkout reference so that a purchase's sibling orders stay together.
 	// An order placed through the original API acts as its own checkout reference.
-	rows, err := s.db.QueryContext(ctx, `WITH position AS (
-		SELECT created_at,id FROM offering_purchases WHERE id=$4 AND account_id=$1 AND ($2='' OR user_id=$2) AND ($3='' OR provider_id=$3)
+	rows, err := s.db.QueryContext(ctx, `WITH notices AS (
+		SELECT COALESCE(m.purchase_id,o.id) AS id,max(c.changed_at) AS changed_at
+		FROM offering_water_delivery_changes c JOIN offering_orders o ON o.id=c.order_id
+		LEFT JOIN offering_purchase_orders m ON m.order_id=o.id
+		WHERE $11::boolean AND o.operator_account_id=$1 AND o.user_id=$2
+		GROUP BY COALESCE(m.purchase_id,o.id)
+	), position AS (
+		SELECT COALESCE(n.changed_at,b.created_at),b.id FROM offering_purchases b LEFT JOIN notices n ON n.id=b.id
+		WHERE b.id=$4 AND b.account_id=$1 AND ($2='' OR b.user_id=$2) AND ($3='' OR b.provider_id=$3)
 		UNION ALL
-		SELECT o.created_at,o.id FROM offering_orders o WHERE o.id=$4 AND o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
+		SELECT COALESCE(n.changed_at,o.created_at),o.id FROM offering_orders o LEFT JOIN notices n ON n.id=o.id
+		WHERE o.id=$4 AND o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
 		AND NOT EXISTS(SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
 	), recent AS (
-		SELECT b.id, b.created_at, true AS combined, b.provider_name, b.fulfillment_details AS details
-		FROM offering_purchases b
+		SELECT b.id, COALESCE(n.changed_at,b.created_at) AS created_at, true AS combined, b.provider_name, b.fulfillment_details AS details
+		FROM offering_purchases b LEFT JOIN notices n ON n.id=b.id
 		WHERE b.account_id=$1 AND ($2='' OR b.user_id=$2) AND ($3='' OR b.provider_id=$3)
-		AND ($4='' OR (b.created_at,b.id)<(SELECT created_at,id FROM position))
+		AND ($4='' OR (COALESCE(n.changed_at,b.created_at),b.id)<(SELECT * FROM position))
 		AND EXISTS (SELECT 1 FROM offering_purchase_orders m JOIN offering_orders o ON o.id=m.order_id
 			WHERE ($8='' OR (o.geo_zone_id=$8 AND EXISTS(SELECT 1 FROM offering_water_order_windows w
-				WHERE w.order_id=o.id AND w.window_start=$9 AND w.window_end=$10))) AND m.purchase_id=b.id AND ($6='' OR m.catalog_slug=$6) AND `+statusMatches+`)
+				WHERE w.order_id=o.id AND w.window_start=$9 AND w.window_end=$10))) AND m.purchase_id=b.id AND ($6='' OR m.catalog_slug=$6) AND `+statusMatches+` AND `+deliveryMatches+`)
 		UNION ALL
-		SELECT o.id, o.created_at, false, '', ''
-		FROM offering_orders o
+		SELECT o.id, COALESCE(n.changed_at,o.created_at), false, '', ''
+		FROM offering_orders o LEFT JOIN notices n ON n.id=o.id
 		WHERE $8='' AND o.operator_account_id=$1 AND ($2='' OR o.user_id=$2) AND ($3='' OR o.provider_id=$3)
-		AND ($4='' OR (o.created_at,o.id)<(SELECT created_at,id FROM position)) AND `+statusMatches+`
+		AND ($4='' OR (COALESCE(n.changed_at,o.created_at),o.id)<(SELECT * FROM position)) AND `+statusMatches+` AND `+deliveryMatches+`
 		AND NOT EXISTS(SELECT 1 FROM offering_purchase_orders m WHERE m.order_id=o.id)
 		AND ($6='' OR EXISTS (SELECT 1 FROM offering_order_lines l JOIN offering_offerings f ON f.id=l.offering_id
 			WHERE l.order_id=o.id AND f.catalog_slug=$6))
@@ -145,7 +156,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	)
 	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,COALESCE(d.amount_minor,o.total_minor),o.created_at,b.id,p.catalog_slug,b.details,
 		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,d.amount_minor,dl.delivered_quantity,
- f.order_id,f.rating,f.not_served,f.comment,w.window_start,w.window_end
+ f.order_id,f.rating,f.not_served,f.comment,w.window_start,w.window_end,c.previous_start,c.previous_end,c.changed_at
 	FROM recent b
 	JOIN LATERAL (
 		SELECT order_id,catalog_slug FROM offering_purchase_orders WHERE b.combined AND purchase_id=b.id AND ($6='' OR catalog_slug=$6)
@@ -159,8 +170,9 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	LEFT JOIN offering_water_delivery_lines dl ON dl.order_id=l.order_id AND dl.line_number=l.line_number
  LEFT JOIN offering_order_feedback f ON f.order_id=o.id
  LEFT JOIN offering_water_order_windows w ON w.order_id=o.id
-	WHERE ($8='' OR (o.geo_zone_id=$8 AND w.window_start=$9 AND w.window_end=$10))
-	ORDER BY b.created_at DESC,b.id DESC,o.created_at DESC,o.id DESC,l.line_number`, account, user, provider, q.Cursor, size+1, q.Slug, q.Status, runZone, runStart, runEnd)
+ LEFT JOIN offering_water_delivery_changes c ON c.order_id=o.id
+	WHERE ($8='' OR (o.geo_zone_id=$8 AND w.window_start=$9 AND w.window_end=$10)) AND (NOT $11::boolean OR c.order_id IS NOT NULL)
+	ORDER BY b.created_at DESC,b.id DESC,o.created_at DESC,o.id DESC,l.line_number`, account, user, provider, q.Cursor, size+1, q.Slug, q.Status, runZone, runStart, runEnd, q.DeliveryUpdates)
 	if err != nil {
 		return out, err
 	}
@@ -172,8 +184,8 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		var feedbackID, comment sql.NullString
 		var rating sql.NullInt64
 		var notServed sql.NullBool
-		var start, end sql.NullTime
-		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &o.DeliveredTotal, &l.DeliveredQuantity, &feedbackID, &rating, &notServed, &comment, &start, &end); err != nil {
+		var start, end, previousStart, previousEnd, changed sql.NullTime
+		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &o.DeliveredTotal, &l.DeliveredQuantity, &feedbackID, &rating, &notServed, &comment, &start, &end, &previousStart, &previousEnd, &changed); err != nil {
 			return out, err
 		}
 		if o.PurchaseID != lastGroup {
@@ -187,6 +199,9 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		if len(out.Orders) == 0 || out.Orders[len(out.Orders)-1].ID != o.ID {
 			if start.Valid && end.Valid {
 				o.WaterDelivery = &WaterWindow{start.Time.UTC(), end.Time.UTC()}
+			}
+			if changed.Valid {
+				o.DeliveryChange = &WaterDeliveryChange{Previous: WaterWindow{previousStart.Time.UTC(), previousEnd.Time.UTC()}, Changed: changed.Time.UTC()}
 			}
 			if feedbackID.Valid {
 				o.Feedback = &OrderFeedback{NotServed: notServed.Bool, Comment: comment.String}

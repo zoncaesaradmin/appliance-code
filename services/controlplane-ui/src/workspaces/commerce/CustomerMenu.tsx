@@ -27,7 +27,7 @@ function PriceAdjustment({ item }: { item: MenuItem }) {
 function WaterDelivery({ delivery, upcoming = false }: { delivery?: WaterAvailability; upcoming?: boolean }) {
   if (!delivery) return null;
   const [next, ...later] = delivery.windows;
-  if (!next) return <p className="workspace-muted">{delivery.state === "paused" ? "This supplier has paused new Water Can orders." : "No delivery window is available yet."}</p>;
+  if (!next) return <p className="workspace-muted">No delivery window is available yet.</p>;
   return <div className="water-customer-window">
     <p><strong>Next delivery</strong> · {deliveryDateTime(next)} · IST</p>
     <p className="workspace-muted">Order by {deliveryOrderBy(next)}</p>

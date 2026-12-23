@@ -12,7 +12,7 @@ func TestWaterScheduleChoosesNextWindowAfterCutoffAndExceptions(t *testing.T) {
 	now := time.Date(2026, 12, 7, 6, 0, 0, 0, khataTime) // Monday, precisely one hour before opening.
 	morning := WaterHours{Start: "07:00", End: "09:00"}
 	evening := WaterHours{Start: "17:00", End: "19:00"}
-	schedule := WaterSchedule{Version: 1, Enabled: true,
+	schedule := WaterSchedule{Version: 1,
 		Weekly: []WaterWeeklyWindow{
 			{WaterHours: morning, Days: []int{1, 2, 3}, Enabled: true},
 			{WaterHours: evening, Days: []int{1, 2}, Enabled: true},
@@ -36,12 +36,30 @@ func TestWaterScheduleChoosesNextWindowAfterCutoffAndExceptions(t *testing.T) {
 		t.Fatalf("window closed before the cutoff: %s", got)
 	}
 
-	schedule.Enabled = false
-	if got := schedule.availability(now); got.State != "paused" || len(got.Windows) != 0 {
-		t.Fatalf("paused schedule = %+v", got)
+}
+
+func TestWaterScheduleWithoutActiveWindowsUsesRegularOrdering(t *testing.T) {
+	now := time.Date(2026, 12, 7, 7, 0, 0, 0, khataTime)
+	hours := WaterHours{Start: "07:00", End: "09:00"}
+	for _, schedule := range []WaterSchedule{
+		{},
+		{Version: 1},
+		{Version: 2, Weekly: []WaterWeeklyWindow{{WaterHours: hours, Days: []int{1}, Enabled: false}}},
+		{Version: 2, Exceptions: []WaterDateException{
+			{Date: "2026-12-06", Windows: []WaterHours{hours}},
+			{Date: "2026-12-08"},
+		}},
+	} {
+		if got := schedule.availability(now); got != nil {
+			t.Fatalf("schedule without active windows prevented regular orders: %+v", got)
+		}
 	}
-	if got := (WaterSchedule{}).availability(now); got != nil {
-		t.Fatalf("untouched schedule = %+v", got)
+	upcoming := WaterSchedule{Version: 2, Exceptions: []WaterDateException{{Date: "2026-12-08", Windows: []WaterHours{hours}}}}
+	if got := upcoming.availability(now); got == nil || got.State != "available" || len(got.Windows) != 1 {
+		t.Fatalf("custom delivery window alone should schedule orders: %+v", got)
+	}
+	if got := upcoming.availability(now.AddDate(0, 0, 1)); got == nil || got.State != "no_windows" {
+		t.Fatalf("a delivery window past today's cutoff should not allow unscheduled checkout: %+v", got)
 	}
 }
 

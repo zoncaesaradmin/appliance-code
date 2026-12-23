@@ -1699,7 +1699,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Cancel an open Water Can order after a delivery window change. */
+        patch: operations["cancelCustomerChangedWaterOrder"];
         trace?: never;
     };
     "/api/app/v1/auth/capabilities": {
@@ -1956,6 +1957,26 @@ export interface paths {
          */
         post: operations["exportGeoSnapshot"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/snapshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved snapshot owned by the authenticated account
+         * @description Removes the saved copy from the configured snapshot store. A deleted current pointer is replaced with the newest remaining snapshot for the same account, or removed if none remains.
+         */
+        delete: operations["deleteGeoSnapshot"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2669,7 +2690,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Turn one delivery window on or off for the selected date. */
+        patch: operations["changeProviderWaterDayWindow"];
         trace?: never;
     };
     "/api/provider/v1/offering/menu-products": {
@@ -4650,10 +4672,10 @@ export interface components {
             start: string;
             end: string;
         };
+        /** @description Delivery windows for a provider in a Zonity. Zonity coverage controls whether the provider serves Water Can there. Without active windows, the provider takes orders without a delivery window. */
         WaterSchedule: {
             /** @description Use the returned version when replacing the schedule. */
             version: number;
-            enabled: boolean;
             weekly: (components["schemas"]["WaterHours"] & {
                 /** @description Sunday is 0 and Saturday is 6. */
                 days: number[];
@@ -4662,8 +4684,12 @@ export interface components {
             exceptions: {
                 /** @description Local date in India Standard Time. */
                 date: string;
-                /** @description Replaces the entire day. An empty array closes it. */
+                /** @description Replaces the weekly windows for this date. An empty array closes the date unless inherit_weekly is set. */
                 windows: components["schemas"]["WaterHours"][];
+                /** @description Apply disabled_windows to the repeating plan for this date. */
+                inherit_weekly?: boolean;
+                /** @description Exact times turned off for new orders on this date. */
+                disabled_windows?: components["schemas"]["WaterHours"][];
             }[];
         };
         WaterWindow: {
@@ -4674,7 +4700,7 @@ export interface components {
         };
         WaterAvailability: {
             /** @enum {string} */
-            state: "available" | "paused" | "no_windows";
+            state: "available" | "no_windows";
             /** @description Earliest eligible windows first. Orders close one hour before a window starts. */
             windows: components["schemas"]["WaterWindow"][];
         };
@@ -4684,6 +4710,10 @@ export interface components {
                 zonity: components["schemas"]["OfferingZonityOption"];
                 /** @description The current schedule still contains this window. */
                 scheduled: boolean;
+                /** @description The window is off for new bookings on this date. */
+                skipped: boolean;
+                /** @description The window is in the plan and has not started. Writing also requires provider admin access. */
+                can_change: boolean;
                 orders: number;
                 open_orders: number;
                 /** @description Ordered cans excluding declined and cancelled orders. */
@@ -4755,6 +4785,12 @@ export interface components {
         };
         OfferingWorkItem: {
             water_delivery?: components["schemas"]["WaterWindow"];
+            /** @description The most recent window change. Without a current water_delivery an open order is waiting for a replacement. */
+            delivery_change?: {
+                previous: components["schemas"]["WaterWindow"];
+                /** Format: date-time */
+                changed_at: string;
+            };
             id: string;
             purchase_id: string;
             provider_id: string;
@@ -8443,6 +8479,80 @@ export interface operations {
             };
         };
     };
+    cancelCustomerChangedWaterOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "cancelled";
+                };
+            };
+        };
+        responses: {
+            /** @description Order cancelled. An already cancelled order may be retried. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The customer has no cancellable order with that ID and a changed delivery. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported media type. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getCustomerAuthCapabilities: {
         parameters: {
             query?: never;
@@ -8825,6 +8935,33 @@ export interface operations {
             400: components["responses"]["GeoTextError"];
             401: components["responses"]["GeoAuthError"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["GeoUpstreamOrProxyError"];
+            503: components["responses"]["GeoTextError"];
+        };
+    };
+    deleteGeoSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved snapshot deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["GeoTextError"];
+            401: components["responses"]["GeoAuthError"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["GeoTextError"];
+            409: components["responses"]["GeoTextError"];
             502: components["responses"]["GeoUpstreamOrProxyError"];
             503: components["responses"]["GeoTextError"];
         };
@@ -10017,6 +10154,8 @@ export interface operations {
     listCustomerPurchases: {
         parameters: {
             query?: {
+                /** @description Return only orders with a changed delivery window. */
+                delivery_updates?: boolean;
                 cursor?: string;
             };
             header?: never;
@@ -11619,6 +11758,106 @@ export interface operations {
             };
             /** @description Request rejected. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeProviderWaterDayWindow: {
+        parameters: {
+            query: {
+                provider_id: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaterWindow"] & {
+                    zonity_id: string;
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The dated window setting is saved. Turning off a window moves affected open orders to the next available window or marks them as waiting. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The window has started or is no longer in the plan for this date. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request rejected. */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
