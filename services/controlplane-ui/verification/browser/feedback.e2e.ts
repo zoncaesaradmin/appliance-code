@@ -174,7 +174,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await capture(page, `customer-saved-refresh-error-${width}`);
     await page.getByRole("button", { name: "Retry activity" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(saved).toBeVisible();
+    await expect(saved).toHaveClass(/sr-only/);
     await page.getByRole("button", { name: "Edit feedback" }).click();
     await expect(comment).toHaveValue("Pickup was straightforward.");
   });
@@ -196,7 +196,8 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     const saved = page.getByRole("status").filter({ hasText: "Status updated." });
     await expect(saved).toHaveClass(/workspace-feedback--success/);
     await expect(failure).toHaveCount(0);
-    await saved.scrollIntoViewIfNeeded();
+    await expect(saved).toHaveClass(/sr-only/);
+    await order.scrollIntoViewIfNeeded();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `provider-status-saved-${width}`);

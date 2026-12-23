@@ -57,6 +57,27 @@ afterEach(() => { act(() => root.unmount()); element.remove(); vi.unstubAllGloba
 async function render(pathname: string) { await act(async () => root.render(<TestPage pathname={pathname} />)); }
 async function click(selector: string) { await act(async () => (element.querySelector(selector) as HTMLButtonElement)?.click()); }
 
+it("loads the business from a restored route and reports a subsequent local choice", async () => {
+  const second = { ...provider, id: "provider-2", name: "Second business" };
+  const onSelectProvider = vi.fn();
+  api.getProviderContext.mockImplementation(async (id?: string) => ({ ...context, providers: [provider, second], selected_provider_id: id }));
+  const open = async (id: string) => await act(async () => {
+    root.render(<ResourceBoundary><ProviderContextBoundary initialProviderID={id} onSelectProvider={onSelectProvider}>
+      <div>Provider workspace</div>
+    </ProviderContextBoundary></ResourceBoundary>);
+  });
+  await open(provider.id);
+  await open(second.id);
+  const picker = element.querySelector("select")!;
+  expect(picker.value).toBe(second.id);
+  await act(async () => {
+    picker.value = provider.id;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(onSelectProvider).toHaveBeenCalledExactlyOnceWith(provider.id);
+  expect(picker.value).toBe(provider.id);
+});
+
 it("links to Bills for the selected internal provider with enabled participation", async () => {
   vi.stubGlobal("ZON_MINI_APPS", [
     { id: "bills", title: "Bills", audiences: ["customer", "provider"] },
@@ -848,7 +869,7 @@ it("expands zonities into scoped switches, updates counts after saving, and pres
   expect(commerce.setProviderZonityCoverage).toHaveBeenCalledWith({ provider_id: provider.id, zonity_id: "near", offering_slug: "laundry", enabled: true });
   expect(near.querySelector("summary .workspace-status--success")?.textContent).toBe("2 enabled");
   expect(near.querySelector('[aria-label="Laundry in Near Court"]')?.getAttribute("aria-checked")).toBe("true");
-  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More Zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenCalledWith(provider.id, 1, []);
   const list = element.querySelector('ul[aria-label="Zonities"]')!;
   expect(Array.from(list.querySelectorAll("summary strong"), item => item.textContent)).toEqual(["Near Court", "Far Court", "West Court", "Outside Court"]);
@@ -945,10 +966,10 @@ it("appends nearby pages in distance order and names already served zonities out
     selected: [outside], total: 2
   }));
   await render("/provider/dashboard/water-can/zonities");
-  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More zonities")?.click());
+  await act(async () => [...element.querySelectorAll("button")].find(button => button.textContent === "More Zonities")?.click());
   expect(commerce.nearbyZonities).toHaveBeenLastCalledWith(provider.id, 1, [outside.id]);
-  const labels = [...element.querySelectorAll("button")].map(b => b.textContent?.trim()).filter(label => label?.startsWith("Add "));
-  expect(labels).toEqual(["Add North Court · 2.0 km", "Add East Court · 5.0 km"]);
+  const labels = [...element.querySelectorAll(".zonity-choice-button")].map(button => button.textContent?.trim());
+  expect(labels).toEqual(["Add North Court2 km", "Add East Court5 km"]);
   expect(element.querySelector('[aria-label="Remove West Court"]')).not.toBeNull();
 });
 

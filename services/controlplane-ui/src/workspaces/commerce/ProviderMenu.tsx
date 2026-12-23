@@ -42,7 +42,7 @@ export function ProviderMenuContent({ provider, slug, zonities, search, offering
   const menuHeader = useRef<HTMLElement>(null);
   const action = useAction();
   const stale = !!resource.error || !!resource.refreshing || !!catalogUnconfirmed;
-  const feedback = <ActionFeedback {...action} />;
+  const feedback = <ActionFeedback {...action} temporarySuccess />;
   useLayoutEffect(() => {
     if (editor || !editorOpener.current) return;
     const opener = editorOpener.current;

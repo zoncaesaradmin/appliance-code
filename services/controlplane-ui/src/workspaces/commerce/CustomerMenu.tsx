@@ -12,7 +12,7 @@ import { clearWaterCanCheckout, waterCanCheckout } from "../../lib/waterCanCheck
 import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
 import { customerOfferingBack } from "../customer/routes";
-import { commerceAPI, money, type Menu, type MenuItem, type MenuPage, type WaterAvailability } from "./api";
+import { commerceAPI, money, type Cart, type Menu, type MenuItem, type MenuPage, type WaterAvailability } from "./api";
 import { deliveryDateTime, deliveryOrderBy } from "./waterDeliveryTime";
 import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
@@ -132,11 +132,28 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
 function useCart(zone: string, scope: string) {
   const resource = useCustomerCart(zone, scope);
   const action = useAction();
-  const update = (item: string, quantity: number) => {
+  const update = (item: MenuItem, quantity: number, providerName?: string) => {
     const cart = resource.data;
-    if (cart && !resource.refreshing) void action.run(() => commerceAPI.quantity(zone, item, quantity, cart.version), resource.reconcile, "", resource.retry);
+    if (!cart || resource.refreshing || resource.error) return;
+    void action.run(() => commerceAPI.quantity(zone, item.id, quantity, cart.version), async () => {
+      resource.update(current => current?.version === cart.version ? confirmedCartQuantity(current, item, quantity, providerName) : current);
+      return resource.reconcile();
+    }, "Cart quantity updated.", resource.retry);
   };
   return { resource, action, update };
+}
+
+function confirmedCartQuantity(cart: Cart, item: MenuItem, quantity: number, providerName?: string): Cart {
+  const exists = cart.lines.some(line => line.id === item.id);
+  const lines = exists ? cart.lines.map(line => line.id === item.id ? { ...line, quantity } : line).filter(line => line.quantity > 0)
+    : quantity ? [...cart.lines, { ...item, quantity, available: true }] : cart.lines;
+  const sameGroup = (row: { provider_id: string; currency: string }) => row.provider_id === item.provider_id && row.currency === item.currency;
+  const groups = cart.groups.filter(group => !sameGroup(group) || lines.some(sameGroup))
+    .map(group => sameGroup(group) ? { ...group, quote: "", available: false } : group);
+  if (quantity && !groups.some(sameGroup)) {
+    groups.push({ provider_id: item.provider_id, provider_name: providerName, currency: item.currency, total_minor: 0, quote: "", available: false });
+  }
+  return { ...cart, lines, groups };
 }
 
 type MenuScope = { menu: Menu; zone: string; scope: string };
@@ -162,17 +179,18 @@ function MenuItems({ menu, zone, scope, page }: MenuScope & { page: MenuPage }) 
   return <div className="offering-menu-stack">
     <ResourceState {...resource} label="cart" quiet />
     {!products.size && !cursor && <FeedbackMessage tone="empty">This provider has no items available here.</FeedbackMessage>}
-    <ul className="offering-menu-list">{[...products].map(([id, variants]) => <CustomerMenuProduct key={id} variants={variants} quantities={quantities} canEdit={canEdit} update={update} />)}</ul>
+    <ul className="offering-menu-list">{[...products].map(([id, variants]) => <CustomerMenuProduct key={id} variants={variants} quantities={quantities} canEdit={canEdit}
+      update={(item, value) => update(item, value, menu.provider_name)} />)}</ul>
     {cursor && <button type="button" className="button button--secondary" disabled={moreAction.working} onClick={() => void moreAction.run(() => commerceAPI.menu(zone, menu.offering_slug, menu.provider_id, cursor), next => {
       setMore({ first: page, items: [...continuation?.items ?? [], ...next.items], next: next.next_item });
     }, "")}>More items</button>}
-    <ActionFeedback {...action} />
+    <ActionFeedback {...action} resourceReportsRefresh announceSuccessOnly workingLabel="Updating cart…" />
     <ActionFeedback {...moreAction} workingLabel="Loading more items…" />
   </div>;
 }
 
 function CustomerMenuProduct({ variants, quantities, canEdit, update }: {
-  variants: MenuPage["items"]; quantities: Map<string, number>; canEdit: boolean; update: (item: string, quantity: number) => void;
+  variants: MenuPage["items"]; quantities: Map<string, number>; canEdit: boolean; update: (item: MenuItem, quantity: number) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
   return <li className="offering-menu-product customer-menu-product">
@@ -183,7 +201,7 @@ function CustomerMenuProduct({ variants, quantities, canEdit, update }: {
       {variants[0].description && <p>{variants[0].description}</p>}
       <ul className="offering-menu-list">{variants.map(item => <li key={item.id} className="offering-menu-row">
         <span>{item.variant && <strong>{item.variant} · </strong>}{money(item.price_minor, item.currency)}<PriceAdjustment item={item} /></span>
-        <Quantity label={`${item.name} ${item.variant}`.trim()} value={quantities.get(item.id) ?? 0} disabled={!canEdit} onChange={value => update(item.id, value)} />
+        <Quantity label={`${item.name} ${item.variant}`.trim()} value={quantities.get(item.id) ?? 0} disabled={!canEdit} onChange={value => update(item, value)} />
       </li>)}</ul>
     </div>
   </li>;
@@ -255,9 +273,9 @@ export function CustomerCart() {
     }
   }, [action.working, resource.data]);
 
-  function changeQuantity(id: string, quantity: number, trigger: HTMLButtonElement) {
+  function changeQuantity(item: MenuItem, quantity: number, trigger: HTMLButtonElement) {
     if (quantity === 0 && document.activeElement === trigger) removeTrigger.current = trigger;
-    update(id, quantity);
+    update(item, quantity);
   }
 
   const busy = action.working || checkout.working || resource.refreshing || !!resource.error;
@@ -272,9 +290,9 @@ export function CustomerCart() {
       back={back} backAboveTitle />
     <ResourceState {...resource} label="cart"
       empty={resource.data?.lines.length === 0 && !checkout.message ? "Your cart is empty." : undefined} />
-    <ActionFeedback working={action.working} error={action.error} message="" />
+    <ActionFeedback {...action} resourceReportsRefresh announceSuccessOnly workingLabel="Updating cart…" />
     {checkout.working && !checkout.message && <FeedbackMessage tone="pending">Placing order…</FeedbackMessage>}
-    {checkout.error && <FeedbackMessage tone="error" ref={problem} tabIndex={-1}>
+    {checkout.error && !checkout.message && <FeedbackMessage tone="error" ref={problem} tabIndex={-1}>
       {deliveryChanged ? "Your delivery window changed. Review the updated delivery details before confirming." : priceChanged ? "Your cart, prices, or availability changed. Check the updated total before confirming." : checkout.error}
     </FeedbackMessage>}
     {checkout.message && <FeedbackMessage tone="success" className="customer-checkout__confirmation" ref={status} tabIndex={-1}>
@@ -292,10 +310,10 @@ export function CustomerCart() {
             ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`
             : "Unavailable"}{priceChanged && previousPrices.current.has(line.id) && previousPrices.current.get(line.id) !== `${line.currency}:${line.price_minor}` && <span> · Price updated</span>}</div>
             {line.available && <PriceAdjustment item={line} />}</div>
-          <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={(qty, trigger) => changeQuantity(line.id, qty, trigger)} />
-          {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line.id, 0, event.currentTarget); }}>Remove</button>}
+          <Quantity label={line.name} value={line.quantity} disabled={busy || !line.available} onChange={(qty, trigger) => changeQuantity(line, qty, trigger)} />
+          {!line.available && <button type="button" className="button button--secondary" aria-disabled={busy || undefined} onClick={event => { if (!busy) changeQuantity(line, 0, event.currentTarget); }}>Remove</button>}
         </li>)}</ul>
-        <div className="offering-menu-row customer-checkout__total"><div><span className="workspace-muted">Order total</span><br /><strong>{money(group.total_minor, group.currency)}</strong></div>
+        <div className="offering-menu-row customer-checkout__total"><div><span className="workspace-muted">Order total</span><br /><strong>{group.quote ? money(group.total_minor, group.currency) : "Pending refresh"}</strong></div>
           <button type="button" className="button button--primary" disabled={!group.available || busy} onClick={() => {
             const intent = JSON.stringify([groupKey, group.quote]);
             const key = keys.current.get(intent) ?? randomUUID();

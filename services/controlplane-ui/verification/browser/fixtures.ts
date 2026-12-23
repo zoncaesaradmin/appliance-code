@@ -5,6 +5,7 @@ import { operatorFixtures, type OperatorJourney } from "./operator-fixtures";
 import { operatorProviderFixtures } from "./operator-provider-fixtures";
 import { operatorUsersFixtures } from "./operator-users-fixtures";
 import { operatorOutreachFixture, outreachEndpoint } from "./operator-outreach-fixtures";
+import { operatorAdvertisementsFixtures } from "./operator-advertisements-fixtures";
 
 export const locality = "Greenwood Residency";
 export const longLocality = "Greenwood Residency Phase Two, East Courtyard Apartments";
@@ -35,7 +36,7 @@ const businesses = [
 ];
 
 type Scenario = {
-  journey?: "activity" | "checkout" | "menus" | "coverage" | "providers" | "users" | "outreach" | OperatorJourney;
+  journey?: "activity" | "checkout" | "menus" | "coverage" | "providers" | "users" | "outreach" | "advertisements" | OperatorJourney;
   longName?: boolean;
   multipleZones?: boolean;
   activeOrder?: boolean;
@@ -92,7 +93,8 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
           ? operatorFixtures(journey, failRead, failUpdate, scenario.empty) : undefined;
       const operatorUsers = journey === "users" ? operatorUsersFixtures(scenario) : undefined;
       const outreach = journey === "outreach" ? operatorOutreachFixture(failUpdate) : undefined;
-      if (scenario.operator || operator || operatorUsers || outreach) {
+      const advertisements = journey === "advertisements" ? operatorAdvertisementsFixtures() : undefined;
+      if (scenario.operator || operator || operatorUsers || outreach || advertisements) {
         // A synthetic session is scoped to this fixture origin.
         await page.addInitScript(expectedOrigin => {
           if (location.origin === expectedOrigin) sessionStorage.setItem("appliance.controlplane-ui.auth", JSON.stringify({
@@ -114,6 +116,10 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
         if (!path.startsWith("/api/") && path !== "/version" && !path.startsWith("/health/")) return route.continue();
         if (operator && path.startsWith("/api/v1/operator/")) {
           const handled = await operator(route, url);
+          if (handled) return;
+        }
+        if (advertisements && path.startsWith("/api/v1/operator/")) {
+          const handled = await advertisements(route, url);
           if (handled) return;
         }
         const reply = (json: unknown, status = 200) => route.fulfill({ status, json });
@@ -140,6 +146,15 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
                 groups: quantity ? [{ provider_id: cartItem.provider_id, provider_name: cartProvider,
                   currency: cartItem.currency, total_minor: price * quantity, quote: quote(), available: true }] : []
               });
+            case "/api/offering/v1/advertisements": {
+              const zone = url.searchParams.get("geo_zone_id") || "greenwood";
+              return reply({ geo_zone_id: zone, advertisements: [
+                { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", title: "Water can delivery", href: `/app/offerings/water-can?zone_id=${zone}`, sponsored: false, image_url: `/api/offering/v1/advertisements/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/image?geo_zone_id=${zone}` },
+                { id: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", title: "Bills", href: `/app/offerings/bills?zone_id=${zone}`, sponsored: false, image_url: `/api/offering/v1/advertisements/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/image?geo_zone_id=${zone}` },
+                { id: "cccccccccccccccccccccccccccccccc", title: "Common fund", href: `/app/offerings/common-fund?zone_id=${zone}`, sponsored: false, image_url: `/api/offering/v1/advertisements/cccccccccccccccccccccccccccccccc/image?geo_zone_id=${zone}` },
+                { id: "dddddddddddddddddddddddddddddddd", title: "See nearby services", href: `/app/offerings?zone_id=${zone}`, sponsored: false, image_url: `/api/offering/v1/advertisements/dddddddddddddddddddddddddddddddd/image?geo_zone_id=${zone}` }
+              ] });
+            }
             case "/api/offering/v1/menus": {
               const slug = url.searchParams.get("offering_slug");
               const zone = url.searchParams.get("geo_zone_id");
@@ -322,6 +337,9 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
           if (body.status !== orderStatus) return reply({ title: "Order changed", status: 409 }, 409);
           orderStatus = body.next_status;
           return route.fulfill({ status: 204 });
+        }
+        if (method === "GET" && path.startsWith("/api/offering/v1/advertisements/") && path.endsWith("/image")) {
+          return route.fulfill({ status: 200, contentType: "image/jpeg", body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64") });
         }
         unexpected.push(`${method} ${path}`);
         return reply({ title: "Missing browser fixture", status: 501 }, 501);

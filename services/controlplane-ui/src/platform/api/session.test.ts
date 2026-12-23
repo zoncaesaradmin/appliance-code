@@ -125,6 +125,21 @@ describe("session generation across the broad and scoped clients", () => {
 });
 
 describe("shared refresh and caller cancellation", () => {
+  it("loads a binary operator advertisement image after refreshing the bearer session", async () => {
+    const imagePath = "/api/v1/operator/advertisements/example/image";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({}, 401))
+      .mockResolvedValueOnce(json(tokens("A-rotated")))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/jpeg" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const image = await scoped.advertisementImage("example", new AbortController().signal);
+    expect(image.type).toBe("image/jpeg");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([imagePath, "/api/v1/auth/refresh", imagePath]);
+    expect(fetchMock.mock.calls[0][1].headers.get("Accept")).toBe("image/*");
+    expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBe("Bearer A-rotated-access");
+  });
+
   it("shares one refresh for concurrent broad/scoped 401s and explicit refresh", async () => {
     const response = deferred<Response>(), started = deferred<void>();
     const fetchMock = vi.fn().mockImplementation((url: string, init: RequestInit) => {

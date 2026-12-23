@@ -24,6 +24,7 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await expect(queue).toBeInViewport();
     await expect(shortcuts.getByRole("link", { name: /^Providers/ })).toHaveAttribute("href", "/operator/providers");
     await expect(shortcuts.getByRole("link", { name: /^Products & services/ })).toHaveAttribute("href", "/operator/offerings");
+    await expect(shortcuts.getByRole("link", { name: /^Advertisements/ })).toHaveAttribute("href", "/operator/advertisements");
     expect(operatorReads).toEqual([overviewEndpoint]);
     await capture(page, `operator-overview-retry-${size.width}`);
 

@@ -56,6 +56,13 @@ func TestZoneOwnerValidation(t *testing.T) {
 			if err := c.Validate(t.Context(), "account", "zone"); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v want %v", err, tc.want)
 			}
+			wantOwned := tc.want
+			if tc.name == "shared zone" {
+				wantOwned = foundation.ErrForbidden
+			}
+			if err := c.ValidateOwned(t.Context(), "account", "zone"); !errors.Is(err, wantOwned) {
+				t.Fatalf("owned: got %v want %v", err, wantOwned)
+			}
 		})
 	}
 }

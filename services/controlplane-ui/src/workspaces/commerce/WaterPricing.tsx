@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { MoreZonities, ZonityChoiceButton } from "../../platform/components/ZonityPicker";
 import { ActionFeedback, ResourceState } from "../../platform/components/AsyncFeedback";
 import { WorkspaceDialog } from "../../platform/components/WorkspaceDialog";
 import { ApiError } from "../../platform/api/transport";
 import { useAction, useResource } from "../../platform/useResource";
-import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope, type ZonityPriceOverride } from "./api";
+import { commerceAPI, currencyScale, minorAmount, money, type MenuItem, type MenuPricingScope, type Zonity, type ZonityPriceOverride } from "./api";
 
 export function WaterPricing({ provider, item, opener, onClose }: {
   provider: string;
@@ -65,9 +66,12 @@ function zonityPriceName(price: ZonityPriceOverride) {
   return price.name || `Unavailable Zonity (${price.geo_zone_id})`;
 }
 
+const pricingZonitiesKey = (provider: string, item: string) => ["provider", "water-pricing-zonities", provider, item];
+
 function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
   // Undefined is the list, null is the add form, and a row opens its editor.
   const [editing, setEditing] = useState<ZonityPriceOverride | null>();
+  const [selectedZone, setSelectedZone] = useState<Zonity>();
   const overridesKey = ["provider", "water-zonity-prices", provider, item.id];
   const overrides = useResource(signal => commerceAPI.zonityPriceOverrides(provider, item.id, signal),
     { key: overridesKey, staleTime: 0 });
@@ -82,10 +86,10 @@ function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
       listAction.current?.focus();
       restore.current = undefined;
     }
-  }, [editing]);
+  }, [editing, selectedZone]);
 
   function complete() {
-    void overrides.invalidate([overridesKey], false);
+    void overrides.invalidate([overridesKey, pricingZonitiesKey(provider, item.id)], false);
     onSaved();
   }
 
@@ -93,11 +97,15 @@ function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
     const scope = editing && { provider_id: provider, item_id: item.id, geo_zone_id: editing.geo_zone_id };
     return <>
       <div><button className="button button--secondary" type="button" disabled={action.working} onClick={() => {
-        restore.current = editing?.geo_zone_id ?? null;
         action.clearFeedback();
+        if (selectedZone) {
+          setSelectedZone(undefined);
+          return;
+        }
+        restore.current = editing?.geo_zone_id ?? null;
         setEditing(undefined);
-      }}>Back to prices</button></div>
-      <h3 ref={heading} tabIndex={-1} className="water-price-edit-heading">{editing ? zonityPriceName(editing) : "Add Zonity price"}</h3>
+      }}>{selectedZone ? "Back to Zonities" : "Back to prices"}</button></div>
+      <h3 ref={heading} tabIndex={-1} className="water-price-edit-heading">{editing ? zonityPriceName(editing) : selectedZone?.name ?? "Choose a Zonity"}</h3>
       {editing && scope ? editing.editable
         ? <RateEditor scope={scope} action={action} onSaved={complete} />
         : <>
@@ -106,7 +114,8 @@ function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
             onClick={() => void action.run(() => commerceAPI.saveMenuPricing(scope, null), complete, "")}>Use base price</button></div>
           <ActionFeedback {...action} />
         </>
-        : <AddZonityPrice provider={provider} item={item} action={action} onSaved={complete} overrides={rows} />}
+        : <AddZonityPrice provider={provider} item={item} action={action} onSaved={complete}
+          selected={selectedZone} onSelect={setSelectedZone} />}
     </>;
   }
 
@@ -130,35 +139,38 @@ function ZonityPricing({ provider, item, action, onSaved }: PricingEditor) {
   </>;
 }
 
-function AddZonityPrice({ provider, item, action, onSaved, overrides }: PricingEditor & { overrides: ZonityPriceOverride[] }) {
-  const [search, setSearch] = useState("");
-  const [zone, setZone] = useState("");
-  const zones = useResource(signal => commerceAPI.pricingZonities(provider, search, signal), { key: ["provider", "pricing-zonities", provider, search] });
-  const available = zones.data?.zonities.filter(entry => !overrides.some(price => price.geo_zone_id === entry.id)) ?? [];
+function AddZonityPrice({ provider, item, action, onSaved, selected, onSelect }: PricingEditor & {
+  selected?: Zonity; onSelect: (zone: Zonity) => void;
+}) {
+  const zones = useResource(signal => commerceAPI.pricingZonities(provider, item.id, 0, signal),
+    { key: pricingZonitiesKey(provider, item.id), staleTime: 0 });
+  const pageAction = useAction();
+  const offset = zones.data?.zonities.length ?? 0;
+  const hasMore = !!zones.data && offset < zones.data.total;
+  const options = [...new Map(zones.data?.zonities.map(zone => [zone.id, zone])).values()];
+
+  function loadMore() {
+    void pageAction.run(() => commerceAPI.pricingZonities(provider, item.id, offset), next => {
+      zones.update(current => current.zonities.length === offset
+        ? { ...next, zonities: [...current.zonities, ...next.zonities] }
+        : current);
+    }, "");
+  }
+
+  if (selected) {
+    return <RateEditor key={selected.id} scope={{ provider_id: provider, geo_zone_id: selected.id, item_id: item.id }}
+      action={action} onSaved={onSaved} />;
+  }
+
   return <>
-    <form className="offering-menu-stack" onSubmit={event => {
-      event.preventDefault();
-      setSearch(String(new FormData(event.currentTarget).get("query")).trim());
-      setZone("");
-      action.clearFeedback();
-    }}>
-      <label className="workspace-field">Find a Zonity
-        <input className="workspace-input" type="search" name="query" maxLength={120} disabled={action.working} />
-      </label>
-      <div><button type="submit" className="button button--secondary" disabled={action.working}>Search</button></div>
-    </form>
-    <ResourceState {...zones} label="Zonities" empty={available.length === 0 ? "No Zonities available to add in these results." : undefined} />
-    {!!available.length && !zones.error && <label className="workspace-field">Zonity
-      <select className="workspace-input" value={zone} disabled={action.working || zones.refreshing} onChange={event => {
-        setZone(event.target.value);
-        action.clearFeedback();
-      }}>
-        <option value="">Choose a Zonity</option>
-        {available.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-      </select>
-    </label>}
-    {zones.data && zones.data.total > zones.data.zonities.length && <p>Refine your search to find other Zonities.</p>}
-    {zone && <RateEditor key={zone} scope={{ provider_id: provider, geo_zone_id: zone, item_id: item.id }} action={action} onSaved={onSaved} />}
+    <ResourceState {...zones} label="Zonities" empty={offset === 0 ? "No Zonities available for a new price." : undefined} />
+    {!!options.length && <ul className="offering-menu-list zonity-choice-list" aria-label="Zonities available for pricing">
+      {options.map(zone => <li key={zone.id}>
+        <ZonityChoiceButton zone={zone} disabled={!!zones.error || zones.refreshing} onSelect={() => onSelect(zone)} />
+      </li>)}
+    </ul>}
+    {hasMore && <MoreZonities disabled={pageAction.working || !!zones.error || zones.refreshing} onClick={loadMore} />}
+    <ActionFeedback {...pageAction} workingLabel="Loading more Zonities…" />
   </>;
 }
 

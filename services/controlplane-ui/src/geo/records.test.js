@@ -15,6 +15,7 @@ vi.mock("../lib/api.ts", () => ({
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.resetModules();
+  window.history.replaceState({}, "");
   document.body.innerHTML = '<div id="geo-app"></div>';
   globalThis.fetch = vi.fn().mockResolvedValue({
     ok: true,
@@ -101,8 +102,9 @@ test("renders center coordinates and square-foot area in the registry", async ()
 
   const cells = document.querySelectorAll("#records-list tr[data-zone-id] td");
   expect(document.querySelector(".records-table th:nth-child(3)").textContent).toBe("Type");
-  expect(cells[2].textContent).toBe("commercial");
-  expect(cells[3].textContent).toBe("Platform-shared");
-  expect(cells[4].textContent).toBe("12.971600, 77.594600");
-  expect(cells[6].textContent).toBe("1,292 sq ft");
+  const value = index => cells[index].querySelector(".record-field-value").textContent;
+  expect(value(2)).toBe("commercial");
+  expect(value(3)).toBe("Platform-shared");
+  expect(value(4)).toBe("12.971600, 77.594600");
+  expect(value(6)).toBe("1,292 sq ft");
 });

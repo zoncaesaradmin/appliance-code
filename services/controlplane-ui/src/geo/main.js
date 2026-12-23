@@ -3,8 +3,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { TerraDraw, TerraDrawModeUndoRedo, TerraDrawPolygonMode, TerraDrawSelectMode } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
-import { clearAuth, loadAuth } from '../auth.ts';
+import { loadAuth } from '../auth.ts';
 import { client } from '../lib/api.ts';
+import { redirectIfGeoSessionExpired, returnToGeoSignIn } from './session.js';
 import { createOfflineBasemapStyle, updateOfflineGrid } from './basemap.js';
 import { parseCoordinates } from './coordinates.js';
 import { zoneSaveIntent } from './editor-state.js';
@@ -196,11 +197,10 @@ async function request(path, options = {}, retryAuth = true) {
     try {
       await client.refresh();
       return request(path, options, false);
-    } catch { /* The login redirect handles an expired refresh token. */ }
+    } catch (error) { if (error?.status !== 401) throw error; }
   }
   if (response.status === 401) {
-    clearAuth();
-    window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname);
+    returnToGeoSignIn();
     throw new Error('Authentication required.');
   }
   if (!response.ok) {
@@ -222,8 +222,10 @@ async function refreshZones() {
       if (saved && openZone(saved, false)) confirmedSaveID = null;
     }
     openRequestedZone();
+    return true;
   } catch (error) {
     feedback('#zones-status', 'Could not load zones. ' + error.message, true);
+    return false;
   } finally {
     $('#refresh').disabled = false;
     updateControls();
@@ -454,12 +456,11 @@ currentLocationButton.addEventListener('click', () => {
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
 });
 
-$('#refresh').addEventListener('click', () => refresh());
+$('#refresh').addEventListener('click', () => refreshEditor());
 $('#search').addEventListener('input', () => renderZones(true));
 window.addEventListener('pageshow', async event => {
   if (!event.persisted) return;
-  await refresh();
-  if (!selected || dirty || saving || confirmedSaveID) return;
+  if (!await refreshEditor() || !selected || dirty || saving || confirmedSaveID) return;
   const current = zones.find(zone => zone.id === selected.id);
   if (!current) {
     resetDraft();
@@ -551,11 +552,16 @@ $('#export').addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
-client.getSession().then(session => {
-  canWrite = session.permissions?.includes('geo.write') ?? false;
-  updateControls();
-  refresh();
-}, () => {
-  clearAuth();
-  window.location.href = '/geo/login?next=' + encodeURIComponent(window.location.pathname);
-});
+async function refreshEditor() {
+  try {
+    const session = await client.getSession();
+    canWrite = session.permissions?.includes('geo.write') ?? false;
+    updateControls();
+    return await refresh();
+  } catch (error) {
+    if (!redirectIfGeoSessionExpired(error)) feedback('#map-status', 'Could not check the session. Try Refresh in Zones.', true);
+    return false;
+  }
+}
+
+void refreshEditor();

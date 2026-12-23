@@ -220,20 +220,11 @@ export function safeNextPath(raw: string | null | undefined, fallback = "/home")
   if (!value || value.length > 512 || !value.startsWith("/") || value.startsWith("//")) {
     return fallback;
   }
-  if (
-    value.includes("\\") ||
-    value.startsWith("/api/") ||
-    value === "/login" ||
-    value === "/console/login" ||
-    value === "/app/login" ||
-    value === "/geo/login" ||
-    value === "/provider/login" ||
-    value === "/operator/login" ||
-    value === "/setup"
-  ) {
-    return fallback;
-  }
-  return INTERNAL_PATH.test(value) ? value : fallback;
+  if (/[\\\u0000-\u0020]/.test(value)) return fallback;
+  const url = new URL(value, "https://workspace.invalid");
+  const path = url.pathname.replace(/\/$/, "") || "/";
+  if (["/login", "/console/login", "/app/login", "/geo/login", "/provider/login", "/operator/login", "/setup"].includes(path)) return fallback;
+  return INTERNAL_PATH.test(url.pathname) ? url.pathname + url.search + url.hash : fallback;
 }
 
 export function loginDestination(pathname: string, search: string, profile?: string | null): string {
@@ -263,5 +254,12 @@ export function loginDestination(pathname: string, search: string, profile?: str
     return pathname === "/operator/login" ? "/operator" : pathname;
   }
   return pathname === "/" ? defaultAuthenticatedPath(profile) : "/home";
+}
+
+/** Replace an expired page with its audience's sign-in and keep its local return path. */
+export function workspaceSignInPath(loginPath: LandingPolicy["loginPath"], destination: string): string {
+  const fallback = Object.values(workspaceLandingPolicies).find(policy => policy.loginPath === loginPath)!.authenticatedPath;
+  const next = safeNextPath(destination, fallback);
+  return next === fallback ? loginPath : `${loginPath}?${new URLSearchParams({ next })}`;
 }
 

@@ -111,6 +111,41 @@ func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	}
 }
 
+type nearbyPagingStore struct{ nearbyFakeStore }
+
+func (nearbyPagingStore) List(context.Context, string) (json.RawMessage, error) {
+	return json.RawMessage(`[
+		{"id":"33333333-3333-4333-8333-333333333333","name":"Far","operator_account_id":"default-operator-account","zone_type":"residential","access_scope":"operator","center_latitude":13.20,"center_longitude":77.71},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Second","operator_account_id":"default-operator-account","zone_type":"residential","access_scope":"operator","center_latitude":12.75,"center_longitude":77.71},
+		{"id":"11111111-1111-4111-8111-111111111111","name":"First","operator_account_id":"default-operator-account","zone_type":"residential","access_scope":"operator","center_latitude":12.72,"center_longitude":77.71}
+	]`), nil
+}
+
+func TestNearbyEndpointPagesWithinRadius(t *testing.T) {
+	key := strings.Repeat("g", 32)
+	h, err := NewHandlerWithSnapshotStoreAndIdentityToken(nearbyPagingStore{}, "internal", nil, "", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/internal/v1/geodata/zones/nearby?latitude=12.72&longitude=77.71&radius_km=10&limit=1"
+	for _, scenario := range []struct{ offset, want string }{{"0", "First"}, {"1", "Second"}, {"2", ""}} {
+		r := httptest.NewRequest(http.MethodGet, path+"&offset="+scenario.offset, nil)
+		r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
+		w := testdb.TraceHTTP(t, h, r)
+		var zones []NearbyZone
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &zones) != nil {
+			t.Fatalf("offset %s returned %d %s", scenario.offset, w.Code, w.Body)
+		}
+		if scenario.want == "" {
+			if len(zones) != 0 {
+				t.Fatalf("expected an empty final page, got %+v", zones)
+			}
+		} else if len(zones) != 1 || zones[0].Name != scenario.want || zones[0].AccessScope != "operator" {
+			t.Fatalf("offset %s returned %+v, want %s", scenario.offset, zones, scenario.want)
+		}
+	}
+}
+
 func TestPointInsideGeometryHandlesHolesAndMultiPolygons(t *testing.T) {
 	geometry := json.RawMessage(`{"type":"MultiPolygon","coordinates":[[[[0,0],[10,0],[10,10],[0,10],[0,0]],[[2,2],[8,2],[8,8],[2,8],[2,2]]],[[[20,20],[30,20],[30,30],[20,30],[20,20]]]]}`)
 	inside, err := pointInsideGeometry(1, 1, geometry)

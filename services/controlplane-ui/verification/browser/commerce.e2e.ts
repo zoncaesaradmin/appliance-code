@@ -58,7 +58,8 @@ test("Activity recovers a receipt read and preserves failed feedback", async ({ 
   await expect(rating).toHaveValue("4");
   await capture(page, "activity-feedback-retry-360");
   await send.click();
-  await expect(page.getByText("Feedback saved.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Feedback saved." })).toHaveClass(/sr-only/);
+  await expect(page.getByRole("button", { name: "Edit feedback" })).toBeFocused();
   await expect(page.getByText(/Could not refresh activity/)).toBeVisible();
   const edit = page.getByRole("button", { name: "Edit feedback" });
   await expect(edit).toBeDisabled();
@@ -277,7 +278,8 @@ test("coverage keeps the open locality and confirmed switch state through retry"
   await expect(page.getByRole("heading", { name: "Zonities we serve" })).toBeVisible();
   await expect(page.getByText(/Serving radius · 10 km/)).toBeVisible();
   await page.getByRole("button", { name: "Retry zonity coverage" }).click();
-  await expect(page.getByText("Outside serving radius")).toBeVisible();
+  await expect(page.getByText("West Garden Apartments")).toBeVisible();
+  await expect(page.getByText("Outside serving radius")).toHaveCount(0);
   const row = page.getByRole("list", { name: "Zonities", exact: true }).getByRole("listitem").filter({ hasText: locality });
   await row.locator("summary").press("Enter");
   const toggle = row.getByRole("switch", { name: /Laundry pickup/ });
@@ -290,8 +292,10 @@ test("coverage keeps the open locality and confirmed switch state through retry"
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await capture(page, "provider-coverage-retry-360");
   await toggle.click();
-  await expect(row.getByRole("status")).toContainText("Coverage saved.");
+  await expect(row.getByRole("status").filter({ hasText: "Coverage saved." })).toContainText("Coverage saved.");
+  await expect(row.getByRole("status").filter({ hasText: "Coverage saved." })).toHaveClass(/\bsr-only\b/);
   await expect(page.getByText(/Could not refresh zonity coverage/)).toBeVisible();
+  await expect(row.getByRole("alert")).toHaveCount(0);
   await expect(row.locator("details")).toHaveAttribute("open", "");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toBeDisabled();
@@ -301,6 +305,8 @@ test("coverage keeps the open locality and confirmed switch state through retry"
   await expect(row.locator("summary")).toContainText("1 enabled");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(row.locator("summary")).toContainText("0 enabled");
+  await expect(row.getByRole("status").filter({ hasText: "Coverage saved." })).toHaveClass(/\bsr-only\b/);
 });
 
 test("coverage Back preserves location settings edits and returns to Menus", async ({ page, arrange }) => {
@@ -469,7 +475,11 @@ test("Water Can providers plan time slots and turn one dated window off or on fr
   await evening.getByRole("checkbox", { name: "Wed" }).check();
   await expect(dialog.getByRole("button", { name: "Add date exception" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Save schedule" }).click();
-  await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Delivery schedule saved." })).toHaveText("Delivery schedule saved.");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(dialog.getByRole("group", { name: "Time slot 3" }).getByLabel("Start time")).toHaveValue("17:00");
   expect(schedule.weekly.map(window => [window.start, window.enabled])).toEqual([["07:00", true], ["10:00", false], ["17:00", true]]);
   expect(schedule.exceptions).toEqual(existingExceptions);
   await noOverflow(page);

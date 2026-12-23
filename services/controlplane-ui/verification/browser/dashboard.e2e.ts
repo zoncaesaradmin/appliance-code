@@ -3,7 +3,7 @@ import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 test.use({ hasTouch: true });
 
-test("member dashboard keeps ongoing activity above swipeable promotions and expandable service tiles", async ({ page, arrange }) => {
+test("member dashboard keeps ongoing activity above swipeable advertisements and expandable service tiles", async ({ page, arrange }) => {
   await arrange({ activeOrder: true });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(() => Object.assign(window, {
@@ -15,22 +15,22 @@ test("member dashboard keeps ongoing activity above swipeable promotions and exp
   await page.goto("/app");
 
   const activity = page.getByRole("link", { name: /^Activity In progress/ });
-  const promotions = page.getByRole("region", { name: "Promotions" });
+  const advertisements = page.getByRole("region", { name: "Advertisements" });
   const services = page.getByRole("region", { name: "Products & services", exact: true });
-  const zonities = promotions.getByRole("button", { name: "Show Explore Zonities" });
-  const nearby = promotions.getByRole("button", { name: "Show Explore nearby" });
+  const water = advertisements.getByRole("button", { name: "Show Water can delivery" });
+  const bills = advertisements.getByRole("button", { name: "Show Bills" });
   await expect(activity).toBeVisible();
-  await expect(zonities).toHaveAttribute("aria-current", "true");
-  await expect(promotions.getByRole("link", { name: "Explore Zonities" })).toHaveAttribute("href", "/app/memberships");
-  expect((await activity.boundingBox())!.y).toBeLessThan((await promotions.boundingBox())!.y);
+  await expect(water).toHaveAttribute("aria-current", "true");
+  await expect(advertisements.getByRole("link", { name: "Water can delivery" })).toHaveAttribute("href", "/app/offerings/water-can?zone_id=greenwood");
+  expect((await activity.boundingBox())!.y).toBeLessThan((await advertisements.boundingBox())!.y);
 
   await page.clock.runFor(7600);
-  await expect(nearby).toHaveAttribute("aria-current", "true");
-  await zonities.press("Enter");
-  await expect(zonities).toHaveAttribute("aria-current", "true");
-  await expect(promotions.getByRole("button", { name: "Resume ad rotation" })).toBeVisible();
+  await expect(bills).toHaveAttribute("aria-current", "true");
+  await water.press("Enter");
+  await expect(water).toHaveAttribute("aria-current", "true");
+  await expect(advertisements.getByRole("button", { name: "Resume ad rotation" })).toBeVisible();
 
-  const track = await promotions.locator(".dashboard-promotion__track").boundingBox();
+  const track = await advertisements.locator(".dashboard-advertisement__track").boundingBox();
   const session = await page.context().newCDPSession(page);
   const y = Math.round(track!.y + track!.height / 2);
   const start = Math.round(track!.x + track!.width - 16);
@@ -39,7 +39,7 @@ test("member dashboard keeps ongoing activity above swipeable promotions and exp
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start - distance, y }] });
   }
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(nearby).toHaveAttribute("aria-current", "true");
+  await expect(bills).toHaveAttribute("aria-current", "true");
   await session.detach();
 
   const links = services.getByRole("link");
@@ -55,19 +55,19 @@ test("member dashboard keeps ongoing activity above swipeable promotions and exp
   await capture(page, "member-dashboard-320");
 });
 
-test("member dashboard leads with promotions when orders are complete and honors reduced motion", async ({ page, arrange }) => {
+test("member dashboard leads with advertisements when orders are complete and honors reduced motion", async ({ page, arrange }) => {
   await arrange({ journey: "activity" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install();
   await page.goto("/app");
-  const promotions = page.getByRole("region", { name: "Promotions" });
-  await expect(promotions.getByRole("link", { name: "Explore Zonities" })).toBeVisible();
+  const advertisements = page.getByRole("region", { name: "Advertisements" });
+  await expect(advertisements.getByRole("link", { name: "Water can delivery" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Activity In progress/ })).toHaveCount(0);
-  await expect(promotions.getByRole("button", { name: "Resume ad rotation" })).toBeVisible();
+  await expect(advertisements.getByRole("button", { name: "Resume ad rotation" })).toBeVisible();
   await page.clock.runFor(8000);
-  await expect(promotions.getByRole("button", { name: "Show Explore Zonities" })).toHaveAttribute("aria-current", "true");
-  await promotions.getByRole("button", { name: "Show Explore nearby" }).press("Enter");
-  await expect(promotions.getByRole("link", { name: "Explore nearby" })).toHaveAttribute("href", "/app/offerings");
+  await expect(advertisements.getByRole("button", { name: "Show Water can delivery" })).toHaveAttribute("aria-current", "true");
+  await advertisements.getByRole("button", { name: "Show Bills" }).press("Enter");
+  await expect(advertisements.getByRole("link", { name: "Bills" })).toHaveAttribute("href", "/app/offerings/bills?zone_id=greenwood");
   await expect(page.getByRole("navigation", { name: "Customer workspace" }).getByRole("link", { name: "Activity" })).toBeVisible();
 });
 

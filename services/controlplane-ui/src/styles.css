@@ -2502,6 +2502,16 @@ body:has(.video-player) {
   cursor: pointer;
 }
 
+.application-zone-option--member {
+  cursor: default;
+  color: var(--state-success);
+  background: var(--surface-sage);
+}
+
+.application-zone-option--member strong {
+  color: var(--text-primary);
+}
+
 .application-zone-option span {
   display: grid;
   gap: var(--workspace-space-1);

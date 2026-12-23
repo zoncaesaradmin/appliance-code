@@ -58,7 +58,7 @@ test("full-page Zonity discovery spaces membership selection and request access"
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
   await page.route("**/api/app/v1/onboarding/nearby", route => route.fulfill({ json: {
-    zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
+    zones: [{ id: "joinable-greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
   } }));
   await page.setViewportSize(narrow);
   await page.goto("/app/discover");
@@ -88,7 +88,7 @@ test("customer dialog close and footer actions use the shared touch target", asy
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
   await page.route("**/api/app/v1/onboarding/nearby", route => route.fulfill({ json: {
-    zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
+    zones: [{ id: "joinable-greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
   } }));
 
   await page.setViewportSize(narrow);

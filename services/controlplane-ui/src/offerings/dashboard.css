@@ -146,7 +146,7 @@
 .dashboard-summary__metrics--activity dd { grid-column: 1; }
 .dashboard-summary__metrics--activity > div:last-child dd { font-size: 1rem; color: var(--workspace-muted); }
 
-.dashboard-promotion {
+.dashboard-advertisement {
   display: grid;
   min-inline-size: 0;
   border: 1px solid var(--workspace-border);
@@ -154,7 +154,7 @@
   background: color-mix(in srgb, var(--workspace-border) 58%, var(--workspace-bg));
 }
 
-.dashboard-promotion__track {
+.dashboard-advertisement__track {
   grid-row: 1;
   display: flex;
   min-inline-size: 0;
@@ -165,10 +165,10 @@
   border-radius: var(--workspace-radius);
 }
 
-.dashboard-promotion__track::-webkit-scrollbar { display: none; }
-.dashboard-promotion__slide { flex: 0 0 100%; min-inline-size: 0; scroll-snap-align: start; }
+.dashboard-advertisement__track::-webkit-scrollbar { display: none; }
+.dashboard-advertisement__slide { flex: 0 0 100%; min-inline-size: 0; scroll-snap-align: start; }
 
-.dashboard-promotion__link {
+.dashboard-advertisement__link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(33%, 8rem) auto;
   align-items: center;
@@ -180,11 +180,11 @@
   text-decoration: none;
 }
 
-.dashboard-promotion__link > svg { inline-size: 1rem; color: var(--workspace-primary); }
-.dashboard-promotion__copy { display: grid; gap: .1875rem; overflow-wrap: anywhere; }
-.dashboard-promotion__copy > span { color: var(--workspace-muted); font-size: var(--workspace-type-caption); }
+.dashboard-advertisement__link > svg { inline-size: 1rem; color: var(--workspace-primary); }
+.dashboard-advertisement__copy { display: grid; gap: .1875rem; overflow-wrap: anywhere; }
+.dashboard-advertisement__copy > span { color: var(--workspace-muted); font-size: var(--workspace-type-caption); }
 
-.dashboard-promotion__art {
+.dashboard-advertisement__art {
   display: grid;
   place-items: center;
   block-size: 4.75rem;
@@ -194,10 +194,10 @@
   color: var(--workspace-secondary-ink);
 }
 
-.dashboard-promotion__art img { inline-size: 100%; block-size: 100%; object-fit: cover; }
-.dashboard-promotion__art svg { inline-size: 2.25rem; block-size: 2.25rem; }
+.dashboard-advertisement__art img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.dashboard-advertisement__art svg { inline-size: 2.25rem; block-size: 2.25rem; }
 
-.dashboard-promotion__controls {
+.dashboard-advertisement__controls {
   grid-row: 2;
   display: grid;
   grid-template-columns: var(--workspace-touch-min) minmax(0, 1fr) var(--workspace-touch-min);
@@ -205,15 +205,22 @@
   border-block-start: 1px solid var(--workspace-border);
 }
 
-.dashboard-promotion__dots { display: flex; flex-wrap: wrap; justify-content: center; }
+.dashboard-advertisement__dots {
+  position: relative;
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dashboard-advertisement__dots > button { flex: none; }
 
-.dashboard-promotion__controls .workspace-icon-control {
+.dashboard-advertisement__controls .workspace-icon-control {
   border: 0;
   background: transparent;
   color: var(--workspace-primary);
 }
 
-.dashboard-promotion__dot::after {
+.dashboard-advertisement__dot::after {
   content: "";
   inline-size: .5rem;
   block-size: .5rem;
@@ -221,15 +228,16 @@
   border-radius: 999px;
 }
 
-.dashboard-promotion__dot[aria-current="true"]::after { inline-size: 1rem; background: currentColor; }
+.dashboard-advertisement__dot[aria-current="true"]::after { inline-size: 1rem; background: currentColor; }
 
-.dashboard :is(.dashboard-summary, .dashboard-service, .dashboard-services__toggle, .dashboard-promotion__link):hover {
+.dashboard :is(.dashboard-summary, .dashboard-service, .dashboard-services__toggle, .dashboard-advertisement__link):hover {
   background: color-mix(in srgb, var(--workspace-secondary) 36%, transparent);
 }
 
-.dashboard :is(.dashboard-summary, .dashboard-service, .dashboard-services__toggle, .dashboard-promotion__link):active {
+.dashboard :is(.dashboard-summary, .dashboard-service, .dashboard-services__toggle, .dashboard-advertisement__link):active {
   background: color-mix(in srgb, var(--workspace-secondary) 65%, transparent);
 }
 
 .dashboard :is(.dashboard-summary, .dashboard-service, .dashboard-services__toggle):focus-visible,
-.dashboard-promotion__track:focus-within { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+.dashboard-advertisement__track:focus-within { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+.dashboard-zonity { max-inline-size: 20rem; }

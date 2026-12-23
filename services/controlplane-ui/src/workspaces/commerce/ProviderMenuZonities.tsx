@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ResourceLink } from "../../platform/ResourceLink";
+import { MoreZonities, ZonityChoiceButton } from "../../platform/components/ZonityPicker";
 import type { ProviderZonitySearch } from "../provider/api/types";
 import { FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
 import type { MenuItem } from "./api";
@@ -69,6 +70,7 @@ function ZonityPicker({ provider, search, saved, selected, onChange }: CoverageS
 }) {
   const { resource, options, hasMore, loadMore, loadingMore, pageError } = useNearbyProviderZonities(provider, search, saved);
   const names = new Map([...resource.data?.selected ?? [], ...options].map(zone => [zone.id, zone.name]));
+  const available = options.filter(zone => !selected.includes(zone.id));
   return <div className="offering-menu-stack">
     <SelectedZonities selected={selected} names={names} onChange={onChange} />
     <div className="workspace-actions">
@@ -76,10 +78,13 @@ function ZonityPicker({ provider, search, saved, selected, onChange }: CoverageS
       <ResourceLink href="/provider/settings">Location settings</ResourceLink>
     </div>
     <ResourceState {...resource} label="nearby zonities" empty={resource.data?.total === 0 ? "No zonities in this search range." : undefined} />
-    {options.filter(zone => !selected.includes(zone.id)).map(zone => <button key={zone.id} type="button" className="button button--secondary" disabled={selected.length >= 100} onClick={() => onChange([...selected, zone.id])}>
-      Add {zone.name}{zone.distance_km === undefined ? "" : ` · ${zone.distance_km.toFixed(1)} km`}
-    </button>)}
-    {hasMore && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
+    {!!available.length && <ul className="offering-menu-list zonity-choice-list" aria-label="Nearby Zonities">
+      {available.map(zone => <li key={zone.id}>
+        <ZonityChoiceButton zone={zone} add disabled={selected.length >= 100 || !!resource.error || resource.refreshing}
+          onSelect={() => onChange([...selected, zone.id])} />
+      </li>)}
+    </ul>}
+    {hasMore && !resource.error && <MoreZonities disabled={loadingMore || resource.refreshing} onClick={loadMore} />}
     {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
   </div>;
 }

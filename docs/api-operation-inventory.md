@@ -1,6 +1,6 @@
 # HTTP operation inventory
 
-The **Zon Platform API** contract inventories 182 operations. OpenAPI paths and
+The **Zon Platform API** contract inventories 248 operations. OpenAPI paths and
 stable operation IDs form the machine-readable index; this document explains
 ownership, protocol boundaries, current wire behavior and verification scope.
 All regular host, GeoData and outreach operations identified in the initial

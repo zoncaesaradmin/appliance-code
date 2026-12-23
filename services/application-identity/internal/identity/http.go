@@ -569,6 +569,7 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 		Latitude       float64 `json:"latitude"`
 		Longitude      float64 `json:"longitude"`
 		RadiusKM       float64 `json:"radius_km"`
+		Offset         int     `json:"offset"`
 	}
 	if !readAuthJSON(w, r, &input) {
 		return
@@ -576,9 +577,9 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 	if input.RadiusKM == 0 {
 		input.RadiusKM = onboardingRadiusKM
 	}
-	zones, principal, err := h.Service.Nearby(r.Context(), h.onboardingCredentials(r, struct {
+	zones, principal, err := h.Service.nearby(r.Context(), h.onboardingCredentials(r, struct {
 		DiscoveryToken string `json:"discovery_token"`
-	}{input.DiscoveryToken}), input.DiscoveryToken, input.Latitude, input.Longitude, input.RadiusKM)
+	}{input.DiscoveryToken}), input.DiscoveryToken, input.Latitude, input.Longitude, input.RadiusKM, maxNearbyResults+1, input.Offset)
 	if errors.Is(err, ErrInvalidLocation) {
 		authError(w, r, http.StatusBadRequest, "Send a valid location within the search radius.")
 		return
@@ -591,11 +592,19 @@ func (h HTTPHandler) nearbyZones(w http.ResponseWriter, r *http.Request) {
 		authError(w, r, http.StatusServiceUnavailable, "Nearby zone discovery is unavailable.")
 		return
 	}
+	var nextOffset int
+	if len(zones) > maxNearbyResults {
+		zones = zones[:maxNearbyResults]
+		if input.Offset+len(zones) <= 100000 {
+			nextOffset = input.Offset + len(zones)
+		}
+	}
 	writeAuthJSON(w, http.StatusOK, struct {
 		Zones           []Zone `json:"zones"`
 		ApplicationUser string `json:"application_user_id"`
 		Audience        string `json:"audience"`
-	}{Zones: zones, ApplicationUser: principal.ApplicationUserID, Audience: principal.Audience})
+		NextOffset      int    `json:"next_offset,omitempty"`
+	}{Zones: zones, ApplicationUser: principal.ApplicationUserID, Audience: principal.Audience, NextOffset: nextOffset})
 }
 
 func (h HTTPHandler) activeMemberships(w http.ResponseWriter, r *http.Request) {
@@ -650,6 +659,10 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, ErrJoinTooFar) {
 		authError(w, r, http.StatusForbidden, "You are outside this zonity's join radius.")
+		return
+	}
+	if errors.Is(err, ErrAlreadyMember) {
+		servicehealth.WriteProblem(w, r, http.StatusConflict, "already_member", "Conflict", "You are already a member of this Zonity.")
 		return
 	}
 	if errors.Is(err, ErrJoinInactive) {

@@ -1,7 +1,8 @@
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { clearAuth, loadAuth } from "../auth.ts";
+import { loadAuth } from "../auth.ts";
 import { client } from "../lib/api.ts";
+import { redirectIfGeoSessionExpired, returnToGeoSignIn } from "./session.js";
 import { createOfflineBasemapStyle, updateOfflineGrid } from "./basemap.js";
 import { featureCollectionBounds, formatCenterCoordinates as formatMapCenterCoordinates, registryMapDefaultCenter, zoneCenterCoordinates, zoneFeatureCollection } from "./records-map.js";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -49,9 +50,9 @@ root.innerHTML = `
           </form>
           <div class="records-meta"><span id="records-count">Loading records…</span><span id="records-status" class="records-status" role="status" aria-live="polite"></span></div>
           <div class="records-table-wrap">
-          <table class="records-table">
-            <thead><tr><th scope="col" class="record-select-heading"><label class="sr-only" for="records-select-all">Select all visible microzones</label><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"></th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Access scope</th><th scope="col">Center (lat, long)</th><th scope="col">Zone ID</th><th scope="col" class="record-number">Area (sq ft)</th><th scope="col">Updated</th></tr></thead>
-            <tbody id="records-list"><tr><td class="records-empty" colspan="8">Loading records…</td></tr></tbody>
+          <table class="records-table registry-table" role="table" aria-label="Saved microzones">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="record-select-heading"><input id="records-select-all" type="checkbox" aria-label="Select all visible microzones"><label class="record-field-label" for="records-select-all">Select all</label></th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Type</th><th scope="col" role="columnheader">Access scope</th><th scope="col" role="columnheader">Center (lat, long)</th><th scope="col" role="columnheader">Zone ID</th><th scope="col" role="columnheader" class="record-number">Area (sq ft)</th><th scope="col" role="columnheader">Updated</th></tr></thead>
+            <tbody id="records-list" role="rowgroup"><tr role="row"><td class="records-empty" role="cell" colspan="8">Loading records…</td></tr></tbody>
           </table>
           </div>
           <div class="records-pagination">
@@ -91,10 +92,11 @@ root.innerHTML = `
 
 const $ = (selector) => document.querySelector(selector);
 const pageSize = 20;
-let page = 0;
+const savedView = window.history.state?.geoRegistry;
+let page = Number.isSafeInteger(savedView?.page) && savedView.page >= 0 ? savedView.page : 0;
 let total = 0;
 let zones = [];
-let activeTerm = "";
+let activeTerm = typeof savedView?.term === "string" ? savedView.term : "";
 let previouslyFocused = null;
 let selectedZoneIDs = new Set();
 let openActions = null;
@@ -104,6 +106,25 @@ let registryMap = null;
 let registryMapReady = null;
 let selectedMapZoneID = null;
 let mapPopup = null;
+let listRead = 0;
+
+function rememberRegistry() {
+  window.history.replaceState({ ...window.history.state, geoRegistry: { page, term: activeTerm, view: activeView } }, "");
+}
+
+function recordField(label, text, className) {
+  const cell = document.createElement("td");
+  if (className) cell.className = className;
+  const heading = document.createElement("span");
+  heading.className = "record-field-label";
+  heading.setAttribute("aria-hidden", "true");
+  heading.textContent = label;
+  const value = document.createElement("span");
+  value.className = "record-field-value";
+  value.textContent = text;
+  cell.append(heading, value);
+  return cell;
+}
 
 function formatArea(value) {
   if (value === null || value === undefined || value === "") return "—";
@@ -134,13 +155,10 @@ function request(path, options = {}, retryAuth = true) {
       try {
         await client.refresh();
         return request(path, options, false);
-      } catch {
-        // Let the normal login redirect below handle the expired session.
-      }
+      } catch (error) { if (error?.status !== 401) throw error; }
     }
     if (response.status === 401) {
-      clearAuth();
-      window.location.href = `/geo/login?next=${encodeURIComponent(window.location.pathname)}`;
+      returnToGeoSignIn();
       throw new Error("Authentication required.");
     }
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -322,6 +340,7 @@ async function loadMapZones(force = false) {
 
 function switchRegistryView(view, focus = false) {
   activeView = view;
+  rememberRegistry();
   const listSelected = view === "list";
   $("#records-list-tab").setAttribute("aria-selected", String(listSelected));
   $("#records-list-tab").tabIndex = listSelected ? 0 : -1;
@@ -345,6 +364,8 @@ function render() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.className = "records-empty";
+    row.setAttribute("role", "row");
+    cell.setAttribute("role", "cell");
     cell.colSpan = 8;
     cell.textContent = activeTerm ? "No microzones match this search." : "No saved microzones yet.";
     row.append(cell);
@@ -353,6 +374,7 @@ function render() {
   }
   for (const zone of zones) {
     const row = document.createElement("tr");
+    row.setAttribute("role", "row");
     row.dataset.zoneId = zone.id;
     const selection = document.createElement("td");
     selection.className = "record-select";
@@ -363,28 +385,21 @@ function render() {
     checkbox.addEventListener("change", () => setZoneSelected(zone.id, checkbox.checked));
     selection.append(checkbox);
     const name = document.createElement("td");
+    name.className = "record-name";
     const title = document.createElement("button");
     title.type = "button";
     title.className = "record-open-details";
     title.textContent = zone.name || "Unnamed microzone";
     title.addEventListener("click", () => openDetails(zone));
     name.append(title);
-    const type = document.createElement("td");
-    type.textContent = zone.zone_type || "residential";
-    const accessScope = document.createElement("td");
-    accessScope.textContent = zone.access_scope === "platform_shared" ? "Platform-shared" : "Operator-only";
-    const center = document.createElement("td");
-    center.className = "record-coordinate";
-    center.textContent = formatCenter(zone);
-    const id = document.createElement("td");
-    id.className = "record-id";
-    id.textContent = zone.id || "—";
-    const area = document.createElement("td");
-    area.className = "record-number";
-    area.textContent = formatArea(zone.area_sq_m);
-    const updated = document.createElement("td");
-    updated.textContent = formatDate(zone.updated_at);
+    const type = recordField("Type", zone.zone_type || "residential");
+    const accessScope = recordField("Access scope", zone.access_scope === "platform_shared" ? "Platform-shared" : "Operator-only");
+    const center = recordField("Center (lat, long)", formatCenter(zone), "record-coordinate");
+    const id = recordField("Zone ID", zone.id || "—", "record-id");
+    const area = recordField("Area", formatArea(zone.area_sq_m), "record-number");
+    const updated = recordField("Updated", formatDate(zone.updated_at));
     row.append(selection, name, type, accessScope, center, id, area, updated);
+    for (const cell of row.cells) cell.setAttribute("role", "cell");
     list.append(row);
   }
   updateSelectionUI();
@@ -412,7 +427,9 @@ function closeDetails() {
 }
 
 async function loadPage(nextPage = page) {
+  const read = ++listRead;
   page = Math.max(0, nextPage);
+  rememberRegistry();
   closeActions();
   selectedZoneIDs.clear();
   updateSelectionUI();
@@ -421,11 +438,15 @@ async function loadPage(nextPage = page) {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
     if (activeTerm) params.set("q", activeTerm);
     const result = await request(`zones/search?${params.toString()}`);
+    if (read !== listRead) return;
     zones = Array.isArray(result.zones) ? result.zones : [];
     total = Number.isFinite(Number(result.total)) ? Number(result.total) : zones.length;
+    const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+    if (page > lastPage) return loadPage(lastPage);
     $("#records-status").textContent = "";
     render();
   } catch (error) {
+    if (read !== listRead) return;
     zones = [];
     total = 0;
     render();
@@ -466,8 +487,9 @@ $("#records-refresh").addEventListener("click", () => {
 window.addEventListener("pageshow", event => {
   if (!event.persisted) return;
   allZones = undefined;
+  $("#records-search").value = activeTerm;
   if (activeView === "map") void loadMapZones(true);
-  else void loadPage(0);
+  else void loadPage();
 });
 $("#records-list-tab").addEventListener("click", () => switchRegistryView("list"));
 $("#records-map-tab").addEventListener("click", () => switchRegistryView("map"));
@@ -514,8 +536,13 @@ document.addEventListener("click", (event) => {
 
 try {
   await client.getSession();
-  await loadPage(0);
-} catch {
-  clearAuth();
-  window.location.href = `/geo/login?next=${encodeURIComponent(window.location.pathname)}`;
+  $("#records-search").value = activeTerm;
+  if (savedView?.view === "map") switchRegistryView("map");
+  await loadPage();
+} catch (error) {
+  if (!redirectIfGeoSessionExpired(error)) {
+    $("#records-count").textContent = "Microzone registry unavailable";
+    $("#records-status").textContent = "Could not check the session. Try Refresh.";
+    $(".records-empty").textContent = "";
+  }
 }

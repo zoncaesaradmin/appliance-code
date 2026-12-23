@@ -192,6 +192,74 @@ test.describe("static PWA fallback", () => {
   });
 });
 
+for (const viewport of [{ width: 320, height: 800 }, wide]) {
+  test("existing Zonity members cannot request access again at " + viewport.width + "px", async ({ page, context, arrange }) => {
+    await arrange();
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
+    await page.setViewportSize(viewport);
+    const joined = { id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 };
+    const stale = { ...joined, id: "east", name: "East Courtyard", distance_km: 0.7 };
+    let includeMore = false;
+    let failedPage = false;
+    let submissions = 0;
+    await page.route("**/api/app/v1/onboarding/nearby", route => {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({ latitude: 12.97, longitude: 77.59, radius_km: 10 });
+      if (!body.offset) return route.fulfill({ json: { zones: [joined], ...(includeMore ? { next_offset: 1 } : {}) } });
+      expect(body.offset).toBe(1);
+      if (!failedPage) {
+        failedPage = true;
+        return route.fulfill({ status: 503, json: { detail: "Nearby zone discovery is unavailable." } });
+      }
+      return route.fulfill({ json: { zones: [stale] } });
+    });
+    await page.route("**/api/app/v1/onboarding/join", route => {
+      submissions++;
+      expect(route.request().postDataJSON().zone_id).toBe(stale.id);
+      return route.fulfill({
+        status: 409, contentType: "application/problem+json",
+        json: { status: 409, code: "already_member", detail: "You are already a member of this Zonity." }
+      });
+    });
+    await page.goto("/app/memberships");
+    const opener = page.getByRole("button", { name: "Join a Zonity" });
+    await expect(page.getByRole("rowheader", { name: locality })).toBeVisible();
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Choose a zonity" });
+    await expect(dialog.getByText("Already a member", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Request access" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Choose another location" })).toBeEnabled();
+    expect(submissions).toBe(0);
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, "zonity-already-member-" + viewport.width);
+
+    includeMore = true;
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+    await opener.press("Enter");
+    const more = dialog.getByRole("button", { name: "More Zonities" });
+    await more.click();
+    await expect(dialog.getByRole("alert")).toContainText("Nearby zone discovery is unavailable.");
+    await expect(dialog.getByText("Already a member", { exact: true })).toHaveCount(1);
+    await more.click();
+    await expect(more).toHaveCount(0);
+    await expect(dialog.getByRole("group", { name: "Nearby zonities" }).locator("strong")).toHaveText([locality, stale.name]);
+    await dialog.getByRole("radio", { name: /East Courtyard/ }).check();
+    await dialog.getByRole("button", { name: "Request access" }).press("Enter");
+    await expect(dialog.getByRole("status").filter({ hasText: "You are already a member of East Courtyard." })).toBeAttached();
+    await expect(dialog.getByText("Already a member", { exact: true })).toHaveCount(2);
+    await expect(dialog.getByRole("button", { name: "Request access" })).toHaveCount(0);
+    await expect(dialog.locator(".application-zone-option--member").filter({ hasText: stale.name })).toBeFocused();
+    await expect(page.getByText(/^You joined/)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/app\/memberships$/);
+    expect(submissions).toBe(1);
+    await capture(page, "zonity-duplicate-response-" + viewport.width);
+  });
+}
+
 test("first customer sign-in leads to Find a Zonity until an approved join", async ({ page, context, arrange }) => {
   await arrange();
   await context.grantPermissions(["geolocation"]);
@@ -227,6 +295,14 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await page.route("**/api/offering/v1/purchases", route => {
     purchaseReads++;
     return route.fallback();
+  });
+  await page.route("**/api/offering/v1/advertisements**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/image")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64") });
+    const zone = url.searchParams.get("geo_zone_id") || "greenwood";
+    return route.fulfill({ json: { geo_zone_id: zone, advertisements: [
+      { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", title: "Water can delivery", href: `/app/offerings/water-can?zone_id=${zone}`, sponsored: false, image_url: `/api/offering/v1/advertisements/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/image?geo_zone_id=${zone}` }
+    ] } });
   });
   await page.route("**/api/app/v1/onboarding/nearby", route => {
     nearbyReads++;
@@ -282,7 +358,7 @@ test("first customer sign-in leads to Find a Zonity until an approved join", asy
   await page.getByRole("navigation", { name: "Customer workspace" }).getByRole("link", { name: "Dashboard" }).click();
   await expect(miniApps.getByRole("link", { name: "Bills" })).toBeVisible();
   await expect(miniApps.getByRole("link", { name: "Water Can" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Promotions" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Advertisements" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Activity In progress/ })).toHaveCount(0);
 });
 
@@ -589,7 +665,7 @@ test("provider handles work and recovers a failed update without leaving the que
   await expect(entry).toContainText("Submitted");
   await expect(accept).toBeEnabled();
   await accept.click();
-  await expect(page.getByText("Status updated.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toHaveClass(/sr-only/);
   await expect(entry).toContainText("Accepted");
   await expect(offeringFilter).toHaveValue("laundry");
   await expect(page.getByRole("button", { name: "Mark completed" })).toBeVisible();
@@ -608,8 +684,21 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
     id: "refill", product_id: "refill", name: "Water refill", variant: "20 L", provider_id: "laundry-shop",
     offering_slug: "water-can", price_minor: 3500, currency: "INR", published: true, version: 1
   }] } }));
-  await page.route("**/api/provider/v1/offering/menu-zonities?**", route =>
-    route.fulfill({ json: { total: 1, zonities: [{ id: "greenwood", name: locality }] } }));
+  let failMoreZonities = true;
+  await page.route("**/api/provider/v1/offering/menu-zonities?**", route => {
+    const query = new URL(route.request().url()).searchParams;
+    const more = query.get("offset") === "1";
+    expect(Object.fromEntries(query)).toEqual({ provider_id: "laundry-shop", item_id: "refill", offset: more ? "1" : "0" });
+    if (more && failMoreZonities) {
+      failMoreZonities = false;
+      return route.fulfill({ status: 503, json: { detail: "Could not load more Zonities." } });
+    }
+    return route.fulfill({ json: {
+      total: 2, radius_km: 10, zonities: more
+        ? [{ id: "greenwood", name: locality, distance_km: 14 }]
+        : [{ id: "east", name: "East Courtyard", distance_km: 2.1 }]
+    } });
+  });
   const pricingCustomer = {
     order_id: "later-order", order_reference: "ab01ab01", fulfillment_details: "Leave at reception",
     currency: "INR", ordered_at: "2026-12-01T10:00:00Z"
@@ -727,8 +816,32 @@ test("provider Menus manages Water Can Zonity and customer prices", async ({ pag
   await trigger.click();
   await expect(dialog.getByText("No Zonity price overrides yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Add Zonity price", exact: true }).click();
-  await expect(dialog.getByRole("searchbox", { name: "Find a Zonity" })).toBeVisible();
-  await dialog.getByRole("combobox", { name: "Zonity", exact: true }).selectOption("greenwood");
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  await expect(dialog.getByRole("combobox", { name: "Zonity", exact: true })).toHaveCount(0);
+  const choices = dialog.getByRole("list", { name: "Zonities available for pricing" });
+  const more = dialog.getByRole("button", { name: "More Zonities" });
+  await expect(choices.getByRole("button")).toHaveText(["East Courtyard2.1 km"]);
+  await expect(price).toHaveCount(0);
+  await more.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Could not load more Zonities.");
+  await expect(choices.getByRole("button", { name: /East Courtyard/ })).toBeVisible();
+  await more.click();
+  await expect(choices.getByRole("button")).toHaveText(["East Courtyard2.1 km", locality + "14 km"]);
+  await expect(more).toHaveCount(0);
+  const choice = choices.getByRole("button", { name: new RegExp(locality) });
+  await expect(choice).toHaveCSS("min-block-size", "44px");
+  for (const viewport of [{ width: 320, height: 720 }, wide]) {
+    await page.setViewportSize(viewport);
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, "provider-water-zonity-choices-" + viewport.width);
+  }
+  await choice.press("Enter");
+  const selectedZonity = dialog.getByRole("heading", { name: locality, exact: true });
+  await expect(selectedZonity).toBeFocused();
+  await dialog.getByRole("button", { name: "Back to Zonities" }).click();
+  await expect(choices.getByRole("button")).toHaveCount(2);
+  await choice.click();
   await expect(price).toHaveValue("");
   await price.fill("41");
   await saveZonityRate.click();
@@ -897,7 +1010,7 @@ test("provider can confirm ordered Water Can quantities without editing", async 
     await capture(page, `provider-${viewport.width}-water-delivery-defaults`);
   }
   await confirm.click();
-  await expect(page.getByText("Status updated.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toHaveClass(/sr-only/);
   await expect(confirm).toHaveCount(0);
   expect(submissions).toEqual([{
     provider_id: order.provider_id, order_id: order.id, status: "accepted", next_status: "fulfilled",

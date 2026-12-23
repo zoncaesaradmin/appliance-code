@@ -13,12 +13,14 @@ import {
   isOperatorPath,
   loginDestination,
   resolveWorkspace,
+  safeNextPath,
   type Workspace,
-  workspaceForPath
+  workspaceForPath,
+  workspaceSignInPath
 } from "../lib/workspace";
 import { useViewSyncGeneration } from "../lib/viewSyncHooks";
-import { applicationAuth } from "../lib/applicationAuth";
-import { providerAuth, type ProviderSessionStatus } from "../lib/providerAuth";
+import { applicationAuth, requiresSignIn } from "../lib/applicationAuth";
+import { providerAuth, ProviderAuthError, type ProviderSessionStatus } from "../lib/providerAuth";
 import { clearWaterCanCheckout } from "../lib/waterCanCheckout";
 import { isOperatorUser, isSystemAdministrator } from "../navigation";
 import type { CapabilitiesResponse, Session } from "../types";
@@ -60,18 +62,20 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     const expired = (event: Event) => {
-      const audience = (event as CustomEvent<string>).detail;
-      if (audience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); navigate("/provider/login", true); }
-      else if (audience === "customer") {
+      const expiredAudience = (event as CustomEvent<string>).detail;
+      const entry = resolveWorkspace(window.location.pathname, window.location.hostname, shellState.profile);
+      if (expiredAudience !== (entry.workspace === "app" ? "customer" : entry.workspace)) return;
+      const destination = window.location.pathname + window.location.search + window.location.hash;
+      if (expiredAudience === "provider") { cookieGeneration.current.provider++; setProviderAuthenticated(false); }
+      else if (expiredAudience === "customer") {
         clearWaterCanCheckout();
         cookieGeneration.current.app++;
         setApplicationAuthenticated(false);
-        navigate("/app/login", true);
       }
-      else if (audience === "console" || audience === "operator") {
+      else if (expiredAudience === "console" || expiredAudience === "operator") {
         clearAuth(); setShellState((current) => ({ ...current, session: null }));
-        navigate(audience === "operator" ? "/operator/login" : "/console/login", true);
       }
+      navigate(workspaceSignInPath(entry.loginPath, destination), true);
     };
     const reset = (event: Event) => {
       const audience = (event as CustomEvent<string>).detail;
@@ -85,7 +89,7 @@ export function App(): React.JSX.Element {
     window.addEventListener("zon-resource-expired", expired);
     window.addEventListener("zon-resource-session", reset);
     return () => { window.removeEventListener("zon-resource-expired", expired); window.removeEventListener("zon-resource-session", reset); };
-  }, []);
+  }, [shellState.profile]);
 
   useEffect(() => {
     const onPopState = () =>
@@ -121,7 +125,8 @@ export function App(): React.JSX.Element {
               setProviderAuthenticated(status.authenticated);
               setWorkType(status.work_type);
             }
-          } catch {
+          } catch (reason) {
+            if (!(reason instanceof ProviderAuthError && reason.status === 401)) throw reason;
             if (!ignore && generation === cookieGeneration.current.provider) setProviderAuthenticated(false);
           }
           if (!ignore) {
@@ -137,12 +142,13 @@ export function App(): React.JSX.Element {
           return;
         }
         const generation = cookieGeneration.current.app;
-        const customerSession = authAudience === "app"
-          ? applicationAuth.session().catch(() => ({ authenticated: false }))
-          : null;
-        const [setup, capabilities] = await Promise.all([
+        const [setup, capabilities, customerSession] = await Promise.all([
           client.getSetupStatus(),
-          client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse))
+          client.getCapabilities().catch(() => ({ profile: "", capabilities: [] } as CapabilitiesResponse)),
+          authAudience === "app" ? applicationAuth.session().catch(reason => {
+            if (!requiresSignIn(reason)) throw reason;
+            return { authenticated: false };
+          }) : null
         ]);
         if (ignore) return;
         let session: Session | null = null;
@@ -151,7 +157,8 @@ export function App(): React.JSX.Element {
           try {
             const status = await (customerSession ?? applicationAuth.session());
             if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(status.authenticated);
-          } catch {
+          } catch (reason) {
+            if (!requiresSignIn(reason)) throw reason;
             if (!ignore && generation === cookieGeneration.current.app) setApplicationAuthenticated(false);
           }
         } else if (loadAuth()) {
@@ -238,7 +245,7 @@ export function App(): React.JSX.Element {
     const providerPath = audience === "provider";
     const operatorPath = audience === "operator";
     const discoveryPath = pathname === "/app/discover" && new URLSearchParams(location.search).get("token") !== null;
-    if (shellState.booting) {
+    if (shellState.booting || bootError) {
       return;
     }
     if (!applicationPath && applicationAuthenticated) {
@@ -271,16 +278,7 @@ export function App(): React.JSX.Element {
       // On audience hosts, /console/login is a legacy audience alias. Keep the
       // console sign-in form on an explicit console deep link instead.
       if (audience === "console" && resolveWorkspace("/console/login", window.location.hostname).workspace !== "console") return;
-      const next = loginDestination(pathname, location.search, shellState.profile);
-      if (isApplicationPath(pathname)) {
-        navigate(`/app/login?next=${encodeURIComponent(next)}`, true);
-        return;
-      }
-      if (providerPath) {
-        navigate(next === "/provider" ? "/provider/login" : `/provider/login?next=${encodeURIComponent(pathname)}`, true);
-        return;
-      }
-      navigate(next === "/home" ? "/console/login" : `/console/login?next=${encodeURIComponent(pathname)}`, true);
+      navigate(workspaceSignInPath(entry.loginPath, pathname + location.search + window.location.hash), true);
       return;
     }
     if (
@@ -306,8 +304,8 @@ export function App(): React.JSX.Element {
       }
     }
     if (applicationPath && applicationAuthenticated && (pathname === "/" || pathname === "/app/login")) {
-      const next = pathname === "/app/login" ? new URLSearchParams(location.search).get("next") : null;
-      navigate(next && next.startsWith("/app/") ? next : "/app", true);
+      const next = safeNextPath(pathname === "/app/login" ? new URLSearchParams(location.search).get("next") : null, "/app");
+      navigate(isApplicationPath(next.split(/[?#]/)[0]) ? next : "/app", true);
       return;
     }
     if (!providerAuthenticated) return;
@@ -324,7 +322,7 @@ export function App(): React.JSX.Element {
         navigate(isProviderPath(nextPath) && nextPath !== pathname ? next : "/provider", true);
       }
     }
-  }, [location, shellState.booting, shellState.initialized, shellState.profile, shellState.session, applicationAuthenticated, providerAuthenticated, workType]);
+  }, [location, shellState.booting, shellState.initialized, shellState.profile, shellState.session, applicationAuthenticated, providerAuthenticated, workType, bootError]);
 
   async function handleLogin(username: string, password: string, persist: boolean): Promise<void> {
     // Login omits domain in the UI; client/backend default to local.
@@ -376,7 +374,10 @@ export function App(): React.JSX.Element {
   }
 
   if (bootError) {
-    return <BootScreen audience={audience} message={bootError} error />;
+    return <BootScreen audience={audience} message={bootError} error onRetry={() => {
+      setShellState(current => ({ ...current, booting: true }));
+      setRefreshKey(value => value + 1);
+    }} />;
   }
 
   const applicationPath = audience === "app";

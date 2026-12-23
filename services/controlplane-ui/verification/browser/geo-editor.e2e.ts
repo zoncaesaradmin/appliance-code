@@ -9,6 +9,47 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
   test.describe(`Geo editor at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
 
+    test("keeps registry fields readable and restores filtered results after Back", async ({ page, arrange }) => {
+      await arrange({ operator: true });
+      await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
+      await page.route("**/api/v1/geo/snapshots", route => route.fulfill({ json: { prefix: "", snapshots: [] } }));
+      const zone = { id: zoneID, name: "Brindavan Gardens Anekal", zone_type: "residential", access_scope: "operator",
+        center_latitude: 12.718266, center_longitude: 77.714952, area_sq_m: 178879, updated_at: "2026-12-23T08:41:19Z" };
+      const searches: string[] = [];
+      await page.route("**/api/v1/geo/zones/search?**", route => {
+        searches.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+        return route.fulfill({ json: { total: 1, zones: [zone] } });
+      });
+      await page.goto("/geo/zones");
+      const row = page.getByRole("row").filter({ hasText: zone.name });
+      await expect(row.getByText(zoneID, { exact: true })).toBeVisible();
+      await expect(row.getByText("12.718266, 77.714952", { exact: true })).toBeVisible();
+      await expect(row.getByText("residential", { exact: true })).toBeVisible();
+      const contained = await row.locator(".record-field-value").evaluateAll(values => values.every(value => {
+        const cell = value.parentElement!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        return Array.from(range.getClientRects()).every(text => text.left >= cell.left - 1 && text.right <= cell.right + 1);
+      }));
+      expect(contained).toBe(true);
+      await page.getByRole("searchbox").fill("Brindavan");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await expect.poll(() => searches.at(-1)).toBe("Brindavan");
+      await page.getByRole("link", { name: "Snapshots", exact: true }).click();
+      await expect(page.getByText("No snapshots have been created yet.")).toBeVisible();
+      await page.goBack();
+      await expect(row.getByText(zoneID, { exact: true })).toBeVisible();
+      await expect(page.getByRole("searchbox")).toHaveValue("Brindavan");
+      await expect.poll(() => searches.filter(term => term === "Brindavan").length).toBeGreaterThanOrEqual(2);
+      await row.getByRole("button", { name: zone.name }).click();
+      const dialog = page.getByRole("dialog", { name: zone.name });
+      await expect(dialog.getByText(zoneID, { exact: true })).toBeVisible();
+      await dialog.getByRole("button", { name: "Close details" }).click();
+      await expect(row.getByRole("button", { name: zone.name })).toBeFocused();
+      await noOverflow(page);
+      await capture(page, `geo-registry-fields-${viewport.width}`);
+    });
+
     test("opens Geo records from the toolbar and locates from the Zones panel", async ({ page, context, arrange }) => {
       await arrange({ operator: true });
       await context.grantPermissions(["geolocation"]);

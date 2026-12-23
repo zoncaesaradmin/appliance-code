@@ -13,13 +13,14 @@ export function offeringStatus(offering: CatalogOffering): { label: string; tone
   return { label: "Active", tone: "success", hint: "This item is active." };
 }
 
-export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, openPath }: {
+export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, openPath, feedback }: {
   offering: CatalogOffering;
   canManage: boolean;
   saving: boolean;
   onToggle: (enabled: boolean) => void;
   onRequest: () => void;
   openPath?: string;
+  feedback?: React.ReactNode;
 }) {
   const access = offering.participation;
   const enabled = access?.enabled === true;
@@ -36,5 +37,6 @@ export function OfferingRow({ offering, canManage, saving, onToggle, onRequest, 
         onChange={() => { if (!enabled && canRequest) onRequest(); else onToggle(!enabled); }} />
     </div>
     {(description || reviewNote) && <p className="provider-offering-row__description">{description}{description && reviewNote && " "}{reviewNote && <span className="workspace-muted">Operator note · {reviewNote}</span>}</p>}
+    {feedback}
   </li>;
 }

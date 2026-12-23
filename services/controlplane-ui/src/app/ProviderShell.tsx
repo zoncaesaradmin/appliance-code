@@ -13,9 +13,15 @@ import { ResourceBoundary } from "../platform/ResourceBoundary";
 export function ProviderShell(props: { pathname: string; choosingWorkType?: boolean; onLogout: () => Promise<void> }) {
   const { tabVisit, visitTab } = useWorkspaceTabVisit();
   const requestedProvider = new URLSearchParams(window.location.search).get("provider_id") || undefined;
+  function rememberProvider(id?: string) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("provider_id", id);
+    else url.searchParams.delete("provider_id");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }
   return (
     <ResourceBoundary audience="provider">
-      <ProviderContextBoundary initialProviderID={requestedProvider} allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, role, canManage, hasProviders }) => (
+      <ProviderContextBoundary initialProviderID={requestedProvider} onSelectProvider={rememberProvider} allowUnselectedProvider={props.pathname === "/provider/roles" || props.pathname === "/provider/profile"} layout={(content, { provider, role, canManage, hasProviders }) => (
         <div className="provider-shell mobile-workspace">
           <WorkspaceSkipLink />
           <WorkspaceHeader

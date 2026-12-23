@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { isTimeZone, savedMemberTimeZone, saveMemberTimeZone } from "../timeZone";
+import { ActionFeedback } from "./AsyncFeedback";
 import { TimeZoneField } from "./TimeZoneField";
 
 export function WorkspaceSettings() {
@@ -20,6 +21,7 @@ export function WorkspaceSettings() {
         try {
           saveMemberTimeZone(value);
           setTimeZone(value);
+          setError("");
           setSaved(true);
         } catch {
           setError("Settings could not be saved on this device.");
@@ -32,7 +34,7 @@ export function WorkspaceSettings() {
         }} />
         <p id={scope} className="workspace-muted">Leave blank to use this device’s time zone.</p>
         <div><button className="button button--primary" type="submit">Save settings</button></div>
-        {saved && <p role="status">Settings saved on this device.</p>}
+        <ActionFeedback message={saved ? "Settings saved on this device." : ""} temporarySuccess />
       </form>
     </section>
   );

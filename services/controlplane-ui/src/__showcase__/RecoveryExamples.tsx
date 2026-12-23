@@ -110,7 +110,7 @@ function ConfirmedSave() {
       <strong>Laundry pickup</strong>
       <ToggleSwitch name="Laundry pickup coverage" enabled={enabled} disabled={refreshFailed} onChange={() => setEnabled(value => !value)} />
     </div>
-    <ActionFeedback working={false} error="" message="Coverage saved." />
+    <ActionFeedback message="Coverage saved." announceSuccessOnly />
     <ResourceState loading={false} data={enabled} label="coverage"
       error={refreshFailed ? "The service is temporarily unavailable." : ""} retry={() => {
         setRefreshFailed(false);

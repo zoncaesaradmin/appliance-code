@@ -1,3 +1,4 @@
+import { compareZonityNames } from "../../platform/components/ZonityPicker";
 import { useEffect, useRef, useState } from "react";
 import { navigate } from "../../lib/navigate";
 import { customerWorkspaceHref } from "../../lib/workspace";
@@ -135,7 +136,7 @@ function ProviderProfileForm({ provider, firstProfile = false, onCancel, onCreat
           <select className="workspace-input" required value={selected?.id ?? ""} disabled={pageBusy}
             onChange={event => setZonityID(event.target.value)}>
             <option value="">Choose a Zonity</option>
-            {page.zonities.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+            {[...page.zonities].sort(compareZonityNames).map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
           </select>
         </label>}
         {page && !eligible.error && <div className="workspace-actions">
@@ -150,7 +151,7 @@ function ProviderProfileForm({ provider, firstProfile = false, onCancel, onCreat
         {!readOnly && <button className="button button--primary" type="submit" disabled={!canSave}>{choosingZonity ? "Request to manage" : "Save provider profile"}</button>}
         {onCancel && <button className="button button--secondary" type="button" disabled={action.working} onClick={onCancel}>Cancel</button>}
       </div>}
-      <ActionFeedback {...action} />
+      <ActionFeedback {...action} temporarySuccess />
     </form>
   </>;
 }

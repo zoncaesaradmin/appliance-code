@@ -13,10 +13,10 @@ const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
 const initialHours = { start: "07:00", end: "09:00" };
 
 type EditorProps = {
-  provider: string; timeZone: string; zonity: Zonity; opener: HTMLButtonElement; onClose: () => void;
+  provider: string; timeZone: string; zonity: Zonity; opener: HTMLButtonElement; onClose: () => void; onSaved: () => void;
 };
 
-export function WaterScheduleEditor({ provider, timeZone, zonity, opener, onClose }: EditorProps) {
+export function WaterScheduleEditor({ provider, timeZone, zonity, opener, onClose, onSaved }: EditorProps) {
   const resource = useResource(signal => commerceAPI.waterSchedule(provider, zonity.id, timeZone, signal), {
     key: ["provider", "water-schedule", provider, zonity.id, timeZone], staleTime: 0,
   });
@@ -34,8 +34,8 @@ export function WaterScheduleEditor({ provider, timeZone, zonity, opener, onClos
       return commerceAPI.saveWaterSchedule(provider, zonity.id, current);
     }, saved => {
       resource.setData(saved);
-      setDraft(undefined);
-    }, "Delivery schedule saved.");
+      onSaved();
+    }, "");
   }
   return <WorkspaceDialog title="Weekly delivery schedule" subtitle={zonity.name}
     description={<>
@@ -178,7 +178,7 @@ export function WaterDeliveryDayView({ provider, timeZone, date, setDate, canMan
         </div>
         <div className="water-runs__feedback">
           <ActionFeedback {...action.feedbackFor(runKey(run))} working={action.workingFor(runKey(run))}
-            workingLabel="Saving window…" resourceReportsRefresh />
+            workingLabel="Saving window…" resourceReportsRefresh temporarySuccess />
         </div>
       </li>)}
     </ol>}

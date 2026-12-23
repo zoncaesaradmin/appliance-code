@@ -1,11 +1,12 @@
 import { clearAuth, isAuthPersisted, saveAuth, setAuthPersist } from "../auth.ts";
 import { client } from "../lib/api.ts";
+import { isGeoPath, safeNextPath } from "../lib/workspace.ts";
 import "./login.css";
 
 const root = document.querySelector("#geo-app");
 const params = new URLSearchParams(window.location.search);
-const requestedNext = params.get("next") || "";
-const next = requestedNext.startsWith("/geo") && !requestedNext.startsWith("/geo/login") ? requestedNext : "/geo";
+const requestedNext = safeNextPath(params.get("next"), "/geo");
+const next = isGeoPath(requestedNext.split(/[?#]/)[0]) ? requestedNext : "/geo";
 
 root.innerHTML = `
   <main class="geo-login">
@@ -40,8 +41,9 @@ try {
     await client.getSession();
     window.location.replace(next);
   }
-} catch {
-  clearAuth();
+} catch (reason) {
+  if (reason?.status === 401) clearAuth();
+  else document.querySelector("#geo-login-error").textContent = "Could not check the session. Try again.";
 }
 
 const form = document.querySelector("#geo-login-form");

@@ -47,6 +47,8 @@ for (const size of [{ width: 360, height: 800 }, { width: 768, height: 1024 }, {
     await expect(assignments.getByText(terraceCommons.name, { exact: true })).toBeVisible();
 
     const search = assignments.getByRole("searchbox", { name: "Find a Zonity" });
+    await expect(search).toBeHidden();
+    await assignments.getByText("Look up by name", { exact: true }).click();
     await search.fill("Missing");
     await search.press("Enter");
     await expect(assignments.getByText("No matching Zonities.")).toBeVisible();
@@ -121,6 +123,9 @@ test("operator provider assignments reflow with a long Zonity name at 320px", as
   await page.goto(providersRoute);
   await page.getByRole("button", { name: "Zonity administrators", exact: true }).click();
   const assignments = page.getByRole("region", { name: "Zonity administrators" });
+  const lookup = assignments.getByText("Look up by name", { exact: true });
+  await expect(lookup).toHaveCSS("min-block-size", "44px");
+  await lookup.click();
   const search = assignments.getByRole("button", { name: "Search", exact: true });
   await expect(search).toHaveCSS("height", "44px");
   await expect(assignments.getByRole("searchbox", { name: "Find a Zonity" })).toHaveCSS("height", "44px");

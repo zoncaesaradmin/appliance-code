@@ -1,0 +1,40 @@
+.operator-advertisement {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.operator-advertisement__image {
+  width: 7rem;
+  height: 5.25rem;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: color-mix(in oklch, canvas 88%, canvasText);
+}
+.operator-advertisement__image--empty {
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+.operator-advertisement__form {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.operator-advertisement__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.operator-advertisement__upload { grid-column: 2; min-inline-size: 0; }
+.operator-advertisement__upload input { inline-size: 100%; max-inline-size: 100%; }
+.operator-advertisement__check {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 0.5rem;
+}
+@media (max-width: 720px) {
+  .operator-advertisement { grid-template-columns: minmax(0, 1fr); }
+  .operator-advertisement__upload { grid-column: 1; }
+}

@@ -238,8 +238,13 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.getByRole("button", { name: `${business} account` }).click();
     await page.getByRole("link", { name: "Profile" }).click();
     await page.getByLabel("Description (optional)").fill("Local service");
+    await page.clock.install();
     await save.click();
-    await expect(page.getByText("Provider profile saved.")).toBeVisible();
+    const saved = page.getByRole("status").filter({ hasText: "Provider profile saved." });
+    await expect(saved).toBeVisible();
+    await expect(saved).not.toHaveClass(/sr-only/);
+    await page.clock.fastForward(5000);
+    await expect(saved).toHaveClass(/sr-only/);
     await expect(page).toHaveURL(/\/provider\/profile$/);
   });
 

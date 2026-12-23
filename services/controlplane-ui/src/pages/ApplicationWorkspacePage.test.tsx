@@ -13,7 +13,7 @@ stubNativeDialog();
 
 const api = vi.hoisted(() => ({ memberships: vi.fn(), nearby: vi.fn(), join: vi.fn(), session: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
-const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), saveFeedback: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn() }));
+const commerce = vi.hoisted(() => ({ menus: vi.fn(), activity: vi.fn(), saveFeedback: vi.fn(), cart: vi.fn(), menu: vi.fn(), quantity: vi.fn(), checkout: vi.fn(), advertisements: vi.fn() }));
 vi.mock("../workspaces/commerce/api", async (original) => ({ ...await original<typeof import("../workspaces/commerce/api")>(), commerceAPI: commerce }));
 vi.mock("../lib/applicationAuth", async (original) => ({ ...await original<typeof import("../lib/applicationAuth")>(), applicationAuth: api }));
 vi.mock("../lib/navigate", () => ({ navigate }));
@@ -38,6 +38,10 @@ beforeEach(() => {
   commerce.menus.mockResolvedValue({ menus: [], items: [] });
   commerce.activity.mockResolvedValue({ orders: [], summary: { total: 0, in_progress: 0, completed: 0 } });
   commerce.cart.mockResolvedValue({ version: 0, lines: [], groups: [] });
+  commerce.advertisements.mockResolvedValue({ geo_zone_id: "north", advertisements: [
+    { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", title: "Water can delivery", href: "/app/offerings/water-can?zone_id=north", sponsored: false, image_url: "/promo.jpg" },
+    { id: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", title: "Bills", href: "/app/offerings/bills?zone_id=north", sponsored: false, image_url: "/promo.jpg" }
+  ] });
   api.memberships.mockResolvedValue({ memberships: [] });
   api.nearby.mockResolvedValue({ zones: [zone] });
   api.join.mockResolvedValue(approved);
@@ -70,11 +74,13 @@ async function chooseMembershipType(type: string) {
   });
 }
 
-it("keeps nearby discovery available if the membership service fails", async () => {
+it("offers membership retry instead of treating a failed read as an empty membership list", async () => {
   api.memberships.mockRejectedValue(new Error("Memberships unavailable"));
   await render("dialog");
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Memberships unavailable");
-  expect(api.nearby).toHaveBeenCalledOnce();
+  expect(api.nearby).not.toHaveBeenCalled();
+  expect(element.textContent).not.toContain("Find a zonity");
+  expect(element.textContent).toContain("Retry zonity memberships");
 });
 
 it("returns focus to the opener when the browser cancels the zonity dialog", async () => {
@@ -220,7 +226,21 @@ it.each(["dialog", "page"] as const)("joins once as a resident by default from t
   expect(element.querySelector("select")?.selectedOptions[0].label).toBe(zone.name);
   expect(Array.from(element.querySelectorAll("option"), (option) => option.label)).toEqual(["Another community", zone.name]);
   expect(commerce.menus).toHaveBeenCalledExactlyOnceWith(zone.id, "", "", expect.any(AbortSignal));
-  expect(api.memberships).toHaveBeenCalledTimes(surface === "dialog" ? 2 : 1);
+  expect(api.memberships).toHaveBeenCalledTimes(2);
+});
+
+it.each(["dialog", "page"] as const)("marks an existing membership and keeps other choices available on the %s", async surface => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: zone.id, name: zone.name, membership_type: "non_resident" }] });
+  api.nearby.mockResolvedValue({ zones: [zone, { ...zone, id: "next", name: "Next community" }] });
+  await open(surface === "dialog" ? "/app/memberships" : "/app/discover");
+  if (surface === "dialog") await click("Join a Zonity");
+  const choices = element.querySelector('[aria-label="Nearby zonities"]')!;
+  expect(choices.querySelector(".application-zone-option--member")?.textContent).toBe(zone.name + "Already a member");
+  expect(Array.from(choices.querySelectorAll("input"), input => input.value)).toEqual(["next"]);
+  await click("Request access");
+  expect(api.join).not.toHaveBeenCalled();
+  await act(async () => choices.querySelector("input")!.click());
+  expect(element.querySelector("select")?.value).toBe("resident");
 });
 
 it("closes the picker and shows the pending membership type on the join result page", async () => {
@@ -531,6 +551,23 @@ it("shares one cart read with the menu and updates the header when a quantity ch
   expect(headerCart()?.getAttribute("aria-label")).toBe("Cart");
 });
 
+it("keeps a confirmed cart quantity after its refresh fails", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  const item = { id: "refill", provider_id: "one", product_id: "refill", name: "Refill", variant: "20 L", price_minor: 4000, currency: "INR" };
+  commerce.menus.mockResolvedValue({ menus: [{ offering_slug: "water-can", provider_id: "one", provider_name: "Local Waters" }], items: [item] });
+  commerce.quantity.mockResolvedValue(undefined);
+  await openShell("/app/offerings/water-can");
+  commerce.cart.mockRejectedValueOnce(new Error("Read unavailable"));
+  await click("Add");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 1 item");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("Could not refresh cart");
+  expect(element.querySelector('[aria-label="Add one Refill 20 L"]')?.getAttribute("aria-disabled")).toBe("true");
+  commerce.cart.mockResolvedValue({ version: 1, lines: [{ ...item, quantity: 1, available: true }], groups: [] });
+  await click("Retry cart");
+  expect(headerCart()?.getAttribute("aria-label")).toBe("Cart, 1 item");
+  expect(element.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("uses the selected zonity for the header count and handles unavailable ordering", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }, { zone_id: "south", name: "South Court" }] });
   commerce.cart.mockImplementation(async zoneID => {
@@ -575,18 +612,20 @@ it("opens the dashboard with accurate order highlights and shares the first page
   const card = element.querySelector('main a[href="/app/activity"]')!;
   expect(card.textContent).toContain("Activity");
   expect(Array.from(card.querySelectorAll("dd"), n => n.textContent)).toEqual(["3", "36"]);
-  expect(card.nextElementSibling?.getAttribute("aria-label")).toBe("Promotions");
+  await act(async () => undefined);
+  expect(element.querySelector('[aria-label="Advertisements"]')).not.toBeNull();
+  expect(card.compareDocumentPosition(element.querySelector('[aria-label="Advertisements"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await openShell("/app/activity");
   expect(element.querySelector('main button')?.textContent).toBe("More orders");
   await openShell("/app");
   expect(commerce.activity).toHaveBeenCalledExactlyOnceWith("", expect.any(AbortSignal));
 });
 
-it("starts with promotions when the member has no ongoing orders and keeps read errors visible", async () => {
+it("starts with advertisements when the member has no ongoing orders and keeps read errors visible", async () => {
   api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
   await open("/app");
   expect(element.querySelector(".dashboard-summary")).toBeNull();
-  expect(element.querySelector(".dashboard-promotion")).not.toBeNull();
+  expect(element.querySelector(".dashboard-advertisement")).not.toBeNull();
   commerce.activity.mockRejectedValue(new Error("Unavailable"));
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000);
   try {
@@ -598,6 +637,37 @@ it("starts with promotions when the member has no ongoing orders and keeps read 
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("order summary");
   expect(element.querySelectorAll("dd")).toHaveLength(0);
   expect(commerce.activity).toHaveBeenCalledTimes(2);
+});
+
+it("switches the dashboard advertisement scope while keeping the dashboard available", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }, { zone_id: "south", name: "South Court" }] });
+  commerce.advertisements.mockImplementation(async (zone: string) => ({ geo_zone_id: zone, advertisements: [
+    { id: zone, title: "Water can delivery " + zone, href: "/app/offerings/water-can?source=ad#delivery", sponsored: false, image_url: "/promo.jpg" }
+  ] }));
+  await open("/app");
+  expect(element.querySelector("h1")?.textContent).toBe("Dashboard");
+  expect(element.textContent).toContain("Choose a Zonity");
+  expect(commerce.advertisements).not.toHaveBeenCalled();
+  const choose = async (name: string) => await act(async () => {
+    const picker = element.querySelector("select")!;
+    picker.value = Array.from(picker.options).find(option => option.label === name)!.value;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await choose("South Court");
+  expect(commerce.advertisements).toHaveBeenCalledExactlyOnceWith("south", expect.any(AbortSignal));
+  expect(element.querySelector('.dashboard-advertisement a')?.getAttribute("href")).toBe("/app/offerings/water-can?source=ad&zone_id=south#delivery");
+  await choose("North Court");
+  expect(commerce.advertisements).toHaveBeenLastCalledWith("north", expect.any(AbortSignal));
+  expect(element.querySelector('.dashboard-advertisement a')?.textContent).toContain("Water can delivery north");
+});
+
+it("keeps a failed advertisement read visible and does not restore placeholder ads", async () => {
+  api.memberships.mockResolvedValue({ memberships: [{ zone_id: "north", name: "North Court" }] });
+  commerce.advertisements.mockRejectedValue(new Error("Unavailable"));
+  await open("/app");
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("advertisements");
+  expect(element.querySelector(".dashboard-advertisement")).toBeNull();
+  expect(element.textContent).not.toContain("Water can delivery");
 });
 
 it("shares the unavailable purchase state between Dashboard and Activity", async () => {

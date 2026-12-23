@@ -43,7 +43,7 @@ export function ProviderStaffPage({ provider }: { provider: ProviderSummary }) {
         <button className="button button--primary" disabled={action.working} type="submit">Save staff member</button>
       </form>
     </div>}
-    <ActionFeedback {...action} />
+    <ActionFeedback {...action} temporarySuccess />
     <section className="workspace-section" aria-label="Team members">
       <ResourceState {...members} label="provider staff" empty={members.data?.length === 0 ? "No provider staff yet." : undefined} />
       {!!members.data?.length && <ul className="provider-resource-list">

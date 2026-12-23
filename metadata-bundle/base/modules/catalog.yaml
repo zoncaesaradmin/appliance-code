@@ -70,6 +70,15 @@ modules:
       - {method: GET, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
       - {method: PUT, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
       - {method: DELETE, externalPath: "/api/v1/operator/offering-coverage/{path...}", upstreamPath: "/api/operator/v1/offering-coverage/{path...}", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/advertisements", upstreamPath: "/api/operator/v1/advertisements", permission: providers.manage}
+      - {method: POST, externalPath: "/api/v1/operator/advertisements", upstreamPath: "/api/operator/v1/advertisements", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/advertisements/{advertisementID}", upstreamPath: "/api/operator/v1/advertisements/{advertisementID}", permission: providers.manage}
+      - {method: PATCH, externalPath: "/api/v1/operator/advertisements/{advertisementID}", upstreamPath: "/api/operator/v1/advertisements/{advertisementID}", permission: providers.manage}
+      - {method: DELETE, externalPath: "/api/v1/operator/advertisements/{advertisementID}", upstreamPath: "/api/operator/v1/advertisements/{advertisementID}", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/advertisements/{advertisementID}/image", upstreamPath: "/api/operator/v1/advertisements/{advertisementID}/image", permission: providers.manage}
+      - {method: PUT, externalPath: "/api/v1/operator/advertisements/{advertisementID}/image", upstreamPath: "/api/operator/v1/advertisements/{advertisementID}/image", permission: providers.manage}
+      - {method: GET, externalPath: "/api/v1/operator/zonities/{zonityID}/advertisements", upstreamPath: "/api/operator/v1/zonities/{zonityID}/advertisements", permission: providers.manage}
+      - {method: PUT, externalPath: "/api/v1/operator/zonities/{zonityID}/advertisements", upstreamPath: "/api/operator/v1/zonities/{zonityID}/advertisements", permission: providers.manage}
   - name: geo-zone-editor
     kind: application
     requiredCapabilities: [geo-zone-editor]

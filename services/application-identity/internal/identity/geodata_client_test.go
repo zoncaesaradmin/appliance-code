@@ -31,7 +31,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	zones, err := reader.NearbyZones(context.Background(), "default-operator-account", 12.72, 77.71, 10, 5)
+	zones, err := reader.NearbyZones(context.Background(), "default-operator-account", 12.72, 77.71, 10, 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

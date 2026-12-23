@@ -13,11 +13,20 @@ const Context = createContext<ActiveProvider | undefined>(undefined);
 export function ProviderContextBoundary(props: {
   children: React.ReactNode;
   initialProviderID?: string;
+  onSelectProvider?: (id?: string) => void;
   allowUnselectedProvider?: boolean;
   layout?: (content: React.ReactNode, account: { provider?: ProviderSummary; role?: string; canManage: boolean; hasProviders: boolean }) => React.ReactNode;
 }) {
   // A returning link can request a scope. The backend verifies it for this shell.
-  const [selection, setSelection] = useState(props.initialProviderID);
+  const [chosen, setChosen] = useState({ address: props.initialProviderID, id: props.initialProviderID });
+  const selection = props.initialProviderID !== chosen.address && props.initialProviderID !== undefined ? props.initialProviderID : chosen.id;
+  useEffect(() => {
+    if (props.initialProviderID) setChosen({ address: props.initialProviderID, id: props.initialProviderID });
+  }, [props.initialProviderID]);
+  function setSelection(id?: string) {
+    setChosen({ address: props.initialProviderID, id });
+    props.onSelectProvider?.(id);
+  }
   const [choices, setChoices] = useState<ProviderSummary[]>([]);
   const cache = useResourceClient();
   const resource = useResource(useCallback((signal: AbortSignal) => providerClient.getProviderContext(selection, signal), [selection]), { key: providerResources.context(selection) });

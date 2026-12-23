@@ -52,7 +52,7 @@ type channelInteractionGeoReader struct {
 	err   error
 }
 
-func (r channelInteractionGeoReader) NearbyZones(context.Context, string, float64, float64, float64, int) ([]Zone, error) {
+func (r channelInteractionGeoReader) NearbyZones(context.Context, string, float64, float64, float64, int, int) ([]Zone, error) {
 	return r.zones, r.err
 }
 

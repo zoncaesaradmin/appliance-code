@@ -221,7 +221,7 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		if err != nil {
 			return nil, nil, errors.New("cannot initialize commerce store")
 		}
-		h.Listings, h.Orders, h.Menus, h.CustomerAccess = store, store, store, identity
+		h.Listings, h.Orders, h.Menus, h.Advertisements, h.CustomerAccess = store, store, store, store, identity
 		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
 	}
 	components, err := httpapi.Components(h, commerceEnabled)

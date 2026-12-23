@@ -21,5 +21,5 @@ export function navigate(path: string, replace = false): void {
 }
 
 export function requiresDocumentNavigation(path: string): boolean {
-  return /^\/geo(?:[/?#]|$)/.test(path);
+  return /^\/(?:geo|(?:app|provider)\/mini-apps)(?:[/?#]|$)/.test(path);
 }

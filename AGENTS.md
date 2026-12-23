@@ -80,7 +80,9 @@ component styles for titles, rows and action groups.
   pending, failure, and success, including when the original opener is removed.
 - Use `ResourceState` and `ActionFeedback` for app reads and writes. Verify
   loading, confirmed empty, and retry. Preserve valid data and drafts, and
-  keep a confirmed save visible if a follow-up read fails. For shared recovery
+  keep the committed state visible if a follow-up read fails. Follow the
+  [feedback guidance](docs/frontend-ux.md#feedback-after-actions) for
+  confirmations, retries, and closing a flow after success. For shared recovery
   changes, run the same keyboard and touch flow across the affected audiences.
   Follow the screen-reader recovery pass in the browser verification guide.
 - Use `workspace-main`, `workspace-page`, and `workspace-section` for page and

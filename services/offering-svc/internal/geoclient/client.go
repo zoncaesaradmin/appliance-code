@@ -77,6 +77,16 @@ func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
 }
 
 func (c *Client) Zonity(ctx context.Context, account, zoneID string) (commerce.ZonityOption, error) {
+	return c.zonity(ctx, account, zoneID, true)
+}
+
+// ValidateOwned checks whether the account can manage the Zonity itself.
+func (c *Client) ValidateOwned(ctx context.Context, account, zoneID string) error {
+	_, err := c.zonity(ctx, account, zoneID, false)
+	return err
+}
+
+func (c *Client) zonity(ctx context.Context, account, zoneID string, allowShared bool) (commerce.ZonityOption, error) {
 	if c.origin == "" {
 		return commerce.ZonityOption{}, foundation.ErrUnavailable
 	}
@@ -97,7 +107,7 @@ func (c *Client) Zonity(ctx context.Context, account, zoneID string) (commerce.Z
 	if json.Unmarshal(body, &zone) != nil || zone.ID != zoneID || strings.TrimSpace(zone.Name) == "" || (zone.Type != "residential" && zone.Type != "commercial") {
 		return commerce.ZonityOption{}, foundation.ErrUnavailable
 	}
-	if zone.Account != account && zone.Scope != "platform_shared" {
+	if zone.Account != account && (!allowShared || zone.Scope != "platform_shared") {
 		return commerce.ZonityOption{}, foundation.ErrForbidden
 	}
 	return commerce.ZonityOption{ID: zone.ID, Name: zone.Name}, nil

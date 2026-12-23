@@ -244,3 +244,124 @@ paths:
         permissions: []
         capabilities: [commerce]
         implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/offering/v1/orders/}
+  /api/offering/v1/advertisements:
+    get:
+      operationId: listCustomerAdvertisements
+      summary: List the selected Zonity dashboard advertisements
+      security:
+        - customerSession: []
+      parameters:
+        - name: geo_zone_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ordered advertisements visible in the selected Zonity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerAdvertisementPage'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [customer]
+        permissions: []
+        capabilities: [commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/offering/v1/advertisements}
+  /api/offering/v1/advertisements/{advertisementID}/image:
+    get:
+      operationId: getCustomerAdvertisementImage
+      summary: Read an advertisement image visible in the selected Zonity
+      security:
+        - customerSession: []
+      parameters:
+        - name: advertisementID
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+        - name: geo_zone_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Advertisement image bytes.
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+            image/webp:
+              schema: {type: string, format: binary}
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement is not visible in this Zonity.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Authoritative dependency unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [customer]
+        permissions: []
+        capabilities: [commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/offering/v1/advertisements/}
+components:
+  schemas:
+    CustomerAdvertisement:
+      type: object
+      additionalProperties: false
+      required: [id, title, href, sponsored, image_url]
+      properties:
+        id: {type: string, pattern: '^[0-9a-f]{32}$'}
+        title: {type: string, minLength: 1, maxLength: 80}
+        href: {type: string, minLength: 1, maxLength: 500}
+        sponsored: {type: boolean}
+        image_url: {type: string}
+    CustomerAdvertisementPage:
+      type: object
+      additionalProperties: false
+      required: [geo_zone_id, advertisements]
+      properties:
+        geo_zone_id: {type: string}
+        advertisements:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerAdvertisement'

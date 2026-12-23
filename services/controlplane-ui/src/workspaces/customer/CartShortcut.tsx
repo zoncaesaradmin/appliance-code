@@ -13,8 +13,8 @@ export function CartShortcut({ pathname, selection }: { pathname: string; select
 }
 
 function ZonityCartShortcut({ current, membership }: { current: boolean; membership: ActiveMembership }) {
-  const { data, error } = useCustomerCart(membership.zone_id, membership.operator_account_id ?? "");
-  const count = error ? 0 : data?.lines.reduce((total, line) => total + line.quantity, 0) ?? 0;
+  const { data } = useCustomerCart(membership.zone_id, membership.operator_account_id ?? "");
+  const count = data?.lines.reduce((total, line) => total + line.quantity, 0) ?? 0;
   return <CartLink current={current} count={count} />;
 }
 

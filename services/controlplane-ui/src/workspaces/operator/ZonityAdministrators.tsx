@@ -75,23 +75,26 @@ export function OperatorZonityAdministrators() {
 
   return <section className="operator-assignments workspace-section" aria-labelledby="operator-assignments-heading">
     <h2 id="operator-assignments-heading">Zonity administrators</h2>
-    <form className="workspace-form operator-assignments__search" onSubmit={event => {
-      event.preventDefault();
-      if (working) return;
-      const query = search.trim();
-      if (term === query && offset === 0) {
-        void resource.retry();
-        return;
-      }
-      setTerm(query);
-      openPage(0);
-    }}>
-      <label className="workspace-field">Find a Zonity
-        <input className="workspace-input" type="search" value={search} maxLength={120}
-          onChange={event => setSearch(event.target.value)} />
-      </label>
-      <button type="submit" className="button button--secondary" disabled={working}>Search</button>
-    </form>
+    <details className="operator-assignments__name-lookup">
+      <summary className="workspace-inline-link">Look up by name</summary>
+      <form className="workspace-form operator-assignments__search" onSubmit={event => {
+        event.preventDefault();
+        if (working) return;
+        const query = search.trim();
+        if (term === query && offset === 0) {
+          void resource.retry();
+          return;
+        }
+        setTerm(query);
+        openPage(0);
+      }}>
+        <label className="workspace-field">Find a Zonity
+          <input className="workspace-input" type="search" value={search} maxLength={120}
+            onChange={event => setSearch(event.target.value)} />
+        </label>
+        <button type="submit" className="button button--secondary" disabled={working}>Search</button>
+      </form>
+    </details>
 
     <ResourceState {...resource} label="Zonities" empty={!zonities.length && !working ? "No matching Zonities." : undefined} />
     {draft && !selected && !working && !resource.error && <ActionFeedback working={false} message=""

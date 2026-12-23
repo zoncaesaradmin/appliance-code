@@ -511,3 +511,426 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/operator/v1/offerings
+  /api/v1/operator/advertisements:
+    get:
+      operationId: listOperatorAdvertisements
+      summary: List the operator advertisement library
+      responses:
+        '200':
+          description: Advertisement library.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorAdvertisementPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements}
+    post:
+      operationId: createOperatorAdvertisement
+      summary: Create an advertisement in the operator library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorAdvertisementCreate'
+      responses:
+        '201':
+          description: Created advertisement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorAdvertisement'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          description: Content-Type must be application/json.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements}
+  /api/v1/operator/advertisements/{advertisementID}:
+    parameters:
+      - name: advertisementID
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+    get:
+      operationId: getOperatorAdvertisement
+      summary: Read one library advertisement
+      responses:
+        '200':
+          description: Advertisement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorAdvertisement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements/}
+    patch:
+      operationId: updateOperatorAdvertisement
+      summary: Update one library advertisement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorAdvertisementUpdate'
+      responses:
+        '200':
+          description: Updated advertisement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorAdvertisement'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Version conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Content-Type must be application/json.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements/}
+    delete:
+      operationId: deleteOperatorAdvertisement
+      summary: Delete a library advertisement and its Zonity assignments
+      responses:
+        '204':
+          description: Advertisement deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements/}
+  /api/v1/operator/advertisements/{advertisementID}/image:
+    parameters:
+      - name: advertisementID
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+    get:
+      operationId: getOperatorAdvertisementImage
+      summary: Read a library advertisement image
+      responses:
+        '200':
+          description: Advertisement image bytes.
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+            image/webp:
+              schema: {type: string, format: binary}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement image not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements/{advertisementID}/image
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements/}
+    put:
+      operationId: replaceOperatorAdvertisementImage
+      summary: Replace a library advertisement image
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: {type: string, format: binary}
+          image/png:
+            schema: {type: string, format: binary}
+          image/webp:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Advertisement after the image replacement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorAdvertisement'
+        '400':
+          description: Invalid image.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/advertisements/{advertisementID}/image
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/advertisements/}
+  /api/v1/operator/zonities/{zonityID}/advertisements:
+    parameters:
+      - name: zonityID
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listOperatorZonityAdvertisements
+      summary: Read the ordered advertisement list for one owned Zonity
+      responses:
+        '200':
+          description: Zonity advertisement list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorZonityAdvertisementSet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/zonities/{zonityID}/advertisements
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/zonities/}
+    put:
+      operationId: replaceOperatorZonityAdvertisements
+      summary: Replace the ordered advertisement list for one owned Zonity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorZonityAdvertisementChange'
+      responses:
+        '200':
+          description: Saved Zonity advertisement list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorZonityAdvertisementSet'
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Advertisement not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Version conflict.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Content-Type must be application/json.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [operator]
+        permissions: [providers.manage]
+        upstreamPath: /api/operator/v1/zonities/{zonityID}/advertisements
+        capabilities: [provider-management, commerce]
+        implementation: {file: services/offering-svc/internal/httpapi/handler.go, registration: /api/operator/v1/zonities/}
+components:
+  schemas:
+    OperatorAdvertisement:
+      type: object
+      additionalProperties: false
+      required: [id, title, href, enabled, sponsored, has_image, version]
+      properties:
+        id: {type: string, pattern: '^[0-9a-f]{32}$'}
+        title: {type: string}
+        href: {type: string}
+        enabled: {type: boolean}
+        sponsored: {type: boolean}
+        has_image: {type: boolean}
+        image_url: {type: string}
+        version: {type: integer, format: int64}
+    OperatorAdvertisementPage:
+      type: object
+      additionalProperties: false
+      required: [advertisements]
+      properties:
+        advertisements:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatorAdvertisement'
+    OperatorAdvertisementCreate:
+      type: object
+      additionalProperties: false
+      required: [title, href]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 80}
+        href: {type: string, minLength: 1, maxLength: 500}
+        enabled: {type: boolean}
+        sponsored: {type: boolean}
+    OperatorAdvertisementUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 80}
+        href: {type: string, minLength: 1, maxLength: 500}
+        enabled: {type: boolean}
+        sponsored: {type: boolean}
+        version: {type: integer, format: int64, minimum: 1}
+    OperatorZonityAdvertisement:
+      type: object
+      additionalProperties: false
+      required: [id, title, href, enabled, sponsored, has_image, version, sort_order, assigned]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        href: {type: string}
+        enabled: {type: boolean}
+        sponsored: {type: boolean}
+        has_image: {type: boolean}
+        image_url: {type: string}
+        version: {type: integer, format: int64}
+        sort_order: {type: integer}
+        assigned: {type: boolean}
+    OperatorZonityAdvertisementSet:
+      type: object
+      additionalProperties: false
+      required: [geo_zone_id, version, advertisements]
+      properties:
+        geo_zone_id: {type: string}
+        version: {type: integer, format: int64}
+        advertisements:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperatorZonityAdvertisement'
+    OperatorZonityAdvertisementChange:
+      type: object
+      additionalProperties: false
+      required: [version, advertisements]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        advertisements:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id: {type: string, pattern: '^[0-9a-f]{32}$'}
+              enabled: {type: boolean}

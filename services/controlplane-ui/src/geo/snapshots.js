@@ -1,5 +1,6 @@
-import { clearAuth, loadAuth } from "../auth.ts";
+import { loadAuth } from "../auth.ts";
 import { client } from "../lib/api.ts";
+import { redirectIfGeoSessionExpired, returnToGeoSignIn } from "./session.js";
 import "./style.css";
 import "./records.css";
 import "./snapshots.css";
@@ -108,13 +109,10 @@ function request(path, options = {}, retryAuth = true) {
       try {
         await client.refresh();
         return request(path, options, false);
-      } catch {
-        // Let the normal login redirect below handle the expired session.
-      }
+      } catch (error) { if (error?.status !== 401) throw error; }
     }
     if (response.status === 401) {
-      clearAuth();
-      window.location.href = `/geo/login?next=${encodeURIComponent(window.location.pathname)}`;
+      returnToGeoSignIn();
       throw new Error("Authentication required.");
     }
     if (!response.ok) throw new SnapshotRequestError(response.status);
@@ -312,15 +310,19 @@ async function createSnapshot() {
   }
 }
 
-$("#snapshots-refresh").addEventListener("click", () => { void refreshSnapshots(); });
+$("#snapshots-refresh").addEventListener("click", () => { void openSnapshots(); });
 $("#snapshots-create").addEventListener("click", () => { void createSnapshot(); });
+window.addEventListener("pageshow", event => { if (event.persisted) void openSnapshots(); });
 
-try {
-  const session = await client.getSession();
-  canWrite = session.permissions?.includes("geo.write") ?? false;
-  $("#snapshots-create").hidden = !canWrite;
-  await refreshSnapshots();
-} catch {
-  clearAuth();
-  window.location.href = `/geo/login?next=${encodeURIComponent(window.location.pathname)}`;
+async function openSnapshots() {
+  try {
+    const session = await client.getSession();
+    canWrite = session.permissions?.includes("geo.write") ?? false;
+    $("#snapshots-create").hidden = !canWrite;
+    await refreshSnapshots();
+  } catch (error) {
+    if (!redirectIfGeoSessionExpired(error)) $("#snapshots-status").textContent = "Could not check the session. Try Refresh.";
+  }
 }
+
+await openSnapshots();

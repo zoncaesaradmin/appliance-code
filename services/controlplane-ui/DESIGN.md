@@ -941,23 +941,23 @@ The product or service name leads the customer page and a sole provider’s name
 
 | Audience | Mobile reading order | First task |
 | --- | --- | --- |
-| Member with ongoing orders | Activity → promotion → Products & services | Check the ongoing order |
-| Member without ongoing orders | Promotion → Products & services | Discover a promotion or open a product or service |
+| Member with ongoing orders | Activity → advertisement → Products & services | Check the ongoing order |
+| Member without ongoing orders | Advertisement → Products & services | Discover an advertisement or open a product or service |
 | Provider | Work → Products & services | Check pending work or open an enabled item |
 
 - **Products & services.** Group the icon, 16px heading and links in one card. Each link pairs a compact bundled illustration with a wrapping label. Use two columns for a small list and three when space permits. Show up to six links initially and reveal the rest in place with **Show all**.
 - **Activity and Work.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Work with Pending and place it above the tiles. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
-- **Promotion.** Reserve one member slot above the tiles, directly below ongoing Activity when present. Give each ad a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited promotion can use the slot when available. Collapse an empty ad list and show a single ad without carousel controls.
-- **Multiple promotions.** Render one ad at a time from the supplied list. Use horizontal swipe and labeled dot buttons, with a visually distinct current dot. Rotate on a configurable interval with a smooth transition, defaulting to seven seconds. Use an icon-only pause and resume control with an accessible name. Pause on hover, stop on keyboard entry or manual navigation, and start paused for reduced motion.
-- **Initial promotions.** Explore Zonities opens My Zonities. Explore nearby opens Explore. Both use bundled artwork and platform destinations.
+- **Advertisement.** Reserve one member slot above the tiles, directly below ongoing Activity when present. Give each advertisement a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited advertisement can use the slot when available. Collapse an empty advertisement list and show a single advertisement without carousel controls.
+- **Multiple advertisements.** Render one advertisement at a time from the supplied list. Use horizontal swipe and labeled dot buttons, with a visually distinct current dot. Rotate on a configurable interval with a smooth transition, defaulting to seven seconds. Use an icon-only pause and resume control with an accessible name. Pause on hover, stop on keyboard entry or manual navigation, and start paused for reduced motion.
+- **Initial advertisements.** Each Zonity starts with Water can delivery, Bills, and See nearby services. The operator library also includes the Common fund creative for use when that destination is available. Members with several Zonities can switch the advertisement list from the dashboard. Operators save title, link, visibility and sponsorship together and can arrange a different list for each owned Zonity.
 - **Implementation.** Share the tile and summary layout. Reuse the audience, membership and selected-provider gates, current routes, and existing resource states. Keep details in the mini-app, offering report, Activity or Work as appropriate.
-- **Acceptance.** Check full-surface taps, 44px minimum targets, keyboard focus and Back at 320px and desktop widths. Verify promotion order, zero to several ads, swipe and button navigation, timed rotation, pause, and reduced motion. Cover failed reads, wrapped labels, and zero, one, three and more than six services. Expanding Services keeps focus on the disclosure.
+- **Acceptance.** Check full-surface taps, 44px minimum targets, keyboard focus and Back at 320px and desktop widths. Verify advertisement order, zero to several advertisements, swipe and button navigation, timed rotation, pause, and reduced motion. Cover failed reads, wrapped labels, and zero, one, three and more than six services. Expanding Services keeps focus on the disclosure.
 
 Visual references for the category tiles and short labels. [Urban Company](https://uc-investor-reports.s3.ap-southeast-1.amazonaws.com/Urban_Company_Management_presentation_FY26.pdf#page=15), [Swiggy](https://www.swiggy.com/corporate/wp-content/uploads/2025/08/Corporate-Deck-FY24-25.pdf#page=4).
 
 Card interaction references. [Queensland Design System](https://www.designsystem.qld.gov.au/components/card), [Red Hat Design System](https://ux.redhat.com/elements/card/guidelines/).
 
-Promotion placement references. [DoorDash homepage sponsored listings](https://merchants.doordash.com/en-us/products/sponsored-listings), [Swiggy app home screen](https://www.swiggy.com/corporate/wp-content/uploads/2025/11/Swiggy-Limited-Preliminary-Placement-Document.pdf#page=139).
+Advertisement placement references. [DoorDash homepage sponsored listings](https://merchants.doordash.com/en-us/products/sponsored-listings), [Swiggy app home screen](https://www.swiggy.com/corporate/wp-content/uploads/2025/11/Swiggy-Limited-Preliminary-Placement-Document.pdf#page=139).
 
 Carousel interaction reference. [W3C carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/).
 

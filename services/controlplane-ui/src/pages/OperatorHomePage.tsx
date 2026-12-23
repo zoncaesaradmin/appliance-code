@@ -8,7 +8,8 @@ import "../workspaces/operator/overview.css";
 
 const shortcuts = [
   { href: "/operator/providers", title: "Providers", detail: "View providers and manage Zonity administrators." },
-  { href: "/operator/offerings", title: "Products & services", detail: "Set availability by provider type." }
+  { href: "/operator/offerings", title: "Products & services", detail: "Set availability by provider type." },
+  { href: "/operator/advertisements", title: "Advertisements", detail: "Create an advertisement once and choose the Zonities that show it." }
 ];
 
 export function OperatorHomePage() {

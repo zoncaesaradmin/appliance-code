@@ -19,6 +19,7 @@ import { ActiveOrderSummary } from "../workspaces/customer/ActiveOrderSummary";
 import { WorkspaceSettings } from "../platform/components/WorkspaceAccountPages";
 import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeading";
 import { WorkspaceBack } from "../platform/components/WorkspaceBack";
+import { compareZonityNames, MoreZonities, zonityDistance } from "../platform/components/ZonityPicker";
 import { WorkspaceDialog } from "../platform/components/WorkspaceDialog";
 import "../workspaces/customer/offerings.css";
 
@@ -27,7 +28,7 @@ function zonityLabel(membership: ActiveMembership) {
 }
 
 function nearbyZoneLocationLabel(zone: NearbyZone) {
-  return zone.inside_boundary ? "This location is inside this zonity" : `${zone.distance_km.toFixed(1)} km from center`;
+  return zone.inside_boundary ? "This location is inside this zonity" : `${zonityDistance(zone.distance_km)} from center`;
 }
 
 function MembershipTypeField(props: { value: MembershipType; onChange: (value: MembershipType) => void; disabled: boolean }) {
@@ -53,18 +54,29 @@ export function ApplicationWorkspacePage(props: {
   authenticated?: boolean;
   layout?: (content: React.JSX.Element, selection: CustomerZonitySelection) => React.JSX.Element;
 }): React.JSX.Element {
-  const [selection, setSelection] = useState<CustomerZonitySelection>(() => ({
-    key: "",
-    preferredZoneID: props.pathname === "/app/cart" || isCustomerOfferingsHome(props.pathname) || props.pathname.startsWith("/app/offerings/")
-      ? new URLSearchParams(window.location.search).get("zone_id") ?? undefined : undefined
-  }));
+  const [lastSelection, setSelection] = useState<CustomerZonitySelection>({ key: "" });
+  const scopedRoute = props.pathname === "/app" || props.pathname === "/app/" || props.pathname === "/app/cart" ||
+    isCustomerOfferingsHome(props.pathname) || props.pathname.startsWith("/app/offerings/");
+  const routeZone = scopedRoute ? new URLSearchParams(window.location.search).get("zone_id") : null;
+  const selection = routeZone ? { ...lastSelection, preferredZoneID: routeZone } : lastSelection;
+  useEffect(() => {
+    if (routeZone) setSelection(current => current.preferredZoneID === routeZone ? current : { ...current, preferredZoneID: routeZone });
+  }, [routeZone]);
   const [joinResult, setJoinResult] = useState<ZonityJoinResult>();
   function finishJoin(result: ZonityJoinResult) {
     setJoinResult(result);
     if (result.status === "approved") setSelection({ key: "", preferredZoneID: result.zoneID });
     navigate(customerJoinResultPath, true);
   }
-  const selectZonity = useCallback((key: string) => setSelection({ key }), []);
+  const selectZonity = useCallback((key: string) => {
+    setSelection({ key });
+    if (!scopedRoute || props.pathname !== window.location.pathname) return;
+    const url = new URL(window.location.href);
+    const zone = key ? (JSON.parse(key) as [string, string])[1] : "";
+    if (zone) url.searchParams.set("zone_id", zone);
+    else url.searchParams.delete("zone_id");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [props.pathname, scopedRoute]);
   const content = renderPage();
   return props.layout ? props.layout(content, selection) : content;
 
@@ -79,12 +91,14 @@ export function ApplicationWorkspacePage(props: {
       return <section className="workspace-page"><h1>Page not found</h1><ResourceLink href="/app/offerings">Back to Explore</ResourceLink></section>;
     }
     if (props.pathname === "/app/discover") {
-      return <NearbyDiscoveryPage onJoined={finishJoin} />;
+      return props.authenticated
+        ? <SignedInNearbyDiscoveryPage onJoined={finishJoin} />
+        : <NearbyDiscoveryPage onJoined={finishJoin} />;
     }
     if (props.pathname === customerJoinResultPath && joinResult) return <ApplicationJoinResult result={joinResult} />;
     if (props.pathname === customerMembershipStatusPath || props.pathname === customerJoinResultPath) return <MyZonitiesPage onJoined={finishJoin} />;
     if (props.pathname === "/app/activity") return <OrderList key="activity" />;
-    if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerHomePage onJoined={finishJoin} />;
+    if (["/", "/app", "/app/", "/app/login"].includes(props.pathname)) return <CustomerHomePage selection={selection} onSelectZonity={selectZonity} onJoined={finishJoin} />;
     if (props.pathname === "/app/account") return <ApplicationProfilePage signedIn={props.authenticated === true} />;
     if (props.pathname === "/app/notifications") return <OrderList key="notifications" deliveryUpdates />;
     if (props.pathname === "/app/settings") return <WorkspaceSettings />;
@@ -96,12 +110,25 @@ export function ApplicationWorkspacePage(props: {
   }
 }
 
-function CustomerHomePage({ onJoined }: { onJoined: (result: ZonityJoinResult) => void }) {
+function CustomerHomePage({ selection, onSelectZonity, onJoined }: {
+  selection: CustomerZonitySelection;
+  onSelectZonity: (key: string) => void;
+  onJoined: (result: ZonityJoinResult) => void;
+}) {
   const membership = useCustomerMemberships();
   const [joinOpener, setJoinOpener] = useState<HTMLButtonElement | null>(null);
   const memberships = membership.data?.memberships;
-  const needsMembership = memberships?.length === 0;
-  if (memberships?.length && !membership.error) return <CustomerDashboard />;
+  const selected = selectedMembership(memberships, selection);
+  const needsMembership = memberships?.length === 0 && !membership.error && !membership.refreshing;
+  if (memberships?.length && !membership.error) {
+    const picker = memberships.length > 1 && <label className="workspace-field dashboard-zonity">Zonity
+      <select className="workspace-input" value={selected ? zonityKey(selected) : ""} onChange={event => onSelectZonity(event.target.value)}>
+        {!selected && <option value="" disabled>Choose a Zonity</option>}
+        {[...memberships].sort(compareZonityNames).map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}
+      </select>
+    </label>;
+    return <CustomerDashboard zoneID={selected?.zone_id} zonityPicker={picker} />;
+  }
 
   return <section className="workspace-page">
     <WorkspacePageHeading title={needsMembership ? "Find a Zonity" : "Your Zonity memberships"}
@@ -110,7 +137,7 @@ function CustomerHomePage({ onJoined }: { onJoined: (result: ZonityJoinResult) =
     {needsMembership && <div className="workspace-actions">
       <button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setJoinOpener(event.currentTarget)}>Find nearby Zonities</button>
     </div>}
-    {joinOpener && <NearbyJoinDialog opener={joinOpener} onClose={() => setJoinOpener(null)} onJoined={(result) => {
+    {joinOpener && <NearbyJoinDialog opener={joinOpener} memberships={memberships} onClose={() => setJoinOpener(null)} onJoined={(result) => {
       setJoinOpener(null);
       onJoined(result);
     }} />}
@@ -122,6 +149,8 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
   const memberships = membership.data?.memberships;
   const selected = selectedMembership(memberships, props.selection);
   return <section className="workspace-page">
+    {(!memberships || !!membership.error) && <WorkspacePageHeading title={props.pathname === "/app/cart" ? "Cart" : "Products & services"}
+      back={<WorkspaceBack spa {...customerOfferingBack()} />} />}
     <ResourceState {...membership} label="zonity memberships" />
     {memberships && !membership.error && (selected
       ? <>
@@ -129,7 +158,7 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
       </>
       : <div className="workspace-resource workspace-section"><WorkspacePageHeading title="Choose a zonity"
         back={<WorkspaceBack spa {...customerOfferingBack()} />} />
-        {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{memberships.map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a Zonity to explore nearby.</p>}
+        {memberships.length ? <label className="workspace-field">Zonity<select className="workspace-input" value="" onChange={(event) => props.onSelectZonity(event.target.value)}><option value="">Choose a zonity</option>{[...memberships].sort(compareZonityNames).map((item) => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}</select></label> : <p>Join a Zonity to explore nearby.</p>}
       </div>)}
   </section>;
 }
@@ -169,22 +198,23 @@ function ApplicationLandingPage({ selection, onSelectZonity, onJoined }: {
   const [joinOpener, setJoinOpener] = useState<HTMLButtonElement | null>(null);
   const memberships = membership.data?.memberships;
   const selected = selectedMembership(memberships, selection);
-  const canFindZonity = !memberships?.length && !membership.refreshing && Boolean(memberships || membership.error);
+  const canFindZonity = memberships?.length === 0 && !membership.error && !membership.refreshing;
   useEffect(() => {
-    if (selection.key && memberships && !memberships.some((item) => zonityKey(item) === selection.key)) onSelectZonity("");
-  }, [memberships, selection.key, onSelectZonity]);
+    if (!membership.error && selection.key && !selection.preferredZoneID && memberships && !memberships.some((item) => zonityKey(item) === selection.key)) onSelectZonity("");
+  }, [memberships, membership.error, selection.key, selection.preferredZoneID, onSelectZonity]);
   const verified = !membership.error && selected;
   return <section className="workspace-page customer-offerings" aria-labelledby="customer-services-heading">
-    {!membership.error && !!memberships?.length && <div className="customer-offerings__scope">
-      {verified && <div className="workspace-scope">
+    {!!memberships?.length && <div className="customer-offerings__scope">
+      {selected && <div className="workspace-scope">
         <span className="workspace-scope__label">Your locality</span>
         <ResourceLink className="workspace-scope__name workspace-inline-link" href={customerMembershipStatusPath}
-          aria-label={`${verified.name}, view My Zonities`}>{verified.name}</ResourceLink>
+          aria-label={`${selected.name}, view My Zonities`}>{selected.name}</ResourceLink>
       </div>}
       {memberships.length > 1 && <label className="workspace-field">{verified ? "Change locality" : "Locality"}
-        <select className="workspace-input" value={verified ? zonityKey(verified) : ""} onChange={event => onSelectZonity(event.target.value)}>
-          {!verified && <option value="">Choose a zonity</option>}
-          {memberships.map(item => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}
+        <select className="workspace-input" value={selected ? zonityKey(selected) : ""} disabled={!!membership.error}
+          onChange={event => onSelectZonity(event.target.value)}>
+          {!selected && <option value="">Choose a zonity</option>}
+          {[...memberships].sort(compareZonityNames).map(item => <option key={zonityKey(item)} value={zonityKey(item)}>{zonityLabel(item)}</option>)}
         </select>
       </label>}
     </div>}
@@ -196,7 +226,7 @@ function ApplicationLandingPage({ selection, onSelectZonity, onJoined }: {
       {canFindZonity && <div><button className="button button--primary" type="button" aria-haspopup="dialog" onClick={event => setJoinOpener(event.currentTarget)}>Find a zonity</button></div>}
     </div>
     {verified && <ActiveOrderSummary zone={verified.zone_id} account={verified.operator_account_id} />}
-    {joinOpener && <NearbyJoinDialog opener={joinOpener} onClose={() => setJoinOpener(null)} onJoined={(result) => {
+    {joinOpener && <NearbyJoinDialog opener={joinOpener} memberships={memberships} onClose={() => setJoinOpener(null)} onJoined={(result) => {
       setJoinOpener(null);
       onJoined(result);
     }} />}
@@ -273,12 +303,14 @@ function MyZonitiesPage({ onJoined }: { onJoined: (result: ZonityJoinResult) => 
         </tbody>
       </table>
     </div>}
-    {joinOpener && <NearbyJoinDialog opener={joinOpener} onClose={() => setJoinOpener(null)} onJoined={onJoined} />}
+    {joinOpener && <NearbyJoinDialog opener={joinOpener} memberships={memberships} onClose={() => setJoinOpener(null)} onJoined={onJoined} />}
   </section>;
 }
 
-function NearbyJoinDialog(props: { opener: HTMLButtonElement; onClose: () => void; onJoined: (result: ZonityJoinResult) => void }): React.JSX.Element {
-  const { zones, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions } = useNearbyDiscovery({ onJoined: props.onJoined });
+type NearbyDiscoveryProps = { memberships?: ActiveMembership[]; onJoined: (result: ZonityJoinResult) => void };
+
+function NearbyJoinDialog(props: NearbyDiscoveryProps & { opener: HTMLButtonElement; onClose: () => void }): React.JSX.Element {
+  const { zones, hasMore, loadMore, loadingMore, pageError, memberZoneIDs, duplicateZoneID, hasJoinableZone, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive, showLocationActions } = useNearbyDiscovery({ onJoined: props.onJoined, memberships: props.memberships });
   const ready = status === "ready" && !locationNeedsSearch && !choosingAnother;
   const showResults = ready && zones.length > 0;
   const showLocationAction = showLocationActions && !choosingAnother && !(ready && zones.length === 0);
@@ -286,7 +318,7 @@ function NearbyJoinDialog(props: { opener: HTMLButtonElement; onClose: () => voi
 
   const actions = (ready || locationNeedsSearch || showLocationAction) && <>
     {locationNeedsSearch && <button className="button button--primary" type="button" onClick={() => { if (location) void findNearby(location, "pinned"); }}>Search this location</button>}
-    {showResults && <button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button>}
+    {showResults && hasJoinableZone && <button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button>}
     {ready && !showResults && <button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button>}
     {showLocationAction && location && <button className="button button--secondary" type="button" onClick={startMapPick}>Choose another location</button>}
     {showLocationAction && !location && <button className="button button--secondary" type="button" onClick={() => void locate()}>Try current location</button>}
@@ -300,21 +332,51 @@ function NearbyJoinDialog(props: { opener: HTMLButtonElement; onClose: () => voi
         <p className="application-location-panel__details">{locationSource === "current" ? "This is your current location" : "Pinned location"} · {formatLocation(location)}.</p>
         {locationNeedsSearch ? <p className="application-location-panel__hint">Location selected. Search this location when you are ready.</p> : <p className="application-location-panel__hint">Move the pin to choose a different place, then search this location.</p>}
       </div> : null}
-      {showResults && <div className="application-zone-list" role="group" aria-label="Nearby zonities">
-        {zones.map((zone) => <label className="application-zone-option" key={zone.id}>
-          <input className="workspace-choice__input" type="radio" name="landing-zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => selectZone(zone.id)} />
-          <span><strong>{zone.name}</strong><small>{nearbyZoneLocationLabel(zone)}</small></span>
-        </label>)}
-      </div>}
+      {showResults && <NearbyZoneChoices name="landing-zone" {...{ zones, hasMore, loadMore, loadingMore, pageError, memberZoneIDs, duplicateZoneID, selected, selectZone, joining }} />}
       {ready && !showResults && <FeedbackMessage tone="empty">There are no zonities within 10 km of this location yet.</FeedbackMessage>}
       {showResults && selected && <MembershipTypeField value={membershipType} onChange={selectMembershipType} disabled={joining} />}
       {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
   </WorkspaceDialog>;
 }
 
-function NearbyDiscoveryPage(props: { onJoined: (result: ZonityJoinResult) => void }): React.JSX.Element {
+function NearbyZoneChoices({ name, zones, hasMore, loadMore, loadingMore, pageError, memberZoneIDs, duplicateZoneID, selected, selectZone, joining }: {
+  name: string; zones: NearbyZone[]; hasMore: boolean; loadMore: () => void; loadingMore: boolean; pageError: string;
+  memberZoneIDs: ReadonlySet<string>; duplicateZoneID: string; selected: string;
+  selectZone: (zoneID: string) => void; joining: boolean;
+}) {
+  const duplicateRow = useRef<HTMLDivElement>(null);
+  const duplicateZone = zones.find(zone => zone.id === duplicateZoneID);
+  useEffect(() => {
+    if (duplicateZone && (document.activeElement === document.body ||
+      document.activeElement?.getAttribute("aria-disabled") === "true")) duplicateRow.current?.focus();
+  }, [duplicateZone]);
+  return <div className="application-zone-list" role="group" aria-label="Nearby zonities">
+    {zones.map(zone => memberZoneIDs.has(zone.id)
+      ? <div className="application-zone-option application-zone-option--member" key={zone.id}
+        tabIndex={zone.id === duplicateZoneID ? -1 : undefined} ref={zone.id === duplicateZoneID ? duplicateRow : undefined}>
+        <Icon name="check-circle" className="h-5 w-5 shrink-0" />
+        <span><strong>{zone.name}</strong><small>Already a member</small></span>
+      </div>
+      : <label className="application-zone-option" key={zone.id}>
+        <input className="workspace-choice__input" type="radio" name={name} value={zone.id}
+          checked={selected === zone.id} disabled={joining} onChange={() => selectZone(zone.id)} />
+        <span><strong>{zone.name}</strong><small>{nearbyZoneLocationLabel(zone)}</small></span>
+      </label>)}
+    {hasMore && <MoreZonities disabled={loadingMore || joining} onClick={loadMore} />}
+    {loadingMore && <FeedbackMessage tone="pending">Loading more Zonities…</FeedbackMessage>}
+    {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
+    <p className="sr-only" role="status" aria-atomic="true">{duplicateZone ? "You are already a member of " + duplicateZone.name + "." : ""}</p>
+  </div>;
+}
+
+function SignedInNearbyDiscoveryPage({ onJoined }: NearbyDiscoveryProps) {
+  const membership = useCustomerMemberships();
+  return <NearbyDiscoveryPage onJoined={onJoined} memberships={membership.data?.memberships} />;
+}
+
+function NearbyDiscoveryPage(props: NearbyDiscoveryProps): React.JSX.Element {
   const discoveryToken = new URLSearchParams(window.location.search).get("token") || "";
-  const { zones, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive } = useNearbyDiscovery({ discoveryToken, locationStorageKey: `zonited-onboarding-location:${discoveryToken || "session"}`, verifySession: true, onJoined: props.onJoined });
+  const { zones, hasMore, loadMore, loadingMore, pageError, memberZoneIDs, duplicateZoneID, hasJoinableZone, status, selected, selectZone, membershipType, selectMembershipType, error, location, locationSource, choosingAnother, locationNeedsSearch, joining, findNearby, locate, join, startMapPick, selectAnother, mapInteractive } = useNearbyDiscovery({ discoveryToken, locationStorageKey: `zonited-onboarding-location:${discoveryToken || "session"}`, verifySession: true, onJoined: props.onJoined, memberships: props.memberships });
   const showResults = status === "ready" && zones.length > 0 && !choosingAnother;
 
   if (status === "joined") return <FeedbackMessage tone="pending">Opening your join result…</FeedbackMessage>;
@@ -339,15 +401,10 @@ function NearbyDiscoveryPage(props: { onJoined: (result: ZonityJoinResult) => vo
       {(status === "locating" || status === "loading") && <FeedbackMessage tone="pending">{status === "locating" ? "Getting your location…" : "Finding zonities near you…"}</FeedbackMessage>}
       {showResults && <Card headingLevel={2} title="Nearby zonities" subtitle="Choose a zonity to request access.">
         <div className="workspace-section">
-          <div className="application-zone-list" role="group" aria-label="Nearby zonities">
-            {zones.map((zone) => <label className="application-zone-option" key={zone.id}>
-              <input className="workspace-choice__input" type="radio" name="zone" value={zone.id} checked={selected === zone.id} disabled={joining} onChange={() => selectZone(zone.id)} />
-              <span><strong>{zone.name}</strong><small>{nearbyZoneLocationLabel(zone)}</small></span>
-            </label>)}
-          </div>
+          <NearbyZoneChoices name="zone" {...{ zones, hasMore, loadMore, loadingMore, pageError, memberZoneIDs, duplicateZoneID, selected, selectZone, joining }} />
           {selected && <MembershipTypeField value={membershipType} onChange={selectMembershipType} disabled={joining} />}
           {error && <FeedbackMessage tone="error">{error}</FeedbackMessage>}
-          <div className="workspace-actions"><button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button></div>
+          {hasJoinableZone && <div className="workspace-actions"><button className="button button--primary" type="button" disabled={!selected || joining} onClick={() => void join()}>Request access</button></div>}
         </div>
       </Card>}
       {status === "ready" && zones.length === 0 && !locationNeedsSearch && !choosingAnother ? <Card headingLevel={2} title="No nearby zonities yet" subtitle="Search another location if you need to look elsewhere."><p>We did not find a public zonity within 10 km of your current location.</p><button className="button button--primary" type="button" onClick={startMapPick}>Choose another location</button></Card> : null}

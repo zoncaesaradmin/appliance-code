@@ -125,7 +125,7 @@ for (const size of [{ width: 320, height: 720 }, { width: 1440, height: 900 }]) 
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation({ latitude: 12.97, longitude: 77.59 });
     await page.route("**/api/app/v1/onboarding/nearby", route => route.fulfill({ json: {
-      zones: [{ id: "greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
+      zones: [{ id: "joinable-greenwood", name: locality, latitude: 12.97, longitude: 77.59, distance_km: 0 }]
     } }));
     await page.setViewportSize(size);
     await page.goto("/app/memberships");

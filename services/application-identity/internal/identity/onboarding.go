@@ -23,6 +23,7 @@ var (
 	ErrInvalidZoneName  = errors.New("invalid zone name")
 	ErrJoinTooFar       = errors.New("join location is outside zone radius")
 	ErrJoinExists       = errors.New("join request already exists")
+	ErrAlreadyMember    = errors.New("already an active zonity member")
 	ErrJoinInactive     = errors.New("zonity membership is no longer active")
 	ErrMembershipType   = errors.New("invalid membership type")
 	ErrMembershipLimit  = errors.New("active membership type limit reached")
@@ -130,7 +131,11 @@ func (s *Service) ResolveChannelDiscovery(ctx context.Context, request ChannelSe
 }
 
 func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken string, latitude, longitude, radiusKM float64) ([]Zone, Principal, error) {
-	if !validCoordinates(latitude, longitude) || radiusKM <= 0 || radiusKM > onboardingRadiusKM {
+	return s.nearby(ctx, sessionToken, discoveryToken, latitude, longitude, radiusKM, maxNearbyResults, 0)
+}
+
+func (s *Service) nearby(ctx context.Context, sessionToken, discoveryToken string, latitude, longitude, radiusKM float64, limit, offset int) ([]Zone, Principal, error) {
+	if !validCoordinates(latitude, longitude) || radiusKM <= 0 || radiusKM > onboardingRadiusKM || offset < 0 || offset > 100000 {
 		return nil, Principal{}, ErrInvalidLocation
 	}
 	principal, err := s.principalForOnboarding(ctx, sessionToken, discoveryToken)
@@ -140,7 +145,7 @@ func (s *Service) Nearby(ctx context.Context, sessionToken, discoveryToken strin
 	if s.geoZoneReader == nil {
 		return nil, Principal{}, errors.New("Geo zone discovery is unavailable")
 	}
-	zones, err := s.geoZoneReader.NearbyZones(ctx, principal.OperatorAccountID, latitude, longitude, radiusKM, maxNearbyResults)
+	zones, err := s.geoZoneReader.NearbyZones(ctx, principal.OperatorAccountID, latitude, longitude, radiusKM, limit, offset)
 	return zones, principal, err
 }
 

@@ -16,6 +16,7 @@ import { OutreachPage } from "../pages/OutreachPage";
 import { OperatorProvidersPage } from "../pages/OperatorProvidersPage";
 import { OperatorUsersPage } from "../pages/OperatorUsersPage";
 import { OperatorHomePage } from "../pages/OperatorHomePage";
+import { OperatorAdvertisementsPage } from "../pages/OperatorAdvertisementsPage";
 import { ControlPlaneUsersPage } from "../pages/ControlPlaneUsersPage";
 import type { Session } from "../types";
 
@@ -44,6 +45,9 @@ export function RouteView(props: {
   }
   if (props.pathname.startsWith("/operator/providers") || props.pathname.startsWith("/operator/offerings")) {
     return <OperatorProvidersPage pathname={props.pathname} />;
+  }
+  if (props.pathname === "/operator/advertisements") {
+    return <OperatorAdvertisementsPage />;
   }
   if (props.pathname === "/operator/users" || props.pathname.startsWith("/operator/users/")) {
     return <OperatorUsersPage pathname={props.pathname} permissions={props.session.permissions} />;

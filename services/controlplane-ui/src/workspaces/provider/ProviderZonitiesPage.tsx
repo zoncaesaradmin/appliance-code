@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "../../components/Icon";
 import { ResourceLink } from "../../platform/ResourceLink";
 import { ActionFeedback, FeedbackMessage, ResourceState } from "../../platform/components/AsyncFeedback";
+import { compareZonityDistances, MoreZonities, zonityDistance } from "../../platform/components/ZonityPicker";
 import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { StatusBadge } from "../../platform/components/StatusBadge";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
@@ -48,6 +49,7 @@ function ProviderZonityList({ providerID, timeZone, search }: { providerID: stri
   });
   const action = useAction();
   const [changedZone, setChangedZone] = useState("");
+  const [scheduleSaved, setScheduleSaved] = useState("");
   const [schedule, setSchedule] = useState<{ zone: Zonity; opener: HTMLButtonElement }>();
   const offerings = catalog.data?.filter(offering => offering.menu_enabled && (offering.enabled || offering.participation)) ?? [];
   const configured = new Map<string, Set<string>>();
@@ -72,12 +74,10 @@ function ProviderZonityList({ providerID, timeZone, search }: { providerID: stri
 
   const ready = !!coverage.data && !!catalog.data;
   const nearbyIDs = new Set(options.map(zone => zone.id));
-  const outside = coverage.data?.outside_range.filter(zone => !nearbyIDs.has(zone.id)).sort((a, b) =>
-    (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity) || a.id.localeCompare(b.id)) ?? [];
-  const zonities = [...options, ...outside];
-  const outsideIDs = new Set(outside.map(zone => zone.id));
+  const retained = coverage.data?.outside_range.filter(zone => !nearbyIDs.has(zone.id)) ?? [];
+  const zonities = [...options, ...retained].sort(compareZonityDistances);
   const disabled = action.working || !canManage || !!coverage.error || coverage.refreshing || catalog.refreshing;
-  const feedback = <ActionFeedback {...action} resourceReportsRefresh />;
+  const feedback = <ActionFeedback {...action} resourceReportsRefresh announceSuccessOnly />;
   return <div className="offering-menu-stack">
     <div className="workspace-actions provider-coverage__context">
       <span className="workspace-muted">Serving radius · {search.radius_km} km</span>
@@ -87,26 +87,35 @@ function ProviderZonityList({ providerID, timeZone, search }: { providerID: stri
     <ResourceState {...catalog} label="products and services" />
     <ResourceState {...coverage} label="zonity coverage" />
     {ready && !!zonities.length && <ul className="provider-resource-list" aria-label="Zonities">
-      {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone} outside={outsideIDs.has(zone.id)}
+      {zonities.map(zone => <ZonityCoverageRow key={zone.id} zone={zone}
         offerings={offerings} configured={configured.get(zone.id)} disabled={disabled}
         onToggle={(slug, enabled) => setEnabled(zone.id, slug, enabled)}
-        onSchedule={canManage ? opener => setSchedule({ zone, opener }) : undefined}
-        feedback={zone.id === changedZone ? feedback : undefined} />)}
+        onSchedule={canManage ? opener => {
+          setScheduleSaved("");
+          setSchedule({ zone, opener });
+        } : undefined}
+        feedback={<>
+          {zone.id === changedZone && feedback}
+          <ActionFeedback message={scheduleSaved === zone.id ? "Delivery schedule saved." : ""} temporarySuccess />
+        </>} />)}
     </ul>}
     {ready && resource.data?.total === 0 && !resource.error && !coverage.error && !catalog.error &&
       !resource.refreshing && !coverage.refreshing && !catalog.refreshing && !zonities.length && !hasMore &&
       <FeedbackMessage tone="empty">No zonities in this search range.</FeedbackMessage>}
-    {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
+    {ready && hasMore && !resource.error && <MoreZonities disabled={loadingMore || resource.refreshing} onClick={loadMore} />}
     {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
     {(!ready || !zonities.some(zone => zone.id === changedZone)) && feedback}
     {schedule && <WaterScheduleEditor provider={providerID} timeZone={timeZone} zonity={schedule.zone} opener={schedule.opener}
-      onClose={() => setSchedule(undefined)} />}
+      onClose={() => setSchedule(undefined)} onSaved={() => {
+        setScheduleSaved(schedule.zone.id);
+        setSchedule(undefined);
+      }} />}
   </div>;
 }
 
-function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onToggle, onSchedule, feedback }: {
+function ZonityCoverageRow({ zone, offerings, configured, disabled, onToggle, onSchedule, feedback }: {
   zone: Zonity; offerings: CatalogOffering[]; configured?: Set<string>; disabled: boolean;
-  outside: boolean; onToggle: (slug: string, enabled: boolean) => void;
+  onToggle: (slug: string, enabled: boolean) => void;
   onSchedule?: (opener: HTMLButtonElement) => void; feedback?: React.ReactNode;
 }) {
   const enabledCount = offerings.filter(offering => configured?.has(offering.slug) && isEnabledMenuOffering(offering)).length;
@@ -117,9 +126,8 @@ function ZonityCoverageRow({ zone, outside, offerings, configured, disabled, onT
         <span className="provider-zonity-card__name">
           <strong>{zone.name}</strong>
           {zone.distance_km !== undefined && <span className="workspace-muted">
-            {new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zone.distance_km)} km to centre
+            {zonityDistance(zone.distance_km)}
           </span>}
-          {outside && <span className="workspace-muted">Outside serving radius</span>}
         </span>
         <StatusBadge status={serving ? "enabled" : "disabled"} label={`${enabledCount} enabled`} />
         <span className="sr-only">{enabledCount === 1 ? " item" : " items"}</span>

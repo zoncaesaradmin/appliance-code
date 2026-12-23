@@ -108,6 +108,9 @@ authorization is resolved through provider-svc, never a copied membership table.
 | POST | /api/v1/operator/offering-access-requests/{id} | Decide using status, version, and optional reason; actor/scope come from authentication. |
 | GET | /api/v1/operator/offerings | Read all platform definitions with this operator's availability/version. |
 | PUT | /api/v1/operator/offerings | Replace the complete availability catalog atomically, supplying each row's slug, enabled and version. |
+| GET | /api/offering/v1/advertisements?geo_zone_id=... | Read the selected Zonity's dashboard advertisements for a member of that Zonity. |
+| GET | /api/v1/operator/advertisements | Read the operator advertisement library, seeding the platform starter ads once. |
+| PUT | /api/v1/operator/zonities/{zonityID}/advertisements | Replace the ordered advertisement list for one owned Zonity. An empty list is a saved choice. |
 
 The catalog is embedded at
 services/offering-svc/internal/foundation/catalog.yaml. Definitions are distinct

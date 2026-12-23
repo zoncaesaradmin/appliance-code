@@ -104,7 +104,7 @@ export function ProviderSettingsPage({ fromCoverage, edits, setEdits }: {
         </>;
       }}
     >
-      <ActionFeedback {...save} />
+      <ActionFeedback {...save} temporarySuccess />
     </SettingsForm> : <p>Only provider admins can manage these settings.</p>}
   </section>;
 }

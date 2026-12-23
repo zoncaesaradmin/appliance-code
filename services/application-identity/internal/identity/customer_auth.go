@@ -65,7 +65,10 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 	case application && applicationMethod(method):
 		// Session-only application gate. The mounted module owns record,
 		// participation and domain authorization; no order scope is granted.
-	case (uri.Path == "/api/offering/v1/offerings" || uri.Path == "/api/offering/v1/menus") && method == http.MethodGet:
+	case (uri.Path == "/api/offering/v1/offerings" || uri.Path == "/api/offering/v1/menus" || uri.Path == "/api/offering/v1/advertisements") && method == http.MethodGet:
+	case strings.HasPrefix(uri.Path, "/api/offering/v1/advertisements/") && strings.HasSuffix(uri.Path, "/image") && method == http.MethodGet &&
+		strings.TrimSuffix(strings.TrimPrefix(uri.Path, "/api/offering/v1/advertisements/"), "/image") != "" &&
+		!strings.Contains(strings.TrimSuffix(strings.TrimPrefix(uri.Path, "/api/offering/v1/advertisements/"), "/image"), "/"):
 	case uri.Path == "/api/offering/v1/cart" && (method == http.MethodGet || method == http.MethodPut):
 	case uri.Path == "/api/offering/v1/purchases" && (method == http.MethodGet || method == http.MethodPost || method == http.MethodPatch):
 	case uri.Path == "/api/offering/v1/water-khata" && method == http.MethodGet:

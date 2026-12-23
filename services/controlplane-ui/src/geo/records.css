@@ -252,6 +252,21 @@ main.records-main {
 .records-table th:nth-child(5) { width: 12%; }
 .records-table th:nth-child(6) { width: 14%; }
 
+.registry-table th:nth-child(1) { width: 5%; }
+.registry-table th:nth-child(2) { width: 16%; }
+.registry-table th:nth-child(3) { width: 11%; }
+.registry-table th:nth-child(4) { width: 14%; }
+.registry-table th:nth-child(5),
+.registry-table th:nth-child(6) { width: 16%; }
+.registry-table th:nth-child(7) { width: 10%; }
+.registry-table th:nth-child(8) { width: 12%; }
+
+.registry-table td,
+.registry-table th { overflow-wrap: anywhere; }
+.registry-table td.record-coordinate,
+.registry-table td.record-number { white-space: normal; }
+.registry-table .record-field-label { display: none; }
+
 .records-table td {
   padding: 15px 18px;
   border-bottom: 1px solid var(--records-row-line);
@@ -486,6 +501,72 @@ main.records-main {
   .records-table td {
     padding-inline: 14px;
   }
+
+  .registry-table,
+  .registry-table thead,
+  .registry-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .registry-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px 18px;
+    border-top: 1px solid var(--records-line);
+  }
+
+  .registry-table thead tr { background: oklch(97.5% 0.008 185); }
+  .registry-table thead th:not(.record-select-heading) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .registry-table th.record-select-heading,
+  .registry-table td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .registry-table th.record-select-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-column: 1 / -1;
+    min-height: 28px;
+  }
+  .registry-table #records-select-all { inline-size: 20px; block-size: 20px; margin: 0; flex: none; }
+  .registry-table td:nth-child(3) { display: block; }
+  .registry-table td.record-number { text-align: left; }
+
+  .registry-table td.record-select {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+  }
+  .registry-table .record-select input { width: 24px; height: 24px; }
+
+  .registry-table td.record-name { grid-area: 1 / 1; }
+  .registry-table td.record-coordinate,
+  .registry-table td.record-id,
+  .registry-table td.records-empty { grid-column: 1 / -1; }
+
+  .registry-table .record-field-label {
+    display: block;
+    font: 600 11px/1.4 system-ui, sans-serif;
+    letter-spacing: normal;
+    color: var(--records-muted);
+    text-transform: none;
+  }
+  .registry-table .record-field-value { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {

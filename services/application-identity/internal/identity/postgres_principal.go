@@ -120,6 +120,17 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("load join zone: %w", err)
 	}
+	var sameZone, sameType bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND zone_id = $2),
+		       EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND membership_type = $3)`,
+		userID, zoneID, membershipType,
+	).Scan(&sameZone, &sameType); err != nil {
+		return JoinRequest{}, fmt.Errorf("check active customer memberships: %w", err)
+	}
+	if sameZone {
+		return JoinRequest{}, ErrAlreadyMember
+	}
 	const (
 		adminReviewMode = "admin_review"
 		noAdminMode     = "auto_no_admin"
@@ -150,19 +161,17 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType)
 	request.ZoneType = zoneType
 	if errors.Is(err, sql.ErrNoRows) {
-		// A retry reads the original decision without granting membership again.
-		var activeMembership bool
+		// Pending and rejected requests retain their original decision on retry.
 		err = tx.QueryRowContext(ctx, `
-			SELECT r.zone_id, r.status, r.approval_mode, COALESCE(r.membership_type, ''), COALESCE(m.status = 'active', false)
-			FROM identity_zone_join_requests r
-			LEFT JOIN identity_zone_memberships m USING (user_id, operator_account_id, zone_id)
-			WHERE r.user_id = $1 AND r.operator_account_id = $2 AND r.zone_id = $3`,
+			SELECT zone_id, status, approval_mode, COALESCE(membership_type, '')
+			FROM identity_zone_join_requests
+			WHERE user_id = $1 AND operator_account_id = $2 AND zone_id = $3`,
 			userID, operatorAccountID, zoneID,
-		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType, &activeMembership)
+		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType)
 		if err != nil {
 			return JoinRequest{}, fmt.Errorf("read existing zone join request: %w", err)
 		}
-		if request.Status == "approved" && !activeMembership {
+		if request.Status == "approved" {
 			return JoinRequest{}, ErrJoinInactive
 		}
 		if request.MembershipType != "" && request.MembershipType != membershipType {
@@ -172,17 +181,6 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
-	}
-	var sameZone, sameType bool
-	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND zone_id = $2),
-		       EXISTS (SELECT 1 FROM identity_zone_memberships WHERE user_id = $1 AND status = 'active' AND membership_type = $3)`,
-		userID, zoneID, membershipType,
-	).Scan(&sameZone, &sameType); err != nil {
-		return JoinRequest{}, fmt.Errorf("check active customer memberships: %w", err)
-	}
-	if sameZone {
-		return JoinRequest{}, ErrMembershipLinked
 	}
 	if sameType {
 		return JoinRequest{}, ErrMembershipLimit

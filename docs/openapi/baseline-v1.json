@@ -735,7 +735,7 @@
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /internal/v1/geodata/zones/nearby"
       },
-      "wireSha256": "470a4f706b7bb7891c882172e4062b6a8e57330ff4e67776eb678f3214977a10"
+      "wireSha256": "d6a37ef2478371f6fcf50614bf1f0cd711e235230c097ac7216087dceb12dd3f"
     },
     {
       "operationId": "findNearbyOnboardingZones",
@@ -751,7 +751,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/nearby"
       },
-      "wireSha256": "28b6e3c9b7e80141f3803d1ee48b5434de5a732a6bdf353dc323b255b0730ffd"
+      "wireSha256": "a1608383273e2fce6cc3edcfb28819acf8f3f0dd4b4e63634945216628ac4f57"
     },
     {
       "operationId": "findProviderMenuZonities",
@@ -770,7 +770,7 @@
         "file": "services/offering-svc/internal/httpapi/handler.go",
         "registration": "/api/provider/v1/offering/menu-zonities"
       },
-      "wireSha256": "b06fa8eca0c5677d41d248d4bbdd9714e14b05b30d305b93bd44c18791f8c52a"
+      "wireSha256": "3943bf655edfcb1c48ef6a3051c92e54ed2b702be4435434dbd19cf8429d6243"
     },
     {
       "operationId": "getApplianceIdentity",

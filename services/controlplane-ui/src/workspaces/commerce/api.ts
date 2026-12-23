@@ -54,6 +54,7 @@ export const commerceAPI = {
   }),
   saveFeedback: (body: operations["saveCustomerOrderFeedback"]["requestBody"]["content"]["application/json"]) => call<void>("customer", "purchases", {}, { method: "PATCH", body }),
   activity: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor }, { signal }),
+  advertisements: (zone: string, signal?: AbortSignal) => call<components["schemas"]["CustomerAdvertisementPage"]>("customer", "advertisements", { geo_zone_id: zone }, { signal }),
   deliveryUpdates: (cursor = "", signal?: AbortSignal) => call<OrderPage>("customer", "purchases", { cursor, delivery_updates: "true" }, { signal }),
   cancelChangedDelivery: (order: string) => call<void>("customer", `orders/${encodeURIComponent(order)}`, {}, {
     method: "PATCH", body: { status: "cancelled" }
@@ -68,7 +69,8 @@ export const commerceAPI = {
     }
   }, signal),
   nearbyZonities: (provider: string, offset: number, selected: string[], signal?: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, nearby: "true", offset: String(offset), selected: selected.join(",") }, { signal }),
-  pricingZonities: (provider: string, query: string, signal: AbortSignal) => call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, q: query }, { signal }),
+  pricingZonities: (provider: string, item: string, offset: number, signal?: AbortSignal) =>
+    call<components["schemas"]["OfferingZonityPage"]>("provider", "menu-zonities", { provider_id: provider, item_id: item, offset: String(offset) }, { signal }),
   zonityPriceOverrides: (provider: string, item: string, signal: AbortSignal) => collectPages(async cursor => {
     const page = await call<ZonityPricePage>("provider", "menu-zonity-prices", { provider_id: provider, item_id: item, cursor: cursor ?? "" }, { signal });
     return { items: page.overrides, nextCursor: page.next_cursor };

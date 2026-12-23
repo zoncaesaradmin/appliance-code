@@ -83,6 +83,7 @@ const memberMessages = new Set([
   "Choose a membership type.",
   "You already have an active membership of this type in another zonity.",
   "You already have a membership or join request for this zonity.",
+  "You are already a member of this Zonity.",
   "Could not submit the zone request.",
   "Enter a zone name between 2 and 100 characters.",
   "Sign in before requesting a new zonity.",
@@ -140,13 +141,14 @@ export const applicationAuth = {
       body: "{}"
     }));
   },
-  async nearby(latitude: number, longitude: number, discoveryToken = ""): Promise<{ zones: NearbyZone[] }> {
-    const result = await request<{ zones?: unknown }>("/api/app/v1/onboarding/nearby", "Could not find nearby zonities.", {
+  async nearby(latitude: number, longitude: number, discoveryToken = "", offset = 0): Promise<{ zones: NearbyZone[]; next_offset?: number }> {
+    const result = await request<{ zones?: unknown; next_offset?: number }>("/api/app/v1/onboarding/nearby", "Could not find nearby zonities.", {
       method: "POST",
       headers: { Origin: window.location.origin },
-      body: JSON.stringify({ latitude, longitude, radius_km: 10, ...(discoveryToken ? { discovery_token: discoveryToken } : {}) })
+      body: JSON.stringify({ latitude, longitude, radius_km: 10, ...(offset ? { offset } : {}), ...(discoveryToken ? { discovery_token: discoveryToken } : {}) })
     });
-    return { zones: normalizeNearbyZones(result?.zones) };
+    const next = result?.next_offset;
+    return { zones: normalizeNearbyZones(result?.zones), ...(next != null && Number.isInteger(next) && next > offset ? { next_offset: next } : {}) };
   },
   join(zoneID: string, latitude: number, longitude: number, membershipType: MembershipType): Promise<{ zone_id: string; status: string; approval_mode: string; membership_type?: MembershipType }> {
     return request<{ zone_id: string; status: string; approval_mode: string; membership_type?: MembershipType }>("/api/app/v1/onboarding/join", "Could not submit the join request.", {

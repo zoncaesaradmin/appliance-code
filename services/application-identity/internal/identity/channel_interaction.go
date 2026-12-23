@@ -224,6 +224,10 @@ func (s *Service) handleChannelInput(ctx context.Context, token string, input Ch
 			current.State = channelStateAwaitingLocation
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: fmt.Sprintf("That location is more than %g km from the zonity center.", onboardingRadiusKM)}, locationRequestAction()}}, current
 		}
+		if errors.Is(err, ErrAlreadyMember) {
+			current.State = channelStateMember
+			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "You are already a member of this Zonity."}, serviceMenuActions()[0]}}, current
+		}
 		if errors.Is(err, ErrJoinInactive) {
 			return ChannelInteractionResult{Actions: []ChannelAction{{Kind: "text", Text: "Your membership in this zonity is no longer active."}}}, current
 		}

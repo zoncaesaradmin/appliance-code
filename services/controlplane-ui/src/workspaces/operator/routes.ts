@@ -3,6 +3,7 @@ export const operatorRoutes = {
   "/operator/providers": { page: "providers", label: "Providers" },
   "/operator/providers/requests": { page: "requests", label: "Access requests" },
   "/operator/offerings": { page: "offerings", label: "Catalog" },
+  "/operator/advertisements": { page: "advertisements", label: "Advertisements" },
   "/operator/outreach": { page: "outreach", label: "Outreach" }
 } as const;
 export const operatorNavigation = Object.entries(operatorRoutes).map(([path, { label }]) => ({ path, label }));

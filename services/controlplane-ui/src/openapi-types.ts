@@ -1703,6 +1703,40 @@ export interface paths {
         patch: operations["cancelCustomerChangedWaterOrder"];
         trace?: never;
     };
+    "/api/offering/v1/advertisements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the selected Zonity dashboard advertisements */
+        get: operations["listCustomerAdvertisements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offering/v1/advertisements/{advertisementID}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an advertisement image visible in the selected Zonity */
+        get: operations["getCustomerAdvertisementImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/v1/auth/capabilities": {
         parameters: {
             query?: never;
@@ -1804,7 +1838,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Find up to five nearby visible zonities
+         * List nearby visible Zonities in distance order
          * @description Discovery token in body takes precedence over cookie. Exact customer Origin and rate limiter required; strict JSON up to 4096 bytes. Radius zero or omitted defaults to 10 km; valid search radius is at most 10 km.
          */
         post: operations["findNearbyOnboardingZones"];
@@ -1842,7 +1876,7 @@ export interface paths {
         put?: never;
         /**
          * Request membership of a nearby zonity
-         * @description Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. Approval rules still apply. An existing request is returned with its original decision. An approved request can be reused only while its membership is active. A customer can have one active resident membership and one active non-resident membership in different zonities.
+         * @description Discovery token alone cannot authorize joining. The submitted location must be within 10 km of the authoritative center of a zonity visible to the customer, matching the maximum nearby search radius. The service records the submitted point and time of the first request for this zonity. Retries preserve that record. A pending or declined request is returned with its original decision. An active member receives an already_member conflict regardless of the submitted membership type. A revoked membership cannot be restored by retrying the join request. A customer can have one active resident membership and one active non-resident membership in different zonities.
          */
         post: operations["requestCustomerZoneMembership"];
         delete?: never;
@@ -2971,6 +3005,85 @@ export interface paths {
         get: operations["listOfferingCatalog"];
         /** Replace enabled state for each offering and eligible provider type */
         put: operations["updateOfferingCatalog"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/advertisements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the operator advertisement library */
+        get: operations["listOperatorAdvertisements"];
+        put?: never;
+        /** Create an advertisement in the operator library */
+        post: operations["createOperatorAdvertisement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/advertisements/{advertisementID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        /** Read one library advertisement */
+        get: operations["getOperatorAdvertisement"];
+        put?: never;
+        post?: never;
+        /** Delete a library advertisement and its Zonity assignments */
+        delete: operations["deleteOperatorAdvertisement"];
+        options?: never;
+        head?: never;
+        /** Update one library advertisement */
+        patch: operations["updateOperatorAdvertisement"];
+        trace?: never;
+    };
+    "/api/v1/operator/advertisements/{advertisementID}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        /** Read a library advertisement image */
+        get: operations["getOperatorAdvertisementImage"];
+        /** Replace a library advertisement image */
+        put: operations["replaceOperatorAdvertisementImage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/zonities/{zonityID}/advertisements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zonityID: string;
+            };
+            cookie?: never;
+        };
+        /** Read the ordered advertisement list for one owned Zonity */
+        get: operations["listOperatorZonityAdvertisements"];
+        /** Replace the ordered advertisement list for one owned Zonity */
+        put: operations["replaceOperatorZonityAdvertisements"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4419,6 +4532,17 @@ export interface components {
                 message: string;
             }[];
         };
+        CustomerAdvertisement: {
+            id: string;
+            title: string;
+            href: string;
+            sponsored: boolean;
+            image_url: string;
+        };
+        CustomerAdvertisementPage: {
+            geo_zone_id: string;
+            advertisements: components["schemas"]["CustomerAdvertisement"][];
+        };
         GeoPosition: [
             number,
             number
@@ -4912,6 +5036,61 @@ export interface components {
             zonities: components["schemas"]["OperatorZonityAdministrator"][];
             next_offset?: number;
             previous_offset?: number;
+        };
+        OperatorAdvertisement: {
+            id: string;
+            title: string;
+            href: string;
+            enabled: boolean;
+            sponsored: boolean;
+            has_image: boolean;
+            image_url?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        OperatorAdvertisementPage: {
+            advertisements: components["schemas"]["OperatorAdvertisement"][];
+        };
+        OperatorAdvertisementCreate: {
+            title: string;
+            href: string;
+            enabled?: boolean;
+            sponsored?: boolean;
+        };
+        OperatorAdvertisementUpdate: {
+            title?: string;
+            href?: string;
+            enabled?: boolean;
+            sponsored?: boolean;
+            /** Format: int64 */
+            version: number;
+        };
+        OperatorZonityAdvertisement: {
+            id: string;
+            title: string;
+            href: string;
+            enabled: boolean;
+            sponsored: boolean;
+            has_image: boolean;
+            image_url?: string;
+            /** Format: int64 */
+            version: number;
+            sort_order: number;
+            assigned: boolean;
+        };
+        OperatorZonityAdvertisementSet: {
+            geo_zone_id: string;
+            /** Format: int64 */
+            version: number;
+            advertisements: components["schemas"]["OperatorZonityAdvertisement"][];
+        };
+        OperatorZonityAdvertisementChange: {
+            /** Format: int64 */
+            version: number;
+            advertisements: {
+                id: string;
+                enabled?: boolean;
+            }[];
         };
         /** Format: uuid */
         ProviderSetupZonityID: string;
@@ -8564,6 +8743,103 @@ export interface operations {
             };
         };
     };
+    listCustomerAdvertisements: {
+        parameters: {
+            query: {
+                geo_zone_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered advertisements visible in the selected Zonity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAdvertisementPage"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCustomerAdvertisementImage: {
+        parameters: {
+            query: {
+                geo_zone_id: string;
+            };
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advertisement image bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement is not visible in this Zonity. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authoritative dependency unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getCustomerAuthCapabilities: {
         parameters: {
             query?: never;
@@ -8675,11 +8951,12 @@ export interface operations {
                     longitude?: number;
                     /** @default 10 */
                     radius_km?: number;
+                    offset?: number;
                 };
             };
         };
         responses: {
-            /** @description Nearby physical zonities and resolved subject. */
+            /** @description Up to five nearby Zonities and an offset when more are available for the same location and radius. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8687,6 +8964,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         zones: components["schemas"]["OnboardingZone"][];
+                        next_offset?: number;
                         application_user_id: string;
                         audience: string;
                     };
@@ -8759,7 +9037,7 @@ export interface operations {
             400: components["responses"]["ApplicationAuthInvalid"];
             401: components["responses"]["ApplicationAuthUnauthorized"];
             403: components["responses"]["ApplicationAuthForbidden"];
-            /** @description An existing membership or request conflicts with the selected zonity or membership type. */
+            /** @description The customer already has an active membership in this zonity (code already_member), or an existing membership or request conflicts with the selected membership type. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9099,6 +9377,7 @@ export interface operations {
                 longitude: number;
                 radius_km: number;
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 /** @description Trusted service-selected account; omitted/empty defaults default-operator-account. */
@@ -11299,6 +11578,8 @@ export interface operations {
         parameters: {
             query: {
                 provider_id: string;
+                /** @description List served Zonities where the Water Can variant has no price override in its current currency. This mode takes precedence over q, nearby, and selected. It orders by distance from the saved provider location, including served Zonities outside the radius, or by name when no location is saved. */
+                item_id?: string;
                 q?: string;
                 offset?: number;
                 /** @description Use the selected provider's saved zonity search settings and order by distance. */
@@ -12805,6 +13086,371 @@ export interface operations {
                 };
             };
             /** @description Offering catalog entry is disabled for an existing downstream operation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listOperatorAdvertisements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advertisement library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAdvertisementPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createOperatorAdvertisement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAdvertisementCreate"];
+            };
+        };
+        responses: {
+            /** @description Created advertisement. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAdvertisement"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOperatorAdvertisement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advertisement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAdvertisement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteOperatorAdvertisement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advertisement deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateOperatorAdvertisement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAdvertisementUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated advertisement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAdvertisement"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Version conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOperatorAdvertisementImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Advertisement image bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement image not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replaceOperatorAdvertisementImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advertisementID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Advertisement after the image replacement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAdvertisement"];
+                };
+            };
+            /** @description Invalid image. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listOperatorZonityAdvertisements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zonityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zonity advertisement list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorZonityAdvertisementSet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replaceOperatorZonityAdvertisements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zonityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorZonityAdvertisementChange"];
+            };
+        };
+        responses: {
+            /** @description Saved Zonity advertisement list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorZonityAdvertisementSet"];
+                };
+            };
+            /** @description Invalid request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Advertisement not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Version conflict. */
             409: {
                 headers: {
                     [name: string]: unknown;

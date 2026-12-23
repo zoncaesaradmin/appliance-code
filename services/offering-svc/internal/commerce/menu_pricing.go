@@ -1,10 +1,12 @@
 package commerce
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,6 +161,105 @@ func (s *PostgresStore) ListZonityPrices(ctx context.Context, actor, provider, i
 		price.Name = zone.Name
 	}
 	return page, nil
+}
+
+func (s *PostgresStore) PricingZonities(ctx context.Context, actor, provider, item string, offset int) (ZonityPage, error) {
+	if !idPattern.MatchString(provider) || !idPattern.MatchString(item) || offset < 0 || offset > 100000 {
+		return ZonityPage{}, foundation.ErrInvalid
+	}
+	account, settings, err := s.resolveZonitySearch(ctx, actor, provider)
+	if err != nil {
+		return ZonityPage{}, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT c.geo_zone_id FROM `+menuTables+`
+		LEFT JOIN offering_effective_menu_coverage c ON c.item_id=o.id AND NOT EXISTS (
+			SELECT 1 FROM offering_menu_zonity_prices z WHERE z.item_id=o.id AND z.geo_zone_id=c.geo_zone_id AND z.currency=o.currency
+		)
+		WHERE p.operator_account_id=$1 AND p.provider_id=$2 AND p.catalog_slug=$3 AND o.id=$4 AND o.active`,
+		account, provider, waterCanSlug, item)
+	if err != nil {
+		return ZonityPage{}, err
+	}
+	defer rows.Close()
+	found := false
+	var ids []string
+	for rows.Next() {
+		found = true
+		var id sql.NullString
+		if err := rows.Scan(&id); err != nil {
+			return ZonityPage{}, err
+		}
+		if id.Valid {
+			ids = append(ids, id.String)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return ZonityPage{}, err
+	}
+	if !found {
+		return ZonityPage{}, foundation.ErrNotFound
+	}
+	zones, err := s.pricingZoneDetails(ctx, account, ids, settings)
+	if err != nil {
+		return ZonityPage{}, err
+	}
+	slices.SortFunc(zones, func(a, b ZonityOption) int {
+		if a.DistanceKM != nil && b.DistanceKM != nil {
+			if byDistance := cmp.Compare(*a.DistanceKM, *b.DistanceKM); byDistance != 0 {
+				return byDistance
+			}
+		} else if a.DistanceKM != nil {
+			return -1
+		} else if b.DistanceKM != nil {
+			return 1
+		}
+		if byName := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); byName != 0 {
+			return byName
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	const pageSize = 12
+	start := min(offset, len(zones))
+	page := ZonityPage{Zonities: zones[start:min(start+pageSize, len(zones))], Total: len(zones)}
+	if settings != nil {
+		page.RadiusKM = int(settings.RadiusKM)
+	}
+	return page, nil
+}
+
+func (s *PostgresStore) pricingZoneDetails(ctx context.Context, account string, ids []string, settings *foundation.ZonitySearch) ([]ZonityOption, error) {
+	zones := make([]ZonityOption, 0, len(ids))
+	if len(ids) == 0 {
+		return zones, nil
+	}
+	if settings != nil {
+		for batch := range slices.Chunk(ids, 100) {
+			page, err := s.nearbyMenuZonities(ctx, account, *settings, 0, batch)
+			if err != nil {
+				return nil, err
+			}
+			// Selected coverage includes any still-served Zonities beyond the radius.
+			zones = append(zones, page.Selected...)
+		}
+		return zones, nil
+	}
+	directory, ok := s.zones.(interface {
+		Zonity(context.Context, string, string) (ZonityOption, error)
+	})
+	if !ok {
+		return nil, foundation.ErrUnavailable
+	}
+	for _, id := range ids {
+		zone, err := directory.Zonity(ctx, account, id)
+		if errors.Is(err, foundation.ErrNotFound) || errors.Is(err, foundation.ErrForbidden) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		zones = append(zones, zone)
+	}
+	return zones, nil
 }
 
 type pricingTarget struct {

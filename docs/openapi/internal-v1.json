@@ -4051,6 +4051,58 @@
           }
         }
       },
+      "CustomerAdvertisement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "href",
+          "sponsored",
+          "image_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "sponsored": {
+            "type": "boolean"
+          },
+          "image_url": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomerAdvertisementPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "geo_zone_id",
+          "advertisements"
+        ],
+        "properties": {
+          "geo_zone_id": {
+            "type": "string"
+          },
+          "advertisements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerAdvertisement"
+            }
+          }
+        }
+      },
       "GeoPosition": {
         "type": "array",
         "minItems": 2,
@@ -5981,6 +6033,225 @@
           }
         }
       },
+      "OperatorAdvertisement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "href",
+          "enabled",
+          "sponsored",
+          "has_image",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sponsored": {
+            "type": "boolean"
+          },
+          "has_image": {
+            "type": "boolean"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OperatorAdvertisementPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "advertisements"
+        ],
+        "properties": {
+          "advertisements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAdvertisement"
+            }
+          }
+        }
+      },
+      "OperatorAdvertisementCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "href"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sponsored": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorAdvertisementUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sponsored": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorZonityAdvertisement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "href",
+          "enabled",
+          "sponsored",
+          "has_image",
+          "version",
+          "sort_order",
+          "assigned"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sponsored": {
+            "type": "boolean"
+          },
+          "has_image": {
+            "type": "boolean"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "assigned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorZonityAdvertisementSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "geo_zone_id",
+          "version",
+          "advertisements"
+        ],
+        "properties": {
+          "geo_zone_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "advertisements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorZonityAdvertisement"
+            }
+          }
+        }
+      },
+      "OperatorZonityAdvertisementChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "advertisements"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "advertisements": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{32}$"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
       "ProviderSetupZonityID": {
         "type": "string",
         "format": "uuid",
@@ -6340,6 +6611,15 @@
               "minimum": 1,
               "maximum": 100,
               "default": 5
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
             }
           }
         ],

@@ -6,5 +6,9 @@ export const operatorResources = {
   catalog: ["operator", "catalog"] as const,
   requests: ["operator", "requests"] as const,
   requestPage: (cursor?: string, status = "", limit = 50) => ["operator", "requests", status, limit, cursor || ""] as const,
-  users: ["operator", "users"] as const
+  users: ["operator", "users"] as const,
+  advertisements: ["operator", "advertisements"] as const,
+  advertisementZonities: ["operator", "advertisement-zonities"] as const,
+  zonityAdvertisementLists: ["operator", "zonity-advertisements"] as const,
+  zonityAdvertisements: (zonityID: string) => ["operator", "zonity-advertisements", zonityID] as const
 };

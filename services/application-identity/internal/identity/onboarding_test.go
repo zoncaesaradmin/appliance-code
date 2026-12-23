@@ -19,7 +19,7 @@ type fixedGeoZoneReader struct {
 	zone Zone
 }
 
-func (r fixedGeoZoneReader) NearbyZones(context.Context, string, float64, float64, float64, int) ([]Zone, error) {
+func (r fixedGeoZoneReader) NearbyZones(context.Context, string, float64, float64, float64, int, int) ([]Zone, error) {
 	return nil, nil
 }
 

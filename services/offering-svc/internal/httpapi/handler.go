@@ -29,6 +29,7 @@ type Handler struct {
 	Catalog        CatalogStore
 	Listings       ListingStore
 	Menus          MenuStore
+	Advertisements AdvertisementStore
 	Orders         OrderStore
 	Participation  ParticipationStore
 	ChannelID      string
@@ -51,7 +52,7 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 	if commerceEnabled && (h.CustomerAccess == nil || h.Listings == nil || h.Orders == nil || !headerIDPattern.MatchString(h.ChannelID)) {
 		return nil, errors.New("invalid commerce HTTP handler")
 	}
-	if !commerceEnabled && (h.Listings != nil || h.Orders != nil) {
+	if !commerceEnabled && (h.Listings != nil || h.Orders != nil || h.Advertisements != nil) {
 		return nil, errors.New("commerce stores supplied to foundation-only handler")
 	}
 	handlers := map[string]http.Handler{}
@@ -112,6 +113,11 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 		register("/api/offering/v1/orders/", h.order)
 		register("/api/provider/v1/offering/offerings/", h.providerRoutes)
 		register("/api/operator/v1/offering-coverage/", h.operatorCoverage)
+		register("/api/offering/v1/advertisements", h.customerAdvertisements)
+		register("/api/offering/v1/advertisements/", h.customerAdvertisementImage)
+		register("/api/operator/v1/advertisements", h.operatorAdvertisements)
+		register("/api/operator/v1/advertisements/", h.operatorAdvertisement)
+		register("/api/operator/v1/zonities/", h.operatorZonityAdvertisements)
 	}
 	components := []application.Component{}
 	for _, d := range application.CoreManifest(commerceEnabled) {

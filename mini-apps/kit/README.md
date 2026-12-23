@@ -194,6 +194,26 @@ included stylesheet provides 44 px minimum targets and a wrapping grid.
 Keep guidance close to the task. Show detailed instructions where a user
 needs them. Keep sponsored placement on the platform dashboard.
 
+### Choose a Zonity
+
+Use tappable choices ordered by distance when the task has a current or saved
+location. Keep the configured radius when loading **More Zonities**, and append
+the next choices in that order. Show only a short distance label. For a picker
+scoped to existing memberships or assignments, list the eligible names
+alphabetically and keep the selection available without a location prompt.
+
+### Report action results
+
+- Show a confirmed change in its control or row. Announce it with a
+  mounted `role="status"` live region. Use a brief confirmation if the
+  change is easy to miss. Keep receipts and next steps available.
+- Use a local `role="alert"` for a failed action. Keep the draft and make
+  the next action easy to reach. Offer Retry for a failed read, and keep
+  the result of a confirmed write while refreshing its view.
+- After saving in a dialog, return focus to the opener or the nearest
+  useful heading. Check that a failed action stays recoverable at phone
+  width and when using a keyboard.
+
 ### Put checkout actions where users shop
 
 For a mini-app that adds items to the platform cart, show a prominent **View cart**

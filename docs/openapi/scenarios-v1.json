@@ -1746,6 +1746,17 @@
       "statuses": [
         200
       ]
-    }
+    },
+    "listCustomerAdvertisements": {"owner": "offering-svc", "statuses": [200, 403]},
+    "getCustomerAdvertisementImage": {"owner": "offering-svc", "statuses": [200, 403]},
+    "listOperatorAdvertisements": {"owner": "offering-svc", "statuses": [200, 403]},
+    "createOperatorAdvertisement": {"owner": "offering-svc", "statuses": [201, 403]},
+    "getOperatorAdvertisement": {"owner": "offering-svc", "statuses": [200, 403]},
+    "updateOperatorAdvertisement": {"owner": "offering-svc", "statuses": [200, 403]},
+    "deleteOperatorAdvertisement": {"owner": "offering-svc", "statuses": [204, 403]},
+    "getOperatorAdvertisementImage": {"owner": "offering-svc", "statuses": [200, 403]},
+    "replaceOperatorAdvertisementImage": {"owner": "offering-svc", "statuses": [200, 403]},
+    "listOperatorZonityAdvertisements": {"owner": "offering-svc", "statuses": [200, 403]},
+    "replaceOperatorZonityAdvertisements": {"owner": "offering-svc", "statuses": [200, 403]}
   }
 }

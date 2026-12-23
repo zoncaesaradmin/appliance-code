@@ -75,8 +75,11 @@ coordinates with the server's original request time. Each join request selects
 Resident or Non-resident. The membership stores the selected type and records
 its activation time separately. Users can hold one active membership of each
 type across operator accounts, in separate zonities. Existing records with no
-type remain usable. Retries preserve the original record, and join coordinates
-stay internal to the identity service. Requests are auto-approved
+type remain usable. An active member who submits another join for the same
+zonity receives HTTP 409 with code already_member. Pending and declined
+requests return the existing decision on retry. The original request and
+membership records are preserved, and join coordinates stay internal to the
+identity service. Requests are auto-approved
 only when that microzone has no active zonity admin; otherwise they remain
 pending for zonity admin review. There is no end-user zonity
 creation API; creation is reserved for authorized operator staff in

@@ -229,6 +229,7 @@ const header = (headers, key) => {
   return Array.isArray(value) ? value.join(', ') : value;
 };
 const bodyValue = (body) => typeof body === 'string' && body.trim() ? JSON.parse(body) : body;
+const jsonMedia = (media) => media === 'application/json' || media.endsWith('+json');
 
 export function exchangeValidator(spec) {
   const check = validator(spec);
@@ -283,9 +284,9 @@ export function exchangeValidator(spec) {
         const request = dereference(spec, operation.requestBody);
         const media = String(header(exchange.requestHeaders, 'content-type') || '').split(';')[0];
         const schema = request.content?.[media]?.schema;
-        if (request.required && exchange.requestBody === undefined) throw new Error(`${id}: missing request body`);
+        if (request.required && (exchange.requestBody === undefined || (!jsonMedia(media) && (exchange.requestBody === null || exchange.requestBody === '')))) throw new Error(`${id}: missing request body`);
         if (exchange.requestBody !== undefined && !schema) throw new Error(`${id}: undocumented request media type ${media}`);
-        if (schema) check(schema, bodyValue(exchange.requestBody), `${id} request`);
+        if (schema) check(schema, jsonMedia(media) ? bodyValue(exchange.requestBody) : exchange.requestBody, `${id} request`);
       }
     }
     const response = dereference(spec, operation.responses?.[String(exchange.status)] || operation.responses?.[`${Math.floor(exchange.status / 100)}XX`] || operation.responses?.default);
@@ -298,7 +299,7 @@ export function exchangeValidator(spec) {
       const schema = response.content[media]?.schema;
       if (!schema) throw new Error(`${id}: undocumented response media type ${media}`);
       if (empty) throw new Error(`${id}: missing response body`);
-      check(schema, media.includes('json') ? bodyValue(exchange.responseBody) : exchange.responseBody, `${id} response`);
+      check(schema, jsonMedia(media) ? bodyValue(exchange.responseBody) : exchange.responseBody, `${id} response`);
     }
     return id;
   };

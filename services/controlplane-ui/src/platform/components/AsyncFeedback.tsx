@@ -1,4 +1,4 @@
-import React, { forwardRef, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import React, { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import "./async.css";
 
 type FeedbackTone = "pending" | "empty" | "error" | "success";
@@ -81,14 +81,24 @@ export function ResourceState({ loading, refreshing, data, error, label, empty, 
   </div>;
 }
 
-export function ActionFeedback({ working, error, errorKey, message, messageKey, workingLabel = "Saving…", resourceReportsRefresh = false }: {
+export function ActionFeedback({ working, error, errorKey, message, messageKey, workingLabel = "Saving…", resourceReportsRefresh = false, announceSuccessOnly = false, temporarySuccess = false }: {
   working?: boolean; error?: string; errorKey?: string; message?: string; messageKey?: string;
-  workingLabel?: string; resourceReportsRefresh?: boolean;
+  workingLabel?: string; resourceReportsRefresh?: boolean; announceSuccessOnly?: boolean; temporarySuccess?: boolean;
 }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    setExpired(false);
+    if (!temporarySuccess || !message || working) return;
+    const timer = window.setTimeout(() => setExpired(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [message, temporarySuccess, working]);
+
   // A write can succeed while its subsequent read fails. Show that failure with the read retry.
   const inlineError = resourceReportsRefresh && message && errorKey === messageKey ? undefined : error;
   return <>
-    <FeedbackStatus tone={message ? "success" : "pending"}>{message || (working && !inlineError ? workingLabel : undefined)}</FeedbackStatus>
+    <FeedbackStatus tone={message ? "success" : "pending"} hidden={!!message && (announceSuccessOnly || expired)}>
+      {message || (working && !inlineError ? workingLabel : undefined)}
+    </FeedbackStatus>
     {inlineError && <FeedbackMessage tone="error">{inlineError}</FeedbackMessage>}
   </>;
 }

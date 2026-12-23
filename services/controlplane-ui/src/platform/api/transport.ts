@@ -43,7 +43,7 @@ export class ApiError extends Error {
 export type RequestOptions = {
   method?: string;
   body?: unknown;
-  rawBody?: string;
+  rawBody?: BodyInit;
   contentType?: string;
   credentials?: RequestCredentials;
   signal?: AbortSignal;
@@ -52,8 +52,8 @@ export type RequestOptions = {
 };
 
 /** Audience adapters supply credentials; this transport never reads session storage. */
-export async function requestJSON<T>(baseURL: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const headers = new Headers({ Accept: "application/json", "X-Request-ID": randomUUID() });
+async function requestResponse(baseURL: string, path: string, options: RequestOptions, accept = "application/json"): Promise<Response> {
+  const headers = new Headers({ Accept: accept, "X-Request-ID": randomUUID() });
   if (options.rawBody !== undefined) headers.set("Content-Type", options.contentType || "application/yaml");
   else if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
@@ -79,6 +79,15 @@ export async function requestJSON<T>(baseURL: string, path: string, options: Req
     throw error instanceof Error ? error : new Error(message);
   }
   if (!response.ok) throw await ApiError.fromResponse(response);
+  return response;
+}
+
+export async function requestJSON<T>(baseURL: string, path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await requestResponse(baseURL, path, options);
   const text = await response.text();
   return text.trim() ? JSON.parse(text) as T : undefined as T;
+}
+
+export async function requestBlob(baseURL: string, path: string, options: RequestOptions = {}): Promise<Blob> {
+  return (await requestResponse(baseURL, path, options, "image/*")).blob();
 }

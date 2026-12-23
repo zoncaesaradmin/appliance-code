@@ -135,6 +135,20 @@ it("evicts unused resources instead of keeping every visited page in memory", as
   expect(cache.entry(["page", 0], load).snapshot.data).toBeUndefined();
 });
 
+it("revalidates visible resources when the browser restores a cached page", async () => {
+  const cache = client(), load = vi.fn().mockResolvedValue("current state");
+  const detach = cache.attach();
+  const entry = cache.entry(["memberships"], load);
+  cache.subscribe(entry, vi.fn());
+  await cache.read(entry);
+  window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+  expect(load).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  await cache.read(entry);
+  expect(load).toHaveBeenCalledTimes(2);
+  detach();
+});
+
 it("labels offline data and catches up once on reconnect without replaying work", async () => {
   const cache = client(), load = vi.fn().mockResolvedValue("last saved state");
   const detach = cache.attach(), entry = cache.entry(["card"], load);

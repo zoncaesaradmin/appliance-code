@@ -4,10 +4,14 @@ package httpapi
 
 import (
 	"appliance-code/sdk/golang/approval"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -66,6 +70,13 @@ func (z *contractZones) Validate(_ context.Context, account, zone string) error 
 	return nil
 }
 
+func (z *contractZones) ValidateOwned(ctx context.Context, account, zone string) error {
+	if zone == "shared-zone" {
+		return foundation.ErrForbidden
+	}
+	return z.Validate(ctx, account, zone)
+}
+
 func (contractZones) Search(context.Context, string, string, int) (commerce.ZonityPage, error) {
 	return commerce.ZonityPage{Zonities: []commerce.ZonityOption{{ID: "zone-a", Name: "North Court"}}, Total: 1}, nil
 }
@@ -86,7 +97,11 @@ func (contractZones) Nearby(_ context.Context, account string, search foundation
 	page := commerce.ZonityPage{Zonities: []commerce.ZonityOption{}, Total: 1}
 	if offset == 0 {
 		for _, id := range selected {
-			if id == "zone-b" {
+			switch id {
+			case "zone-a":
+				distance := 3.0
+				page.Selected = append(page.Selected, commerce.ZonityOption{ID: id, Name: "North Court", DistanceKM: &distance})
+			case "zone-b":
 				distance := 21.0
 				page.Selected = append(page.Selected, commerce.ZonityOption{ID: id, Name: "South Court", DistanceKM: &distance})
 			}
@@ -136,7 +151,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	admission := &contractCustomerAccess{}
-	h, err := New(Handler{CustomerAccess: admission, Catalog: f, Participation: f, Listings: c, Orders: c, Menus: c, ChannelID: "test-web"})
+	h, err := New(Handler{CustomerAccess: admission, Catalog: f, Participation: f, Listings: c, Orders: c, Menus: c, Advertisements: c, ChannelID: "test-web"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,6 +669,24 @@ func TestOfferingHTTPContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		refill := create("water-can", "20 L", "", []string{"zone-a", "zone-b"})
+		candidates := "/api/provider/v1/offering/menu-zonities?provider_id=" + contractProvider + "&item_id=" + refill.ID
+		checkCandidates := func(expected ...string) {
+			t.Helper()
+			var page commerce.ZonityPage
+			decode(success("GET", candidates, "", "provider", 200), &page)
+			if page.Zonities == nil || page.Total != len(expected) || len(page.Zonities) != len(expected) || page.RadiusKM != 20 {
+				t.Fatalf("unexpected pricing choices: %+v", page)
+			}
+			for i, id := range expected {
+				if page.Zonities[i].ID != id || page.Zonities[i].DistanceKM == nil {
+					t.Fatalf("unexpected pricing choice at %d: %+v", i, page.Zonities[i])
+				}
+			}
+		}
+		checkCandidates("zone-a", "zone-b")
+		request("GET", candidates, "", "customer", 403)
+		request("GET", strings.Replace(candidates, contractProvider, contractOtherProvider, 1), "", "provider", 404)
+
 		const pricing = "/api/provider/v1/offering/menu-pricing"
 		method := httptest.NewRequest("DELETE", pricing, nil)
 		method.Header.Set("X-Appliance-Auth-Audience", "provider")
@@ -691,6 +724,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		zoneKey := commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-a"}
 		request("PUT", pricing, write(zoneKey, -500), "provider", 400)
 		success("PUT", pricing, write(zoneKey, 4600), "provider", 204)
+		checkCandidates("zone-b")
 		secondZoneKey := commerce.MenuPricingKey{ProviderID: contractProvider, ItemID: refill.ID, ZoneID: "zone-b"}
 		success("PUT", pricing, write(secondZoneKey, 0), "provider", 204)
 		setCoverage("water-can", "zone-b", false)
@@ -704,7 +738,9 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		request("PUT", pricing, write(secondZoneKey, 200), "provider", 404)
 		success("PUT", pricing, write(secondZoneKey, nil), "provider", 204)
+		checkCandidates()
 		setCoverage("water-can", "zone-b", true)
+		checkCandidates("zone-b")
 		decode(success("GET", priceList, "", "provider", 200), &overrides)
 		if len(overrides.Overrides) != 1 || overrides.Overrides[0].ZoneID != "zone-a" {
 			t.Fatalf("reset left a saved override: %+v", overrides)
@@ -1240,5 +1276,76 @@ func TestOfferingHTTPContract(t *testing.T) {
 			t.Fatalf("regular order had a scheduled window: %t, %v", bookedWindow, err)
 		}
 		request("POST", legacyOrders, legacyOrder, "customer", 201, "water-legacy-regular")
+	}
+	library := success("GET", "/api/operator/v1/advertisements", "", "operator", 200)
+	var advertisements struct {
+		Advertisements []commerce.Advertisement `json:"advertisements"`
+	}
+	decode(library, &advertisements)
+	if len(advertisements.Advertisements) != 4 || !advertisements.Advertisements[0].HasImage {
+		t.Fatalf("starter advertisement library: %+v", advertisements.Advertisements)
+	}
+	createdAdvertisement := success("POST", "/api/operator/v1/advertisements", `{"title":"Courtyard notice","href":"/app/offerings"}`, "operator", 201)
+	var notice commerce.Advertisement
+	decode(createdAdvertisement, &notice)
+	success("GET", "/api/operator/v1/advertisements/"+notice.ID, "", "operator", 200)
+	success("PATCH", "/api/operator/v1/advertisements/"+notice.ID, fmt.Sprintf(`{"title":"Courtyard update","version":%d}`, notice.Version), "operator", 200)
+	request("PATCH", "/api/operator/v1/advertisements/"+notice.ID, `{"title":"","version":2}`, "operator", 400)
+	var creative bytes.Buffer
+	if err := jpeg.Encode(&creative, image.NewRGBA(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
+	imageReq := func(method, path, audience string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, bytes.NewReader(creative.Bytes()))
+		if method == http.MethodPut {
+			r.Header.Set("Content-Type", "image/jpeg")
+		}
+		r.Header.Set("X-Appliance-Operator-User-ID", contractActor)
+		r.Header.Set("X-Appliance-Operator-Account-ID", "operator-a")
+		r.Header.Set("X-Appliance-Auth-Audience", audience)
+		r.Header.Set("X-Appliance-Scopes", "providers.manage")
+		r.Header.Set("X-Request-ID", "offering-contract")
+		w := testdb.TraceHTTP(t, h, r)
+		if w.Code != want {
+			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
+		}
+		return w
+	}
+	imageReq("PUT", "/api/operator/v1/advertisements/"+notice.ID+"/image", "operator", 200)
+	imageReq("PUT", "/api/operator/v1/advertisements/"+notice.ID+"/image", "appliance", 403)
+	imageReq("GET", "/api/operator/v1/advertisements/"+advertisements.Advertisements[0].ID+"/image", "operator", 200)
+	imageReq("GET", "/api/operator/v1/advertisements/"+advertisements.Advertisements[0].ID+"/image", "appliance", 403)
+	request("GET", "/api/operator/v1/zonities/shared-zone/advertisements", "", "operator", 403)
+	zonity := success("GET", "/api/operator/v1/zonities/zone-a/advertisements", "", "operator", 200)
+	var zoneSet commerce.ZonityAdvertisementSet
+	decode(zonity, &zoneSet)
+	if len(zoneSet.Advertisements) != 3 {
+		t.Fatalf("starter zonity advertisements: %+v", zoneSet)
+	}
+	request("PUT", "/api/operator/v1/zonities/zone-a/advertisements", fmt.Sprintf(`{"version":%d}`, zoneSet.Version), "operator", 400)
+	var revised commerce.ZonityAdvertisementSet
+	decode(success("PUT", "/api/operator/v1/zonities/zone-a/advertisements", fmt.Sprintf(`{"version":%d,"advertisements":[{"id":"%s"},{"id":"%s","enabled":false}]}`, zoneSet.Version, zoneSet.Advertisements[0].ID, notice.ID), "operator", 200), &revised)
+	customer := success("GET", "/api/offering/v1/advertisements?geo_zone_id=zone-a", "", "customer", 200)
+	var customerPage commerce.CustomerAdvertisementPage
+	decode(customer, &customerPage)
+	if len(customerPage.Advertisements) != 1 {
+		t.Fatalf("customer advertisements: %+v", customerPage)
+	}
+	image := imageReq("GET", customerPage.Advertisements[0].ImageURL, "customer", 200)
+	if image.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("image cache: %q", image.Header().Get("Cache-Control"))
+	}
+	admission.denied = true
+	imageReq("GET", customerPage.Advertisements[0].ImageURL, "customer", 403)
+	admission.denied = false
+	imageReq("GET", "/api/offering/v1/advertisements/"+notice.ID+"/image?geo_zone_id=zone-a", "customer", 404)
+	imageReq("GET", "/api/offering/v1/advertisements/"+customerPage.Advertisements[0].ID+"/image?geo_zone_id=zone-a", "appliance", 403)
+	success("DELETE", "/api/operator/v1/advertisements/"+notice.ID, "", "operator", 204)
+	request("PUT", "/api/operator/v1/zonities/zone-a/advertisements", fmt.Sprintf(`{"version":%d,"advertisements":[]}`, revised.Version), "operator", 409)
+	var afterDeletion commerce.ZonityAdvertisementSet
+	decode(success("GET", "/api/operator/v1/zonities/zone-a/advertisements", "", "operator", 200), &afterDeletion)
+	if afterDeletion.Version != revised.Version+1 || len(afterDeletion.Advertisements) != 1 {
+		t.Fatalf("list after deleting a library entry: %+v", afterDeletion)
 	}
 }

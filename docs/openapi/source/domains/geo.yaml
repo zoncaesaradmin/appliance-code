@@ -201,6 +201,7 @@ paths:
         - {name: longitude, in: query, required: true, schema: {type: number, minimum: -180, maximum: 180}}
         - {name: radius_km, in: query, required: true, schema: {type: number, exclusiveMinimum: 0, maximum: 10}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 5}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 100000}}
       responses:
         '200': {description: Distance-ordered visible nearby zones., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/GeoNearbyZone'}}}}}
         '400': {$ref: '#/components/responses/GeoTextError'}

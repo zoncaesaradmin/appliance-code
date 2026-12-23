@@ -176,3 +176,45 @@ CREATE TABLE IF NOT EXISTS offering_water_delivery_changes (
     changed_at timestamptz NOT NULL,
     CHECK (previous_start < previous_end)
 );
+
+CREATE TABLE IF NOT EXISTS offering_advertisements (
+    id text PRIMARY KEY CHECK (id ~ '^[0-9a-f]{32}$'),
+    operator_account_id text NOT NULL CHECK (char_length(operator_account_id) BETWEEN 2 AND 256),
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
+    href text NOT NULL CHECK (char_length(href) BETWEEN 1 AND 500),
+    image bytea,
+    image_type text CHECK (image_type IS NULL OR image_type IN ('image/jpeg','image/png','image/webp')),
+    enabled boolean NOT NULL DEFAULT true,
+    sponsored boolean NOT NULL DEFAULT false,
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((image IS NULL) = (image_type IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS offering_advertisements_account_id_idx
+    ON offering_advertisements (operator_account_id, id);
+
+CREATE TABLE IF NOT EXISTS offering_advertisement_seeds (
+    operator_account_id text PRIMARY KEY CHECK (char_length(operator_account_id) BETWEEN 2 AND 256),
+    seeded_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS offering_zonity_advertisement_sets (
+    operator_account_id text NOT NULL CHECK (char_length(operator_account_id) BETWEEN 2 AND 256),
+    geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
+    version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (operator_account_id, geo_zone_id)
+);
+
+CREATE TABLE IF NOT EXISTS offering_zonity_advertisements (
+    operator_account_id text NOT NULL CHECK (char_length(operator_account_id) BETWEEN 2 AND 256),
+    geo_zone_id text NOT NULL CHECK (geo_zone_id ~ '^[A-Za-z0-9_-]{2,128}$'),
+    advertisement_id text NOT NULL,
+    sort_order integer NOT NULL CHECK (sort_order >= 0),
+    enabled boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (operator_account_id, geo_zone_id, advertisement_id),
+    UNIQUE (operator_account_id, geo_zone_id, sort_order),
+    FOREIGN KEY (operator_account_id, advertisement_id) REFERENCES offering_advertisements(operator_account_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (operator_account_id, geo_zone_id) REFERENCES offering_zonity_advertisement_sets(operator_account_id, geo_zone_id) ON DELETE CASCADE
+);

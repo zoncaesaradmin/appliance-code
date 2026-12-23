@@ -179,10 +179,13 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
     if (!provider) return;
     const refresh = async () => { setPages([]); return await retry(); };
     void action.run(() => commerceAPI.setStatus(provider, order, next, delivered), async () => {
+      const applyStatus = (items: Order[]) => items.map(item => item.id === order.id ? { ...item, status: next } : item);
+      resource.update(current => current && { ...current, orders: applyStatus(current.orders) });
+      setPages(current => current.map(page => ({ ...page, orders: applyStatus(page.orders) })));
       setCompleting(undefined);
       await resource.invalidate([providerResources.orderStatistics(provider), ["provider", "orders", provider], ["provider", "water-delivery-day", provider]], false, false);
-      return await refresh();
-    }, "Status updated.", refresh);
+      await refreshOrders();
+    }, "Status updated.", refresh, order.id);
   }
   function cancelDeliveryOrder() {
     if (!cancelling || cancelAction.working) return;
@@ -257,6 +260,8 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
           {provider && completing === order.id && order.status === "accepted" && <WaterDeliveryForm key={order.id} order={order}
             saving={updating || !!orderError} onCancel={() => setCompleting(undefined)}
             onConfirm={lines => changeStatus(order, "fulfilled", lines)} />}
+          {provider && <ActionFeedback working={action.workingFor(order.id)} error={action.feedbackFor(order.id).error}
+            workingLabel="Updating order…" />}
           {provider && order.feedback && <FeedbackDetails feedback={order.feedback} />}
           {provider && order.offering_slug === "water-can" && <div className="workspace-actions">
             <button type="button" className="button button--secondary" disabled={action.working || !!resource.error}
@@ -279,8 +284,9 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
       </details>)}
     </section>)}
     {cursor && <button className="button button--secondary" type="button" disabled={action.working || refreshingOrders} onClick={() => void action.run(() => loadMore(cursor), page => { setPages(current => [...current, page]); }, "")}>More orders</button>}
-    <ActionFeedback {...action} workingLabel="Updating orders…" resourceReportsRefresh />
-    {!cancelling && <ActionFeedback {...cancelAction} resourceReportsRefresh />}
+    <ActionFeedback {...action.feedbackFor("form")} working={action.workingFor("form")} workingLabel="Loading more orders…" />
+    <ActionFeedback message={action.message} announceSuccessOnly />
+    {!cancelling && <ActionFeedback {...cancelAction} resourceReportsRefresh announceSuccessOnly />}
     {cancelling && <WorkspaceDialog title="Cancel this order?" opener={cancelling.opener} fallbackFocus={pageHeading}
       busy={cancelAction.working} onDismiss={() => setCancelling(undefined)}
       actions={<>
@@ -360,6 +366,14 @@ function CustomerFeedback({ order, readPending, onSaved }: {
   onSaved: (feedback: NonNullable<Order["feedback"]>) => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (!editing && restoreFocus.current) {
+      restoreFocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [editing]);
   const [rating, setRating] = useState(order.feedback?.rating?.toString() ?? "");
   const [notServed, setNotServed] = useState(order.feedback?.not_served ?? false);
   const [comment, setComment] = useState(order.feedback?.comment ?? "");
@@ -369,13 +383,15 @@ function CustomerFeedback({ order, readPending, onSaved }: {
     if (readPending || action.working) return;
     const feedback = { ...(rating ? { rating: Number(rating) } : {}), not_served: notServed, comment: comment.trim() };
     void action.run(() => commerceAPI.saveFeedback({ order_id: order.id, ...feedback }), async () => {
-      const result = await onSaved(feedback);
+      const saved = onSaved(feedback);
+      restoreFocus.current = true;
       setEditing(false);
-      return result;
+      return await saved;
     }, "Feedback saved.");
   }
   return <div className="order-feedback">
-    {!editing && <button type="button" className="button button--secondary" disabled={readPending} onClick={() => {
+    {!editing && <button ref={editButton} type="button" className="button button--secondary" aria-disabled={readPending || undefined} onClick={() => {
+      if (readPending) return;
       setRating(order.feedback?.rating?.toString() ?? "");
       setNotServed(order.feedback?.not_served ?? false);
       setComment(order.feedback?.comment ?? "");
@@ -394,8 +410,8 @@ function CustomerFeedback({ order, readPending, onSaved }: {
       </label>
       <label className="workspace-field">Feedback (optional)<textarea className="workspace-input" maxLength={500} value={comment} onChange={event => setComment(event.target.value)} /></label>
       <div className="workspace-actions"><button className="button button--primary" disabled={readPending || action.working || (!rating && !notServed && !comment.trim())}>Send feedback</button>
-        <button type="button" className="button button--secondary" disabled={action.working} onClick={() => setEditing(false)}>Cancel</button></div>
+        <button type="button" className="button button--secondary" disabled={action.working} onClick={() => { restoreFocus.current = true; setEditing(false); }}>Cancel</button></div>
     </form>}
-    <ActionFeedback {...action} resourceReportsRefresh />
+    <ActionFeedback {...action} resourceReportsRefresh announceSuccessOnly />
   </div>;
 }

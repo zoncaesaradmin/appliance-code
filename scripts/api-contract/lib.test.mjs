@@ -79,6 +79,21 @@ test('real exchanges reject response drift, wrong operation and unexpected statu
   assert.equal(check({ ...exchange, path: '/api/items/123', status: 403, responseHeaders: { 'content-type': 'application/problem+json' }, responseBody: { code: 'forbidden' } }), 'getItem');
 });
 
+test('binary request exchanges validate media and body presence without parsing recorded bytes as JSON', () => {
+  const spec = fixture();
+  const item = spec.paths['/api/items/{id}'];
+  item.put = { ...item.get, operationId: 'replaceImage', requestBody: {
+    required: true, content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } } }
+  } };
+  const check = exchangeValidator(spec);
+  const exchange = { method: 'PUT', path: '/api/items/abc', status: 200,
+    requestHeaders: { 'content-type': 'image/jpeg' }, requestBody: '[non-JSON body omitted]',
+    responseHeaders: { 'content-type': 'application/json' }, responseBody: { id: 'abc', enabled: true } };
+  assert.equal(check(exchange), 'replaceImage');
+  assert.throws(() => check({ ...exchange, requestBody: null }), /missing request body/);
+  assert.throws(() => check({ ...exchange, requestHeaders: { 'content-type': 'text/plain' } }), /undocumented request media type/);
+});
+
 test('registered routes and proxy permission/upstream mappings cannot drift', () => {
   const spec = fixture();
   delete spec.paths['/internal/private'];

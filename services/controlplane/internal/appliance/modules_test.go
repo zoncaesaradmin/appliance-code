@@ -22,14 +22,23 @@ func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
 		t.Fatalf("operator offering routes unavailable: %+v", offering)
 	}
 	required := map[string]bool{
-		"GET /api/v1/operator/overview":                       true,
-		"GET /api/v1/operator/offering-access-requests":       true,
-		"POST /api/v1/operator/offering-access-requests/{id}": true,
-		"GET /api/v1/operator/offerings":                      true,
-		"PUT /api/v1/operator/offerings":                      true,
-		"GET /api/v1/operator/offering-coverage/{path...}":    true,
-		"PUT /api/v1/operator/offering-coverage/{path...}":    true,
-		"DELETE /api/v1/operator/offering-coverage/{path...}": true,
+		"GET /api/v1/operator/overview":                               true,
+		"GET /api/v1/operator/offering-access-requests":               true,
+		"POST /api/v1/operator/offering-access-requests/{id}":         true,
+		"GET /api/v1/operator/offerings":                              true,
+		"PUT /api/v1/operator/offerings":                              true,
+		"GET /api/v1/operator/offering-coverage/{path...}":            true,
+		"PUT /api/v1/operator/offering-coverage/{path...}":            true,
+		"DELETE /api/v1/operator/offering-coverage/{path...}":         true,
+		"GET /api/v1/operator/advertisements":                         true,
+		"POST /api/v1/operator/advertisements":                        true,
+		"GET /api/v1/operator/advertisements/{advertisementID}":       true,
+		"PATCH /api/v1/operator/advertisements/{advertisementID}":     true,
+		"DELETE /api/v1/operator/advertisements/{advertisementID}":    true,
+		"GET /api/v1/operator/advertisements/{advertisementID}/image": true,
+		"PUT /api/v1/operator/advertisements/{advertisementID}/image": true,
+		"GET /api/v1/operator/zonities/{zonityID}/advertisements":     true,
+		"PUT /api/v1/operator/zonities/{zonityID}/advertisements":     true,
 	}
 	for _, route := range offering.Routes {
 		key := route.Method + " " + route.ExternalPath

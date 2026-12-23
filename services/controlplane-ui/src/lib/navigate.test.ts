@@ -8,6 +8,9 @@ describe("workspace navigation", () => {
     expect(requiresDocumentNavigation("/geo/login")).toBe(true);
     expect(requiresDocumentNavigation("/geo?view=map")).toBe(true);
     expect(requiresDocumentNavigation("/geography")).toBe(false);
+    expect(requiresDocumentNavigation("/app/mini-apps/water-can/?zone_id=east")).toBe(true);
+    expect(requiresDocumentNavigation("/provider/mini-apps/bills/")).toBe(true);
+    expect(requiresDocumentNavigation("/app/offerings/water-can")).toBe(false);
   });
 
   it("replaces the root document when entering the Geo login", () => {

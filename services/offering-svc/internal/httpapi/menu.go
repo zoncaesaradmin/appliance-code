@@ -20,6 +20,7 @@ type MenuStore interface {
 	WaterDeliveryDay(context.Context, string, string, string, string) (commerce.WaterDeliveryDay, error)
 	ChangeWaterDayWindow(context.Context, string, string, string, string, commerce.WaterDayWindowChange) error
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
+	PricingZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)
 	SetProviderMenuCoverage(context.Context, string, commerce.MenuCoverageChange) error
@@ -515,6 +516,13 @@ func (h Handler) providerMenuZonities(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	provider := query.Get("provider_id")
+	if item := query.Get("item_id"); item != "" {
+		page, err := h.Menus.PricingZonities(r.Context(), actor, provider, item, offset)
+		if !writeOfferingError(w, r, err) {
+			status(w, 200, page)
+		}
+		return
+	}
 	if query.Get("nearby") == "true" {
 		var selected []string
 		if ids := query.Get("selected"); ids != "" {

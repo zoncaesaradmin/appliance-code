@@ -240,7 +240,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		zones, err := listNearbyZones(r.Context(), store, operatorAccountID, latitude, longitude, radiusKM, limit)
+		offset, err := nearbyOffset(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		zones, err := listNearbyZones(r.Context(), store, operatorAccountID, latitude, longitude, radiusKM, limit, offset)
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 			return
@@ -478,6 +483,18 @@ func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
 	return latitude, longitude, radiusKM, limit, nil
 }
 
+func nearbyOffset(r *http.Request) (int, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("offset"))
+	if raw == "" {
+		return 0, nil
+	}
+	offset, err := strconv.Atoi(raw)
+	if err != nil || offset < 0 || offset > 100000 {
+		return 0, errors.New("offset must be between 0 and 100000")
+	}
+	return offset, nil
+}
+
 func nearbyCoordinates(r *http.Request, maxRadiusKM float64) (float64, float64, float64, error) {
 	latitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("latitude")), 64)
 	if err != nil || math.IsNaN(latitude) || latitude < -90 || latitude > 90 {
@@ -599,7 +616,7 @@ func findZone(ctx context.Context, store Store, operatorAccountID, id string) (N
 	return NearbyZone{}, false, nil
 }
 
-func listNearbyZones(ctx context.Context, store Store, operatorAccountID string, latitude, longitude, radiusKM float64, limit int) ([]NearbyZone, error) {
+func listNearbyZones(ctx context.Context, store Store, operatorAccountID string, latitude, longitude, radiusKM float64, limit, offset int) ([]NearbyZone, error) {
 	stored, err := readStoredZones(ctx, store, operatorAccountID)
 	if err != nil {
 		return nil, err
@@ -615,11 +632,14 @@ func listNearbyZones(ctx context.Context, store Store, operatorAccountID string,
 			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, OperatorAccountID: zone.OperatorAccountID, ZoneType: zone.ZoneType, AccessScope: zone.AccessScope, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance, InsideBoundary: insideBoundary})
 		}
 	}
-	sort.SliceStable(zones, func(i, j int) bool { return zones[i].Distance < zones[j].Distance })
-	if len(zones) > limit {
-		zones = zones[:limit]
-	}
-	return zones, nil
+	sort.Slice(zones, func(i, j int) bool {
+		if zones[i].Distance == zones[j].Distance {
+			return zones[i].ID < zones[j].ID
+		}
+		return zones[i].Distance < zones[j].Distance
+	})
+	start := min(offset, len(zones))
+	return zones[start:min(start+limit, len(zones))], nil
 }
 
 func pointInsideGeometry(x, y float64, raw json.RawMessage) (bool, error) {

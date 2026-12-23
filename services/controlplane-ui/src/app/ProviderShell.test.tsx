@@ -18,9 +18,14 @@ vi.mock("../pages/ProviderPage", () => ({
 
 let element: HTMLDivElement;
 let root: Root;
+let previousURL: string;
+let previousHistoryState: unknown;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  previousURL = window.location.href;
+  previousHistoryState = window.history.state;
+  window.history.replaceState(null, "", "/provider");
   getProviderContext.mockResolvedValue({ providers: [admin], selected_provider_id: admin.id, role: "provider-admin" });
   element = document.createElement("div");
   document.body.append(element);
@@ -30,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   element.remove();
+  window.history.replaceState(previousHistoryState, "", previousURL);
 });
 
 it("keeps operational offering pages highlighted under Dashboard", async () => {
@@ -78,6 +84,7 @@ it("switches between admin links and My roles with the selected provider", async
   expect(menuRoles()?.textContent).toBe("My roles");
   expect(menusTab()).toBeNull();
   await choose(admin.id);
+  expect(new URLSearchParams(window.location.search).get("provider_id")).toBe(admin.id);
   expect(trigger.textContent).toContain(admin.name);
   expect(menuStaff()?.textContent).toBe("Staff");
   expect(menuZonities()?.textContent).toBe("Zonities we serve");
@@ -87,6 +94,7 @@ it("switches between admin links and My roles with the selected provider", async
   expect(navigate).toHaveBeenCalledWith("/provider/offerings");
   await act(async () => trigger.click());
   await choose(staff.id);
+  expect(new URLSearchParams(window.location.search).get("provider_id")).toBe(staff.id);
   expect(trigger.textContent).toContain(staff.name);
   expect(menuOffering()).toBeNull();
   expect(menuZonities()).toBeNull();

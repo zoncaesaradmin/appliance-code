@@ -16,7 +16,7 @@ import (
 // GeoZoneReader reads the authoritative zone catalog. Identity owns user and
 // membership state, but it does not own zone geometry or coordinates.
 type GeoZoneReader interface {
-	NearbyZones(context.Context, string, float64, float64, float64, int) ([]Zone, error)
+	NearbyZones(context.Context, string, float64, float64, float64, int, int) ([]Zone, error)
 	GetZone(context.Context, string, string) (Zone, error)
 }
 
@@ -43,12 +43,15 @@ func NewHTTPGeoZoneReader(baseURL string, key []byte, client *http.Client) (*HTT
 	return &HTTPGeoZoneReader{baseURL: baseURL, key: append([]byte(nil), key...), client: client}, nil
 }
 
-func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID string, latitude, longitude, radiusKM float64, limit int) ([]Zone, error) {
+func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID string, latitude, longitude, radiusKM float64, limit, offset int) ([]Zone, error) {
 	query := url.Values{}
 	query.Set("latitude", strconv.FormatFloat(latitude, 'f', -1, 64))
 	query.Set("longitude", strconv.FormatFloat(longitude, 'f', -1, 64))
 	query.Set("radius_km", strconv.FormatFloat(radiusKM, 'f', -1, 64))
 	query.Set("limit", strconv.Itoa(limit))
+	if offset > 0 {
+		query.Set("offset", strconv.Itoa(offset))
+	}
 	response, err := c.get(ctx, operatorAccountID, "/internal/v1/geodata/zones/nearby?"+query.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("request Geo nearby zones: %w", err)

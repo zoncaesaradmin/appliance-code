@@ -1,3 +1,4 @@
+import { compareZonityNames } from "../platform/components/ZonityPicker";
 import { useState, type ReactNode } from "react";
 import { WorkspaceHeader } from "../platform/components/WorkspaceHeader";
 import { WorkspaceMain, WorkspaceSkipLink } from "../platform/components/WorkspaceContent";
@@ -65,7 +66,7 @@ function OfficePage() {
       {assigned.length > 1 && <label className="workspace-field">Zonity
         <select className="workspace-input" value={selection} onChange={event => choose(event.target.value)}>
           <option value="">Choose a Zonity</option>
-          {assigned.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+          {[...assigned].sort(compareZonityNames).map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
         </select>
       </label>}
       {selected && <section className="workspace-section workspace-resource">
@@ -98,7 +99,7 @@ function OfficePage() {
         {eligible.length === 1 ? <p>You are a resident of <strong>{eligible[0].name}</strong>.</p> : <label className="workspace-field">Zonity where you are a resident
           <select className="workspace-input" value={setupZone} required onChange={event => setSetupZone(event.target.value)}>
             <option value="">Choose a Zonity</option>
-            {eligible.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+            {[...eligible].sort(compareZonityNames).map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
           </select>
         </label>}
         <button className="button button--primary" disabled={action.working || !candidate}>Request Admin access</button>
@@ -108,7 +109,7 @@ function OfficePage() {
         <a className="workspace-inline-link" href={customerWorkspaceHref("/app/discover")} target="_blank" rel="noreferrer">Find and join a Zonity (new tab)</a>
       </p>}
       {!data.work_type && <a className="workspace-inline-link" href="/provider/profile">Continue as a Service Provider</a>}
-      <ActionFeedback {...action} />
+      <ActionFeedback {...action} resourceReportsRefresh temporarySuccess />
     </>}
   </section>;
 }

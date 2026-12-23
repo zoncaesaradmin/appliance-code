@@ -10,8 +10,10 @@ function previousURL(): URL | undefined {
     ? navigation.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url
     : window.history.state?.workspacePrevious;
   if (typeof previous !== "string") return;
-  const url = new URL(previous, window.location.origin);
-  if (url.origin === window.location.origin) return url;
+  try {
+    const url = new URL(previous, window.location.origin);
+    if (url.origin === window.location.origin) return url;
+  } catch { /* Use the explicit parent link when history is unavailable. */ }
 }
 
 export function workspaceBackDestination(

@@ -1268,6 +1268,14 @@
             }
           },
           {
+            "name": "item_id",
+            "in": "query",
+            "description": "List served Zonities where the Water Can variant has no price override in its current currency. This mode takes precedence over q, nearby, and selected. It orders by distance from the saved provider location, including served Zonities outside the radius, or by name when no location is saved.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {

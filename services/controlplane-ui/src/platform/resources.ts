@@ -105,7 +105,7 @@ export class ResourceClient {
       } catch (reason) {
         if ((!controller.signal.aborted || timedOut) && epoch === this.epoch && generation === entry.generation) {
           this.publish(entry, { ...entry.snapshot, loading: false, refreshing: false, error: reason instanceof Error ? reason.message : "Request failed." });
-          if (this.current() && reason && typeof reason === "object" && "status" in reason && reason.status === 401) this.expire();
+          if (entry.listeners.size && this.current() && reason && typeof reason === "object" && "status" in reason && reason.status === 401) this.expire();
         }
       } finally {
         clearTimeout(timer);
@@ -165,6 +165,15 @@ export class ResourceClient {
       void this.read(entry);
     }
   };
+  private restore = (event: PageTransitionEvent) => {
+    if (!event.persisted || !visible() || !this.current() || navigator.onLine === false) return;
+    for (const entry of this.entries.values()) {
+      if (!entry.listeners.size || entry.flight) continue;
+      entry.updated = 0;
+      entry.backgroundAt = this.now();
+      void this.read(entry, false, { keepError: true });
+    }
+  };
   attach(channelName?: string, onSessionReset?: () => void) {
     this.closed = false;
     this.attached = true;
@@ -172,6 +181,7 @@ export class ResourceClient {
     window.addEventListener("focus", this.resume);
     window.addEventListener("online", this.resume);
     window.addEventListener("offline", this.offline);
+    window.addEventListener("pageshow", this.restore);
     document.addEventListener("visibilitychange", this.resume);
     if (channelName && typeof window.BroadcastChannel === "function") {
       this.channel = new window.BroadcastChannel(`zon-resources:${channelName}`);
@@ -187,6 +197,7 @@ export class ResourceClient {
       window.removeEventListener("focus", this.resume);
       window.removeEventListener("online", this.resume);
       window.removeEventListener("offline", this.offline);
+      window.removeEventListener("pageshow", this.restore);
       document.removeEventListener("visibilitychange", this.resume);
       this.channel?.close();
       this.channel = undefined;

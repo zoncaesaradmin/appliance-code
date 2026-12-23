@@ -47,7 +47,7 @@ export function WaterKhata({ provider, orderID, canRecord, opener, onClose }: {
             disabled={Boolean(statement.error) || statement.refreshing} onRecorded={statement.retry} />}
       </section>)}
     </>}
-    <ActionFeedback {...action} resourceReportsRefresh />
+    <ActionFeedback {...action} resourceReportsRefresh temporarySuccess />
   </WorkspaceDialog>;
 }
 

@@ -1,6 +1,6 @@
 import { captureAuthSession, isAuthSessionCurrent, saveRefreshedAuth } from "../../auth";
 import type { LoginResponse } from "../../types";
-import { ApiError, requestJSON, type RequestOptions } from "./transport";
+import { ApiError, requestBlob, requestJSON, type RequestOptions } from "./transport";
 
 type AuthSession = ReturnType<typeof captureAuthSession>;
 type RefreshFlight = {
@@ -63,11 +63,12 @@ export async function refreshSession(baseURL: string, signal?: AbortSignal, sess
 }
 
 /** Appliance/operator bearer audience. Provider clients never import this adapter. */
-export async function requestWithSession<T>(baseURL: string, path: string, options: RequestOptions = {}, retryAuth = true): Promise<T> {
+export async function requestWithSession<T>(baseURL: string, path: string, options: RequestOptions = {}, retryAuth = true,
+  request = requestJSON<T>): Promise<T> {
   const session = captureAuthSession();
   assertSession(session, options.signal);
   try {
-    const result = await requestJSON<T>(baseURL, path, { ...options, accessToken: session.tokens?.accessToken });
+    const result = await request(baseURL, path, { ...options, accessToken: session.tokens?.accessToken });
     assertSession(session, options.signal);
     return result;
   } catch (error) {
@@ -75,8 +76,12 @@ export async function requestWithSession<T>(baseURL: string, path: string, optio
     if (!(error instanceof ApiError) || error.status !== 401 || !retryAuth || !session.tokens?.refreshToken) throw error;
     const tokens = await refreshSession(baseURL, options.signal, session);
     assertSession(session, options.signal);
-    const result = await requestJSON<T>(baseURL, path, { ...options, accessToken: tokens.accessToken });
+    const result = await request(baseURL, path, { ...options, accessToken: tokens.accessToken });
     assertSession(session, options.signal);
     return result;
   }
+}
+
+export function requestBlobWithSession(baseURL: string, path: string, options: RequestOptions): Promise<Blob> {
+  return requestWithSession(baseURL, path, options, true, requestBlob);
 }

@@ -1,0 +1,10 @@
+.zonity-choice-list { display: grid; gap: var(--workspace-space-2); }
+.zonity-choice-button.button {
+  display: flex;
+  inline-size: 100%;
+  justify-content: space-between;
+  gap: var(--workspace-space-3);
+  text-align: start;
+}
+.zonity-choice-name { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.zonity-choice-name small { font-size: var(--workspace-type-caption); font-weight: 400; }

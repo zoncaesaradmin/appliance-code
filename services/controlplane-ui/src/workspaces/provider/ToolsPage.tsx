@@ -18,9 +18,10 @@ export function ProviderToolsPage() {
             {canManage && <ToggleSwitch name={tool.name} enabled={tool.enabled} showState={false}
               disabled={action.workingFor(tool.tool_id) || !!tools.error} onChange={() => toggle(tool)} />}
           </div>
+          <ActionFeedback {...action.feedbackFor(tool.tool_id)} working={action.workingFor(tool.tool_id)}
+            workingLabel="Saving tool status…" announceSuccessOnly />
         </li>;
       })}
     </ul>}
-    <ActionFeedback {...action} workingLabel="Saving tool status…" />
   </section>;
 }
