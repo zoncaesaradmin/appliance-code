@@ -61,6 +61,7 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 		authError(w, r, http.StatusBadRequest, "Invalid request target.")
 		return
 	}
+	orderID, orderPath := strings.CutPrefix(uri.Path, "/api/offering/v1/orders/")
 	switch {
 	case application && applicationMethod(method):
 		// Session-only application gate. The mounted module owns record,
@@ -74,8 +75,8 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 	case uri.Path == "/api/offering/v1/water-khata" && method == http.MethodGet:
 		// Historical statements remain available without current Zonity membership.
 	case uri.Path == "/api/offering/v1/orders" && method == http.MethodPost:
-	case strings.HasPrefix(uri.Path, "/api/offering/v1/orders/") && method == http.MethodGet && strings.TrimPrefix(uri.Path, "/api/offering/v1/orders/") != "" && !strings.Contains(strings.TrimPrefix(uri.Path, "/api/offering/v1/orders/"), "/"):
-		// Historical reads do not depend on current membership.
+	case orderPath && orderID != "" && !strings.Contains(orderID, "/") && (method == http.MethodGet || method == http.MethodPatch):
+		// The offering service checks ownership and eligibility for cancellation.
 	case uri.Path == "/api/offering/v1/release" && (method == http.MethodGet || method == http.MethodHead):
 	default:
 		authError(w, r, http.StatusForbidden, "Customer route is not available.")
