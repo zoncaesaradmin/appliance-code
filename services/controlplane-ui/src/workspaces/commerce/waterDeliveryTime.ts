@@ -31,6 +31,16 @@ export function deliveryDateTime(window: WaterWindow, timeZone?: string) {
   return `${day.format(new Date(window.start))}, ${deliveryTime(window, timeZone)}`;
 }
 
+export function deliverySlotLabels(window: WaterWindow) {
+  const { day, time } = deliveryFormat();
+  const start = new Date(window.start);
+  const end = new Date(window.end);
+  const date = day.format(start);
+  const calendar = Object.fromEntries(day.formatToParts(start).map(part => [part.type, part.value]));
+  const hours = date === day.format(end) ? time.formatRange(start, end) : deliveryTime(window);
+  return { date, calendar, hours };
+}
+
 export function deliveryOrderBy(window: WaterWindow) {
   const { day, time } = deliveryFormat();
   const start = new Date(window.start);

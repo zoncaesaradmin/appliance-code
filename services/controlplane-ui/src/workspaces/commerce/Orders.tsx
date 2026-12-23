@@ -62,7 +62,7 @@ export function ProviderWork({ provider, timeZone, canFulfill, canManage }: {
     resource.data?.orders.some(order => order.offering_slug === "water-can");
   return <>
     {(water || view === "schedule") && <div className="workspace-page">
-      <div className="workspace-actions" role="group" aria-label="Work view">
+      <div className="workspace-actions" role="group" aria-label="Activity view">
         <button type="button" className="button button--secondary" aria-pressed={view === "orders"} onClick={() => setView("orders")}>Orders</button>
         <button type="button" className="button button--secondary" aria-pressed={view === "schedule"} onClick={() => setView("schedule")}>Delivery schedule</button>
       </div>
@@ -202,9 +202,9 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
   const filtered = Boolean(filters.offering || (filters.status && filters.status !== "open"));
   const empty = resource.data && !updating && !orderError && groups.size === 0 && !cursor;
   return <section className="workspace-page" ref={pageHeading} tabIndex={-1}>
-    {provider ? <h1 className="sr-only">Work</h1> : <WorkspacePageHeading title={deliveryUpdates ? "Notifications" : "Activity"} />}
+    {provider ? <h1 className="sr-only">Activity</h1> : <WorkspacePageHeading title={deliveryUpdates ? "Notifications" : "Activity"} />}
     {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
-    {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
+    {provider && resource.data === null && !resource.error && <p className="workspace-muted">Orders are unavailable on this appliance.</p>}
     {provider && filters.run && <div className="workspace-actions">
       <p ref={runHeading} tabIndex={-1}>{filters.run.name} · {deliveryDateTime(filters.run, timeZone)}</p>
       <button type="button" className="button button--secondary" onClick={() => onFilter?.({ ...filters, run: undefined })}>Show all windows</button>
@@ -215,8 +215,8 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
         {!openFilterUnavailable && <option value="open">Open orders</option>}<option value="">All statuses</option>{Object.entries(orderStatusLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     </div>}
     <ResourceState {...resource} error={orderError} refreshing={resource.refreshing || refreshingOrders}
-      retry={provider ? reloadWork : retry} label={provider ? "work" : "activity"}
-      empty={empty ? (provider ? (filtered ? "No orders match these filters." : "No work orders yet.") : deliveryUpdates ? "No delivery updates yet." : "No activity yet.") : undefined} />
+      retry={provider ? reloadWork : retry} label={provider ? "orders" : "activity"}
+      empty={empty ? (provider ? (filtered ? "No orders match these filters." : "No orders yet.") : deliveryUpdates ? "No delivery updates yet." : "No activity yet.") : undefined} />
     {[...groups].map(([purchase, items]) => <section className="workspace-resource offering-menu-product order-receipt" key={purchase}>
       <header className="customer-order__header">
         <strong className="workspace-row__title">Order {purchase.slice(0, 8).toUpperCase()}</strong>

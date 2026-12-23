@@ -32,7 +32,7 @@ save. The showcase is a development entry outside the production Vite inputs.
 
 ### Screen-reader recovery pass
 
-Run the same journey on Customer Activity, Provider Work and Operator Users
+Run the same journey on Customer Activity, Provider Activity and Operator Users
 with VoiceOver and TalkBack. Start at the main landmark, navigate to Retry,
 activate it with the reader, and exercise these states in one pass:
 
@@ -127,7 +127,7 @@ Use a device and screen reader to verify announcements and touch exploration.
 - Page layout journeys check shared headings, section gaps, gutters, and
   content widths at 320px and 1440px. They cover discovery and service details,
   provider Menus and Profile, and operator Overview and Account.
-- Reference screenshots cover customer Offerings and checkout, provider Work
+- Reference screenshots cover customer Offerings and checkout, provider Activity
   and Menus, operator requests, the three mobile dialogs, representative
   feedback states, and the recovery showcase. They use Apple Silicon,
   macOS 27.2.1, and the lockfile's Playwright

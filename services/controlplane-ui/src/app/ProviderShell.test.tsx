@@ -44,7 +44,7 @@ it("keeps operational offering pages highlighted under Dashboard", async () => {
   });
 
   const nav = element.querySelector('nav[aria-label="Provider workspace"]');
-  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Work", "Menus", "Tools"]);
+  expect(Array.from(nav?.querySelectorAll("a") ?? [], (link) => link.textContent)).toEqual(["Dashboard", "Activity", "Menus", "Tools"]);
   expect(nav?.querySelector('[aria-current="location"]')?.textContent).toBe("Dashboard");
 });
 

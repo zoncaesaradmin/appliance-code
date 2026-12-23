@@ -15,13 +15,13 @@ import { useNearbyProviderZonities } from "../commerce/useNearbyProviderZonities
 import type { CatalogOffering, ProviderSummary, ProviderZonitySearch } from "./api/types";
 import { offeringStatus } from "./OfferingRow";
 import { isEnabledMenuOffering, useProviderOfferings } from "./useOfferings";
-import { providerWorkspaceBack } from "./routes";
+import { providerActivityRoute, providerWorkspaceBack } from "./routes";
 
 const coverageSettings = "/provider/settings/zonities";
 const coverageSources = {
   "/provider/menus": "Back to menus",
   "/provider": "Back to dashboard",
-  "/provider/work": "Back to work",
+  [providerActivityRoute]: "Back to activity",
   "/provider/tools": "Back to tools",
   "/provider/profile": "Back to profile",
   "/provider/offerings": "Back to products & services",

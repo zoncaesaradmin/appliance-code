@@ -22,7 +22,7 @@ export function CustomerDashboard({ zoneID, zonityPicker }: { zoneID?: string; z
   const tiles = workspaceApps("customer").map(app => ({ ...app, documentLink: true }));
   return <section className="workspace-page dashboard">
     <h1 className="sr-only">Dashboard</h1>
-    {summary && summary.in_progress > 0 && <DashboardSummary title="Activity" href="/app/activity" metrics={[
+    {summary && summary.in_progress > 0 && <DashboardSummary href="/app/activity" inlineMetrics metrics={[
       { label: "In progress", value: summary.in_progress }, { label: "Completed", value: summary.completed }
     ]} />}
     {zonityPicker}

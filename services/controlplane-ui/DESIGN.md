@@ -72,7 +72,7 @@ roles see explicit read-only guidance. Server authorization remains authoritativ
 | Exact browser route | Page and reads after context resolution | Writes |
 | --- | --- | --- |
 | `/provider` | Dashboard; provider context and the same composed catalog read as enabled offerings | None |
-| `/provider/work` | Work; relies on resolved provider context | None |
+| `/provider/work` | Activity; relies on resolved provider context | None |
 | `/provider/profile` | Profile uses provider context. Internal setup queries `GET /api/provider/v1/provider/eligible-zonities` to find Zonities through the signed-in mobile identity. A sole eligible Zonity is shown for confirmation. The join link appears only when there is no active membership. | POST `/api/provider/v1/provider/providers` for external registration or an internal claim, PATCH `/api/provider/v1/provider/providers/{id}` for external profile edits. |
 | `/provider/users` | Staff; GET `/api/provider/v1/provider/providers/{id}/users` | POST to the same users resource |
 | `/provider/offerings`, `/provider/operator-offerings` (bookmark alias) | Available offerings and enabled participation from the composed `GET /api/provider/v1/offering/operator-offerings?provider_id={id}` (all cursors) | `PATCH /api/provider/v1/offering/offering-access/{id}/{slug}` with `{enabled}`, `POST /api/provider/v1/offering/operator-offerings/{slug}/request` with `{provider_id}` |
@@ -530,11 +530,11 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
 ## Provider and customer mobile workflows
 
 Status: the signed-in navigation, provider enabled-offering dashboard, and
-customer zonity selection are implemented. Work and Activity show an
+customer zonity selection are implemented. The Activity views show an
 unavailable state pending module data. The development prototype uses sample
 data for provider selection, request review, fulfillment and tracking. The
 production registry is empty. Live provider discovery and module-backed
-summaries, Work and Activity remain open.
+summaries and Activity remain open.
 
 ### Navigation and visual direction
 
@@ -583,7 +583,7 @@ Products & services                       Available here
   Laundry                        ›          Laundry                        ›
   1 to review · 4 pickups                   Schedule a pickup
 
-Dashboard      Work      Tools                  Explore       Activity
+Dashboard     Activity    Tools                 Explore       Activity
 ```
 
 ### Provider
@@ -591,7 +591,7 @@ Dashboard      Work      Tools                  Explore       Activity
 | Destination | Job |
 | --- | --- |
 | Dashboard | Spot actionable work, see a card per enabled offering, and open the offering directly. |
-| Work | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
+| Provider Activity | Review a mixed list across offerings. Default to Needs attention. Filter by offering and switch to In progress or History. Open any item directly. |
 | Menus | Provider admins see each eligible offering’s menu and can add or edit its items and variants on the page. |
 | Account → Products & services | Provider admins see available and enabled items in one list. Each card shows the access status and the provider's authorized controls. |
 | Account → Staff | Provider admins see team roles and status. Add staff opens the current account-reference form. |
@@ -611,7 +611,7 @@ Dashboard      Work      Tools                  Explore       Activity
    detail page can add total and monthly volume, status breakdown and reporting
    time zone. Modules can supply their own card metrics and detail layout.
    Put work requiring attention first with stable ordering within
-   each group. The aggregate attention row opens Work, filtered to actionable
+   each group. The aggregate attention row opens Activity, filtered to actionable
    items across this provider's offerings. A real zero appears only after a
    successful read. Use an unavailable state with retry when a summary fails.
 3. From Dashboard, a card opens the selected offering's operational view
@@ -685,13 +685,11 @@ Dashboard      Work      Tools                  Explore       Activity
 
 ### Shared rules and prototype acceptance
 
-- Start the provider dashboard with Work when reporting is available, followed
-  by the grouped Services tiles. The account menu identifies the selected
-  provider. Keep detailed volume and status counts on the reporting screen.
-  Use compact rows for order volume and status on the detail screen. Group
-  submitted, acknowledged, and accepted orders under an expandable Pending
-  count. Link a count once its matching provider-scoped order list is available
-  and align the lifecycle with customer Activity. Display zeros after a
+- Start the provider dashboard with Activity when reporting is available,
+  followed by the grouped Products & services tiles. The account menu identifies
+  the selected provider. The Activity card summarizes Pending, New today and
+  Completed, and opens the business's open orders. A shared commerce tile
+  opens Activity with that product or service selected. Show zeros after a
   successful read confirms empty history. Use a separate state when reporting
   is unavailable.
 - The shell owns navigation, context presentation, status and feedback
@@ -701,7 +699,7 @@ Dashboard      Work      Tools                  Explore       Activity
   participation, real module availability and customer zonity eligibility
   answer distinct questions. There is no implicit universal checkout or
   universal order lifecycle.
-- Validate the proposed Work and Activity lists with fixtures first. A later
+- Validate the proposed Activity lists with fixtures first. A later
   production change needs a bounded, authorized summary for each eligible
   module with a label, status, timestamp and detail link. A single offering
   failure should leave other cards usable. Agree on the data source before
@@ -943,14 +941,14 @@ The product or service name leads the customer page and a sole provider’s name
 | --- | --- | --- |
 | Member with ongoing orders | Activity → advertisement → Products & services | Check the ongoing order |
 | Member without ongoing orders | Advertisement → Products & services | Discover an advertisement or open a product or service |
-| Provider | Work → Products & services | Check pending work or open an enabled item |
+| Provider | Activity → Products & services | Check pending orders or open an enabled item |
 
 - **Products & services.** Group the icon, 16px heading and links in one card. Each link pairs a compact bundled illustration with a wrapping label. Use two columns for a small list and three when space permits. Show up to six links initially and reveal the rest in place with **Show all**.
-- **Activity and Work.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Work with Pending and place it above the tiles. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
+- **Activity.** Show member Activity on the dashboard when the purchase summary confirms ongoing orders. Lead with In progress and keep Completed secondary. Keep Activity in navigation for all order states. Lead provider Activity with Pending and place it above the tiles. Use a compact retry state for a failed activity read and retain confirmed data during refresh.
 - **Advertisement.** Reserve one member slot above the tiles, directly below ongoing Activity when present. Give each advertisement a full-card link, bundled artwork, and a visible **Sponsored** label for paid placements. A Zonited advertisement can use the slot when available. Collapse an empty advertisement list and show a single advertisement without carousel controls.
 - **Multiple advertisements.** Render one advertisement at a time from the supplied list. Use horizontal swipe and labeled dot buttons, with a visually distinct current dot. Rotate on a configurable interval with a smooth transition, defaulting to seven seconds. Use an icon-only pause and resume control with an accessible name. Pause on hover, stop on keyboard entry or manual navigation, and start paused for reduced motion.
 - **Initial advertisements.** Each Zonity starts with Water can delivery, Bills, and See nearby services. The operator library also includes the Common fund creative for use when that destination is available. Members with several Zonities can switch the advertisement list from the dashboard. Operators save title, link, visibility and sponsorship together and can arrange a different list for each owned Zonity.
-- **Implementation.** Share the tile and summary layout. Reuse the audience, membership and selected-provider gates, current routes, and existing resource states. Keep details in the mini-app, offering report, Activity or Work as appropriate.
+- **Implementation.** Share the tile and summary layout. Reuse the audience, membership and selected-provider gates, current routes, and existing resource states. Open the installed mini-app or the relevant orders in Activity directly from each provider tile.
 - **Acceptance.** Check full-surface taps, 44px minimum targets, keyboard focus and Back at 320px and desktop widths. Verify advertisement order, zero to several advertisements, swipe and button navigation, timed rotation, pause, and reduced motion. Cover failed reads, wrapped labels, and zero, one, three and more than six services. Expanding Services keeps focus on the disclosure.
 
 Visual references for the category tiles and short labels. [Urban Company](https://uc-investor-reports.s3.ap-southeast-1.amazonaws.com/Urban_Company_Management_presentation_FY26.pdf#page=15), [Swiggy](https://www.swiggy.com/corporate/wp-content/uploads/2025/08/Corporate-Deck-FY24-25.pdf#page=4).
@@ -978,7 +976,7 @@ the same session scope.
 
 Reviewed the fixture renders at 360, 390, 768 and 1440 CSS px. The first service
 and the full locality stay visible at 360px across the normal, active-order and
-long-name cases. On Work, the business and collapsed status are scannable
+long-name cases. In Provider Activity, the business and collapsed status are scannable
 before expanding instructions. Visual review led to a separate provider byline
 on narrow service details and the primary fulfillment action first in its
 group. Chromium checks cover 320px reflow and scoped axe scans. Physical device

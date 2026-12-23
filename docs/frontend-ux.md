@@ -9,7 +9,7 @@ Use this guide with [DESIGN.md](../services/controlplane-ui/DESIGN.md), the
 | Audience | Main job and route | Interaction priorities |
 | --- | --- | --- |
 | Resident on a phone | Sign in and start at `/app`. Customers with no active membership see Find a Zonity and can search nearby communities. Members open products and services in Explore at `/app/offerings` and follow orders in `/app/activity`. | Show current locality and useful actions without a tour. Use names people recognize. Keep a clear way back and show confirmed order status. |
-| Provider staff in the field | Resolve the selected business, open `/provider/work`, inspect a request, and take an authorized action. | Keep business and status visible, provide large touch targets, and preserve filters and open context during a confirmed write or retry. |
+| Provider staff in the field | Select the business, open Activity at `/provider/work`, inspect a request, and take an authorized action. | Keep business and status visible, provide large touch targets, and preserve filters and open context during a confirmed write or retry. |
 | Provider manager | Use `/provider/menus`, Account → Products & services, Staff, and Zonities we serve to manage a business. | Keep management and fulfillment distinct. Show the owning business, read-only state and saved state. Reuse the workspace form and list patterns. |
 | Zone operator at a desk | Start from `/operator`, review access requests, provider access, or the catalog. | Favor scan-friendly rows, visible scope, keyboard navigation and a clear review step for consequential actions. The appliance console serves a separate audience. |
 
@@ -35,6 +35,14 @@ selection. Include previously configured coverage where it is still eligible.
 For lists scoped to memberships or assignments, show the eligible Zonities by
 name without asking for location. Operator directories can also offer an
 optional name lookup for account-wide administration.
+
+### Upcoming delivery slots
+
+Use the Zonapp Kit’s Calendar tiles on customer menus and checkout. Menus
+show the next slot and up to two later slots in chronological order. Checkout
+shows the slot tied to the current quote. Highlight the next delivery and
+its cutoff, and show the localized date and time without adding tap targets.
+See the [Zonapp Kit guidance](../mini-apps/kit/README.md#show-upcoming-deliveries-as-calendar-tiles).
 
 ### Dashboard advertisements
 
@@ -85,8 +93,10 @@ for grouping a name with known fulfillment information, and
 [Uber Eats tracking](https://baymard.com/ecommerce-design-examples/63-order-tracking-page)
 for a compact status and next step. Use the Zonited palette, text and icons.
 
-**Provider Work.** A provider staff member sees the business and order status,
+**Provider Activity.** A provider staff member sees the business and order status,
 opens the row for instructions, and progresses an order if authorized.
+The dashboard's Activity card opens all open orders for the business. A
+shared commerce tile opens the same list filtered to that product or service.
 Confirm the server update in place. Verify an update failure, a read-only
 role, an empty queue, and switching to another business without stale orders
 or controls from the previous one. Keep the existing status transitions and

@@ -399,11 +399,11 @@ test("standalone links respect the workspace and the selected provider's enabled
   await page.goto("/provider");
   const bills = apps.getByRole("link", { name: "Bills", exact: true });
   await expect(bills).toHaveAttribute("href", "/provider/mini-apps/bills/?provider_id=laundry-shop");
-  await expect(apps.getByRole("link", { name: "Water Can", exact: true })).toHaveCount(0);
+  await expect(apps.getByRole("link", { name: "Water can service", exact: true })).toHaveAttribute(
+    "href", "/provider/work?provider_id=laundry-shop&offering=water-can"
+  );
   await expect(apps.getByRole("link")).toHaveCount(2);
-  await expect(page.getByRole("link", { name: "Water can service statistics" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Bills statistics" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Stock notes statistics" })).toHaveCount(0);
+  await expect(apps.getByRole("link", { name: "Stock notes" })).toHaveCount(0);
   for (const viewport of [{ width: 320, height: 760 }, wide]) {
     await page.setViewportSize(viewport);
     await expect(bills).toBeInViewport();
@@ -634,14 +634,14 @@ test("customer sees distinct empty and offline states and reconnects", async ({ 
   await expect(empty).toBeVisible();
 });
 
-test("provider handles work and recovers a failed update without leaving the queue", async ({ page, arrange }) => {
+test("provider handles orders and recovers a failed update without leaving the queue", async ({ page, arrange }) => {
   await arrange({ failUpdate: true });
   await page.setViewportSize(phone);
   await page.goto("/provider/work");
   const entry = page.locator("summary").filter({ hasText: "Laundry pickup" });
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "Work", level: 1 })).toHaveClass("sr-only");
-  await expect(page.getByRole("link", { name: "Work", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("heading", { name: "Activity", level: 1 })).toHaveClass("sr-only");
+  await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("banner").getByText(business, { exact: true })).toBeVisible();
   await expect(main.getByText(business, { exact: true })).toHaveCount(0);
   await expect(main.getByText("Business", { exact: true })).toHaveCount(0);
@@ -1180,7 +1180,7 @@ test("provider settles extra Water Can deliveries at the saved rate for Work, Ac
   await capture(page, "customer-320-water-delivered");
 });
 
-test("provider Work can open and page orders during an offering-service upgrade", async ({ page, arrange }) => {
+test("provider Activity can open and page orders during an offering-service upgrade", async ({ page, arrange }) => {
   await arrange();
   const order = {
     id: "old-order", purchase_id: "first-order", provider_id: "laundry-shop", offering_slug: "water-can", offering_name: "Water Can",
@@ -1271,10 +1271,10 @@ test("provider retry distinguishes load failure from a confirmed empty queue", a
   await arrange({ failRead: true, empty: true });
   await page.setViewportSize(phone);
   await page.goto("/provider/work");
-  await expect(page.getByRole("alert").filter({ hasText: "Could not load work" })).toBeVisible();
-  await expect(page.getByText("No work orders yet.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Retry work" }).click();
-  await expect(page.getByText("No work orders yet.")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not load orders" })).toBeVisible();
+  await expect(page.getByText("No orders yet.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry orders" }).click();
+  await expect(page.getByText("No orders yet.")).toBeVisible();
 });
 
 test("showcase renders real primitives and exercises shared recovery states", async ({ page, arrange }) => {
@@ -1298,8 +1298,8 @@ test("showcase renders real primitives and exercises shared recovery states", as
   await expect(opener).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const failedRead = page.getByRole("region", { name: "Failed read" });
-  await failedRead.getByRole("button", { name: "Retry work" }).click();
-  await expect(failedRead.getByRole("status")).toHaveText("Loaded work.");
+  await failedRead.getByRole("button", { name: "Retry orders" }).click();
+  await expect(failedRead.getByRole("status")).toHaveText("Loaded orders.");
   await expect(failedRead.getByRole("heading")).toBeFocused();
   const offline = page.getByRole("region", { name: "Offline" });
   await offline.getByRole("button", { name: "Retry services" }).press("Enter");

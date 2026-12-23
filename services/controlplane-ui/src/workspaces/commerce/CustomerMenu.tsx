@@ -13,27 +13,15 @@ import { customerResources } from "../customer/resources";
 import { useCustomerOfferingContext } from "../customer/OfferingContext";
 import { customerOfferingBack } from "../customer/routes";
 import { commerceAPI, money, type Cart, type Menu, type MenuItem, type MenuPage, type WaterAvailability } from "./api";
-import { deliveryDateTime, deliveryOrderBy } from "./waterDeliveryTime";
+import { DeliverySlots } from "./DeliverySlots";
+import { deliveryDateTime } from "./waterDeliveryTime";
 import { useCustomerCart } from "./useCustomerCart";
 import "./commerce.css";
-import "./water-delivery.css";
 
 function PriceAdjustment({ item }: { item: MenuItem }) {
   const adjustment = item.customer_adjustment_minor;
   if (!adjustment || item.base_price_minor === undefined) return null;
   return <small className="workspace-muted"> · {money(item.base_price_minor, item.currency)} base {adjustment > 0 ? "+" : "−"} {money(Math.abs(adjustment), item.currency)} per can</small>;
-}
-
-function WaterDelivery({ delivery, upcoming = false }: { delivery?: WaterAvailability; upcoming?: boolean }) {
-  if (!delivery) return null;
-  const [next, ...later] = delivery.windows;
-  if (!next) return <p className="workspace-muted">No delivery window is available yet.</p>;
-  return <div className="water-customer-window">
-    <p><strong>Next delivery</strong> · {deliveryDateTime(next)}</p>
-    <p className="workspace-muted">Order by {deliveryOrderBy(next)}</p>
-    {upcoming && later.length > 0 && <ul aria-label="Following deliveries">{later.map(window =>
-      <li key={window.start}>{deliveryDateTime(window)}</li>)}</ul>}
-  </div>;
 }
 
 async function menuDirectory(zone: string, slug: string, signal: AbortSignal): Promise<MenuPage | null> {
@@ -122,7 +110,7 @@ export function CustomerMenu({ pathname }: { pathname: string }) {
         <ActionFeedback {...action} workingLabel="Loading more providers…" />
       </div>}
     </div>}
-    {selected && <WaterDelivery delivery={selected.water_delivery} upcoming />}
+    {selected && <DeliverySlots delivery={selected.water_delivery} showLater />}
     {!directory.error && directory.data && (sole
       ? <MenuItems key={sole.provider_id} scope={scope} zone={zone} menu={sole} page={directory.data} />
       : profile && <SelectedProviderMenu key={profile.provider_id} scope={scope} zone={zone} menu={profile} />)}
@@ -304,7 +292,7 @@ export function CustomerCart() {
       const lines = resource.data?.lines.filter(line => line.provider_id === group.provider_id && line.currency === group.currency) ?? [];
       return <section className="offering-menu-product offering-menu-stack" key={groupKey}>
         <h2>{group.provider_name || "Provider order"}</h2>
-        <WaterDelivery delivery={group.water_delivery} />
+        <DeliverySlots delivery={group.water_delivery} />
         <ul className="offering-menu-list">{lines.map(line => <li className="offering-menu-row customer-checkout__line" key={line.id}>
           <div className="customer-checkout__item"><strong>{line.name}{line.variant && ` · ${line.variant}`}</strong><div>{line.available
             ? `${money(line.price_minor, line.currency)}${line.quantity > 1 ? " each" : ""}`

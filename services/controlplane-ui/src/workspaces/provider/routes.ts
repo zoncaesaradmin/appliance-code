@@ -10,9 +10,11 @@ export function providerWorkspaceBack(providerID: string, parent: string, label:
   });
 }
 
+export const providerActivityRoute = "/provider/work";
+
 export const providerRoutes = {
   "/provider": "home",
-  "/provider/work": "work",
+  [providerActivityRoute]: "activity",
   "/provider/profile": "profile",
   "/provider/notifications": "notifications",
   "/provider/settings": "settings",
@@ -35,7 +37,7 @@ const menusDestination: WorkspaceDestination = { label: "Menus", path: "/provide
 export function providerNavigation(canManage: boolean): WorkspaceDestination[] {
   return [
     { label: "Dashboard", path: "/provider", icon: "home" },
-    { label: "Work", path: "/provider/work", icon: "files" },
+    { label: "Activity", path: providerActivityRoute, icon: "files" },
     ...(canManage ? [menusDestination] : []),
     { label: "Tools", path: "/provider/tools", icon: "manage" }
   ];
@@ -45,12 +47,13 @@ export function providerMenuRoute(pathname: string) {
   return /^\/provider\/dashboard\/([a-z][a-z0-9-]*)\/(menu|zonities)$/.exec(pathname);
 }
 
-export function providerStatisticsSlug(pathname: string): string | undefined {
+export function legacyProviderDashboardOffering(pathname: string): string | undefined {
   return /^\/provider\/dashboard\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/.exec(pathname)?.[1];
 }
 
 export function providerNavigationPath(pathname: string): string {
   if (providerMenuRoute(pathname)) return menusDestination.path;
+  if (legacyProviderDashboardOffering(pathname)) return providerActivityRoute;
   if (pathname.startsWith("/provider/offerings/") || pathname.startsWith("/provider/dashboard/")) return "/provider";
   if (pathname === "/provider/tools/catalog") return "/provider/tools";
   return pathname;

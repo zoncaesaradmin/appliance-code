@@ -157,9 +157,9 @@ for (const viewport of [phone, desktop]) {
     await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
     await accessibility(page);
     await capture(page, `provider-account-navigation-${suffix}`);
-    await nav.getByRole("link", { name: "Work" }).click();
+    await nav.getByRole("link", { name: "Activity" }).click();
     await expect(menu).toHaveCount(0);
-    await current(nav, "Work");
+    await current(nav, "Activity");
   });
 
   test(`provider Back and Forward restore the selected business at ${suffix}px`, async ({ page, arrange }) => {
@@ -168,7 +168,7 @@ for (const viewport of [phone, desktop]) {
     await page.goto("/provider/menus?provider_id=laundry-shop");
     const picker = page.getByRole("combobox", { name: "Provider", exact: true });
     await expect(picker).toHaveValue("laundry-shop");
-    await page.getByRole("navigation", { name: "Provider workspace" }).getByRole("link", { name: "Work" }).click();
+    await page.getByRole("navigation", { name: "Provider workspace" }).getByRole("link", { name: "Activity" }).click();
     await picker.selectOption("meal-shop");
     await expect(page).toHaveURL(/\/provider\/work\?provider_id=meal-shop$/);
     await page.goBack();

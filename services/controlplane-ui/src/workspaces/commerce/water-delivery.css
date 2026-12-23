@@ -66,11 +66,3 @@
 @media (max-width: 450px) {
   .water-runs__row, .water-schedule__hours { grid-template-columns: minmax(0, 1fr); }
 }
-
-.water-customer-window {
-  padding: 0.625rem 0.75rem;
-  border-inline-start: 3px solid var(--action-sage, #496d50);
-  background: var(--workspace-surface-muted);
-  border-radius: 0.5rem;
-}
-.water-customer-window p { margin: 0; }

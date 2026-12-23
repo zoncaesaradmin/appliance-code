@@ -12,6 +12,7 @@ export type IconName =
   | "catalog"
   | "chevron-right"
   | "check-circle"
+  | "clock"
   | "close"
   | "dns"
   | "files"
@@ -31,6 +32,7 @@ export type IconName =
   | "session"
   | "service-grid"
   | "status"
+  | "truck"
   | "connectivity"
   | "user"
   | "video";
@@ -85,6 +87,10 @@ export function Icon(props: { name: IconName; className?: string }): React.JSX.E
       );
     case "close":
       return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+    case "clock":
+      return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+    case "truck":
+      return <svg {...common}><path d="M2 17V6h12v11M14 8h4l4 4v5h-2M2 17h3m4 0h7" /><circle cx="7" cy="17" r="2" /><circle cx="18" cy="17" r="2" /></svg>;
     case "minus":
       return <svg {...common}><path d="M5 12h14" /></svg>;
     case "plus":

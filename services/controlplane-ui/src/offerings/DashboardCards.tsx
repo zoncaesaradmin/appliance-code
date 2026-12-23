@@ -9,7 +9,6 @@ export type ServiceTile = {
   title: string;
   path: string;
   documentLink?: boolean;
-  statisticsPath?: string;
 };
 
 const initialTileCount = 6;
@@ -31,14 +30,10 @@ export function DashboardServices({ tiles }: { tiles: readonly ServiceTile[] }) 
       {(expanded ? tiles : tiles.slice(0, initialTileCount)).map(tile => {
         const Link = tile.documentLink ? "a" : ResourceLink;
         return <li key={tile.id}>
-          <Link className="dashboard-service" href={tile.path}
-            aria-label={tile.documentLink ? undefined : `${tile.title} statistics`}>
+          <Link className="dashboard-service" href={tile.path}>
             <ServiceArtwork id={tile.id} />
             <span>{tile.title}</span>
           </Link>
-          {tile.statisticsPath &&
-            <ResourceLink className="workspace-icon-control dashboard-service__statistics" href={tile.statisticsPath}
-              aria-label={`${tile.title} statistics`}><Icon name="analyze" /></ResourceLink>}
         </li>;
       })}
     </ul>
@@ -47,16 +42,16 @@ export function DashboardServices({ tiles }: { tiles: readonly ServiceTile[] }) 
 
 export type DashboardMetric = { label: string; value: number };
 
-export function DashboardSummary({ title, href, metrics }: {
-  title: "Activity" | "Work"; href: string; metrics: readonly DashboardMetric[];
+export function DashboardSummary({ href, metrics, inlineMetrics = false }: {
+  href: string; metrics: readonly DashboardMetric[]; inlineMetrics?: boolean;
 }) {
   return <ResourceLink className="workspace-resource dashboard-summary" href={href}>
     <div className="dashboard-card-heading">
       <Icon name="files" />
-      <h2>{title}</h2>
+      <h2>Activity</h2>
       <Icon name="chevron-right" className="dashboard-card-heading__end" />
     </div>
-    {metrics.length > 0 && <dl className={`dashboard-summary__metrics dashboard-summary__metrics--${title.toLowerCase()}`}>
+    {metrics.length > 0 && <dl className={inlineMetrics ? "dashboard-summary__metrics dashboard-summary__metrics--inline" : "dashboard-summary__metrics"}>
       {metrics.map(metric => <div key={metric.label}>
         <dt>{metric.label}</dt>
         <dd>{metric.value}</dd>

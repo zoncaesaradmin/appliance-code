@@ -3,7 +3,7 @@ import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 const workspaces = [
   { journey: "checkout", path: "/app/cart", nav: "Activity", destination: "Activity", first: "Back to Explore" },
-  { journey: "menus", path: "/provider/menus", nav: "Work", destination: "Work", first: "Zonities we serve" },
+  { journey: "menus", path: "/provider/menus", nav: "Activity", destination: "Activity", first: "Zonities we serve" },
   { journey: "catalog", path: "/operator/offerings", nav: "Access requests", destination: "Access requests", first: "Laundry pickup for external providers" }
 ] as const;
 

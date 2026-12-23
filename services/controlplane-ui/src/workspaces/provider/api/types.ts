@@ -7,7 +7,6 @@ export type ProviderContext = components["schemas"]["ProviderContext"];
 export type ProviderSettings = components["schemas"]["ProviderSettings"];
 export type ProviderZonitySearch = components["schemas"]["ProviderZonitySearch"];
 export type ProviderMembership = components["schemas"]["ProviderMembership"];
-export type OfferingOrderStatistics = components["schemas"]["OfferingOrderStatistics"];
 export type ProviderOrderStatistics = operations["listProviderOrderStatistics"]["responses"][200]["content"]["application/json"];
 export type {
   CatalogOffering,

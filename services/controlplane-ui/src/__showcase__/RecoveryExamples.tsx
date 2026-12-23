@@ -14,9 +14,9 @@ export function RecoveryExamples() {
         </section>
         <section className="workspace-resource" aria-labelledby="showcase-empty">
           <h3 id="showcase-empty">Confirmed empty</h3>
-          <FeedbackMessage tone="empty">No work orders yet.</FeedbackMessage>
+          <FeedbackMessage tone="empty">No orders yet.</FeedbackMessage>
         </section>
-        <ReadRetry id="showcase-read-error" title="Failed read" label="work" error="The service is temporarily unavailable." />
+        <ReadRetry id="showcase-read-error" title="Failed read" label="orders" error="The service is temporarily unavailable." />
         <ReadRetry id="showcase-offline" title="Offline" label="services" error="You are offline. Reconnect to load the latest state." />
       </div>
     </section>

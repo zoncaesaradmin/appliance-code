@@ -1,6 +1,7 @@
-import React, { useState, type Dispatch, type SetStateAction } from "react";
+import React, { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { navigate } from "../lib/navigate";
 import { useProviderContext } from "../workspaces/provider/ProviderContext";
-import { providerMenuRoute, providerRoute, providerStatisticsSlug } from "../workspaces/provider/routes";
+import { legacyProviderDashboardOffering, providerActivityRoute, providerMenuRoute, providerRoute } from "../workspaces/provider/routes";
 import { ProviderProfilePage } from "../workspaces/provider/ProfilePage";
 import { ProviderSettingsPage } from "../workspaces/provider/ProviderSettingsPage";
 import { ProviderZonitiesPage } from "../workspaces/provider/ProviderZonitiesPage";
@@ -9,7 +10,6 @@ import { ProviderRolesPage, ProviderStaffPage } from "../workspaces/provider/Sta
 import { ProviderOfferingsPage } from "../workspaces/provider/ProviderOfferingsPage";
 import { ProviderMenusPage } from "../workspaces/provider/ProviderMenusPage";
 import { ProviderToolsPage } from "../workspaces/provider/ToolsPage";
-import { OfferingStatisticsPage } from "../workspaces/provider/OfferingStatisticsPage";
 import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
 import { ProviderWork } from "../workspaces/commerce/Orders";
 import { ResourceLink } from "../platform/ResourceLink";
@@ -38,14 +38,14 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
       ? <ProviderMenu key={`${provider.id}:${menu[1]}:${menu[2]}`} provider={provider.id} slug={menu[1]} zonities={zonities} search={provider.settings?.zonities?.search} />
       : <section className="workspace-page"><h1>{zonities ? "Zonities" : "Menu"}</h1><p>Only provider admins can manage this menu.</p></section>;
   }
-  const statisticsSlug = providerStatisticsSlug(props.pathname);
-  if (statisticsSlug && provider?.active) return <OfferingStatisticsPage providerID={provider.id} slug={statisticsSlug} />;
+  const bookmarkedOffering = legacyProviderDashboardOffering(props.pathname);
+  if (bookmarkedOffering) return <ProviderActivityBookmark offering={bookmarkedOffering} />;
   const route = providerRoute(props.pathname);
   if (!route) return <section className="workspace-page"><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} active={provider.active} /> : <ProviderProfilePage choosingWorkType={props.choosingWorkType} />;
-  if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id}
+  if (route === "activity") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id}
     timeZone={provider.settings?.business?.time_zone || deviceTimeZone()}
-    canManage={role === "provider-admin"} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="workspace-page"><h1 className="sr-only">Work</h1></section>;
+    canManage={role === "provider-admin"} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="workspace-page"><h1 className="sr-only">Activity</h1></section>;
   if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
     return <ProviderProfilePage key={provider?.id || "new"} choosingWorkType={props.choosingWorkType} />;
   if (route === "notifications") return <WorkspaceNotifications />;
@@ -73,4 +73,13 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
       : <ProviderRolesPage />;
     case "offerings": return <ProviderOfferingsPage key={provider.id} providerID={provider.id} />;
   }
+}
+
+function ProviderActivityBookmark({ offering }: { offering: string }) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("offering", offering);
+    navigate(providerActivityRoute + url.search + url.hash, true);
+  }, [offering]);
+  return null;
 }

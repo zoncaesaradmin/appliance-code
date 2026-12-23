@@ -3,6 +3,61 @@ import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 test.use({ hasTouch: true });
 
+for (const width of [320, 1440]) {
+  test(`provider opens Water Can orders directly from the dashboard at ${width}px`, async ({ page, arrange }) => {
+    await arrange({ multipleBusinesses: true });
+    const providerID = "laundry-shop";
+    const offering = { slug: "water-can", name: "Water Can", menu_enabled: true, enabled: true, participation: { status: "approved", enabled: true } };
+    const order = {
+      id: "water-order", purchase_id: "WATER-101", provider_id: providerID, provider_name: "Greenwood Laundry",
+      geo_zone_id: "greenwood", offering_slug: offering.slug, offering_name: offering.name,
+      status: "submitted", currency: "INR", total_minor: 4000, created_at: "2026-12-10T05:30:00Z",
+      lines: [{ line_number: 1, offering_name: "Drinking water can", quantity: 1, unit_price_minor: 4000, line_total_minor: 4000 }]
+    };
+    await page.route("**/api/provider/v1/offering/operator-offerings?*", route => route.fulfill({ json: { offerings: [offering] } }));
+    await page.route("**/api/provider/v1/offering/order-statistics?*", route => route.fulfill({
+      json: { commerce_enabled: true, reporting_time_zone: "UTC", offerings: [{
+        catalog_slug: offering.slug, received_today: 1, received_this_month: 1, total: 1,
+        by_status: { submitted: 1, acknowledged: 0, accepted: 0, fulfilled: 0, declined: 0, cancelled: 0 }
+      }] }
+    }));
+    const activityAPI = "/api/provider/v1/offering/work";
+    await page.route(url => url.pathname === activityAPI, route => route.fulfill({ json: { orders: [order] } }));
+    await page.setViewportSize({ width, height: 800 });
+    const dashboard = `/provider?provider_id=${providerID}`;
+    await page.goto(dashboard);
+
+    const tile = page.getByRole("region", { name: "Products & services" }).getByRole("link", { name: "Water Can", exact: true });
+    const activityCard = page.getByRole("link", { name: /^Activity Pending/ });
+    await expect(activityCard).toHaveAttribute("href", `/provider/work?provider_id=${providerID}`);
+    await capture(page, `provider-dashboard-activity-${width}`);
+    const request = page.waitForRequest(url => new URL(url.url()).pathname === activityAPI);
+    if (width === 320) await tile.tap();
+    else await tile.press("Enter");
+    const query = new URL((await request).url()).searchParams;
+    expect(query.get("provider_id")).toBe(providerID);
+    expect(query.get("offering_slug")).toBe(offering.slug);
+    expect(query.get("status")).toBe("open");
+    await expect(page.getByRole("navigation", { name: "Provider workspace" }).getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("combobox", { name: "Product or service" })).toHaveValue(offering.slug);
+    await page.locator("summary").filter({ hasText: "Water Can" }).click();
+    await expect(page.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
+    await expect(page.getByText(/₹40\.00 per can/)).toBeVisible();
+    await noOverflow(page);
+    await accessibility(page);
+    await capture(page, `provider-water-can-activity-${width}`);
+
+    await page.goBack();
+    await expect(tile).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${providerID}$`));
+    await page.goto(`/provider/dashboard/water-can?provider_id=${providerID}&status=submitted`);
+    await expect(page).toHaveURL(/\/provider\/work\?provider_id=laundry-shop&status=submitted&offering=water-can$/);
+    await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveValue("submitted");
+    await page.goBack();
+    await expect(tile).toBeVisible();
+  });
+}
+
 test("member dashboard keeps ongoing activity above swipeable advertisements and expandable service tiles", async ({ page, arrange }) => {
   await arrange({ activeOrder: true });
   await page.emulateMedia({ reducedMotion: "no-preference" });

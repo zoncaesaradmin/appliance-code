@@ -70,7 +70,7 @@ export function WaterScheduleEditor({ provider, timeZone, zonity, opener, onClos
           </div>
         </fieldset>)}
         <button type="button" className="button button--secondary"
-          onClick={() => change(schedule => ({ ...schedule, weekly: [...schedule.weekly, { ...initialHours, days: [1], enabled: true }] }))}>Add time slot</button>
+          onClick={() => change(schedule => ({ ...schedule, weekly: [...schedule.weekly, { ...initialHours, days: [1], enabled: true }] }))}>Add another time slot</button>
       </section>
     </form>}
     <ActionFeedback {...action} workingLabel="Saving delivery schedule…" />

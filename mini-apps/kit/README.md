@@ -194,6 +194,27 @@ included stylesheet provides 44 px minimum targets and a wrapping grid.
 Keep guidance close to the task. Show detailed instructions where a user
 needs them. Keep sponsored placement on the platform dashboard.
 
+### Show upcoming deliveries as Calendar tiles
+
+Use a vertical ordered list for upcoming delivery slots. Give each tile a
+compact calendar block with weekday, day and month, followed by the time
+range. Highlight the first tile in sage and label it **Next delivery**.
+Show its **Order by** time when there is a cutoff. Use a small decorative
+truck for the section heading and a clock beside the cutoff.
+
+Start with the next slot and up to two later slots. Use only the slot tied
+to the current quote at checkout. Display these as read-only list items
+without a focus stop or chevron. Use a separate control when a customer
+actually chooses a slot.
+
+Use the customer’s saved or device time zone. Show the end date when a
+slot crosses midnight and include the date when the cutoff is on another
+day. Wrap the visible date pieces in an `aria-hidden` element and include
+the full localized date once for assistive technology inside a
+`<time datetime="…">` element. Let the time range wrap at phone width.
+Keep paused or unavailable delivery states in the same location as the
+list, using short status copy.
+
 ### Choose a Zonity
 
 Use tappable choices ordered by distance when the task has a current or saved

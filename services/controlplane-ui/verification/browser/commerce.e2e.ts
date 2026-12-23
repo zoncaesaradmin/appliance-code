@@ -468,7 +468,7 @@ test("Water Can providers plan time slots and turn one dated window off or on fr
   await expect(dialog.getByRole("group", { name: "Time slot 1", exact: true })).toBeVisible();
   await expect(dialog.getByRole("group", { name: "Time slot 2 · Inactive" }).getByLabel("Start time")).toBeDisabled();
   await expect(dialog.getByText("Orders close 1 hour before each window.", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Add time slot" }).click();
+  await dialog.getByRole("button", { name: "Add another time slot", exact: true }).click();
   const evening = dialog.getByRole("group", { name: "Time slot 3" });
   await evening.getByLabel("Start time").fill("17:00");
   await evening.getByLabel("End time").fill("19:00");
@@ -532,6 +532,37 @@ test("Water Can providers plan time slots and turn one dated window off or on fr
 test.describe("Water Can checkout in the customer time zone", () => {
   test.use({ timezoneId: "America/New_York" });
 
+  test("the customer menu shows three read-only Calendar tiles", async ({ page, arrange }) => {
+    await arrange({});
+    const windows = [
+      { start: "2027-01-04T15:00:00Z", end: "2027-01-04T17:00:00Z" },
+      { start: "2027-01-05T15:00:00Z", end: "2027-01-05T17:00:00Z" },
+      { start: "2027-01-06T15:00:00Z", end: "2027-01-06T17:00:00Z" }
+    ];
+    await page.route(url => url.pathname === "/api/offering/v1/menus", route => route.fulfill({
+      json: {
+        menus: [{ provider_id: "water-supply", provider_name: "Southside Water Supply",
+          offering_slug: "water-can", name: "Water Can", water_delivery: { state: "available", windows } }],
+        items: [{ id: "refill", product_id: "refill", provider_id: "water-supply", offering_slug: "water-can",
+          name: "Drinking water can", variant: "25 Litre", price_minor: 4600, currency: "INR" }]
+      }
+    }));
+    await page.goto("/app/offerings/water-can");
+    const delivery = page.getByRole("region", { name: "Delivery slots" });
+    const tiles = delivery.getByRole("listitem");
+    await expect(tiles).toHaveCount(3);
+    await expect(tiles.first()).toHaveClass(/delivery-slot--next/);
+    await expect(tiles.first()).toContainText(/Order by 9:00 am/i);
+    await expect(tiles.last().locator("time")).toHaveAttribute("datetime", windows[2].start);
+    await expect(delivery.locator("a, button, [tabindex]")).toHaveCount(0);
+    for (const viewport of [narrow, desktop]) {
+      await page.setViewportSize(viewport);
+      await noOverflow(page);
+      await accessibility(page);
+      await capture(page, `delivery-calendar-menu-${viewport.width}`);
+    }
+  });
+
   test("Water Can checkout shows a changed delivery window and requires confirmation again", async ({ page, arrange }) => {
     await arrange({ waterCanCart: true });
     const window = { start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z" };
@@ -543,7 +574,7 @@ test.describe("Water Can checkout in the customer time zone", () => {
       return route.fulfill({ json: attempts >= 2 ? { version: 2, lines: [], groups: [] } : {
         version: 1, lines: [item], groups: [{ provider_id: item.provider_id, provider_name: "Southside Water Supply",
           available: true, currency: "INR", total_minor: 8000, quote: attempts ? "evening" : "morning",
-          water_delivery: { state: "available", windows: attempts ? [later] : [window] }
+          water_delivery: { state: "available", windows: attempts ? [later] : [window, later] }
         }]
       } });
     });
@@ -560,15 +591,24 @@ test.describe("Water Can checkout in the customer time zone", () => {
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Settings saved on this device.")).toBeVisible();
     await page.goto("/app/cart");
-    await expect(page.getByText(/Next delivery.*Mon, 4 Jan.*1:30/i)).toBeVisible();
+    const delivery = page.getByRole("region", { name: "Delivery slot", exact: true });
+    const slot = delivery.getByRole("listitem");
+    await expect(slot).toHaveCount(1);
+    await expect(slot.locator("time .sr-only")).toHaveText(/Mon.*Jan.*4|Mon.*4.*Jan/);
+    await expect(slot.getByText(/1:30.*3:30/)).toBeVisible();
     await page.goto("/app/settings");
     await timeZone.clear();
     await page.getByRole("button", { name: "Save settings" }).click();
     await page.goto("/app/cart");
-    await expect(page.getByText(/Next delivery.*Sun, 3 Jan.*8:30/i)).toBeVisible();
+    await expect(slot.locator("time .sr-only")).toHaveText(/Sun.*Jan.*3|Sun.*3.*Jan/);
+    await expect(slot.getByText(/8:30.*10:30/)).toBeVisible();
+    await page.setViewportSize(narrow);
+    await noOverflow(page);
+    await capture(page, "delivery-calendar-checkout-320");
     const confirm = page.getByRole("button", { name: "Confirm order" });
     await confirm.click();
     await expect(page.getByRole("alert")).toContainText("Your delivery window changed");
+    await expect(slot.locator("time")).toHaveAttribute("datetime", later.start);
     await expect(confirm).toBeEnabled();
     expect(attempts).toBe(1);
     await confirm.click();

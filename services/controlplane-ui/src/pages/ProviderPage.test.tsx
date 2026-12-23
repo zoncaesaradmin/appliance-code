@@ -120,7 +120,7 @@ it("opens each provider tab at its main view and closes an unsaved menu edit whe
     expect(element.querySelector("main h1")?.textContent).toBe("Menus");
 
     await click('button[aria-label="Add item to Water can"]');
-    for (const [path, heading] of [["/provider/tools", "Tools"], ["/provider/work", "Work"], ["/provider", "Dashboard"], ["/provider/menus", "Menus"]]) {
+    for (const [path, heading] of [["/provider/tools", "Tools"], ["/provider/work", "Activity"], ["/provider", "Dashboard"], ["/provider/menus", "Menus"]]) {
       await selectTab(path);
       expect(window.location.pathname).toBe(path);
       expect(element.querySelector("main h1")?.textContent).toBe(heading);
@@ -148,8 +148,8 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/work");
   const workPage = element.querySelector(".workspace-page")!;
-  expect(workPage.querySelector("h1")?.textContent).toBe("Work");
-  expect(workPage.textContent).toContain("No work orders yet.");
+  expect(workPage.querySelector("h1")?.textContent).toBe("Activity");
+  expect(workPage.textContent).toContain("No orders yet.");
   expect(api.listOperatorOfferings).toHaveBeenCalledTimes(1);
   await render("/provider/offerings");
   expect(api.listOperatorOfferings).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
@@ -165,7 +165,7 @@ it("loads context once and only the resource required by each route", async () =
   expect(api.getProviderContext).toHaveBeenCalledTimes(1);
 });
 
-it("shows statistics and a detail link only for offerings enabled for the selected provider", async () => {
+it("shows an Activity summary and actionable links for the selected provider's enabled offerings", async () => {
   api.listOperatorOfferings.mockResolvedValue([
     offering({ slug: "water", name: "Water cans" }),
     offering({ slug: "laundry", name: "Laundry", enabled: false, runnable: true }),
@@ -182,26 +182,15 @@ it("shows statistics and a detail link only for offerings enabled for the select
   await render("/provider");
   const water = element.querySelector(".dashboard-service");
   expect(water?.textContent).toBe("Water cans");
-  expect(water?.getAttribute("href")).toBe(`/provider/dashboard/water?provider_id=${provider.id}`);
-  const work = element.querySelector(".dashboard-summary");
-  expect(work?.getAttribute("href")).toBe(`/provider/work?provider_id=${provider.id}`);
-  expect(Array.from(work!.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4"]);
+  expect(water?.getAttribute("href")).toBe(`/provider/work?provider_id=${provider.id}&offering=water`);
+  const activity = element.querySelector(".dashboard-summary");
+  expect(activity?.querySelector("h2")?.textContent).toBe("Activity");
+  expect(activity?.getAttribute("href")).toBe(`/provider/work?provider_id=${provider.id}`);
+  expect(Array.from(activity!.querySelectorAll("dd"), (value) => value.textContent)).toEqual(["6", "6", "4"]);
   expect(element.textContent).not.toContain("Sample definition");
   expect(element.querySelectorAll(".dashboard-service")).toHaveLength(1);
   expect(api.listOrderStatistics).toHaveBeenCalledWith(provider.id, expect.any(AbortSignal));
 
-  await render("/provider/dashboard/water");
-  expect(element.querySelector("h1")?.textContent).toBe("Water cans statistics");
-  expect(element.textContent).toContain("Current order status");
-  expect(element.textContent).toContain("All-time orders");
-  expect(element.textContent).not.toContain("Reporting time zone");
-  const [, statuses] = element.querySelectorAll(".offering-statistics__group");
-  expect(Array.from(statuses.querySelectorAll(":scope > ul > li .offering-statistics__row"), (row) => row.textContent))
-    .toEqual(["Pending6", "Submitted2", "Acknowledged1", "Accepted3", "Completed4", "Declined1", "Cancelled1"]);
-  expect(statuses.querySelector('a[href="/provider/work?offering=water&status=fulfilled"]')?.textContent).toBe("Completed4");
-  expect(statuses.querySelector("details")?.open).toBe(false);
-  expect(statuses.querySelector("summary")?.textContent).toBe("Pending6");
-  expect(api.listOrderStatistics).toHaveBeenCalledTimes(1);
 });
 
 it("does not suggest browsing offerings while the dashboard is loading or has failed", async () => {
@@ -218,7 +207,7 @@ it("keeps the offering visible when counts fail without substituting zeros", asy
   api.listOperatorOfferings.mockResolvedValue([offering()]);
   api.listOrderStatistics.mockRejectedValue(new Error("Reporting is temporarily down"));
   await render("/provider");
-  expect(element.querySelector(`a[href="/provider/dashboard/sample?provider_id=${provider.id}"]`)).not.toBeNull();
+  expect(element.querySelector(`a[href="/provider/work?provider_id=${provider.id}&offering=sample"]`)).not.toBeNull();
   expect(element.querySelector('[role="alert"]')?.textContent).toContain("Reporting is temporarily down");
   expect(element.querySelector("dd")).toBeNull();
 });
@@ -708,7 +697,7 @@ it("blocks staff from loading the Menus page by URL", async () => {
 });
 
 
-it("filters the full Work queue when opening an order-status link", async () => {
+it("filters Activity when opening an order-status link", async () => {
   window.history.replaceState(null, "", "/provider/work?offering=water-can&status=accepted");
   try {
     await render("/provider/work");

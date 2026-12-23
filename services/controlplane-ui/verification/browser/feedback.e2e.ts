@@ -2,7 +2,7 @@ import { accessibility, capture, expect, noOverflow, test } from "./fixtures";
 
 const reads = [
   { audience: "customer", path: "/app/activity", endpoint: "/api/offering/v1/purchases", label: "activity", empty: "No activity yet.", journey: "activity" },
-  { audience: "provider", path: "/provider/work", endpoint: "/api/provider/v1/offering/work", label: "work", empty: "No work orders yet." },
+  { audience: "provider", path: "/provider/work", endpoint: "/api/provider/v1/offering/work", label: "orders", empty: "No orders yet." },
   { audience: "operator", path: "/operator/users", endpoint: "/api/v1/operators", label: "operator users", empty: "No operator users yet.", journey: "users" }
 ] as const;
 
@@ -23,7 +23,7 @@ test.describe("Touch or accessibility activation during a background read", () =
         const retry = page.getByRole("button", { name: `Retry ${entry.label}`, exact: true });
         const main = page.getByRole("main");
         const heading = main.getByRole("heading", { name: {
-          customer: "Activity", provider: "Work", operator: "Team members"
+          customer: "Activity", provider: "Activity", operator: "Team members"
         }[entry.audience], exact: true });
         const skip = page.getByRole("link", { name: "Skip to main content" });
         const loaded = main.getByRole("status").filter({ hasText: `Loaded ${entry.label}.` });
