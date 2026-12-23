@@ -765,7 +765,7 @@ it("keeps draft item editing and zonity management on separate routes", async ()
 
 it("saves the provider settings document and uses the updated range on the standalone Zonities page", async () => {
   api.getProviderContext.mockResolvedValue({ ...context, providers: [{ ...provider, settings: zonitySettings }] });
-  const settings = { zonities: { search: { ...zonitySettings.zonities.search, radius_km: 35 } } };
+  const settings = { business: { time_zone: "Europe/London" }, zonities: { search: { ...zonitySettings.zonities.search, radius_km: 35 } } };
   api.updateSettings.mockResolvedValue(settings);
   commerce.nearbyZonities.mockResolvedValue({ zonities: [{ id: "north", name: "North Court", distance_km: 25 }], total: 1, radius_km: 35 });
 
@@ -773,15 +773,19 @@ it("saves the provider settings document and uses the updated range on the stand
   expect(element.querySelector("h1")?.textContent).toBe("Settings");
   expect(element.querySelector(".workspace-page a")).toBeNull();
   expect(commerce.nearbyZonities).not.toHaveBeenCalled();
-  expect(element.querySelectorAll("form input")).toHaveLength(1);
+  expect(element.querySelectorAll("form input[type=number]")).toHaveLength(1);
+  expect(element.querySelector(".provider-location input")).toBeNull();
   expect(element.textContent).toContain("12.720000°");
   expect(element.textContent).toContain("77.710000°");
   expect(element.textContent).toContain("Serving area radius (km)");
   const input = element.querySelector<HTMLInputElement>('input[max="100"]')!;
+  const timeZone = element.querySelector<HTMLInputElement>("input[list]")!;
   expect(input.value).toBe("20");
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "35");
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(timeZone, "Europe/London");
+    timeZone.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => element.querySelector("form")?.requestSubmit());
   expect(api.updateSettings).toHaveBeenCalledWith(provider.id, settings);
@@ -891,7 +895,7 @@ it("opens the one-page settings form for the old bookmark and reports a missing 
   expect(element.querySelector<HTMLInputElement>('input[max="100"]')?.value).toBe("10");
   await act(async () => element.querySelector("form")?.requestSubmit());
   expect(element.querySelector('fieldset[aria-invalid="true"]')?.textContent).toContain("Choose a provider location.");
-  expect(element.querySelectorAll("form input")).toHaveLength(1);
+  expect(element.querySelectorAll("form input[type=number]")).toHaveLength(1);
   expect(api.updateSettings).not.toHaveBeenCalled();
 });
 

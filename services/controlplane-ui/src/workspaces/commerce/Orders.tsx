@@ -13,7 +13,8 @@ import { useProviderOfferings } from "../provider/useOfferings";
 import { commerceAPI, money, type DeliveredLine, type Order, type OrderPage, type WorkFilters } from "./api";
 import { orderStatusLabel, orderStatusLabels } from "./orderStatus";
 import { WaterDeliveryDayView } from "./WaterDeliverySchedule";
-import { deliveryDateTime, todayInIndia } from "./waterDeliveryTime";
+import { deliveryDateTime } from "./waterDeliveryTime";
+import { currentDateIn } from "../../platform/timeZone";
 import { WaterKhata } from "./WaterKhata";
 import { WaterOrderAdjustment } from "./WaterPricing";
 import "./commerce.css";
@@ -23,14 +24,14 @@ const nextLabels: Record<string, string> = { accepted: "Accept", declined: "Decl
 const allOrders = { offering: "", status: "" };
 const maxWaterDeliveryQuantity = 1000;
 
-export function ProviderWork({ provider, canFulfill, canManage }: {
-  provider: string; canFulfill: boolean; canManage: boolean;
+export function ProviderWork({ provider, timeZone, canFulfill, canManage }: {
+  provider: string; timeZone: string; canFulfill: boolean; canManage: boolean;
 }) {
   const { catalog } = useProviderOfferings(provider);
   const query = new URLSearchParams(window.location.search);
   const requested = query.get("status");
   const [view, setView] = useState<"orders" | "schedule">("orders");
-  const [date, setDate] = useState(todayInIndia);
+  const [date, setDate] = useState(() => currentDateIn(timeZone));
   const [filters, setFilters] = useState<WorkFilters>({
     offering: query.get("offering") ?? "",
     status: requested !== null && (requested === "" || Object.hasOwn(orderStatusLabels, requested)) ? requested : "open"
@@ -65,13 +66,13 @@ export function ProviderWork({ provider, canFulfill, canManage }: {
         <button type="button" className="button button--secondary" aria-pressed={view === "orders"} onClick={() => setView("orders")}>Orders</button>
         <button type="button" className="button button--secondary" aria-pressed={view === "schedule"} onClick={() => setView("schedule")}>Delivery schedule</button>
       </div>
-      {view === "schedule" && <WaterDeliveryDayView provider={provider} date={date} setDate={setDate} canManage={canManage}
+      {view === "schedule" && <WaterDeliveryDayView provider={provider} timeZone={timeZone} date={date} setDate={setDate} canManage={canManage}
         onOrders={item => {
           setFilters({ offering: "water-can", status: "", run: { start: item.start, end: item.end, zone: item.zonity.id, name: item.zonity.name } });
           setView("orders");
         }} />}
     </div>}
-    {view === "orders" && <OrderListContent key={JSON.stringify(filters)} provider={provider} canFulfill={canFulfill} canManage={canManage}
+    {view === "orders" && <OrderListContent key={JSON.stringify(filters)} provider={provider} timeZone={timeZone} canFulfill={canFulfill} canManage={canManage}
       filters={{ offering, status: effectiveStatus, run }} offerings={offerings}
       onFilter={next => setFilters({ ...next, run: next.offering === "water-can" ? next.run : undefined })}
       openFilterUnavailable={openFilterUnavailable} resource={resource} loadMore={loadMore} />}
@@ -89,9 +90,9 @@ export function OrderList({ deliveryUpdates = false }: { deliveryUpdates?: boole
     loadMore={deliveryUpdates ? commerceAPI.deliveryUpdates : commerceAPI.activity} />;
 }
 
-function OrderListContent({ resource, loadMore, provider, canFulfill = false, canManage = false, filters = allOrders, offerings, onFilter, openFilterUnavailable = false, deliveryUpdates = false }: {
+function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill = false, canManage = false, filters = allOrders, offerings, onFilter, openFilterUnavailable = false, deliveryUpdates = false }: {
   resource: ReturnType<typeof useCustomerPurchases>; loadMore: (cursor: string, signal?: AbortSignal) => Promise<OrderPage>;
-  provider?: string; canFulfill?: boolean; canManage?: boolean; filters?: WorkFilters; offerings?: Map<string, string>;
+  provider?: string; timeZone?: string; canFulfill?: boolean; canManage?: boolean; filters?: WorkFilters; offerings?: Map<string, string>;
   onFilter?: (next: WorkFilters) => void; openFilterUnavailable?: boolean; deliveryUpdates?: boolean;
 }) {
   const [pages, setPages] = useState<OrderPage[]>([]);
@@ -202,7 +203,7 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
     {provider && !canFulfill && <p className="workspace-muted">You can view orders for this business.</p>}
     {provider && resource.data === null && !resource.error && <p className="workspace-muted">Work is unavailable on this appliance.</p>}
     {provider && filters.run && <div className="workspace-actions">
-      <p ref={runHeading} tabIndex={-1}>{filters.run.name} · {deliveryDateTime(filters.run)}</p>
+      <p ref={runHeading} tabIndex={-1}>{filters.run.name} · {deliveryDateTime(filters.run, timeZone)}</p>
       <button type="button" className="button button--secondary" onClick={() => onFilter?.({ ...filters, run: undefined })}>Show all windows</button>
     </div>}
     {provider && (resource.data || filtered) && onFilter && <div className="provider-work__filters" role="group" aria-label="Order filters">
@@ -226,13 +227,13 @@ function OrderListContent({ resource, loadMore, provider, canFulfill = false, ca
           <strong className="workspace-row__title">{order.offering_name}</strong><span className="sr-only"> · </span>
           <StatusBadge status={order.status} label={orderStatusLabel(order.status)} />
         </span>{order.delivery_change && <p><strong>Delivery changed</strong></p>}
-        {order.water_delivery && <p>Delivery {deliveryDateTime(order.water_delivery)} · IST</p>}
+        {order.water_delivery && <p>Delivery {deliveryDateTime(order.water_delivery, timeZone)}</p>}
         {order.delivery_change && !order.water_delivery && Object.hasOwn(nextStatuses, order.status) && <p>Waiting for the next available window.</p>}
         {order.delivered_total_minor !== undefined && <>{" "}<DeliveryQuantity lines={order.lines} /></>}</summary>
         <div className="customer-order__details">
           {provider && order.fulfillment_details && <p>{order.fulfillment_details}</p>}
           {!provider && order.provider_name && <p className="customer-order__provider">{order.provider_name}</p>}
-          {order.delivery_change && <p>Previous delivery {deliveryDateTime(order.delivery_change.previous)} · IST</p>}
+          {order.delivery_change && <p>Previous delivery {deliveryDateTime(order.delivery_change.previous, timeZone)}</p>}
           {!provider && order.delivery_change && ["submitted", "acknowledged", "accepted"].includes(order.status) &&
             <button type="button" className="button button--secondary" disabled={cancelAction.working || !!resource.error}
               onClick={event => { cancelAction.clearFeedback(); setCancelling({ order, opener: event.currentTarget }); }}>Cancel order</button>}

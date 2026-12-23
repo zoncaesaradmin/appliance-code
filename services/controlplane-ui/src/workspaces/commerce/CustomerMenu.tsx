@@ -29,7 +29,7 @@ function WaterDelivery({ delivery, upcoming = false }: { delivery?: WaterAvailab
   const [next, ...later] = delivery.windows;
   if (!next) return <p className="workspace-muted">No delivery window is available yet.</p>;
   return <div className="water-customer-window">
-    <p><strong>Next delivery</strong> · {deliveryDateTime(next)} · IST</p>
+    <p><strong>Next delivery</strong> · {deliveryDateTime(next)}</p>
     <p className="workspace-muted">Order by {deliveryOrderBy(next)}</p>
     {upcoming && later.length > 0 && <ul aria-label="Following deliveries">{later.map(window =>
       <li key={window.start}>{deliveryDateTime(window)}</li>)}</ul>}
@@ -314,7 +314,7 @@ export function CustomerCart() {
             }, async () => {
               await resource.invalidate([customerResources.orders], false, false);
               return await resource.reconcile();
-            }, delivery ? `Order placed for ${deliveryDateTime(delivery)} · IST.` : "Order placed.", async () => {
+            }, delivery ? `Order placed for ${deliveryDateTime(delivery)}.` : "Order placed.", async () => {
               await resource.invalidate([customerResources.orders], false, false);
               return await resource.retry();
             });

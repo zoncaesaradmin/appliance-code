@@ -66,7 +66,8 @@
   pointer-events: none;
 }
 .geo-map-start [role="group"] { display: flex; flex-wrap: wrap; gap: 6px; }
-.geo-map-start button { box-shadow: var(--map-shadow); pointer-events: auto; }
+.geo-map-start :is(button, a) { box-shadow: var(--map-shadow); pointer-events: auto; }
+.geo-map-start a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .geo-map-start .geo-clear { color: oklch(43% .17 30); border-color: oklch(75% .10 30); }
 .geo-map-start .geo-clear:hover:not(:disabled) { background: oklch(95% .03 30); }
 .geo-map-context {
@@ -145,8 +146,6 @@
 .geo-panel :is(input, textarea, select) { min-height: 44px; font-size: 16px; }
 #coordinates { font-family: ui-monospace, monospace; }
 #coordinates[aria-invalid="true"] { border-color: oklch(55% .16 30); }
-.geo-panel .registry-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
-.geo-panel .registry-links { margin-block: -6px 2px; }
 .geo-panel .zone-item { padding-inline: 4px; overflow-wrap: anywhere; }
 .geo-panel .badge { flex: none; }
 .geo-panel .actions { flex-wrap: wrap; }
@@ -174,7 +173,7 @@
   .geo-editor-header .brand { font-size: 11px; letter-spacing: .08em; }
   .geo-editor-header .brand-mark { font-size: 20px; }
   .geo-map-start { flex-direction: column; align-items: flex-start; }
-  .geo-map-start button { padding-inline: 8px; }
+  .geo-map-start :is(button, a) { padding-inline: 8px; }
   .geo-workspace:has(.geo-context-card:not([hidden])) .maplibregl-ctrl-bottom-right {
     bottom: calc(104px + env(safe-area-inset-bottom));
   }

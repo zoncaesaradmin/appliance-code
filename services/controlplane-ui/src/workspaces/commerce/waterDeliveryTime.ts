@@ -1,23 +1,40 @@
 import type { WaterWindow } from "./api";
+import { savedMemberTimeZone } from "../../platform/timeZone";
 
-const timeZone = "Asia/Kolkata";
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone });
-const day = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone });
-const dateInput = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+const formatters = new Map<string | undefined, { day: Intl.DateTimeFormat; time: Intl.DateTimeFormat }>();
 
-export function todayInIndia() {
-  const parts = Object.fromEntries(dateInput.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+function deliveryFormat(timeZone?: string) {
+  timeZone ??= savedMemberTimeZone() || undefined;
+  let format = formatters.get(timeZone);
+  if (!format) {
+    format = {
+      day: new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone }),
+      time: new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone })
+    };
+    formatters.set(timeZone, format);
+  }
+  return format;
 }
 
-export function deliveryTime(window: WaterWindow) {
-  return `${time.format(new Date(window.start))} – ${time.format(new Date(window.end))}`;
+export function deliveryTime(window: WaterWindow, timeZone?: string) {
+  const format = deliveryFormat(timeZone);
+  const start = new Date(window.start);
+  const end = new Date(window.end);
+  const endDay = format.day.format(end);
+  const endLabel = endDay === format.day.format(start) ? "" : `${endDay}, `;
+  return `${format.time.format(start)} – ${endLabel}${format.time.format(end)}`;
 }
 
-export function deliveryDateTime(window: WaterWindow) {
-  return `${day.format(new Date(window.start))}, ${deliveryTime(window)}`;
+export function deliveryDateTime(window: WaterWindow, timeZone?: string) {
+  timeZone ??= savedMemberTimeZone() || undefined;
+  const { day } = deliveryFormat(timeZone);
+  return `${day.format(new Date(window.start))}, ${deliveryTime(window, timeZone)}`;
 }
 
 export function deliveryOrderBy(window: WaterWindow) {
-  return time.format(new Date(Date.parse(window.start) - 3600_000));
+  const { day, time } = deliveryFormat();
+  const start = new Date(window.start);
+  const cutoff = new Date(start.getTime() - 3600_000);
+  const cutoffDay = day.format(cutoff);
+  return cutoffDay === day.format(start) ? time.format(cutoff) : `${cutoffDay}, ${time.format(cutoff)}`;
 }

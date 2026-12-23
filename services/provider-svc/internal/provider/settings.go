@@ -5,6 +5,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -44,6 +46,23 @@ func encodeSettings(schema *jsonschema.Schema, settings Settings) ([]byte, error
 	}
 	if err := schema.Validate(document); err != nil {
 		return nil, fmt.Errorf("%w: provider settings do not match the schema", ErrInvalid)
+	}
+	if business := settings["business"]; len(business) > 0 {
+		var values struct {
+			TimeZone string `json:"time_zone"`
+		}
+		if err := json.Unmarshal(business, &values); err != nil {
+			return nil, fmt.Errorf("%w: business time zone", ErrInvalid)
+		}
+		// Exclude duplicate system zone trees and non-IANA file names.
+		if strings.HasPrefix(values.TimeZone, "right/") || strings.HasPrefix(values.TimeZone, "posix/") {
+			return nil, fmt.Errorf("%w: business time zone", ErrInvalid)
+		}
+		if values.TimeZone != "" {
+			if _, err := time.LoadLocation(values.TimeZone); err != nil {
+				return nil, fmt.Errorf("%w: business time zone", ErrInvalid)
+			}
+		}
 	}
 	return encoded, nil
 }

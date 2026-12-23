@@ -6,6 +6,7 @@ import { ToggleSwitch } from "../../platform/components/ToggleSwitch";
 import { StatusBadge } from "../../platform/components/StatusBadge";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
 import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
+import { deviceTimeZone } from "../../platform/timeZone";
 import { useAction, useResource } from "../../platform/useResource";
 import { commerceAPI, type Zonity } from "../commerce/api";
 import { WaterScheduleEditor } from "../commerce/WaterDeliverySchedule";
@@ -33,13 +34,13 @@ export function ProviderZonitiesPage({ provider }: { provider: ProviderSummary }
   return <section className="workspace-page">
     <WorkspacePageHeading title="Zonities we serve" scope={{ label: "Business", name: provider.name }}
       back={<WorkspaceBack spa {...providerWorkspaceBack(provider.id, "/provider/menus", "Back to menus", coverageSources)} />} />
-    {search ? <ProviderZonityList providerID={provider.id} search={search} /> : <div className="workspace-actions">
+    {search ? <ProviderZonityList providerID={provider.id} timeZone={provider.settings?.business?.time_zone || deviceTimeZone()} search={search} /> : <div className="workspace-actions">
       <ResourceLink className="workspace-inline-link" href={coverageSettings}>Set a provider location and serving radius</ResourceLink>
     </div>}
   </section>;
 }
 
-function ProviderZonityList({ providerID, search }: { providerID: string; search: ProviderZonitySearch }) {
+function ProviderZonityList({ providerID, timeZone, search }: { providerID: string; timeZone: string; search: ProviderZonitySearch }) {
   const { catalog, canManage } = useProviderOfferings(providerID);
   const { resource, options, hasMore, loadMore, loadingMore, pageError } = useNearbyProviderZonities(providerID, search);
   const coverage = useResource(signal => commerceAPI.providerZonityCoverage(providerID, signal), {
@@ -98,7 +99,7 @@ function ProviderZonityList({ providerID, search }: { providerID: string; search
     {ready && hasMore && !resource.error && <div><button type="button" className="button button--secondary" disabled={loadingMore || resource.refreshing} onClick={loadMore}>More zonities</button></div>}
     {pageError && <FeedbackMessage tone="error">{pageError}</FeedbackMessage>}
     {(!ready || !zonities.some(zone => zone.id === changedZone)) && feedback}
-    {schedule && <WaterScheduleEditor provider={providerID} zonity={schedule.zone} opener={schedule.opener}
+    {schedule && <WaterScheduleEditor provider={providerID} timeZone={timeZone} zonity={schedule.zone} opener={schedule.opener}
       onClose={() => setSchedule(undefined)} />}
   </div>;
 }

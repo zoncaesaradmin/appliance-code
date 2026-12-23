@@ -13,6 +13,7 @@ import { OfferingStatisticsPage } from "../workspaces/provider/OfferingStatistic
 import { ProviderMenu } from "../workspaces/commerce/ProviderMenu";
 import { ProviderWork } from "../workspaces/commerce/Orders";
 import { ResourceLink } from "../platform/ResourceLink";
+import { deviceTimeZone } from "../platform/timeZone";
 import { WorkspaceNotifications } from "../platform/components/WorkspaceAccountPages";
 import type { SettingsEdits } from "../platform/components/SettingsForm";
 
@@ -43,6 +44,7 @@ function ProviderRouteContent({ settingsEdits, setSettingsEdits, ...props }: Pro
   if (!route) return <section className="workspace-page"><h1>Provider page not found</h1><a href="/provider">Provider workspace</a></section>;
   if (route === "home") return provider ? <ProviderHomePage providerID={provider.id} active={provider.active} /> : <ProviderProfilePage choosingWorkType={props.choosingWorkType} />;
   if (route === "work") return provider?.active ? <ProviderWork key={`${provider.id}:${window.location.search}`} provider={provider.id}
+    timeZone={provider.settings?.business?.time_zone || deviceTimeZone()}
     canManage={role === "provider-admin"} canFulfill={role === "provider-admin" || role === "provider-operator"} /> : <section className="workspace-page"><h1 className="sr-only">Work</h1></section>;
   if (route === "profile" || (internal && (route === "zonities" || route === "settings")))
     return <ProviderProfilePage key={provider?.id || "new"} choosingWorkType={props.choosingWorkType} />;

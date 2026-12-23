@@ -84,11 +84,13 @@ export const commerceAPI = {
   saveItem: (input: MenuItem) => call<MenuItem>("provider", "menu-items", {}, { method: "POST", body: input }),
   saveProduct: (input: MenuProductUpdate) => call<{ items: MenuItem[] }>("provider", "menu-products", {}, { method: "POST", body: input }),
   deleteProduct: (provider: string, slug: string, product: string) => call<void>("provider", "menu-products", {}, { method: "DELETE", body: { provider_id: provider, offering_slug: slug, product_id: product } }),
-  waterSchedule: (provider: string, zone: string, signal?: AbortSignal) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { signal }),
+  waterSchedule: (provider: string, zone: string, timeZone: string, signal?: AbortSignal) =>
+    call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone, time_zone: timeZone }, { signal }),
   saveWaterSchedule: (provider: string, zone: string, body: WaterSchedule) => call<WaterSchedule>("provider", "water-schedule", { provider_id: provider, zonity_id: zone }, { method: "PUT", body }),
-  waterDeliveryDay: (provider: string, date: string, signal?: AbortSignal) => call<WaterDay>("provider", "water-delivery-day", { provider_id: provider, date }, { signal }),
-  changeWaterDayWindow: (provider: string, date: string, body: operations["changeProviderWaterDayWindow"]["requestBody"]["content"]["application/json"]) =>
-    call<void>("provider", "water-delivery-day", { provider_id: provider, date }, { method: "PATCH", body }),
+  waterDeliveryDay: (provider: string, date: string, timeZone: string, signal?: AbortSignal) =>
+    call<WaterDay>("provider", "water-delivery-day", { provider_id: provider, date, time_zone: timeZone }, { signal }),
+  changeWaterDayWindow: (provider: string, date: string, timeZone: string, body: operations["changeProviderWaterDayWindow"]["requestBody"]["content"]["application/json"]) =>
+    call<void>("provider", "water-delivery-day", { provider_id: provider, date, time_zone: timeZone }, { method: "PATCH", body }),
   work: (provider: string, filters: WorkFilters, cursor = "", signal?: AbortSignal) => call<OrderPage>("provider", "work", {
     provider_id: provider, offering_slug: filters.offering, status: filters.status, cursor,
     run_zone: filters.run?.zone ?? "", run_start: filters.run?.start ?? "", run_end: filters.run?.end ?? ""

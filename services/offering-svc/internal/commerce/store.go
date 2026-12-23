@@ -125,6 +125,7 @@ type Order struct {
 
 type commercePolicy interface {
 	AuthorizeProvider(context.Context, string, string, bool, bool) error
+	ResolveProviderAccess(context.Context, string, string) (foundation.ProviderAccess, error)
 	CheckCommerce(context.Context, *sql.Tx, string, string) error
 }
 
@@ -344,7 +345,7 @@ func (s *PostgresStore) CreateOrder(ctx context.Context, userID string, input Cr
 		if err != nil {
 			return Order{}, err
 		}
-		if schedule.hasWindowsOnOrAfter(waterDay(time.Now())) {
+		if schedule.hasWindowsOnOrAfter(waterDay(time.Now(), schedule.location())) {
 			return Order{}, foundation.ErrConflict
 		}
 	}

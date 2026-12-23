@@ -9,38 +9,36 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
   test.describe(`Geo editor at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
 
-    test("shows the current location from the map and the coordinate panel", async ({ page, context, arrange }) => {
+    test("opens Geo records from the toolbar and locates from the Zones panel", async ({ page, context, arrange }) => {
       await arrange({ operator: true });
       await context.grantPermissions(["geolocation"]);
       await context.setGeolocation({ latitude: 12.9716, longitude: 77.5946 });
       await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
       await page.route(listPath, route => route.fulfill({ json: [] }));
+      await page.route("**/api/v1/geo/snapshots", route => route.fulfill({ json: { prefix: "", snapshots: [] } }));
+      await page.route("**/api/v1/geo/zones/search?**", route => route.fulfill({ json: { total: 0, limit: 25, offset: 0, zones: [] } }));
       await page.goto("/geo");
       const toolbar = page.getByRole("group", { name: "Map controls" });
       const showZones = toolbar.getByRole("button", { name: "Zones", exact: true });
+      const snapshots = toolbar.getByRole("link", { name: "Snapshots" });
+      const registry = toolbar.getByRole("link", { name: "Full registry" });
       const zones = page.getByRole("complementary", { name: "Zones", exact: true });
       const locate = { name: "Current location", exact: true };
-      const mapLocate = toolbar.getByRole("button", locate);
-      const newZone = page.getByRole("button", { name: "New zone" });
       const coords = zones.getByRole("textbox", { name: "Coordinates" });
-      await expect(newZone).toBeEnabled();
-      const locateBox = (await mapLocate.boundingBox())!;
-      const newZoneBox = (await newZone.boundingBox())!;
-      expect(locateBox.x + locateBox.width <= newZoneBox.x || locateBox.y + locateBox.height <= newZoneBox.y).toBe(true);
-      await mapLocate.click();
-      await expect(page.getByText("Current location marked on the map.")).toBeVisible();
-      await expect(page.getByRole("img", { name: "Selected location" })).toBeVisible();
+      await expect(toolbar.getByRole("button", locate)).toHaveCount(0);
+      await expect(snapshots).toBeInViewport({ ratio: 1 });
+      await expect(registry).toBeInViewport({ ratio: 1 });
       await showZones.click();
-      await expect(coords).toHaveValue("12.971600, 77.594600");
+      await expect(zones.getByRole("link")).toHaveCount(0);
       await expect(zones.getByRole("button", { name: "Show on map" })).toBeVisible();
       await noOverflow(page);
-      await capture(page, `geo-current-location-${viewport.width}`);
+      await capture(page, `geo-records-toolbar-${viewport.width}`);
 
-      await coords.clear();
       await zones.getByRole("button", locate).click();
       await expect(zones).toBeHidden();
       await expect(showZones).toBeFocused();
-      await expect(page.getByRole("img", { name: "Selected location" })).toHaveCount(1);
+      await expect(page.getByText("Current location marked on the map.")).toBeVisible();
+      await expect(page.getByRole("img", { name: "Selected location" })).toBeVisible();
       await showZones.click();
       await expect(coords).toHaveValue("12.971600, 77.594600");
 
@@ -48,6 +46,14 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       await zones.getByRole("button", { name: "Show on map" }).click();
       await expect(zones).toBeHidden();
       await expect(page.getByText("Location marked on the map.", { exact: true })).toBeVisible();
+
+      await snapshots.click();
+      await expect(page).toHaveURL(/\/geo\/snapshots$/);
+      await expect(page.getByText("No snapshots have been created yet.")).toBeVisible();
+      await page.goBack();
+      await registry.click();
+      await expect(page).toHaveURL(/\/geo\/zones$/);
+      await expect(page.getByRole("heading", { name: "Saved microzones" })).toBeVisible();
     });
 
     test("draws, keeps the draft, saves, and reopens the boundary", async ({ page, arrange }) => {
@@ -104,7 +110,6 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
 
       await showZones.click();
       await expect(zones.getByText("No saved microzones yet.")).toBeVisible();
-      await expect(zones.getByRole("link", { name: "Snapshots" })).toHaveAttribute("href", "/geo/snapshots");
       await accessibility(page, "#zones-panel");
       await capture(page, `geo-editor-zones-${viewport.width}`);
       await page.keyboard.press("Escape");

@@ -71,6 +71,13 @@ func TestProviderHTTPContract(t *testing.T) {
 			t.Fatalf("settings not returned from %s: %s", path, w.Body)
 		}
 	}
+	businessSettings := `{"business":{"time_zone":"Europe/London"}}`
+	request("PATCH", settingsPath, `{"business":{"time_zone":"Europe/Unknown"}}`, "provider", 400)
+	request("PATCH", settingsPath, businessSettings, "provider", 200)
+	w = request("GET", settingsPath, "", "provider", 200)
+	if !strings.Contains(w.Body.String(), `"time_zone":"Europe/London"`) || !strings.Contains(w.Body.String(), `"radius_km":20`) {
+		t.Fatalf("business time zone and serving radius must both survive the partial settings update: %s", w.Body)
+	}
 	for _, media := range []string{"", "text/plain"} {
 		r := httptest.NewRequest("PATCH", profile, strings.NewReader(`{"name":"Wrong media"}`))
 		r.Header.Set("X-Appliance-Operator-User-ID", actor)
@@ -112,8 +119,8 @@ func TestProviderHTTPContract(t *testing.T) {
 		if w.Code != want {
 			t.Fatalf("private provider access: %d %s", w.Code, w.Body)
 		}
-		if authorized && !strings.Contains(w.Body.String(), settingsBody) {
-			t.Fatalf("private provider access did not return admin search settings: %s", w.Body)
+		if authorized && (!strings.Contains(w.Body.String(), `"time_zone":"Europe/London"`) || !strings.Contains(w.Body.String(), `"radius_km":20`)) {
+			t.Fatalf("private provider access did not return business and search settings: %s", w.Body)
 		}
 	}
 	var storedName string

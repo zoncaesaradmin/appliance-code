@@ -159,11 +159,7 @@ map.on('error', () => {
 });
 
 let locationMarker, locationRequest = 0;
-const currentLocationButtons = document.querySelectorAll('[data-current-location]');
-
-function setLocationPending(pending) {
-  for (const button of currentLocationButtons) button.disabled = pending;
-}
+const currentLocationButton = $('#current-location');
 
 function showLocation(lat, lon) {
   if (!locationMarker) {
@@ -411,7 +407,7 @@ $('#save').addEventListener('input', () => {
 $('#navigate').addEventListener('submit', event => {
   event.preventDefault();
   ++locationRequest;
-  setLocationPending(false);
+  currentLocationButton.disabled = false;
   try {
     const {lat, lon} = parseCoordinates($('#coordinates').value);
     $('#coordinates').removeAttribute('aria-invalid');
@@ -426,22 +422,22 @@ $('#navigate').addEventListener('submit', event => {
 });
 $('#coordinates').addEventListener('input', () => {
   ++locationRequest;
-  setLocationPending(false);
+  currentLocationButton.disabled = false;
   $('#coordinates').removeAttribute('aria-invalid');
   feedback('#coordinate-error', '');
   feedback('#coordinate-status', '');
 });
-function locateCurrentPosition() {
+currentLocationButton.addEventListener('click', () => {
   if (!window.isSecureContext || !navigator.geolocation) {
     feedback('#coordinate-status', 'Current location requires HTTPS or localhost and browser location access.', true);
     return;
   }
   const requestID = ++locationRequest;
-  setLocationPending(true);
+  currentLocationButton.disabled = true;
   feedback('#coordinate-status', 'Finding your location…');
   navigator.geolocation.getCurrentPosition(position => {
     if (requestID !== locationRequest) return;
-    setLocationPending(false);
+    currentLocationButton.disabled = false;
     const {latitude, longitude} = position.coords;
     $('#coordinates').value = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
     $('#coordinates').removeAttribute('aria-invalid');
@@ -451,13 +447,12 @@ function locateCurrentPosition() {
     feedback('#coordinate-status', 'Current location marked on the map.');
   }, error => {
     if (requestID !== locationRequest) return;
-    setLocationPending(false);
+    currentLocationButton.disabled = false;
     const message = error.code === 1 ? 'Location access was denied. Allow it in your browser settings.'
       : error.code === 3 ? 'Location request timed out. Please try again.' : 'Could not determine your location. Please try again.';
     feedback('#coordinate-status', message, true);
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
-}
-for (const button of currentLocationButtons) button.addEventListener('click', locateCurrentPosition);
+});
 
 $('#refresh').addEventListener('click', () => refresh());
 $('#search').addEventListener('input', () => renderZones(true));

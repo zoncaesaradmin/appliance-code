@@ -19,6 +19,9 @@ func TestSettingsSchemaValidatesJSONValues(t *testing.T) {
 		want error
 	}{
 		{"valid values", valid, nil},
+		{"business time zone", `{"business":{"time_zone":"America/New_York"}}`, nil},
+		{"device time zone default", `{"business":{"time_zone":""}}`, nil},
+		{"unknown business time zone", `{"business":{"time_zone":"America/Unknown"}}`, ErrInvalid},
 		{"equivalent integer JSON number", strings.Replace(valid, `:20`, `:20.0`, 1), nil},
 		{"empty document", `{}`, ErrInvalid},
 		{"null document", `null`, ErrInvalid},

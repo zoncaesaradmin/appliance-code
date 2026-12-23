@@ -4,6 +4,7 @@ import { readCurrentLocation } from "../../lib/currentLocation";
 import { SettingsForm, type SettingsEdits } from "../../platform/components/SettingsForm";
 import { WorkspaceBack } from "../../platform/components/WorkspaceBack";
 import { WorkspacePageHeading } from "../../platform/components/WorkspacePageHeading";
+import { TimeZoneField } from "../../platform/components/TimeZoneField";
 import { useAction } from "../../platform/useResource";
 import { providerClient } from "./api/provider";
 import { settingsSchema, validate } from "./api/provider-settings-schema.generated.mjs";
@@ -15,6 +16,7 @@ const LocationMap = lazy(() => import("../../components/LocationMap").then(modul
 const searchPath = "/zonities/search";
 const latitudePath = `${searchPath}/latitude`;
 const longitudePath = `${searchPath}/longitude`;
+const timeZonePath = "/business/time_zone";
 // The world view is a map starting point. It is never a selected location.
 const worldView = { latitude: 0, longitude: 0 };
 
@@ -49,6 +51,8 @@ export function ProviderSettingsPage({ fromCoverage, edits, setEdits }: {
         }, "Settings saved.", refresh);
       }}
       renderGroup={({ path, draft, errors, setField, renderField }) => {
+        if (path === "/business") return <TimeZoneField label="Business time zone" value={String(draft[timeZonePath] ?? "")}
+          error={errors[timeZonePath]} onChange={value => setField(timeZonePath, value.trim())} />;
         if (path === "/zonities") return renderField("search");
         if (path !== searchPath) return undefined;
         const latitude = draft[latitudePath];

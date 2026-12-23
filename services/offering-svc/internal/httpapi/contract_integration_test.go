@@ -24,6 +24,7 @@ import (
 const contractProvider = "22222222222222222222222222222222"
 const contractOtherProvider = "44444444444444444444444444444444"
 const contractActor = "11111111111111111111111111111111"
+const contractTimeZone = "America/New_York"
 
 // This directory is the explicit provider-service boundary; persistence and HTTP
 // behavior under test below use production stores, schemas and handlers.
@@ -35,16 +36,21 @@ func (contractDirectory) Resolve(_ context.Context, actor, id string) (foundatio
 	}
 	name := "Fixture"
 	radius := 20.0
+	business := &foundation.ProviderBusinessSettings{TimeZone: contractTimeZone}
 	if id == contractOtherProvider {
 		name = "Second provider"
 		radius = 10
+		business = nil
 	}
 	latitude, longitude := 12.72, 77.71
 	return foundation.ProviderAccess{
 		ProviderID: id, OperatorAccountID: "operator-a", Name: name, Role: "provider-admin", Active: true,
-		Settings: &foundation.ProviderSettings{Zonities: &foundation.ProviderZonitySettings{
-			Search: &foundation.ZonitySearch{Latitude: &latitude, Longitude: &longitude, RadiusKM: radius},
-		}},
+		Settings: &foundation.ProviderSettings{
+			Zonities: &foundation.ProviderZonitySettings{Search: &foundation.ZonitySearch{
+				Latitude: &latitude, Longitude: &longitude, RadiusKM: radius,
+			}},
+			Business: business,
+		},
 	}, nil
 }
 
@@ -1011,10 +1017,20 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		scope := "?provider_id=" + contractProvider + "&zonity_id=zone-b"
 		var schedule commerce.WaterSchedule
-		decode(success("GET", schedulePath+scope, "", "provider", 200), &schedule)
+		decode(success("GET", schedulePath+"?provider_id="+contractOtherProvider+"&zonity_id=zone-b&time_zone=Europe/London", "", "provider", 200), &schedule)
+		if schedule.TimeZone != "Europe/London" || schedule.Version != 0 {
+			t.Fatalf("a new schedule without an override should use the provider device time zone: %+v", schedule)
+		}
+		decode(success("GET", schedulePath+scope+"&time_zone=Europe/London", "", "provider", 200), &schedule)
+		if schedule.TimeZone != contractTimeZone {
+			t.Fatalf("new schedule time zone = %q, want %q", schedule.TimeZone, contractTimeZone)
+		}
 		request("GET", schedulePath+scope, "", "customer", 403)
-		ist := time.FixedZone("IST", 19800)
-		tomorrow := time.Now().In(ist).AddDate(0, 0, 1)
+		businessZone, err := time.LoadLocation(contractTimeZone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tomorrow := time.Now().In(businessZone).AddDate(0, 0, 1)
 		date := tomorrow.Format("2006-01-02")
 		schedule.Weekly = []commerce.WaterWeeklyWindow{
 			{WaterHours: commerce.WaterHours{Start: "06:00", End: "07:00"}, Days: []int{int(tomorrow.Weekday())}, Enabled: true},
@@ -1035,7 +1051,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		dayURL := dayPath + "?provider_id=" + contractProvider + "&date=" + date
 		var day commerce.WaterDeliveryDay
 		decode(success("GET", dayURL, "", "provider", 200), &day)
-		if len(day.Runs) != 2 || day.Runs[0].Start.In(ist).Format("15:04") != "08:00" ||
+		if len(day.Runs) != 2 || day.Runs[0].Start.In(businessZone).Format("15:04") != "08:00" ||
 			day.Runs[0].Zonity.DistanceKM == nil || *day.Runs[0].Zonity.DistanceKM != 21 || day.Runs[1].Orders != 0 {
 			t.Fatalf("date exception did not replace weekly windows or report distance: %+v", day)
 		}
@@ -1174,7 +1190,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		decode(success("GET", cartBURL, "", "customer", 200), &zoneBCart)
 		group := zoneBCart.Groups[0]
 		if !group.Available || group.WaterDelivery == nil || len(group.WaterDelivery.Windows) == 0 ||
-			group.WaterDelivery.Windows[0].Start.In(ist).Format("15:04") != "16:00" {
+			group.WaterDelivery.Windows[0].Start.In(businessZone).Format("15:04") != "16:00" {
 			t.Fatalf("re-enabling coverage did not reuse the saved windows: %+v", group)
 		}
 		schedule.Weekly = []commerce.WaterWeeklyWindow{}

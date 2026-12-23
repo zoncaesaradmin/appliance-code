@@ -1274,6 +1274,7 @@ paths:
       parameters:
         - {name: provider_id, in: query, required: true, schema: {type: string}}
         - {name: zonity_id, in: query, required: true, schema: {type: string}}
+        - {name: time_zone, in: query, schema: {type: string}, description: Device time zone suggested for a new schedule when there is no provider override.}
       responses:
         '200': {description: Water Can delivery settings or runs., content: {application/json: {schema: {$ref: '#/components/schemas/WaterSchedule'}}}}
         '400': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
@@ -1319,6 +1320,7 @@ paths:
       parameters:
         - {name: provider_id, in: query, required: true, schema: {type: string}}
         - {name: date, in: query, required: true, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
+        - {name: time_zone, in: query, schema: {type: string}, description: Device time zone for the day view when there is no provider override.}
       responses:
         '200': {description: Water Can delivery settings or runs., content: {application/json: {schema: {$ref: '#/components/schemas/WaterDeliveryDay'}}}}
         '400': {description: Request rejected., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
@@ -1340,6 +1342,7 @@ paths:
       parameters:
         - {name: provider_id, in: query, required: true, schema: {type: string}}
         - {name: date, in: query, required: true, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}}
+        - {name: time_zone, in: query, schema: {type: string}, description: Device time zone for the selected date when there is no provider override.}
       requestBody:
         required: true
         content:
@@ -1550,6 +1553,7 @@ components:
       required: [version, weekly, exceptions]
       properties:
         version: {type: integer, minimum: 0, description: Use the returned version when replacing the schedule.}
+        time_zone: {type: string, description: IANA time zone for the recurring schedule and date exceptions. The provider override takes precedence over the device time zone on first save.}
         weekly:
           type: array
           maxItems: 56
@@ -1568,7 +1572,7 @@ components:
             type: object
             required: [date, windows]
             properties:
-              date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: Local date in India Standard Time.}
+              date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: Calendar date in the schedule time zone.}
               windows:
                 type: array
                 maxItems: 24
@@ -1600,7 +1604,7 @@ components:
       type: object
       required: [date, runs]
       properties:
-        date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        date: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: Calendar date in the provider business time zone.}
         runs:
           type: array
           items:

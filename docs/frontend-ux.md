@@ -84,9 +84,9 @@ server ordering.
 ## Workflow for the next screen
 
 **Geo Zone Editor.** Operator staff work with the microzones visible to their
-Geo session. The map fills the first viewport, with Zones and Current location
-within reach. The map editing toolbar groups New zone, Draw, Edit vertices,
-and Clear. The Zones panel also offers Current location beside manual coordinate
+Geo session. The map fills the first viewport, with Zones, Snapshots, and Full
+registry in the top toolbar. The map editing toolbar groups New zone, Draw,
+Edit vertices, and Clear. The Zones panel offers Current location beside manual coordinate
 navigation. Draw and finish a boundary on the map, then enter its details and
 save in a desktop side panel or a mobile bottom sheet. The
 existing Geo list and save endpoints own visibility, write access, and

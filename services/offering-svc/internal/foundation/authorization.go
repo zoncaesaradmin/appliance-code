@@ -66,7 +66,12 @@ func (a ProviderAccess) CanFulfill() bool {
 }
 
 type ProviderSettings struct {
-	Zonities *ProviderZonitySettings `json:"zonities"`
+	Zonities *ProviderZonitySettings   `json:"zonities"`
+	Business *ProviderBusinessSettings `json:"business"`
+}
+
+type ProviderBusinessSettings struct {
+	TimeZone string `json:"time_zone"`
 }
 
 type ProviderZonitySettings struct {

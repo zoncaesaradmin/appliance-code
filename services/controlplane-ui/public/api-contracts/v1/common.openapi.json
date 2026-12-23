@@ -1455,6 +1455,23 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "business": {
+            "type": "object",
+            "title": "Business",
+            "additionalProperties": false,
+            "required": [
+              "time_zone"
+            ],
+            "properties": {
+              "time_zone": {
+                "title": "Business time zone",
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^(|UTC|[A-Za-z_+-]+(/[A-Za-z0-9_+.-]+)+)$",
+                "description": "Optional IANA time zone override for the business. An empty value uses the provider device time zone. Existing schedules keep their original zone."
+              }
+            }
+          },
           "zonities": {
             "$ref": "#/components/schemas/ProviderZonitySettings"
           }
@@ -4611,6 +4628,10 @@
             "minimum": 0,
             "description": "Use the returned version when replacing the schedule."
           },
+          "time_zone": {
+            "type": "string",
+            "description": "IANA time zone for the recurring schedule and date exceptions. The provider override takes precedence over the device time zone on first save."
+          },
           "weekly": {
             "type": "array",
             "maxItems": 56,
@@ -4659,7 +4680,7 @@
                 "date": {
                   "type": "string",
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-                  "description": "Local date in India Standard Time."
+                  "description": "Calendar date in the schedule time zone."
                 },
                 "windows": {
                   "type": "array",
@@ -4736,7 +4757,8 @@
         "properties": {
           "date": {
             "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "Calendar date in the provider business time zone."
           },
           "runs": {
             "type": "array",

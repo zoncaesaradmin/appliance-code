@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	waterCutoff     = time.Hour
-	waterDateLayout = "2006-01-02"
+	waterCutoff          = time.Hour
+	waterDateLayout      = "2006-01-02"
+	waterDefaultTimeZone = "Asia/Kolkata"
 )
 
 type WaterHours struct {
@@ -38,8 +39,10 @@ type WaterDateException struct {
 
 type WaterSchedule struct {
 	Version    int64                `json:"version"`
+	TimeZone   string               `json:"time_zone,omitempty"`
 	Weekly     []WaterWeeklyWindow  `json:"weekly"`
 	Exceptions []WaterDateException `json:"exceptions"`
+	zone       *time.Location
 }
 
 type WaterWindow struct {
@@ -52,9 +55,58 @@ type WaterAvailability struct {
 	Windows []WaterWindow `json:"windows"`
 }
 
-func waterDay(now time.Time) time.Time {
-	local := now.In(khataTime)
-	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, khataTime)
+func providerTimeZone(access foundation.ProviderAccess, deviceZone string) string {
+	if access.Settings != nil && access.Settings.Business != nil && access.Settings.Business.TimeZone != "" {
+		return access.Settings.Business.TimeZone
+	}
+	if deviceZone != "" {
+		return deviceZone
+	}
+	return waterDefaultTimeZone
+}
+
+func loadWaterTimeZone(name string) (*time.Location, error) {
+	if name != "UTC" && (!strings.Contains(name, "/") || strings.HasPrefix(name, "posix/") || strings.HasPrefix(name, "right/")) {
+		return nil, fmt.Errorf("%w: invalid time zone", foundation.ErrInvalid)
+	}
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid time zone", foundation.ErrInvalid)
+	}
+	return location, nil
+}
+
+func (schedule *WaterSchedule) setTimeZone(name string) error {
+	if name == "" {
+		name = waterDefaultTimeZone
+	}
+	location, err := loadWaterTimeZone(name)
+	if err != nil {
+		return fmt.Errorf("load delivery time zone: %w", err)
+	}
+	schedule.TimeZone, schedule.zone = name, location
+	return nil
+}
+
+func (schedule *WaterSchedule) decode(data []byte) error {
+	if err := json.Unmarshal(data, schedule); err != nil {
+		return err
+	}
+	return schedule.setTimeZone(schedule.TimeZone)
+}
+
+func (schedule WaterSchedule) location() *time.Location {
+	if schedule.zone == nil {
+		return khataTime
+	}
+	return schedule.zone
+}
+
+// Calendar dates use UTC as a neutral representation. Convert wall times only
+// when a date is combined with a time in the schedule's location.
+func waterDay(now time.Time, location *time.Location) time.Time {
+	local := now.In(location)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 func validateWaterHours(windows []WaterHours) error {
@@ -160,19 +212,23 @@ func (schedule WaterSchedule) dayHours(day time.Time) (hours, disabled []WaterHo
 	return exception.Windows, exception.DisabledWindows
 }
 
-func windowOn(day time.Time, hours WaterHours) WaterWindow {
+func (schedule WaterSchedule) windowOn(day time.Time, hours WaterHours) (WaterWindow, bool) {
 	date := day.Format(waterDateLayout)
-	start, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+hours.Start, khataTime)
-	end, _ := time.ParseInLocation("2006-01-02 15:04", date+" "+hours.End, khataTime)
-	return WaterWindow{start.UTC(), end.UTC()}
+	const layout = waterDateLayout + " 15:04"
+	startLabel, endLabel := date+" "+hours.Start, date+" "+hours.End
+	start, startErr := time.ParseInLocation(layout, startLabel, schedule.location())
+	end, endErr := time.ParseInLocation(layout, endLabel, schedule.location())
+	// A spring-forward transition can remove a wall time from the calendar.
+	valid := startErr == nil && endErr == nil && start.Before(end) && start.Format(layout) == startLabel && end.Format(layout) == endLabel
+	return WaterWindow{start.UTC(), end.UTC()}, valid
 }
 
 func (schedule WaterSchedule) windowsOn(day time.Time) []WaterWindow {
 	hours, disabled := schedule.dayHours(day)
 	result := make([]WaterWindow, 0, len(hours))
 	for _, window := range hours {
-		if !slices.Contains(disabled, window) {
-			result = append(result, windowOn(day, window))
+		if booked, valid := schedule.windowOn(day, window); valid && !slices.Contains(disabled, window) {
+			result = append(result, booked)
 		}
 	}
 	slices.SortFunc(result, func(a, b WaterWindow) int { return a.Start.Compare(b.Start) })
@@ -190,7 +246,7 @@ func (schedule WaterSchedule) hasWindowsOnOrAfter(day time.Time) bool {
 }
 
 func (schedule WaterSchedule) availability(now time.Time) *WaterAvailability {
-	day := waterDay(now)
+	day := waterDay(now, schedule.location())
 	if !schedule.hasWindowsOnOrAfter(day) {
 		return nil
 	}
@@ -220,7 +276,7 @@ func readWaterSchedule(ctx context.Context, db queryRow, account, provider, zone
 		return schedule, err
 	}
 	version := schedule.Version
-	err = json.Unmarshal(data, &schedule)
+	err = schedule.decode(data)
 	schedule.Version = version
 	return schedule, err
 }
@@ -230,20 +286,26 @@ func lockWaterSchedule(ctx context.Context, tx *sql.Tx, account, provider, zone 
 	return err
 }
 
-func (s *PostgresStore) WaterSchedule(ctx context.Context, actor, provider, zone string) (WaterSchedule, error) {
+func (s *PostgresStore) WaterSchedule(ctx context.Context, actor, provider, zone, deviceZone string) (WaterSchedule, error) {
 	account := foundation.OperatorAccount(ctx)
 	if account == "" || !idPattern.MatchString(provider) || !geoZonePattern.MatchString(zone) {
 		return WaterSchedule{}, foundation.ErrInvalid
 	}
-	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, false); err != nil {
+	access, err := s.policy.ResolveProviderAccess(ctx, actor, provider)
+	if err != nil {
 		return WaterSchedule{}, err
 	}
-	return readWaterSchedule(ctx, s.db, account, provider, zone)
+	schedule, err := readWaterSchedule(ctx, s.db, account, provider, zone)
+	if err == nil && schedule.Version == 0 {
+		err = schedule.setTimeZone(providerTimeZone(access, deviceZone))
+	}
+	return schedule, err
 }
 
 func (s *PostgresStore) SaveWaterSchedule(ctx context.Context, actor, provider, zone string, schedule WaterSchedule) (WaterSchedule, error) {
 	account := foundation.OperatorAccount(ctx)
-	if err := s.authorizeWaterScheduleEdit(ctx, account, actor, provider, zone); err != nil {
+	access, err := s.authorizeWaterScheduleEdit(ctx, account, actor, provider, zone)
+	if err != nil {
 		return WaterSchedule{}, err
 	}
 	if err := schedule.normalize(); err != nil {
@@ -264,10 +326,19 @@ func (s *PostgresStore) SaveWaterSchedule(ctx context.Context, actor, provider, 
 	if current.Version != schedule.Version {
 		return WaterSchedule{}, foundation.ErrConflict
 	}
+	if current.Version == 0 {
+		if err := current.setTimeZone(providerTimeZone(access, schedule.TimeZone)); err != nil {
+			return WaterSchedule{}, err
+		}
+	}
+	if schedule.TimeZone != "" && schedule.TimeZone != current.TimeZone {
+		return WaterSchedule{}, foundation.ErrConflict
+	}
 	// Keep an untouched schedule in the existing unscheduled mode.
 	if current.Version == 0 && len(schedule.Weekly) == 0 && len(schedule.Exceptions) == 0 {
 		return current, nil
 	}
+	schedule.TimeZone, schedule.zone = current.TimeZone, current.zone
 	schedule.Version++
 	if err := writeWaterSchedule(ctx, tx, account, provider, zone, schedule); err != nil {
 		return WaterSchedule{}, err
@@ -278,21 +349,25 @@ func (s *PostgresStore) SaveWaterSchedule(ctx context.Context, actor, provider, 
 	return schedule, tx.Commit()
 }
 
-func (s *PostgresStore) authorizeWaterScheduleEdit(ctx context.Context, account, actor, provider, zone string) error {
+func (s *PostgresStore) authorizeWaterScheduleEdit(ctx context.Context, account, actor, provider, zone string) (foundation.ProviderAccess, error) {
 	if account == "" || !idPattern.MatchString(provider) || !geoZonePattern.MatchString(zone) {
-		return foundation.ErrInvalid
+		return foundation.ProviderAccess{}, foundation.ErrInvalid
 	}
-	if err := s.policy.AuthorizeProvider(ctx, actor, provider, false, true); err != nil {
-		return err
+	access, err := s.policy.ResolveProviderAccess(ctx, actor, provider)
+	if err != nil {
+		return access, err
+	}
+	if !access.CanManage() {
+		return access, foundation.ErrForbidden
 	}
 	coverage, err := s.enabledMenuCoverage(ctx, account, provider)
 	if err != nil {
-		return err
+		return access, err
 	}
 	if !slices.Contains(coverage, MenuCoverageKey{ZonityID: zone, Slug: waterCanSlug}) {
-		return foundation.ErrForbidden
+		return access, foundation.ErrForbidden
 	}
-	return s.zones.Validate(ctx, account, zone)
+	return access, s.zones.Validate(ctx, account, zone)
 }
 
 func writeWaterSchedule(ctx context.Context, tx *sql.Tx, account, provider, zone string, schedule WaterSchedule) error {
@@ -323,7 +398,7 @@ func (s *PostgresStore) waterAvailability(ctx context.Context, account, zone str
 			return nil, err
 		}
 		var schedule WaterSchedule
-		if err = json.Unmarshal(data, &schedule); err != nil {
+		if err = schedule.decode(data); err != nil {
 			return nil, err
 		}
 		schedule.Version = version

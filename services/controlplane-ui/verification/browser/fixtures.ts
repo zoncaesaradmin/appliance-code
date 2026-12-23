@@ -48,6 +48,7 @@ type Scenario = {
   failUpdate?: boolean;
   retryCheckout?: boolean;
   waterCanCart?: boolean;
+  businessTimeZone?: string;
   readOnly?: boolean;
   operator?: boolean;
   fullOperatorNavigation?: boolean;
@@ -177,7 +178,10 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
             }
             case "/api/provider/v1/provider/me": {
               const choices = scenario.multipleBusinesses ? businesses : businesses.slice(0, 1);
-              const providers = journey === "coverage" ? choices.map(choice => ({ ...choice, settings: { zonities: { search } } })) : choices;
+              const providers = journey === "coverage" ? choices.map(choice => ({ ...choice, settings: {
+                zonities: { search },
+                ...(scenario.businessTimeZone && { business: { time_zone: scenario.businessTimeZone } })
+              } })) : choices;
               const provider = url.searchParams.get("provider_id") || (providers.length === 1 ? providers[0].id : "");
               const role = scenario.readOnly || provider === meals.provider_id ? "provider-viewer" : "provider-admin";
               return reply({ user_id: "fixture-staff", providers, ...(provider ? { selected_provider_id: provider, role } : {}) });

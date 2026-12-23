@@ -866,6 +866,18 @@ components:
       type: object
       additionalProperties: false
       properties:
+        business:
+          type: object
+          title: Business
+          additionalProperties: false
+          required: [time_zone]
+          properties:
+            time_zone:
+              title: Business time zone
+              type: string
+              maxLength: 100
+              pattern: '^(|UTC|[A-Za-z_+-]+(/[A-Za-z0-9_+.-]+)+)$'
+              description: Optional IANA time zone override for the business. An empty value uses the provider device time zone. Existing schedules keep their original zone.
         zonities:
           $ref: '#/components/schemas/ProviderZonitySettings'
     ProviderZonitySettings:

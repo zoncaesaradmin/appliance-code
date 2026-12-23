@@ -28,12 +28,13 @@ func (h Handler) providerWaterSchedule(w http.ResponseWriter, r *http.Request) {
 	ctx := foundation.WithOperatorAccount(r.Context(), account)
 	var out commerce.WaterSchedule
 	if r.Method == http.MethodGet {
-		out, err = h.Menus.WaterSchedule(ctx, actor, provider, zone)
+		out, err = h.Menus.WaterSchedule(ctx, actor, provider, zone, query.Get("time_zone"))
 	} else {
 		var request struct {
 			Version *int64 `json:"version"`
 			// Accept this field from older editors. Zonity coverage controls ordering.
 			LegacyEnabled *bool                          `json:"enabled"`
+			TimeZone      string                         `json:"time_zone"`
 			Weekly        *[]commerce.WaterWeeklyWindow  `json:"weekly"`
 			Exceptions    *[]commerce.WaterDateException `json:"exceptions"`
 		}
@@ -45,7 +46,7 @@ func (h Handler) providerWaterSchedule(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out, err = h.Menus.SaveWaterSchedule(ctx, actor, provider, zone, commerce.WaterSchedule{
-			Version: *request.Version, Weekly: *request.Weekly, Exceptions: *request.Exceptions,
+			Version: *request.Version, TimeZone: request.TimeZone, Weekly: *request.Weekly, Exceptions: *request.Exceptions,
 		})
 	}
 	if !writeOfferingError(w, r, err) {
@@ -78,12 +79,12 @@ func (h Handler) providerWaterDeliveryDay(w http.ResponseWriter, r *http.Request
 		if decodeJSON(w, r, &request, 4<<10) != nil {
 			return
 		}
-		if !writeOfferingError(w, r, h.Menus.ChangeWaterDayWindow(ctx, actor, provider, date, request)) {
+		if !writeOfferingError(w, r, h.Menus.ChangeWaterDayWindow(ctx, actor, provider, date, query.Get("time_zone"), request)) {
 			w.WriteHeader(http.StatusNoContent)
 		}
 		return
 	}
-	out, err := h.Menus.WaterDeliveryDay(ctx, actor, provider, date)
+	out, err := h.Menus.WaterDeliveryDay(ctx, actor, provider, date, query.Get("time_zone"))
 	if !writeOfferingError(w, r, err) {
 		status(w, http.StatusOK, out)
 	}

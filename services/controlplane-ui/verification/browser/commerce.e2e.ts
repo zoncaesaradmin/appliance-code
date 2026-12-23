@@ -316,7 +316,9 @@ test("coverage Back preserves location settings edits and returns to Menus", asy
   const settings = page.getByRole("link", { name: "Location settings" });
   await settings.click();
   const radius = page.getByRole("spinbutton", { name: "Serving area radius (km)" });
+  const businessTimeZone = page.getByRole("combobox", { name: "Business time zone" });
   await radius.fill("24");
+  await businessTimeZone.fill("Europe/London");
   const back = page.getByRole("link", { name: "Back to zonities we serve" });
   await back.focus();
   await noOverflow(page);
@@ -325,6 +327,7 @@ test("coverage Back preserves location settings edits and returns to Menus", asy
   await expect(page.getByText("Serving radius · 10 km")).toBeVisible();
   await settings.click();
   await expect(radius).toHaveValue("24");
+  await expect(businessTimeZone).toHaveValue("Europe/London");
   await page.setViewportSize(desktop);
   await capture(page, "provider-settings-draft-1440");
   await page.getByRole("button", { name: "Choose on map" }).click();
@@ -360,8 +363,8 @@ test("Menus blocks a stale edit after reconciling an item conflict", async ({ pa
   await expect(save).toBeEnabled();
 });
 
-test("Water Can providers plan weekly windows and turn one dated window off or on from the day view", async ({ page, arrange }) => {
-  await arrange({ journey: "coverage" });
+test("Water Can providers plan time slots and turn one dated window off or on from the day view", async ({ page, arrange }) => {
+  await arrange({ journey: "coverage", businessTimeZone: "Europe/London" });
   const water = { slug: "water-can", name: "Water Can", menu_enabled: true, enabled: true, participation: { status: "approved", enabled: true } };
   await page.route(url => url.pathname === "/api/provider/v1/offering/operator-offerings", route => route.fulfill({ json: { offerings: [water] } }));
   const zone = { id: "greenwood", name: locality, distance_km: 2.4 };
@@ -379,14 +382,18 @@ test("Water Can providers plan weekly windows and turn one dated window off or o
   });
   const existingExceptions = [{ date: "2027-01-11", windows: [] }];
   let schedule = {
-    version: 1, exceptions: existingExceptions,
-    weekly: [{ start: "07:00", end: "09:00", days: [1, 3], enabled: true }]
+    version: 1, time_zone: "Europe/London", exceptions: existingExceptions,
+    weekly: [
+      { start: "07:00", end: "09:00", days: [1, 3], enabled: true },
+      { start: "10:00", end: "11:00", days: [1], enabled: false },
+    ]
   };
   await page.route(url => url.pathname === "/api/provider/v1/offering/water-schedule", route => {
     expect(new URL(route.request().url()).searchParams.get("zonity_id")).toBe(zone.id);
     if (route.request().method() === "PUT") {
       const input = route.request().postDataJSON();
       expect(input.version).toBe(schedule.version);
+      expect(input.time_zone).toBe("Europe/London");
       expect(input).not.toHaveProperty("enabled");
       schedule = { ...input, version: input.version + 1 };
     }
@@ -451,15 +458,19 @@ test("Water Can providers plan weekly windows and turn one dated window off or o
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Weekly delivery schedule" });
   await expect(dialog.getByRole("checkbox", { name: "Take scheduled orders" })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add weekly window" }).click();
-  const evening = dialog.getByRole("group", { name: "Weekly window 2" });
+  await expect(dialog.getByRole("checkbox", { name: "Enabled", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("group", { name: "Time slot 1", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Time slot 2 · Inactive" }).getByLabel("Start time")).toBeDisabled();
+  await expect(dialog.getByText("Orders close 1 hour before each window.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Add time slot" }).click();
+  const evening = dialog.getByRole("group", { name: "Time slot 3" });
   await evening.getByLabel("Start time").fill("17:00");
   await evening.getByLabel("End time").fill("19:00");
   await evening.getByRole("checkbox", { name: "Wed" }).check();
   await expect(dialog.getByRole("button", { name: "Add date exception" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Save schedule" }).click();
   await expect(dialog.getByText("Delivery schedule saved.")).toBeVisible();
-  expect(schedule.weekly.map(window => window.start)).toEqual(["07:00", "17:00"]);
+  expect(schedule.weekly.map(window => [window.start, window.enabled])).toEqual([["07:00", true], ["10:00", false], ["17:00", true]]);
   expect(schedule.exceptions).toEqual(existingExceptions);
   await noOverflow(page);
   await capture(page, "water-schedule-editor-320");
@@ -482,6 +493,7 @@ test("Water Can providers plan weekly windows and turn one dated window off or o
   const rows = page.getByRole("list", { name: "Delivery windows in time order" }).getByRole("listitem");
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("2.4 km");
+  await expect(rows.first().locator("time")).toContainText(/1:30.*3:30/);
   const turnOff = rows.first().getByRole("button", { name: /Turn off window/ });
   const turnOn = rows.first().getByRole("button", { name: /Turn on window/ });
   await turnOff.press("Enter");
@@ -507,35 +519,50 @@ test("Water Can providers plan weekly windows and turn one dated window off or o
   await expect(page.getByText(/River Court · Mon/)).toBeFocused();
 });
 
-test("Water Can checkout shows a changed delivery window and requires confirmation again", async ({ page, arrange }) => {
-  await arrange({ waterCanCart: true });
-  const window = { start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z" };
-  const later = { start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z" };
-  let attempts = 0;
-  await page.route(url => url.pathname === "/api/offering/v1/cart", async route => {
-    const item = { id: "refill", product_id: "refill", name: "Drinking water can", variant: "20 L", price_minor: 4000,
-      offering_slug: "water-can", provider_id: "water-supply", published: true, currency: "INR", quantity: 2, available: true };
-    return route.fulfill({ json: attempts >= 2 ? { version: 2, lines: [], groups: [] } : {
-      version: 1, lines: [item], groups: [{ provider_id: item.provider_id, provider_name: "Southside Water Supply",
-        available: true, currency: "INR", total_minor: 8000, quote: attempts ? "evening" : "morning",
-        water_delivery: { state: "available", windows: attempts ? [later] : [window] }
-      }]
-    } });
+test.describe("Water Can checkout in the customer time zone", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("Water Can checkout shows a changed delivery window and requires confirmation again", async ({ page, arrange }) => {
+    await arrange({ waterCanCart: true });
+    const window = { start: "2027-01-04T01:30:00Z", end: "2027-01-04T03:30:00Z" };
+    const later = { start: "2027-01-04T11:30:00Z", end: "2027-01-04T13:30:00Z" };
+    let attempts = 0;
+    await page.route(url => url.pathname === "/api/offering/v1/cart", async route => {
+      const item = { id: "refill", product_id: "refill", name: "Drinking water can", variant: "20 L", price_minor: 4000,
+        offering_slug: "water-can", provider_id: "water-supply", published: true, currency: "INR", quantity: 2, available: true };
+      return route.fulfill({ json: attempts >= 2 ? { version: 2, lines: [], groups: [] } : {
+        version: 1, lines: [item], groups: [{ provider_id: item.provider_id, provider_name: "Southside Water Supply",
+          available: true, currency: "INR", total_minor: 8000, quote: attempts ? "evening" : "morning",
+          water_delivery: { state: "available", windows: attempts ? [later] : [window] }
+        }]
+      } });
+    });
+    await page.route(url => url.pathname === "/api/offering/v1/purchases", route => {
+      expect(route.request().postDataJSON().quote).toBe(attempts ? "evening" : "morning");
+      attempts++;
+      return route.fulfill(attempts === 1 ? { status: 409, json: { detail: "The quote changed." } }
+        : { status: 201, json: { id: "scheduled-order" } });
+    });
+    await page.goto("/app/settings");
+    const timeZone = page.getByRole("combobox", { name: "Time zone" });
+    await expect(timeZone).toHaveAttribute("placeholder", "America/New_York");
+    await timeZone.fill("UTC");
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByText("Settings saved on this device.")).toBeVisible();
+    await page.goto("/app/cart");
+    await expect(page.getByText(/Next delivery.*Mon, 4 Jan.*1:30/i)).toBeVisible();
+    await page.goto("/app/settings");
+    await timeZone.clear();
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await page.goto("/app/cart");
+    await expect(page.getByText(/Next delivery.*Sun, 3 Jan.*8:30/i)).toBeVisible();
+    const confirm = page.getByRole("button", { name: "Confirm order" });
+    await confirm.click();
+    await expect(page.getByRole("alert")).toContainText("Your delivery window changed");
+    await expect(confirm).toBeEnabled();
+    expect(attempts).toBe(1);
+    await confirm.click();
+    await expect(page.getByText(/Order placed for Mon/)).toBeVisible();
+    expect(attempts).toBe(2);
   });
-  await page.route(url => url.pathname === "/api/offering/v1/purchases", route => {
-    expect(route.request().postDataJSON().quote).toBe(attempts ? "evening" : "morning");
-    attempts++;
-    return route.fulfill(attempts === 1 ? { status: 409, json: { detail: "The quote changed." } }
-      : { status: 201, json: { id: "scheduled-order" } });
-  });
-  await page.goto("/app/cart");
-  await expect(page.getByText("Next delivery")).toBeVisible();
-  const confirm = page.getByRole("button", { name: "Confirm order" });
-  await confirm.click();
-  await expect(page.getByRole("alert")).toContainText("Your delivery window changed");
-  await expect(confirm).toBeEnabled();
-  expect(attempts).toBe(1);
-  await confirm.click();
-  await expect(page.getByText(/Order placed for Mon/)).toBeVisible();
-  expect(attempts).toBe(2);
 });

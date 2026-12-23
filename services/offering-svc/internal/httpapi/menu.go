@@ -15,10 +15,10 @@ import (
 )
 
 type MenuStore interface {
-	WaterSchedule(context.Context, string, string, string) (commerce.WaterSchedule, error)
+	WaterSchedule(context.Context, string, string, string, string) (commerce.WaterSchedule, error)
 	SaveWaterSchedule(context.Context, string, string, string, commerce.WaterSchedule) (commerce.WaterSchedule, error)
-	WaterDeliveryDay(context.Context, string, string, string) (commerce.WaterDeliveryDay, error)
-	ChangeWaterDayWindow(context.Context, string, string, string, commerce.WaterDayWindowChange) error
+	WaterDeliveryDay(context.Context, string, string, string, string) (commerce.WaterDeliveryDay, error)
+	ChangeWaterDayWindow(context.Context, string, string, string, string, commerce.WaterDayWindowChange) error
 	MenuZonities(context.Context, string, string, string, int) (commerce.ZonityPage, error)
 	NearbyMenuZonities(context.Context, string, string, int, []string) (commerce.ZonityPage, error)
 	ProviderMenuCoverage(context.Context, string, string) (commerce.MenuCoverageSettings, error)

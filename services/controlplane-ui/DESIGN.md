@@ -489,7 +489,8 @@ See the [UX guide](../../docs/frontend-ux.md) for journey briefs and the
   and snapshot ID. The newest row is marked current. When S3 is not
   configured, snapshots are stored on the appliance disk.
 - The Geo editor starts with an unobstructed map. **Zones** opens a drawer
-  with saved-zone search, coordinate entry, Registry, and Snapshots.
+  with saved-zone search, coordinate entry, and **Current location**.
+  **Snapshots** and **Full registry** open their pages from the top toolbar.
   **New zone** starts drawing on the map. The drawing controls show progress,
   Undo, and Finish boundary. Finishing opens **Zone details** in a right-side
   panel on desktop and a bottom sheet with a persistent Save action on mobile.

@@ -76,3 +76,49 @@ func TestWaterScheduleRejectsOverlappingActiveWindows(t *testing.T) {
 		t.Fatalf("disabled window conflicts: %v", err)
 	}
 }
+
+func TestWaterScheduleKeepsWallTimeAcrossDaylightSaving(t *testing.T) {
+	var schedule WaterSchedule
+	err := schedule.decode([]byte(`{
+		"time_zone":"America/New_York",
+		"weekly":[
+			{"start":"02:00","end":"03:00","days":[0],"enabled":true},
+			{"start":"07:00","end":"09:00","days":[0],"enabled":true}
+		]
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		date, start string
+		count       int
+	}{
+		{"2027-03-07", "12:00", 2},
+		{"2027-03-14", "11:00", 1},
+		{"2027-03-21", "11:00", 2},
+	} {
+		day, _ := time.Parse(waterDateLayout, tc.date)
+		windows := schedule.windowsOn(day)
+		if len(windows) != tc.count || windows[len(windows)-1].Start.Format("15:04") != tc.start {
+			t.Fatalf("windows on %s = %+v, want %d windows ending with %s UTC", tc.date, windows, tc.count, tc.start)
+		}
+	}
+	day, _ := time.Parse(waterDateLayout, "2027-03-14")
+	start := waterDayStart(day, schedule.location())
+	end := waterDayStart(day.AddDate(0, 0, 1), schedule.location())
+	if got := end.Sub(start); got != 23*time.Hour {
+		t.Fatalf("spring-forward business day = %v", got)
+	}
+}
+
+func TestLegacyWaterScheduleRetainsItsOriginalTimeZone(t *testing.T) {
+	var schedule WaterSchedule
+	if err := schedule.decode([]byte(`{"version":1,"weekly":[{"start":"07:00","end":"09:00","days":[1],"enabled":true}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	day, _ := time.Parse(waterDateLayout, "2027-01-04")
+	windows := schedule.windowsOn(day)
+	if schedule.TimeZone != waterDefaultTimeZone || len(windows) != 1 || windows[0].Start.Format(time.RFC3339) != "2027-01-04T01:30:00Z" {
+		t.Fatalf("legacy schedule changed time zone or shifted its delivery: %q, %+v", schedule.TimeZone, windows)
+	}
+}

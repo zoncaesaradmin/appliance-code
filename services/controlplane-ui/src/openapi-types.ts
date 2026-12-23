@@ -3742,6 +3742,14 @@ export interface components {
             };
         };
         ProviderSettings: {
+            /** Business */
+            business?: {
+                /**
+                 * Business time zone
+                 * @description Optional IANA time zone override for the business. An empty value uses the provider device time zone. Existing schedules keep their original zone.
+                 */
+                time_zone: string;
+            };
             zonities?: components["schemas"]["ProviderZonitySettings"];
         };
         /** Zonities */
@@ -4676,13 +4684,15 @@ export interface components {
         WaterSchedule: {
             /** @description Use the returned version when replacing the schedule. */
             version: number;
+            /** @description IANA time zone for the recurring schedule and date exceptions. The provider override takes precedence over the device time zone on first save. */
+            time_zone?: string;
             weekly: (components["schemas"]["WaterHours"] & {
                 /** @description Sunday is 0 and Saturday is 6. */
                 days: number[];
                 enabled: boolean;
             })[];
             exceptions: {
-                /** @description Local date in India Standard Time. */
+                /** @description Calendar date in the schedule time zone. */
                 date: string;
                 /** @description Replaces the weekly windows for this date. An empty array closes the date unless inherit_weekly is set. */
                 windows: components["schemas"]["WaterHours"][];
@@ -4705,6 +4715,7 @@ export interface components {
             windows: components["schemas"]["WaterWindow"][];
         };
         WaterDeliveryDay: {
+            /** @description Calendar date in the provider business time zone. */
             date: string;
             runs: (components["schemas"]["WaterWindow"] & {
                 zonity: components["schemas"]["OfferingZonityOption"];
@@ -11546,6 +11557,8 @@ export interface operations {
             query: {
                 provider_id: string;
                 zonity_id: string;
+                /** @description Device time zone suggested for a new schedule when there is no provider override. */
+                time_zone?: string;
             };
             header?: never;
             path?: never;
@@ -11713,6 +11726,8 @@ export interface operations {
             query: {
                 provider_id: string;
                 date: string;
+                /** @description Device time zone for the day view when there is no provider override. */
+                time_zone?: string;
             };
             header?: never;
             path?: never;
@@ -11781,6 +11796,8 @@ export interface operations {
             query: {
                 provider_id: string;
                 date: string;
+                /** @description Device time zone for the selected date when there is no provider override. */
+                time_zone?: string;
             };
             header?: never;
             path?: never;

@@ -10,7 +10,8 @@ export const editorView = `
   <div class="geo-map-start">
     <div role="group" aria-label="Map controls">
       <button id="show-zones" class="secondary" type="button" aria-controls="zones-panel" aria-expanded="false"><span aria-hidden="true">☰</span> Zones</button>
-      <button class="secondary" type="button" data-current-location><span aria-hidden="true">◎</span> Current location</button>
+      <a class="secondary" href="/geo/snapshots">Snapshots</a>
+      <a class="secondary" href="/geo/zones">Full registry</a>
     </div>
     <div id="boundary-actions" role="group" aria-label="Map editing tools" hidden>
       <button id="new" class="primary" type="button" disabled><span aria-hidden="true">＋</span> New zone</button>
@@ -52,7 +53,7 @@ export const editorView = `
           <p id="coordinate-error" class="geo-inline-feedback" role="status"></p>
           <div class="actions">
             <button class="secondary" type="submit">Show on map</button>
-            <button class="secondary" type="button" data-current-location><span aria-hidden="true">◎</span> Current location</button>
+            <button id="current-location" class="secondary" type="button"><span aria-hidden="true">◎</span> Current location</button>
           </div>
         </form>
       </section>
@@ -61,10 +62,6 @@ export const editorView = `
           <h3 id="saved-zones-heading">Saved zones</h3>
           <button id="refresh" class="text-button" type="button">Refresh</button>
         </div>
-        <nav class="registry-links" aria-label="Geo records">
-          <a class="registry-link" href="/geo/zones">Registry</a>
-          <a class="registry-link" href="/geo/snapshots">Snapshots</a>
-        </nav>
         <label class="sr-only" for="search">Search saved zones</label>
         <input id="search" type="search" placeholder="Search by name or ID">
         <p id="zones-status" class="geo-inline-feedback" role="status">Loading zones…</p>
