@@ -7,11 +7,18 @@ export const editorView = `
 </header>
 <main class="geo-workspace" data-panel="">
   <div id="map" aria-label="Interactive map" tabindex="-1"></div>
-  <div class="geo-map-start" role="group" aria-label="Map controls">
-    <button id="show-zones" class="secondary" type="button" aria-controls="zones-panel" aria-expanded="false"><span aria-hidden="true">☰</span> Zones</button>
-    <button id="current-location" class="secondary" type="button"><span aria-hidden="true">◎</span> Locate</button>
+  <div class="geo-map-start">
+    <div role="group" aria-label="Map controls">
+      <button id="show-zones" class="secondary" type="button" aria-controls="zones-panel" aria-expanded="false"><span aria-hidden="true">☰</span> Zones</button>
+      <button class="secondary" type="button" data-current-location><span aria-hidden="true">◎</span> Current location</button>
+    </div>
+    <div id="boundary-actions" role="group" aria-label="Map editing tools" hidden>
+      <button id="new" class="primary" type="button" disabled><span aria-hidden="true">＋</span> New zone</button>
+      <button id="draw" class="secondary" type="button" disabled>Draw</button>
+      <button id="edit" class="secondary" type="button" disabled>Edit vertices</button>
+      <button id="clear" class="secondary geo-clear" type="button" disabled>Clear</button>
+    </div>
   </div>
-  <button id="new" class="primary geo-new-zone" type="button" hidden disabled><span aria-hidden="true">＋</span> New zone</button>
   <div class="geo-map-context">
     <p id="coordinate-status" class="geo-feedback" role="status"></p>
     <p id="map-status" class="geo-feedback" role="status"></p>
@@ -26,7 +33,6 @@ export const editorView = `
     <div id="zone-summary" class="geo-context-card" hidden>
       <div class="geo-summary-row">
         <div class="geo-summary-label"><strong id="zone-name"></strong><span id="zone-state"></span></div>
-        <button id="draw" class="secondary" type="button" hidden>Draw boundary</button>
         <button id="show-details" class="secondary" type="button" aria-controls="details-panel" aria-expanded="false">Details</button>
       </div>
     </div>
@@ -44,7 +50,10 @@ export const editorView = `
           <input id="coordinates" type="text" placeholder="12.9716, 77.5946" autocomplete="off" spellcheck="false" aria-describedby="coordinate-help coordinate-error" required>
           <p id="coordinate-help">Separate latitude and longitude with a comma or space.</p>
           <p id="coordinate-error" class="geo-inline-feedback" role="status"></p>
-          <button class="secondary" type="submit">Show on map</button>
+          <div class="actions">
+            <button class="secondary" type="submit">Show on map</button>
+            <button class="secondary" type="button" data-current-location><span aria-hidden="true">◎</span> Current location</button>
+          </div>
         </form>
       </section>
       <section aria-labelledby="saved-zones-heading">
@@ -85,10 +94,6 @@ export const editorView = `
         </fieldset>
         <p id="metrics" class="metrics"></p>
         <details><summary>View vertices</summary><pre id="vertices">No vertices yet.</pre></details>
-        <div id="boundary-actions" class="actions" hidden>
-          <button id="edit" class="secondary" type="button">Edit vertices</button>
-          <button id="clear" class="secondary" type="button">Clear boundary</button>
-        </div>
       </div>
       <div class="geo-panel-footer">
         <p id="status" role="status"></p>

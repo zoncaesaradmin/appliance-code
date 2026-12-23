@@ -9,6 +9,47 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
   test.describe(`Geo editor at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
 
+    test("shows the current location from the map and the coordinate panel", async ({ page, context, arrange }) => {
+      await arrange({ operator: true });
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation({ latitude: 12.9716, longitude: 77.5946 });
+      await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
+      await page.route(listPath, route => route.fulfill({ json: [] }));
+      await page.goto("/geo");
+      const toolbar = page.getByRole("group", { name: "Map controls" });
+      const showZones = toolbar.getByRole("button", { name: "Zones", exact: true });
+      const zones = page.getByRole("complementary", { name: "Zones", exact: true });
+      const locate = { name: "Current location", exact: true };
+      const mapLocate = toolbar.getByRole("button", locate);
+      const newZone = page.getByRole("button", { name: "New zone" });
+      const coords = zones.getByRole("textbox", { name: "Coordinates" });
+      await expect(newZone).toBeEnabled();
+      const locateBox = (await mapLocate.boundingBox())!;
+      const newZoneBox = (await newZone.boundingBox())!;
+      expect(locateBox.x + locateBox.width <= newZoneBox.x || locateBox.y + locateBox.height <= newZoneBox.y).toBe(true);
+      await mapLocate.click();
+      await expect(page.getByText("Current location marked on the map.")).toBeVisible();
+      await expect(page.getByRole("img", { name: "Selected location" })).toBeVisible();
+      await showZones.click();
+      await expect(coords).toHaveValue("12.971600, 77.594600");
+      await expect(zones.getByRole("button", { name: "Show on map" })).toBeVisible();
+      await noOverflow(page);
+      await capture(page, `geo-current-location-${viewport.width}`);
+
+      await coords.clear();
+      await zones.getByRole("button", locate).click();
+      await expect(zones).toBeHidden();
+      await expect(showZones).toBeFocused();
+      await expect(page.getByRole("img", { name: "Selected location" })).toHaveCount(1);
+      await showZones.click();
+      await expect(coords).toHaveValue("12.971600, 77.594600");
+
+      await coords.fill("12.980, 77.600");
+      await zones.getByRole("button", { name: "Show on map" }).click();
+      await expect(zones).toBeHidden();
+      await expect(page.getByText("Location marked on the map.", { exact: true })).toBeVisible();
+    });
+
     test("draws, keeps the draft, saves, and reopens the boundary", async ({ page, arrange }) => {
       await arrange({ operator: true });
       await page.route("**/api/v1/auth/session", route => route.fulfill({ json: { permissions: ["geo.read", "geo.write"] } }));
@@ -45,8 +86,15 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       const showZones = page.getByRole("button", { name: "Zones", exact: true });
       const showDetails = page.getByRole("button", { name: "Details", exact: true });
       const newZone = page.getByRole("button", { name: "New zone" });
+      const tools = page.getByRole("group", { name: "Map editing tools" });
+      const draw = tools.getByRole("button", { name: "Draw", exact: true });
+      const clear = tools.getByRole("button", { name: "Clear", exact: true });
+      const edit = tools.getByRole("button", { name: "Edit vertices" });
       const finish = page.getByRole("button", { name: "Finish boundary" });
       await expect(newZone).toBeEnabled();
+      await expect(draw).toBeEnabled();
+      await expect(clear).toBeDisabled();
+      await expect(edit).toBeDisabled();
       await expect(zones).toBeHidden();
       await expect(zoneDetails).toBeHidden();
       await noOverflow(page);
@@ -75,6 +123,15 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       };
       await place(.20, .30);
       await expect(page.locator("#draw-help")).toContainText("1 of 3");
+      await expect(clear).toBeEnabled();
+      page.once("dialog", dialog => dialog.accept());
+      await clear.click();
+      await expect(page.getByText("Boundary cleared. Choose Draw to start again.")).toBeVisible();
+      await expect(draw).toBeFocused();
+      await expect(finish).toBeHidden();
+      await draw.press("Enter");
+      await place(.20, .30);
+      await expect(page.locator("#draw-help")).toContainText("1 of 3");
       await place(.76, .32);
       await expect(finish).toBeDisabled();
       await place(.70, .55);
@@ -88,6 +145,8 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       await finish.click();
       await expect(zoneDetails).toBeVisible();
       await expect(zones).toBeHidden();
+      await expect(edit).toBeEnabled();
+      await expect(clear).toBeEnabled();
 
       const name = zoneDetails.getByRole("textbox", { name: "Microzone name" });
       const save = zoneDetails.getByRole("button", { name: "Save microzone" });
@@ -144,13 +203,12 @@ test("opens a linked zone with Geo read permission and hides the write controls"
     area_sq_m: 111, perimeter_m: 222, revision: 1
   }] }));
   await page.goto(`/geo?zone=${zoneID}`);
-  await expect(page.getByRole("button", { name: "New zone" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "Map editing tools" })).toBeHidden();
   const zoneDetails = page.getByRole("complementary", { name: "Zone details" });
   await expect(zoneDetails).toBeHidden();
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await expect(zoneDetails.getByRole("textbox", { name: "Microzone name" })).toHaveValue("Existing zone");
   await expect(zoneDetails.getByRole("textbox", { name: "Microzone name" })).toBeDisabled();
-  await expect(zoneDetails.getByRole("button", { name: "Edit vertices" })).toBeHidden();
   await expect(zoneDetails.getByRole("button", { name: "Update microzone" })).toBeHidden();
   await expect(zoneDetails.getByRole("button", { name: "Export GeoJSON" })).toBeEnabled();
 });

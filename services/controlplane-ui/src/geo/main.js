@@ -71,18 +71,18 @@ function polygon() {
 
 function updateControls(feature = polygon()) {
   const locked = saving || !!confirmedSaveID;
-  $('#new').hidden = !canWrite;
+  $('#boundary-actions').hidden = !canWrite;
   $('#new').disabled = !draw || locked;
+  $('#draw').disabled = !draw || locked || drawing || !!feature;
+  $('#edit').disabled = locked || drawing || !feature;
+  $('#clear').disabled = locked || !feature;
   $('#draw-controls').hidden = !drawing;
   $('#zone-summary').hidden = drawing || (!selected && !drafting);
-  $('#draw').hidden = !canWrite || !!feature;
-  $('#draw').disabled = locked;
-  $('#boundary-actions').hidden = !canWrite || !feature;
   $('#save-zone').hidden = !canWrite;
   $('#save-zone').disabled = locked || !feature || drawing;
   $('#save-zone').textContent = saving ? 'Saving…' : selected ? 'Update microzone' : 'Save microzone';
   $('#export').disabled = !selected || dirty || locked;
-  for (const selector of ['#name', '#description', '#zone-type', '#access-scope', '#edit', '#clear']) {
+  for (const selector of ['#name', '#description', '#zone-type', '#access-scope']) {
     $(selector).disabled = !canWrite || locked;
   }
 
@@ -159,6 +159,12 @@ map.on('error', () => {
 });
 
 let locationMarker, locationRequest = 0;
+const currentLocationButtons = document.querySelectorAll('[data-current-location]');
+
+function setLocationPending(pending) {
+  for (const button of currentLocationButtons) button.disabled = pending;
+}
+
 function showLocation(lat, lon) {
   if (!locationMarker) {
     locationMarker = new maplibregl.Marker({color: '#c35222'});
@@ -330,6 +336,7 @@ function startDrawing() {
   feedback('#status', '');
   feedback('#map-status', '');
   setPanel('', false);
+  drafting = true;
   drawing = true;
   draw.setMode('polygon');
   updateControls();
@@ -353,7 +360,6 @@ function resetDraft() {
 $('#new').addEventListener('click', () => {
   if (!canWrite || !draw || !canDiscard()) return;
   resetDraft();
-  drafting = true;
   startDrawing();
 });
 $('#draw').addEventListener('click', startDrawing);
@@ -385,10 +391,16 @@ $('#edit').addEventListener('click', () => {
 $('#clear').addEventListener('click', () => {
   if (!window.confirm(selected ? 'Clear this boundary? The saved zone will remain until you update it.' : 'Clear this boundary?')) return;
   loadingZone = true;
+  drawing = false;
+  draw.setMode('static');
   draw.clear();
   loadingZone = false;
   dirty = true;
-  startDrawing();
+  setPanel('', false);
+  feedback('#status', '');
+  feedback('#map-status', 'Boundary cleared. Choose Draw to start again.');
+  updateEditor();
+  $('#draw').focus();
 });
 $('#save').addEventListener('input', () => {
   dirty = true;
@@ -399,7 +411,7 @@ $('#save').addEventListener('input', () => {
 $('#navigate').addEventListener('submit', event => {
   event.preventDefault();
   ++locationRequest;
-  $('#current-location').disabled = false;
+  setLocationPending(false);
   try {
     const {lat, lon} = parseCoordinates($('#coordinates').value);
     $('#coordinates').removeAttribute('aria-invalid');
@@ -414,37 +426,38 @@ $('#navigate').addEventListener('submit', event => {
 });
 $('#coordinates').addEventListener('input', () => {
   ++locationRequest;
-  $('#current-location').disabled = false;
+  setLocationPending(false);
   $('#coordinates').removeAttribute('aria-invalid');
   feedback('#coordinate-error', '');
   feedback('#coordinate-status', '');
 });
-$('#current-location').addEventListener('click', () => {
+function locateCurrentPosition() {
   if (!window.isSecureContext || !navigator.geolocation) {
     feedback('#coordinate-status', 'Current location requires HTTPS or localhost and browser location access.', true);
     return;
   }
   const requestID = ++locationRequest;
-  const button = $('#current-location');
-  button.disabled = true;
+  setLocationPending(true);
   feedback('#coordinate-status', 'Finding your location…');
   navigator.geolocation.getCurrentPosition(position => {
     if (requestID !== locationRequest) return;
-    button.disabled = false;
+    setLocationPending(false);
     const {latitude, longitude} = position.coords;
     $('#coordinates').value = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
     $('#coordinates').removeAttribute('aria-invalid');
     feedback('#coordinate-error', '');
     showLocation(latitude, longitude);
+    if (openPanel === 'zones') setPanel('');
     feedback('#coordinate-status', 'Current location marked on the map.');
   }, error => {
     if (requestID !== locationRequest) return;
-    button.disabled = false;
+    setLocationPending(false);
     const message = error.code === 1 ? 'Location access was denied. Allow it in your browser settings.'
       : error.code === 3 ? 'Location request timed out. Please try again.' : 'Could not determine your location. Please try again.';
     feedback('#coordinate-status', message, true);
   }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
-});
+}
+for (const button of currentLocationButtons) button.addEventListener('click', locateCurrentPosition);
 
 $('#refresh').addEventListener('click', () => refresh());
 $('#search').addEventListener('input', () => renderZones(true));
