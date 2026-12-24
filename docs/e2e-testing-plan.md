@@ -15,7 +15,7 @@ in source is not evidence that a particular release passed it.
 
 | Command | Executed boundary |
 | --- | --- |
-| `make verify` | Module tests, SDK tests, React coverage/generated types, API contract checks, the real control-plane curl flow, Go coverage, and static chart checks. |
+| `make verify` | Module tests, SDK tests, API contract checks, the real control-plane curl flow, Go coverage, and static chart checks. |
 | `make test-api-workflows` | Root entry point for the production provider/offering process workflow against private PostgreSQL. |
 | `make -C e2etests test-local` | The same workflow, reached directly; `services/controlplane test-live` delegates to it. |
 | `make verify-api` | Root verification with integration coverage, then the process workflow, required HTTP operation/status receipts, and coverage gates. |

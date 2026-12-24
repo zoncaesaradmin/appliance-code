@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { playwright } from "./playwright.mjs";
 import { join } from "node:path";
 import { compose, exchangeValidator } from "../../scripts/api-contract/lib.mjs";
 
 const origin = new URL(process.argv[2] ?? "").origin;
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/, "Use a fresh local workspace with the standalone UI");
-const require = createRequire(new URL("../../services/controlplane-ui/verification/browser/package.json", import.meta.url));
-const { chromium, expect } = require("@playwright/test");
+const { chromium, expect } = playwright();
 const validate = exchangeValidator(compose());
 const paths = /^\/api\/(?:v1\/(?:auth\/session|operator(?:\/|$)|geo\/)|app\/v1\/onboarding\/|provider\/v1\/(?:provider\/|office(?:\/|$)))/;
 const exchanges = [];

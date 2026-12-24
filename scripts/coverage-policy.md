@@ -1,10 +1,9 @@
 # Local API verification and coverage
 
-`make verify` preserves the existing no-container/no-K3s lane and explicitly runs
-React tests with V8 coverage, generated OpenAPI consistency, and `api-contract`.
-Build installs the locked UI dependencies before these checks. `make api-contract`
-uses those dependencies for the full contract checks and installs the kit's locked
-YAML parser before testing the kit. Avoid running `npm ci` in the same package
+`make verify` runs the platform checks without containers or K3s.
+`make api-contract` installs the platform's locked contract tooling and the kit's
+locked YAML parser for the associated checks. The standalone `appliance-ui`
+`make verify` checks the generated TypeScript, React coverage and Go UI server. Avoid running `npm ci` in the same package
 directory while its modules are in use.
 
 `make verify-api` is the full local API gate for source qualification. Developer
@@ -21,10 +20,10 @@ The workflow target/contract implementation belongs to the API/E2E owners.
 This gate must never be replaced with local verify when PostgreSQL is absent.
 It does not use K3s, containers, an appliance, or a configured runtime database.
 
-Seven API services plus three foundation SDK modules share `build/test.mk`:
-controlplane, the Go UI server, provider, offering, identity, auth, channel
+Six API services plus three foundation SDK modules share `build/test.mk`:
+controlplane, provider, offering, identity, auth, channel
 integration, servicehealth, approval, and testdb. Root coverage delegates to their
-Makefiles, and all ten modules have required retained package baselines. SDK
+Makefiles, and all nine modules have required retained package baselines. SDK
 Makefiles select `../../../scripts/coverage-go.sh` through the shared make policy;
 there is no fallback to plain tests. Test commands use native race
 detection, fresh execution, and a five-minute per-package timeout. Coverage uses
@@ -35,9 +34,7 @@ once in the statement denominator; inconsistent block sizes fail.
 
 Reports live under root `.run/verification`, outside module clean paths. Each Go
 report retains raw profiles, test events/counts, package/function summaries, HTML,
-toolchain and revision/worktree metadata. React retains its own JSON/LCOV/HTML
-reports and test results; it is never averaged with the Go UI-server number.
-Both runners capture `workspace.json` using the same content fingerprint before
+toolchain and revision/worktree metadata. Coverage producers capture `workspace.json` using the same content fingerprint before
 testing, verify it afterward, and the gate compares it with the current workspace.
 This identity includes tracked and nonignored untracked content, paths, deletions,
 symlink targets and executable bits. Versioned and nonignored new vendored Go
@@ -46,13 +43,9 @@ when local SDK sources or module checksums differ. HEAD alone cannot establish
 freshness for uncommitted changes. Installed `node_modules`, generated reports,
 build directories and Python caches are excluded. A missing fingerprint fails;
 older retained reports must be regenerated, never stamped with a new identity.
-Go dependencies are outside the selected module's `./...`; no product package is
-hand-excluded. React includes untested TS/TSX files; tests, declarations, and the
-generated OpenAPI types are excluded. Existing `.js` Geo scripts are outside
-this TypeScript measurement and remain tested by the normal Vitest suite.
-The React report includes `react-inventory.json`: measured files added/removed
-since baseline and any unmeasured source files. New measured files contribute to
-the total coverage denominator; a source file missing from measurement fails.
+Go dependencies are outside the selected module's `./...`. All product packages
+in the module participate. The standalone UI reports React separately from its Go
+server and keeps its own coverage baseline.
 
 `coverage-baseline.json` records measured initial package values, not aspirational
 percentages. Floors round the initial percentage down to the nearest five points;
@@ -84,7 +77,7 @@ and failure stops that attempt. Without the flag, local tests and coverage are
 unrun; signed-artifact checks and installed health/API checks still run. Optional
 developer preflight is not a claim of enforced CI or branch protection.
 
-The V8 provider is pinned to Vitest 4.1.10. Existing release `service-build-bases`
+The UI V8 provider is pinned to Vitest 4.1.10. Release `service-build-bases`
 seeding consumes the UI package/lock files and derives its cache tag from the lock
 hash. Reseed that entry when the lock changes, using the existing seed workflow;
 no runtime/installation download or tooling-image pin change is introduced.

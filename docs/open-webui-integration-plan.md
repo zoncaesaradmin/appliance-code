@@ -288,7 +288,7 @@ mapping, and having an admin disable access without deleting that history.
 
 - Existing inference deployment and proxy: `deploy/charts/appliance-inference/`
   and `services/inference-manager/cmd/inference-manager/main.go`.
-- Current browser auth and ForwardAuth policy: `services/controlplane-ui/src/auth.ts`,
+- Current browser auth and ForwardAuth policy: `appliance-ui/src/auth.ts`,
   `services/controlplane/internal/httpapi/forwardauth.go`, and
   `services/controlplane/internal/forwardauth/policy.go`.
 - Operator UI/API mapping: the generated OpenAPI contract and active UI route map.

@@ -2,7 +2,7 @@
 
 > Superseded: this was the original server-rendered/HTMX UI plan for
 > `services/ui`. The active UI direction is now the React + TypeScript SPA in
-> `services/controlplane-ui`, with the browser calling the control-plane
+> `appliance-ui`, with the browser calling the control-plane
 > OpenAPI surface directly. Keep this document only as historical context for
 > the first UI service implementation.
 

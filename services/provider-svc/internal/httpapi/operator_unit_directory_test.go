@@ -44,22 +44,25 @@ func TestOperatorUnitDirectoryForwarding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		method, audience, body string
-		status                 int
+		method, audience, account, body string
+		status                          int
 	}{
-		{"GET", "provider", "", 403}, {"PATCH", "provider", patch, 403},
-		{"GET", "operator", "", 200}, {"PATCH", "operator", patch, 200},
+		{http.MethodGet, "provider", "own-account", "", http.StatusForbidden},
+		{http.MethodPatch, "provider", "own-account", patch, http.StatusForbidden},
+		{http.MethodGet, "operator", "", "", http.StatusServiceUnavailable},
+		{http.MethodGet, "operator", "own-account", "", http.StatusOK},
+		{http.MethodPatch, "operator", "own-account", patch, http.StatusOK},
 	} {
 		r := httptest.NewRequest(tc.method, "/api/operator/v1/providers/unit-directory?zonity_id="+zone+"&operator_account_id=forged&actor_id=forged", strings.NewReader(tc.body))
 		r.Header.Set("X-Appliance-Auth-Audience", tc.audience)
 		r.Header.Set("X-Appliance-Scopes", "providers.manage")
-		r.Header.Set("X-Appliance-Operator-Account-ID", "own-account")
+		r.Header.Set("X-Appliance-Operator-Account-ID", tc.account)
 		r.Header.Set("X-Appliance-Operator-User-ID", "operator")
 		if tc.body != "" {
 			r.Header.Set("Content-Type", "application/json")
 		}
 		w := testdb.TraceHTTP(t, handler, r)
-		if w.Code != tc.status || (w.Code == 200 && !strings.Contains(w.Body.String(), `"code":"SB"`)) {
+		if w.Code != tc.status || (w.Code == http.StatusOK && !strings.Contains(w.Body.String(), `"code":"SB"`)) {
 			t.Fatalf("%s %s: %d %s", tc.audience, tc.method, w.Code, w.Body)
 		}
 	}

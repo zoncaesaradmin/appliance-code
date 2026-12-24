@@ -14,7 +14,7 @@ export API_CONTRACT_TRACE_FILE="$run/exchanges.jsonl"
 echo "Full API gate reports: $run"
 status=failed
 trap 'printf "%s\n" "$status" > "$run/status.txt"' EXIT
-# Recursive calls are sequential; root build/npm ci finishes before UI consumers.
+# The platform verification installs the locked contract tools for exchange validation.
 make verify COVERAGE_SUITE=integration
 make test-api-workflows 2>&1 | tee "$run/workflows.log"
 node scripts/api-contract.mjs exchanges "$API_CONTRACT_TRACE_FILE" --require-scenarios 2>&1 | tee "$run/exchanges-check.log"

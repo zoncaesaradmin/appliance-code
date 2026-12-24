@@ -3,7 +3,7 @@
 - Date: 2026-12-09
 - Status: implemented; completion audit below, local verification recorded in the task report
 - Scope: shared web UI data lifecycle, provider/operator/customer workflows, and existing console consumers
-- Related: [foundation](application-foundation.md), [API product](api-product.md), [UI/API routes](ui-route-map.md), [UI design](../services/controlplane-ui/DESIGN.md)
+- Related: [foundation](application-foundation.md), [API product](api-product.md), [UI/API routes](ui-route-map.md), [UI design](https://github.com/zoncaesaradmin/appliance-ui/blob/main/DESIGN.md)
 
 ## 1. Outcome and design decision
 
@@ -54,7 +54,7 @@ These are source-review findings, not measurements from a deployed appliance.
 | Operational polling already has special semantics | AI inventory/catalog/import/model and Wi-Fi connection pages own timers | Inventory every timer; retain domain completion behavior and consolidate duplicate reads |
 | API responses bypass the PWA cache | `public/sw.js` excludes `/api/` | Preserve this rule; authenticated resource data stays in session-scoped memory |
 
-Paths in this table are relative to `services/controlplane-ui/`.
+Paths in this table are relative to the UI checkout.
 
 ## 3. Architecture and ownership
 

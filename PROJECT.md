@@ -43,8 +43,8 @@ replaced with Burgundy merely because it is the primary brand color.
 The application UI owns this palette. The operator console may retain its
 separate operational palette until a deliberate unification decision is made.
 When adding an application page, extend the application tokens in
-`services/controlplane-ui/src/styles.css` and update
-`services/controlplane-ui/DESIGN.md` if the visual system changes.
+`appliance-ui/src/styles.css` and update
+`appliance-ui/DESIGN.md` if the visual system changes.
 
 Application identity is separate from appliance identity. Application pages
 must never submit `/api/v1/auth/login`, accept operator usernames/passwords, or
@@ -57,15 +57,16 @@ contract. It remains fail-closed outside local/test until a reviewed SMS or
 provider adapter is added; the installer generates its HMAC keys on the target.
 
 The bundled application brand assets are the symbol marks, without the wordmark:
-`services/controlplane-ui/public/logo-circle.png` for compact UI identity and
-`services/controlplane-ui/public/logo-square.png` for
+`appliance-ui/public/logo-circle.png` for compact UI identity and
+`appliance-ui/public/logo-square.png` for
 PWA/icon contexts. Do not substitute the operator mark on application pages.
 
-## Three-repository project contract
+## Platform repository contract
 
 This repository is the product source in a single project:
 
-- `appliance-code` owns product services, UI, OpenAPI, catalogs and Helm charts.
+- `appliance-code` owns product services, OpenAPI, catalogs and Helm charts.
+- `appliance-ui` owns the platform browser UI, HTTP server and OCI image.
 - `appliance-ctl` owns `zonctl`, signed-bundle validation and target lifecycle.
 - `appliance-release` builds/publishes the signed offline bundle and coordinates
   release verification.

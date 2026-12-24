@@ -18,7 +18,7 @@ audited, reproducible toolchain; building it from macOS would additionally
 mean no architecture or environment guarantees at all. Day to day, a
 laptop only needs the local language toolchains for the thing being
 worked on: Go for backend/service binaries, and Node.js/npm for the
-React control-plane UI (see `services/controlplane-ui/README.md`).
+contract tooling. The React UI has its own build in `appliance-ui`.
 No containers or Podman are needed for local UI development.
 
 ## Supported Hosts
@@ -190,7 +190,7 @@ to the kernel directly on Linux, so there's no VM/machine step to manage.
 — `make dev-shell`/`make dev-run` are Linux-only, and the control-plane
 or UI images are only ever built on the Linux build server, never here.
 Use local Go commands for backend work and local Node.js/npm commands for
-the React UI instead (see `services/controlplane-ui/README.md`); for
+the React UI from `appliance-ui`; for
 anything needing the shared container toolchain, use a Linux dev machine
 or the build server itself.
 
@@ -279,7 +279,6 @@ make -C services/controlplane image-local   # local storage only
 make -C services/controlplane image         # build + push
 # → ${DEV_REGISTRY}/appliance-images/appliance-control-plane:<git-describe>
 
-make -C services/controlplane-ui image      # same pattern; name is appliance-ui
 # → ${DEV_REGISTRY}/appliance-images/appliance-ui:<git-describe>
 exit
 ```

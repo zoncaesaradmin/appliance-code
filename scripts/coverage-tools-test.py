@@ -63,7 +63,7 @@ class CoveragePolicyTest(unittest.TestCase):
             (directory / 'summary.json').write_text(json.dumps({
                 'status': 'passed', 'tests': {'pass': 2, 'fail': 0, 'skip': 1}}))
             (directory / 'index').write_text(str(directory))
-            (directory / 'baseline').write_text('{"go": {}, "react": {}}')
+            (directory / 'baseline').write_text('{"go": {}}')
             with self.assertRaisesRegex(ValueError, 'skipped required'):
                 gate.check(directory / 'index', directory / 'baseline')
 
@@ -71,7 +71,7 @@ class CoveragePolicyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             directory = pathlib.Path(path)
             (directory / 'index').write_text('')
-            (directory / 'baseline').write_text('{"go": {"new/authorization": {}}, "react": {}}')
+            (directory / 'baseline').write_text('{"go": {"new/authorization": {}}}')
             with self.assertRaisesRegex(ValueError, 'inventory changed'):
                 gate.check(directory / 'index', directory / 'baseline')
 
@@ -87,7 +87,7 @@ class CoveragePolicyTest(unittest.TestCase):
                 'status': 'passed', 'tests': {'pass': 1, 'fail': 0, 'skip': 0},
                 'packages': {'example/handler': {'covered': 9, 'statements': 9, 'percent': 100}}}))
             (directory / 'index').write_text(str(directory))
-            (directory / 'baseline').write_text('{"go": {}, "react": {}}')
+            (directory / 'baseline').write_text('{"go": {}}')
             cases = [
                 ('header-only', '', 'empty coverage profile'),
                 ('malformed', 'broken record\n', 'malformed coverage record'),
@@ -160,7 +160,7 @@ class CoveragePolicyTest(unittest.TestCase):
             identity['sha256'] = 'stale-untracked-file-content'
             (directory / 'workspace.json').write_text(json.dumps(identity))
             (directory / 'index').write_text(str(directory))
-            (directory / 'baseline').write_text('{"go": {}, "react": {}}')
+            (directory / 'baseline').write_text('{"go": {}}')
             with self.assertRaisesRegex(ValueError, 'stale workspace content'):
                 gate.check(directory / 'index', directory / 'baseline')
 

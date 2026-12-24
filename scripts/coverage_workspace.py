@@ -50,13 +50,6 @@ def check(snapshot, root=ROOT):
         raise ValueError(f'{snapshot}: stale workspace content (tracked or untracked source changed)')
 
 
-def react_inventory(root=ROOT):
-    source = Path(root) / 'services/controlplane-ui'
-    return sorted(str(path.relative_to(source)) for path in (source / 'src').rglob('*')
-                  if path.suffix in {'.ts', '.tsx'} and not path.name.endswith(('.d.ts', '.test.ts', '.test.tsx'))
-                  and path.name != 'openapi-types.ts')
-
-
 if __name__ == '__main__':
     try:
         if len(sys.argv) == 2:

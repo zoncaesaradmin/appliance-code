@@ -13,19 +13,18 @@ metadata records the service owner, audience, visibility, permissions, and any
 public/upstream mapping. These are policy descriptions checked against routing;
 the authoritative runtime still enforces authentication and resource ownership.
 
-Run these commands from the appliance-code root after provisioning the locked UI
-tooling dependencies:
+Run these commands from the appliance-code root:
 
 ```sh
+npm ci --prefix scripts/api-contract
 node scripts/api-contract.mjs bundle
-make -C services/controlplane-ui ui-openapi-check
 make api-contract
 ```
 
-Regenerate TypeScript with `npm run openapi:types` in `services/controlplane-ui`
-when wire definitions change. `bundle` produces the existing combined specification,
-private API documentation, and the public JSON specification in the UI's static
-assets. The public document excludes private operations and unreferenced private
+`bundle` produces the combined specification, private documentation and the
+public JSON under `docs/openapi/public/`. Import the generated files and regenerate
+the TypeScript client using the [UI contract import](https://github.com/zoncaesaradmin/appliance-ui#platform-dependency)
+from the reviewed platform commit. The public document excludes private operations and unreferenced private
 definitions; installation needs no external documentation server. Generated
 outputs are checked in and must match the owned sources exactly.
 
@@ -38,7 +37,7 @@ definitions and produces the public `common.openapi.json`; there is no second
 manually maintained copy of a shared definition.
 
 The generated developer directory is
-`services/controlplane-ui/public/api-contracts/v1/`. It contains:
+`docs/openapi/public/api-contracts/v1/`. It contains:
 
 | File | Client scope |
 | --- | --- |
@@ -83,7 +82,7 @@ generation, run from the appliance-code root:
 
 ```sh
 tar -czf /tmp/zon-platform-api-0.1.0.tar.gz \
-  -C services/controlplane-ui/public/api-contracts/v1 .
+  -C docs/openapi/public/api-contracts/v1 .
 ```
 
 Use the contract's `info.version` in the archive name for each release. The

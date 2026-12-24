@@ -1,5 +1,0 @@
-/* The provider workspace shows one explicitly resolved provider at a time. */
-.provider-shell {
-  background: var(--workspace-bg);
-  color: var(--workspace-ink);
-}

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { playwright } from "./playwright.mjs";
 import { compose, exchangeValidator } from "../../scripts/api-contract/lib.mjs";
 
-const require = createRequire(new URL("../../services/controlplane-ui/verification/browser/package.json", import.meta.url));
-const { chromium, expect } = require("@playwright/test");
+const { chromium, expect } = playwright();
 const origin = new URL(process.argv[2] ?? "").origin;
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/, "Use a local development workspace URL");
 const validate = exchangeValidator(compose());

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
+import { playwright } from "./playwright.mjs";
 import { compose, exchangeValidator } from "../../scripts/api-contract/lib.mjs";
 
 const [mode, origin] = process.argv.slice(2);
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
 assert.ok(["integrated", "ui-only", "app-only"].includes(mode));
-const require = createRequire(new URL("../../services/controlplane-ui/verification/browser/package.json", import.meta.url));
-const { chromium, expect, request } = require("@playwright/test");
+const { chromium, expect, request } = playwright();
 const validate = exchangeValidator(compose());
 const metadata = await fetch(origin + "/_pilot").then(response => response.json());
 assert.equal(metadata.ui, mode !== "app-only");

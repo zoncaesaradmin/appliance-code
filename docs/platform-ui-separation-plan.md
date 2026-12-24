@@ -42,12 +42,10 @@ release used separate platform and UI revisions. The UI's checked-in
 `openapi/PLATFORM_REVISION` and the default release source pair can lag the
 working branches. Review the exact pair for the cleanup candidate.
 
-The in-tree `services/controlplane-ui` remains a dependency of contract
-generation, local platform checks, and some packaging commands. In the
-reviewed checkouts, the two UI copies also differ in browser fixture paths.
-The standalone checkout already carries its own synthetic browser fixtures,
-including the workspace header and advertisement image.
-Preserve those standalone fixtures during consolidation.
+Contract generation, local platform checks, and some packaging commands
+previously depended on the in-tree UI. The cutover replaces these inputs and
+keeps the standalone browser fixtures, including the workspace header and
+advertisement image.
 
 ### 1. Give the platform contract a permanent home
 

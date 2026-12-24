@@ -1,5 +1,5 @@
 BACKEND_DIR := services/controlplane
-UI_DIR      := services/controlplane-ui
+API_CONTRACT_TOOLS_DIR := scripts/api-contract
 ZONAPP_KIT_TOOLS_DIR := scripts/package/zonapp-kit
 HOST_AGENT_SERVICE_DIR := services/hostagent
 SDK_DIR     := sdk/golang/applianceclient
@@ -35,7 +35,7 @@ OFFERING_SVC_DIR := services/offering-svc
 PROVIDER_SVC_DIR := services/provider-svc
 APPLICATION_IDENTITY_DIR := services/application-identity
 AUTH_SERVICE_DIR := services/auth-service
-GO_MODULE_DIRS := $(BACKEND_DIR) $(UI_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
+GO_MODULE_DIRS := $(BACKEND_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
 
 # Product/release version for packaged images and /version. Prefer an explicit
 # CODE_VERSION/PRODUCT_VERSION/IMAGE_TAG from the release flow; otherwise use a
@@ -166,7 +166,7 @@ DEV_FORWARD_ENV_VARS := DEV_REGISTRY_USER DEV_REGISTRY_TOKEN DEV_IMAGE_TAG DEV_I
 DEV_FORWARD_ENV_FLAGS := $(foreach var,$(DEV_FORWARD_ENV_VARS),-e $(var))
 SUDOERS_FILE := /etc/sudoers.d/appliance-podman-nopasswd
 
-.PHONY: build test test-curl lint coverage verify run stop dev-k3s clean dev-shell dev-registry-login dev-registry-auth-check dev-sudo-setup package-control-plane-image-archive package-ui-image-archive package-host-agent-image-archive package-channel-integration-image-archive package-offering-svc-image-archive package-provider-svc-image-archive package-application-identity-image-archive package-auth-service-image-archive package-artifact-server-image-archive package-dns-server-image-archive package-inference-runtime-image-archive package-inference-manager-image-archive package-open-webui-image-archive package-open-webui-gateway-image-archive package-blob-storage-image-archive package-message-broker-image-archive package-postgresql-image-archive package-postgis-image-archive package-host-packages package-metadata-bundle package-release-input-tar
+.PHONY: build test test-curl lint coverage verify run stop dev-k3s clean dev-shell dev-registry-login dev-registry-auth-check dev-sudo-setup package-control-plane-image-archive package-host-agent-image-archive package-channel-integration-image-archive package-offering-svc-image-archive package-provider-svc-image-archive package-application-identity-image-archive package-auth-service-image-archive package-artifact-server-image-archive package-dns-server-image-archive package-inference-runtime-image-archive package-inference-manager-image-archive package-open-webui-image-archive package-open-webui-gateway-image-archive package-blob-storage-image-archive package-message-broker-image-archive package-postgresql-image-archive package-postgis-image-archive package-host-packages package-metadata-bundle package-release-input-tar
 
 ## build: compile the local server binary (services/controlplane/bin/appliance-server)
 build:
@@ -241,10 +241,6 @@ verify:
 	if ! $(MAKE) --no-print-directory test-coverage-tools >"$(VERIFY_LOG_DIR)/verify-coverage-tools.log" 2>&1; then \
 		echo "verify: coverage tooling failed; inspect $(VERIFY_LOG_DIR)/verify-coverage-tools.log"; exit 1; \
 	fi; \
-	echo "verify stage: React coverage and generated API types"; \
-	if ! $(MAKE) --no-print-directory test-ui >"$(VERIFY_LOG_DIR)/verify-react.log" 2>&1; then \
-		echo "verify: React/generated API checks failed; inspect $(VERIFY_LOG_DIR)/verify-react.log"; exit 1; \
-	fi; \
 	echo "verify stage: API contract"; \
 	if ! $(MAKE) --no-print-directory api-contract >"$(VERIFY_LOG_DIR)/verify-api-contract.log" 2>&1; then \
 		echo "verify: API contract failed; inspect $(VERIFY_LOG_DIR)/verify-api-contract.log"; exit 1; \
@@ -270,13 +266,6 @@ verify:
 		exit 1; \
 	fi; \
 	echo "verify stage: OCI source normalization passed"; \
-	echo "verify stage: control-plane UI build context"; \
-	if ! bash ./scripts/test-controlplane-ui-build-context.sh >"$(VERIFY_LOG_DIR)/verify-controlplane-ui-build-context.log" 2>&1; then \
-		echo "verify: control-plane UI build context failed"; \
-		echo "verify: inspect $(VERIFY_LOG_DIR)/verify-controlplane-ui-build-context.log"; \
-		exit 1; \
-	fi; \
-	echo "verify stage: control-plane UI build context passed"; \
 	echo "verify stage: open-webui multi-arch packaging contract"; \
 	if ! bash ./scripts/test-export-open-webui-multiarch.sh >"$(VERIFY_LOG_DIR)/verify-open-webui-multiarch.log" 2>&1; then \
 		echo "verify: open-webui multi-arch packaging contract failed"; \
@@ -347,16 +336,6 @@ package-control-plane-image-archive:
 	out_file="$${OUT_FILE:-$(CURDIR)/.run/control-plane-api-$${image_tag}.tar}"; \
 	mkdir -p "$$(dirname "$$out_file")"; \
 	bash ./scripts/package/export-control-plane-image-archive.sh \
-		--out-file "$$out_file" \
-		--image-tag "$$image_tag"
-
-## package-ui-image-archive: always build and export the UI service image from
-## this checkout as an OCI archive tarball for release-input packaging.
-package-ui-image-archive:
-	@image_tag="$${IMAGE_TAG:-$${CODE_VERSION:-$${PRODUCT_VERSION:-$(CONTROL_PLANE_CODE_VERSION)}}}"; \
-	out_file="$${OUT_FILE:-$(CURDIR)/.run/appliance-ui-$${image_tag}.tar}"; \
-	mkdir -p "$$(dirname "$$out_file")"; \
-	bash ./scripts/package/export-ui-image-archive.sh \
 		--out-file "$$out_file" \
 		--image-tag "$$image_tag"
 
@@ -573,7 +552,7 @@ package-metadata-bundle:
 		--out-dir "$${OUT_DIR:-$(CURDIR)/.run/metadata-bundle}"
 
 ## package-release-input-tar: create the versioned release-input tarball handoff
-## by always building the control-plane image archive from this checkout.
+## using this checkout's control-plane image and an exported appliance-ui archive.
 ## DEPLOYMENT_TOPOLOGY is likewise required so a newly emitted release input
 ## cannot silently select the retired one-server/agent topology.
 package-release-input-tar:
@@ -581,8 +560,18 @@ package-release-input-tar:
 		echo "package-release-input-tar: set OUT_FILE, K3S_VERSION, and DEPLOYMENT_TOPOLOGY" >&2; \
 		exit 2; \
 	fi
-	@control_plane_image="$(CURDIR)/.run/control-plane-api-$(CONTROL_PLANE_CODE_VERSION).tar"; \
-	ui_image="$(CURDIR)/.run/appliance-ui-$(CONTROL_PLANE_CODE_VERSION).tar"; \
+	@if [ ! -f "$${UI_IMAGE:-}" ] || [ -z "$${UI_IMAGE_REFERENCE:-}" ]; then \
+		echo "package-release-input-tar: set UI_IMAGE to a standalone appliance-ui OCI archive and UI_IMAGE_REFERENCE to its image reference" >&2; \
+		exit 2; \
+	fi
+	@set -e; \
+	mkdir -p "$(CURDIR)/.run"; \
+	ui_stage="$$(mktemp -d "$(CURDIR)/.run/ui-archive.XXXXXX")"; \
+	trap 'rm -rf -- "$$ui_stage"' EXIT; \
+	ui_image="$$ui_stage/appliance-ui-$(CONTROL_PLANE_CODE_VERSION).tar"; \
+	bash -c 'source "$$1"; link_or_copy_file "$$2" "$$3"' -- \
+		"$(CURDIR)/scripts/package/fs-link.sh" "$$(realpath "$${UI_IMAGE}")" "$$ui_image"; \
+	control_plane_image="$(CURDIR)/.run/control-plane-api-$(CONTROL_PLANE_CODE_VERSION).tar"; \
 	host_agent_image="$(CURDIR)/.run/appliance-host-agent-$(CONTROL_PLANE_CODE_VERSION).tar"; \
 	host_agent_reference_file="$(CURDIR)/.run/appliance-host-agent-$(CONTROL_PLANE_CODE_VERSION).reference"; \
 	host_agent_binary="$(CURDIR)/services/hostagent/bin/appliance-host-agentd"; \
@@ -595,7 +584,6 @@ package-release-input-tar:
 	dns_image="$${DNS_IMAGE:-$(CURDIR)/.run/dns-server-$$dns_version.tar}"; \
 	dns_reference_file="$(CURDIR)/.run/dns-server-$$dns_version.reference"; \
 	control_plane_image_ref="localhost/appliance-control-plane:$(CONTROL_PLANE_CODE_VERSION)"; \
-	ui_image_ref="localhost/appliance-ui:$(CONTROL_PLANE_CODE_VERSION)"; \
 	channel_integration_image="$(CURDIR)/.run/channel-integration-image.tar"; \
 	channel_integration_reference_file="$(CURDIR)/.run/channel-integration-image.reference"; \
 	offering_svc_image="$(CURDIR)/.run/offering-svc-image.tar"; \
@@ -605,7 +593,6 @@ package-release-input-tar:
 	auth_service_image="$(CURDIR)/.run/auth-service-image.tar"; \
 	auth_service_reference_file="$(CURDIR)/.run/auth-service-image.reference"; \
 	$(MAKE) --no-print-directory package-control-plane-image-archive OUT_FILE="$$control_plane_image"; \
-	$(MAKE) --no-print-directory package-ui-image-archive OUT_FILE="$$ui_image"; \
 	$(MAKE) --no-print-directory package-channel-integration-image-archive OUT_FILE="$$channel_integration_image" REFERENCE_OUT_FILE="$$channel_integration_reference_file"; \
 	$(MAKE) --no-print-directory package-offering-svc-image-archive OUT_FILE="$$offering_svc_image" REFERENCE_OUT_FILE="$$offering_svc_reference_file"; \
 	$(MAKE) --no-print-directory package-application-identity-image-archive OUT_FILE="$$application_identity_image" REFERENCE_OUT_FILE="$$application_identity_reference_file"; \
@@ -650,7 +637,7 @@ package-release-input-tar:
 		--control-plane-image "$$control_plane_image" \
 		--control-plane-image-reference "$$control_plane_image_ref" \
 		--ui-image "$$ui_image" \
-		--ui-image-reference "$$ui_image_ref" \
+		--ui-image-reference "$${UI_IMAGE_REFERENCE}" \
 		--host-agent-image "$$host_agent_image" \
 		--host-agent-image-reference "$$host_agent_image_ref" \
 		--host-agent-binary "$$host_agent_binary" \
@@ -886,25 +873,12 @@ test-foundation-integration:
 	$(MAKE) -C $(PROVIDER_SVC_DIR) coverage-integration
 	$(MAKE) -C $(OFFERING_SVC_DIR) coverage-integration
 
-# Build has already installed the locked UI dependencies. Do not run npm ci
-# concurrently with consumers of node_modules.
-.PHONY: test-ui api-contract verify-api test-api-workflows test-coverage-tools mini-app-kit
-test-ui:
-	cd $(UI_DIR) && npm run openapi:check
-	bash scripts/coverage-ui.sh
-
-.PHONY: verify-ui-browser
-## verify-ui-browser: run local Chromium journeys with locked dependencies and synthetic data.
-verify-ui-browser:
-	cd $(UI_DIR) && npm ci && npm --prefix verification/browser ci
-	cd $(UI_DIR) && npm --prefix verification/browser exec -- playwright install chromium
-	cd $(UI_DIR) && npm run test:browser
-
+.PHONY: api-contract verify-api test-api-workflows test-coverage-tools mini-app-kit
 api-contract:
+	npm ci --prefix "$(API_CONTRACT_TOOLS_DIR)" --no-audit --no-fund
 	node --test scripts/api-contract/*.test.mjs
 	node scripts/api-contract.mjs check
 	node --test scripts/check-offering-api.test.mjs
-	node --test scripts/check-ui-host-policy.test.mjs
 	node scripts/check-offering-api.mjs
 	npm ci --prefix "$(ZONAPP_KIT_TOOLS_DIR)" --no-audit --no-fund
 	node --test mini-apps/kit.test.mjs

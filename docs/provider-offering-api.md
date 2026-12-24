@@ -77,7 +77,7 @@ participation requests, offering approvals, or provider-specific channels.
 Define provider settings and their field rules in [`ProviderSettings`](openapi/source/shared.yaml).
 Each top-level object is a section in the Settings menu. The form supports switches,
 text and numeric inputs, fixed choices, and nested groups. Use schema titles and
-defaults for the form. Run `node scripts/api-contract.mjs bundle` and regenerate
+defaults for the form. Run `npm ci --prefix scripts/api-contract`, then `node scripts/api-contract.mjs bundle` and regenerate
 the frontend OpenAPI types after changing the schema. Bundling generates the same
 request schema for the embedded Go validator and the browser's standalone validator.
 Each form submits its edited section. The API merges the submitted sections into

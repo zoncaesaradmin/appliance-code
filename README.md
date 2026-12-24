@@ -1,15 +1,16 @@
 # appliance-code
 
-These three repositories form the Zon appliance platform:
+These repositories form the Zon appliance platform:
 
-- `appliance-code` is the product source: backend services, shared UI, Geo UI, Helm charts, metadata catalogs, image definitions, and component tests.
+- `appliance-code` is the product source: backend services, OpenAPI, Helm charts, metadata catalogs, image definitions, and component tests.
+- `appliance-ui` owns the browser UI, including the Geo editor, the UI HTTP server, and their OCI image.
 - `appliance-ctl` contains `zonctl`, the installer and lifecycle controller. It validates signed release inputs, manages K3s and Helm, deploys services, handles secrets/storage, and performs health checks, upgrades, rollback, and diagnostics.
 - `appliance-release` is the release orchestration and packaging layer. It builds and publishes pinned artifacts, assembles the signed offline bundle, and coordinates build/install verification.
 
-The normal flow is: `appliance-code` produces product artifacts → `appliance-release` packages and signs them → `appliance-ctl` installs and operates them. Cross-repository changes must keep the signed manifest, image digests, chart values, namespaces, service endpoints, installer behavior, and tests aligned.
+The normal flow is: `appliance-code` and `appliance-ui` produce product artifacts → `appliance-release` packages and signs them → `appliance-ctl` installs and operates them. Cross-repository changes must keep the signed manifest, image digests, chart values, namespaces, service endpoints, installer behavior, and tests aligned.
 
 See [PROJECT.md](PROJECT.md) for the shared functional model and working
-guidelines across all three repositories.
+guidelines across the platform repositories.
 
 The platform owns shared services, workspaces, APIs, and deployment charts.
 Develop app-specific screens and logic as [standalone Zonapps](docs/application-module-authoring.md).
@@ -27,10 +28,14 @@ Run this repo's `make verify`, `make verify-api`, or `make mini-app-kit`
 directly from its own checkout for single-repository work. Standalone Zonapp
 builds use `KIT` to locate an extracted developer kit.
 
+For a local release-input tar, build and export the OCI image in `appliance-ui`.
+Pass the archive path as `UI_IMAGE` and its OCI reference as
+`UI_IMAGE_REFERENCE` to `make package-release-input-tar`. The signed release
+builder supplies its own archive from the pinned UI source or reviewed candidate.
+
 Repository entry points:
 
 - `services/controlplane/` — the control-plane service (its own Go module and Makefile)
-- `services/controlplane-ui/` — the appliance browser SPA and static UI host (its own module and build wiring)
 - `sdk/golang/applianceclient/` — a Go client SDK for the control-plane REST API
 - `e2etests/` — external HTTP verification client and private PostgreSQL/live-service workflow tests
 - `deploy/charts/appliance-control-plane/` — the appliance chart that now deploys both the control plane and the UI service (its own Go module, for chart policy tests)
@@ -41,8 +46,9 @@ nor detailed targets — its `Makefile` only delegates (`make verify`, `make
 build`, `make test`, ...) to each module, with one deliberate exception:
 `make dev-shell`/`make dev-run` (see [docs/dev-container.md](docs/dev-container.md))
 are root-level since they're about the repo as a whole, not any one
-module. A `go.work` at the root ties the modules together for local
-development. Future services (and their SDKs) are added as new
+module. A local `go.work` can tie the backend modules together. If upgrading an
+existing workspace, run `go work edit -dropuse ./services/controlplane-ui` from
+this checkout to remove the retired UI module. Future services (and their SDKs) are added as new
 entries under `services/` and `sdk/`.
 
 `services/controlplane` depends on the shared `github.com/zoncaesaradmin/platformkit`

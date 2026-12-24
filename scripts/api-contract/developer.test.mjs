@@ -106,9 +106,9 @@ test('the locked TypeScript generator consumes every modular category and common
   const dir = mkdtempSync(join(tmpdir(), 'zon-developer-contract-'));
   try {
     for (const category of ['customer', 'provider', 'operator', 'console', 'platform']) {
-      const input = `${root}/services/controlplane-ui/public/api-contracts/v1/${category}.openapi.json`;
+      const input = `${root}/docs/openapi/public/api-contracts/v1/${category}.openapi.json`;
       const output = join(dir, `${category}.ts`);
-      execFileSync(`${root}/services/controlplane-ui/node_modules/.bin/openapi-typescript`, [input, '-o', output],
+      execFileSync(`${root}/scripts/api-contract/node_modules/.bin/openapi-typescript`, [input, '-o', output],
         { cwd: root, stdio: 'pipe', timeout: 30_000 });
       const types = readFileSync(output, 'utf8');
       for (const { id } of operations(JSON.parse(readFileSync(input, 'utf8')))) assert.ok(types.includes(`${id}:`), id);
@@ -116,26 +116,5 @@ test('the locked TypeScript generator consumes every modular category and common
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('the development API proxy leaves public contract files with the UI host', async () => {
-  const { createViteConfig } = await import('../../services/controlplane-ui/scripts/vite-common.mjs');
-  const saved = { target: process.env.VITE_CONTROL_PLANE_PROXY_TARGET, mode: process.env.VITE_CONTROL_PLANE_MODE };
-  try {
-    process.env.VITE_CONTROL_PLANE_PROXY_TARGET = 'http://127.0.0.1:1';
-    process.env.VITE_CONTROL_PLANE_MODE = 'local';
-    const { proxy } = createViteConfig('production').server;
-    const proxied = (path) => Object.keys(proxy).some((key) => key.startsWith('^') ? new RegExp(key).test(path) : path.startsWith(key));
-    for (const path of ['/api', '/api?query=1', '/api/v1/auth/session', '/api/provider/v1/provider/me', '/api/offering/v1/offerings', '/api/app/v1/auth/session', '/health/ready', '/version']) {
-      assert.equal(proxied(path), true, path);
-    }
-    for (const path of ['/api-contract-v1.json', '/api-contracts/v1/common.openapi.json', '/api-contracts/v1/bundled/provider.openapi.json', '/api-docs/logo.png']) {
-      assert.equal(proxied(path), false, path);
-    }
-  } finally {
-    for (const [key, value] of [['VITE_CONTROL_PLANE_PROXY_TARGET', saved.target], ['VITE_CONTROL_PLANE_MODE', saved.mode]]) {
-      if (value === undefined) delete process.env[key]; else process.env[key] = value;
-    }
   }
 });

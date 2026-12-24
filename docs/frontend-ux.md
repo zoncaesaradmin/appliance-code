@@ -1,8 +1,8 @@
 # Zonited frontend UX
 
-Use this guide with [DESIGN.md](../services/controlplane-ui/DESIGN.md), the
+Use this guide with [DESIGN.md](https://github.com/zoncaesaradmin/appliance-ui/blob/main/DESIGN.md), the
 [route and API inventory](ui-route-map.md), and the
-[browser workflow](../services/controlplane-ui/verification/README.md).
+[browser workflow](https://github.com/zoncaesaradmin/appliance-ui/blob/main/verification/README.md).
 
 ## Users and journeys
 

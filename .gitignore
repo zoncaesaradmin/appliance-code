@@ -47,3 +47,5 @@ data/
 
 # Prevent accidental local binaries at the module root from getting tracked.
 services/controlplane/appliance-server
+
+/scripts/api-contract/node_modules/

@@ -18,7 +18,7 @@ Use local Podman and Node.js 22 or newer. Set the platform revision to the check
 
 ```sh
 PLATFORM_REVISION="$(git rev-parse HEAD)"
-PLATFORM_CONTRACT="$(shasum -a 256 services/controlplane-ui/public/api-contract-v1.json | cut -d ' ' -f1)"
+PLATFORM_CONTRACT="$(shasum -a 256 docs/openapi/public/api-contract-v1.json | cut -d ' ' -f1)"
 SIMULATOR_IMAGE=localhost/platform-api-simulator:workspace
 
 podman build --pull=never --network=none \
@@ -68,9 +68,15 @@ Use separate browser contexts for the two provider personas, which share a sessi
 
 ## Verify
 
-Use the existing UI and browser dependencies in `appliance-code`. Set each URL to the `origin` from its freshly started workspace. For the Geo test, build the standalone UI with Vite’s `VITE_MAP_STYLE=offline` so the production Geo editor uses its built-in coordinate basemap. The test blocks requests outside the workspace origin. The other platform journeys also work with the standard standalone image.
+Install the platform contract toolchain and the browser dependencies before running
+these checks. The scripts use the sibling `appliance-ui/verification/browser` by
+default. Set `PLATFORM_SIMULATOR_BROWSER_DIR` to the browser package directory if
+it is elsewhere. Set each URL to the `origin` from its freshly started workspace. For the Geo test, build the standalone UI with Vite’s `VITE_MAP_STYLE=offline` so the production Geo editor uses its built-in coordinate basemap. The test blocks requests outside the workspace origin. The other platform journeys also work with the standard standalone image.
 
 ```sh
+npm ci --prefix scripts/api-contract
+npm ci --prefix ../appliance-ui/verification/browser
+npm --prefix ../appliance-ui/verification/browser exec -- playwright install chromium
 node tools/platform-api-simulator/verify-platform.mjs "$PLATFORM_URL"
 node tools/platform-api-simulator/verify-workspace.mjs ui-only "$UI_ONLY_URL"
 node tools/platform-api-simulator/verify-workspace.mjs app-only "$APP_ONLY_URL"

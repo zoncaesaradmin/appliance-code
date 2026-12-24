@@ -6,7 +6,7 @@ import { compose as composeSpec, methods, operations, root } from './spec.mjs';
 export { json, methods, operations, publicSpec, root } from './spec.mjs';
 
 // Reuse the lockfile-provisioned OpenAPI toolchain. No network resolver is used.
-const require = createRequire(`${root}/services/controlplane-ui/package.json`);
+const require = createRequire(import.meta.url);
 export const yaml = require('js-yaml');
 const Ajv = require('@redocly/ajv/dist/2020.js');
 const { createConfig, lintFromString } = require('@redocly/openapi-core');

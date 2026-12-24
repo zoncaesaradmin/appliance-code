@@ -4,11 +4,11 @@ These rules apply to all implementation and documentation in this repository.
 
 ## Project Context
 
-This repository is the product source for the three-repository Zon Appliance /
+This repository is the product source for the Zon Appliance /
 Zonited platform. Read `PROJECT.md` before changing product behavior. The
 release repository packages this repository's signed inputs, and `appliance-ctl`
-installs them; a change is incomplete until its cross-repository consumers are
-checked.
+installs them. `appliance-ui` owns the browser UI and image. Check affected
+consumers across the repositories.
 
 Current functional boundaries:
 
@@ -49,7 +49,7 @@ the appliance palette for console UI and the Zonited brand palette for
 operator/provider/customer application UI.
 
 For workspace UI, follow the typography and spacing rules in
-`services/controlplane-ui/DESIGN.md`. Reuse the existing workspace tokens and
+`appliance-ui/DESIGN.md`. Reuse the existing workspace tokens and
 component styles for titles, rows and action groups.
 
 ### Frontend workflow
@@ -90,9 +90,9 @@ component styles for titles, rows and action groups.
   desktop. Keep the primary action and relevant context reachable on mobile.
 - For visible or interactive changes, run the affected route with synthetic
   fixtures, exercise the main action and recovery, and inspect actual captures
-  at the relevant narrow and wide sizes. Run `make verify-ui-browser` after
+  at the relevant narrow and wide sizes. Run `make verify-browser` in `appliance-ui` after
   `make verify` and use the browser evidence workflow in
-  `services/controlplane-ui/verification/README.md`. Report remaining visual,
+  `appliance-ui/verification/README.md`. Report remaining visual,
   accessibility or device gaps. Keep browser dependencies and fixtures local
   to verification and outside production assets.
 
