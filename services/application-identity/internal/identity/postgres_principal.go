@@ -49,9 +49,17 @@ func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneOperatorAcc
 
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, operatorAccountID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.operator_account_id, m.zone_id, z.zone_type, COALESCE(m.membership_type, '')
+		SELECT m.operator_account_id, m.zone_id, z.zone_type, COALESCE(m.membership_type, ''),
+		       d.zone_id IS NOT NULL, COALESCE((
+		           SELECT unit ->> 'portion'
+		           FROM jsonb_array_elements(d.directory -> 'premises') AS premise
+		           CROSS JOIN LATERAL jsonb_array_elements(premise -> 'units') AS unit
+		           WHERE unit ->> 'id' = m.unit_id AND unit ->> 'retired' IS DISTINCT FROM 'true'
+		           LIMIT 1
+		       ), '')
 		FROM identity_zone_memberships m
 		JOIN identity_zones z ON z.id = m.zone_id
+		LEFT JOIN identity_unit_directories d ON d.operator_account_id = z.operator_account_id AND d.zone_id = z.id AND z.zone_type = 'residential'
 		WHERE m.user_id = $1 AND m.operator_account_id = $2 AND m.status = 'active'
 		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, operatorAccountID)
 	if err != nil {
@@ -61,7 +69,8 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
-		if err := rows.Scan(&membership.OperatorAccountID, &membership.ZoneID, &membership.ZoneType, &membership.MembershipType); err != nil {
+		if err := rows.Scan(&membership.OperatorAccountID, &membership.ZoneID, &membership.ZoneType, &membership.MembershipType,
+			&membership.HasUnitDirectory, &membership.UnitPortion); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
 		}
 		memberships = append(memberships, membership)

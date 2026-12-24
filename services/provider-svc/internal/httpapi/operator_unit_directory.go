@@ -1,0 +1,57 @@
+package httpapi
+
+import (
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"appliance-code/sdk/golang/servicehealth"
+)
+
+func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
+	if !operatorAudience(r) || !isOperator(r) {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "operator access required")
+		return
+	}
+	actor, ok := actorID(r)
+	if !ok {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusUnauthorized, "sign in required")
+		return
+	}
+	catalog, ok := h.ZonityCatalog.(*HTTPProviderZonityCatalog)
+	account := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
+	if !ok || account == "" {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		w.Header().Set("Allow", "GET, PATCH")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+
+	query := url.Values{"operator_account_id": {account}, "actor_id": {actor}, "zonity_id": {r.URL.Query().Get("zonity_id")}}
+	upstream := catalog.origin + "/internal/v1/provider-zonities/unit-directory?" + query.Encode()
+	var body io.Reader
+	if r.Method == http.MethodPatch {
+		body = http.MaxBytesReader(w, r.Body, 512<<10)
+	}
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, body)
+	if err != nil {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		return
+	}
+	req.Header.Set("X-Appliance-Internal-Auth", catalog.key)
+	req.Header.Set("Content-Type", r.Header.Get("Content-Type"))
+	response, err := catalog.client.Do(req)
+	if err != nil {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		return
+	}
+	defer response.Body.Close()
+	w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(response.StatusCode)
+	_, _ = io.Copy(w, io.LimitReader(response.Body, 1<<20))
+}

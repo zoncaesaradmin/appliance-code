@@ -6,6 +6,7 @@ require (
 	appliance-code/sdk/golang/testdb v0.0.0
 	appliance-code/sdk/golang/approval v0.0.0
 	appliance-code/sdk/golang/servicehealth v0.0.0-00010101000000-000000000000
+	appliance-code/sdk/golang/unitlocator v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 )
 
@@ -22,6 +23,8 @@ replace appliance-code/sdk/golang/approval => ../../sdk/golang/approval
 replace appliance-code/sdk/golang/servicehealth => ../../sdk/golang/servicehealth
 
 replace appliance-code/sdk/golang/testdb => ../../sdk/golang/testdb
+
+replace appliance-code/sdk/golang/unitlocator => ../../sdk/golang/unitlocator
 
 replace appliance-code/sdk/golang/messaging => ../../sdk/golang/messaging
 

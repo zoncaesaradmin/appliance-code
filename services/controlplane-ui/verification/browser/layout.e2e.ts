@@ -281,6 +281,10 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
       enrolled = true;
       return route.fulfill({ json: { status: "approved" } });
     });
+    await page.route("**/api/provider/v1/office/unit-directory?*", route => {
+      expect(new URL(route.request().url()).searchParams.get("zonity_id")).toBe(zone.id);
+      return route.fulfill({ json: { revision: 0, layout: "", premises: [] } });
+    });
     await page.goto("/provider/login");
     await page.getByLabel("Work mobile number").fill("9876543210");
     await page.getByRole("button", { name: "Send verification code" }).click();
@@ -310,6 +314,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await expect(page.getByRole("alert")).toHaveText("Work access is unavailable.");
     await setup.click();
     await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/bills/?zonity_id=${zone.id}`);
+    await expect(page.getByRole("region", { name: "Units" }).getByRole("combobox", { name: "Layout" })).toBeVisible();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `zonity-office-admin-${viewport.width}`);
@@ -320,5 +325,6 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.goto(`/provider/office?zonity_id=${otherZone.id}`);
     await expect(page.getByRole("combobox", { name: "Zonity" })).toHaveValue(otherZone.id);
     await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/bills/?zonity_id=${otherZone.id}`);
+    await expect(page.getByRole("region", { name: "Units" })).toHaveCount(0);
   });
 }

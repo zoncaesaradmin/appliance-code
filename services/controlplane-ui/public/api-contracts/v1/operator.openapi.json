@@ -2401,6 +2401,138 @@
           }
         }
       }
+    },
+    "/api/v1/operator/providers/unit-directory": {
+      "get": {
+        "operationId": "getOperatorUnitDirectory",
+        "summary": "Read the Zonity unit directory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/unit-directory",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "publishOperatorUnitDirectory",
+        "summary": "Publish the Zonity unit directory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.openapi.json#/components/schemas/ZonityUnitDirectory"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/unit-directory",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      }
     }
   }
 }

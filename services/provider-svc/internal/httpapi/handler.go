@@ -68,6 +68,7 @@ func New(h Handler) (http.Handler, error) {
 	mux.HandleFunc("/api/provider/v1/provider/providers/", h.providerResource)
 	mux.HandleFunc("/api/operator/v1/providers", h.operatorProviders)
 	mux.HandleFunc("/api/operator/v1/providers/zonity-administrators", h.operatorZonityAdministrators)
+	mux.HandleFunc("/api/operator/v1/providers/unit-directory", h.operatorUnitDirectory)
 	mux.HandleFunc("/internal/v1/providers/", h.providerAccess)
 	mux.HandleFunc("/internal/v1/provider-statistics", h.providerStatistics)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

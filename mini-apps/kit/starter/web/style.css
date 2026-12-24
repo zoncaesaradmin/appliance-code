@@ -1,0 +1,31 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--workspace-ink);
+  background: var(--workspace-bg);
+  --zonapp-content-width: 46rem;
+  --zonapp-page-gutter: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-inline-size: var(--zonapp-content-width);
+  margin-inline: auto;
+  padding: 1.25rem var(--zonapp-page-gutter);
+}
+
+#result {
+  margin: .75rem 0 0;
+}
+
+#sign-in {
+  display: inline-block;
+  color: var(--workspace-primary);
+  padding-block: .65rem;
+}
+
+#sign-in[hidden] {
+  display: none;
+}

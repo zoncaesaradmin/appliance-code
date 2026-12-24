@@ -53,7 +53,21 @@ test('the published kit validates and builds its starter offline outside the pro
   const legacy = execFileSync(process.execPath, ['kit.mjs', 'validate', '../app.json', '../openapi.json'], { cwd: kit });
   assert.deepEqual(JSON.parse(legacy), JSON.parse(result));
   const platform = JSON.parse(readFileSync(join(kit, 'platform.openapi.json'), 'utf8'));
-  assert.deepEqual(Object.keys(platform.paths).sort(), ['/api/app/v1/auth/session', '/api/provider/v1/auth/session']);
+  assert.match(execFileSync(process.execPath, ['workspace.mjs', '--help'], { cwd: kit, encoding: 'utf8' }), /--simulator IMAGE/);
+  const operations = Object.values(platform.paths).flatMap(item => Object.values(item).filter(operation => operation.operationId));
+  assert.deepEqual(operations.map(operation => operation.operationId).sort(),
+    [
+      'getCustomerSession', 'getProviderSession',
+      'createCustomerOTPChallenge', 'verifyCustomerOTP', 'logoutCustomer',
+      'createProviderOTPChallenge', 'verifyProviderOTP', 'logoutProvider',
+      'listCustomerMemberships', 'listOfficeZonities', 'getProviderContext',
+      'listProviderOperatorOfferings', 'listProviderOrderStatistics', 'listProviderWork',
+      'getProviderWaterDeliveryDay', 'changeProviderWaterDayWindow',
+      'listCustomerAdvertisements', 'listCustomerMenus', 'readOfferingCart', 'changeOfferingCart',
+      'listCustomerPurchases', 'checkoutOfferingCart', 'cancelCustomerChangedWaterOrder',
+    ].sort());
+  assert.ok(operations.every(operation => operation['x-zon'].visibility === 'public'));
+  assert.ok(Object.keys(platform.paths).every(path => !path.startsWith('/internal/')));
 
   const app = join(work, 'example-mini-app');
   cpSync(join(kit, 'starter'), app, { recursive: true });

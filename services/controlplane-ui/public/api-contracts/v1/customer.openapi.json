@@ -1074,6 +1074,14 @@
                             "$ref": "./common.openapi.json#/components/schemas/ZonityMembershipType",
                             "description": "Omitted when the membership has no recorded type."
                           },
+                          "has_unit_directory": {
+                            "type": "boolean",
+                            "description": "A unit directory has been published for this Zonity."
+                          },
+                          "unit_portion": {
+                            "type": "string",
+                            "description": "The member's selected active flat or portion identifier when present."
+                          },
                           "name": {
                             "type": "string"
                           }
@@ -2264,6 +2272,135 @@
           },
           "503": {
             "$ref": "./common.openapi.json#/components/responses/ApplicationAuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/units": {
+      "get": {
+        "operationId": "getMemberUnitDirectory",
+        "summary": "Read the Zonity unit directory",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MemberUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "selectMemberUnit",
+        "summary": "Save a selection from the Zonity unit directory",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "./common.openapi.json#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.openapi.json#/components/schemas/MemberUnitSelection"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MemberUnitChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
           }
         }
       }

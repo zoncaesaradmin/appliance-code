@@ -55,6 +55,12 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/api/app/v1/onboarding/units":
+		h.memberUnits(w, r)
+		return
+	case "/api/provider/v1/office/unit-directory", "/internal/v1/provider-zonities/unit-directory":
+		h.manageUnits(w, r)
+		return
 	case "/internal/v1/zonapps/office-context":
 		h.officeAppContext(w, r)
 		return

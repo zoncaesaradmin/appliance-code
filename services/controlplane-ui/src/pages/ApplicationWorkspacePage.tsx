@@ -21,6 +21,7 @@ import { WorkspacePageHeading } from "../platform/components/WorkspacePageHeadin
 import { WorkspaceBack } from "../platform/components/WorkspaceBack";
 import { compareZonityNames, MoreZonities, zonityDistance } from "../platform/components/ZonityPicker";
 import { WorkspaceDialog } from "../platform/components/WorkspaceDialog";
+import { MemberUnitControl } from "../workspaces/customer/MemberUnitPicker";
 import "../workspaces/customer/offerings.css";
 
 function zonityLabel(membership: ActiveMembership) {
@@ -166,7 +167,7 @@ function CustomerOfferingPage(props: { Component: React.ComponentType<{ pathname
 function ApplicationJoinResult({ result }: { result: ZonityJoinResult }) {
   const membership = useCustomerMemberships();
   const announcement = useRef<HTMLParagraphElement>(null);
-  const joined = !membership.error && membership.data?.memberships.some(item => item.zone_id === result.zoneID &&
+  const joined = !membership.error && membership.data?.memberships.find(item => item.zone_id === result.zoneID &&
     (!result.membershipType || result.membershipType === item.membership_type));
   const type = result.membershipType && membershipTypeLabels[result.membershipType].toLowerCase();
   const messages = {
@@ -180,6 +181,7 @@ function ApplicationJoinResult({ result }: { result: ZonityJoinResult }) {
     <h1 className="sr-only">Join result</h1>
     <FeedbackMessage ref={announcement} tone={status === "rejected" ? "error" : status === "approved" ? "success" : "pending"}
       tabIndex={-1}>{messages[status]}</FeedbackMessage>
+    {status === "approved" && joined && <div className="workspace-actions"><MemberUnitControl membership={joined} /></div>}
     {result.status === "approved" && !joined && <>
       <ResourceState {...membership} label="zonity memberships" quiet />
       {membership.data && !membership.refreshing && !membership.error && <div>
@@ -275,6 +277,7 @@ function ApplicationProfilePage({ signedIn }: { signedIn: boolean }): React.JSX.
             {memberships.map((item) => <li key={zonityKey(item)}>
               <span className="workspace-row__title">{item.name}</span>
               {item.membership_type && <span className="workspace-muted">{membershipTypeLabels[item.membership_type]}</span>}
+              <MemberUnitControl membership={item} />
             </li>)}
           </ul>}
       </section>
@@ -297,7 +300,7 @@ function MyZonitiesPage({ onJoined }: { onJoined: (result: ZonityJoinResult) => 
         <thead><tr><th scope="col">Zonity</th><th scope="col">Membership type</th></tr></thead>
         <tbody>
           {memberships.map(item => <tr key={zonityKey(item)}>
-            <th scope="row">{item.name}</th>
+            <th scope="row">{item.name}{item.has_unit_directory && <div className="member-unit-control"><MemberUnitControl membership={item} /></div>}</th>
             <td>{item.membership_type ? membershipTypeLabels[item.membership_type] : <span className="workspace-muted">Unspecified</span>}</td>
           </tr>)}
         </tbody>

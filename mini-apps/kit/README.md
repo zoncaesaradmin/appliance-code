@@ -53,7 +53,57 @@ The `x-application` extension holds `apiVersion`, `id`, `audiences`, and
 extension, API paths, implementation, and image tag together. To inspect the
 derived manifest, run `node "$ZON_WS/zonapp-kit/kit.mjs" manifest openapi.json`.
 
-## 2. Run a small app behind the fixture gateway
+## 2. Run the app with the Platform API Simulator
+
+Ask the Zon maintainers for a local simulator image for your platform contract.
+The standalone platform UI image is optional. Use the same launcher with a
+single app, several apps, or the platform UI alone. The launcher accepts local
+images and each app's OpenAPI file and prints a loopback workspace origin.
+
+```sh
+node "$ZON_WS/zonapp-kit/workspace.mjs" --simulator "$SIMULATOR_IMAGE" \
+  --app "$APP_IMAGE" openapi.json
+```
+
+Add `--ui "$UI_IMAGE"` to open the full platform shell alongside your app.
+Both the platform shell and your app use the same gateway origin. The app owns
+its HTML and API. Shared platform UI assets used by the starter ship with the
+app through the SDK. The gateway serves the simulator's platform APIs and
+forwards app API calls to the app container. A missing operation returns
+HTTP 501. App state is temporary and isolated per workspace.
+
+The starter is a sample UI implementation. Sign in as the synthetic customer
+at `/app/login` with `+12025550101` and code `123456` when the standalone UI
+is mounted. In app-only mode, start and verify the same OTP challenge directly
+through the API. The example uses a cookie jar and the workspace's reported
+origin. It requires Node.js and curl.
+
+```sh
+origin="$WORKSPACE_URL"
+cookies="$(mktemp)"
+challenge="$(curl -fsS -H "Origin: $origin" -H 'Content-Type: application/json' \
+  -d '{"phone":"+12025550101"}' "$origin/api/app/v1/auth/otp/challenges" | \
+  node -pe 'JSON.parse(require("node:fs").readFileSync(0)).challenge_id')"
+curl -fsS -c "$cookies" -H "Origin: $origin" -H 'Content-Type: application/json' \
+  -d "{\"challenge_id\":\"$challenge\",\"code\":\"123456\"}" "$origin/api/app/v1/auth/otp/verify"
+curl -fsS -b "$cookies" "$origin/api/customer/v1/applications/example-mini-app/note"
+```
+
+In a browser you can use `/_pilot/session/customer` and then open
+`/app/mini-apps/example-mini-app/`. Select **My note** to see a real app API
+response after the sample UI checks the platform session. The direct sign-in
+shortcut in app-only mode may land on an unmounted dashboard. The browser
+still has the session cookie when you open the example app.
+
+The released kit includes the shared workspace header and UI assets, Go SDK,
+image tools, a starter app with source, a workspace launcher, and the public
+OpenAPI slice exercised by these workflows. The simulator and standalone UI
+are separate, version-matched images. The fixture gateway below is for quick,
+isolated app work. Use the integrated workspace for changes involving the
+shell, platform APIs, or multiple apps. Signed appliance verification remains
+part of the platform release process.
+
+### Preview a single app with the fixture gateway
 
 The included [`main.go`](starter/main.go) serves a public UI shell and a
 read-only note. The note response includes the authenticated caller's account
@@ -125,7 +175,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -b "$cookies/provider" "$note_url" # 4
 
 For a browser check, open the UI path on the gateway, run
 `fetch('/_zon/fixture-session/customer', {method: 'POST'})` in the browser
-console, then follow **My note**. Use the session endpoints in
+console, then select **My note**. Use the session endpoints in
 `platform.openapi.json` for signed-in UI state. Installed users sign in at
 `/app/login` or `/provider/login` with appliance sessions. The synthetic login
 endpoints belong to the fixture gateway. The gateway adds

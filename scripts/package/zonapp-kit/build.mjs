@@ -25,10 +25,38 @@ try {
   writeFileSync(join(kit, 'VERSION'), `${version}\n`);
   writeFileSync(join(kit, 'SOURCE_COMMIT'), `${sourceCommit}\n`);
   const source = compose(path => yaml.load(readFileSync(path, 'utf8'), { json: false }), join(work, openAPISource));
-  const names = ['/api/app/v1/auth/session', '/api/provider/v1/auth/session'];
-  const paths = Object.fromEntries(names.map(name => {
-    if (!source.paths[name]?.get) throw new Error(`mini-app platform contract missing ${name} GET`);
-    return [name, { get: source.paths[name].get }];
+  const surface = {
+    '/api/app/v1/auth/otp/challenges': ['post'],
+    '/api/app/v1/auth/otp/verify': ['post'],
+    '/api/app/v1/auth/session': ['get'],
+    '/api/app/v1/auth/logout': ['post'],
+    '/api/app/v1/onboarding/memberships': ['get'],
+    '/api/provider/v1/auth/otp/challenges': ['post'],
+    '/api/provider/v1/auth/otp/verify': ['post'],
+    '/api/provider/v1/auth/session': ['get'],
+    '/api/provider/v1/auth/logout': ['post'],
+    '/api/provider/v1/office': ['get'],
+    '/api/provider/v1/provider/me': ['get'],
+    '/api/provider/v1/offering/operator-offerings': ['get'],
+    '/api/provider/v1/offering/order-statistics': ['get'],
+    '/api/provider/v1/offering/work': ['get'],
+    '/api/provider/v1/offering/water-delivery-day': ['get', 'patch'],
+    '/api/offering/v1/advertisements': ['get'],
+    '/api/offering/v1/menus': ['get'],
+    '/api/offering/v1/cart': ['get', 'put'],
+    '/api/offering/v1/purchases': ['get', 'post'],
+    '/api/offering/v1/orders/{orderID}': ['patch'],
+  };
+  const paths = Object.fromEntries(Object.entries(surface).map(([path, methods]) => {
+    const item = source.paths[path];
+    const selected = methods.map(method => {
+      if (item?.[method]?.['x-zon']?.visibility !== 'public') {
+        throw new Error(`mini-app platform contract missing public ${method.toUpperCase()} ${path}`);
+      }
+      return [method, item[method]];
+    });
+    if (item.parameters) selected.push(['parameters', item.parameters]);
+    return [path, Object.fromEntries(selected)];
   }));
   const contract = publicSpec({ ...source, paths });
   writeFileSync(join(kit, 'platform.openapi.json'), json(contract));

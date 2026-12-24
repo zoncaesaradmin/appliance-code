@@ -270,6 +270,12 @@ paths:
                         membership_type:
                           $ref: '#/components/schemas/ZonityMembershipType'
                           description: Omitted when the membership has no recorded type.
+                        has_unit_directory:
+                          type: boolean
+                          description: A unit directory has been published for this Zonity.
+                        unit_portion:
+                          type: string
+                          description: The member's selected active flat or portion identifier when present.
                         name:
                           type: string
         '401':

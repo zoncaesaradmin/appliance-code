@@ -48,6 +48,8 @@ type ActiveMembership struct {
 	ZoneType          ZoneType       `json:"zone_type"`
 	Name              string         `json:"name"`
 	MembershipType    MembershipType `json:"membership_type,omitempty"`
+	HasUnitDirectory  bool           `json:"has_unit_directory,omitempty"`
+	UnitPortion       string         `json:"unit_portion,omitempty"`
 }
 
 type JoinRequest struct {

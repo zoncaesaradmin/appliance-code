@@ -9,6 +9,7 @@ import { requestJSON } from "../platform/api/transport";
 import { customerWorkspaceHref } from "../lib/workspace";
 import { workspaceApps } from "../offerings/MiniAppLinks";
 import { ActionFeedback, ResourceState } from "../platform/components/AsyncFeedback";
+import { UnitDirectoryEditor } from "../workspaces/units/UnitDirectoryEditor";
 import "../platform/components/workspace.css";
 import "../workspaces/provider/shell.css";
 
@@ -91,6 +92,7 @@ function OfficePage() {
           <button className="button button--primary" disabled={action.working}>Add to team</button>
         </form>}
       </section>}
+      {selected?.role === "admin" && <UnitDirectoryEditor key={selected.id} zonity={selected.id} audience="office" />}
       {eligible.length > 0 && <form className="workspace-form workspace-resource" onSubmit={event => {
         event.preventDefault();
         if (candidate) submit("/setup", { zonity_id: candidate.id }, () => choose(candidate.id));

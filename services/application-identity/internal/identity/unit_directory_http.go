@@ -1,0 +1,189 @@
+package identity
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+)
+
+const unitDirectoryBodyLimit = 512 << 10
+
+func (h HTTPHandler) manageUnits(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		w.Header().Set("Allow", "GET, PATCH")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	actor := unitDirectoryActor{zone: r.URL.Query().Get("zonity_id"), audience: "operator"}
+	if r.URL.Path == "/internal/v1/provider-zonities/unit-directory" {
+		if !h.providerZonityServiceAuthorized(w, r) {
+			return
+		}
+		actor.account = r.URL.Query().Get("operator_account_id")
+		actor.user = r.URL.Query().Get("actor_id")
+	} else {
+		principal, ok := h.providerBrowserPrincipal(w, r)
+		if !ok {
+			return
+		}
+		if principal.ChannelID != "provider-web" {
+			authError(w, r, http.StatusForbidden, "Sign in to the Zonity Admin Team.")
+			return
+		}
+		if r.Method == http.MethodPatch && !unitWriteOrigin(w, r, h.ProviderAllowedOrigin) {
+			return
+		}
+		actor.account, actor.user, actor.audience = principal.OperatorAccountID, principal.ApplicationUserID, "office"
+	}
+	store, ok := h.unitStore(w, r, &actor)
+	if !ok {
+		return
+	}
+	var input *unitDirectory
+	if r.Method == http.MethodPatch {
+		input = &unitDirectory{}
+		if !readUnitJSON(w, r, input, unitDirectoryBodyLimit) {
+			return
+		}
+	}
+	directory, err := store.manageUnitDirectory(r.Context(), actor, input)
+	if err != nil {
+		unitDirectoryError(w, r, err)
+		return
+	}
+	writeAuthJSON(w, http.StatusOK, directory)
+}
+
+func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPut {
+		w.Header().Set("Allow", "GET, PUT")
+		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if h.Service == nil {
+		unitDirectoryError(w, r, errors.New("identity unavailable"))
+		return
+	}
+	token := h.sessionCookie(r)
+	if token == "" {
+		unitDirectoryError(w, r, ErrUnauthenticated)
+		return
+	}
+	principal, err := h.Service.Principal(r.Context(), token)
+	if err != nil {
+		unitDirectoryError(w, r, err)
+		return
+	}
+	if principal.Audience != CustomerAudience || principal.ChannelID != CustomerWebChannelID || principal.AuthMethod != "mobile_otp" {
+		authError(w, r, http.StatusForbidden, "Member sign-in required.")
+		return
+	}
+	actor := unitDirectoryActor{account: principal.OperatorAccountID, zone: r.URL.Query().Get("zonity_id"), user: principal.ApplicationUserID}
+	store, ok := h.unitStore(w, r, &actor)
+	if !ok {
+		return
+	}
+	if r.Method == http.MethodGet {
+		directory, err := store.getMemberUnitDirectory(r.Context(), actor)
+		if err != nil {
+			unitDirectoryError(w, r, err)
+			return
+		}
+		writeAuthJSON(w, http.StatusOK, directory)
+		return
+	}
+	var input struct {
+		UnitID string `json:"unit_id"`
+	}
+	if !unitWriteOrigin(w, r, h.AllowedOrigin) || !readUnitJSON(w, r, &input, 4096) {
+		return
+	}
+	if input.UnitID == "" || len(input.UnitID) > 64 {
+		unitDirectoryError(w, r, errUnitUnavailable)
+		return
+	}
+	unit, err := store.setMemberUnit(r.Context(), actor, input.UnitID)
+	if err != nil {
+		unitDirectoryError(w, r, err)
+		return
+	}
+	writeAuthJSON(w, http.StatusOK, unit)
+}
+
+func (h HTTPHandler) unitStore(w http.ResponseWriter, r *http.Request, actor *unitDirectoryActor) (unitDirectoryStore, bool) {
+	if !zonityIDPattern.MatchString(actor.zone) || !operatorAccountIDPattern.MatchString(actor.account) ||
+		actor.user == "" || len(actor.user) > 128 {
+		authError(w, r, http.StatusBadRequest, "Choose a valid Zonity.")
+		return nil, false
+	}
+	if h.Service == nil || h.Service.geoZoneReader == nil {
+		unitDirectoryError(w, r, errors.New("Zonity catalog unavailable"))
+		return nil, false
+	}
+	store, ok := h.Service.store.(unitDirectoryStore)
+	if !ok {
+		unitDirectoryError(w, r, errors.New("unit directory unavailable"))
+		return nil, false
+	}
+	var zone Zone
+	var err error
+	if actor.audience == "" {
+		zone, err = h.Service.geoZoneReader.GetZone(r.Context(), actor.account, actor.zone)
+	} else {
+		zone, err = h.Service.ownedZonity(r.Context(), actor.account, actor.zone)
+	}
+	if errors.Is(err, ErrGeoZoneNotFound) || (err == nil && (zone.ID != actor.zone || zone.ZoneType != ZoneTypeResidential || !operatorAccountIDPattern.MatchString(zone.OperatorAccountID))) {
+		err = errOwnedZonityNotFound
+	}
+	if err != nil {
+		unitDirectoryError(w, r, err)
+		return nil, false
+	}
+	actor.owner = zone.OperatorAccountID
+	return store, true
+}
+
+func unitWriteOrigin(w http.ResponseWriter, r *http.Request, origin string) bool {
+	if origin != "" && r.Header.Get("Origin") == origin {
+		return true
+	}
+	authError(w, r, http.StatusForbidden, "Request origin is not allowed.")
+	return false
+}
+
+func readUnitJSON(w http.ResponseWriter, r *http.Request, out any, limit int64) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		authError(w, r, http.StatusUnsupportedMediaType, "Send JSON content.")
+		return false
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(out); err == nil && decoder.Decode(&struct{}{}) == io.EOF {
+		return true
+	}
+	authError(w, r, http.StatusBadRequest, "Invalid unit directory request.")
+	return false
+}
+
+func unitDirectoryError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, ErrUnauthenticated):
+		authError(w, r, http.StatusUnauthorized, "Sign in first.")
+	case errors.Is(err, ErrWorkIneligible), errors.Is(err, errZonityMembershipNeeded), errors.Is(err, sql.ErrNoRows):
+		authError(w, r, http.StatusForbidden, "You cannot access units in this Zonity.")
+	case errors.Is(err, errOwnedZonityNotFound):
+		authError(w, r, http.StatusNotFound, "This residential Zonity is unavailable.")
+	case errors.Is(err, errUnitDirectoryChanged):
+		authError(w, r, http.StatusConflict, "The unit directory changed. Reload it and review your edits.")
+	case errors.Is(err, errUnitUnavailable):
+		authError(w, r, http.StatusConflict, "This unit is unavailable. Reload the unit list and pick again.")
+	case errors.Is(err, errInvalidUnitDirectory):
+		authError(w, r, http.StatusBadRequest, "Check the building or plot codes and unit identifiers. Codes must be unique within their group and cannot contain a hyphen.")
+	default:
+		authError(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+	}
+}
