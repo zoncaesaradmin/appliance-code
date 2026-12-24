@@ -236,7 +236,7 @@ func (h HTTPHandler) providerForwardAuth(w http.ResponseWriter, r *http.Request)
 		method := r.Header.Get("X-Forwarded-Method")
 		providerCreation := uri.Path == "/api/provider/v1/provider/providers" && method == http.MethodPost
 		waterKhata := uri.Path == "/api/provider/v1/offering/water-khata"
-		if waterKhata && method != http.MethodGet && method != http.MethodPost {
+		if waterKhata && method != http.MethodGet && method != http.MethodPost && method != http.MethodPatch {
 			authError(w, r, http.StatusForbidden, "Provider route is not available.")
 			return
 		}

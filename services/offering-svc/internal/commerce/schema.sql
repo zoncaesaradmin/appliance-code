@@ -155,6 +155,16 @@ CREATE TABLE IF NOT EXISTS offering_water_khata_payments (
     recorded_by text NOT NULL, recorded_at timestamptz NOT NULL,
     PRIMARY KEY (account_id,user_id,provider_id,currency,request_key)
 );
+-- Physical cans are scoped to the supplier and customer, independent of currency.
+-- Existing deliveries have unknown returns and are deliberately not backfilled.
+CREATE TABLE IF NOT EXISTS offering_water_can_movements (
+    account_id text NOT NULL, provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
+    user_id text NOT NULL, movement_key text NOT NULL, order_id text NOT NULL REFERENCES offering_orders(id),
+    provider_name text NOT NULL, opening_cans bigint NOT NULL CHECK (opening_cans >= 0),
+    delivered_cans bigint NOT NULL CHECK (delivered_cans >= 0), returned_cans bigint NOT NULL CHECK (returned_cans >= 0),
+    recorded_by text NOT NULL, recorded_at timestamptz NOT NULL,
+    PRIMARY KEY (account_id,user_id,provider_id,movement_key)
+);
 
 CREATE TABLE IF NOT EXISTS offering_water_schedules (
     account_id text NOT NULL, provider_id text NOT NULL, zone_id text NOT NULL,

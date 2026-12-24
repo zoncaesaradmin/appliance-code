@@ -45,6 +45,7 @@ type WaterKhata struct {
 	Month        string              `json:"month"`
 	CurrentMonth string              `json:"current_month"`
 	Accounts     []WaterKhataAccount `json:"accounts"`
+	CanInventory []WaterCanInventory `json:"can_inventory"`
 }
 
 type khataScope struct {
@@ -92,8 +93,11 @@ func (s khataScope) post(ctx context.Context, tx *sql.Tx, at time.Time, cans, ch
 	return err
 }
 
-func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provider, id string, counts []DeliveredLine) error {
+func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provider, id string, counts []DeliveredLine, returned, opening *int64) error {
 	if len(counts) == 0 || len(counts) > maxCartLines {
+		return foundation.ErrInvalid
+	}
+	if !validCanCount(returned) || !validCanCount(opening) {
 		return foundation.ErrInvalid
 	}
 	delivered := make(map[int]int, len(counts))
@@ -157,12 +161,22 @@ func (s *PostgresStore) ConfirmWaterDelivery(ctx context.Context, actor, provide
 		return foundation.ErrInvalid
 	}
 	if status == "fulfilled" {
-		return nil // The same completed delivery can safely be retried.
+		if returned == nil && opening == nil {
+			return nil // Legacy retry has no inventory information to compare.
+		}
+		err := scope.checkCanMovement(ctx, tx, "delivery:"+id, id, cans, canCount(returned), canCount(opening))
+		if errors.Is(err, sql.ErrNoRows) {
+			return foundation.ErrConflict
+		}
+		return err
 	}
 	if err := scope.lock(ctx, tx); err != nil {
 		return err
 	}
 	at := time.Now()
+	if err := scope.recordCanMovement(ctx, tx, "delivery:"+id, id, actor, cans, canCount(returned), opening, at); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO offering_water_deliveries(order_id,delivered_by,delivered_at,amount_minor) VALUES($1,$2,$3,$4)`, id, actor, at, amount); err != nil {
 		return err
 	}
@@ -206,8 +220,15 @@ func (s *PostgresStore) readWaterKhata(ctx context.Context, scope khataScope, mo
 	if _, err := time.Parse("2006-01", month); err != nil || month > current || month[:4] == "0000" {
 		return WaterKhata{}, foundation.ErrInvalid
 	}
-	statement := WaterKhata{Month: month, CurrentMonth: current, Accounts: []WaterKhataAccount{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT provider_id,currency,(array_agg(provider_name ORDER BY month DESC))[1],
+	statement := WaterKhata{Month: month, CurrentMonth: current, Accounts: []WaterKhataAccount{}, CanInventory: []WaterCanInventory{}}
+	// The money and physical inventories must use the same snapshot when a
+	// delivery finishes concurrently with reading the statement.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return statement, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT provider_id,currency,(array_agg(provider_name ORDER BY month DESC))[1],
 		COALESCE(SUM(charges_minor-payments_minor) FILTER (WHERE month<$5::date),0)::bigint,
 		COALESCE(SUM(cans) FILTER (WHERE month=$5::date),0)::bigint,
 		COALESCE(SUM(charges_minor) FILTER (WHERE month=$5::date),0)::bigint,
@@ -232,7 +253,17 @@ func (s *PostgresStore) readWaterKhata(ctx context.Context, scope khataScope, mo
 	if scope.provider != "" && len(statement.Accounts) == 0 {
 		statement.Accounts = append(statement.Accounts, WaterKhataAccount{ProviderID: scope.provider, ProviderName: scope.name, Currency: scope.currency})
 	}
-	return statement, rows.Err()
+	if err := rows.Err(); err != nil {
+		return statement, err
+	}
+	if err := rows.Close(); err != nil {
+		return statement, err
+	}
+	statement.CanInventory, err = readCanInventory(ctx, tx, scope, month)
+	if err != nil {
+		return statement, err
+	}
+	return statement, tx.Commit()
 }
 
 func (s *PostgresStore) RecordWaterKhataPayment(ctx context.Context, actor, key string, payment WaterKhataPayment) error {

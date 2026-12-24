@@ -42,10 +42,11 @@ type MenuStore interface {
 	SaveFeedback(context.Context, string, commerce.FeedbackInput) error
 	Work(context.Context, string, string, commerce.WorkQuery) (commerce.WorkPage, error)
 	SetWorkStatus(context.Context, string, string, string, string, string) error
-	ConfirmWaterDelivery(context.Context, string, string, string, []commerce.DeliveredLine) error
+	ConfirmWaterDelivery(context.Context, string, string, string, []commerce.DeliveredLine, *int64, *int64) error
 	CustomerWaterKhata(context.Context, string, string) (commerce.WaterKhata, error)
 	ProviderWaterKhata(context.Context, string, string, string, string) (commerce.WaterKhata, error)
 	RecordWaterKhataPayment(context.Context, string, string, commerce.WaterKhataPayment) error
+	RecordWaterCanReturn(context.Context, string, string, commerce.WaterCanReturn) error
 }
 
 func (h Handler) menuEnabled(w http.ResponseWriter, r *http.Request) bool {
@@ -415,6 +416,8 @@ func (h Handler) providerWork(w http.ResponseWriter, r *http.Request) {
 			From      string                   `json:"status"`
 			To        string                   `json:"next_status"`
 			Delivered []commerce.DeliveredLine `json:"delivered_lines"`
+			Returned  *int64                   `json:"empty_cans_returned"`
+			Opening   *int64                   `json:"opening_cans"`
 		}
 		if decodeJSON(w, r, &in, 4096) != nil {
 			return
@@ -429,8 +432,12 @@ func (h Handler) providerWork(w http.ResponseWriter, r *http.Request) {
 				writeOfferingError(w, r, foundation.ErrInvalid)
 				return
 			}
-			err = h.Menus.ConfirmWaterDelivery(ctx, actor, in.Provider, in.ID, in.Delivered)
+			err = h.Menus.ConfirmWaterDelivery(ctx, actor, in.Provider, in.ID, in.Delivered, in.Returned, in.Opening)
 		} else {
+			if in.Returned != nil || in.Opening != nil {
+				writeOfferingError(w, r, foundation.ErrInvalid)
+				return
+			}
 			err = h.Menus.SetWorkStatus(ctx, actor, in.Provider, in.ID, in.From, in.To)
 		}
 		if !writeOfferingError(w, r, err) {
@@ -470,6 +477,7 @@ func (h Handler) providerWaterKhata(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	provider := query.Get("provider_id")
 	var payment commerce.WaterKhataPayment
+	var returned commerce.WaterCanReturn
 	switch r.Method {
 	case http.MethodGet:
 	case http.MethodPost:
@@ -477,8 +485,13 @@ func (h Handler) providerWaterKhata(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		provider = payment.ProviderID
+	case http.MethodPatch:
+		if decodeJSON(w, r, &returned, 4096) != nil {
+			return
+		}
+		provider = returned.ProviderID
 	default:
-		menuMethod(w, r, "GET, POST")
+		menuMethod(w, r, "GET, POST, PATCH")
 		return
 	}
 	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
@@ -486,6 +499,12 @@ func (h Handler) providerWaterKhata(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := foundation.WithOperatorAccount(r.Context(), account)
+	if r.Method == http.MethodPatch {
+		if !writeOfferingError(w, r, h.Menus.RecordWaterCanReturn(ctx, actor, r.Header.Get("Idempotency-Key"), returned)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
 	if r.Method == http.MethodPost {
 		if !writeOfferingError(w, r, h.Menus.RecordWaterKhataPayment(ctx, actor, r.Header.Get("Idempotency-Key"), payment)) {
 			w.WriteHeader(http.StatusNoContent)

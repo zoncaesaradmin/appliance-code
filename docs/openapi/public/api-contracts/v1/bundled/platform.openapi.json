@@ -5214,6 +5214,29 @@
             "description": "Charge based on explicitly confirmed Water Can delivery quantities.",
             "type": "integer"
           },
+          "empty_cans_returned": {
+            "description": "Empty cans collected during this delivery, when inventory was tracked.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "can_balance": {
+            "description": "Current physical inventory for this supplier and customer across currencies.",
+            "type": "object",
+            "required": [
+              "tracked",
+              "cans_with_customer"
+            ],
+            "properties": {
+              "tracked": {
+                "type": "boolean"
+              },
+              "cans_with_customer": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -5347,6 +5370,18 @@
           "next_status": {
             "type": "string"
           },
+          "empty_cans_returned": {
+            "description": "Empty cans collected during Water Can delivery. Defaults to zero when omitted by older clients.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000
+          },
+          "opening_cans": {
+            "description": "Cans already with this customer before inventory tracking. Send only on the first tracked movement.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000
+          },
           "delivered_lines": {
             "description": "Required when completing a Water Can order. Supply each line once with its final delivered count, which may be below or above the ordered count. At least one line must have a positive count.",
             "type": "array",
@@ -5422,6 +5457,56 @@
             "items": {
               "$ref": "#/components/schemas/WaterKhataAccount"
             }
+          },
+          "can_inventory": {
+            "description": "Physical cans, separate from monetary balances. Historical deliveries before tracking are excluded.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterCanInventory"
+            }
+          }
+        }
+      },
+      "WaterCanInventory": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider_name",
+          "tracked",
+          "opening_cans",
+          "delivered_cans",
+          "returned_cans",
+          "cans_with_customer"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "tracked": {
+            "type": "boolean"
+          },
+          "opening_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "delivered_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "returned_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cans_with_customer": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -14808,6 +14893,163 @@
           },
           "404": {
             "description": "Water Can order or commerce capability unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Commerce temporarily unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "offering-svc",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capabilities": [
+            "commerce"
+          ],
+          "implementation": {
+            "file": "services/offering-svc/internal/httpapi/handler.go",
+            "registration": "/api/provider/v1/offering/water-khata"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "recordProviderWaterCanReturn",
+        "summary": "Record empty cans collected from a Water Can customer",
+        "description": "Records returns without a delivery or payment. Counts are scoped to the supplier and customer across currencies and months.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider_id",
+                  "order_id",
+                  "empty_cans_returned"
+                ],
+                "properties": {
+                  "provider_id": {
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "description": "Identifies the customer through a Water Can order owned by the supplier."
+                  },
+                  "empty_cans_returned": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50000
+                  },
+                  "opening_cans": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000,
+                    "description": "Cans already with the customer before tracking began. Only accepted on the first inventory movement."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Return recorded or replayed."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Water Can order unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory balance or recorded movement conflicts with the request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected JSON.",
             "content": {
               "application/problem+json": {
                 "schema": {

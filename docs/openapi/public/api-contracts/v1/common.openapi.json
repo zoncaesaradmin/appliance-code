@@ -5204,6 +5204,29 @@
             "description": "Charge based on explicitly confirmed Water Can delivery quantities.",
             "type": "integer"
           },
+          "empty_cans_returned": {
+            "description": "Empty cans collected during this delivery, when inventory was tracked.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "can_balance": {
+            "description": "Current physical inventory for this supplier and customer across currencies.",
+            "type": "object",
+            "required": [
+              "tracked",
+              "cans_with_customer"
+            ],
+            "properties": {
+              "tracked": {
+                "type": "boolean"
+              },
+              "cans_with_customer": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -5337,6 +5360,18 @@
           "next_status": {
             "type": "string"
           },
+          "empty_cans_returned": {
+            "description": "Empty cans collected during Water Can delivery. Defaults to zero when omitted by older clients.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000
+          },
+          "opening_cans": {
+            "description": "Cans already with this customer before inventory tracking. Send only on the first tracked movement.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000
+          },
           "delivered_lines": {
             "description": "Required when completing a Water Can order. Supply each line once with its final delivered count, which may be below or above the ordered count. At least one line must have a positive count.",
             "type": "array",
@@ -5412,6 +5447,56 @@
             "items": {
               "$ref": "#/components/schemas/WaterKhataAccount"
             }
+          },
+          "can_inventory": {
+            "description": "Physical cans, separate from monetary balances. Historical deliveries before tracking are excluded.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaterCanInventory"
+            }
+          }
+        }
+      },
+      "WaterCanInventory": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider_name",
+          "tracked",
+          "opening_cans",
+          "delivered_cans",
+          "returned_cans",
+          "cans_with_customer"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "tracked": {
+            "type": "boolean"
+          },
+          "opening_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "delivered_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "returned_cans": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cans_with_customer": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

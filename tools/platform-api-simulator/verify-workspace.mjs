@@ -74,6 +74,26 @@ async function bookWater(customer, provider) {
   assert.equal(moved.delivery_change.previous.start, first.start);
   await call(customer, "PATCH", "/api/offering/v1/orders/" + order.id, 204, { status: "cancelled" });
   assert.equal((await receipt()).status, "cancelled");
+  const nextCart = await call(customer, "GET", cart, 200);
+  await call(customer, "PUT", cart, 204, { geo_zone_id: zone, item_id: item.id, version: nextCart.version, quantity: 2 });
+  const { groups: [nextGroup] } = await call(customer, "GET", cart, 200);
+  await call(customer, "POST", "/api/offering/v1/purchases", 201, {
+    geo_zone_id: zone, provider_id: menu.provider_id, currency: item.currency, quote: nextGroup.quote,
+  }, { "Idempotency-Key": randomUUID() });
+  const nextOrder = await receipt();
+  const work = "/api/provider/v1/offering/work";
+  const scope = { provider_id: menu.provider_id, order_id: nextOrder.id };
+  await call(provider, "PATCH", work, 204, { ...scope, status: "submitted", next_status: "accepted" }, undefined, true);
+  const completed = { ...scope, status: "accepted", next_status: "fulfilled", delivered_lines: [{ line_number: 1, quantity: 2 }], empty_cans_returned: 1, opening_cans: 0 };
+  await call(provider, "PATCH", work, 204, completed, undefined, true);
+  await call(provider, "PATCH", work, 204, completed, undefined, true);
+  const khata = "/api/provider/v1/offering/water-khata";
+  const customerKhata = "/api/offering/v1/water-khata";
+  assert.equal((await call(customer, "GET", customerKhata, 200, undefined, undefined, true)).can_inventory[0].cans_with_customer, 1);
+  const returnKey = { "Idempotency-Key": randomUUID() };
+  await call(provider, "PATCH", khata, 204, { ...scope, empty_cans_returned: 1 }, returnKey, true);
+  await call(provider, "PATCH", khata, 204, { ...scope, empty_cans_returned: 1 }, returnKey, true);
+  assert.equal((await call(customer, "GET", customerKhata, 200, undefined, undefined, true)).can_inventory[0].cans_with_customer, 0);
 }
 
 async function issueBill(customer, office) {

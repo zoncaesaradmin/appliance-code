@@ -953,7 +953,16 @@ func TestOfferingHTTPContract(t *testing.T) {
 		change(deliveryOrder, "accepted", "fulfilled", []map[string]int{{"line_number": 1}}, 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(0), 400)
 		change(deliveryOrder, "accepted", "fulfilled", count(1001), 400)
-		change(deliveryOrder, "accepted", "fulfilled", count(1), 204)
+		completeInventory := func(returned, opening int, want int) {
+			t.Helper()
+			request("PATCH", work, encode(map[string]any{"provider_id": contractProvider, "order_id": deliveryOrder,
+				"status": "accepted", "next_status": "fulfilled", "delivered_lines": count(1), "empty_cans_returned": returned,
+				"opening_cans": opening}), "provider", want)
+		}
+		completeInventory(5, 3, 409)
+		completeInventory(1, 3, 204)
+		completeInventory(1, 3, 204)
+		completeInventory(2, 3, 409)
 		success("PUT", pricing, write(laterKey, nil), "provider", 204)
 		assertOrderRate(deliveryOrder, 3600, 3600, 1)
 		assertOrderRate(laterKey.OrderID, 4600, 4600)
@@ -984,8 +993,34 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		assertStatement(providerStatement, "provider", 1, 0, 3600, 0, 3600)
 		assertStatement(customerKhata, "customer", 1, 0, 3600, 0, 3600)
+		assertCans := func(path, audience string, opening, delivered, returned, held int64) {
+			t.Helper()
+			var statement commerce.WaterKhata
+			decode(success("GET", path, "", audience, 200), &statement)
+			if len(statement.CanInventory) != 1 {
+				t.Fatalf("unexpected can inventory: %+v", statement.CanInventory)
+			}
+			got := statement.CanInventory[0]
+			if got.ProviderID != contractProvider || !got.Tracked || got.Opening != opening || got.Delivered != delivered || got.Returned != returned || got.Held != held {
+				t.Fatalf("unexpected can balance: %+v", got)
+			}
+		}
+		assertCans(providerStatement, "provider", 3, 1, 1, 3)
+		assertCans(customerKhata, "customer", 3, 1, 1, 3)
+		returnBody := func(amount int64) string {
+			return encode(commerce.WaterCanReturn{ProviderID: contractProvider, OrderID: deliveryOrder, Returned: amount})
+		}
+		request("PATCH", providerKhata, returnBody(0), "provider", 400, "can-return-0")
+		request("PATCH", providerKhata, returnBody(2), "appliance", 403, "can-return-1")
+		request("PATCH", providerKhata, returnBody(4), "provider", 409, "can-return-2")
+		request("PATCH", providerKhata, returnBody(2), "provider", 204, "can-return-1")
+		request("PATCH", providerKhata, returnBody(2), "provider", 204, "can-return-1")
+		request("PATCH", providerKhata, returnBody(1), "provider", 409, "can-return-1")
+		assertCans(customerKhata, "customer", 3, 1, 3, 1)
+		assertCans(providerStatement, "provider", 3, 1, 3, 1)
+		assertStatement(providerStatement, "provider", 1, 0, 3600, 0, 3600)
 		other, err := c.CustomerWaterKhata(foundation.WithOperatorAccount(t.Context(), "operator-a"), "77777777777777777777777777777777", "")
-		if err != nil || len(other.Accounts) != 0 {
+		if err != nil || len(other.Accounts) != 0 || len(other.CanInventory) != 0 {
 			t.Fatalf("khata entries crossed customers: %+v, %v", other, err)
 		}
 		var deliveredWork commerce.WorkPage
@@ -993,6 +1028,10 @@ func TestOfferingHTTPContract(t *testing.T) {
 		if len(deliveredWork.Orders) != 1 || deliveredWork.Orders[0].DeliveredTotal == nil || *deliveredWork.Orders[0].DeliveredTotal != 3600 ||
 			deliveredWork.Orders[0].Lines[0].DeliveredQuantity == nil || *deliveredWork.Orders[0].Lines[0].DeliveredQuantity != 1 {
 			t.Fatalf("work omitted actual delivery: %+v", deliveredWork)
+		}
+		if deliveredWork.Orders[0].EmptyCansReturned == nil || *deliveredWork.Orders[0].EmptyCansReturned != 1 ||
+			deliveredWork.Orders[0].CanBalance == nil || deliveredWork.Orders[0].CanBalance.Held != 1 {
+			t.Fatalf("work omitted empty can balance: %+v", deliveredWork)
 		}
 		payment := func(amount int64) string {
 			return encode(commerce.WaterKhataPayment{ProviderID: contractProvider, OrderID: deliveryOrder, Amount: amount, Reference: "UPI confirmation"})
@@ -1012,6 +1051,10 @@ func TestOfferingHTTPContract(t *testing.T) {
 			WHERE account_id=$1 AND user_id=$2 AND provider_id=$3`, "operator-a", contractActor, contractProvider); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := db.ExecContext(t.Context(), `UPDATE offering_water_can_movements SET recorded_at=recorded_at-interval '1 month'
+			WHERE account_id=$1 AND user_id=$2 AND provider_id=$3`, "operator-a", contractActor, contractProvider); err != nil {
+			t.Fatal(err)
+		}
 		postingMonth, err := time.Parse("2006-01", statement.Month)
 		if err != nil {
 			t.Fatal(err)
@@ -1021,6 +1064,30 @@ func TestOfferingHTTPContract(t *testing.T) {
 		request("POST", providerKhata, payment(500), "provider", 204, "khata-upi-two")
 		assertStatement(customerKhata, "customer", 0, 2600, 0, 500, 2100)
 		assertStatement(providerStatement, "provider", 0, 2600, 0, 500, 2100)
+		assertCans(customerKhata+"?month="+previous, "customer", 3, 1, 3, 1)
+		assertCans(providerStatement, "provider", 1, 0, 0, 1)
+		results := make(chan error, 2)
+		for _, request := range []struct{ key, orderID string }{{"parallel-return-a", deliveryOrder}, {"parallel-return-b", laterKey.OrderID}} {
+			go func() {
+				results <- c.RecordWaterCanReturn(foundation.WithOperatorAccount(t.Context(), "operator-a"), contractActor, request.key,
+					commerce.WaterCanReturn{ProviderID: contractProvider, OrderID: request.orderID, Returned: 1})
+			}()
+		}
+		var succeeded, conflicts int
+		for range 2 {
+			err := <-results
+			if err == nil {
+				succeeded++
+			} else if errors.Is(err, foundation.ErrConflict) {
+				conflicts++
+			} else {
+				t.Fatal(err)
+			}
+		}
+		if succeeded != 1 || conflicts != 1 {
+			t.Fatalf("simultaneous returns succeeded=%d conflicts=%d", succeeded, conflicts)
+		}
+		assertCans(providerStatement, "provider", 1, 0, 1, 0)
 
 		for _, quantity := range []int{2, 3} {
 			add(refill.ID, 2, cartState().Version)

@@ -16,7 +16,7 @@ const windows = [
 ];
 
 export function waterCanScenario(initialCase = "water-can") {
-  const state = { quantity: 0, version: 1, orders: [], receipts: new Map(), disabled: new Set() };
+  const state = { quantity: 0, version: 1, orders: [], receipts: new Map(), disabled: new Set(), canMovements: new Map() };
   if (initialCase === "no-slot") windows.forEach(window => state.disabled.add(window.start));
 
   const availability = () => {
@@ -28,11 +28,45 @@ export function waterCanScenario(initialCase = "water-can") {
     offering_slug: offering.slug, name: offering.name, water_delivery: availability(),
   });
   const quote = () => "pilot-quote-" + state.version;
-  const activity = orders => ({ orders, summary: {
+  const currentMonth = date.slice(0, 7);
+  const inventory = () => {
+    const movements = [...state.canMovements.values()];
+    const opening = movements.reduce((total, movement) => total + movement.opening, 0);
+    const delivered = movements.reduce((total, movement) => total + movement.delivered, 0);
+    const returned = movements.reduce((total, movement) => total + movement.returned, 0);
+    return { provider_id: provider.id, provider_name: provider.name, tracked: !!movements.length,
+      opening_cans: opening, delivered_cans: delivered, returned_cans: returned, cans_with_customer: opening + delivered - returned };
+  };
+  const activity = orders => ({ orders: orders.map(order => ({ ...order, can_balance: {
+    tracked: inventory().tracked, cans_with_customer: inventory().cans_with_customer
+  } })), summary: {
     total: orders.length,
     in_progress: orders.filter(order => order.status === "submitted").length,
-    completed: orders.filter(order => order.status === "cancelled").length,
+    completed: orders.filter(order => order.status === "fulfilled").length,
   } });
+  const canMovement = (key, order, delivered, returned = 0, opening) => {
+    if (!Number.isInteger(returned) || returned < 0 || returned > 50000 ||
+        (opening !== undefined && (!Number.isInteger(opening) || opening < 0 || opening > 50000))) return 400;
+    const movement = { order: order.id, delivered, returned, opening: opening ?? 0 };
+    const prior = state.canMovements.get(key);
+    if (prior) return JSON.stringify(prior) === JSON.stringify(movement) ? 204 : 409;
+    const balance = inventory();
+    if ((balance.tracked && opening !== undefined) || returned > balance.cans_with_customer + delivered + (opening ?? 0)) return 409;
+    state.canMovements.set(key, movement);
+    return 204;
+  };
+  const khata = (query, reply, scoped) => {
+    const month = query.get("month") || currentMonth;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > currentMonth) return reply(400, { title: "Invalid month." });
+    const fulfilled = state.orders.filter(order => order.status === "fulfilled");
+    const charges = fulfilled.reduce((total, order) => total + order.delivered_total_minor, 0);
+    const available = month === currentMonth;
+    const account = { provider_id: provider.id, provider_name: provider.name, currency: item.currency, cans: available ? inventory().delivered_cans : 0,
+      opening_minor: 0, charges_minor: available ? charges : 0, payments_minor: 0, balance_minor: available ? charges : 0 };
+    return reply(200, { month, current_month: currentMonth, accounts: scoped || (available && fulfilled.length) ? [account] : [],
+      can_inventory: scoped || (available && inventory().tracked) ? [available ? inventory() : { ...inventory(), tracked: false,
+        opening_cans: 0, delivered_cans: 0, returned_cans: 0, cans_with_customer: 0 }] : [] });
+  };
 
   return new Map([
     ["GET /api/offering/v1/advertisements", (_input, _query, _headers, reply) =>
@@ -90,6 +124,18 @@ export function waterCanScenario(initialCase = "water-can") {
     }],
     ["GET /api/offering/v1/purchases", (_input, query, _headers, reply) =>
       reply(200, activity(state.orders.filter(order => !query.has("delivery_updates") || order.delivery_change)))],
+    ["GET /api/offering/v1/water-khata", (_input, query, _headers, reply) => khata(query, reply, false)],
+    ["GET /api/provider/v1/offering/water-khata", (_input, query, _headers, reply) =>
+      query.get("provider_id") !== provider.id || !state.orders.some(order => order.id === query.get("order_id"))
+        ? reply(404, { title: "Order not found." }) : khata(query, reply, true)],
+    ["PATCH /api/provider/v1/offering/water-khata", (input, _query, headers, reply) => {
+      const order = state.orders.find(order => order.id === input.order_id && input.provider_id === provider.id);
+      if (!order) return reply(404, { title: "Order not found." });
+      const key = headers["idempotency-key"];
+      if (!key || !Number.isInteger(input.empty_cans_returned) || input.empty_cans_returned < 1) return reply(400, { title: "Invalid return." });
+      const status = canMovement("return:" + key, order, 0, input.empty_cans_returned, input.opening_cans);
+      return status === 204 ? reply(status) : reply(status, { title: "Can inventory changed." });
+    }],
     ["PATCH /api/offering/v1/orders/{orderID}", (input, _query, _headers, reply, orderID) => {
       const order = state.orders.find(row => row.id === orderID);
       if (!order || !order.delivery_change || order.status !== "submitted" || input.status !== "cancelled") {
@@ -107,7 +153,27 @@ export function waterCanScenario(initialCase = "water-can") {
       const status = query.get("status");
       return reply(200, activity(state.orders.filter(order =>
         (!run || order.water_delivery?.start === run) &&
-        (!status || order.status === status || (status === "open" && order.status === "submitted")))));
+        (!status || order.status === status || (status === "open" && ["submitted", "accepted"].includes(order.status))))));
+    }],
+    ["PATCH /api/provider/v1/offering/work", (input, _query, _headers, reply) => {
+      const order = state.orders.find(order => order.id === input.order_id && input.provider_id === provider.id);
+      if (!order) return reply(404, { title: "Order not found." });
+      if (input.next_status === "fulfilled" && input.status === "accepted" && ["accepted", "fulfilled"].includes(order.status)) {
+        const line = input.delivered_lines?.[0];
+        if (input.delivered_lines?.length !== 1 || line?.line_number !== 1 || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 1000) return reply(400, { title: "Invalid delivery." });
+        const status = canMovement("delivery:" + order.id, order, line.quantity, input.empty_cans_returned, input.opening_cans);
+        if (status !== 204) return reply(status, { title: "Can inventory changed." });
+        order.lines[0].ordered_quantity ??= order.lines[0].quantity;
+        order.lines[0].quantity = order.lines[0].delivered_quantity = line.quantity;
+        order.lines[0].line_total_minor = line.quantity * item.price_minor;
+        order.total_minor = order.delivered_total_minor = order.lines[0].line_total_minor;
+        order.empty_cans_returned = input.empty_cans_returned ?? 0;
+        order.status = "fulfilled";
+        return reply(204);
+      }
+      if (order.status !== input.status || !(["accepted", "declined"].includes(input.next_status) && order.status === "submitted" || input.next_status === "cancelled" && order.status === "accepted")) return reply(409, { title: "Order changed." });
+      order.status = input.next_status;
+      return reply(204);
     }],
     ["GET /api/provider/v1/offering/water-delivery-day", (_input, query, _headers, reply) => reply(200, {
       date: query.get("date"),

@@ -171,19 +171,22 @@ func TestProviderForwardAuthScopesAppGrant(t *testing.T) {
 		ProviderApps: zonappgrant.Bindings{"bills": {Installed: true}}}
 	for _, tc := range []struct {
 		path, origin string
+		method       string
 		status       int
 		wantGrant    bool
 	}{
-		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a", "https://provider.example", 200, true},
-		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a", "https://other.example", 403, false},
-		{"/api/provider/v1/applications/other-app/bills?provider_id=provider-a", "https://provider.example", 200, false},
-		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a&provider_id=provider-b", "https://provider.example", 200, false},
-		{"/api/provider/v1/offering/water-khata", "https://provider.example", 200, false},
-		{"/api/provider/v1/offering/water-khata", "https://other.example", 403, false},
+		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a", "https://provider.example", http.MethodPost, 200, true},
+		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a", "https://other.example", http.MethodPost, 403, false},
+		{"/api/provider/v1/applications/other-app/bills?provider_id=provider-a", "https://provider.example", http.MethodPost, 200, false},
+		{"/api/provider/v1/applications/bills/bills?provider_id=provider-a&provider_id=provider-b", "https://provider.example", http.MethodPost, 200, false},
+		{"/api/provider/v1/offering/water-khata", "https://provider.example", http.MethodPost, 200, false},
+		{"/api/provider/v1/offering/water-khata", "https://other.example", http.MethodPost, 403, false},
+		{"/api/provider/v1/offering/water-khata", "https://provider.example", http.MethodPatch, 200, false},
+		{"/api/provider/v1/offering/water-khata", "https://other.example", http.MethodPatch, 403, false},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "/internal/v1/provider-auth/check", nil)
 		r.AddCookie(&http.Cookie{Name: ProviderSessionCookieName, Value: "provider-token"})
-		r.Header.Set("X-Forwarded-Method", http.MethodPost)
+		r.Header.Set("X-Forwarded-Method", tc.method)
 		r.Header.Set("X-Forwarded-Uri", tc.path)
 		r.Header.Set("Origin", tc.origin)
 		w := httptest.NewRecorder()
@@ -192,7 +195,7 @@ func TestProviderForwardAuthScopesAppGrant(t *testing.T) {
 		if w.Code != tc.status || ok != tc.wantGrant {
 			t.Fatalf("%s status=%d grant=%v", tc.path, w.Code, ok)
 		}
-		if ok && (grant.App != "bills" || grant.Provider != "provider-a" || grant.Account != "default-operator-account" || grant.Method != http.MethodPost) {
+		if ok && (grant.App != "bills" || grant.Provider != "provider-a" || grant.Account != "default-operator-account" || grant.Method != tc.method) {
 			t.Fatal("grant did not carry the authenticated request scope")
 		}
 	}

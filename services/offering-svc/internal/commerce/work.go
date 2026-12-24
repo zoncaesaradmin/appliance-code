@@ -24,23 +24,25 @@ type FeedbackInput struct {
 var ErrFeedbackAlreadySubmitted = errors.New("feedback already submitted")
 
 type WorkOrder struct {
-	ID             string               `json:"id"`
-	PurchaseID     string               `json:"purchase_id"`
-	ProviderID     string               `json:"provider_id"`
-	ProviderName   string               `json:"provider_name,omitempty"`
-	Zone           string               `json:"geo_zone_id"`
-	Slug           string               `json:"offering_slug"`
-	Offering       string               `json:"offering_name"`
-	Status         string               `json:"status"`
-	Currency       string               `json:"currency"`
-	Total          int64                `json:"total_minor"`
-	DeliveredTotal *int64               `json:"delivered_total_minor,omitempty"`
-	Details        string               `json:"fulfillment_details"`
-	Created        time.Time            `json:"created_at"`
-	Lines          []OrderLine          `json:"lines"`
-	Feedback       *OrderFeedback       `json:"feedback,omitempty"`
-	WaterDelivery  *WaterWindow         `json:"water_delivery,omitempty"`
-	DeliveryChange *WaterDeliveryChange `json:"delivery_change,omitempty"`
+	ID                string               `json:"id"`
+	PurchaseID        string               `json:"purchase_id"`
+	ProviderID        string               `json:"provider_id"`
+	ProviderName      string               `json:"provider_name,omitempty"`
+	Zone              string               `json:"geo_zone_id"`
+	Slug              string               `json:"offering_slug"`
+	Offering          string               `json:"offering_name"`
+	Status            string               `json:"status"`
+	Currency          string               `json:"currency"`
+	Total             int64                `json:"total_minor"`
+	DeliveredTotal    *int64               `json:"delivered_total_minor,omitempty"`
+	EmptyCansReturned *int64               `json:"empty_cans_returned,omitempty"`
+	CanBalance        *WaterCanBalance     `json:"can_balance,omitempty"`
+	Details           string               `json:"fulfillment_details"`
+	Created           time.Time            `json:"created_at"`
+	Lines             []OrderLine          `json:"lines"`
+	Feedback          *OrderFeedback       `json:"feedback,omitempty"`
+	WaterDelivery     *WaterWindow         `json:"water_delivery,omitempty"`
+	DeliveryChange    *WaterDeliveryChange `json:"delivery_change,omitempty"`
 }
 
 type CustomerOrderSummary struct {
@@ -159,6 +161,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	)
 	SELECT o.id,o.provider_id,b.provider_name,o.geo_zone_id,o.status,o.currency,COALESCE(d.amount_minor,o.total_minor),o.created_at,b.id,p.catalog_slug,b.details,
 		l.line_number,l.offering_id,l.offering_name,l.unit_price_minor,l.quantity,l.line_total_minor,d.amount_minor,dl.delivered_quantity,
+		inventory.tracked,inventory.held,inventory.returned,
  f.order_id,f.rating,f.not_served,f.comment,w.window_start,w.window_end,c.previous_start,c.previous_end,c.changed_at
 	FROM recent b
 	JOIN LATERAL (
@@ -171,6 +174,11 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	JOIN offering_order_lines l ON l.order_id=o.id
 	LEFT JOIN offering_water_deliveries d ON d.order_id=o.id
 	LEFT JOIN offering_water_delivery_lines dl ON dl.order_id=l.order_id AND dl.line_number=l.line_number
+	LEFT JOIN LATERAL (
+		SELECT count(*)>0 AS tracked, COALESCE(SUM(opening_cans+delivered_cans-returned_cans),0)::bigint AS held,
+		MAX(returned_cans) FILTER (WHERE movement_key='delivery:'||o.id) AS returned
+		FROM offering_water_can_movements WHERE account_id=o.operator_account_id AND user_id=o.user_id AND provider_id=o.provider_id
+	) inventory ON p.catalog_slug='water-can'
  LEFT JOIN offering_order_feedback f ON f.order_id=o.id
  LEFT JOIN offering_water_order_windows w ON w.order_id=o.id
  LEFT JOIN offering_water_delivery_changes c ON c.order_id=o.id
@@ -187,8 +195,10 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 		var feedbackID, comment sql.NullString
 		var rating sql.NullInt64
 		var notServed sql.NullBool
+		var tracking sql.NullBool
+		var held sql.NullInt64
 		var start, end, previousStart, previousEnd, changed sql.NullTime
-		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &o.DeliveredTotal, &l.DeliveredQuantity, &feedbackID, &rating, &notServed, &comment, &start, &end, &previousStart, &previousEnd, &changed); err != nil {
+		if err = rows.Scan(&o.ID, &o.ProviderID, &o.ProviderName, &o.Zone, &o.Status, &o.Currency, &o.Total, &o.Created, &o.PurchaseID, &o.Slug, &o.Details, &l.LineNumber, &l.OfferingID, &l.OfferingName, &l.UnitPriceMinor, &l.Quantity, &l.LineTotalMinor, &o.DeliveredTotal, &l.DeliveredQuantity, &tracking, &held, &o.EmptyCansReturned, &feedbackID, &rating, &notServed, &comment, &start, &end, &previousStart, &previousEnd, &changed); err != nil {
 			return out, err
 		}
 		if o.PurchaseID != lastGroup {
@@ -200,6 +210,9 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 			lastGroup = o.PurchaseID
 		}
 		if len(out.Orders) == 0 || out.Orders[len(out.Orders)-1].ID != o.ID {
+			if tracking.Valid && held.Valid {
+				o.CanBalance = &WaterCanBalance{Tracked: tracking.Bool, Held: held.Int64}
+			}
 			if start.Valid && end.Valid {
 				o.WaterDelivery = &WaterWindow{start.Time.UTC(), end.Time.UTC()}
 			}
