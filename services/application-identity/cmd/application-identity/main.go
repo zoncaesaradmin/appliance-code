@@ -54,6 +54,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_type_idx
 CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_typed_zone_idx
     ON identity_zone_memberships (user_id, zone_id)
     WHERE status = 'active' AND membership_type IS NOT NULL;
+ALTER TABLE identity_zone_memberships ADD COLUMN IF NOT EXISTS unit_id text;
+CREATE TABLE IF NOT EXISTS identity_unit_directories (
+    operator_account_id text NOT NULL REFERENCES identity_operator_accounts(id),
+    zone_id text NOT NULL REFERENCES identity_zones(id), directory jsonb NOT NULL,
+    PRIMARY KEY (operator_account_id, zone_id)
+);
+CREATE TABLE IF NOT EXISTS identity_unit_directory_audit (
+    operator_account_id text NOT NULL, zone_id text NOT NULL, revision bigint NOT NULL,
+    audience text NOT NULL, actor_id text NOT NULL, changed_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (operator_account_id, zone_id, revision),
+    FOREIGN KEY (operator_account_id, zone_id) REFERENCES identity_unit_directories(operator_account_id, zone_id)
+);
 CREATE TABLE IF NOT EXISTS identity_zone_creation_requests (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), requested_name text NOT NULL CHECK (char_length(requested_name) BETWEEN 2 AND 100), status text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')), requested_at timestamptz NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, operator_account_id, requested_name);
 CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_operator_account_status_idx ON identity_zone_creation_requests (operator_account_id, status);

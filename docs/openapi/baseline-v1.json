@@ -1611,7 +1611,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/memberships"
       },
-      "wireSha256": "a68b43e5561d23997277e8afff5ac8b1ef9ea859880c3da28e2a21d5424e2a00"
+      "wireSha256": "6b8c33af3f71cb837b802a5166055c7a46e9228be248b139981c458db8e4f6c9"
     },
     {
       "operationId": "listDNSRecords",

@@ -107,22 +107,113 @@ contributions, bookings, or another lifecycle; it need not define an order,
 price, payment, product, provider coverage or delivery state. Optional foundation
 capabilities are consumed only where its design needs them.
 
-## Planned customer Zonity profile completion
+## Zonity unit directory
 
-Let signed-in customers complete or update their profile for each Zonity they
-belong to. The form should collect their full profile details, including a
-location and the residential unit for that Zonity. Reuse the existing location
-picker for current location and map selection. Base the completion indicator on
-the required details saved for that membership.
+Use one directory per residential Zonity. The operator prepares the first
+directory when creating the Zonity, or opens it later for an existing
+Zonity. Publish it once the unit labels have been reviewed. An active
+Zonity Admin can maintain that same directory once the team is appointed.
+The owning operator remains available for corrections and handles reports
+while the Zonity has no active Admin. Staff and service providers follow
+their existing permissions.
 
-Use [`unitlocator`](../sdk/golang/unitlocator/README.md) in the backend to
-validate the residential unit's premise and portion codes and format its display
-label. Keep both codes as strings so leading zeroes are preserved. For example,
-premise `T12A` and portion `008` display as `T12A-008`. Store the
-membership's unit association by stable unit ID. Application identity owns the
-membership update and checks that the unit belongs to the selected Zonity.
+| Layout | Premise prefix | Unit identifier within that premise | Published example |
+| --- | --- | --- | --- |
+| Apartment, tower | Tower `T12A` | Flat `308` | `T12A-308` |
+| Apartment, block | Block `B` | Flat `03A` | `B-03A` |
+| Apartment, named building | `Maple` | Flat `G02` | `Maple-G02` |
+| Apartment, block with towers | Block A · Tower 2 (`A T2`) | Flat `308` | `A T2-308` |
+| Apartment, one unnamed building | `SB` | Flat `001` | `SB-001` |
+| Plotted | Plot or house `295` | Portion `001` | `295-001` |
+| Plotted with multiple homes | Plot or house `295` | Portion `002` | `295-002` |
 
-Implementation is deferred.
+The Zonity chooses the terms its residents recognize, such as **Block**,
+**Tower**, **Building**, or **Block / tower**. The prefix identifies one
+premise within the Zonity. When residents use several parts to identify the
+same premise, such as phase, block, tower or wing, publish those parts together
+as one prefix. Every prefix is unique in its Zonity. The flat identifier is
+the full local flat code within that prefix. Keep letters, floor or door
+designations that are part of that code, and leading zeroes. The same flat
+identifier can appear under different prefixes. When there is one unnamed
+building, assign `SB` (Single Building). Use the existing building name or
+block code when there is one. Keep the assigned `SB` prefix if the Zonity
+adds another building later.
+
+Store the two codes separately as strings. Use
+[`unitlocator`](../sdk/golang/unitlocator/README.md) to validate the pair and
+join it with the reserved hyphen. If a local name already contains a hyphen,
+preserve the exact name as a visible label and publish a unique compatible
+code for that part. The directory preview shows both the local labels and the
+formatted code before publication. Range generation and saving belong to the
+directory workflow.
+
+### Operator and Admin workflow
+
+1. In the selected Zonity, open **Units** and choose **Apartment** or
+   **Plotted**. Preview the member-facing labels and one example.
+2. Name the first choice as residents know it. Add a prefix per building or
+   plot, then enter the real flat or portion codes under that prefix. Add
+   several codes in one batch or add one at a time. Review the draft list
+   before publishing.
+3. Publish the reviewed changes. Check for duplicate code pairs within the
+   Zonity and save against the directory revision the editor reviewed.
+   On conflict, reload the published list and let the editor review again.
+4. In the **Zonity Admin Team** workspace, open **Units** for the selected
+   Zonity. Admins use the same editor as the operator.
+
+### Member workflow
+
+After the existing sign-in and join flow, show **Your unit** for each
+eligible membership in **My Zonities** and the customer profile. Give the
+member the next step after a successful join when a directory is published.
+Existing members can open the same step later without submitting another
+join request. Reuse the existing location picker for the separate
+membership location step. Base profile completion on the required details
+saved for that membership.
+
+Show the selected Zonity and large choice tiles. A member taps a building or plot using its
+local label, then taps the flat or portion in that group. When only one
+premise is available, preselect it and show its units immediately. Show the
+flat identifier on the member's tile and confirmation, including its leading
+zeros. Show the selected building separately when several premises exist.
+Show more tiles on demand for large groups. Keep the picker usable without typing.
+
+A saved choice is a self-reported profile detail. Membership approval and
+work authorization continue to follow their own records. Sign-in and join
+remain available for Zonities that are still preparing a directory.
+
+### Data and API boundaries
+
+GeoData stays authoritative for Zonity ID and operator ownership.
+Application Identity owns the directory and links to its
+memberships. Give each unit an opaque stable ID. Editing the two codes
+renames the same unit and preserves existing membership links. Retire
+obsolete units from the picker while preserving their records, and surface
+any linked member profiles that need review. Store an optional unit ID on
+the membership for that Zonity and allow several members to use the same
+unit. Keep member names, phone numbers, and occupancy out of the picker.
+
+The audiences share one directory in Application Identity. Send the Zonity
+ID in the `zonity_id` query parameter.
+
+| Caller | API | Scope and purpose |
+| --- | --- | --- |
+| Operator | `GET`, `PATCH /api/v1/operator/providers/unit-directory` | Read and publish the directory for an owned residential Zonity against the reviewed revision. |
+| Zonity Admin | `GET`, `PATCH /api/provider/v1/office/unit-directory` | Require an active Admin assignment for that Zonity and reuse the operator's directory validation and save. |
+| Member | `GET`, `PUT /api/app/v1/onboarding/units` | Read the choices and the member's current unit. Save an active unit ID to the caller's membership. |
+
+Directory edits record the actor, Zonity, and revision. The same edit rules
+apply to both management surfaces. A stale save leaves newer changes intact,
+an Admin in one Zonity cannot edit another, a retired unit cannot be newly
+selected, and a rename preserves references for all linked members.
+
+### Planned directory additions
+
+A range shortcut can generate consecutive codes for review. **Can't find my
+unit** can prefill a short report for the operator or Zonity Admin to review.
+Keep each report scoped to the member and Zonity, deduplicate repeated open
+reports, and record the reviewer and resolution. The member confirms the
+matched or newly published unit after review.
 
 ## Adding an application
 

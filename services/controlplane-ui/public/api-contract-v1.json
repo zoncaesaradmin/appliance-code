@@ -229,6 +229,14 @@
           "minimum": 0,
           "default": 0
         }
+      },
+      "UnitDirectoryZonity": {
+        "name": "zonity_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/ProviderSetupZonityID"
+        }
       }
     },
     "responses": {
@@ -5810,6 +5818,160 @@
           "name": {
             "type": "string",
             "minLength": 1
+          }
+        }
+      },
+      "UnitDirectoryLayout": {
+        "type": "string",
+        "enum": [
+          "",
+          "apartment",
+          "plotted"
+        ]
+      },
+      "ZonityUnitDirectory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "layout",
+          "premises"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "layout": {
+            "$ref": "#/components/schemas/UnitDirectoryLayout"
+          },
+          "premises": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "units"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Omit for a new building or plot."
+                },
+                "code": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Existing premise code. A single unnamed apartment building defaults to SB."
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "units": {
+                  "type": "array",
+                  "maxItems": 2500,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "portion"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Omit for a new unit."
+                      },
+                      "portion": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "retired": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MemberUnitChoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "portion",
+          "premise"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "portion": {
+            "type": "string"
+          },
+          "premise": {
+            "type": "string"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MemberUnitDirectory": {
+        "type": "object",
+        "required": [
+          "layout",
+          "premises"
+        ],
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/UnitDirectoryLayout"
+          },
+          "selected": {
+            "$ref": "#/components/schemas/MemberUnitChoice"
+          },
+          "premises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label",
+                "units"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberUnitChoice"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MemberUnitSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         }
       }
@@ -11742,6 +11904,14 @@
                           "membership_type": {
                             "$ref": "#/components/schemas/ZonityMembershipType",
                             "description": "Omitted when the membership has no recorded type."
+                          },
+                          "has_unit_directory": {
+                            "type": "boolean",
+                            "description": "A unit directory has been published for this Zonity."
+                          },
+                          "unit_portion": {
+                            "type": "string",
+                            "description": "The member's selected active flat or portion identifier when present."
                           },
                           "name": {
                             "type": "string"
@@ -21519,6 +21689,396 @@
           },
           "503": {
             "$ref": "#/components/responses/ApplicationAuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/providers/unit-directory": {
+      "get": {
+        "operationId": "getOperatorUnitDirectory",
+        "summary": "Read the Zonity unit directory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/unit-directory",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "publishOperatorUnitDirectory",
+        "summary": "Publish the Zonity unit directory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityUnitDirectory"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/unit-directory",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/office/unit-directory": {
+      "get": {
+        "operationId": "getOfficeUnitDirectory",
+        "summary": "Read the Zonity unit directory",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/provider/v1/office/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "publishOfficeUnitDirectory",
+        "summary": "Publish the Zonity unit directory",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityUnitDirectory"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/provider/v1/office/unit-directory"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/app/v1/onboarding/units": {
+      "get": {
+        "operationId": "getMemberUnitDirectory",
+        "summary": "Read the Zonity unit directory",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "put": {
+        "operationId": "selectMemberUnit",
+        "summary": "Save a selection from the Zonity unit directory",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberUnitSelection"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current directory or saved selection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberUnitChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
           }
         }
       }

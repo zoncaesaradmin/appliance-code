@@ -3656,6 +3656,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/providers/unit-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Zonity unit directory */
+        get: operations["getOperatorUnitDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Publish the Zonity unit directory */
+        patch: operations["publishOperatorUnitDirectory"];
+        trace?: never;
+    };
+    "/internal/v1/provider-zonities/unit-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Zonity unit directory */
+        get: operations["getInternalUnitDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Publish the Zonity unit directory */
+        patch: operations["publishInternalUnitDirectory"];
+        trace?: never;
+    };
+    "/api/provider/v1/office/unit-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Zonity unit directory */
+        get: operations["getOfficeUnitDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Publish the Zonity unit directory */
+        patch: operations["publishOfficeUnitDirectory"];
+        trace?: never;
+    };
+    "/api/app/v1/onboarding/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the Zonity unit directory */
+        get: operations["getMemberUnitDirectory"];
+        /** Save a selection from the Zonity unit directory */
+        put: operations["selectMemberUnit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5098,6 +5170,43 @@ export interface components {
             id: components["schemas"]["ProviderSetupZonityID"];
             name: string;
         };
+        /** @enum {string} */
+        UnitDirectoryLayout: "" | "apartment" | "plotted";
+        ZonityUnitDirectory: {
+            revision: number;
+            layout: components["schemas"]["UnitDirectoryLayout"];
+            premises: {
+                /** @description Omit for a new building or plot. */
+                id?: string;
+                /** @description Existing premise code. A single unnamed apartment building defaults to SB. */
+                code: string;
+                label?: string;
+                units: {
+                    /** @description Omit for a new unit. */
+                    id?: string;
+                    portion: string;
+                    retired?: boolean;
+                }[];
+            }[];
+        };
+        MemberUnitChoice: {
+            id: string;
+            portion: string;
+            premise: string;
+            retired?: boolean;
+        };
+        MemberUnitDirectory: {
+            layout: components["schemas"]["UnitDirectoryLayout"];
+            selected?: components["schemas"]["MemberUnitChoice"];
+            premises: {
+                id: string;
+                label: string;
+                units: components["schemas"]["MemberUnitChoice"][];
+            }[];
+        };
+        MemberUnitSelection: {
+            unit_id: string;
+        };
     };
     responses: {
         /** @description Private identity request rejected; status distinguishes invalid input, credential, policy, media type, conflict or dependency failure. */
@@ -5569,6 +5678,7 @@ export interface components {
         ProviderZonityOffset: number;
         /** @description Canonical phone-backed application user ID whose active membership is checked. */
         ProviderZonityMember: string;
+        UnitDirectoryZonity: components["schemas"]["ProviderSetupZonityID"];
     };
     requestBodies: {
         OTPChallengeInput: {
@@ -9000,6 +9110,10 @@ export interface operations {
                             zone_type: components["schemas"]["IdentityZoneType"];
                             /** @description Omitted when the membership has no recorded type. */
                             membership_type?: components["schemas"]["ZonityMembershipType"];
+                            /** @description A unit directory has been published for this Zonity. */
+                            has_unit_directory?: boolean;
+                            /** @description The member's selected active flat or portion identifier when present. */
+                            unit_portion?: string;
                             name: string;
                         }[];
                     };
@@ -15489,6 +15603,256 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["ApplicationAuthUnavailable"];
+        };
+    };
+    getOperatorUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    publishOperatorUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonityUnitDirectory"];
+            };
+        };
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    getInternalUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+                operator_account_id: string;
+                actor_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    publishInternalUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+                operator_account_id: string;
+                actor_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonityUnitDirectory"];
+            };
+        };
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    getOfficeUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    publishOfficeUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonityUnitDirectory"];
+            };
+        };
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonityUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    getMemberUnitDirectory: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUnitDirectory"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
+        };
+    };
+    selectMemberUnit: {
+        parameters: {
+            query: {
+                zonity_id: components["parameters"]["UnitDirectoryZonity"];
+            };
+            header: {
+                /** @description Must exactly equal the configured origin for this audience. */
+                Origin: components["parameters"]["ApplicationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberUnitSelection"];
+            };
+        };
+        responses: {
+            /** @description Current directory or saved selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUnitChoice"];
+                };
+            };
+            400: components["responses"]["OfficeFailure"];
+            401: components["responses"]["OfficeFailure"];
+            403: components["responses"]["OfficeFailure"];
+            404: components["responses"]["OfficeFailure"];
+            409: components["responses"]["OfficeFailure"];
+            415: components["responses"]["OfficeFailure"];
+            503: components["responses"]["OfficeFailure"];
         };
     };
 }

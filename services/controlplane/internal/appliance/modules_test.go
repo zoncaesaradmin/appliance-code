@@ -51,7 +51,7 @@ func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
 		t.Fatalf("missing operator offering routes: %v", required)
 	}
 	providers, ok := appliance.ModuleNamed(modules, "provider-svc")
-	if !ok || len(providers.Routes) != 3 {
+	if !ok || len(providers.Routes) != 5 {
 		t.Fatalf("unexpected provider routes: %+v", providers)
 	}
 	for _, route := range providers.Routes {
