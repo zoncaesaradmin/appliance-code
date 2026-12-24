@@ -175,6 +175,14 @@ export function platformScenario(hasBills) {
     }],
     ["PATCH", providerAPI + "/providers/{id}", "provider", saveProvider],
     ["GET", office, "provider", ({ actor, reply }) => reply(200, currentOffice(actor))],
+    ["GET", office + "/unit-directory", "provider", ({ actor, query, reply, problem }) => {
+      const ids = query.getAll("zonity_id");
+      if (ids.length !== 1 || !ids[0]) return problem(400, "Choose a Zonity.");
+      if (!currentOffice(actor).zonities.some(item => item.id === ids[0] && item.role === "admin")) {
+        return problem(403, "Zonity admin access is required.", "forbidden");
+      }
+      return reply(200, { revision: 0, layout: "", premises: [] });
+    }],
     ["POST", office + "/setup", "provider", ({ actor, input, reply, problem }) => {
       if (workType(actor) === "office" && assignments.get(actor.user)?.id === input.zonity_id) return reply(200, { status: "approved" });
       const selected = workType(actor) === "" && eligible(actor).find(item => item.id === input.zonity_id);

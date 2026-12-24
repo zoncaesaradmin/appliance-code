@@ -5,7 +5,7 @@ The simulator provides a local platform API and a same-origin gateway for the st
 The simulator includes these local journeys:
 
 - **Customer onboarding.** Sign in with a new fixture phone, discover nearby Geo zones, join as a Resident and return to the Dashboard on reload.
-- **Provider setup.** Create and edit an external Service Provider profile. A Resident can also enroll the same phone as a Zonity Admin and open the office workspace. The work types are exclusive.
+- **Provider setup.** Create and edit an external Service Provider profile. A Resident can also enroll the same phone as a Zonity Admin and open the office workspace, including its empty unit directory. The work types are exclusive.
 - **Operator workspace.** Sign in with a password, read the overview and provider directory, approve or reject a seeded access request, and save a versioned offering catalog change. Newly created providers appear in the directory.
 - **Geo workspace.** Draw, save, edit, search and reopen polygon boundaries. Export, load and delete local Geo snapshots. The read-only persona can see saved boundaries. Customer discovery uses the same zone records.
 - **Water Can and Bills.** The existing commerce journey covers menu, cart, checkout, provider day view, rescheduling and cancellation. Bills uses the app container, its SQLite store, and the simulated office assignment and roster.
@@ -21,7 +21,7 @@ PLATFORM_REVISION="$(git rev-parse HEAD)"
 PLATFORM_CONTRACT="$(shasum -a 256 docs/openapi/public/api-contract-v1.json | cut -d ' ' -f1)"
 SIMULATOR_IMAGE=localhost/platform-api-simulator:workspace
 
-podman build --pull=never --network=none \
+podman build --no-cache --pull=never --network=none \
   --build-arg NODE_IMAGE=docker.io/library/node:22-alpine \
   --build-arg PLATFORM_REVISION="$PLATFORM_REVISION" \
   --build-arg PLATFORM_CONTRACT_SHA256="$PLATFORM_CONTRACT" \

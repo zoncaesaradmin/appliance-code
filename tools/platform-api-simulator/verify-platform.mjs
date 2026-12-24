@@ -158,6 +158,9 @@ async function officeJourney() {
   await page.goto("/provider");
   await expect(page).toHaveURL(/\/provider\/office$/);
   await expect(page.getByRole("heading", { name: "Cedar Grove", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Units" }).getByRole("combobox", { name: "Layout" })).toBeVisible();
+  const otherZonity = await page.request.get("/api/provider/v1/office/unit-directory?zonity_id=pilot-zonity");
+  assert.equal(otherZonity.status(), 403);
   if (metadata.apps.includes("bills")) {
     await page.getByRole("link", { name: "Bills", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add bill" })).toBeVisible();
@@ -269,7 +272,7 @@ try {
   console.log("Geo registry, edit, snapshot create/load/delete, and read-only permission checks passed.");
   assert.deepEqual((await Promise.all(exchanges)).filter(Boolean).map(error => error.message), []);
   for (const expected of ["operatorLogin", "findNearbyOnboardingZones", "requestCustomerZoneMembership",
-    "listCustomerMemberships", "createProviderProfile", "updateProviderProfile", "setUpZonityOffice",
+    "listCustomerMemberships", "createProviderProfile", "updateProviderProfile", "setUpZonityOffice", "getOfficeUnitDirectory",
     "getOperatorOverview", "reviewOperatorOfferingAccessRequest", "listOperatorProviders", "updateOfferingCatalog",
     "saveGeoZone", "searchGeoZones", "exportGeoSnapshot", "loadGeoSnapshot", "deleteGeoSnapshot"]) {
     assert.ok(validated.has(expected), "Missing validated exchange for " + expected);
