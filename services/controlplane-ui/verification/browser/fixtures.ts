@@ -44,6 +44,7 @@ type Scenario = {
   empty?: boolean;
   failRead?: boolean;
   failRefresh?: boolean;
+  feedbackAlreadySubmitted?: boolean;
   menuConflict?: boolean;
   multipleBusinesses?: boolean;
   failUpdate?: boolean;
@@ -249,6 +250,14 @@ export const test = base.extend<{ arrange: (scenario?: Scenario) => Promise<void
           const { order_id, ...feedback } = request.postDataJSON();
           if (order_id === firstOrder.id) {
             if (failUpdate) { failUpdate = false; return unavailable(); }
+            if (scenario.feedbackAlreadySubmitted) {
+              activity = activity.map(order => order.id === order_id ? {
+                ...order, feedback: { rating: 4, not_served: false, comment: "Feedback from the other tab." }
+              } : order);
+              return route.fulfill({ status: 409, contentType: "application/problem+json", json: {
+                code: "feedback_already_submitted", detail: "Feedback has already been submitted for this order."
+              } });
+            }
             activity = activity.map(order => order.id === order_id ? { ...order, feedback } : order);
             if (scenario.failRefresh) failRead = true;
             return route.fulfill({ status: 204 });

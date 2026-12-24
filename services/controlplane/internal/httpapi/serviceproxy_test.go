@@ -115,6 +115,50 @@ func TestOperatorProxyRequiresPersistedMembership(t *testing.T) {
 	}
 }
 
+func TestOperatorAdvertisementProxyBindsResourceIDs(t *testing.T) {
+	logger, err := logging.New("error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const advertisement = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	for _, tc := range []struct{ method, template, path string }{
+		{http.MethodGet, "/advertisements/{advertisementID}/image", "/advertisements/" + advertisement + "/image"},
+		{http.MethodPut, "/advertisements/{advertisementID}/image", "/advertisements/" + advertisement + "/image"},
+		{http.MethodPatch, "/advertisements/{advertisementID}", "/advertisements/" + advertisement},
+		{http.MethodDelete, "/advertisements/{advertisementID}", "/advertisements/" + advertisement},
+		{http.MethodGet, "/zonities/{zonityID}/advertisements", "/zonities/greenwood/advertisements"},
+		{http.MethodPut, "/zonities/{zonityID}/advertisements", "/zonities/greenwood/advertisements"},
+	} {
+		t.Run(tc.method+tc.template, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != tc.method || r.URL.Path != "/api/operator/v1"+tc.path {
+					t.Errorf("forwarded %s %q", r.Method, r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer upstream.Close()
+			route := ServiceProxyRoute{Method: tc.method, ExternalPath: "/api/v1/operator" + tc.template,
+				UpstreamPath: "/api/operator/v1" + tc.template, Permission: "providers.manage"}
+			handler, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{Name: "offering-svc", BaseURL: upstream.URL}, route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mux := http.NewServeMux()
+			mux.Handle(proxyPattern(route), handler)
+			r := httptest.NewRequest(tc.method, "/api/v1/operator"+tc.path, nil)
+			actor := Principal{OperatorUserID: "staff", OperatorAccountID: "operator-a", OperatorMember: true, Permissions: map[string]bool{"providers.manage": true}}
+			r = r.WithContext(context.WithValue(r.Context(), principalCtxKey{}, actor))
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, r)
+			if w.Code != http.StatusNoContent {
+				t.Fatalf("status %d: %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
 func TestProxyPattern(t *testing.T) {
 	if got := proxyPattern(ServiceProxyRoute{Method: "ANY", ExternalPath: "/inference/{path...}"}); got != "/inference/{path...}" {
 		t.Fatalf("ANY pattern = %q", got)

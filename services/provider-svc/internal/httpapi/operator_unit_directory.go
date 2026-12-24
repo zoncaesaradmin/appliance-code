@@ -9,6 +9,9 @@ import (
 	"appliance-code/sdk/golang/servicehealth"
 )
 
+// Full names can repeat the same long prefix across a published directory.
+const maxUnitDirectoryResponse = 4 << 20
+
 func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
 	if !operatorAudience(r) || !isOperator(r) {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "operator access required")
@@ -50,8 +53,13 @@ func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer response.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(response.Body, maxUnitDirectoryResponse+1))
+	if err != nil || len(payload) > maxUnitDirectoryResponse {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		return
+	}
 	w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.Copy(w, io.LimitReader(response.Body, 1<<20))
+	_, _ = w.Write(payload)
 }

@@ -257,6 +257,13 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     let enrolled = false;
     let multipleAssignments = false;
     let attempts = 0;
+    let directoryWrites = 0;
+    const publishedDirectory = { revision: 1, layout: "apartment", premises: [
+      { id: "building", code: "SB", units: [
+        { id: "first-unit", portion: "001", name: "SB-001" },
+        { id: "second-unit", portion: "002", name: "SB-002" }
+      ] }
+    ] };
     await page.addInitScript(() => {
       Object.assign(window, { ZON_MINI_APPS: [{ id: "bills", title: "Bills", audiences: ["provider", "customer"] }] });
     });
@@ -283,7 +290,13 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     });
     await page.route("**/api/provider/v1/office/unit-directory?*", route => {
       expect(new URL(route.request().url()).searchParams.get("zonity_id")).toBe(zone.id);
-      return route.fulfill({ json: { revision: 0, layout: "", premises: [] } });
+      if (route.request().method() === "PATCH") {
+        expect(route.request().postDataJSON()).toEqual({ revision: 0, layout: "apartment", premises: [
+          { code: "", units: [{ portion: "001" }, { portion: "002" }] }
+        ] });
+        directoryWrites++;
+      }
+      return route.fulfill({ json: directoryWrites ? publishedDirectory : { revision: 0, layout: "", premises: [] } });
     });
     await page.goto("/provider/login");
     await page.getByLabel("Work mobile number").fill("9876543210");
@@ -314,7 +327,23 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await expect(page.getByRole("alert")).toHaveText("Work access is unavailable.");
     await setup.click();
     await expect(page.getByRole("link", { name: "Bills" })).toHaveAttribute("href", `/provider/mini-apps/bills/?zonity_id=${zone.id}`);
-    await expect(page.getByRole("region", { name: "Units" }).getByRole("combobox", { name: "Layout" })).toBeVisible();
+    const editor = page.getByRole("region", { name: "Units" });
+    await editor.getByRole("combobox", { name: "Layout" }).selectOption("apartment");
+    const batch = editor.getByRole("textbox", { name: "New unit codes, one per line" });
+    const add = editor.getByRole("button", { name: "Add to list" });
+    const publish = editor.getByRole("button", { name: "Publish units" });
+    await batch.fill("001");
+    await add.click();
+    await batch.fill("002");
+    await publish.click();
+    await expect(batch).toBeFocused();
+    expect(directoryWrites).toBe(0);
+    await add.click();
+    await publish.click();
+    await expect(editor.getByText("Units published.")).toBeVisible();
+    await editor.getByRole("button", { name: "Review list (2)" }).click();
+    await expect(editor.getByText("SB-001", { exact: true })).toBeVisible();
+    await expect(editor.getByText("SB-002", { exact: true })).toBeVisible();
     await noOverflow(page);
     await accessibility(page);
     await capture(page, `zonity-office-admin-${viewport.width}`);

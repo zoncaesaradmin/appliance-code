@@ -10,7 +10,7 @@ const shortcuts = [
   { href: "/operator/providers", title: "Providers", detail: "View providers and manage Zonity administrators." },
   { href: "/operator/offerings", title: "Products & services", detail: "Set availability by provider type." },
   { href: "/operator/advertisements", title: "Advertisements", detail: "Create an advertisement once and choose the Zonities that show it." },
-  { href: "/operator/units", title: "Units", detail: "Set up flat and plot numbering for a Zonity." }
+  { href: "/operator/units", title: "Units", detail: "Set up and publish unit names for a Zonity." }
 ];
 
 export function OperatorHomePage() {

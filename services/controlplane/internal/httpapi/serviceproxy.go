@@ -104,18 +104,12 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
-			upstreamPath := route.UpstreamPath
-			if strings.Contains(upstreamPath, "{path...}") {
-				upstreamPath = strings.ReplaceAll(upstreamPath, "{path...}", pr.In.PathValue("path"))
-			}
-			if id := pr.In.PathValue("id"); id != "" {
-				upstreamPath = strings.ReplaceAll(upstreamPath, "{id}", url.PathEscape(id))
-			}
 			if route.StripPrefix != "" {
-				upstreamPath = stripProxyPrefix(pr.In.URL.Path, route.StripPrefix)
+				pr.Out.URL.Path = stripProxyPrefix(pr.In.URL.Path, route.StripPrefix)
+				pr.Out.URL.RawPath = ""
+			} else {
+				pr.Out.URL.Path, pr.Out.URL.RawPath = expandProxyPath(route.UpstreamPath, pr.In)
 			}
-			pr.Out.URL.Path = upstreamPath
-			pr.Out.URL.RawPath = upstreamPath
 			pr.Out.Host = target.Host
 			if registration.InternalToken != "" {
 				pr.Out.Header.Set("X-Appliance-Internal-Auth", registration.InternalToken)
@@ -191,6 +185,27 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			})
 		}
 	}), nil
+}
+
+func expandProxyPath(pattern string, r *http.Request) (string, string) {
+	if !strings.Contains(pattern, "{") {
+		return pattern, ""
+	}
+	segments := strings.Split(pattern, "/")
+	escaped := make([]string, len(segments))
+	for i, segment := range segments {
+		if strings.HasPrefix(segment, "{") && strings.HasSuffix(segment, "}") {
+			name, rest := strings.CutSuffix(segment[1:len(segment)-1], "...")
+			segment = r.PathValue(name)
+			segments[i] = segment
+			if rest {
+				escaped[i] = (&url.URL{Path: segment}).EscapedPath()
+				continue
+			}
+		}
+		escaped[i] = url.PathEscape(segment)
+	}
+	return strings.Join(segments, "/"), strings.Join(escaped, "/")
 }
 
 func stripProxyPrefix(path, prefix string) string {

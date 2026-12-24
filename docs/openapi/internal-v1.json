@@ -6351,6 +6351,11 @@
                       },
                       "retired": {
                         "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Complete published unit name from the Zonity's numbering scheme."
                       }
                     }
                   }
@@ -6362,20 +6367,19 @@
       },
       "MemberUnitChoice": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "id",
-          "portion",
-          "premise"
+          "name"
         ],
         "properties": {
           "id": {
             "type": "string"
           },
-          "portion": {
-            "type": "string"
-          },
-          "premise": {
-            "type": "string"
+          "name": {
+            "type": "string",
+            "description": "Complete unit name from the Zonity's numbering scheme.",
+            "example": "SB-001"
           },
           "retired": {
             "type": "boolean"
@@ -6384,40 +6388,18 @@
       },
       "MemberUnitDirectory": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
-          "layout",
-          "premises"
+          "units"
         ],
         "properties": {
-          "layout": {
-            "$ref": "#/components/schemas/UnitDirectoryLayout"
-          },
           "selected": {
             "$ref": "#/components/schemas/MemberUnitChoice"
           },
-          "premises": {
+          "units": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "label",
-                "units"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "units": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MemberUnitChoice"
-                  }
-                }
-              }
+              "$ref": "#/components/schemas/MemberUnitChoice"
             }
           }
         }

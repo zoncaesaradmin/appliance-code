@@ -271,31 +271,24 @@ components:
                     id: {type: string, description: Omit for a new unit.}
                     portion: {type: string, minLength: 1, maxLength: 32}
                     retired: {type: boolean}
+                    name: {type: string, readOnly: true, description: Complete published unit name from the Zonity's numbering scheme.}
     MemberUnitChoice:
       type: object
-      required: [id, portion, premise]
+      additionalProperties: false
+      required: [id, name]
       properties:
         id: {type: string}
-        portion: {type: string}
-        premise: {type: string}
+        name: {type: string, description: Complete unit name from the Zonity's numbering scheme., example: SB-001}
         retired: {type: boolean}
     MemberUnitDirectory:
       type: object
-      required: [layout, premises]
+      additionalProperties: false
+      required: [units]
       properties:
-        layout: {$ref: '#/components/schemas/UnitDirectoryLayout'}
         selected: {$ref: '#/components/schemas/MemberUnitChoice'}
-        premises:
+        units:
           type: array
-          items:
-            type: object
-            required: [id, label, units]
-            properties:
-              id: {type: string}
-              label: {type: string}
-              units:
-                type: array
-                items: {$ref: '#/components/schemas/MemberUnitChoice'}
+          items: {$ref: '#/components/schemas/MemberUnitChoice'}
     MemberUnitSelection:
       type: object
       additionalProperties: false

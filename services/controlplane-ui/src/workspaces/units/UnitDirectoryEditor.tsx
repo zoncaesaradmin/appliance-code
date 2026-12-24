@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { components } from "../../openapi-types";
 import { requestWithSession } from "../../platform/api/session";
 import { requestJSON, type RequestOptions } from "../../platform/api/transport";
@@ -7,10 +7,8 @@ import { useAction, useResource } from "../../platform/useResource";
 
 type Directory = components["schemas"]["ZonityUnitDirectory"];
 type Premise = Directory["premises"][number];
-
-function emptyPremise(): Premise {
-  return { code: "", label: "", units: [] };
-}
+type DraftPremise = Premise & { draftID?: number };
+type DraftDirectory = Omit<Directory, "premises"> & { premises: DraftPremise[] };
 
 export function UnitDirectoryEditor({ zonity, audience }: { zonity: string; audience: "operator" | "office" }) {
   const query = new URLSearchParams({ zonity_id: zonity });
@@ -19,15 +17,18 @@ export function UnitDirectoryEditor({ zonity, audience }: { zonity: string; audi
     : requestJSON<Directory>("", `/api/provider/v1/office/unit-directory?${query}`, { ...options, credentials: "same-origin" });
   const resource = useResource(signal => request({ signal }), { key: [audience === "office" ? "provider" : audience, "unit-directory", zonity] });
   const action = useAction();
-  const [draft, setDraft] = useState<Directory>();
+  const [draft, setDraft] = useState<DraftDirectory>();
+  const nextDraftID = useRef(0);
   const saved = resource.data;
-  const directory = draft ?? saved;
+  const directory: DraftDirectory | undefined = draft ?? saved;
   const stale = !!draft && !!saved && draft.revision !== saved.revision;
   const apartment = directory?.layout !== "plotted";
   const groupLabel = apartment ? "Building" : "Plot or house";
-  const unitLabel = apartment ? "Flat" : "Portion";
+  function emptyPremise(): DraftPremise {
+    return { draftID: nextDraftID.current++, code: "", units: [] };
+  }
 
-  function editPremise(index: number, premise: Premise) {
+  function editPremise(index: number, premise: DraftPremise) {
     if (!directory) return;
     setDraft({ ...directory, premises: directory.premises.map((item, position) => position === index ? premise : item) });
   }
@@ -38,7 +39,13 @@ export function UnitDirectoryEditor({ zonity, audience }: { zonity: string; audi
     {directory && <form className="workspace-form" onSubmit={event => {
       event.preventDefault();
       if (!draft || stale) return;
-      void action.run(() => request({ method: "PATCH", body: draft }), published => {
+      const body: Directory = {
+        ...draft,
+        premises: draft.premises.map(({ id, code, label, units }) => ({
+          id, code, label, units: units.map(({ id, portion, retired }) => ({ id, portion, retired }))
+        }))
+      };
+      void action.run(() => request({ method: "PATCH", body }), published => {
         resource.setData(published);
         setDraft(undefined);
       }, "Units published.", () => resource.retry());
@@ -49,8 +56,8 @@ export function UnitDirectoryEditor({ zonity, audience }: { zonity: string; audi
           setDraft({ ...directory, layout, premises: directory.premises.length ? directory.premises : [emptyPremise()] });
         }}><option value="">Choose apartment or plotted layout</option><option value="apartment">Apartment</option><option value="plotted">Plotted</option></select>
       </label>}
-      {directory.premises.map((premise, index) => <PremiseEditor key={premise.id ?? index} premise={premise}
-        groupLabel={groupLabel} unitLabel={unitLabel} singleApartment={apartment && directory.premises.length === 1}
+      {directory.premises.map((premise, index) => <PremiseEditor key={premise.id ?? premise.draftID} premise={premise}
+        groupLabel={groupLabel} published={!draft}
         disabled={action.working} onChange={next => editPremise(index, next)}
         onRemove={premise.id || directory.premises.length === 1 ? undefined : () => setDraft({
           ...directory, premises: directory.premises.filter((_, position) => position !== index)
@@ -70,37 +77,41 @@ export function UnitDirectoryEditor({ zonity, audience }: { zonity: string; audi
   </section>;
 }
 
-function PremiseEditor({ premise, groupLabel, unitLabel, singleApartment, disabled, onChange, onRemove }: {
-  premise: Premise; groupLabel: string; unitLabel: string; singleApartment: boolean; disabled: boolean;
-  onChange: (value: Premise) => void; onRemove?: () => void;
+function PremiseEditor({ premise, groupLabel, published, disabled, onChange, onRemove }: {
+  premise: DraftPremise; groupLabel: string; published: boolean; disabled: boolean;
+  onChange: (value: DraftPremise) => void; onRemove?: () => void;
 }) {
+  const batchEntry = useRef<HTMLTextAreaElement>(null);
   const [newUnits, setNewUnits] = useState("");
   const [showUnits, setShowUnits] = useState(false);
   const inputCodes = newUnits.split("\n").map(value => value.trim()).filter(Boolean);
-  const prefix = premise.code.trim() || premise.label?.trim() || (singleApartment ? "SB" : "");
+
+  function updateBatch(value: string) {
+    batchEntry.current?.setCustomValidity(value.trim() ? "Add these units to the list before publishing." : "");
+    setNewUnits(value);
+  }
+
   function changeUnit(index: number, patch: Partial<Premise["units"][number]>) {
     onChange({ ...premise, units: premise.units.map((unit, position) => position === index ? { ...unit, ...patch } : unit) });
   }
 
   return <fieldset className="workspace-form" disabled={disabled}>
-    <legend>{premise.label || prefix || groupLabel}</legend>
+    <legend>{premise.label || premise.code || groupLabel}</legend>
     <label className="workspace-field">{groupLabel} name
       <input className="workspace-input" maxLength={100} value={premise.label ?? ""}
         onChange={event => onChange({ ...premise, label: event.target.value })} />
     </label>
     <label className="workspace-field">{groupLabel} code
       <input className="workspace-input" maxLength={64} value={premise.code}
-        placeholder={singleApartment ? "SB if unnamed" : undefined}
         onChange={event => onChange({ ...premise, code: event.target.value })} />
     </label>
-    {prefix && premise.units[0]?.portion && <p>Example <strong>{prefix}-{premise.units[0].portion}</strong></p>}
-    <label className="workspace-field">New {unitLabel.toLowerCase()} numbers, one per line
-      <textarea className="workspace-input" rows={3} value={newUnits} maxLength={82500}
-        onChange={event => setNewUnits(event.target.value)} />
+    <label className="workspace-field">New unit codes, one per line
+      <textarea ref={batchEntry} className="workspace-input" rows={3} value={newUnits} maxLength={82500}
+        onChange={event => updateBatch(event.target.value)} />
     </label>
     <div className="workspace-actions">
       <button type="button" className="button button--secondary" disabled={!inputCodes.length}
-        onClick={() => { onChange({ ...premise, units: [...premise.units, ...inputCodes.map(portion => ({ portion }))] }); setNewUnits(""); setShowUnits(true); }}>
+        onClick={() => { onChange({ ...premise, units: [...premise.units, ...inputCodes.map(portion => ({ portion }))] }); updateBatch(""); setShowUnits(true); }}>
         Add to list
       </button>
       {!!premise.units.length && <button type="button" className="button button--secondary"
@@ -110,7 +121,8 @@ function PremiseEditor({ premise, groupLabel, unitLabel, singleApartment, disabl
       {onRemove && <button type="button" className="button button--secondary" onClick={onRemove}>Remove {groupLabel.toLowerCase()}</button>}
     </div>
     {showUnits && <ul className="workspace-list">{premise.units.map((unit, index) => <li className="workspace-actions" key={unit.id ?? index}>
-      <label className="workspace-field">{unitLabel}
+      {published && unit.name && <strong>{unit.name}</strong>}
+      <label className="workspace-field">Unit code
         <input className="workspace-input" required maxLength={32} value={unit.portion}
           onChange={event => changeUnit(index, { portion: event.target.value })} />
       </label>

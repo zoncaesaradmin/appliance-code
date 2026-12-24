@@ -27,7 +27,7 @@ export interface ActiveMembership {
 	zone_type?: "residential" | "commercial";
   membership_type?: MembershipType;
   has_unit_directory?: boolean;
-  unit_portion?: string;
+  unit_name?: string;
 }
 
 function normalizeMemberships(value: unknown): ActiveMembership[] {
@@ -40,11 +40,11 @@ function normalizeMemberships(value: unknown): ActiveMembership[] {
     const operatorAccountID = typeof raw.operator_account_id === "string" ? raw.operator_account_id.trim() : "";
     const zoneType = raw.zone_type === "residential" || raw.zone_type === "commercial" ? raw.zone_type : undefined;
     const membershipType = raw.membership_type === "resident" || raw.membership_type === "non_resident" ? raw.membership_type : undefined;
-    const unitPortion = typeof raw.unit_portion === "string" ? raw.unit_portion.trim() : "";
+    const unitName = typeof raw.unit_name === "string" ? raw.unit_name : undefined;
     return zoneID && name ? [{ zone_id: zoneID, name,
       ...(operatorAccountID ? { operator_account_id: operatorAccountID } : {}),
       ...(zoneType ? { zone_type: zoneType } : {}), ...(membershipType ? { membership_type: membershipType } : {}),
-      ...(raw.has_unit_directory === true ? { has_unit_directory: true } : {}), ...(unitPortion ? { unit_portion: unitPortion } : {}) }] : [];
+      ...(raw.has_unit_directory === true ? { has_unit_directory: true } : {}), ...(unitName ? { unit_name: unitName } : {}) }] : [];
   });
 }
 

@@ -18,14 +18,14 @@ export function MemberUnitControl({ membership }: { membership: ActiveMembership
   if (!membership.has_unit_directory) return null;
   return <>
     <button type="button" className="button button--secondary" aria-haspopup="dialog"
-      aria-label={membership.unit_portion ? `${membership.unit_portion}, your unit in ${membership.name}` : `Your unit in ${membership.name}`}
+      aria-label={membership.unit_name ? `${membership.unit_name}, your unit in ${membership.name}` : `Your unit in ${membership.name}`}
       onClick={event => setOpener(event.currentTarget)}>
-      {membership.unit_portion ?? "Your unit"}
+      {membership.unit_name ?? "Your unit"}
     </button>
     {opener && <MemberUnitPicker membership={membership} opener={opener}
       close={() => setOpener(undefined)} onSaved={unit => {
         memberships.update(current => ({ ...current, memberships: current.memberships.map(item =>
-          zonityKey(item) === zonityKey(membership) ? { ...item, unit_portion: unit.portion } : item) }));
+          zonityKey(item) === zonityKey(membership) ? { ...item, unit_name: unit.name } : item) }));
         setOpener(undefined);
       }} />}
   </>;
@@ -38,17 +38,11 @@ function MemberUnitPicker({ membership, opener, close, onSaved }: {
   const directory = useResource(signal => requestJSON<Directory>("", path, { signal, credentials: "same-origin" }),
     { key: ["customer", "unit-directory", membership.operator_account_id ?? "", membership.zone_id] });
   const action = useAction();
-  const [premiseID, setPremiseID] = useState("");
   const [unitID, setUnitID] = useState("");
-  const [visiblePremises, setVisiblePremises] = useState(tilesPerPage);
   const [visibleUnits, setVisibleUnits] = useState(tilesPerPage);
-  const groups = directory.data?.premises ?? [];
+  const units = directory.data?.units ?? [];
   const saved = directory.data?.selected;
-  const premise = groups.length === 1 ? groups[0] :
-    groups.find(group => group.id === premiseID) ?? (!premiseID ? groups.find(group => group.units.some(unit => unit.id === saved?.id)) : undefined);
-  const selected = premise?.units.find(unit => unit.id === (unitID || saved?.id));
-  const apartment = directory.data?.layout === "apartment";
-  const unitLabel = apartment ? "Flat" : "Portion";
+  const selected = units.find(unit => unit.id === (unitID || saved?.id));
 
   return <WorkspaceDialog title="Your unit" subtitle={membership.name} opener={opener} onDismiss={close} busy={action.working}
     actions={selected && <button type="button" className="button button--primary" disabled={action.working || !!directory.error}
@@ -58,30 +52,18 @@ function MemberUnitPicker({ membership, opener, close, onSaved }: {
         directory.update(data => ({ ...data, selected: unit }));
         onSaved(unit);
       }, "Unit saved.", () => directory.retry())}>
-      Confirm {selected.portion}
+      Confirm {selected.name}
     </button>}>
-    <ResourceState {...directory} label="units" empty={directory.data && !groups.length ? "Units aren’t listed yet." : undefined} />
-    {saved?.retired && <p>{unitLabel} {saved.portion} is no longer listed. Choose your current unit.</p>}
-    {groups.length > 1 && <fieldset className="unit-directory-choices">
-      <legend>{apartment ? "Building" : "Plot or house"}</legend>
-      <div className="unit-directory-tiles unit-directory-tiles--groups">
-        {groups.slice(0, visiblePremises).map(group => <button key={group.id} type="button"
-          className="button button--secondary" aria-pressed={premise?.id === group.id} disabled={action.working}
-          onClick={() => { setPremiseID(group.id); setUnitID(""); setVisibleUnits(tilesPerPage); }}>
-          {group.label}
-        </button>)}
-      </div>
-      {groups.length > visiblePremises && <button type="button" className="button button--secondary"
-        onClick={() => setVisiblePremises(count => count + tilesPerPage)}>More {apartment ? "buildings" : "plots"}</button>}
-    </fieldset>}
-    {premise && <fieldset className="unit-directory-choices">
-      <legend>{unitLabel}</legend>
+    <ResourceState {...directory} label="units" empty={directory.data && !units.length ? "Units aren’t listed yet." : undefined} />
+    {saved?.retired && <p>{saved.name} is no longer listed. Choose your current unit.</p>}
+    {!!units.length && <fieldset className="unit-directory-choices">
+      <legend className="sr-only">Units</legend>
       <div className="unit-directory-tiles">
-        {premise.units.slice(0, visibleUnits).map(unit => <button key={unit.id} type="button" className="button button--secondary"
-          aria-pressed={selected?.id === unit.id} disabled={action.working} onClick={() => setUnitID(unit.id)}>{unit.portion}</button>)}
+        {units.slice(0, visibleUnits).map(unit => <button key={unit.id} type="button" className="button button--secondary"
+          aria-pressed={selected?.id === unit.id} disabled={action.working} onClick={() => setUnitID(unit.id)}>{unit.name}</button>)}
       </div>
-      {premise.units.length > visibleUnits && <button type="button" className="button button--secondary"
-        onClick={() => setVisibleUnits(count => count + tilesPerPage)}>More {apartment ? "flats" : "portions"}</button>}
+      {units.length > visibleUnits && <button type="button" className="button button--secondary"
+        onClick={() => setVisibleUnits(count => count + tilesPerPage)}>More units</button>}
     </fieldset>}
     <ActionFeedback {...action} workingLabel="Saving your unit…" />
   </WorkspaceDialog>;

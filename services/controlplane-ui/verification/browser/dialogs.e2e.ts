@@ -273,28 +273,28 @@ test("customer dialog keeps actions reachable while a long locality list scrolls
 });
 
 for (const viewport of [{ width: 320, height: 720 }, { width: 1440, height: 900 }]) {
-  test(`members select a flat in an unnamed building at ${viewport.width}px`, async ({ page, arrange }) => {
+  test(`members select and retain the complete unit name at ${viewport.width}px`, async ({ page, arrange }) => {
     await arrange();
     await page.setViewportSize(viewport);
-    const flat = { id: "flat-001", premise: "SB", portion: "001" };
-    let selected: typeof flat | undefined;
+    const unit = { id: "unit-001", name: "SB-001" };
+    let selected: typeof unit | undefined;
     let failedRead = false;
     await page.route("**/api/app/v1/onboarding/memberships", route => route.fulfill({ json: { memberships: [
       { zone_id: "greenwood", operator_account_id: "test-operator", zone_type: "residential", membership_type: "resident",
-        name: locality, has_unit_directory: true, unit_portion: selected?.portion }
+        name: locality, has_unit_directory: true, unit_name: selected?.name }
     ] } }));
     await page.route("**/api/app/v1/onboarding/units?*", route => {
       expect(new URL(route.request().url()).searchParams.get("zonity_id")).toBe("greenwood");
       if (route.request().method() === "PUT") {
-        expect(route.request().postDataJSON()).toEqual({ unit_id: flat.id });
-        selected = flat;
+        expect(route.request().postDataJSON()).toEqual({ unit_id: unit.id });
+        selected = unit;
         return route.fulfill({ json: selected });
       }
       if (!failedRead) {
         failedRead = true;
         return route.fulfill({ status: 503, json: { detail: "The unit directory is unavailable." } });
       }
-      return route.fulfill({ json: { layout: "apartment", premises: [{ id: "building", label: "SB", units: [flat] }], selected } });
+      return route.fulfill({ json: { units: [unit, { id: "other-001", name: "Maple-001" }], selected } });
     });
 
     await page.goto("/app/memberships");
@@ -302,17 +302,18 @@ for (const viewport of [{ width: 320, height: 720 }, { width: 1440, height: 900 
     await opener.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Your unit" });
     await dialog.getByRole("button", { name: /retry units/i }).click();
-    await expect(dialog.getByRole("group", { name: "Building" })).toHaveCount(0);
-    await expect(dialog).not.toContainText(/\bSB\b/);
-    const tile = dialog.getByRole("button", { name: "001", exact: true });
+    await expect(dialog.getByRole("group", { name: "Units" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "001", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Maple-001", exact: true })).toBeVisible();
+    const tile = dialog.getByRole("button", { name: "SB-001", exact: true });
     await expect(tile).toHaveCSS("min-block-size", "44px");
     await tile.click();
-    const confirm = dialog.getByRole("button", { name: "Confirm 001", exact: true });
+    const confirm = dialog.getByRole("button", { name: "Confirm SB-001", exact: true });
     await checkDialog(page, dialog, confirm);
-    await capture(page, `unnamed-building-flat-picker-${viewport.width}`);
+    await capture(page, `complete-unit-name-picker-${viewport.width}`);
     await confirm.press("Enter");
-    await checkFocusReturn(dialog, page.getByRole("button", { name: `001, your unit in ${locality}` }));
+    await checkFocusReturn(dialog, page.getByRole("button", { name: `SB-001, your unit in ${locality}` }));
     await page.reload();
-    await expect(page.getByRole("button", { name: `001, your unit in ${locality}` })).toHaveText("001");
+    await expect(page.getByRole("button", { name: `SB-001, your unit in ${locality}` })).toHaveText("SB-001");
   });
 }

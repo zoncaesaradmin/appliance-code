@@ -1332,30 +1332,21 @@
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
       },
-      "UnitDirectoryLayout": {
-        "type": "string",
-        "enum": [
-          "",
-          "apartment",
-          "plotted"
-        ]
-      },
       "MemberUnitChoice": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "id",
-          "portion",
-          "premise"
+          "name"
         ],
         "properties": {
           "id": {
             "type": "string"
           },
-          "portion": {
-            "type": "string"
-          },
-          "premise": {
-            "type": "string"
+          "name": {
+            "type": "string",
+            "description": "Complete unit name from the Zonity's numbering scheme.",
+            "example": "SB-001"
           },
           "retired": {
             "type": "boolean"
@@ -1364,40 +1355,18 @@
       },
       "MemberUnitDirectory": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
-          "layout",
-          "premises"
+          "units"
         ],
         "properties": {
-          "layout": {
-            "$ref": "#/components/schemas/UnitDirectoryLayout"
-          },
           "selected": {
             "$ref": "#/components/schemas/MemberUnitChoice"
           },
-          "premises": {
+          "units": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "label",
-                "units"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "units": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MemberUnitChoice"
-                  }
-                }
-              }
+              "$ref": "#/components/schemas/MemberUnitChoice"
             }
           }
         }
@@ -2471,9 +2440,9 @@
                             "type": "boolean",
                             "description": "A unit directory has been published for this Zonity."
                           },
-                          "unit_portion": {
+                          "unit_name": {
                             "type": "string",
-                            "description": "The member's selected active flat or portion identifier when present."
+                            "description": "Complete name of the member's selected active unit, when present."
                           },
                           "name": {
                             "type": "string"
@@ -3276,7 +3245,7 @@
                     "maxLength": 500
                   }
                 },
-                "description": "At least one of rating, not_served, or a nonblank comment is required. Only the owner of a completed order may submit feedback."
+                "description": "At least one of rating, not_served, or a nonblank comment is required. Only the owner of a completed order may submit feedback, once per order."
               }
             }
           }
@@ -3317,6 +3286,16 @@
           },
           "404": {
             "description": "Completed order not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Feedback has already been submitted for this order (feedback_already_submitted).",
             "content": {
               "application/problem+json": {
                 "schema": {

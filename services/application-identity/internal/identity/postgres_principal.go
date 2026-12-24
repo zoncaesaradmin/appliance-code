@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"appliance-code/sdk/golang/approval"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -9,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"appliance-code/sdk/golang/approval"
+	"appliance-code/sdk/golang/unitlocator"
 )
 
 func (s *PostgresStore) CreateDiscoveryLink(ctx context.Context, tokenHash [32]byte, principal Principal, expires time.Time) error {
@@ -50,16 +52,17 @@ func (s *PostgresStore) EnsureZoneReference(ctx context.Context, zoneOperatorAcc
 func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, operatorAccountID string) ([]ActiveMembership, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.operator_account_id, m.zone_id, z.zone_type, COALESCE(m.membership_type, ''),
-		       d.zone_id IS NOT NULL, COALESCE((
-		           SELECT unit ->> 'portion'
-		           FROM jsonb_array_elements(d.directory -> 'premises') AS premise
-		           CROSS JOIN LATERAL jsonb_array_elements(premise -> 'units') AS unit
-		           WHERE unit ->> 'id' = m.unit_id AND unit ->> 'retired' IS DISTINCT FROM 'true'
-		           LIMIT 1
-		       ), '')
+		       d.zone_id IS NOT NULL, selected.premise_code, selected.portion_code
 		FROM identity_zone_memberships m
 		JOIN identity_zones z ON z.id = m.zone_id
 		LEFT JOIN identity_unit_directories d ON d.operator_account_id = z.operator_account_id AND d.zone_id = z.id AND z.zone_type = 'residential'
+		LEFT JOIN LATERAL (
+		    SELECT premise ->> 'code' AS premise_code, unit ->> 'portion' AS portion_code
+		    FROM jsonb_array_elements(d.directory -> 'premises') AS premise
+		    CROSS JOIN LATERAL jsonb_array_elements(premise -> 'units') AS unit
+		    WHERE unit ->> 'id' = m.unit_id AND unit ->> 'retired' IS DISTINCT FROM 'true'
+		    LIMIT 1
+		) selected ON true
 		WHERE m.user_id = $1 AND m.operator_account_id = $2 AND m.status = 'active'
 		ORDER BY m.joined_at ASC, m.zone_id ASC`, userID, operatorAccountID)
 	if err != nil {
@@ -69,9 +72,16 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 	memberships := make([]ActiveMembership, 0)
 	for rows.Next() {
 		var membership ActiveMembership
+		var premise, portion sql.NullString
 		if err := rows.Scan(&membership.OperatorAccountID, &membership.ZoneID, &membership.ZoneType, &membership.MembershipType,
-			&membership.HasUnitDirectory, &membership.UnitPortion); err != nil {
+			&membership.HasUnitDirectory, &premise, &portion); err != nil {
 			return nil, fmt.Errorf("scan active membership: %w", err)
+		}
+		if premise.Valid || portion.Valid {
+			membership.UnitName, err = unitlocator.Format(premise.String, portion.String)
+			if err != nil {
+				return nil, fmt.Errorf("format membership unit name: %w", err)
+			}
 		}
 		memberships = append(memberships, membership)
 	}

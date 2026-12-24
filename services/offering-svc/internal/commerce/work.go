@@ -20,6 +20,9 @@ type FeedbackInput struct {
 	OrderID string `json:"order_id"`
 	OrderFeedback
 }
+
+var ErrFeedbackAlreadySubmitted = errors.New("feedback already submitted")
+
 type WorkOrder struct {
 	ID             string               `json:"id"`
 	PurchaseID     string               `json:"purchase_id"`
@@ -223,7 +226,7 @@ func (s *PostgresStore) purchaseOrders(ctx context.Context, user, provider strin
 	return out, rows.Err()
 }
 
-// SaveFeedback accepts a report only for the customer's own completed order.
+// SaveFeedback accepts one report for the customer's own completed order.
 func (s *PostgresStore) SaveFeedback(ctx context.Context, user string, in FeedbackInput) error {
 	account := foundation.OperatorAccount(ctx)
 	in.Comment = strings.TrimSpace(in.Comment)
@@ -232,20 +235,25 @@ func (s *PostgresStore) SaveFeedback(ctx context.Context, user string, in Feedba
 		(in.Rating == nil && !in.NotServed && in.Comment == "") {
 		return foundation.ErrInvalid
 	}
-	result, err := s.db.ExecContext(ctx, `INSERT INTO offering_order_feedback(order_id,rating,not_served,comment)
- SELECT o.id,$4,$5,$6 FROM offering_orders o
- WHERE o.id=$1 AND o.operator_account_id=$2 AND o.user_id=$3 AND o.status='fulfilled'
- ON CONFLICT(order_id) DO UPDATE SET rating=excluded.rating,not_served=excluded.not_served,comment=excluded.comment,updated_at=now()`,
-		in.OrderID, account, user, in.Rating, in.NotServed, in.Comment)
+	var eligible, inserted bool
+	err := s.db.QueryRowContext(ctx, `WITH eligible_order AS (
+ SELECT id FROM offering_orders
+ WHERE id=$1 AND operator_account_id=$2 AND user_id=$3 AND status='fulfilled'
+ ), submitted_feedback AS (
+ INSERT INTO offering_order_feedback(order_id,rating,not_served,comment)
+ SELECT id,$4,$5,$6 FROM eligible_order
+ ON CONFLICT(order_id) DO NOTHING RETURNING order_id
+ )
+ SELECT EXISTS (SELECT 1 FROM eligible_order), EXISTS (SELECT 1 FROM submitted_feedback)`,
+		in.OrderID, account, user, in.Rating, in.NotServed, in.Comment).Scan(&eligible, &inserted)
 	if err != nil {
 		return err
 	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
+	if !eligible {
 		return foundation.ErrNotFound
+	}
+	if !inserted {
+		return ErrFeedbackAlreadySubmitted
 	}
 	return nil
 }

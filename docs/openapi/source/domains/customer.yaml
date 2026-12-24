@@ -273,9 +273,9 @@ paths:
                         has_unit_directory:
                           type: boolean
                           description: A unit directory has been published for this Zonity.
-                        unit_portion:
+                        unit_name:
                           type: string
-                          description: The member's selected active flat or portion identifier when present.
+                          description: Complete name of the member's selected active unit, when present.
                         name:
                           type: string
         '401':

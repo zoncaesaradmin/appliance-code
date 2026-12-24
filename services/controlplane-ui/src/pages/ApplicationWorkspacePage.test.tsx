@@ -770,7 +770,7 @@ it("collapses and reopens each customer menu item without changing the cart", as
 });
 
 
-it("offers optional feedback only after completion, including reporting an order not served", async () => {
+it("shows submitted feedback as read-only on a completed order", async () => {
   const order = { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", purchase_id: "receipt", provider_name: "Provider", created_at: "2026-12-10T14:30:00Z", offering_name: "Water", status: "fulfilled", currency: "INR", total_minor: 3000, lines: [] };
   commerce.activity.mockResolvedValue({ orders: [order] });
   commerce.saveFeedback.mockImplementation(async () => {
@@ -791,5 +791,6 @@ it("offers optional feedback only after completion, including reporting an order
   await act(async () => element.querySelector("form")!.requestSubmit());
   expect(commerce.saveFeedback).toHaveBeenCalledWith({ order_id: order.id, rating: 1, not_served: true, comment: "Not delivered" });
   expect(element.textContent).toContain("Feedback saved.");
-  expect(element.textContent).toContain("Edit feedback");
+  expect(element.querySelector(".order-feedback__saved")?.textContent).toBe("Feedback submitted1 / 5Order not servedNot delivered");
+  expect(element.querySelector(".order-feedback button, .order-feedback form")).toBeNull();
 });

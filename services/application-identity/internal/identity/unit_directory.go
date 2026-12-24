@@ -38,63 +38,74 @@ type directoryUnit struct {
 	ID      string `json:"id,omitempty"`
 	Portion string `json:"portion"`
 	Retired bool   `json:"retired,omitempty"`
+	Name    string `json:"name,omitempty"`
 }
 
 type memberUnit struct {
 	ID      string `json:"id"`
-	Portion string `json:"portion"`
-	Premise string `json:"premise"`
+	Name    string `json:"name"`
 	Retired bool   `json:"retired,omitempty"`
 }
 
 type memberUnitDirectory struct {
-	Layout   string              `json:"layout"`
-	Premises []memberUnitPremise `json:"premises"`
-	Selected *memberUnit         `json:"selected,omitempty"`
+	Units    []memberUnit `json:"units"`
+	Selected *memberUnit  `json:"selected,omitempty"`
 }
 
-type memberUnitPremise struct {
-	ID    string       `json:"id"`
-	Label string       `json:"label"`
-	Units []memberUnit `json:"units"`
-}
-
-func (p unitPremise) displayLabel() string {
-	if p.Label != "" {
-		return p.Label
+func (p unitPremise) memberUnit(unit directoryUnit) (memberUnit, error) {
+	name, err := unitlocator.Format(p.Code, unit.Portion)
+	if err != nil {
+		return memberUnit{}, err
 	}
-	return p.Code
+	return memberUnit{ID: unit.ID, Name: name, Retired: unit.Retired}, nil
 }
 
-func (d unitDirectory) memberView(selectedID string) memberUnitDirectory {
-	view := memberUnitDirectory{Layout: d.Layout, Premises: []memberUnitPremise{}}
+func (d *unitDirectory) includePublishedNames() error {
+	for i := range d.Premises {
+		premise := &d.Premises[i]
+		for j := range premise.Units {
+			unit := &premise.Units[j]
+			name, err := unitlocator.Format(premise.Code, unit.Portion)
+			if err != nil {
+				return err
+			}
+			unit.Name = name
+		}
+	}
+	return nil
+}
+
+func (d unitDirectory) memberView(selectedID string) (memberUnitDirectory, error) {
+	view := memberUnitDirectory{Units: []memberUnit{}}
 	for _, premise := range d.Premises {
-		group := memberUnitPremise{ID: premise.ID, Label: premise.displayLabel()}
 		for _, unit := range premise.Units {
-			choice := memberUnit{ID: unit.ID, Portion: unit.Portion, Premise: group.Label, Retired: unit.Retired}
+			if unit.Retired && unit.ID != selectedID {
+				continue
+			}
+			choice, err := premise.memberUnit(unit)
+			if err != nil {
+				return memberUnitDirectory{}, err
+			}
 			if choice.ID == selectedID {
 				view.Selected = &choice
 			}
 			if !unit.Retired {
-				group.Units = append(group.Units, choice)
+				view.Units = append(view.Units, choice)
 			}
 		}
-		if len(group.Units) > 0 {
-			view.Premises = append(view.Premises, group)
-		}
 	}
-	return view
+	return view, nil
 }
 
-func (d unitDirectory) findUnit(id string) (memberUnit, bool) {
+func (d unitDirectory) findActiveMemberUnit(id string) (memberUnit, error) {
 	for _, premise := range d.Premises {
 		for _, unit := range premise.Units {
 			if unit.ID == id && !unit.Retired {
-				return memberUnit{ID: id, Portion: unit.Portion, Premise: premise.displayLabel()}, true
+				return premise.memberUnit(unit)
 			}
 		}
 	}
-	return memberUnit{}, false
+	return memberUnit{}, errUnitUnavailable
 }
 
 // prepareUnitDirectory retains issued identifiers and requires an explicit
@@ -137,12 +148,10 @@ func prepareUnitDirectory(current, next unitDirectory) (unitDirectory, error) {
 				premise.Code = singleBuildingCode
 			}
 		}
-		code, err := unitlocator.New(premise.Code, "1")
-		if err != nil || len(code.Premise()) > 64 || len(premise.Label) > 100 ||
+		if len(premise.Code) > 64 || len(premise.Label) > 100 ||
 			strings.ContainsFunc(premise.Label, unicode.IsControl) {
 			return unitDirectory{}, errInvalidUnitDirectory
 		}
-		premise.Code = code.Premise()
 		key := strings.ToUpper(premise.Code)
 		if _, duplicate := prefixes[key]; duplicate {
 			return unitDirectory{}, errInvalidUnitDirectory
@@ -156,6 +165,7 @@ func prepareUnitDirectory(current, next unitDirectory) (unitDirectory, error) {
 		portions := make(map[string]struct{}, len(premise.Units))
 		for j := range premise.Units {
 			unit := &premise.Units[j]
+			unit.Name = "" // Published names are derived for responses from the saved codes.
 			if unit.ID == "" {
 				unit.ID = rand.Text()
 			} else if _, exists := oldUnits[unit.ID]; !exists {

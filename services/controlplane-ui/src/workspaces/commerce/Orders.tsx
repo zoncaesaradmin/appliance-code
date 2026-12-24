@@ -274,10 +274,13 @@ function OrderListContent({ resource, loadMore, provider, timeZone, canFulfill =
           </div>}
           {!provider && order.status === "fulfilled" && <CustomerFeedback key={order.id} order={order}
             readPending={resource.refreshing || !!resource.error} onSaved={async feedback => {
-            const applyFeedback = (items: Order[]) => items.map(item => item.id === order.id ? { ...item, feedback } : item);
-            resource.update(current => current && { ...current, orders: applyFeedback(current.orders) });
-            setPages(current => current.map(page => ({ ...page, orders: applyFeedback(page.orders) })));
+            if (feedback) {
+              const applyFeedback = (items: Order[]) => items.map(item => item.id === order.id ? { ...item, feedback } : item);
+              resource.update(current => current && { ...current, orders: applyFeedback(current.orders) });
+              setPages(current => current.map(page => ({ ...page, orders: applyFeedback(page.orders) })));
+            }
             await resource.invalidate([customerResources.orders], false, false);
+            if (!feedback && pages.length) return refreshOrders();
             return resource.reconcile();
           }} />}
         </div>
@@ -351,54 +354,69 @@ function WaterDeliveryForm({ order, saving, onCancel, onConfirm }: {
   </form>;
 }
 
-function FeedbackDetails({ feedback }: { feedback: NonNullable<Order["feedback"]> }) {
+function FeedbackDetails({ feedback, title = "Customer feedback", summaryRef }: {
+  feedback: Order["feedback"]; title?: string; summaryRef?: React.Ref<HTMLElement>;
+}) {
   return <div className="order-feedback__saved">
-    <strong>Customer feedback</strong>
-    {feedback.rating && <span>{feedback.rating} / 5</span>}
-    {feedback.not_served && <span>Order not served</span>}
-    {feedback.comment && <p>{feedback.comment}</p>}
+    <strong ref={summaryRef} tabIndex={summaryRef ? -1 : undefined}>{title}</strong>
+    {feedback?.rating && <span>{feedback.rating} / 5</span>}
+    {feedback?.not_served && <span>Order not served</span>}
+    {feedback?.comment && <p>{feedback.comment}</p>}
   </div>;
 }
 
 function CustomerFeedback({ order, readPending, onSaved }: {
   order: Order;
   readPending: boolean;
-  onSaved: (feedback: NonNullable<Order["feedback"]>) => Promise<unknown>;
+  onSaved: (feedback: Order["feedback"]) => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState(false);
-  const editButton = useRef<HTMLButtonElement>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const submitted = confirmed || !!order.feedback;
+  const giveFeedbackButton = useRef<HTMLButtonElement>(null);
+  const submittedSummary = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
-      editButton.current?.focus();
+      (submitted ? submittedSummary : giveFeedbackButton).current?.focus();
     }
-  }, [editing]);
-  const [rating, setRating] = useState(order.feedback?.rating?.toString() ?? "");
-  const [notServed, setNotServed] = useState(order.feedback?.not_served ?? false);
-  const [comment, setComment] = useState(order.feedback?.comment ?? "");
+  }, [editing, submitted]);
+  const [rating, setRating] = useState("");
+  const [notServed, setNotServed] = useState(false);
+  const [comment, setComment] = useState("");
   const action = useAction();
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readPending || action.working) return;
+    if (submitted || readPending || action.working) return;
     const feedback = { ...(rating ? { rating: Number(rating) } : {}), not_served: notServed, comment: comment.trim() };
-    void action.run(() => commerceAPI.saveFeedback({ order_id: order.id, ...feedback }), async () => {
-      const saved = onSaved(feedback);
+    void action.run(async () => {
+      try {
+        await commerceAPI.saveFeedback({ order_id: order.id, ...feedback });
+        return feedback;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409 && error.code === "feedback_already_submitted") return undefined;
+        throw error;
+      }
+    }, saved => {
       restoreFocus.current = true;
+      setConfirmed(true);
       setEditing(false);
-      return await saved;
-    }, "Feedback saved.");
+      return onSaved(saved);
+    }, saved => saved ? "Feedback saved." : "Feedback already submitted.");
   }
   return <div className="order-feedback">
-    {!editing && <button ref={editButton} type="button" className="button button--secondary" aria-disabled={readPending || undefined} onClick={() => {
+    {submitted && <FeedbackDetails feedback={order.feedback} title="Feedback submitted" summaryRef={submittedSummary} />}
+    {!submitted && !editing && <button ref={giveFeedbackButton} type="button" className="button button--secondary" aria-disabled={readPending || undefined} onClick={() => {
       if (readPending) return;
-      setRating(order.feedback?.rating?.toString() ?? "");
-      setNotServed(order.feedback?.not_served ?? false);
-      setComment(order.feedback?.comment ?? "");
+      setRating("");
+      setNotServed(false);
+      setComment("");
       action.clearFeedback();
       setEditing(true);
-    }}>{order.feedback ? "Edit feedback" : "Give feedback"}</button>}
-    {editing && <form className="workspace-form" onSubmit={submit}>
+    }}>Give feedback</button>}
+    {!submitted && editing && <form className="workspace-form" onSubmit={submit}>
+      <p className="workspace-muted">You can send feedback once per order.</p>
       <label className="workspace-field">Rating (optional)
         <select className="workspace-input" value={rating} onChange={event => setRating(event.target.value)}>
           <option value="">No rating</option>{[1, 2, 3, 4, 5].map(value => <option value={value} key={value}>{value} / 5</option>)}

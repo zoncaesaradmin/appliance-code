@@ -5186,23 +5186,23 @@ export interface components {
                     id?: string;
                     portion: string;
                     retired?: boolean;
+                    /** @description Complete published unit name from the Zonity's numbering scheme. */
+                    readonly name?: string;
                 }[];
             }[];
         };
         MemberUnitChoice: {
             id: string;
-            portion: string;
-            premise: string;
+            /**
+             * @description Complete unit name from the Zonity's numbering scheme.
+             * @example SB-001
+             */
+            name: string;
             retired?: boolean;
         };
         MemberUnitDirectory: {
-            layout: components["schemas"]["UnitDirectoryLayout"];
             selected?: components["schemas"]["MemberUnitChoice"];
-            premises: {
-                id: string;
-                label: string;
-                units: components["schemas"]["MemberUnitChoice"][];
-            }[];
+            units: components["schemas"]["MemberUnitChoice"][];
         };
         MemberUnitSelection: {
             unit_id: string;
@@ -9112,8 +9112,8 @@ export interface operations {
                             membership_type?: components["schemas"]["ZonityMembershipType"];
                             /** @description A unit directory has been published for this Zonity. */
                             has_unit_directory?: boolean;
-                            /** @description The member's selected active flat or portion identifier when present. */
-                            unit_portion?: string;
+                            /** @description Complete name of the member's selected active unit, when present. */
+                            unit_name?: string;
                             name: string;
                         }[];
                     };
@@ -10803,6 +10803,15 @@ export interface operations {
             };
             /** @description Completed order not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Feedback has already been submitted for this order (feedback_already_submitted). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,10 +1,6 @@
 package identity
 
-import (
-	"testing"
-
-	"appliance-code/sdk/golang/unitlocator"
-)
+import "testing"
 
 func TestSingleBuildingDirectoryPrefix(t *testing.T) {
 	for _, tc := range []struct{ name, layout, code, label, want string }{
@@ -17,19 +13,20 @@ func TestSingleBuildingDirectoryPrefix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			directory, err := prepareUnitDirectory(unitDirectory{}, unitDirectory{
 				Layout:   tc.layout,
-				Premises: []unitPremise{{Code: tc.code, Label: tc.label, Units: []directoryUnit{{Portion: "001"}}}},
+				Premises: []unitPremise{{Code: tc.code, Label: tc.label, Units: []directoryUnit{{Portion: "001", Name: "draft text"}}}},
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			premise := directory.Premises[0]
-			unit := premise.Units[0]
-			actual, err := unitlocator.Format(premise.Code, unit.Portion)
-			if err != nil || actual != tc.want {
-				t.Fatalf("code %q, want %q (%v)", actual, tc.want, err)
+			view, err := directory.memberView("")
+			if err != nil || len(view.Units) != 1 || view.Units[0].Name != tc.want {
+				t.Fatalf("member choices %+v, want unit %q (%v)", view.Units, tc.want, err)
 			}
-			if view := directory.memberView(""); view.Premises[0].Units[0].Portion != "001" {
-				t.Fatalf("member choices leaked the directory prefix: %+v", view)
+			if directory.Premises[0].Units[0].Name != "" {
+				t.Fatal("the input name must not be stored")
+			}
+			if err := directory.includePublishedNames(); err != nil || directory.Premises[0].Units[0].Name != tc.want {
+				t.Fatalf("published unit %+v, want %q (%v)", directory.Premises[0].Units[0], tc.want, err)
 			}
 		})
 	}

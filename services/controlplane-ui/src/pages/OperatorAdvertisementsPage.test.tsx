@@ -49,18 +49,21 @@ async function render() {
 
 it("pages through owned Zonities and saves a reordered list for the selected one", async () => {
   await render();
+  expect(api.listZonityAdministrators).not.toHaveBeenCalled();
+  expect(element.querySelector("form")).toBeNull();
+  await act(async () => Array.from(element.querySelectorAll("button")).find(button => button.textContent === "Zonity placements")!.click());
   expect(api.listZonityAdministrators).toHaveBeenNthCalledWith(1, "", 0, expect.any(AbortSignal));
   expect(api.listZonityAdministrators).toHaveBeenCalledTimes(1);
   await act(async () => Array.from(element.querySelectorAll("button")).find(button => button.textContent === "More Zonities")!.click());
   expect(api.listZonityAdministrators).toHaveBeenNthCalledWith(2, "", 25);
-  const picker = Array.from(element.querySelectorAll("select")).find(select => select.previousSibling?.textContent === "Zonity" || select.closest("label")?.textContent?.startsWith("Zonity"))!;
+  const picker = element.querySelector("select")!;
   expect(Array.from(picker.options, option => option.label)).toEqual(["Choose a Zonity", "North Court", "South Court"]);
   await act(async () => {
     picker.value = "south";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(api.listZonityAdvertisements).toHaveBeenCalledExactlyOnceWith("south", expect.any(AbortSignal));
-  const moveDown = Array.from(element.querySelectorAll("button")).find(button => button.textContent?.startsWith("Move down"))!;
+  const moveDown = element.querySelector<HTMLButtonElement>('button[aria-label="Move down Water can delivery"]')!;
   await act(async () => moveDown.click());
   await act(async () => Array.from(element.querySelectorAll("button")).find(button => button.textContent === "Save Zonity list")!.click());
   expect(api.replaceZonityAdvertisements).toHaveBeenCalledWith("south", {

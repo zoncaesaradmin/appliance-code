@@ -113,8 +113,8 @@ Use one directory per residential Zonity. The operator prepares the first
 directory when creating the Zonity, or opens it later for an existing
 Zonity. Publish it once the unit labels have been reviewed. An active
 Zonity Admin can maintain that same directory once the team is appointed.
-The owning operator remains available for corrections and handles reports
-while the Zonity has no active Admin. Staff and service providers follow
+The owning operator remains available for corrections while the Zonity
+has no active Admin. Staff and service providers follow
 their existing permissions.
 
 | Layout | Premise prefix | Unit identifier within that premise | Published example |
@@ -143,16 +143,15 @@ Store the two codes separately as strings. Use
 [`unitlocator`](../sdk/golang/unitlocator/README.md) to validate the pair and
 join it with the reserved hyphen. If a local name already contains a hyphen,
 preserve the exact name as a visible label and publish a unique compatible
-code for that part. The directory preview shows both the local labels and the
-formatted code before publication. Range generation and saving belong to the
-directory workflow.
+code for that part. The operator and Admin editor shows the complete names
+returned by the directory after publication.
 
 ### Operator and Admin workflow
 
 1. In the selected Zonity, open **Units** and choose **Apartment** or
-   **Plotted**. Preview the member-facing labels and one example.
-2. Name the first choice as residents know it. Add a prefix per building or
-   plot, then enter the real flat or portion codes under that prefix. Add
+   **Plotted**.
+2. Enter the building or plot name or code as residents know it. Add a prefix
+   per building or plot, then enter its actual unit codes. Add
    several codes in one batch or add one at a time. Review the draft list
    before publishing.
 3. Publish the reviewed changes. Check for duplicate code pairs within the
@@ -171,12 +170,11 @@ join request. Reuse the existing location picker for the separate
 membership location step. Base profile completion on the required details
 saved for that membership.
 
-Show the selected Zonity and large choice tiles. A member taps a building or plot using its
-local label, then taps the flat or portion in that group. When only one
-premise is available, preselect it and show its units immediately. Show the
-flat identifier on the member's tile and confirmation, including its leading
-zeros. Show the selected building separately when several premises exist.
-Show more tiles on demand for large groups. Keep the picker usable without typing.
+Show the selected Zonity and unit tiles. The member sees the complete unit
+name supplied by the API in the picker, confirmation, and membership summary.
+For example, `SB-001`, `T12A-308`, and `295-002` are all unit names. The
+numbering scheme and its parts belong to the directory editor. Show more
+tiles on demand for large directories and keep the picker usable without typing.
 
 A saved choice is a self-reported profile detail. Membership approval and
 work authorization continue to follow their own records. Sign-in and join
@@ -200,7 +198,7 @@ ID in the `zonity_id` query parameter.
 | --- | --- | --- |
 | Operator | `GET`, `PATCH /api/v1/operator/providers/unit-directory` | Read and publish the directory for an owned residential Zonity against the reviewed revision. |
 | Zonity Admin | `GET`, `PATCH /api/provider/v1/office/unit-directory` | Require an active Admin assignment for that Zonity and reuse the operator's directory validation and save. |
-| Member | `GET`, `PUT /api/app/v1/onboarding/units` | Read the choices and the member's current unit. Save an active unit ID to the caller's membership. |
+| Member | `GET`, `PUT /api/app/v1/onboarding/units` | Read unit IDs and complete names, including the current selection. Save an active unit ID to the caller's membership. |
 
 Directory edits record the actor, Zonity, and revision. The same edit rules
 apply to both management surfaces. A stale save leaves newer changes intact,

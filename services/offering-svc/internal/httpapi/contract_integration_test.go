@@ -512,6 +512,12 @@ func TestOfferingHTTPContract(t *testing.T) {
 	success("PATCH", work, encode(map[string]string{"provider_id": contractProvider, "order_id": updated, "status": "accepted", "next_status": "fulfilled"}), "provider", 204)
 	request("PATCH", purchases, encode(map[string]any{"order_id": updated, "rating": 6}), "customer", 400)
 	success("PATCH", purchases, encode(feedback), "customer", 204)
+	duplicate := request("PATCH", purchases, encode(map[string]any{"order_id": updated, "rating": 5, "comment": "Replacement"}), "customer", 409)
+	var problem struct{ Code string }
+	decode(duplicate, &problem)
+	if problem.Code != "feedback_already_submitted" {
+		t.Fatalf("unexpected duplicate feedback error: %s", duplicate.Body)
+	}
 	decode(success("GET", queue, "", "provider", 200), &orders)
 	var foundFeedback bool
 	for _, item := range orders.Orders {
@@ -520,7 +526,7 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 	}
 	if !foundFeedback {
-		t.Fatalf("provider did not receive feedback: %+v", orders)
+		t.Fatalf("provider did not receive the original feedback: %+v", orders)
 	}
 	if err := c.SaveFeedback(foundation.WithOperatorAccount(t.Context(), "operator-a"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", commerce.FeedbackInput{OrderID: updated, OrderFeedback: commerce.OrderFeedback{NotServed: true}}); !errors.Is(err, foundation.ErrNotFound) {
 		t.Fatalf("another customer could submit feedback: %v", err)

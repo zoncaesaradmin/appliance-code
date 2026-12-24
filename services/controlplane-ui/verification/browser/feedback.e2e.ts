@@ -175,8 +175,9 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 1440, height: 900 
     await page.getByRole("button", { name: "Retry activity" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(saved).toHaveClass(/sr-only/);
-    await page.getByRole("button", { name: "Edit feedback" }).click();
-    await expect(comment).toHaveValue("Pickup was straightforward.");
+    await expect(page.getByText("Feedback submitted", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pickup was straightforward.", { exact: true })).toBeVisible();
+    await expect(comment).toHaveCount(0);
   });
 
   test(`provider work distinguishes a failed write from an updated order at ${width}px`, async ({ page, arrange }) => {

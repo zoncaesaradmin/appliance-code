@@ -52,9 +52,13 @@ activity available while they choose. Show Sponsored only when the operator
 marks the advertisement as sponsored. Use dots, swipe and a pause control for
 multiple cards. An empty advertisement list leaves room for services.
 
-In the operator workspace, keep library details and the per-Zonity list as
-separate saves. A library deletion affects every Zonity and requires
-confirmation. Show the latest saved list on request after a version conflict.
+In the operator workspace, open on the Ad library with a New advertisement
+action and read-only cards showing the artwork and whether it can be placed.
+Use a dialog for the title, customer destination, and image. In Zonity
+placements, choose an owned Zonity, then add, reorder, hide or remove ads and
+save that dashboard’s list. Only assigned, enabled ads with an image are visible
+to members. A library deletion affects every Zonity and requires confirmation.
+Show the latest saved list on request after a version conflict.
 
 ## States and boundaries
 

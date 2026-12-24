@@ -267,7 +267,12 @@ func (h Handler) customerPurchases(w http.ResponseWriter, r *http.Request) {
 		if decodeJSON(w, r, &in, 4096) != nil {
 			return
 		}
-		if !writeOfferingError(w, r, h.Menus.SaveFeedback(r.Context(), actor, in)) {
+		err := h.Menus.SaveFeedback(r.Context(), actor, in)
+		if errors.Is(err, commerce.ErrFeedbackAlreadySubmitted) {
+			servicehealth.WriteProblem(w, r, http.StatusConflict, "feedback_already_submitted", http.StatusText(http.StatusConflict), "Feedback has already been submitted for this order.")
+			return
+		}
+		if !writeOfferingError(w, r, err) {
 			w.WriteHeader(http.StatusNoContent)
 		}
 	case http.MethodPost:

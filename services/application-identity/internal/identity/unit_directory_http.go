@@ -50,6 +50,9 @@ func (h HTTPHandler) manageUnits(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	directory, err := store.manageUnitDirectory(r.Context(), actor, input)
+	if err == nil {
+		err = directory.includePublishedNames()
+	}
 	if err != nil {
 		unitDirectoryError(w, r, err)
 		return

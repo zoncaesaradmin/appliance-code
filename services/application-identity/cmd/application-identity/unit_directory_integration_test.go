@@ -110,8 +110,8 @@ func TestZonityUnitDirectory(t *testing.T) {
 	call("GET", internal, "operator", "", 200)
 	call("PATCH", internal, "", first, 403)
 	published := call("PATCH", internal, "operator", first, 200)
-	if !strings.Contains(string(published), `"code":"SB"`) {
-		t.Fatalf("unnamed building did not receive SB: %s", published)
+	if !strings.Contains(string(published), `"code":"SB"`) || !strings.Contains(string(published), `"name":"SB-001"`) {
+		t.Fatalf("unnamed building did not receive its published unit name: %s", published)
 	}
 	call("PATCH", internal, "operator", first, 409)
 	call("GET", office, member, "", 403)
@@ -119,31 +119,35 @@ func TestZonityUnitDirectory(t *testing.T) {
 	call("PATCH", office, member, first, 403)
 	call("GET", customer, "", "", 401)
 	var pick struct {
-		Premises []struct {
-			Units []struct{ ID, Portion string }
-		}
+		Units []struct{ ID, Name string }
 	}
-	if err := json.Unmarshal(call("GET", customer, member, "", 200), &pick); err != nil {
+	choices := call("GET", customer, member, "", 200)
+	if err := json.Unmarshal(choices, &pick); err != nil {
 		t.Fatal(err)
 	}
-	if len(pick.Premises) != 1 || len(pick.Premises[0].Units) != 1 || pick.Premises[0].Units[0].Portion != "001" {
+	if len(pick.Units) != 1 || pick.Units[0].Name != "SB-001" || strings.Contains(string(choices), `"premises"`) || strings.Contains(string(choices), `"portion"`) {
 		t.Fatalf("wrong member picker choices: %+v", pick)
 	}
-	id := pick.Premises[0].Units[0].ID
+	id := pick.Units[0].ID
 	link := `{"unit_id":"` + id + `"}`
 	call("PUT", customer, member, `{"unit_id":"another-unit"}`, 409)
-	call("PUT", customer, member, link, 200)
-	if memberships := string(call("GET", "/api/app/v1/onboarding/memberships", member, "", 200)); !strings.Contains(memberships, `"has_unit_directory":true`) || !strings.Contains(memberships, `"unit_portion":"001"`) {
-		t.Fatalf("saved flat number not available in My Zonities: %s", memberships)
+	if saved := string(call("PUT", customer, member, link, 200)); !strings.Contains(saved, `"name":"SB-001"`) {
+		t.Fatalf("saved selection did not return its complete name: %s", saved)
 	}
-	// Keep the friendly flat number and stable ID while making another building available.
-	added := strings.Replace(string(published), `"portion":"001"}]}]}`, `"portion":"01A"}]},{"code":"B","label":"Block B","units":[{"portion":"01A"}]}]}`, 1)
+	if memberships := string(call("GET", "/api/app/v1/onboarding/memberships", member, "", 200)); !strings.Contains(memberships, `"has_unit_directory":true`) || !strings.Contains(memberships, `"unit_name":"SB-001"`) {
+		t.Fatalf("saved unit name not available in My Zonities: %s", memberships)
+	}
+	// Rename the unit while retaining its ID and distinguishing it from a unit in the new building.
+	added := strings.Replace(string(published), `"portion":"001","name":"SB-001"}]}]}`, `"portion":"01A"}]},{"code":"B","label":"Block B","units":[{"portion":"01A"}]}]}`, 1)
 	updated := call("PATCH", office, admin, added, 200)
-	if !strings.Contains(string(updated), `"code":"SB"`) || !strings.Contains(string(updated), `"code":"B"`) {
+	if !strings.Contains(string(updated), `"name":"SB-01A"`) || !strings.Contains(string(updated), `"name":"B-01A"`) {
 		t.Fatalf("building prefixes were lost: %s", updated)
 	}
-	if result := string(call("GET", customer, member, "", 200)); !strings.Contains(result, `"selected":{"id":"`+id+`","portion":"01A"`) {
+	if result := string(call("GET", customer, member, "", 200)); !strings.Contains(result, `"selected":{"id":"`+id+`","name":"SB-01A"`) || !strings.Contains(result, `"name":"B-01A"`) {
 		t.Fatalf("selection did not survive renaming: %s", result)
+	}
+	if memberships := string(call("GET", "/api/app/v1/onboarding/memberships", member, "", 200)); !strings.Contains(memberships, `"unit_name":"SB-01A"`) {
+		t.Fatalf("renamed unit name not available in My Zonities: %s", memberships)
 	}
 	retired := strings.Replace(string(updated), `"id":"`+id+`","portion":"01A"`, `"id":"`+id+`","portion":"01A","retired":true`, 1)
 	call("PATCH", office, admin, retired, 200)

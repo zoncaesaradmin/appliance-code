@@ -112,7 +112,11 @@ func (s *PostgresStore) getMemberUnitDirectory(ctx context.Context, a unitDirect
 	if err != nil {
 		return memberUnitDirectory{}, err
 	}
-	return directory.memberView(selected), tx.Commit()
+	view, err := directory.memberView(selected)
+	if err != nil {
+		return memberUnitDirectory{}, err
+	}
+	return view, tx.Commit()
 }
 
 func (s *PostgresStore) setMemberUnit(ctx context.Context, a unitDirectoryActor, id string) (memberUnit, error) {
@@ -135,9 +139,9 @@ func (s *PostgresStore) setMemberUnit(ctx context.Context, a unitDirectoryActor,
 	if err != nil {
 		return memberUnit{}, err
 	}
-	unit, ok := directory.findUnit(id)
-	if !ok {
-		return memberUnit{}, errUnitUnavailable
+	unit, err := directory.findActiveMemberUnit(id)
+	if err != nil {
+		return memberUnit{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE identity_zone_memberships SET unit_id=$4

@@ -1991,6 +1991,11 @@
                       },
                       "retired": {
                         "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Complete published unit name from the Zonity's numbering scheme."
                       }
                     }
                   }

@@ -49,7 +49,7 @@ type ActiveMembership struct {
 	Name              string         `json:"name"`
 	MembershipType    MembershipType `json:"membership_type,omitempty"`
 	HasUnitDirectory  bool           `json:"has_unit_directory,omitempty"`
-	UnitPortion       string         `json:"unit_portion,omitempty"`
+	UnitName          string         `json:"unit_name,omitempty"`
 }
 
 type JoinRequest struct {
@@ -102,6 +102,10 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 		}
 		membership.Name = zone.Name
 		membership.ZoneType = zone.ZoneType
+		if zone.ZoneType != ZoneTypeResidential {
+			membership.HasUnitDirectory = false
+			membership.UnitName = ""
+		}
 		active = append(active, membership)
 	}
 	memberships = active

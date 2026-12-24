@@ -26,14 +26,16 @@ export function operatorAdvertisementsFixtures() {
       return true;
     };
     if (path === "/api/v1/operator/providers/zonity-administrators" && method === "GET") {
-      return reply({ zonities: [{ id: "greenwood", name: "Greenwood Residency", revision: "unassigned" }] });
+      const term = (url.searchParams.get("q") ?? "").toLowerCase();
+      const zonities = [{ id: "greenwood", name: "Greenwood Residency", revision: "unassigned" },
+        { id: "oak-court", name: "Oak Court", revision: "unassigned" }];
+      return reply({ zonities: zonities.filter(zone => zone.name.toLowerCase().includes(term)) });
     }
     if (path === "/api/v1/operator/advertisements" && method === "GET") return reply({ advertisements: library });
     if (path === "/api/v1/operator/advertisements" && method === "POST") {
-      const body = route.request().postDataJSON() as { title: string; href: string };
+      const body = route.request().postDataJSON() as Pick<Advertisement, "title" | "href" | "enabled" | "sponsored">;
       const created = {
-        id: "cccccccccccccccccccccccccccccccc", title: body.title, href: body.href,
-        enabled: true, sponsored: false, has_image: false, version: 1
+        id: "cccccccccccccccccccccccccccccccc", ...body, has_image: false, version: 1
       };
       library = [...library, created];
       return reply(created, 201);

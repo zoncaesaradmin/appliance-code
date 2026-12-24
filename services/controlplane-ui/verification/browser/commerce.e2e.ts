@@ -59,17 +59,34 @@ test("Activity recovers a receipt read and preserves failed feedback", async ({ 
   await capture(page, "activity-feedback-retry-360");
   await send.click();
   await expect(page.getByRole("status").filter({ hasText: "Feedback saved." })).toHaveClass(/sr-only/);
-  await expect(page.getByRole("button", { name: "Edit feedback" })).toBeFocused();
+  const submitted = page.getByText("Feedback submitted", { exact: true });
+  await expect(submitted).toBeFocused();
+  await expect(page.getByText("Pickup was straightforward.", { exact: true })).toBeVisible();
   await expect(page.getByText(/Could not refresh activity/)).toBeVisible();
-  const edit = page.getByRole("button", { name: "Edit feedback" });
-  await expect(edit).toBeDisabled();
+  await expect(page.getByRole("button", { name: /give feedback|edit feedback/i })).toHaveCount(0);
   await page.getByRole("button", { name: "Retry activity" }).click();
-  await edit.click();
-  await expect(feedback).toHaveValue("Pickup was straightforward.");
-  await feedback.fill("Unsaved correction");
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await edit.click();
-  await expect(feedback).toHaveValue("Pickup was straightforward.");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(feedback).toHaveCount(0);
+  await page.reload();
+  await order.press("Enter");
+  await expect(submitted).toBeVisible();
+  await expect(page.getByText("4 / 5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /give feedback|edit feedback/i })).toHaveCount(0);
+});
+
+test("feedback submitted from another tab stays read-only", async ({ page, arrange }) => {
+  await arrange({ journey: "activity", feedbackAlreadySubmitted: true });
+  await page.setViewportSize(narrow);
+  await page.goto("/app/activity");
+  await page.locator("summary").filter({ hasText: "Laundry pickup" }).press("Enter");
+  await page.getByRole("button", { name: "Give feedback" }).click();
+  await page.getByRole("textbox", { name: "Feedback (optional)" }).fill("Unsaved feedback from this tab.");
+  await page.getByRole("button", { name: "Send feedback" }).click();
+  await expect(page.getByText("Feedback submitted", { exact: true })).toBeFocused();
+  await expect(page.getByText("Feedback already submitted.", { exact: true })).toHaveRole("status");
+  await expect(page.getByText("Feedback from the other tab.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unsaved feedback from this tab.", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /give feedback|edit feedback/i })).toHaveCount(0);
 });
 
 test("a customer sees a Water Can delivery change and can cancel the affected order", async ({ page, arrange }) => {
