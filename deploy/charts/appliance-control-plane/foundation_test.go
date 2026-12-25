@@ -190,6 +190,26 @@ func foundationContainer(t *testing.T, docs []map[string]any, name string) map[s
 	}
 	return at(d, "spec", "template", "spec", "containers").([]any)[0].(map[string]any)
 }
+
+func TestChannelIntegrationRecreatesSingleOTPConsumer(t *testing.T) {
+	t.Parallel()
+	docs := renderChartAs(t, "appliance-ace-apps", foundationArgs("ace-apps")...)
+	deployment := findByKindAndName(docs, "Deployment", "channel-integration")
+	if deployment == nil {
+		t.Fatal("missing channel-integration Deployment")
+	}
+	if replicas := at(deployment, "spec", "replicas"); replicas != 1 {
+		t.Fatalf("replicas = %v, want 1", replicas)
+	}
+	strategy, ok := at(deployment, "spec", "strategy").(map[string]any)
+	if !ok || strategy["type"] != "Recreate" {
+		t.Fatalf("strategy = %v, want Recreate to prevent competing durable consumers", strategy)
+	}
+	if rollingUpdate, present := strategy["rollingUpdate"]; !present || rollingUpdate != nil {
+		t.Fatal("strategy must explicitly clear the previous RollingUpdate settings on upgrade")
+	}
+}
+
 func foundationEnv(container map[string]any) map[string]map[string]any {
 	out := map[string]map[string]any{}
 	for _, raw := range container["env"].([]any) {

@@ -8,6 +8,12 @@ metadata:
     {{- include "appliance-control-plane.channelIntegrationLabels" . | nindent 4 }}
 spec:
   replicas: 1
+  # The OTP delivery service has an exclusive JetStream durable consumer.
+  # Stop the old pod before starting its replacement. Explicitly clear the
+  # default RollingUpdate settings when upgrading older Deployments.
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "appliance-control-plane.channelIntegrationSelectorLabels" . | nindent 6 }}
