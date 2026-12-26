@@ -46,9 +46,9 @@ nor detailed targets — its `Makefile` only delegates (`make verify`, `make
 build`, `make test`, ...) to each module, with one deliberate exception:
 `make dev-shell`/`make dev-run` (see [docs/dev-container.md](docs/dev-container.md))
 are root-level since they're about the repo as a whole, not any one
-module. A local `go.work` can tie the backend modules together. If upgrading an
-existing workspace, run `go work edit -dropuse ./services/controlplane-ui` from
-this checkout to remove the retired UI module. Future services (and their SDKs) are added as new
+module. A local `go.work` can tie the backend modules together for interactive
+development. Aggregate build and verification targets use each module's own
+dependencies independently of that workspace. Future services (and their SDKs) are added as new
 entries under `services/` and `sdk/`.
 
 `services/controlplane` depends on the shared `github.com/zoncaesaradmin/platformkit`

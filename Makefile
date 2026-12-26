@@ -37,6 +37,10 @@ APPLICATION_IDENTITY_DIR := services/application-identity
 AUTH_SERVICE_DIR := services/auth-service
 GO_MODULE_DIRS := $(BACKEND_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
 
+# Local aggregate targets verify the checked-in modules and their dependencies.
+# An optional developer go.work may contain retired or unrelated modules.
+build test lint coverage test-curl verify verify-api test-api-workflows test-foundation-integration dev-k3s run stop: export GOWORK := off
+
 # Product/release version for packaged images and /version. Prefer an explicit
 # CODE_VERSION/PRODUCT_VERSION/IMAGE_TAG from the release flow; otherwise use a
 # reachable git tag, not a bare commit SHA from `git describe --always`.
@@ -209,7 +213,8 @@ coverage:
 	@set -e; \
 	for module in $(GO_MODULE_DIRS); do \
 		echo "coverage stage: $$module"; \
-		$(MAKE) -C "$$module" coverage; \
+		toolchain_root="$$(cd "$$module" && go env GOROOT)"; \
+		PATH="$$toolchain_root/bin:$$PATH" $(MAKE) -C "$$module" coverage; \
 	done
 
 ## verify: the repo-wide local pre-push gate; must pass without containers or K3s
