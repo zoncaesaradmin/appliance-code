@@ -92,7 +92,7 @@ async function start(config) {
     for (const [index, app] of apps.entries()) {
       launch(pod + "-app-" + index, app.image, ["--mount", "type=tmpfs,destination=/var/lib/zon-app,tmpfs-mode=0750,U",
         "-e", "ZONAPP_LISTEN_ADDR=127.0.0.1:" + app.port,
-        "-e", "ZONAPP_OFFICE_CONTEXT_ORIGIN=http://127.0.0.1:8090"]);
+        "-e", "ZONAPP_OFFICE_CONTEXT_ORIGIN=http://127.0.0.1:8090", ...(app.id === "bills" ? ["-e", "ZONAPP_PLATFORM_CONTEXT_ORIGIN=http://127.0.0.1:8090"] : [])]);
     }
     const origin = "http://" + run("port", api, "8080/tcp");
     const get = path => fetch(origin + path, { signal: AbortSignal.timeout(1200) }).catch(() => null);

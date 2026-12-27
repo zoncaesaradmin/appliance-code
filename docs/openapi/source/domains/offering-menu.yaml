@@ -2141,6 +2141,7 @@ components:
       type: object
       required: [month, current_month, accounts]
       properties:
+        payments_enabled: {type: boolean}
         month: {type: string, example: '2026-12'}
         current_month: {type: string, example: '2026-12'}
         accounts:

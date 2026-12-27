@@ -57,3 +57,24 @@ func TestOfficeAndProviderGrantsUseSeparateSigningContexts(t *testing.T) {
 		t.Fatal("provider grant accepted by Office context")
 	}
 }
+
+func TestCustomerGrantIsSeparate(t *testing.T) {
+	t.Parallel()
+	key := bytes.Repeat([]byte{22}, 32)
+	now := time.Unix(100, 0)
+	g := Provider{App: "bills", Account: "a", User: "u", Provider: "p", Method: http.MethodPost}
+	token := g.SignCustomer(key, now)
+	got, ok := VerifyCustomer(key, token, now)
+	if !ok || got.User != g.User || got.App != g.App || got.Provider != "customer" {
+		t.Fatal("customer grant invalid")
+	}
+	if _, ok = VerifyProvider(key, token, now); ok {
+		t.Fatal("customer grant accepted as provider")
+	}
+	if _, ok = VerifyOffice(key, token, now); ok {
+		t.Fatal("customer grant accepted as office")
+	}
+	if _, ok = VerifyCustomer(key, g.Sign(key, now), now); ok {
+		t.Fatal("provider grant accepted as customer")
+	}
+}

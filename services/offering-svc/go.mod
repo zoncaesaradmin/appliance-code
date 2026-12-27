@@ -8,6 +8,8 @@ require (
 	appliance-code/sdk/golang/testdb v0.0.0
 	github.com/bkielbasa/go-ecommerce/backend v0.0.0-20261206214838-e744e09f6517
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/liyue201/goqr v0.0.0-20200803022322-df443203d4ea
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	gopkg.in/yaml.v3 v3.0.1
 )
 

@@ -39,8 +39,16 @@ github.com/jackc/puddle/v2
 github.com/jackc/puddle/v2/internal/genstack
 # github.com/kr/text v0.2.0
 ## explicit
+# github.com/liyue201/goqr v0.0.0-20200803022322-df443203d4ea
+## explicit; go 1.12
+github.com/liyue201/goqr
 # github.com/rogpeppe/go-internal v1.16.0
 ## explicit; go 1.25
+# github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+## explicit; go 1.13
+github.com/skip2/go-qrcode
+github.com/skip2/go-qrcode/bitset
+github.com/skip2/go-qrcode/reedsolomon
 # golang.org/x/sync v0.22.0
 ## explicit; go 1.25.0
 golang.org/x/sync/semaphore

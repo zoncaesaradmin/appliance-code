@@ -269,7 +269,7 @@ export function exchangeValidator(spec) {
     // actual error response but require schema-valid input for successful calls.
     if (exchange.status < 400) {
       for (const parameter of parameters) {
-        const raw = parameter.in === 'query' ? url.searchParams.get(parameter.name)
+        const raw = parameter.in === 'query' ? (parameter.schema?.type === 'array' && url.searchParams.has(parameter.name) ? url.searchParams.getAll(parameter.name) : url.searchParams.get(parameter.name))
           : parameter.in === 'path' ? decodeURIComponent(match[pathNames.indexOf(parameter.name) + 1])
           : parameter.in === 'header' ? header(exchange.requestHeaders, parameter.name) : undefined;
         if ((raw === undefined || raw === null) && parameter.required) throw new Error(`${id}: missing ${parameter.in} ${parameter.name}`);

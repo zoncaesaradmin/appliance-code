@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { zone } from "./community.mjs";
+import { zone, personas } from "./community.mjs";
 export const provider = { id: "22222222222222222222222222222223", name: "Greenwood Waters", active: true, provider_type: "external" };
 const offering = { slug: "water-can", name: "Water Can", menu_enabled: true, enabled: true,
   participation: { status: "approved", enabled: true } };
@@ -70,11 +70,11 @@ export function waterCanScenario(initialCase = "water-can") {
     const month = query.get("month") || currentMonth;
     if (!validMonth(month)) return reply(400, { title: "Invalid month." });
     const { account, cans, fulfilled, available } = monthlyKhata(month);
-    return reply(200, { month, current_month: currentMonth, accounts: scoped || (available && fulfilled.length) ? [account] : [],
+    return reply(200, { payments_enabled: true, month, current_month: currentMonth, accounts: scoped || (available && fulfilled.length) ? [account] : [],
       can_inventory: scoped || (available && cans.tracked) ? [cans] : [] });
   };
 
-  return new Map([
+  const routes = new Map([
     ["GET /api/offering/v1/advertisements", (_input, _query, _headers, reply) =>
       reply(200, { geo_zone_id: zone.id, advertisements: [] })],
     ["GET /api/offering/v1/menus", (_input, query, _headers, reply) => {
@@ -242,4 +242,11 @@ export function waterCanScenario(initialCase = "water-can") {
       return reply(204);
     }],
   ]);
+  routes.paymentContext=(input,persona)=>{
+    if(input.provider_id!==provider.id || (persona.audience==="provider"&&!state.orders.some(o=>o.id===input.order_id)))return;
+    return {payee_kind:"provider",payee_id:provider.id,app:"water-can",business_ref:"INR",customer_id:personas.customer.user,purpose:"Water Can balance",payee_name:provider.name,due_minor:Math.max(0,monthlyKhata(currentMonth).account.balance_minor),partial:true};
+  };
+  routes.applyPayment=r=>{if(state.payments.has(r.id))return true;if(r.amount_minor>monthlyKhata(currentMonth).account.balance_minor)return false;state.payments.set(r.id,{amount_minor:r.amount_minor,reference:r.reference||""});return true;};
+  routes.reversePayment=r=>state.payments.delete(r.id);
+  return routes;
 }

@@ -26,6 +26,7 @@ import (
 	"appliance-code/services/offering-svc/internal/geoclient"
 	"appliance-code/services/offering-svc/internal/httpapi"
 	"appliance-code/services/offering-svc/internal/identityclient"
+	"appliance-code/services/offering-svc/internal/payments"
 	"appliance-code/services/offering-svc/internal/providerclient"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -200,7 +201,8 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 	if err != nil {
 		return nil, nil, errors.New("cannot initialize offering store")
 	}
-	h := httpapi.Handler{Catalog: base, Participation: base, Ready: ready}
+	h := httpapi.Handler{Catalog: base, Participation: base, Ready: ready, PaymentPolicy: base}
+	effects := map[string]payments.Effect{}
 	var zones *geoclient.Client
 	var identity customerIdentity
 	if commerceEnabled {
@@ -222,7 +224,13 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			return nil, nil, errors.New("cannot initialize commerce store")
 		}
 		h.Listings, h.Orders, h.Menus, h.Advertisements, h.CustomerAccess = store, store, store, store, identity
+		h.WaterPayments = store
+		effects["water-can"] = store.ApplyWaterPayment
 		h.ChannelID = getenv("OFFERING_SVC_CHANNEL_ID", "offering-web")
+	}
+	h.Payments, err = payments.New(db, effects)
+	if err != nil {
+		return nil, nil, err
 	}
 	components, err := httpapi.Components(h, commerceEnabled)
 	if err != nil {
@@ -232,6 +240,8 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 		switch components[i].Descriptor.Name {
 		case "foundation":
 			components[i].Initialize = func(ctx context.Context) error { return foundation.EnsureSchema(ctx, db, omittedCatalogSlugs...) }
+		case "payments":
+			components[i].Initialize = func(ctx context.Context) error { return payments.EnsureSchema(ctx, db) }
 		case "commerce":
 			components[i].Initialize = func(ctx context.Context) error { return commerce.EnsureSchema(ctx, db) }
 		}
@@ -243,6 +253,8 @@ func composeRuntime(db *sql.DB, directory foundation.ProviderDirectory, policy a
 			return nil, nil, errors.New("provider app context requires application identity")
 		}
 		appContext = httpapi.ProviderAppContext(base, identity, key, bindings)
+		officeAccess, _ := identity.(httpapi.OfficePaymentAccess)
+		appContext = httpapi.PaymentAppContext(h.Payments, base, officeAccess, key, bindings, appContext)
 	}
 	runtime, err := application.New(definitions, components)
 	if err != nil {

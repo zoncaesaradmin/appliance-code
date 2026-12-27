@@ -138,3 +138,42 @@ var (
 	ErrRosterZonityUnavailable = errors.New("Zonity is no longer available")
 	ErrRosterTooLarge          = errors.New("Zonity exceeds the supported roster size")
 )
+
+// OfficePaymentAccess revalidates the app grant against the current Admin Team assignment.
+func (c *Client) OfficePaymentAccess(ctx context.Context, token string) (bool, error) {
+	req, e := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/internal/v1/zonapps/office-context", nil)
+	if e != nil {
+		return false, ErrUnavailable
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, e := c.http.Do(req)
+	if e != nil {
+		return false, ErrUnavailable
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusForbidden {
+		return false, ErrForbidden
+	}
+	if res.StatusCode != http.StatusOK {
+		return false, ErrUnavailable
+	}
+	var v struct {
+		Permissions []string `json:"permissions"`
+	}
+	if e = json.NewDecoder(io.LimitReader(res.Body, 16384)).Decode(&v); e != nil {
+		return false, ErrUnavailable
+	}
+	use, manage := false, false
+	for _, p := range v.Permissions {
+		if p == "office.app.use" {
+			use = true
+		}
+		if p == "office.app.manage" {
+			manage = true
+		}
+	}
+	if !use {
+		return false, ErrForbidden
+	}
+	return manage, nil
+}

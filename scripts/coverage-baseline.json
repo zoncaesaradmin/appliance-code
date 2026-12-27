@@ -59,6 +59,7 @@
     "appliance-code/services/offering-svc/internal/commerce": {"covered": 193, "statements": 356, "percent": 54.213483, "floor": 50},
     "appliance-code/services/offering-svc/internal/foundation": {"covered": 412, "statements": 520, "percent": 79.230769, "floor": 75},
     "appliance-code/services/offering-svc/internal/geoclient": {"covered": 31, "statements": 38, "percent": 81.578947, "floor": 80},
+    "appliance-code/services/offering-svc/internal/payments": {"covered": 499, "statements": 711, "percent": 70.182841, "floor": 70},
     "appliance-code/services/offering-svc/internal/httpapi": {"covered": 348, "statements": 460, "percent": 75.652174, "floor": 75},
     "appliance-code/services/offering-svc/internal/identityclient": {"covered": 31, "statements": 33, "percent": 93.939394, "floor": 90},
     "appliance-code/services/offering-svc/internal/providerclient": {"covered": 29, "statements": 30, "percent": 96.666667, "floor": 95},

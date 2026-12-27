@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -220,5 +221,30 @@ func TestCustomerAccessPrivatePolicy(t *testing.T) {
 	(HTTPHandler{InternalKey: key}).ServeHTTP(w, r)
 	if w.Code != 405 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestCustomerPaymentGrant(t *testing.T) {
+	key := []byte(strings.Repeat("k", 32))
+	service := NewOnboardingService(&customerMembershipStore{}, "https://app.example", &customerResolver{principal: Principal{ApplicationUserID: "customer-1", OperatorAccountID: "operator-1", Audience: CustomerAudience, ChannelID: CustomerWebChannelID, AuthMethod: "mobile_otp"}})
+	h := HTTPHandler{Service: service, AllowedOrigin: "https://app.example", InternalKey: key, ProviderApps: zonappgrant.Bindings{"bills": {Installed: true, Audiences: []string{"customer", "provider"}}}}
+	for _, tc := range []struct {
+		path  string
+		grant bool
+	}{{"/api/customer/v1/applications/bills/payments/open", true}, {"/api/customer/v1/applications/other/payments/open", false}, {"/api/offering/v1/water-khata/payment-context", false}} {
+		r := httptest.NewRequest("GET", "/internal/v1/customer-auth/check", nil)
+		r.Header.Set("X-Forwarded-Method", "POST")
+		r.Header.Set("X-Forwarded-Uri", tc.path)
+		r.Header.Set("Origin", "https://app.example")
+		r.AddCookie(&http.Cookie{Name: SessionCookieName, Value: "customer-token"})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d", tc.path, w.Code)
+		}
+		g, ok := zonappgrant.VerifyCustomer(key, w.Header().Get(zonappgrant.Header), time.Now())
+		if ok != tc.grant || (ok && (g.App != "bills" || g.User != "customer-1" || g.Method != "POST")) {
+			t.Fatalf("bad app grant for %s: %+v %v", tc.path, g, ok)
+		}
 	}
 }

@@ -42,10 +42,11 @@ type WaterKhataAccount struct {
 }
 
 type WaterKhata struct {
-	Month        string              `json:"month"`
-	CurrentMonth string              `json:"current_month"`
-	Accounts     []WaterKhataAccount `json:"accounts"`
-	CanInventory []WaterCanInventory `json:"can_inventory"`
+	PaymentsEnabled bool                `json:"payments_enabled,omitempty"`
+	Month           string              `json:"month"`
+	CurrentMonth    string              `json:"current_month"`
+	Accounts        []WaterKhataAccount `json:"accounts"`
+	CanInventory    []WaterCanInventory `json:"can_inventory"`
 }
 
 type khataScope struct {

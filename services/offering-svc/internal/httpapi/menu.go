@@ -462,6 +462,7 @@ func (h Handler) customerWaterKhata(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.Menus.CustomerWaterKhata(r.Context(), actor, r.URL.Query().Get("month"))
+	result.PaymentsEnabled = h.Payments != nil
 	if !writeOfferingError(w, r, err) {
 		status(w, 200, result)
 	}
@@ -540,12 +541,17 @@ func (h Handler) providerWaterKhata(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
+		if h.Payments != nil && h.WaterPayments != nil {
+			h.recordLegacyWaterPayment(w, r, ctx, actor, payment)
+			return
+		}
 		if !writeOfferingError(w, r, h.Menus.RecordWaterKhataPayment(ctx, actor, r.Header.Get("Idempotency-Key"), payment)) {
 			w.WriteHeader(http.StatusNoContent)
 		}
 		return
 	}
 	result, err := h.Menus.ProviderWaterKhata(ctx, actor, provider, query.Get("order_id"), query.Get("month"))
+	result.PaymentsEnabled = h.Payments != nil
 	if !writeOfferingError(w, r, err) {
 		status(w, 200, result)
 	}

@@ -16,6 +16,7 @@ import (
 
 	"appliance-code/services/offering-svc/internal/foundation"
 	"appliance-code/services/offering-svc/internal/identityclient"
+	"appliance-code/services/offering-svc/internal/payments"
 )
 
 var headerIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{2,256}$`)
@@ -25,6 +26,9 @@ type CustomerAccessChecker interface {
 }
 
 type Handler struct {
+	Payments       *payments.Store
+	PaymentPolicy  PaymentProviderPolicy
+	WaterPayments  WaterPaymentPolicy
 	CustomerAccess CustomerAccessChecker
 	Catalog        CatalogStore
 	Listings       ListingStore
@@ -84,6 +88,8 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 		status(w, http.StatusOK, map[string]string{"service": "offering-svc", "public_api_version": "v1"})
 	})
 
+	register("/api/offering/v1/payments/", h.customerPayments)
+	register("/api/provider/v1/offering/payments/", h.providerPayments)
 	register("/api/provider/v1/offering/operator-offerings", h.providerOperatorOfferings)
 	register("/api/provider/v1/offering/order-statistics", h.providerOrderStatistics)
 	register("/api/provider/v1/offering/operator-offerings/", h.participationRequest)
@@ -98,6 +104,8 @@ func Components(h Handler, commerceEnabled bool) ([]application.Component, error
 		register("/api/offering/v1/cart", h.customerCart)
 		register("/api/offering/v1/purchases", h.customerPurchases)
 		register("/api/offering/v1/water-khata", h.customerWaterKhata)
+		register("/api/offering/v1/water-khata/payment-context", h.customerWaterPayment)
+		register("/api/provider/v1/offering/water-khata/payment-context", h.providerWaterPayment)
 		register("/api/provider/v1/offering/water-khata", h.providerWaterKhata)
 		register("/api/provider/v1/offering/water-khata/overview", h.providerWaterKhataOverview)
 		register("/api/provider/v1/offering/menu-items", h.providerMenu)

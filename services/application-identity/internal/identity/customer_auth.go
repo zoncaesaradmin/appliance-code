@@ -1,12 +1,14 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -72,6 +74,8 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 		!strings.Contains(strings.TrimSuffix(strings.TrimPrefix(uri.Path, "/api/offering/v1/advertisements/"), "/image"), "/"):
 	case uri.Path == "/api/offering/v1/cart" && (method == http.MethodGet || method == http.MethodPut):
 	case uri.Path == "/api/offering/v1/purchases" && (method == http.MethodGet || method == http.MethodPost || method == http.MethodPatch):
+	case uri.Path == "/api/offering/v1/water-khata/payment-context" && method == http.MethodPost:
+	case strings.HasPrefix(uri.Path, "/api/offering/v1/payments/") && (method == http.MethodGet || method == http.MethodPost):
 	case uri.Path == "/api/offering/v1/water-khata" && method == http.MethodGet:
 		// Historical statements remain available without current Zonity membership.
 	case uri.Path == "/api/offering/v1/orders" && method == http.MethodPost:
@@ -81,6 +85,16 @@ func (h HTTPHandler) customerForwardAuth(w http.ResponseWriter, r *http.Request)
 	default:
 		authError(w, r, http.StatusForbidden, "Customer route is not available.")
 		return
+	}
+	if application {
+		app, _, _ := strings.Cut(strings.TrimPrefix(uri.Path, "/api/customer/v1/applications/"), "/")
+		binding := h.ProviderApps[app]
+		if binding.Installed && slices.Contains(binding.Audiences, "customer") {
+			grant := zonappgrant.Provider{App: app, Account: principal.OperatorAccountID, User: principal.ApplicationUserID, Method: method}
+			if token := grant.SignCustomer(h.InternalKey, time.Now()); token != "" {
+				w.Header().Set(zonappgrant.Header, token)
+			}
+		}
 	}
 	w.Header().Set("X-Appliance-Operator-User-ID", principal.ApplicationUserID)
 	w.Header().Set("X-Appliance-Operator-Account-ID", principal.OperatorAccountID)

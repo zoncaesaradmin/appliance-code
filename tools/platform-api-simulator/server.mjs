@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer, request as upstreamRequest } from "node:http";
-import { date, waterCanScenario } from "./scenarios/water-can.mjs";
+import { paymentScenario } from "./scenarios/payments.mjs";
+import { date, waterCanScenario, provider } from "./scenarios/water-can.mjs";
 import { fixturePrincipal, personas } from "./scenarios/community.mjs";
 import { platformScenario } from "./scenarios/platform.mjs";
 import { operatorSessions } from "./scenarios/operator-session.mjs";
@@ -32,6 +33,7 @@ const challenges = new Map();
 const sessions = new Map();
 const cookieName = audience => "zon_sim_" + audience;
 let scenario = waterCanScenario();
+let payments=paymentScenario(()=>scenario);
 const platform = platformScenario(apps.has("bills"));
 const operatorAuth = operatorSessions(issueToken, lookup);
 const routes = [...operatorAuth.routes, ...platform.routes].map(([method, path, access, handler]) => ({
@@ -188,6 +190,7 @@ async function handle(req, res) {
     const selected = searchParams.get("scenario") ?? "water-can";
     if (!["water-can", "no-slot"].includes(selected)) return respond(400, { title: "Unknown scenario" });
     scenario = waterCanScenario(selected);
+    payments=paymentScenario(()=>scenario);
     return respond(204);
   }
   if (path.startsWith("/internal/")) return respond(404, { title: "Route not found" });
@@ -222,11 +225,22 @@ async function handle(req, res) {
       }
       headers["x-zonapp-provider-grant"] = issueToken(grants, { persona, zonityID, method }, 15_000);
     }
+    if (expected === "customer" && app.id === "bills") headers["x-zonapp-provider-grant"]=issueToken(grants,{persona,method},15_000);
     return proxy(req, res, loopback(app.port), path + url.search, headers);
   }
   if (!path.startsWith("/api/")) {
     if (!ui) return respond(404, { title: "Standalone UI is not mounted in this workspace" });
     return proxy(req, res, ui, path + url.search);
+  }
+  const customerPay="/api/offering/v1/payments/",providerPay="/api/provider/v1/offering/payments/";
+  if(path.startsWith(customerPay)||path.startsWith(providerPay)||path.endsWith("/water-khata/payment-context")){
+    const audience=path.startsWith("/api/provider/")?"provider":"customer", persona=actor(audience);
+    if(!persona||persona!==(audience==="provider"?personas.provider:personas.customer))return problem(403,"Payment scope denied.");
+    let input={};if(method!=="GET"){try{input=await jsonInput(req,3<<20);}catch{return problem(400,"Invalid payment input.");}}
+    if(path.endsWith("/water-khata/payment-context"))return payments.waterOpen(input,persona,respond);
+    if(audience==="customer")return payments.customer(path.slice(customerPay.length),method,input,searchParams,persona,respond,res);
+    if(searchParams.get("provider_id")!==provider.id)return problem(403,"Payment scope denied.");
+    return payments.collect(path.slice(providerPay.length),method,input,"provider/"+provider.id,persona.user,respond,res);
   }
   const route = routes.find(item => item.method === method && (item.path === path || item.match?.test(path)));
   if (route) {
@@ -290,8 +304,13 @@ server.requestTimeout = 15_000;
 server.listen(port, address, () => console.log(`Platform API Simulator on ${address}:${port} (${revision})`));
 
 // This listener is reachable by app containers in the pod only, never by a browser.
-const internal = createServer((req, res) => {
+const internal = createServer(async (req, res) => {
   const url = new URL("http://127.0.0.1" + (req.url?.startsWith("/") ? req.url : "/"));
+  const paymentPrefix="/internal/v1/zonapps/payments/";
+  if(url.pathname.startsWith(paymentPrefix)){
+    const grant=lookup(grants,/^Bearer ([a-f0-9]{32})$/.exec(req.headers.authorization??"")?.[1]);let input={};if(req.method!=="GET"){try{input=await jsonInput(req,3<<20);}catch{return reply(res,400,{title:"Invalid payment request"});}}
+    return payments.internal(url.pathname.slice(paymentPrefix.length),req.method,input,url.searchParams,grant,(code,data)=>reply(res,code,data),res);
+  }
   if (req.method !== "GET" || url.pathname !== "/internal/v1/zonapps/office-context") {
     return reply(res, 404, { title: "Internal route not found" });
   }

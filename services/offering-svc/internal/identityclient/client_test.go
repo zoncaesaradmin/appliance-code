@@ -189,3 +189,52 @@ func TestMemberRosterWire(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestOfficePaymentAccessRevalidatesCollectionPermissions(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		manage bool
+		want   error
+	}{
+		{"office administrator", 200, `{"permissions":["office.app.use","office.app.manage"]}`, true, nil},
+		{"collection staff", 200, `{"permissions":["office.app.use"]}`, false, nil},
+		{"missing use permission", 200, `{"permissions":["office.app.manage"]}`, false, ErrForbidden},
+		{"revoked assignment", 403, `{"detail":"denied"}`, false, ErrForbidden},
+		{"unavailable identity", 503, ``, false, ErrUnavailable},
+		{"invalid response", 200, `{`, false, ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "GET" || r.URL.Path != "/internal/v1/zonapps/office-context" || r.Header.Get("Authorization") != "Bearer fixture-grant" || r.Header.Get("Cookie") != "" {
+					t.Error("unexpected office context request")
+				}
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+			client, err := New(server.URL, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			manage, err := client.OfficePaymentAccess(t.Context(), "fixture-grant")
+			if manage != tc.manage || !errors.Is(err, tc.want) {
+				t.Fatalf("manage=%v, error=%v; wanted %v, %v", manage, err, tc.manage, tc.want)
+			}
+		})
+	}
+	client, err := New("http://identity.test", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })
+	if manage, err := client.OfficePaymentAccess(t.Context(), "fixture-grant"); manage || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("transport failure: manage=%v, error=%v", manage, err)
+	}
+	client.origin = "://invalid"
+	if manage, err := client.OfficePaymentAccess(t.Context(), "fixture-grant"); manage || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("invalid origin: manage=%v, error=%v", manage, err)
+	}
+}

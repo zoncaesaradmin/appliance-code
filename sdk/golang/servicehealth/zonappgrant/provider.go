@@ -72,6 +72,17 @@ func (g Provider) SignOffice(key []byte, now time.Time) string {
 	return g.sign(key, now, "office")
 }
 
+// SignCustomer binds an authenticated customer to one reviewed application.
+func (g Provider) SignCustomer(key []byte, now time.Time) string {
+	g.Provider = "customer"
+	return g.sign(key, now, "customer")
+}
+
+func VerifyCustomer(key []byte, token string, now time.Time) (Provider, bool) {
+	grant, valid := verify(key, token, now, "customer")
+	return grant, valid && grant.Provider == "customer"
+}
+
 func (g Provider) sign(key []byte, now time.Time, workType string) string {
 	if len(key) < 32 || !validApp(g.App) || !g.allowsMethod() || g.Account == "" || g.User == "" || g.Provider == "" || len(g.Provider) > 128 {
 		return ""

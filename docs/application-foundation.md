@@ -18,6 +18,10 @@ Internal provider. Use the [cutover plan](zonity-office-plan.md) for staged
 implementation. The ownership and approval behavior below describe the
 current foundation.
 
+The [Payments Engine plan](payments-engine-plan.md) describes a future optional
+payment capability for Zonapps, beginning with Direct Payments and planning
+for connected payment gateways and Platform Billing.
+
 ## Ownership
 
 Provider service owns profiles, staff authorization, and business-tool preferences.
