@@ -88,12 +88,22 @@ async function bookWater(customer, provider) {
   await call(provider, "PATCH", work, 204, completed, undefined, true);
   await call(provider, "PATCH", work, 204, completed, undefined, true);
   const khata = "/api/provider/v1/offering/water-khata";
+  const overviewPath = `${khata}/overview?provider_id=${scope.provider_id}`;
   const customerKhata = "/api/offering/v1/water-khata";
   assert.equal((await call(customer, "GET", customerKhata, 200, undefined, undefined, true)).can_inventory[0].cans_with_customer, 1);
+  const overview = await call(provider, "GET", overviewPath, 200, undefined, undefined, true);
+  assert.equal(overview.customer_count, 1);
+  assert.equal(overview.customers[0].accounts[0].order_id, scope.order_id);
+  assert.equal(overview.can_inventory.cans_with_customer, 1);
+  assert.equal(overview.items[0].cans, overview.totals[0].cans);
   const returnKey = { "Idempotency-Key": randomUUID() };
   await call(provider, "PATCH", khata, 204, { ...scope, empty_cans_returned: 1 }, returnKey, true);
   await call(provider, "PATCH", khata, 204, { ...scope, empty_cans_returned: 1 }, returnKey, true);
   assert.equal((await call(customer, "GET", customerKhata, 200, undefined, undefined, true)).can_inventory[0].cans_with_customer, 0);
+  await call(provider, "POST", khata, 204, { ...scope, amount_minor: 100, reference: "Fixture payment" }, { "Idempotency-Key": randomUUID() }, true);
+  const paid = await call(provider, "GET", overviewPath, 200, undefined, undefined, true);
+  assert.equal(paid.totals[0].payments_minor, 100);
+  assert.equal(paid.can_inventory.cans_with_customer, 0);
 }
 
 async function issueBill(customer, office) {

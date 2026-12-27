@@ -1013,6 +1013,61 @@ paths:
         implementation:
           file: services/offering-svc/internal/httpapi/handler.go
           registration: /api/provider/v1/offering/water-khata
+  /api/provider/v1/offering/water-khata/overview:
+    get:
+      operationId: getProviderWaterKhataOverview
+      summary: Read monthly Water Can Khata totals and customer accounts for one provider
+      description: Returns provider-wide currency, can and delivered-item totals. Customer rows are paginated (50 per page) and can be searched by the latest order reference or delivery details. Search and pagination do not change totals. Customers with monthly activity or an outstanding monetary or physical balance are included.
+      security:
+        - providerSession: []
+      parameters:
+        - {name: provider_id, in: query, required: true, schema: {type: string}}
+        - name: month
+          in: query
+          description: Calendar month in India Standard Time. Defaults to the current month.
+          schema: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        - {name: q, in: query, schema: {type: string, maxLength: 128}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}}
+      responses:
+        '200':
+          description: Monthly Water Can portfolio and customer page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WaterKhataOverview'}
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '401':
+          description: Authentication required.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '403':
+          description: Access denied.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '404':
+          description: Commerce capability unavailable.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503':
+          description: Commerce temporarily unavailable.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+      x-zon:
+        owner: offering-svc
+        visibility: public
+        audiences: [provider]
+        permissions: []
+        capabilities: [commerce]
+        implementation:
+          file: services/offering-svc/internal/httpapi/handler.go
+          registration: /api/provider/v1/offering/water-khata/overview
   /api/provider/v1/offering/pricing-customers:
     get:
       operationId: listProviderPricingCustomers
@@ -2017,6 +2072,71 @@ components:
         currency: {type: string}
         fulfillment_details: {type: string}
         ordered_at: {type: string, format: date-time}
+    WaterKhataOverview:
+      type: object
+      required: [month, current_month, customer_count, matching_customers, totals, can_inventory, items, customers]
+      properties:
+        month: {type: string, example: '2026-12'}
+        current_month: {type: string, example: '2026-12'}
+        customer_count: {type: integer, format: int64, minimum: 0}
+        matching_customers: {type: integer, format: int64, minimum: 0}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/WaterKhataTotals'}
+        can_inventory: {$ref: '#/components/schemas/WaterKhataCanTotals'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/WaterKhataItemTotal'}
+        customers:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WaterKhataCustomer'}
+    WaterKhataTotals:
+      type: object
+      required: [currency, opening_minor, cans, charges_minor, payments_minor, balance_minor]
+      properties:
+        currency: {type: string}
+        opening_minor: {type: integer, format: int64, minimum: 0}
+        cans: {type: integer, format: int64, minimum: 0}
+        charges_minor: {type: integer, format: int64, minimum: 0}
+        payments_minor: {type: integer, format: int64, minimum: 0}
+        balance_minor: {type: integer, format: int64, minimum: 0}
+    WaterKhataCanTotals:
+      type: object
+      required: [tracked, opening_cans, delivered_cans, returned_cans, cans_with_customer]
+      properties:
+        tracked: {type: boolean}
+        opening_cans: {type: integer, format: int64, minimum: 0}
+        delivered_cans: {type: integer, format: int64, minimum: 0}
+        returned_cans: {type: integer, format: int64, minimum: 0}
+        cans_with_customer: {type: integer, format: int64, minimum: 0}
+    WaterKhataCustomerAccount:
+      allOf:
+        - $ref: '#/components/schemas/WaterKhataTotals'
+        - type: object
+          required: [order_id]
+          properties:
+            order_id: {type: string, description: Anchor order for opening the customer's statement in this currency.}
+    WaterKhataCustomer:
+      type: object
+      required: [order_id, order_reference, fulfillment_details, accounts, can_inventory]
+      properties:
+        order_id: {type: string}
+        order_reference: {type: string}
+        fulfillment_details: {type: string}
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/WaterKhataCustomerAccount'}
+        can_inventory: {$ref: '#/components/schemas/WaterKhataCanTotals'}
+    WaterKhataItemTotal:
+      type: object
+      required: [item_id, name, currency, cans, charges_minor]
+      properties:
+        item_id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        cans: {type: integer, format: int64, minimum: 0}
+        charges_minor: {type: integer, format: int64, minimum: 0}
     WaterKhataStatement:
       type: object
       required: [month, current_month, accounts]

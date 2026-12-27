@@ -45,6 +45,7 @@ type MenuStore interface {
 	ConfirmWaterDelivery(context.Context, string, string, string, []commerce.DeliveredLine, *int64, *int64) error
 	CustomerWaterKhata(context.Context, string, string) (commerce.WaterKhata, error)
 	ProviderWaterKhata(context.Context, string, string, string, string) (commerce.WaterKhata, error)
+	ProviderWaterKhataOverview(context.Context, string, string, string, string, int) (commerce.WaterKhataOverview, error)
 	RecordWaterKhataPayment(context.Context, string, string, commerce.WaterKhataPayment) error
 	RecordWaterCanReturn(context.Context, string, string, commerce.WaterCanReturn) error
 }
@@ -461,6 +462,39 @@ func (h Handler) customerWaterKhata(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.Menus.CustomerWaterKhata(r.Context(), actor, r.URL.Query().Get("month"))
+	if !writeOfferingError(w, r, err) {
+		status(w, 200, result)
+	}
+}
+
+func (h Handler) providerWaterKhataOverview(w http.ResponseWriter, r *http.Request) {
+	if !h.menuEnabled(w, r) {
+		return
+	}
+	if r.Method != http.MethodGet {
+		menuMethod(w, r, "GET")
+		return
+	}
+	actor, ok := providerActor(w, r)
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	provider := query.Get("provider_id")
+	var offset int
+	if raw := query.Get("offset"); raw != "" {
+		var err error
+		offset, err = strconv.Atoi(raw)
+		if err != nil {
+			writeOfferingError(w, r, foundation.ErrInvalid)
+			return
+		}
+	}
+	account, err := h.Catalog.ResolveProviderAccount(r.Context(), actor, provider)
+	if writeOfferingError(w, r, err) {
+		return
+	}
+	result, err := h.Menus.ProviderWaterKhataOverview(foundation.WithOperatorAccount(r.Context(), account), actor, provider, query.Get("month"), query.Get("q"), offset)
 	if !writeOfferingError(w, r, err) {
 		status(w, 200, result)
 	}

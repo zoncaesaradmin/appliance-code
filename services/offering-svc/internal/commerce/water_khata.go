@@ -212,13 +212,21 @@ func (s *PostgresStore) ProviderWaterKhata(ctx context.Context, actor, provider,
 	return s.readWaterKhata(ctx, scope, month)
 }
 
-func (s *PostgresStore) readWaterKhata(ctx context.Context, scope khataScope, month string) (WaterKhata, error) {
+func normalizeKhataMonth(month string) (string, string, error) {
 	current := time.Now().In(khataTime).Format("2006-01")
 	if month == "" {
 		month = current
 	}
 	if _, err := time.Parse("2006-01", month); err != nil || month > current || month[:4] == "0000" {
-		return WaterKhata{}, foundation.ErrInvalid
+		return "", "", foundation.ErrInvalid
+	}
+	return month, current, nil
+}
+
+func (s *PostgresStore) readWaterKhata(ctx context.Context, scope khataScope, month string) (WaterKhata, error) {
+	month, current, err := normalizeKhataMonth(month)
+	if err != nil {
+		return WaterKhata{}, err
 	}
 	statement := WaterKhata{Month: month, CurrentMonth: current, Accounts: []WaterKhataAccount{}, CanInventory: []WaterCanInventory{}}
 	// The money and physical inventories must use the same snapshot when a

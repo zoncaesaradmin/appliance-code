@@ -16,7 +16,7 @@ const windows = [
 ];
 
 export function waterCanScenario(initialCase = "water-can") {
-  const state = { quantity: 0, version: 1, orders: [], receipts: new Map(), disabled: new Set(), canMovements: new Map() };
+  const state = { quantity: 0, version: 1, orders: [], receipts: new Map(), disabled: new Set(), canMovements: new Map(), payments: new Map() };
   if (initialCase === "no-slot") windows.forEach(window => state.disabled.add(window.start));
 
   const availability = () => {
@@ -55,17 +55,23 @@ export function waterCanScenario(initialCase = "water-can") {
     state.canMovements.set(key, movement);
     return 204;
   };
-  const khata = (query, reply, scoped) => {
-    const month = query.get("month") || currentMonth;
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > currentMonth) return reply(400, { title: "Invalid month." });
+  const monthlyKhata = month => {
     const fulfilled = state.orders.filter(order => order.status === "fulfilled");
     const charges = fulfilled.reduce((total, order) => total + order.delivered_total_minor, 0);
+    const payments = [...state.payments.values()].reduce((total, payment) => total + payment.amount_minor, 0);
     const available = month === currentMonth;
     const account = { provider_id: provider.id, provider_name: provider.name, currency: item.currency, cans: available ? inventory().delivered_cans : 0,
-      opening_minor: 0, charges_minor: available ? charges : 0, payments_minor: 0, balance_minor: available ? charges : 0 };
+      opening_minor: 0, charges_minor: available ? charges : 0, payments_minor: available ? payments : 0, balance_minor: available ? charges - payments : 0 };
+    const cans = available ? inventory() : { ...inventory(), tracked: false, opening_cans: 0, delivered_cans: 0, returned_cans: 0, cans_with_customer: 0 };
+    return { account, cans, fulfilled, available };
+  };
+  const validMonth = month => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month > "0000-12" && month <= currentMonth;
+  const khata = (query, reply, scoped) => {
+    const month = query.get("month") || currentMonth;
+    if (!validMonth(month)) return reply(400, { title: "Invalid month." });
+    const { account, cans, fulfilled, available } = monthlyKhata(month);
     return reply(200, { month, current_month: currentMonth, accounts: scoped || (available && fulfilled.length) ? [account] : [],
-      can_inventory: scoped || (available && inventory().tracked) ? [available ? inventory() : { ...inventory(), tracked: false,
-        opening_cans: 0, delivered_cans: 0, returned_cans: 0, cans_with_customer: 0 }] : [] });
+      can_inventory: scoped || (available && cans.tracked) ? [cans] : [] });
   };
 
   return new Map([
@@ -128,6 +134,38 @@ export function waterCanScenario(initialCase = "water-can") {
     ["GET /api/provider/v1/offering/water-khata", (_input, query, _headers, reply) =>
       query.get("provider_id") !== provider.id || !state.orders.some(order => order.id === query.get("order_id"))
         ? reply(404, { title: "Order not found." }) : khata(query, reply, true)],
+    ["GET /api/provider/v1/offering/water-khata/overview", (_input, query, _headers, reply) => {
+      if (query.get("provider_id") !== provider.id) return reply(403, { title: "Access denied." });
+      const month = query.get("month") || currentMonth;
+      const offset = Number(query.get("offset") || 0);
+      const search = (query.get("q") || "").trim().toLowerCase();
+      if (!validMonth(month) || !Number.isInteger(offset) || offset < 0 || offset > 1000000 || search.length > 128) return reply(400, { title: "Invalid request." });
+      const { account, cans, fulfilled, available } = monthlyKhata(month);
+      const { provider_id: _providerID, provider_name: _providerName, ...totals } = account;
+      const { provider_id: _canProvider, provider_name: _canName, ...canInventory } = cans;
+      const order = state.orders[0];
+      const customer = order && available && (fulfilled.length || cans.tracked) ? {
+        order_id: order.id, order_reference: order.purchase_id || order.id, fulfillment_details: order.fulfillment_details,
+        accounts: fulfilled.length ? [{ ...totals, order_id: order.id }] : [], can_inventory: canInventory
+      } : null;
+      const matches = customer && (!search || customer.fulfillment_details.toLowerCase().includes(search) || customer.order_reference.toLowerCase().includes(search.replace(/^order /, "")));
+      return reply(200, { month, current_month: currentMonth, customer_count: customer ? 1 : 0, matching_customers: matches ? 1 : 0,
+        totals: available && fulfilled.length ? [totals] : [], can_inventory: canInventory,
+        items: available && totals.cans ? [{ item_id: item.id, name: item.name, currency: item.currency, cans: totals.cans, charges_minor: totals.charges_minor }] : [],
+        customers: matches && offset === 0 ? [customer] : [] });
+    }],
+    ["POST /api/provider/v1/offering/water-khata", (input, _query, headers, reply) => {
+      const order = state.orders.find(row => row.id === input.order_id && input.provider_id === provider.id);
+      if (!order) return reply(404, { title: "Order not found." });
+      const key = headers["idempotency-key"];
+      if (!key || !Number.isSafeInteger(input.amount_minor) || input.amount_minor <= 0) return reply(400, { title: "Invalid payment." });
+      const payment = { amount_minor: input.amount_minor, reference: input.reference || "" };
+      const prior = state.payments.get(key);
+      if (prior) return JSON.stringify(prior) === JSON.stringify(payment) ? reply(204) : reply(409, { title: "Payment changed." });
+      if (payment.amount_minor > monthlyKhata(currentMonth).account.balance_minor) return reply(409, { title: "Payment exceeds the balance." });
+      state.payments.set(key, payment);
+      return reply(204);
+    }],
     ["PATCH /api/provider/v1/offering/water-khata", (input, _query, headers, reply) => {
       const order = state.orders.find(order => order.id === input.order_id && input.provider_id === provider.id);
       if (!order) return reply(404, { title: "Order not found." });

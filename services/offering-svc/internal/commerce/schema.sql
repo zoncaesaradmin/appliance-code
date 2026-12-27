@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS offering_water_khata_months (
     charges_minor bigint NOT NULL CHECK (charges_minor >= 0), payments_minor bigint NOT NULL CHECK (payments_minor >= 0),
     PRIMARY KEY (account_id,user_id,provider_id,currency,month)
 );
+CREATE INDEX IF NOT EXISTS offering_water_khata_provider_month_idx ON offering_water_khata_months (account_id,provider_id,month,user_id);
 CREATE TABLE IF NOT EXISTS offering_water_khata_payments (
     account_id text NOT NULL, provider_id text NOT NULL REFERENCES offering_provider_refs(provider_id),
     user_id text NOT NULL, currency text NOT NULL, request_key text NOT NULL,
@@ -165,6 +166,7 @@ CREATE TABLE IF NOT EXISTS offering_water_can_movements (
     recorded_by text NOT NULL, recorded_at timestamptz NOT NULL,
     PRIMARY KEY (account_id,user_id,provider_id,movement_key)
 );
+CREATE INDEX IF NOT EXISTS offering_water_can_provider_month_idx ON offering_water_can_movements (account_id,provider_id,recorded_at,user_id);
 
 CREATE TABLE IF NOT EXISTS offering_water_schedules (
     account_id text NOT NULL, provider_id text NOT NULL, zone_id text NOT NULL,

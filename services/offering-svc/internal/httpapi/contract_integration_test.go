@@ -1007,6 +1007,14 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		assertCans(providerStatement, "provider", 3, 1, 1, 3)
 		assertCans(customerKhata, "customer", 3, 1, 1, 3)
+		overviewPath := "/api/provider/v1/offering/water-khata/overview?provider_id=" + contractProvider
+		request("GET", overviewPath+"&offset=-1", "", "provider", 400)
+		var overview commerce.WaterKhataOverview
+		decode(success("GET", overviewPath, "", "provider", 200), &overview)
+		if overview.CustomerCount != 1 || len(overview.Customers) != 1 || len(overview.Totals) != 1 || overview.Totals[0].Charges != 3600 ||
+			overview.Inventory.Held != 3 || len(overview.Items) != 1 || overview.Items[0].Cans != 1 || overview.Items[0].Charges != 3600 {
+			t.Fatalf("unexpected completed-order Khata overview: %+v", overview)
+		}
 		returnBody := func(amount int64) string {
 			return encode(commerce.WaterCanReturn{ProviderID: contractProvider, OrderID: deliveryOrder, Returned: amount})
 		}
@@ -1055,6 +1063,9 @@ func TestOfferingHTTPContract(t *testing.T) {
 			WHERE account_id=$1 AND user_id=$2 AND provider_id=$3`, "operator-a", contractActor, contractProvider); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := db.ExecContext(t.Context(), `UPDATE offering_water_deliveries SET delivered_at=delivered_at-interval '1 month' WHERE order_id=$1`, deliveryOrder); err != nil {
+			t.Fatal(err)
+		}
 		postingMonth, err := time.Parse("2006-01", statement.Month)
 		if err != nil {
 			t.Fatal(err)
@@ -1066,6 +1077,14 @@ func TestOfferingHTTPContract(t *testing.T) {
 		assertStatement(providerStatement, "provider", 0, 2600, 0, 500, 2100)
 		assertCans(customerKhata+"?month="+previous, "customer", 3, 1, 3, 1)
 		assertCans(providerStatement, "provider", 1, 0, 0, 1)
+		decode(success("GET", overviewPath+"&month="+previous, "", "provider", 200), &overview)
+		if len(overview.Items) != 1 || overview.Items[0].Cans != 1 || overview.Items[0].Charges != 3600 || overview.Inventory.Held != 1 {
+			t.Fatalf("previous month overview: %+v", overview)
+		}
+		decode(success("GET", overviewPath, "", "provider", 200), &overview)
+		if len(overview.Items) != 0 || len(overview.Totals) != 1 || overview.Totals[0].Opening != 2600 || overview.Inventory.Opening != 1 {
+			t.Fatalf("overview did not carry balances without deliveries: %+v", overview)
+		}
 		results := make(chan error, 2)
 		for _, request := range []struct{ key, orderID string }{{"parallel-return-a", deliveryOrder}, {"parallel-return-b", laterKey.OrderID}} {
 			go func() {
@@ -1110,6 +1129,44 @@ func TestOfferingHTTPContract(t *testing.T) {
 		}
 		assertStatement(customerKhata, "customer", 5, 2600, 20000, 500, 22100)
 		assertStatement(providerStatement, "provider", 5, 2600, 20000, 500, 22100)
+		otherCustomer := "77777777777777777777777777777777"
+		ctx := foundation.WithOperatorAccount(t.Context(), "operator-a")
+		if err := c.ChangeCart(ctx, otherCustomer, commerce.CartChange{Zone: "zone-a", Item: refill.ID, Quantity: 2}); err != nil {
+			t.Fatal(err)
+		}
+		otherCart, err := c.Cart(ctx, otherCustomer, "zone-a")
+		if err != nil || len(otherCart.Groups) != 1 {
+			t.Fatalf("second customer's cart: %+v, %v", otherCart, err)
+		}
+		otherDemand := otherCart.Groups[0].Total
+		otherPurchase, err := c.Checkout(ctx, otherCustomer, "overview-customer-b", "test-web", "overview-b", commerce.PurchaseInput{
+			Zone: "zone-a", Provider: contractProvider, Currency: "INR", Quote: otherCart.Groups[0].Quote, Details: "Overview customer B"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		otherOrder := purchaseOrderID(otherPurchase.ID)
+		change(otherOrder, "submitted", "accepted", nil, 204)
+		request("PATCH", work, encode(map[string]any{"provider_id": contractProvider, "order_id": otherOrder, "status": "accepted",
+			"next_status": "fulfilled", "delivered_lines": count(2), "empty_cans_returned": 1}), "provider", 204)
+		decode(success("GET", overviewPath, "", "provider", 200), &overview)
+		if overview.CustomerCount != 2 || len(overview.Customers) != 2 || len(overview.Totals) != 1 || overview.Totals[0].Cans != 7 ||
+			overview.Totals[0].Charges != 20000+otherDemand || overview.Totals[0].Balance != 22100+otherDemand || overview.Inventory.Held != 6 ||
+			len(overview.Items) != 1 || overview.Items[0].Cans != 7 || overview.Items[0].Charges != 20000+otherDemand {
+			t.Fatalf("overview across customers: %+v", overview)
+		}
+		decode(success("GET", overviewPath+"&q=Overview%20customer%20B", "", "provider", 200), &overview)
+		if overview.CustomerCount != 2 || overview.MatchingCustomers != 1 || len(overview.Customers) != 1 || overview.Customers[0].OrderID != otherOrder ||
+			len(overview.Customers[0].Accounts) != 1 || overview.Customers[0].Accounts[0].OrderID != otherOrder || overview.Totals[0].Charges != 20000+otherDemand {
+			t.Fatalf("search must not change provider-wide totals: %+v", overview)
+		}
+		decode(success("GET", overviewPath+"&offset=2", "", "provider", 200), &overview)
+		if len(overview.Customers) != 0 || overview.MatchingCustomers != 2 || overview.Totals[0].Charges != 20000+otherDemand {
+			t.Fatalf("empty page must retain totals: %+v", overview)
+		}
+		decode(success("GET", "/api/provider/v1/offering/water-khata/overview?provider_id="+contractOtherProvider, "", "provider", 200), &overview)
+		if overview.CustomerCount != 0 || len(overview.Customers) != 0 || len(overview.Totals) != 0 {
+			t.Fatalf("another business saw Khata data: %+v", overview)
+		}
 
 		const schedulePath = "/api/provider/v1/offering/water-schedule"
 		const dayPath = "/api/provider/v1/offering/water-delivery-day"
