@@ -235,6 +235,11 @@ arrow, such as on a step with an existing Close or Cancel action.
 - Give icon-only controls an accessible name. Pair status colors with an icon or short label.
 - Check the main journey at 320 px, with touch, keyboard and enlarged text. Ask someone to find the next action without coaching.
 
+For numeric fields, import `appendNumberField` from
+`workspace-header/number-field.js`. Pass the parent, label and a native
+`input` of type `number`. The control retains native validation and keyboard
+entry and adds touch-sized decrement and increment buttons.
+
 Use `createWorkspaceTile({ href, label, icon })` from `workspace-header/header.js`.
 It requires a destination, a visible label and an SVG or image icon. It builds
 one native link and treats the image as decorative for screen readers. Place

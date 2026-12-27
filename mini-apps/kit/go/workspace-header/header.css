@@ -11,6 +11,47 @@
   --workspace-type-page-title: clamp(1.625rem, 1.25rem + 1.5vw, 2.25rem);
 }
 
+.zon-number-field { display: grid; gap: .35rem; margin-block: 0 .75rem; min-inline-size: 0; }
+.zon-number-field > label { margin: 0; }
+.zon-number-input {
+  display: grid;
+  grid-template-columns: var(--workspace-touch-min) minmax(0, 1fr) var(--workspace-touch-min);
+  align-items: center;
+  gap: .25rem;
+}
+.zon-number-input > input[type="number"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--workspace-touch-min);
+  padding: .35rem;
+  border: 1px solid #8d9285;
+  border-radius: .4rem;
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+.zon-number-input > input::-webkit-inner-spin-button,
+.zon-number-input > input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.zon-number-input > button {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--workspace-touch-min);
+  min-height: var(--workspace-touch-min);
+  padding: 0;
+  border: 1px solid var(--workspace-border);
+  border-radius: .5rem;
+  background: var(--workspace-secondary);
+  color: var(--workspace-focus);
+  font: 600 1.25rem/1 system-ui, sans-serif;
+}
+.zon-number-input > :is(input, button):focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+.zon-number-input > button:disabled { opacity: .6; cursor: not-allowed; }
+
 .zon-workspace-header {
   border-block-end: 1px solid var(--workspace-border);
   background: var(--workspace-bg);

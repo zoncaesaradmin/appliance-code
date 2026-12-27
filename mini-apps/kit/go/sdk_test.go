@@ -18,6 +18,7 @@ func TestWorkspaceHeaderAssets(t *testing.T) {
 	RegisterWorkspaceHeader(mux, prefix)
 	for _, asset := range []struct{ name, contentType, marker string }{
 		{"header.css", "text/css", ".zon-workspace-header"},
+		{"number-field.js", "text/javascript", "appendNumberField"},
 		{"header.js", "text/javascript", "export function mountWorkspaceHeader"},
 		{"header.js", "text/javascript", "export function createWorkspaceTile"},
 		{"header.css", "text/css", ".zon-workspace-tile:focus-visible"},
