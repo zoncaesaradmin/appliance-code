@@ -1,7 +1,10 @@
 # Default values for appliance-control-plane.
-# ADR 0004 fixes exactly one replica while SQLite is the persistence
-# backend; do not scale this chart.
+# The current control-plane persistence and lifecycle contract is qualified
+# for one replica. The workload policy keeps this bound until HA qualification.
 replicaCount: 1
+
+# Optional installer-validated per-workload overrides. Chart defaults apply when omitted.
+workloads: {}
 
 image:
   repository: appliance-control-plane

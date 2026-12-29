@@ -7,9 +7,9 @@ metadata:
   labels:
     {{- include "appliance-control-plane.labels" . | nindent 4 }}
 spec:
-  # Fixed at 1 while SQLite is the persistence backend (ADR 0004); this
-  # chart intentionally does not expose a replicas value to override.
-  replicas: 1
+  # The chart schema retains the qualified singleton configuration while
+  # control-plane storage and concurrent lifecycle operations are qualified.
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
   strategy:
     type: Recreate
   selector:
@@ -80,7 +80,7 @@ spec:
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "controlplane" "resources" .Values.resources) | nindent 12 }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.livenessPath }}

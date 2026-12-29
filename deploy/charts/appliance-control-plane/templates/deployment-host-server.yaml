@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.hostAgentLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "host-agent") }}
   strategy:
     type: Recreate
   selector:
@@ -42,7 +42,7 @@ spec:
           securityContext:
             {{- toYaml .Values.hostAgent.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.hostAgent.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "host-agent" "resources" .Values.hostAgent.resources) | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /healthz

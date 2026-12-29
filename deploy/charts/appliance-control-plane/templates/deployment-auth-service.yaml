@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.authServiceLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "auth-service") }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.authServiceSelectorLabels" . | nindent 6 }}
@@ -71,7 +71,7 @@ spec:
           securityContext:
             {{- toYaml .Values.applicationServices.auth.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.applicationServices.auth.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "auth-service" "resources" .Values.applicationServices.auth.resources) | nindent 12 }}
           volumeMounts:
             - name: otp-socket
               mountPath: {{ .Values.applicationServices.auth.socketParent | quote }}

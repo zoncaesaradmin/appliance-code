@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.providerSvcLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "provider-svc") }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 6 }}
@@ -50,7 +50,7 @@ spec:
           securityContext:
             {{- toYaml .Values.applicationServices.providerSvc.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.applicationServices.providerSvc.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "provider-svc" "resources" .Values.applicationServices.providerSvc.resources) | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /health/live

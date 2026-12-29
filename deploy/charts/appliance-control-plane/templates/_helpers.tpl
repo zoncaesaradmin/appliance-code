@@ -565,3 +565,15 @@ ForwardAuth middleware name.
                 - {{ .Values.placement.nodeName | quote }}
 {{- end }}
 {{- end -}}
+
+{{- /* All current application workloads have a qualified singleton contract.
+       The chart schema refuses other replica counts until a workload qualifies. */ -}}
+{{- define "appliance-control-plane.workloadReplicas" -}}
+{{- $override := get .root.Values.workloads .name | default dict -}}
+{{- get $override "replicas" | default 1 -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.workloadResources" -}}
+{{- $override := get .root.Values.workloads .name | default dict -}}
+{{- toYaml (get $override "resources" | default .resources) -}}
+{{- end -}}

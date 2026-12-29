@@ -1624,3 +1624,37 @@ func TestHostPathWorkloadsPinToAdvertisedPrime(t *testing.T) {
 		t.Fatal("expected hostPath PVs to pin nodeAffinity to the advertised prime")
 	}
 }
+
+func TestWorkloadOverrideOnlyAffectsSelectedDeployment(t *testing.T) {
+	docs := renderChart(t, append(defaultRenderArgs(), "--set", "workloads.ui-server.replicas=1", "--set-string", "workloads.ui-server.resources.requests.cpu=75m,workloads.ui-server.resources.requests.memory=64Mi,workloads.ui-server.resources.limits.cpu=250m,workloads.ui-server.resources.limits.memory=128Mi")...)
+	ui := findByKindAndName(docs, "Deployment", controlPlaneUIName)
+	if ui == nil || at(ui, "spec", "replicas") != 1 {
+		t.Fatal("UI singleton deployment missing")
+	}
+	containers, _ := at(ui, "spec", "template", "spec", "containers").([]any)
+	if len(containers) != 1 {
+		t.Fatalf("unexpected UI containers: %v", containers)
+	}
+	container, _ := containers[0].(map[string]any)
+	if got := at(container, "resources", "requests", "cpu"); got != "75m" {
+		t.Fatalf("UI override not applied: %v", got)
+	}
+	cp := findByKindAndName(docs, "Deployment", controlPlaneDeploymentName)
+	if cp == nil || at(cp, "spec", "replicas") != 1 {
+		t.Fatal("control plane singleton deployment missing")
+	}
+	cpContainers, _ := at(cp, "spec", "template", "spec", "containers").([]any)
+	cpContainer, _ := cpContainers[0].(map[string]any)
+	if got := at(cpContainer, "resources", "requests", "cpu"); got != "250m" {
+		t.Fatalf("unselected workload changed: %v", got)
+	}
+}
+
+func TestWorkloadOverrideRejectsUnqualifiedReplicaCount(t *testing.T) {
+	requireHelm(t)
+	args := append([]string{"template", "appliance", chartDir(t)}, defaultRenderArgs()...)
+	args = append(args, "--set", "workloads.ui-server.replicas=2")
+	if out, err := exec.Command("helm", args...).CombinedOutput(); err == nil {
+		t.Fatalf("expected unsafe replica count to fail: %s", out)
+	}
+}

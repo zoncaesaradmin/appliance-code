@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.applicationIdentityLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "application-identity") }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 6 }}
@@ -74,7 +74,7 @@ spec:
           securityContext:
             {{- toYaml .Values.applicationServices.identity.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.applicationServices.identity.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "application-identity" "resources" .Values.applicationServices.identity.resources) | nindent 12 }}
           # The service binds its health listener before applying the identity
           # schema. Startup and liveness stay process-only; readiness remains
           # unavailable until PostgreSQL and the schema are ready.

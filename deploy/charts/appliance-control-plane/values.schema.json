@@ -11,6 +11,17 @@
     "persistence",
     "service"
   ],
+  "definitions": {
+    "workloadResourcePair": {
+      "type": "object",
+      "required": ["cpu", "memory"],
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {"type": "string", "pattern": "^[1-9][0-9]*m?$"},
+        "memory": {"type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi)$"}
+      }
+    }
+  },
   "properties": {
     "miniApps": {
       "type": "array",
@@ -32,6 +43,28 @@
     "replicaCount": {
       "type": "integer",
       "const": 1
+    },
+    "workloads": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(controlplane|ui-server|auth-service|application-identity|offering-svc|provider-svc|channel-integration|automation-runtime|host-agent|geo-data-api)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "replicas": {"type": "integer", "const": 1},
+            "resources": {
+              "type": "object",
+              "required": ["requests", "limits"],
+              "additionalProperties": false,
+              "properties": {
+                "requests": {"$ref": "#/definitions/workloadResourcePair"},
+                "limits": {"$ref": "#/definitions/workloadResourcePair"}
+              }
+            }
+          }
+        }
+      }
     },
     "image": {
       "type": "object",

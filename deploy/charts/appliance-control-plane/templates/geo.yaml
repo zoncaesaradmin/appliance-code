@@ -61,7 +61,7 @@ metadata:
   name: {{ .Values.geo.api.serviceName }}
   namespace: {{ $ns }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "geo-data-api") }}
   strategy: {type: Recreate}
   selector: {matchLabels: {app.kubernetes.io/name: geo-data-api}}
   template:
@@ -109,7 +109,7 @@ spec:
           startupProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 5, failureThreshold: 24}
           readinessProbe: {httpGet: {path: /health/ready, port: http}, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 20}
-          resources: {{- toYaml .Values.geo.api.resources | nindent 12 }}
+          resources: {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "geo-data-api" "resources" .Values.geo.api.resources) | nindent 12 }}
           volumeMounts:
             - {name: geo-database, mountPath: /var/run/appliance/geo/database-url, subPath: dsn, readOnly: true}
             - {name: geo-token, mountPath: /var/run/appliance/geo/token, subPath: token, readOnly: true}

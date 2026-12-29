@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.channelIntegrationLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "channel-integration") }}
   # The OTP delivery service has an exclusive JetStream durable consumer.
   # Stop the old pod before starting its replacement. Explicitly clear the
   # default RollingUpdate settings when upgrading older Deployments.
@@ -57,7 +57,7 @@ spec:
           securityContext:
             {{- toYaml .Values.channelIntegration.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.channelIntegration.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "channel-integration" "resources" .Values.channelIntegration.resources) | nindent 12 }}
           startupProbe:
             httpGet:
               path: /health/live

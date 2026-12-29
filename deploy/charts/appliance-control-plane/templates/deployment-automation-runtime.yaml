@@ -7,7 +7,7 @@ metadata:
   labels:
     {{- include "appliance-control-plane.automationRuntimeLabels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "automation-runtime") }}
   strategy:
     type: Recreate
   selector:
@@ -41,7 +41,7 @@ spec:
           securityContext:
             {{- toYaml .Values.automationRuntime.containerSecurityContext | nindent 12 }}
           resources:
-            {{- toYaml .Values.automationRuntime.resources | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "automation-runtime" "resources" .Values.automationRuntime.resources) | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /health/live
