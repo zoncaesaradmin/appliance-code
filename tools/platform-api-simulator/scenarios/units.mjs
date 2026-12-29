@@ -8,6 +8,19 @@ const compare = (a,b) => a.localeCompare(b, "en", { numeric: true });
 const valid = value => typeof value === "string" && value.trim() && !/[-\x00-\x1f]/.test(value);
 const numeric = value => /^\d+$/.test(value) && BigInt(value)>0n ? BigInt(value).toString().padStart(3,"0") : undefined;
 function range({from,to,text=""}, suffix) {
+  from=from.trim(); to=to.trim();
+  if (!suffix && !text) {
+    if (!valid(from) || !valid(to)) throw new Error("Invalid prefix");
+    if (from === to) return [from];
+    if (/^[A-Z]$/.test(from) && /^[A-Z]$/.test(to) || /^[a-z]$/.test(from) && /^[a-z]$/.test(to)) {
+      const start=from.charCodeAt(0), end=to.charCodeAt(0);
+      if (end < start) throw new Error("Invalid prefix range");
+      return Array.from({length:end-start+1},(_,i)=>String.fromCharCode(start+i));
+    }
+    const startText=from.replace(/\d+$/, ""), endText=to.replace(/\d+$/, "");
+    if (startText!==endText) throw new Error("Invalid prefix range");
+    text=startText; from=from.slice(text.length); to=to.slice(text.length);
+  }
   if (!/^\d+$/.test(from) || !/^\d+$/.test(to) || (suffix && text)) throw new Error("Invalid range");
   const start=BigInt(from), end=BigInt(to);
   if (start<=0n || end<start || end-start>=10000n) throw new Error("Invalid range");
@@ -32,20 +45,24 @@ export function unitDirectoryScenario() {
       if(rule){
         if(!draft.preview)throw new Error("Review a preview first");
         const prefixes=[...(rule.prefixes||[]),...(rule.all_prefixes?draft.premises.map(p=>p.code):[]),...(rule.prefix_ranges||[]).flatMap(r=>range(r,false))];
-        const suffixes=[...(rule.suffixes||[]),...(rule.suffix_ranges||[]).flatMap(r=>range(r,true))];
+        const numericRanges=(rule.suffix_ranges||[]).flatMap(r=>range(r,true));
+        const suffixes=[...(rule.suffixes||[]),...numericRanges];
         if(!prefixes.length||prefixes.length>10000||suffixes.length>10000)throw new Error("Invalid range");
         const byPrefix=new Map(draft.premises.map(p=>[key(p.code),p]));
         let count=draft.premises.reduce((n,p)=>n+p.units.length,0);
         const excluded=new Set((draft.excluded||[]).map(p=>pair(p.prefix,p.suffix)));
+        const numericExcluded=new Set((draft.excluded||[]).filter(p=>numeric(p.suffix)).map(p=>pair(p.prefix,numeric(p.suffix))));
         for(const raw of new Set(prefixes)){
           if(!valid(raw))throw new Error("Invalid prefix");const code=raw.trim();
           if(draft.excluded_prefixes?.some(p=>key(p)===key(code)))continue;
           let premise=byPrefix.get(key(code));if(!premise){premise={code,units:[]};draft.premises.push(premise);byPrefix.set(key(code),premise);}
           const existing=new Set(premise.units.map(u=>key(u.portion)));
+          const numericExisting=new Set(premise.units.map(u=>numeric(u.portion)).filter(Boolean));
           for(const rawSuffix of new Set(suffixes)){
             const portion=draft.suffix_format==="numeric"?numeric(rawSuffix):rawSuffix.trim();
             if(!valid(portion))throw new Error("Invalid suffix");
-            if(existing.has(key(portion))||excluded.has(pair(code,portion)))continue;
+            if(existing.has(key(portion))||excluded.has(pair(code,portion))||
+               numericRanges.includes(portion)&&(numericExisting.has(portion)||numericExcluded.has(pair(code,portion))))continue;
             premise.units.push({portion});existing.add(key(portion));count++;
             if(draft.premises.length>2000||count>10000)throw new Error("Directory too large");
           }

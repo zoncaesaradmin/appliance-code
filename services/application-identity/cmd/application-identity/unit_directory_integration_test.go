@@ -221,7 +221,7 @@ func TestZonityUnitDirectory(t *testing.T) {
 		t.Fatal("missing correction in admin view")
 	}
 	review["preview"] = true
-	review["generate"] = map[string]any{"prefixes": []string{"295"}, "suffix_ranges": []map[string]string{{"from": "001", "to": "002"}}}
+	review["generate"] = map[string]any{"prefix_ranges": []map[string]string{{"from": "295", "to": "295"}}, "suffix_ranges": []map[string]string{{"from": "001", "to": "002"}}}
 	var reviewed map[string]any
 	_ = json.Unmarshal(call("PATCH", office, admin, wire(review), 200), &reviewed)
 	call("PATCH", office, admin, wire(reviewed), 200)
@@ -234,6 +234,25 @@ func TestZonityUnitDirectory(t *testing.T) {
 		t.Fatalf("new portion not selectable: %+v", final)
 	}
 	call("PUT", customer, member, wire(map[string]string{"unit_id": final.Units[1].ID}), 200)
+
+	// The same range workflow supports named and numbered building prefixes.
+	var towers map[string]any
+	if err := json.Unmarshal(call("GET", internal, "operator", "", 200), &towers); err != nil {
+		t.Fatal(err)
+	}
+	towers["preview"] = true
+	towers["generate"] = map[string]any{"prefix_ranges": []map[string]string{{"from": "T09", "to": "T10"}, {"from": "Maple", "to": "Maple"}}, "suffix_ranges": []map[string]string{{"from": "1001", "to": "1001"}}}
+	var towerPreview map[string]any
+	if err := json.Unmarshal(call("PATCH", internal, "operator", wire(towers), 200), &towerPreview); err != nil {
+		t.Fatal(err)
+	}
+	call("PATCH", internal, "operator", wire(towerPreview), 200)
+	for _, prefix := range []string{"T09", "T10", "Maple"} {
+		var view struct{ Units []struct{ ID, Name string } }
+		if err := json.Unmarshal(call("GET", customer+"&prefix="+prefix, member, "", 200), &view); err != nil || len(view.Units) != 1 || view.Units[0].Name != prefix+"-1001" {
+			t.Fatalf("range %s: %+v %v", prefix, view, err)
+		}
+	}
 	seed(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, member)
 	call("GET", customer, member, "", 403)
 	call("PUT", customer, member, link, 403)

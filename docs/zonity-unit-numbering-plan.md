@@ -40,7 +40,7 @@ suffix can occur under different prefixes.
 | --- | --- | --- | --- |
 | Apartment, block | `A` | `101` | `A-101` |
 | Apartment, tower | `T12A` | `308` | `T12A-308` |
-| Apartment, named building | `Maple` | `G02` | `Maple-G02` |
+| Apartment, named building | `Maple` | `102` | `Maple-102` |
 | Apartment, block and tower | `A T2` | `308` | `A T2-308` |
 | Apartment, one unnamed building | `SB` | `001` | `SB-001` |
 | Plotted | `295` | `001` | `295-001` |
@@ -81,10 +81,9 @@ formatting. This is a convenience for Zonities whose actual numbering scheme
 uses floors. Numeric ranges can also represent other local numbering systems.
 
 Some existing communities use identifiers such as `03A`, `G02`, or a specific
-local padding convention. Support these through an explicitly selected local
-identifier format and exact entries. Preserve existing published names and
-IDs when introducing numbering templates so an existing local directory does
-not change as a side effect of enabling bulk generation.
+local padding convention. Preserve their published names and stable IDs
+during directory maintenance. New generation uses numeric suffix ranges for
+every layout. Legacy numbering settings remain readable for compatibility.
 
 ## 3. One generation workflow
 
@@ -95,15 +94,18 @@ prefixes, define suffix ranges, generate a preview, and review and publish.
 ### Step 1. Unit prefixes
 
 Let the operator choose the layout (Apartment or Plotted) and establish the
-list of prefixes. Support both named prefixes and inclusive numeric ranges,
-including multiple ranges. A numeric series can have optional literal text
-when required by the local naming convention, such as `T1` through `T8`.
-Preserve intentional leading zeroes in the prefix format.
+list of prefixes. Use inclusive ranges of complete prefix codes. For a single
+value, enter the same code in both fields, such as `295` to `295` or `SB` to `SB`.
+A range can also advance a single letter (`A` to `C`) or the numeric part
+of a common prefix (`T1` to `T8`). Preserve intentional leading zeroes in
+the prefix format.
 
 For example, a plotted Zonity with plots 1 through 150 and 201 through 250
 has 200 valid prefixes. A building complex may have `A`, `B`, and `C`, or a
 series `T1` through `T8`. Generate the full known list of prefixes in one
-operation. Allow the operator to review it, exclude gaps and extend it later.
+operation. Add more ranges for discontinuous numbering. Clear unused input rows
+and remove individual generated units or prefixes during review. Extend the
+reviewed directory with further ranges as needed.
 The prefix list is managed by the operator or Zonity Admin. The owning
 operator retains directory management regardless of Admin Team status. See the
 [operator authority plan](zonity-operator-authority-plan.md).
@@ -133,11 +135,11 @@ expand into 12 inclusive suffix ranges, including `901` to `904`, `1001` to
 ranges. This avoids expanding `901` to `1001` as a single continuous range
 when the intermediate numbers are not actual flat identifiers.
 
-All generated and exceptional units use the same validation and publish
-operation. A single numeric entry is a range whose endpoints are equal.
-Provide an exact-code entry for exceptional identifiers and alphanumeric
-names. The plotted preset, repeated-floor helper and exact-code entry are
-input conveniences in this one workflow.
+All generated units use the same validation and publish operation. A single
+entry is a range whose endpoints are equal. The plotted preset and
+repeated-floor helper both populate the same numeric range fields.
+Unused range rows can be cleared before generation. Remove specific generated
+units during review.
 
 ### Step 3. Review and publish units
 
@@ -183,7 +185,7 @@ range requires review and publication of its resulting changes.
 | --- | --- |
 | Prefix | Must be a valid, unique code within the Zonity. Each generated unit must use a prefix published by the operator or admin. |
 | Numeric suffix | Positive integer in the default format, with a minimum of three digits and natural growth in length. |
-| Local identifier suffix | Apply the explicitly chosen local identifier format and validate through the common formatter. |
+| Existing local identifier suffix | Preserve already issued legacy values and validate individual maintenance through the common formatter. |
 | Range | Inclusive, valid endpoints in ascending order, and a bounded expansion that can fit the directory. Equal endpoints are valid. |
 | Duplicate | Case-insensitive uniqueness of the pair. Canonicalize the standard numeric suffix before testing uniqueness. Preserve already issued legacy IDs and names. |
 | Existing units | Reuse their stable IDs when extending ranges. Preserve references during explicit corrections and retirement. |
@@ -301,7 +303,9 @@ release configuration changes are part of this planning document.
 | Same start and end | Exactly one suffix is produced. |
 | Floors 9 and 10, doors 1–4 | `901`–`904` and `1001`–`1004` only. |
 | Numeric `1`, `01`, `001` | One canonical suffix, `001`, under the standard numeric template. |
-| Explicit local `03A` or `G02` | Accepted when the chosen local format permits it. |
+| Previously published local `03A` or `G02` | Existing names and IDs remain available. New generation uses numeric suffix ranges. |
+| Prefix `SB` to `SB`, or `295` to `295` | One prefix is generated through the range workflow. |
+| Prefix `A` to `C`, or `T01` to `T03` | Three successive prefixes are generated. |
 | Duplicate and overlapping ranges | Existing units retained and duplicate combinations deduplicated. |
 | Remove one invalid generated unit, then expand range | Excluded unit remains excluded until explicitly restored. |
 | Generate additional portions under plot `295` | `295-001` remains and the reviewed additions receive their own IDs. |

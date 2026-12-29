@@ -120,6 +120,56 @@ func expandRange(r unitRange, suffix bool) ([]string, error) {
 	return result, nil
 }
 
+// Prefix ranges use the complete prefix on both ends. A repeated code
+// identifies a single building or plot. Otherwise the range advances a
+// letter or the numeric part at the end of a common prefix. Retain the old
+// separate text field for previously published generation settings.
+func prefixRange(r unitRange, expand bool) ([]string, error) {
+	from, to := strings.TrimSpace(r.From), strings.TrimSpace(r.To)
+	if r.Text == "" {
+		if validatePrefix(from) != nil || validatePrefix(to) != nil {
+			return nil, errInvalidUnitDirectory
+		}
+		if from == to {
+			if expand {
+				return []string{from}, nil
+			}
+			return nil, nil
+		}
+		if len(from) == 1 && len(to) == 1 &&
+			((from[0] >= 'A' && from[0] <= 'Z' && to[0] >= 'A' && to[0] <= 'Z') ||
+				(from[0] >= 'a' && from[0] <= 'z' && to[0] >= 'a' && to[0] <= 'z')) {
+			if from[0] > to[0] {
+				return nil, errInvalidUnitDirectory
+			}
+			if !expand {
+				return nil, nil
+			}
+			codes := make([]string, 0, int(to[0]-from[0])+1)
+			for letter := from[0]; letter <= to[0]; letter++ {
+				codes = append(codes, string(letter))
+			}
+			return codes, nil
+		}
+		digit := func(c rune) bool { return c >= '0' && c <= '9' }
+		startText, endText := strings.TrimRightFunc(from, digit), strings.TrimRightFunc(to, digit)
+		if startText != endText {
+			return nil, errInvalidUnitDirectory
+		}
+		r = unitRange{Text: startText, From: from[len(startText):], To: to[len(endText):]}
+	}
+	if _, _, _, err := rangeBounds(r, false); err != nil {
+		return nil, err
+	}
+	if validatePrefix(r.Text+strings.TrimSpace(r.From)) != nil || validatePrefix(r.Text+strings.TrimSpace(r.To)) != nil {
+		return nil, errInvalidUnitDirectory
+	}
+	if !expand {
+		return nil, nil
+	}
+	return expandRange(r, false)
+}
+
 func validatePrefix(s string) error {
 	if len(s) > 64 {
 		return errInvalidUnitDirectory
@@ -155,11 +205,8 @@ func validateGenerationRule(rule unitGeneration) error {
 		}
 	}
 	for _, r := range rule.PrefixRanges {
-		if _, _, _, err := rangeBounds(r, false); err != nil {
+		if _, err := prefixRange(r, false); err != nil {
 			return err
-		}
-		if validatePrefix(r.Text+r.To) != nil {
-			return errInvalidUnitDirectory
 		}
 	}
 	for _, r := range rule.SuffixRanges {
@@ -181,7 +228,7 @@ func (d *unitDirectory) generateUnits(rule unitGeneration) error {
 		}
 	}
 	for _, r := range rule.PrefixRanges {
-		codes, e := expandRange(r, false)
+		codes, e := prefixRange(r, true)
 		if e != nil {
 			return e
 		}
@@ -194,12 +241,16 @@ func (d *unitDirectory) generateUnits(rule unitGeneration) error {
 		return errInvalidUnitDirectory
 	}
 	portions := append([]string{}, rule.Suffixes...)
+	rangeSuffixes := map[string]bool{}
 	for _, r := range rule.SuffixRanges {
 		codes, e := expandRange(r, true)
 		if e != nil {
 			return e
 		}
 		portions = append(portions, codes...)
+		for _, code := range codes {
+			rangeSuffixes[code] = true
+		}
 		if len(portions) > maxDirectoryUnits {
 			return errInvalidUnitDirectory
 		}
@@ -224,8 +275,12 @@ func (d *unitDirectory) generateUnits(rule unitGeneration) error {
 		count += len(p.Units)
 	}
 	excluded := map[string]bool{}
+	numericExcluded := map[string]bool{}
 	for _, p := range d.Excluded {
 		excluded[pairKey(p.Prefix, p.Suffix)] = true
+		if value, err := numericSuffix(p.Suffix); err == nil {
+			numericExcluded[pairKey(p.Prefix, value)] = true
+		}
 	}
 	seen := map[string]bool{}
 	for _, prefix := range prefixes {
@@ -249,16 +304,21 @@ func (d *unitDirectory) generateUnits(rule unitGeneration) error {
 		}
 		p := &d.Premises[i]
 		present := map[string]bool{}
+		numericPresent := map[string]bool{}
 		for _, u := range p.Units {
 			present[strings.ToUpper(u.Portion)] = true
-			if d.SuffixFormat == "numeric" {
-				if v, e := numericSuffix(u.Portion); e == nil {
+			if v, e := numericSuffix(u.Portion); e == nil {
+				numericPresent[v] = true
+				if d.SuffixFormat == "numeric" {
 					present[v] = true
 				}
 			}
 		}
 		for _, s := range suffixes {
-			if present[strings.ToUpper(s)] || excluded[pairKey(p.Code, s)] {
+			// A numeric range must not duplicate an earlier unit that used
+			// local padding. Exact legacy entries retain their original identity.
+			if present[strings.ToUpper(s)] || excluded[pairKey(p.Code, s)] ||
+				(rangeSuffixes[s] && (numericPresent[s] || numericExcluded[pairKey(p.Code, s)])) {
 				continue
 			}
 			if count >= maxDirectoryUnits {

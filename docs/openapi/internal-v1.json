@@ -7636,6 +7636,34 @@
           }
         }
       },
+      "UnitPrefixRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "description": "Inclusive range of complete prefixes. Identical endpoints generate a single prefix.",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "First prefix such as 1, A, SB or T1."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Last prefix using the same numbering pattern."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional text retained for older numeric prefix ranges."
+          }
+        }
+      },
       "UnitGenerationRule": {
         "type": "object",
         "additionalProperties": false,
@@ -7655,7 +7683,7 @@
             "type": "array",
             "maxItems": 200,
             "items": {
-              "$ref": "#/components/schemas/UnitNumberRange"
+              "$ref": "#/components/schemas/UnitPrefixRange"
             }
           },
           "suffix_ranges": {

@@ -114,3 +114,72 @@ func TestUnitNumberingFloorRangesAndLegacyIDs(t *testing.T) {
 		t.Fatal("canonical duplicate accepted")
 	}
 }
+
+func TestCompletePrefixRanges(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input unitRange
+		want  []string
+	}{
+		{"single plot", unitRange{From: "295", To: "295"}, []string{"295"}},
+		{"single building", unitRange{From: "SB", To: "SB"}, []string{"SB"}},
+		{"named building", unitRange{From: "Maple", To: "Maple"}, []string{"Maple"}},
+		{"plot ranges", unitRange{From: "1", To: "3"}, []string{"1", "2", "3"}},
+		{"block letters", unitRange{From: "A", To: "C"}, []string{"A", "B", "C"}},
+		{"lowercase letters", unitRange{From: "a", To: "c"}, []string{"a", "b", "c"}},
+		{"tower numbering", unitRange{From: "T01", To: "T03"}, []string{"T01", "T02", "T03"}},
+		{"phase and tower", unitRange{From: "Phase 2 T9", To: "Phase 2 T10"}, []string{"Phase 2 T9", "Phase 2 T10"}},
+		{"legacy range", unitRange{Text: "T", From: "01", To: "03"}, []string{"T01", "T02", "T03"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rule := unitGeneration{PrefixRanges: []unitRange{tc.input}, SuffixRanges: []unitRange{{From: "001", To: "001"}}}
+			draft, err := prepareUnitDirectory(unitDirectory{}, unitDirectory{Layout: "apartment", SuffixFormat: "numeric", Preview: true, Generate: &rule})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(draft.Premises) != len(tc.want) {
+				t.Fatalf("prefix count got %d want %d", len(draft.Premises), len(tc.want))
+			}
+			for i, p := range draft.Premises {
+				if p.Code != tc.want[i] || len(p.Units) != 1 || p.Units[0].Portion != "001" {
+					t.Fatalf("invalid generated unit: %+v", p)
+				}
+			}
+		})
+	}
+	for _, invalid := range []unitRange{
+		{From: "C", To: "A"}, {From: "T1", To: "U2"}, {From: "T2", To: "T1"}, {From: "A", To: "c"},
+		{From: "T1", To: ""}, {From: "A-1", To: "A-1"}, {From: "1", To: "10001"}, {From: "Maple", To: "Oak"},
+	} {
+		if _, err := prefixRange(invalid, false); err == nil {
+			t.Errorf("accepted invalid range: %+v", invalid)
+		}
+	}
+}
+
+func TestNumericGenerationPreservesLegacySuffixes(t *testing.T) {
+	current, err := prepareUnitDirectory(unitDirectory{}, unitDirectory{Layout: "apartment", SuffixFormat: "local",
+		Premises: []unitPremise{{Code: "SB", Units: []directoryUnit{{Portion: "01"}, {Portion: "G02"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := current
+	next.Premises = append([]unitPremise{}, current.Premises...)
+	next.Premises[0].Units = append([]directoryUnit{}, current.Premises[0].Units...)
+	next.Preview = true
+	next.Generate = &unitGeneration{PrefixRanges: []unitRange{{From: "SB", To: "SB"}}, SuffixRanges: []unitRange{{From: "001", To: "003"}}}
+	next.Excluded = []unitPair{{Prefix: "SB", Suffix: "03"}}
+	preview, err := prepareUnitDirectory(current, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"01", "002", "G02"}
+	if len(preview.Premises[0].Units) != len(want) {
+		t.Fatalf("unexpected units: %+v", preview.Premises[0].Units)
+	}
+	for i, u := range preview.Premises[0].Units {
+		if u.Portion != want[i] {
+			t.Fatalf("expected %s, got %s", want[i], u.Portion)
+		}
+	}
+}
