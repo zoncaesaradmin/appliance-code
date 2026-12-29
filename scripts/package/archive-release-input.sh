@@ -108,6 +108,7 @@ Options:
   --message-broker-image PATH        Pinned NATS/JetStream OCI archive. Required.
   --message-broker-image-reference REF
                                    Canonical registry.local/nats@sha256:... reference.
+  --cnpg-operator-chart PATH        Optional pinned CNPG operator chart. Requires both CNPG OCI images.
   --postgres-image PATH             Pinned PostgreSQL OCI archive.
   --postgres-image-reference REF    Canonical registry.local/postgis@sha256:... reference.
   --help                           Show this help.
@@ -175,6 +176,7 @@ MESSAGE_BROKER_IMAGE=""
 MESSAGE_BROKER_IMAGE_REFERENCE=""
 POSTGRES_IMAGE=""
 POSTGRES_IMAGE_REFERENCE=""
+CNPG_OPERATOR_CHART=""
 SUPPORTED_UPGRADE_SOURCES=()
 
 while [[ $# -gt 0 ]]; do
@@ -361,6 +363,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --message-broker-image-reference)
       MESSAGE_BROKER_IMAGE_REFERENCE="${2:-}"
+      shift 2
+      ;;
+    --cnpg-operator-chart)
+      CNPG_OPERATOR_CHART="${2:-}"
       shift 2
       ;;
     --postgres-image)
@@ -790,6 +796,20 @@ if [[ -z "${INFERENCE_RUNTIME_IMAGE}" || -z "${INFERENCE_MANAGER_IMAGE}" ]]; the
   OPEN_WEBUI_GATEWAY_IMAGE=""
   OPEN_WEBUI_GATEWAY_IMAGE_REFERENCE=""
 fi
+cnpg_operator_count=0
+cnpg_postgis_count=0
+for ref in ${EXTRA_OCI_IMAGE_REFERENCES[@]+"${EXTRA_OCI_IMAGE_REFERENCES[@]}"}; do
+  case "${ref}" in
+    registry.local/cnpg-operator@sha256:*) cnpg_operator_count=$((cnpg_operator_count + 1)) ;;
+    registry.local/cnpg-postgis@sha256:*) cnpg_postgis_count=$((cnpg_postgis_count + 1)) ;;
+  esac
+done
+if [[ -n "${CNPG_OPERATOR_CHART}" || "${cnpg_operator_count}" != 0 || "${cnpg_postgis_count}" != 0 ]]; then
+  if [[ ! -f "${CNPG_OPERATOR_CHART}" || "${cnpg_operator_count}" != 1 || "${cnpg_postgis_count}" != 1 ]]; then
+    echo "archive-release-input: CNPG requires the operator chart and exactly one operator and operand image" >&2
+    exit 2
+  fi
+fi
 if [[ ${#EXTRA_OCI_IMAGES[@]} -ne ${#EXTRA_OCI_IMAGE_REFERENCES[@]} ]]; then
   echo "archive-release-input: every --extra-oci-image must have a matching --extra-oci-image-reference" >&2
   exit 2
@@ -943,6 +963,8 @@ if [[ ! "${METADATA_BUNDLE_BASENAME}" =~ ^appliance-metadata-bundle-[0-9]+\.[0-9
 fi
 MESSAGE_BROKER_BASENAME=""
 if [[ -n "${MESSAGE_BROKER_IMAGE}" ]]; then MESSAGE_BROKER_BASENAME="$(basename "${MESSAGE_BROKER_IMAGE}")"; fi
+CNPG_OPERATOR_CHART_BASENAME=""
+if [[ -n "${CNPG_OPERATOR_CHART}" ]]; then CNPG_OPERATOR_CHART_BASENAME="$(basename "${CNPG_OPERATOR_CHART}")"; fi
 POSTGRES_BASENAME=""
 if [[ -n "${POSTGRES_IMAGE}" ]]; then POSTGRES_BASENAME="$(basename "${POSTGRES_IMAGE}")"; fi
 
@@ -960,6 +982,7 @@ fi
 cp "${METADATA_BUNDLE}" "${RELEASE_INPUT_DIR}/${METADATA_BUNDLE_BASENAME}"
 if [[ -n "${MESSAGE_BROKER_IMAGE}" ]]; then link_or_copy_file "${MESSAGE_BROKER_IMAGE}" "${RELEASE_INPUT_DIR}/${MESSAGE_BROKER_BASENAME}"; fi
 if [[ -n "${POSTGRES_IMAGE}" ]]; then link_or_copy_file "${POSTGRES_IMAGE}" "${RELEASE_INPUT_DIR}/${POSTGRES_BASENAME}"; fi
+if [[ -n "${CNPG_OPERATOR_CHART}" ]]; then link_or_copy_file "${CNPG_OPERATOR_CHART}" "${RELEASE_INPUT_DIR}/${CNPG_OPERATOR_CHART_BASENAME}"; fi
 copy_dir_or_empty "${HOST_PACKAGES_DIR}" "${RELEASE_INPUT_DIR}/host-packages"
 if [[ -n "${ARTIFACT_SERVER_IMAGE}" ]]; then
   ARTIFACT_SERVER_BASENAME="$(basename "${ARTIFACT_SERVER_IMAGE}")"
@@ -1118,6 +1141,9 @@ fi
   if [[ -n "${OPEN_WEBUI_GATEWAY_BASENAME}" ]]; then
     printf '%s  %s\n' "$(sha256_file "${RELEASE_INPUT_DIR}/${OPEN_WEBUI_GATEWAY_BASENAME}" | sed 's/^sha256://')" "${OPEN_WEBUI_GATEWAY_BASENAME}"
   fi
+  if [[ -n "${CNPG_OPERATOR_CHART_BASENAME}" ]]; then
+    printf '%s  %s\n' "$(sha256_file "${RELEASE_INPUT_DIR}/${CNPG_OPERATOR_CHART_BASENAME}" | sed 's/^sha256://')" "${CNPG_OPERATOR_CHART_BASENAME}"
+  fi
   if [[ ${#EXTRA_OCI_BASENAMES[@]} -gt 0 ]]; then
     for extra_basename in "${EXTRA_OCI_BASENAMES[@]}"; do
       printf '%s  %s\n' "$(sha256_file "${RELEASE_INPUT_DIR}/${extra_basename}" | sed 's/^sha256://')" "${extra_basename}"
@@ -1272,6 +1298,7 @@ cat >"${RELEASE_INPUT_DIR}/release-input.json" <<JSON
     "messageBrokerChart": $(render_file_artifact "${RELEASE_INPUT_DIR}/${MESSAGE_BROKER_CHART_ARCHIVE}" "${MESSAGE_BROKER_CHART_ARCHIVE}")${OPTIONAL_ARTIFACT_SERVER_CHART_JSON}${OPTIONAL_ARTIFACT_SERVER_IMAGE_JSON}${OPTIONAL_DNS_CHART_JSON}${OPTIONAL_DNS_IMAGE_JSON}${BLOB_STORAGE_IMAGE_JSON}${OPTIONAL_INFERENCE_ARTIFACTS_JSON},
     "metadataBundle": $(render_file_artifact "${RELEASE_INPUT_DIR}/${METADATA_BUNDLE_BASENAME}" "${METADATA_BUNDLE_BASENAME}"),
 $(if [[ -n "${MESSAGE_BROKER_IMAGE}" ]]; then printf '    "messageBrokerImage": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${MESSAGE_BROKER_BASENAME}" "${MESSAGE_BROKER_BASENAME}" "${MESSAGE_BROKER_IMAGE_REFERENCE}")"; fi)
+$(if [[ -n "${CNPG_OPERATOR_CHART}" ]]; then printf '    "cnpgOperatorChart": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${CNPG_OPERATOR_CHART_BASENAME}" "${CNPG_OPERATOR_CHART_BASENAME}")"; fi)
 $(if [[ -n "${POSTGRES_IMAGE}" ]]; then printf '    "postgresImage": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${POSTGRES_BASENAME}" "${POSTGRES_BASENAME}" "${POSTGRES_IMAGE_REFERENCE}")"; fi)
 $(if [[ -n "${MINI_APP_CATALOG}" ]]; then printf '    "miniAppCatalog": %s,\n' "$(render_file_artifact "${RELEASE_INPUT_DIR}/${MINI_APP_CATALOG}" "${MINI_APP_CATALOG}")"; fi)
     "configurationSchema": $(render_file_artifact "${RELEASE_INPUT_DIR}/${CONFIG_SCHEMA_BASENAME}" "${CONFIG_SCHEMA_BASENAME}"),
