@@ -1,0 +1,17 @@
+{{- if and (eq (include "appliance-control-plane.aceInfraEnabled" .) "true") (eq (include "appliance-control-plane.embeddedPostgresEnabled" .) "true") }}
+{{- $postgres := .Values.database.postgres -}}
+{{- $local := $postgres.local -}}
+{{- $cnpg := $postgres.cnpg.enabled -}}
+{{- if and $local.enabled $cnpg -}}
+{{- fail "database.postgres.local and database.postgres.cnpg cannot both be enabled" -}}
+{{- end -}}
+{{- $ns := include "appliance-control-plane.infraNamespace" . -}}
+{{- $service := ternary "platform-postgres-ha-rw" $local.serviceName $cnpg -}}
+{{- $sslmode := ternary "require" "disable" $cnpg -}}
+{{- include "appliance-control-plane.postgresConnectionSecret" (dict "namespace" $ns "name" (required "database.postgres.connectionSecretName is required for embedded PostgreSQL" $postgres.connectionSecretName) "username" $local.username "database" $local.databaseName "service" $service "sslmode" $sslmode "cnpg" $cnpg "includeUsername" false) | nindent 0 }}
+{{- range $kind, $database := dict "geo" $local.geoDatabase "provider" $local.providerDatabase "offering" $local.offeringDatabase }}
+{{- if $database.enabled }}
+{{- include "appliance-control-plane.postgresConnectionSecret" (dict "namespace" $ns "name" (default (printf "%s-database-connection" $kind) $database.credentialsSecretName) "username" $database.username "database" $database.name "service" $service "sslmode" $sslmode "cnpg" $cnpg "includeUsername" true) | nindent 0 }}
+{{- end }}
+{{- end }}
+{{- end }}

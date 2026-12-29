@@ -1,0 +1,108 @@
+{{- if and (eq (include "appliance-control-plane.aceInfraEnabled" .) "true") (eq (include "appliance-control-plane.embeddedPostgresEnabled" .) "true") }}
+{{- $ns := include "appliance-control-plane.infraNamespace" . -}}
+{{- $local := .Values.database.postgres.local -}}
+# PostgreSQL is an appliance-private control-plane dependency. Restrict access
+# to the control-plane pod; DNS egress remains necessary for normal service
+# resolution and avoids an implicit namespace-wide policy exception.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-postgres-allow
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
+    {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 14 }}
+    {{- end }}
+    {{- if or (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
+    {{- end }}
+    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
+    {{- end }}
+    # The PostgreSQL policy is rendered during the ace-infra rollout slice,
+    # before capability-specific app-core values are applied. Keep this
+    # ingress rule independent of that slice's capability list; the
+    # namespace/pod labels still restrict it to the packaged auth service.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appCoreNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.authServiceSelectorLabels" . | nindent 14 }}
+      ports: [{protocol: TCP, port: 5432}]
+    {{- if $local.geoDatabase.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: geo-data-api
+      ports: [{protocol: TCP, port: 5432}]
+    {{- end }}
+    {{- if .Values.database.postgres.cnpg.enabled }}
+    # Replication and instance-manager communication stay inside the cluster.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 14 }}
+      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 8000}]
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 8000}]
+    {{- end }}
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- if .Values.database.postgres.cnpg.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 14 }}
+      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 8000}]
+    # The instance manager uses the Kubernetes API. Include the API Service
+    # IP and inventory endpoints to support either pre- or post-DNAT policy.
+    - to:
+        {{- range .Values.database.postgres.cnpg.apiServerCIDRs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 6443}]
+    {{- end }}
+{{- end }}

@@ -1,48 +1,12 @@
 {{- if and (eq (include "appliance-control-plane.aceInfraEnabled" .) "true") .Values.database.postgres.local.enabled }}
 {{- $ns := include "appliance-control-plane.infraNamespace" . -}}
 {{- $local := .Values.database.postgres.local -}}
-{{- $existing := lookup "v1" "Secret" $ns .Values.database.postgres.connectionSecretName -}}
-{{- $password := "" -}}
-{{- if $existing -}}
-{{- $password = required "local PostgreSQL connection Secret is missing password" (index $existing.data "password") -}}
-{{- else -}}
-{{- $password = randAlphaNum 40 | b64enc -}}
+{{- if .Capabilities.APIVersions.Has "postgresql.cnpg.io/v1/Cluster" -}}
+{{- if lookup "postgresql.cnpg.io/v1" "Cluster" $ns "platform-postgres-ha" -}}
+{{- fail "existing CNPG PostgreSQL requires an explicit data migration before enabling local PostgreSQL" -}}
 {{- end -}}
-{{- $plainPassword := $password | b64dec -}}
-{{- $dsn := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.username $plainPassword $local.serviceName $ns $local.databaseName | b64enc -}}
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ required "database.postgres.connectionSecretName is required for local PostgreSQL" .Values.database.postgres.connectionSecretName }}
-  namespace: {{ $ns }}
-type: Opaque
-data:
-  password: {{ $password }}
-  dsn: {{ $dsn }}
-{{- if $local.geoDatabase.enabled }}
-
-{{- $geoSecret := $local.geoDatabase.credentialsSecretName | default "geo-database-connection" -}}
-{{- $existingGeo := lookup "v1" "Secret" $ns $geoSecret -}}
-{{- $geoPassword := "" -}}
-{{- if $existingGeo -}}
-{{- $geoPassword = required "geodata connection Secret is missing password" (index $existingGeo.data "password") -}}
-{{- else -}}
-{{- $geoPassword = randAlphaNum 40 | b64enc -}}
 {{- end -}}
-{{- $geoPlain := $geoPassword | b64dec -}}
-{{- $geoDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.geoDatabase.username $geoPlain $local.serviceName $ns $local.geoDatabase.name | b64enc }}
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ $geoSecret }}
-  namespace: {{ $ns }}
-type: Opaque
-data:
-  username: {{ $local.geoDatabase.username | b64enc }}
-  password: {{ $geoPassword }}
-  dsn: {{ $geoDSN }}
----
+{{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -52,55 +16,6 @@ data:
   bootstrap-geodata.sh: |
 {{ .Files.Get "files/postgres-geodata-bootstrap.sh" | indent 4 }}
 {{- end }}
-{{- if $local.providerDatabase.enabled }}
-
-{{- $providerSecret := $local.providerDatabase.credentialsSecretName | default "provider-database-connection" -}}
-{{- $existingProvider := lookup "v1" "Secret" $ns $providerSecret -}}
-{{- $providerPassword := "" -}}
-{{- if $existingProvider -}}
-{{- $providerPassword = required "provider database connection Secret is missing password" (index $existingProvider.data "password") -}}
-{{- else -}}
-{{- $providerPassword = randAlphaNum 40 | b64enc -}}
-{{- end -}}
-{{- $providerPlain := $providerPassword | b64dec -}}
-{{- $providerDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.providerDatabase.username $providerPlain $local.serviceName $ns $local.providerDatabase.name | b64enc }}
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ $providerSecret }}
-  namespace: {{ $ns }}
-type: Opaque
-data:
-  username: {{ $local.providerDatabase.username | b64enc }}
-  password: {{ $providerPassword }}
-  dsn: {{ $providerDSN }}
-{{- end }}
-{{- if $local.offeringDatabase.enabled }}
-
-{{- $offeringSecret := $local.offeringDatabase.credentialsSecretName | default "offering-database-connection" -}}
-{{- $existingOffering := lookup "v1" "Secret" $ns $offeringSecret -}}
-{{- $offeringPassword := "" -}}
-{{- if $existingOffering -}}
-{{- $offeringPassword = required "offering database connection Secret is missing password" (index $existingOffering.data "password") -}}
-{{- else -}}
-{{- $offeringPassword = randAlphaNum 40 | b64enc -}}
-{{- end -}}
-{{- $offeringPlain := $offeringPassword | b64dec -}}
-{{- $offeringDSN := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=disable" $local.offeringDatabase.username $offeringPlain $local.serviceName $ns $local.offeringDatabase.name | b64enc }}
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ $offeringSecret }}
-  namespace: {{ $ns }}
-type: Opaque
-data:
-  username: {{ $local.offeringDatabase.username | b64enc }}
-  password: {{ $offeringPassword }}
-  dsn: {{ $offeringDSN }}
-{{- end }}
-
 ---
 apiVersion: v1
 kind: PersistentVolume
@@ -140,79 +55,6 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: platform-postgres}
   ports: [{name: postgres, port: 5432, targetPort: postgres}]
----
-# PostgreSQL is an appliance-private control-plane dependency. Restrict access
-# to the control-plane pod; DNS egress remains necessary for normal service
-# resolution and avoids an implicit namespace-wide policy exception.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: platform-postgres-allow
-  namespace: {{ $ns }}
-spec:
-  podSelector: {matchLabels: {app.kubernetes.io/name: platform-postgres}}
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}
-          podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.selectorLabels" . | nindent 14 }}
-    {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
-          podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 14 }}
-    {{- end }}
-    {{- if or (eq (include "appliance-control-plane.commerceEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") }}
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
-          podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 14 }}
-    {{- end }}
-    {{- if eq (include "appliance-control-plane.providerManagementEnabled" .) "true" }}
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
-          podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.providerSvcSelectorLabels" . | nindent 14 }}
-    {{- end }}
-    # The PostgreSQL policy is rendered during the ace-infra rollout slice,
-    # before capability-specific app-core values are applied. Keep this
-    # ingress rule independent of that slice's capability list; the
-    # namespace/pod labels still restrict it to the packaged auth service.
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appCoreNamespace" . | quote }}
-          podSelector:
-            matchLabels:
-              {{- include "appliance-control-plane.authServiceSelectorLabels" . | nindent 14 }}
-      ports: [{protocol: TCP, port: 5432}]
-    {{- if $local.geoDatabase.enabled }}
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: geo-data-api
-      ports: [{protocol: TCP, port: 5432}]
-    {{- end }}
-  egress:
-    - to:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
-      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
 ---
 apiVersion: apps/v1
 kind: StatefulSet

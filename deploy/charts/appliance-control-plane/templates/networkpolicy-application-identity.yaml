@@ -77,7 +77,7 @@ spec:
               kubernetes.io/metadata.name: {{ include "appliance-control-plane.infraNamespace" . | quote }}
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: platform-postgres
+              {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 14 }}
       ports:
         - protocol: TCP
           port: 5432

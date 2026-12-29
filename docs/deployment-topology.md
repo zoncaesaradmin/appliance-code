@@ -193,3 +193,42 @@ K3s platform pods
 ```
 
 Build, scan, and image-operation task pods exist only while their Workflows are active. Backup, upgrade, and restore pods exist only while their corresponding operational Jobs are active. V1 ships this complete topology as one appliance package; package profiles are deferred.
+
+## CloudNativePG database provider (qualification candidate)
+
+The appliance-control-plane chart supports an explicit CNPG provider in the
+infrastructure rollout. It uses the same four connection Secret names and
+capability-selected database roles as the existing embedded PostgreSQL provider.
+The current signed installer continues to select the local single-instance
+provider. Enabling CNPG requires a separate signed operator and operand
+qualification and a compatible K3s release.
+
+The candidate chart expects the CNPG 1.31 Cluster, Database and ImageCatalog
+APIs to be established before applying the infrastructure release. It selects
+PostgreSQL major 16 explicitly through an ImageCatalog and expects the signed
+PostGIS operand as `registry.local/cnpg-postgis@sha256:<digest>`. It rejects
+concurrent local and CNPG providers, missing APIs, unsupported Kubernetes
+versions, and implicit conversion of an existing database.
+
+Each instance has its own PVC in the installer-selected storage class. Required
+hostname anti-affinity places the instances on distinct schedulable nodes;
+validated availability-zone labels can enable zone spreading. One instance is
+useful for functional qualification, and odd multi-instance counts use
+`floor(instances/2)` synchronous standbys with required durability and failover
+quorum. The read-write Service supplies the database endpoint independent of
+the primary instance. The connection Secrets retain their existing names and
+include the application's username, password and DSN. CNPG connections require
+TLS; certificate verification and trust distribution remain production
+qualification requirements.
+
+The infrastructure NetworkPolicy permits application-specific SQL access,
+cluster-internal replication, and operator communication. The installer must
+supply the Kubernetes API Service and endpoint addresses as host CIDRs; the
+chart permits only those destinations for API traffic. The namespace retains
+the appliance's Restricted security policy.
+
+The operator and operand image, offline seeding and signed bundle resolution,
+CNPG readiness and recovery integration, and an explicit data migration path
+must be qualified before exposing this option through `zonctl`. CNPG
+durability does not establish availability of singleton application workloads,
+the message broker, blob storage, or ingress.

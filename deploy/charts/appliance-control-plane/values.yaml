@@ -245,6 +245,24 @@ database:
           cpu: "1"
           memory: 1Gi
 
+    # Explicit candidate provider. zonctl must install the signed CNPG
+    # operator/CRDs and validate the inventory and storage class before use.
+    # The local provider above remains the default for current releases.
+    cnpg:
+      enabled: false
+      imageReference: ""
+      instances: 1
+      synchronousStandbys: 0
+      storageClass: ""
+      storageSize: 24Gi
+      # Service and node API endpoints, supplied by the installer.
+      apiServerCIDRs: []
+      # Opt in only when every host has a validated zone label.
+      spreadAcrossZones: false
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1Gi}
+
 # Geo zone editing runs in its own namespace. Its rows live in the geodata
 # database on platform-postgres. zonctl copies geo-database-connection from
 # ace-infra into this namespace before the workload starts.

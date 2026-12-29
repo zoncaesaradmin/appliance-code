@@ -577,3 +577,43 @@ ForwardAuth middleware name.
 {{- $override := get .root.Values.workloads .name | default dict -}}
 {{- toYaml (get $override "resources" | default .resources) -}}
 {{- end -}}
+
+{{- define "appliance-control-plane.embeddedPostgresEnabled" -}}
+{{- if or .Values.database.postgres.local.enabled .Values.database.postgres.cnpg.enabled -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.postgresSelectorLabels" -}}
+{{- if .Values.database.postgres.cnpg.enabled -}}
+cnpg.io/cluster: platform-postgres-ha
+{{- else -}}
+app.kubernetes.io/name: platform-postgres
+{{- end -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.postgresConnectionSecret" -}}
+{{- $existing := lookup "v1" "Secret" .namespace .name -}}
+{{- $password := "" -}}
+{{- if $existing -}}
+{{- $password = required "PostgreSQL connection Secret is missing password" (index $existing.data "password") -}}
+{{- else -}}
+{{- $password = randAlphaNum 40 | b64enc -}}
+{{- end -}}
+{{- $dsn := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=%s" .username ($password | b64dec) .service .namespace .database .sslmode | b64enc -}}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+  {{- if .cnpg }}
+  labels:
+    cnpg.io/reload: "true"
+  {{- end }}
+type: {{ ternary "kubernetes.io/basic-auth" "Opaque" .cnpg }}
+data:
+  {{- if or .cnpg .includeUsername }}
+  username: {{ .username | b64enc }}
+  {{- end }}
+  password: {{ $password }}
+  dsn: {{ $dsn }}
+{{- end -}}

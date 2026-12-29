@@ -1,0 +1,130 @@
+{{- if and (eq (include "appliance-control-plane.aceInfraEnabled" .) "true") .Values.database.postgres.cnpg.enabled }}
+{{- $postgres := .Values.database.postgres -}}
+{{- $cnpg := $postgres.cnpg -}}
+{{- $local := $postgres.local -}}
+{{- $ns := include "appliance-control-plane.infraNamespace" . -}}
+{{- if not (semverCompare ">=1.35.0-0 <1.38.0-0" .Capabilities.KubeVersion.Version) -}}
+{{- fail "CNPG 1.31 requires a compatible Kubernetes release (1.35 through 1.37)" -}}
+{{- end -}}
+{{- range $kind := list "Cluster" "Database" "ImageCatalog" -}}
+{{- if not ($.Capabilities.APIVersions.Has (printf "postgresql.cnpg.io/v1/%s" $kind)) -}}
+{{- fail (printf "CNPG operator must install the %s API before the database chart" $kind) -}}
+{{- end -}}
+{{- end -}}
+{{- if lookup "apps/v1" "StatefulSet" $ns $local.serviceName -}}
+{{- fail "existing local PostgreSQL requires an explicit data migration before enabling CNPG" -}}
+{{- end -}}
+{{- $instances := int $cnpg.instances -}}
+{{- if or $local.enabled (lt $instances 1) (eq (mod $instances 2) 0) -}}
+{{- fail "CNPG requires an odd positive instance count and the local PostgreSQL provider disabled" -}}
+{{- end -}}
+{{- if ne (int $cnpg.synchronousStandbys) (int (div $instances 2)) -}}
+{{- fail "CNPG synchronousStandbys must equal floor(instances/2)" -}}
+{{- end -}}
+{{- if not (regexMatch "^registry[.]local/cnpg-postgis@sha256:[a-f0-9]{64}$" $cnpg.imageReference) -}}
+{{- fail "CNPG requires a digest-pinned bundled registry.local/cnpg-postgis image" -}}
+{{- end -}}
+{{- if or (empty $cnpg.storageClass) (empty $cnpg.apiServerCIDRs) -}}
+{{- fail "CNPG requires a storage class and Kubernetes API CIDRs" -}}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: ImageCatalog
+metadata:
+  name: platform-postgres-ha-images
+  namespace: {{ $ns }}
+spec:
+  images:
+    - major: 16
+      image: {{ $cnpg.imageReference | quote }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: platform-postgres-ha
+  namespace: {{ $ns }}
+spec:
+  instances: {{ $instances }}
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ImageCatalog
+    name: platform-postgres-ha-images
+    major: 16
+  imagePullPolicy: IfNotPresent
+  postgresUID: 26
+  postgresGID: 26
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: {{ $local.databaseName }}
+      owner: {{ $local.username }}
+      secret:
+        name: {{ $postgres.connectionSecretName }}
+  storage:
+    storageClass: {{ $cnpg.storageClass | quote }}
+    size: {{ $cnpg.storageSize | quote }}
+  resources: {{- toYaml $cnpg.resources | nindent 4 }}
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  {{- if $cnpg.spreadAcrossZones }}
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          cnpg.io/cluster: platform-postgres-ha
+  {{- end }}
+  {{- if gt $instances 1 }}
+  postgresql:
+    synchronous:
+      method: any
+      number: {{ $cnpg.synchronousStandbys }}
+      dataDurability: required
+      failoverQuorum: true
+      {{- if $cnpg.spreadAcrossZones }}
+      nodeFailureDomainKeys: [topology.kubernetes.io/zone]
+      {{- end }}
+  {{- end }}
+  {{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
+  managed:
+    roles:
+      {{- range $kind, $db := dict "geo" $local.geoDatabase "provider" $local.providerDatabase "offering" $local.offeringDatabase }}
+      {{- if $db.enabled }}
+      - name: {{ $db.username }}
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        passwordSecret:
+          name: {{ default (printf "%s-database-connection" $kind) $db.credentialsSecretName }}
+      {{- end }}
+      {{- end }}
+  {{- end }}
+{{- range $kind, $db := dict "geo" $local.geoDatabase "provider" $local.providerDatabase "offering" $local.offeringDatabase }}
+{{- if $db.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: platform-postgres-ha-{{ $db.name }}
+  namespace: {{ $ns }}
+spec:
+  cluster:
+    name: platform-postgres-ha
+  name: {{ $db.name }}
+  owner: {{ $db.username }}
+  databaseReclaimPolicy: retain
+  extensions:
+    - name: pgcrypto
+      ensure: present
+    {{- if eq $kind "geo" }}
+    - name: postgis
+      ensure: present
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
