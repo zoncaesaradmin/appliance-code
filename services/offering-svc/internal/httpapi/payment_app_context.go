@@ -34,15 +34,20 @@ func PaymentAppContext(store *payments.Store, policy PaymentProviderPolicy, iden
 		}
 		grant, customer := zonappgrant.VerifyCustomer(key, token, time.Now())
 		office := false
+		operatorOffice := false
 		provider := false
 		if !customer {
 			grant, office = zonappgrant.VerifyOffice(key, token, time.Now())
 			if !office {
-				grant, provider = zonappgrant.VerifyProvider(key, token, time.Now())
+				grant, operatorOffice = zonappgrant.VerifyOperatorOffice(key, token, time.Now())
+				office = operatorOffice
+				if !office {
+					grant, provider = zonappgrant.VerifyProvider(key, token, time.Now())
+				}
 			}
 		}
 		binding := bindings[grant.App]
-		if !(customer || office || provider) || !binding.Installed || grant.Method != r.Method || (customer && !slices.Contains(binding.Audiences, "customer")) || (office && !binding.Office) {
+		if !(customer || office || provider) || !binding.Installed || grant.Method != r.Method || (customer && !slices.Contains(binding.Audiences, "customer")) || (office && !binding.Office) || (operatorOffice && !binding.OperatorOffice) {
 			servicehealth.WriteHTTPProblem(w, r, 403, "App payment grant required.")
 			return
 		}

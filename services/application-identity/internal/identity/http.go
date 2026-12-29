@@ -58,6 +58,12 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/app/v1/onboarding/units":
 		h.memberUnits(w, r)
 		return
+	case "/internal/v1/provider-zonities/operator-app-grant":
+		h.operatorOfficeAppGrant(w, r)
+		return
+	case "/internal/v1/provider-zonities/operator-office":
+		h.operatorOffice(w, r)
+		return
 	case "/api/provider/v1/office/unit-directory", "/internal/v1/provider-zonities/unit-directory":
 		h.manageUnits(w, r)
 		return

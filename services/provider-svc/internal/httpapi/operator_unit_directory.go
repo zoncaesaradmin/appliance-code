@@ -13,6 +13,14 @@ import (
 const maxUnitDirectoryResponse = 4 << 20
 
 func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
+	h.proxyOperatorZonity(w, r, "/internal/v1/provider-zonities/unit-directory", http.MethodPatch, 2<<20, maxUnitDirectoryResponse)
+}
+
+func (h Handler) operatorOfficeTeam(w http.ResponseWriter, r *http.Request) {
+	h.proxyOperatorZonity(w, r, "/internal/v1/provider-zonities/operator-office", http.MethodPost, 8192, 4<<20)
+}
+
+func (h Handler) proxyOperatorZonity(w http.ResponseWriter, r *http.Request, target, writeMethod string, bodyLimit, responseLimit int64) {
 	if !operatorAudience(r) || !isOperator(r) {
 		servicehealth.WriteHTTPProblem(w, r, http.StatusForbidden, "operator access required")
 		return
@@ -25,37 +33,37 @@ func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
 	catalog, ok := h.ZonityCatalog.(*HTTPProviderZonityCatalog)
 	account := strings.TrimSpace(r.Header.Get("X-Appliance-Operator-Account-ID"))
 	if !ok || account == "" {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "Zonity management is unavailable.")
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
-		w.Header().Set("Allow", "GET, PATCH")
+	if r.Method != http.MethodGet && r.Method != writeMethod {
+		w.Header().Set("Allow", "GET, "+writeMethod)
 		servicehealth.WriteHTTPProblem(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
 
 	query := url.Values{"operator_account_id": {account}, "actor_id": {actor}, "zonity_id": {r.URL.Query().Get("zonity_id")}}
-	upstream := catalog.origin + "/internal/v1/provider-zonities/unit-directory?" + query.Encode()
+	upstream := catalog.origin + target + "?" + query.Encode()
 	var body io.Reader
-	if r.Method == http.MethodPatch {
-		body = http.MaxBytesReader(w, r.Body, 512<<10)
+	if r.Method == writeMethod {
+		body = http.MaxBytesReader(w, r.Body, bodyLimit)
 	}
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, body)
 	if err != nil {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "Zonity management is unavailable.")
 		return
 	}
 	req.Header.Set("X-Appliance-Internal-Auth", catalog.key)
 	req.Header.Set("Content-Type", r.Header.Get("Content-Type"))
 	response, err := catalog.client.Do(req)
 	if err != nil {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "Zonity management is unavailable.")
 		return
 	}
 	defer response.Body.Close()
-	payload, err := io.ReadAll(io.LimitReader(response.Body, maxUnitDirectoryResponse+1))
-	if err != nil || len(payload) > maxUnitDirectoryResponse {
-		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
+	payload, err := io.ReadAll(io.LimitReader(response.Body, responseLimit+1))
+	if err != nil || int64(len(payload)) > responseLimit {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusServiceUnavailable, "Zonity management is unavailable.")
 		return
 	}
 	w.Header().Set("Content-Type", response.Header.Get("Content-Type"))

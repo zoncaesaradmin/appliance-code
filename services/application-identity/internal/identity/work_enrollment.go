@@ -31,9 +31,11 @@ CREATE TABLE IF NOT EXISTS identity_office_assignments (
 	zonity_id text NOT NULL,
 	user_id text NOT NULL REFERENCES identity_work_enrollments(user_id),
 	role text NOT NULL CHECK (role IN ('admin', 'staff')),
+	active boolean NOT NULL DEFAULT true,
 	PRIMARY KEY (operator_account_id, zonity_id, user_id),
 	FOREIGN KEY (operator_account_id, zonity_id) REFERENCES identity_offices(operator_account_id, zonity_id)
 );
+ALTER TABLE identity_office_assignments ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS identity_office_assignments_user_idx ON identity_office_assignments(user_id, operator_account_id);
 CREATE TABLE IF NOT EXISTS identity_office_appointments (
 	operator_account_id text NOT NULL,
@@ -48,6 +50,21 @@ CREATE TABLE IF NOT EXISTS identity_office_appointments (
 	PRIMARY KEY (operator_account_id, zonity_id, user_id, role),
 	FOREIGN KEY (operator_account_id, zonity_id, user_id) REFERENCES identity_office_assignments(operator_account_id, zonity_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS identity_office_decisions (
+    id text PRIMARY KEY,
+    operator_account_id text NOT NULL REFERENCES identity_operator_accounts(id),
+    zonity_id text NOT NULL REFERENCES identity_zones(id),
+    user_id text NOT NULL REFERENCES identity_users(id),
+    role text NOT NULL CHECK (role IN ('admin','staff')),
+    requester_id text NOT NULL,
+    requester_audience text NOT NULL CHECK (requester_audience IN ('member','office','operator')),
+    status text NOT NULL CHECK (status IN ('pending','approved','rejected','revoked')),
+    decided_by text, decided_audience text,
+    requested_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz,
+    CHECK ((status='pending' AND decided_at IS NULL) OR (status<>'pending' AND decided_at IS NOT NULL AND decided_by IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS identity_office_decisions_pending_idx ON identity_office_decisions(operator_account_id,zonity_id,user_id,role) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS identity_office_decisions_zone_idx ON identity_office_decisions(operator_account_id,zonity_id,requested_at DESC);
 `
 
 var (

@@ -2809,6 +2809,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "./common.openapi.json#/components/schemas/OfficeAppointmentRequest"
+                      }
                     }
                   }
                 }
@@ -2833,7 +2839,7 @@
     "/api/provider/v1/office/setup": {
       "post": {
         "operationId": "setUpZonityOffice",
-        "summary": "Request auto-approved appointment as the first Admin of the Zonity Admin Team",
+        "summary": "Request operator approval for an Admin appointment",
         "description": "Requires active Resident membership in the selected Zonity for the signed-in identity.",
         "security": [
           {
@@ -5149,7 +5155,7 @@
       },
       "post": {
         "operationId": "createProviderProfile",
-        "description": "Creates an external provider profile by default. For internal setup, an active Resident member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active Resident who is the provider administrator can retry the same claim.",
+        "description": "Creates an external provider profile by default. An active Resident who already administers a legacy internal provider may resolve that existing profile using its Zonity. New Zonity Admin appointments require operator approval through the Admin Team workflow.",
         "security": [
           {
             "providerSession": []

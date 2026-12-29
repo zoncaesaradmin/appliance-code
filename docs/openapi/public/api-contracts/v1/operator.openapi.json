@@ -786,6 +786,150 @@
         }
       }
     },
+    "/api/v1/operator/providers/zonity-office": {
+      "get": {
+        "operationId": "getOperatorZonityOffice",
+        "summary": "Read the Admin Team and pending requests for an owned Zonity",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/zonity-office",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/zonity-office"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current Zonity Admin Team and requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/OperatorOfficeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "manageOperatorZonityOffice",
+        "summary": "Approve, reject, appoint or revoke a Zonity Admin Team grant",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "upstreamPath": "/api/operator/v1/providers/zonity-office",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/api/operator/v1/providers/zonity-office"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.openapi.json#/components/schemas/OperatorOfficeAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current Zonity Admin Team and requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/OperatorOfficeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
     "/api/v1/operator/providers/zonity-administrators": {
       "get": {
         "operationId": "listOperatorZonityAdministrators",

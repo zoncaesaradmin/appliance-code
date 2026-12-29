@@ -152,7 +152,90 @@ func TestZonityUnitDirectory(t *testing.T) {
 	retired := strings.Replace(string(updated), `"id":"`+id+`","portion":"01A"`, `"id":"`+id+`","portion":"01A","retired":true`, 1)
 	call("PATCH", office, admin, retired, 200)
 	call("PUT", customer, member, link, 409)
+	// Generate 300 prefixes through a read-only preview, then publish from the
+	// Admin workspace and add a resident-reported portion through the same editor.
+	var draft map[string]any
+	if err = json.Unmarshal(call("GET", internal, "operator", "", 200), &draft); err != nil {
+		t.Fatal(err)
+	}
+	revision := draft["revision"]
+	draft["suffix_format"] = "numeric"
+	draft["preview"] = true
+	draft["generate"] = map[string]any{"prefix_ranges": []map[string]string{{"from": "1", "to": "300"}}, "suffix_ranges": []map[string]string{{"from": "001", "to": "001"}}}
+	wire := func(v any) string {
+		b, e := json.Marshal(v)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return string(b)
+	}
+	if err = json.Unmarshal(call("PATCH", internal, "operator", wire(draft), 200), &draft); err != nil {
+		t.Fatal(err)
+	}
+	// Decode into a fresh map because omitted transient fields must not survive.
+	delete(draft, "preview")
+	delete(draft, "generate")
+	if draft["revision"] != revision || len(draft["premises"].([]any)) != 302 {
+		t.Fatal("preview invalid")
+	}
+	var untouched map[string]any
+	_ = json.Unmarshal(call("GET", internal, "operator", "", 200), &untouched)
+	if untouched["revision"] != revision || len(untouched["premises"].([]any)) != 2 {
+		t.Fatal("preview mutated published data")
+	}
+	for _, entry := range draft["premises"].([]any) {
+		p := entry.(map[string]any)
+		if p["code"] == "10" {
+			p["units"] = []any{}
+			draft["excluded"] = []map[string]string{{"prefix": "10", "suffix": "001"}}
+		}
+	}
+	call("PATCH", office, member, wire(draft), 403)
+	call("PATCH", office, admin, wire(draft), 200)
+	var page struct {
+		Units []struct{ ID, Name string }
+		Total int
+	}
+	if err = json.Unmarshal(call("GET", customer+"&prefix=295&limit=1", member, "", 200), &page); err != nil || page.Total != 1 || len(page.Units) != 1 || page.Units[0].Name != "295-001" {
+		t.Fatalf("paged directory: %+v %v", page, err)
+	}
+	if existing := string(call("POST", customer, member, `{"prefix":"295","suffix":"1"}`, 200)); !strings.Contains(existing, `"name":"295-001"`) {
+		t.Fatalf("canonical report existing: %s", existing)
+	}
+	call("POST", customer, member, `{"prefix":"9999","suffix":"002"}`, 400)
+	call("POST", customer, member, `{"prefix":"295","suffix":"G02"}`, 400)
+	for i := 0; i < 2; i++ {
+		if result := string(call("POST", customer, member, `{"prefix":"295","suffix":"2"}`, 200)); !strings.Contains(result, `"reported":true`) {
+			t.Fatal(result)
+		}
+	}
+	var reports int
+	if err = db.QueryRow(`SELECT count(*) FROM identity_unit_reports WHERE resolved_at IS NULL`).Scan(&reports); err != nil || reports != 1 {
+		t.Fatalf("duplicate report %d %v", reports, err)
+	}
+	var review map[string]any
+	if err = json.Unmarshal(call("GET", office, admin, "", 200), &review); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(wire(review["reports"]), "295-002") {
+		t.Fatal("missing correction in admin view")
+	}
+	review["preview"] = true
+	review["generate"] = map[string]any{"prefixes": []string{"295"}, "suffix_ranges": []map[string]string{{"from": "001", "to": "002"}}}
+	var reviewed map[string]any
+	_ = json.Unmarshal(call("PATCH", office, admin, wire(review), 200), &reviewed)
+	call("PATCH", office, admin, wire(reviewed), 200)
+	if err = db.QueryRow(`SELECT count(*) FROM identity_unit_reports WHERE resolved_at IS NOT NULL AND resolved_by=$1`, admin).Scan(&reports); err != nil || reports != 1 {
+		t.Fatalf("report not resolved by admin %d %v", reports, err)
+	}
+	var final struct{ Units []struct{ ID, Name string } }
+	_ = json.Unmarshal(call("GET", customer+"&prefix=295", member, "", 200), &final)
+	if len(final.Units) != 2 || final.Units[1].Name != "295-002" {
+		t.Fatalf("new portion not selectable: %+v", final)
+	}
+	call("PUT", customer, member, wire(map[string]string{"unit_id": final.Units[1].ID}), 200)
 	seed(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, member)
 	call("GET", customer, member, "", 403)
 	call("PUT", customer, member, link, 403)
+	call("POST", customer, member, `{"prefix":"295","suffix":"003"}`, 403)
 }

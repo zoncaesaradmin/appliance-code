@@ -29,6 +29,15 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	billingKeyRaw := []byte(strings.Repeat("i", 32))
 	billingKey := base64.StdEncoding.EncodeToString(billingKeyRaw)
 	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/v1/provider-zonities/operator" && r.Method == http.MethodPost {
+			var in map[string]string
+			if r.Header.Get("X-Appliance-Internal-Auth") != providerKey || json.NewDecoder(r.Body).Decode(&in) != nil || in["operator_account_id"] != account || in["zonity_id"] != zone || in["phone"] != "+12025550101" {
+				w.WriteHeader(403)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"zonity": map[string]string{"id": zone, "name": "Terrace Commons"}, "application_user_id": admin})
+			return
+		}
 		if r.URL.Path == "/internal/v1/work/enroll-service-provider" {
 			if r.Method != http.MethodPost || r.Header.Get("X-Appliance-Internal-Auth") != providerKey {
 				w.WriteHeader(http.StatusForbidden)
@@ -135,7 +144,10 @@ func TestProviderAppContextProtectsMemberRoster(t *testing.T) {
 	if len(eligible["zonities"].([]any)) != 1 || eligible["has_active_membership"] != true {
 		t.Fatalf("expected an eligible Zonity from the active membership: %+v", eligible)
 	}
-	internal := call(provider, "POST", root+"/providers", ph, claim, 201)
+	call(provider, "POST", root+"/providers", ph, claim, 409)
+	// Explicit operator authorization preserves the legacy profile scenario.
+	call(provider, "PUT", "/api/operator/v1/providers/zonity-administrators", oh, map[string]string{"zonity_id": zone, "phone": "+12025550101", "revision": "unassigned"}, 200)
+	internal := call(provider, "POST", root+"/providers", ph, claim, 200)
 	call(provider, "POST", root+"/providers", other, claim, 409)
 	eligible = call(provider, "GET", root+"/eligible-zonities", ph, nil, 200)
 	if len(eligible["zonities"].([]any)) != 0 || eligible["has_active_membership"] != true {

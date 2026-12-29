@@ -86,7 +86,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}
 	h := identity.HTTPHandler{Service: service, AuthServiceURL: auth.URL, AuthClient: auth.Client(),
 		ProviderAllowedOrigin: origin, ProviderInternalKey: providerKey, InternalKey: key,
-		ProviderApps: zonappgrant.Bindings{"bills": {Installed: true, Office: true, MemberRoster: true}}}
+		ProviderApps: zonappgrant.Bindings{"bills": {Installed: true, Office: true, OperatorOffice: true, MemberRoster: true}}}
 	const setup = "/api/provider/v1/office/setup"
 	const appoint = "/api/provider/v1/office/members"
 	const list = "/api/provider/v1/office"
@@ -133,10 +133,58 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}
 	call("POST", setup, staff, zonityBody, false, 422)
 	call("POST", setup, admin, fmt.Sprintf(`{"zonity_id":%q}`, other), false, 422)
+	const actor = "operator-fixture"
+	officePath := func(zone string) string {
+		return "/internal/v1/provider-zonities/operator-office?actor_id=" + actor + "&operator_account_id=" + account + "&zonity_id=" + zone
+	}
+	requestID := func(zone, user string) string {
+		t.Helper()
+		var view struct {
+			Requests []struct {
+				ID     string
+				UserID string `json:"user_id"`
+			}
+		}
+		if err := json.Unmarshal(call("GET", officePath(zone), "", "", true, 200).Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		for _, request := range view.Requests {
+			if request.UserID == user {
+				return request.ID
+			}
+		}
+		t.Fatalf("no request for %s", user)
+		return ""
+	}
+	decide := func(zone, action, id string, status int) {
+		call("POST", officePath(zone), "", fmt.Sprintf(`{"action":%q,"request_id":%q}`, action, id), true, status)
+	}
+	call("GET", officePath(zone), "", "", false, 403)
+	call("GET", strings.Replace(officePath(zone), account, "other-account", 1), "", "", true, 404)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"invalid","role":"admin"}`, true, 400)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999999999","role":"admin"}`, true, 403)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999990006","role":"admin"}`, true, 422)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999990001","role":"admin"}`, false, 403)
+	if out := call("POST", setup, admin, zonityBody, false, 200).Body.String(); !strings.Contains(out, `"status":"pending"`) {
+		t.Fatalf("expected pending: %s", out)
+	}
 	call("POST", setup, admin, zonityBody, false, 200)
-	call("POST", setup, admin, zonityBody, false, 200)
+	call("POST", setup, second, zonityBody, false, 200)
+	if out := call("GET", session, admin, "", false, 200).Body.String(); !strings.Contains(out, `"work_type":""`) {
+		t.Fatalf("pending user enrolled: %s", out)
+	}
+	call("POST", appoint, admin, invite("+19999990003", "staff"), false, 400)
+	adminRequest := requestID(zone, admin)
+	secondRequest := requestID(zone, second)
+	decide(other, "approve", adminRequest, 409)
+	decide(zone, "approve", adminRequest, 200)
+	decide(zone, "approve", adminRequest, 200)
+	decide(zone, "reject", secondRequest, 200)
+	decide(zone, "reject", secondRequest, 200)
+	decide(zone, "approve", secondRequest, 409)
 	call("POST", setup, second, zonityBody, false, 409)
 	call("POST", appoint, admin, invite("+19999990002", "admin"), false, 200)
+	decide(zone, "approve", requestID(zone, second), 200)
 	call("POST", appoint, admin, invite("+19999990003", "admin"), false, 422)
 	call("POST", appoint, admin, invite("+19999990003", "staff"), false, 200)
 	call("POST", appoint, staff, invite("+19999990004", "staff"), false, 403)
@@ -208,8 +256,43 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}
 	readContext(adminGrant, "", 403)
 
+	// An operator keeps office controls even while no Admin is appointed.
+	const mint = "/internal/v1/provider-zonities/operator-app-grant"
+	mintBody := fmt.Sprintf(`{"account":%q,"actor":%q,"zonity_id":%q,"app":"bills","method":"POST"}`, account, actor, other)
+	call("POST", mint, "", mintBody, false, 403)
+	var minted struct{ Grant string }
+	if err := json.Unmarshal(call("POST", mint, "", mintBody, true, 200).Body.Bytes(), &minted); err != nil {
+		t.Fatal(err)
+	}
+	if out := readContext(minted.Grant, "?roster_zonity_id="+other, 200); !strings.Contains(out, actor) || !strings.Contains(out, "office.app.manage") {
+		t.Fatalf("operator missing actual authority: %s", out)
+	}
+	call("POST", mint, "", strings.Replace(mintBody, `"bills"`, `"unknown"`, 1), true, 403)
+	call("POST", officePath(zone), "", fmt.Sprintf(`{"action":"revoke","user_id":%q}`, second), true, 200)
+	call("POST", officePath(zone), "", fmt.Sprintf(`{"action":"revoke","user_id":%q}`, second), true, 200)
+	if out := call("POST", setup, second, zonityBody, false, 200).Body.String(); !strings.Contains(out, `"status":"pending"`) {
+		t.Fatalf("last Admin recovery request: %s", out)
+	}
+	readContext(forward(second, billing+"?zonity_id="+zone, http.MethodGet, 200), "", 403)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999990002","role":"admin"}`, true, 200)
+	readContext(forward(second, billing+"?zonity_id="+zone, http.MethodGet, 200), "", 200)
+	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999990002","role":"admin"}`, true, 200)
+	for _, method := range []string{"PUT", "DELETE"} {
+		body := strings.Replace(mintBody, `"POST"`, fmt.Sprintf("%q", method), 1)
+		call("POST", mint, "", body, true, 200)
+		readContext(forward(second, billing+"?zonity_id="+zone, method, 200), "", 200)
+	}
+	var decidedBy string
+	if err := db.QueryRow(`SELECT decided_by FROM identity_office_decisions WHERE id=$1`, adminRequest).Scan(&decidedBy); err != nil || decidedBy != actor {
+		t.Fatalf("audit actor: %s %v", decidedBy, err)
+	}
+
+	call("POST", setup, racing, fmt.Sprintf(`{"zonity_id":%q}`, other), false, 200)
+	raceRequest := requestID(other, racing)
 	outcomes := make(chan int, 2)
-	go func() { outcomes <- call("POST", setup, racing, fmt.Sprintf(`{"zonity_id":%q}`, other), false, 0).Code }()
+	go func() {
+		outcomes <- call("POST", officePath(other), "", fmt.Sprintf(`{"action":"approve","request_id":%q}`, raceRequest), true, 0).Code
+	}()
 	go func() { outcomes <- call("POST", enroll, "", enrollment(racing), true, 0).Code }()
 	a, b := <-outcomes, <-outcomes
 	if !((a == 200 && b == 409) || (a == 409 && b == 200)) {

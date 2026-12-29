@@ -1,0 +1,332 @@
+package identity
+
+import (
+	"appliance-code/sdk/golang/servicehealth/zonappgrant"
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+type officeRequest struct {
+	ID                string    `json:"id"`
+	ZonityID          string    `json:"zonity_id"`
+	ZonityName        string    `json:"zonity_name,omitempty"`
+	UserID            string    `json:"user_id"`
+	Phone             string    `json:"phone,omitempty"`
+	Role              string    `json:"role"`
+	Status            string    `json:"status"`
+	RequestedAt       time.Time `json:"requested_at"`
+	RequesterAudience string    `json:"requester_audience"`
+}
+
+type officeTeamMember struct {
+	UserID   string `json:"user_id"`
+	Phone    string `json:"phone"`
+	Role     string `json:"role"`
+	Eligible bool   `json:"eligible"`
+}
+
+type operatorOfficeView struct {
+	Zonity   managedZonity      `json:"zonity"`
+	Members  []officeTeamMember `json:"members"`
+	Requests []officeRequest    `json:"requests"`
+	Apps     []string           `json:"apps"`
+}
+
+type operatorOfficeAction struct {
+	Action    string `json:"action"`
+	RequestID string `json:"request_id,omitempty"`
+	Phone     string `json:"phone,omitempty"`
+	Role      string `json:"role,omitempty"`
+	UserID    string `json:"user_id,omitempty"`
+}
+
+var errOfficeDecisionChanged = errors.New("Admin appointment decision changed")
+
+func (a operatorOfficeAction) valid() bool {
+	switch a.Action {
+	case "approve", "reject":
+		return a.RequestID != "" && len(a.RequestID) <= 128 && a.Phone == "" && a.Role == "" && a.UserID == ""
+	case "appoint":
+		return phonePattern.MatchString(a.Phone) && (a.Role == "staff" || a.Role == "admin") && a.RequestID == "" && a.UserID == ""
+	case "revoke":
+		return providerClaimUserIDPattern.MatchString(a.UserID) && a.Phone == "" && a.Role == "" && a.RequestID == ""
+	default:
+		return false
+	}
+}
+
+type operatorOfficeStore interface {
+	OperatorOffice(context.Context, string, string) (operatorOfficeView, error)
+	ManageOperatorOffice(context.Context, string, string, string, operatorOfficeAction) error
+}
+
+func (s *PostgresStore) ListOfficeRequests(ctx context.Context, account, user string) ([]officeRequest, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT ON (zonity_id,role) id,zonity_id,user_id,role,status,requested_at,requester_audience FROM identity_office_decisions WHERE operator_account_id=$1 AND user_id=$2 ORDER BY zonity_id,role,requested_at DESC,id DESC`, account, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []officeRequest{}
+	for rows.Next() {
+		var r officeRequest
+		if err = rows.Scan(&r.ID, &r.ZonityID, &r.UserID, &r.Role, &r.Status, &r.RequestedAt, &r.RequesterAudience); err != nil {
+			return nil, err
+		}
+		result = append(result, r)
+	}
+	return result, rows.Err()
+}
+
+func (s *PostgresStore) OperatorOffice(ctx context.Context, account, zone string) (operatorOfficeView, error) {
+	result := operatorOfficeView{Members: []officeTeamMember{}, Requests: []officeRequest{}, Apps: []string{}}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT a.user_id,u.phone,a.role,(u.onboarding_state<>'suspended' AND (a.role='staff' OR EXISTS(SELECT 1 FROM identity_zone_memberships m WHERE m.operator_account_id=a.operator_account_id AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active'))) FROM identity_office_assignments a JOIN identity_users u ON u.id=a.user_id WHERE a.operator_account_id=$1 AND a.zonity_id=$2 AND a.active ORDER BY a.role,u.phone`, account, zone)
+	if err != nil {
+		return result, err
+	}
+	for rows.Next() {
+		var m officeTeamMember
+		if err = rows.Scan(&m.UserID, &m.Phone, &m.Role, &m.Eligible); err != nil {
+			rows.Close()
+			return result, err
+		}
+		result.Members = append(result.Members, m)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return result, err
+	}
+	rows, err = tx.QueryContext(ctx, `SELECT d.id,d.zonity_id,d.user_id,u.phone,d.role,d.status,d.requested_at,d.requester_audience FROM identity_office_decisions d JOIN identity_users u ON u.id=d.user_id WHERE d.operator_account_id=$1 AND d.zonity_id=$2 AND d.status='pending' ORDER BY d.requested_at,d.id`, account, zone)
+	if err != nil {
+		return result, err
+	}
+	for rows.Next() {
+		var r officeRequest
+		if err = rows.Scan(&r.ID, &r.ZonityID, &r.UserID, &r.Phone, &r.Role, &r.Status, &r.RequestedAt, &r.RequesterAudience); err != nil {
+			rows.Close()
+			return result, err
+		}
+		result.Requests = append(result.Requests, r)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return result, err
+	}
+	return result, tx.Commit()
+}
+
+func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone, operator string, a operatorOfficeAction) error {
+	if !a.valid() {
+		return ErrWorkIneligible
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity_zones(id,operator_account_id,zone_type,created_at) VALUES($1,$2,'residential',now()) ON CONFLICT(id) DO NOTHING`, zone, account); err != nil {
+		return err
+	}
+	if err = lockOffice(ctx, tx, account, zone); err != nil {
+		return err
+	}
+	switch a.Action {
+	case "approve", "reject":
+		var user, role, status string
+		err = tx.QueryRowContext(ctx, `SELECT user_id,role,status FROM identity_office_decisions WHERE id=$1 AND operator_account_id=$2 AND zonity_id=$3 FOR UPDATE`, a.RequestID, account, zone).Scan(&user, &role, &status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errOfficeDecisionChanged
+		}
+		if err != nil {
+			return err
+		}
+		decision := "rejected"
+		if a.Action == "approve" {
+			decision = "approved"
+		}
+		if status == decision {
+			return nil
+		}
+		if status != "pending" {
+			return errOfficeDecisionChanged
+		}
+		if decision == "approved" {
+			if err = grantOffice(ctx, tx, account, zone, user, role); err != nil {
+				return err
+			}
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE identity_office_decisions SET status=$2,decided_by=$3,decided_audience='operator',decided_at=now() WHERE id=$1`, a.RequestID, decision, operator); err != nil {
+			return err
+		}
+	case "appoint":
+		user, err := officeCandidate(ctx, tx, a.Phone)
+		if err != nil {
+			return err
+		}
+		var activeRole string
+		err = tx.QueryRowContext(ctx, `SELECT role FROM identity_office_assignments WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3 AND active`, account, zone, user).Scan(&activeRole)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if activeRole == a.Role || activeRole == "admin" {
+			return nil
+		}
+		if err = grantOffice(ctx, tx, account, zone, user, a.Role); err != nil {
+			return err
+		}
+		// Resolve matching pending nominations in the same transaction. A direct
+		// appointment is a separate recorded operator decision when no request exists.
+		result, err := tx.ExecContext(ctx, `UPDATE identity_office_decisions SET status='approved',decided_by=$4,decided_audience='operator',decided_at=now() WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3 AND role=$5 AND status='pending'`, account, zone, user, operator, a.Role)
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			if err = recordOfficeDecision(ctx, tx, account, zone, user, a.Role, operator, "operator", "approved"); err != nil {
+				return err
+			}
+		}
+	case "revoke":
+		var role string
+		err = tx.QueryRowContext(ctx, `UPDATE identity_office_assignments SET active=false WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3 AND active RETURNING role`, account, zone, a.UserID).Scan(&role)
+		if errors.Is(err, sql.ErrNoRows) {
+			var exists bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_office_assignments WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3)`, account, zone, a.UserID).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return nil
+			}
+			return ErrWorkIneligible
+		}
+		if err != nil {
+			return err
+		}
+		if err = recordOfficeDecision(ctx, tx, account, zone, a.UserID, role, operator, "operator", "revoked"); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (h HTTPHandler) operatorOffice(w http.ResponseWriter, r *http.Request) {
+	if !h.providerZonityServiceAuthorized(w, r) {
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, POST")
+		authError(w, r, 405, "Method not allowed.")
+		return
+	}
+	account, zoneID, actor := r.URL.Query().Get("operator_account_id"), r.URL.Query().Get("zonity_id"), r.URL.Query().Get("actor_id")
+	if !operatorAccountIDPattern.MatchString(account) || !zonityIDPattern.MatchString(zoneID) || strings.TrimSpace(actor) == "" || len(actor) > 128 {
+		authError(w, r, 400, "Choose a valid Zonity.")
+		return
+	}
+	if h.Service == nil || h.Service.geoZoneReader == nil {
+		workError(w, r, errors.New("office unavailable"))
+		return
+	}
+	zone, err := h.Service.ownedZonity(r.Context(), account, zoneID)
+	if err != nil {
+		workError(w, r, err)
+		return
+	}
+	if zone.ZoneType != ZoneTypeResidential {
+		workError(w, r, errOwnedZonityNotFound)
+		return
+	}
+	store, ok := h.Service.store.(operatorOfficeStore)
+	if !ok {
+		workError(w, r, errors.New("office unavailable"))
+		return
+	}
+	if r.Method == http.MethodPost {
+		var action operatorOfficeAction
+		if !readWorkJSON(w, r, &action) {
+			return
+		}
+		if !action.valid() {
+			authError(w, r, 400, "Invalid Admin Team action.")
+			return
+		}
+		if err = store.ManageOperatorOffice(r.Context(), account, zoneID, actor, action); err != nil {
+			workError(w, r, err)
+			return
+		}
+	}
+	view, err := store.OperatorOffice(r.Context(), account, zoneID)
+	if err != nil {
+		workError(w, r, err)
+		return
+	}
+	view.Zonity = managedZonity{ID: zone.ID, Name: zone.Name}
+	for id, binding := range h.ProviderApps {
+		if binding.Installed && binding.Office && binding.OperatorOffice {
+			view.Apps = append(view.Apps, id)
+		}
+	}
+	slices.Sort(view.Apps)
+	writeAuthJSON(w, 200, view)
+}
+
+// Mint a short-lived scoped grant for an already authenticated operator via
+// the trusted provider service. An operator is never enrolled as an Admin.
+func (h HTTPHandler) operatorOfficeAppGrant(w http.ResponseWriter, r *http.Request) {
+	if !h.providerZonityServiceAuthorized(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		authError(w, r, 405, "Method not allowed.")
+		return
+	}
+	var in struct {
+		Account string `json:"account"`
+		Actor   string `json:"actor"`
+		Zone    string `json:"zonity_id"`
+		App     string `json:"app"`
+		Method  string `json:"method"`
+	}
+	if !readWorkJSON(w, r, &in) {
+		return
+	}
+	binding := h.ProviderApps[in.App]
+	if !operatorAccountIDPattern.MatchString(in.Account) || !zonityIDPattern.MatchString(in.Zone) || strings.TrimSpace(in.Actor) == "" || len(in.Actor) > 128 || !binding.Office || !binding.OperatorOffice || !binding.Installed {
+		authError(w, r, 403, "Zonity operator application access denied.")
+		return
+	}
+	if h.Service == nil || h.Service.geoZoneReader == nil {
+		workError(w, r, errors.New("office unavailable"))
+		return
+	}
+	zone, err := h.Service.ownedZonity(r.Context(), in.Account, in.Zone)
+	if err != nil {
+		workError(w, r, err)
+		return
+	}
+	if zone.ZoneType != ZoneTypeResidential {
+		workError(w, r, errOwnedZonityNotFound)
+		return
+	}
+	token := (zonappgrant.Provider{App: in.App, Account: in.Account, User: in.Actor, Provider: in.Zone, Method: in.Method}).SignOperatorOffice(h.InternalKey, time.Now())
+	if token == "" {
+		authError(w, r, 403, "Zonity operator application access denied.")
+		return
+	}
+	writeAuthJSON(w, 200, map[string]string{"grant": token})
+}

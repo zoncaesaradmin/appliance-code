@@ -320,7 +320,7 @@
         }
       },
       "OfficeApproval": {
-        "description": "The request was approved and its assignment persisted.",
+        "description": "The appointment request is pending operator approval or the active assignment is approved.",
         "content": {
           "application/json": {
             "schema": {
@@ -332,6 +332,7 @@
                 "status": {
                   "type": "string",
                   "enum": [
+                    "pending",
                     "approved"
                   ]
                 }
@@ -2199,6 +2200,63 @@
           }
         }
       },
+      "OfficeAppointmentRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "zonity_id",
+          "user_id",
+          "role",
+          "status",
+          "requested_at",
+          "requester_audience"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zonity_id": {
+            "$ref": "#/components/schemas/ProviderSetupZonityID"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "zonity_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "staff"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "revoked"
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requester_audience": {
+            "type": "string",
+            "enum": [
+              "member",
+              "office",
+              "operator"
+            ]
+          }
+        }
+      },
       "PaymentOption": {
         "type": "object",
         "properties": {
@@ -2659,9 +2717,53 @@
           "layout": {
             "$ref": "#/components/schemas/UnitDirectoryLayout"
           },
+          "suffix_format": {
+            "type": "string",
+            "enum": [
+              "numeric",
+              "local"
+            ],
+            "description": "Numeric suffixes follow a minimum three digit convention; local preserves exact identifiers."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Validate and return a draft without publishing."
+          },
+          "generate": {
+            "$ref": "#/components/schemas/UnitGenerationRule"
+          },
+          "rules": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitGenerationRule"
+            }
+          },
+          "excluded_prefixes": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "$ref": "#/components/schemas/UnitNamePair"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "$ref": "#/components/schemas/UnitMissingReport"
+            }
+          },
           "premises": {
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 2000,
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -2685,7 +2787,7 @@
                 },
                 "units": {
                   "type": "array",
-                  "maxItems": 2500,
+                  "maxItems": 10000,
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
@@ -2715,6 +2817,116 @@
                 }
               }
             }
+          }
+        }
+      },
+      "UnitNamePair": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prefix",
+          "suffix"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "suffix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        }
+      },
+      "UnitNumberRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional text before a generated prefix."
+          }
+        }
+      },
+      "UnitGenerationRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "all_prefixes": {
+            "type": "boolean"
+          },
+          "prefixes": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "prefix_ranges": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitNumberRange"
+            }
+          },
+          "suffix_ranges": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitNumberRange"
+            }
+          },
+          "suffixes": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        }
+      },
+      "UnitMissingReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "prefix",
+          "suffix",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       }
@@ -5504,6 +5716,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OfficeAppointmentRequest"
+                      }
                     }
                   }
                 }
@@ -5528,7 +5746,7 @@
     "/api/provider/v1/office/setup": {
       "post": {
         "operationId": "setUpZonityOffice",
-        "summary": "Request auto-approved appointment as the first Admin of the Zonity Admin Team",
+        "summary": "Request operator approval for an Admin appointment",
         "description": "Requires active Resident membership in the selected Zonity for the signed-in identity.",
         "security": [
           {
@@ -7844,7 +8062,7 @@
       },
       "post": {
         "operationId": "createProviderProfile",
-        "description": "Creates an external provider profile by default. For internal setup, an active Resident member of an unclaimed Zonity in the provider's operator account can request to manage it. The request is auto-approved and the name is generated from the Zonity. An active Resident who is the provider administrator can retry the same claim.",
+        "description": "Creates an external provider profile by default. An active Resident who already administers a legacy internal provider may resolve that existing profile using its Zonity. New Zonity Admin appointments require operator approval through the Admin Team workflow.",
         "security": [
           {
             "providerSession": []

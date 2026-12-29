@@ -2917,6 +2917,39 @@
         "parameters": [
           {
             "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "x-zon": {
@@ -3006,6 +3039,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "./common.openapi.json#/components/schemas/MemberUnitChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "./common.openapi.json#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "reportMissingMemberUnit",
+        "summary": "Report a missing unit or find an existing active unit",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "./common.openapi.json#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./common.openapi.json#/components/schemas/UnitNamePair"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing unit or deduplicated report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./common.openapi.json#/components/schemas/MemberUnitReportResult"
                 }
               }
             }

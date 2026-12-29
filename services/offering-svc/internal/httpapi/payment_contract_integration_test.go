@@ -65,7 +65,7 @@ func TestDirectPaymentHTTPContract(t *testing.T) {
 		t.Fatal(e)
 	}
 	key := []byte(strings.Repeat("k", 32))
-	binding := zonappgrant.Bindings{"bills": {Offering: "bills", ProviderType: "internal", Office: true, Installed: true, Audiences: []string{"provider", "customer"}}}
+	binding := zonappgrant.Bindings{"bills": {Offering: "bills", ProviderType: "internal", Office: true, OperatorOffice: true, Installed: true, Audiences: []string{"provider", "customer"}}}
 	private := PaymentAppContext(store, policy, testPaymentOffice{}, key, binding, http.NotFoundHandler())
 	httpCall := func(handler http.Handler, method, path string, body any, audience, grant string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -173,7 +173,9 @@ func TestDirectPaymentHTTPContract(t *testing.T) {
 	var bill payments.Context
 	decode(priv("POST", privateBase+"open", payments.Payable{Scope: payments.Scope{Kind: "office", Payee: "zone-a"}, App: "bills", Reference: "42", Customer: contractActor, Purpose: "Maintenance bill", PayeeName: "Community", Due: 50000}, true), &bill)
 	exerciseProvider(bill, officeOption, 50000, "023456789012", func(method, path string, body any) *httptest.ResponseRecorder {
-		return priv(method, privateBase+"provider/"+path, body, false)
+		httpCall(private, method, privateBase+"provider/"+path, body, "", "", 403)
+		g := zonappgrant.Provider{App: "bills", Account: "operator-a", User: "operator-fixture", Provider: "zone-a", Method: method}
+		return httpCall(private, method, privateBase+"provider/"+path, body, "", g.SignOperatorOffice(key, time.Now()), 200)
 	})
 	priv("GET", privateBase+"resolve?payee_kind=office&payee_id=zone-a&business_ref=42", nil, true)
 	var effects []payments.AppReceipt

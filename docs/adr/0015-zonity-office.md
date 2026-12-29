@@ -26,25 +26,20 @@ or offering participation grant cannot supply Admin Team authority.
 | **Admin** | Must remain an active member of that Zonity. Manages the team and appoints Staff. Receives the team capabilities defined for the role. |
 | **Staff** | May be an invited non-member worker. Has permissions for assigned work in the inviting Zonity. A team invitation leaves community membership unchanged. |
 
-An active Resident member may use **Set up Zonity Admin Team** for a Zonity's first
-appointment. The appointment uses an operator-owned approval request
-with **auto-approval** as the MVP policy. Create the team and its first
-administrator atomically. Recheck Zonity ownership and active Resident membership
-when applying the decision. Joining a Zonity keeps its own membership workflow.
+An active Resident member may request the first Admin appointment or recovery
+when no eligible Admin remains. Appointment requests require an explicit
+operator decision. Multiple eligible members may apply. Joining a Zonity and
+submitting an appointment request create membership and request records,
+respectively. An approved appointment creates the team and grant atomically
+and rechecks the candidate's eligibility.
 
-An existing authorized Admin nominates another active member for
-Admin, or invites a verified user as Staff. The MVP uses the operator-owned
-auto-approval policy for Admin appointments. An authorized inviter assigns
-Staff. The person receiving the invitation cannot grant or upgrade their
-own role. If a form offers a role selector, it belongs to the authorized
-inviter or reviewer.
-
-Every Admin appointment records the candidate, Zonity, requester, decision
-and policy, including automatic approvals. Future majority approval can
-use the same workflow with a strict majority of existing active Admins
-(`floor(N/2) + 1`), excluding the candidate. Voting is deferred. A team
-that loses its last eligible Admin requires operator recovery through the
-recorded appointment workflow.
+An existing authorized Admin can nominate another eligible Resident for an
+operator-approved Admin appointment or invite a verified Staff member directly.
+The owning operator may directly appoint, approve, reject or revoke team grants
+and can exercise the Zonity's management controls independently of its team.
+Every action is scoped to the owned Zonity and records the actual actor. Existing
+Appoint/Staff records remain traceable. See the [operator authority plan](../zonity-operator-authority-plan.md)
+for the detailed workflow and later granular operator permissions.
 
 ## Shared work sign-in and the phone rule
 

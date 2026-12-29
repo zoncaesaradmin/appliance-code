@@ -147,10 +147,11 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 	request(http.MethodPost, path, admin, account, "provider", `{"provider_type":"internal"}`, http.StatusBadRequest)
 	request(http.MethodPost, path, admin, account, "provider", `{"name":"External business","zonity_id":"`+zone+`"}`, http.StatusBadRequest)
 	request(http.MethodPost, path, admin, account, "provider", `{"provider_type":"internal","zonity_id":"`+zone+`","name":"Impersonated name"}`, http.StatusBadRequest)
-	created := call(admin, account, "provider", zone, http.StatusCreated)
-	var item provider.Provider
-	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
-		t.Fatal(err)
+	call(admin, account, "provider", zone, http.StatusConflict)
+	// Fixture representing an existing legacy profile from before the cutover.
+	item, created, err := store.CreateInternalProvider(ctx, admin, account, provider.InternalProviderInput{ZonityID: zone}, provider.ManagedZonity{ID: zone, Name: "Terrace Commons"})
+	if err != nil || !created {
+		t.Fatalf("legacy profile: %v %v", created, err)
 	}
 	if item.ID == external.ID || item.ProviderType != "internal" || item.Name != "Terrace Commons Administration" ||
 		item.Description != "" || len(item.ManagedZonities) != 1 ||
@@ -199,7 +200,7 @@ func TestInternalProviderSetupHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	eligible(staff, "provider", http.StatusOK, 1, true, "")
-	call(staff, account, "provider", zone, http.StatusCreated)
+	call(staff, account, "provider", zone, http.StatusConflict)
 	staffBusiness, err := store.Create(ctx, staff, provider.CreateInput{Name: "Staff's own business", OperatorAccountID: account})
 	if err != nil || staffBusiness.ProviderType != "external" {
 		t.Fatalf("internal provider affiliation blocked external registration: %+v %v", staffBusiness, err)

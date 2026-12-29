@@ -18,8 +18,13 @@ func (h HTTPHandler) officeAppContext(w http.ResponseWriter, r *http.Request) {
 	}
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	grant, valid := zonappgrant.VerifyOffice(h.InternalKey, token, time.Now())
+	operator := false
+	if !valid {
+		grant, operator = zonappgrant.VerifyOperatorOffice(h.InternalKey, token, time.Now())
+		valid = operator
+	}
 	binding := h.ProviderApps[grant.App]
-	if !ok || !valid || !binding.Installed || !binding.Office || !zonityIDPattern.MatchString(grant.Provider) {
+	if !ok || !valid || !binding.Installed || !binding.Office || (operator && !binding.OperatorOffice) || !zonityIDPattern.MatchString(grant.Provider) {
 		authError(w, r, http.StatusForbidden, "Zonity Admin Team app grant required.")
 		return
 	}
@@ -35,16 +40,20 @@ func (h HTTPHandler) officeAppContext(w http.ResponseWriter, r *http.Request) {
 		workError(w, r, errors.New("Zonity Admin Team is unavailable"))
 		return
 	}
-	assignments, err := store.ListOfficeAssignments(r.Context(), grant.Account, grant.User)
-	if err != nil {
-		workError(w, r, err)
-		return
-	}
-	var role string
-	for _, assignment := range assignments {
-		if assignment.ZonityID == grant.Provider {
-			role = assignment.Role
-			break
+	role := ""
+	if operator {
+		role = "admin"
+	} else {
+		assignments, err := store.ListOfficeAssignments(r.Context(), grant.Account, grant.User)
+		if err != nil {
+			workError(w, r, err)
+			return
+		}
+		for _, assignment := range assignments {
+			if assignment.ZonityID == grant.Provider {
+				role = assignment.Role
+				break
+			}
 		}
 	}
 	if role == "" {

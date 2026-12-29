@@ -31,3 +31,86 @@ func TestSingleBuildingDirectoryPrefix(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitNumberingRangesAndExclusions(t *testing.T) {
+	draft := unitDirectory{Layout: "plotted", SuffixFormat: "numeric", Preview: true, Generate: &unitGeneration{PrefixRanges: []unitRange{{From: "1", To: "300"}}, SuffixRanges: []unitRange{{From: "001", To: "001"}}}}
+	preview, err := prepareUnitDirectory(unitDirectory{}, draft)
+	if err != nil || len(preview.Premises) != 300 {
+		t.Fatalf("plot generation: %d %v", len(preview.Premises), err)
+	}
+	preview = preview.previewFrom(unitDirectory{})
+	if preview.Revision != 0 || preview.Premises[0].ID != "" || preview.Premises[0].Units[0].ID != "" {
+		t.Fatal("preview issued persistent identifiers")
+	}
+	if preview.Premises[9].Code != "10" || preview.Premises[294].Code != "295" {
+		t.Fatal("prefixes must be naturally ordered")
+	}
+	preview.Premises[294].Units = nil
+	preview.Excluded = []unitPair{{Prefix: "295", Suffix: "1"}}
+	preview.ExcludedPrefixes = []string{"100"}
+	preview.Premises = append(preview.Premises[:99], preview.Premises[100:]...)
+	preview.Preview = true
+	preview.Generate = &unitGeneration{PrefixRanges: []unitRange{{From: "1", To: "300"}}, SuffixRanges: []unitRange{{From: "001", To: "002"}}}
+	// The server canonicalizes the exclusion before regenerating.
+	next, err := prepareUnitDirectory(unitDirectory{}, preview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next.Premises) != 299 {
+		t.Fatalf("excluded plot was restored: %d", len(next.Premises))
+	}
+	for _, p := range next.Premises {
+		if p.Code == "295" && (len(p.Units) != 1 || p.Units[0].Portion != "002") {
+			t.Fatalf("excluded unit was restored: %+v", p)
+		}
+	}
+	for _, test := range []struct {
+		start, end string
+		want       string
+	}{{"1", "1", "001"}, {"901", "901", "901"}, {"1001", "1001", "1001"}, {"1203", "1203", "1203"}} {
+		got, e := expandRange(unitRange{From: test.start, To: test.end}, true)
+		if e != nil || len(got) != 1 || got[0] != test.want {
+			t.Fatalf("%s: %v %v", test.start, got, e)
+		}
+	}
+	for _, r := range []unitRange{{From: "0", To: "1"}, {From: "9", To: "1"}, {From: "1", To: "900000000000000000000"}, {From: "1A", To: "2"}} {
+		if _, e := expandRange(r, true); e == nil {
+			t.Fatalf("accepted invalid interval %+v", r)
+		}
+	}
+}
+
+func TestUnitNumberingFloorRangesAndLegacyIDs(t *testing.T) {
+	original, err := prepareUnitDirectory(unitDirectory{}, unitDirectory{Layout: "apartment", Premises: []unitPremise{{Code: "A", Units: []directoryUnit{{Portion: "03A"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := original.Premises[0].Units[0].ID
+	next := original
+	next.SuffixFormat = "numeric"
+	next.Preview = true
+	next.Generate = &unitGeneration{Prefixes: []string{"A", "B", "C"}, SuffixRanges: []unitRange{{From: "901", To: "904"}, {From: "1001", To: "1004"}}}
+	// Preserve the original snapshot because prepare normalizes the supplied draft.
+	next.Premises = append([]unitPremise{}, original.Premises...)
+	next.Premises[0].Units = append([]directoryUnit{}, original.Premises[0].Units...)
+	generated, err := prepareUnitDirectory(original, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := generated.memberView(id)
+	if err != nil || view.Selected == nil || view.Selected.ID != id || view.Selected.Name != "A-03A" || len(view.Units) != 25 {
+		t.Fatalf("legacy selection or count changed: %+v %v", view, err)
+	}
+	for _, u := range view.Units {
+		if u.Name == "A-905" {
+			t.Fatal("generated nonexistent intermediate flat")
+		}
+	}
+	if naturalCompare("A-901", "A-1001") >= 0 || naturalCompare("2-001", "10-001") >= 0 {
+		t.Fatal("wrong natural order")
+	}
+	_, err = prepareUnitDirectory(unitDirectory{}, unitDirectory{Layout: "plotted", SuffixFormat: "numeric", Premises: []unitPremise{{Code: "295", Units: []directoryUnit{{Portion: "1"}, {Portion: "001"}}}}})
+	if err == nil {
+		t.Fatal("canonical duplicate accepted")
+	}
+}

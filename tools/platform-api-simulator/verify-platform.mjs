@@ -146,7 +146,7 @@ async function providerJourney() {
   await capture(page, "service-provider-profile");
 }
 
-async function officeJourney() {
+async function officeJourney(operator) {
   const page = await newPage({ viewport: { width: 390, height: 844 } });
   await otp(page, "provider", "2025550104");
   await expect(page).toHaveURL(/\/provider\/profile$/);
@@ -154,6 +154,14 @@ async function officeJourney() {
   await page.getByRole("link", { name: "Set up Zonity Admin Team" }).click();
   await expect(page.getByText("You are a resident of Cedar Grove.")).toBeVisible();
   await page.getByRole("button", { name: "Request Admin access" }).click();
+  await expect(page.getByRole("button",{name:"Request pending"})).toBeDisabled();
+  await expect(page.getByRole("region",{name:"Units"})).toHaveCount(0);
+  await operator.goto("/operator/zonities/administrators");
+  await operator.getByRole("combobox",{name:"Zonity",exact:true}).selectOption({label:"Cedar Grove"});
+  await expect(operator.getByText("No active Admin. Operator controls remain available.")).toBeVisible();
+  await operator.getByRole("button",{name:"Approve",exact:true}).click();
+  await expect(operator.getByText("+12025550104 · Admin")).toBeVisible();
+  await page.getByRole("button",{name:"Refresh status"}).click();
   await expect(page.getByRole("heading", { name: "Cedar Grove", exact: true })).toBeVisible();
   await page.goto("/provider");
   await expect(page).toHaveURL(/\/provider\/office$/);
@@ -263,7 +271,7 @@ try {
   await customerJourney();
   console.log("New customer OTP, discovery, resident join and reload passed.");
   await providerJourney();
-  await officeJourney();
+  await officeJourney(operator);
   console.log("New Service Provider profile and Zonity Admin Team setup passed.");
   await operatorJourney(operator);
   console.log("Operator overview, request approval, provider listing and catalog update passed.");
@@ -272,7 +280,7 @@ try {
   console.log("Geo registry, edit, snapshot create/load/delete, and read-only permission checks passed.");
   assert.deepEqual((await Promise.all(exchanges)).filter(Boolean).map(error => error.message), []);
   for (const expected of ["operatorLogin", "findNearbyOnboardingZones", "requestCustomerZoneMembership",
-    "listCustomerMemberships", "createProviderProfile", "updateProviderProfile", "setUpZonityOffice", "getOfficeUnitDirectory",
+    "listCustomerMemberships", "createProviderProfile", "updateProviderProfile", "setUpZonityOffice", "getOfficeUnitDirectory", "getOperatorZonityOffice", "manageOperatorZonityOffice",
     "getOperatorOverview", "reviewOperatorOfferingAccessRequest", "listOperatorProviders", "updateOfferingCatalog",
     "saveGeoZone", "searchGeoZones", "exportGeoSnapshot", "loadGeoSnapshot", "deleteGeoSnapshot"]) {
     assert.ok(validated.has(expected), "Missing validated exchange for " + expected);

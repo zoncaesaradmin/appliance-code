@@ -4,6 +4,7 @@
     "providerType": "internal",
     "memberRoster": true,
     "officeSince": "0.1.6",
+    "operatorOfficeSince": "0.1.22",
     "audiences": ["customer", "provider"]
   }
 }

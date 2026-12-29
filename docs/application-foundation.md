@@ -62,13 +62,10 @@ preferences. The default approval policy completes provider approval and
 enablement atomically; a manual policy can retain the pending/review flow.
 Rejection, resubmission, disablement and approval replay preserve request history.
 
-Standard registration creates an external provider. An authenticated provider
-can request to manage a Zonity they already belong to and their operator
-account owns. The lookup uses the canonical application user ID associated
-with the verified mobile number. Zonity memberships and internal provider
-administrator records use that same ID. The
-current policy approves the claim automatically and records it with the new
-provider, Zonity link and first provider administrator in one transaction.
+Standard registration creates an external provider. New Zonity Admin appointments
+use the operator-controlled Admin Team workflow. The legacy internal-provider
+lookup resolves an existing profile for its verified resident administrator;
+the owning operator can still create legacy assignments during cutover.
 Each Zonity can have one active internal provider. The team uses the existing
 provider roles, with up to three active administrators. Additional admins are
 appointed through Staff and must be active members of the managed Zonity.
@@ -121,7 +118,7 @@ The owning operator remains available for corrections while the Zonity
 has no active Admin. Staff and service providers follow
 their existing permissions.
 
-| Layout | Premise prefix | Unit identifier within that premise | Published example |
+| Layout | Unit prefix | Unit suffix | Unit name |
 | --- | --- | --- | --- |
 | Apartment, tower | Tower `T12A` | Flat `308` | `T12A-308` |
 | Apartment, block | Block `B` | Flat `03A` | `B-03A` |
@@ -153,16 +150,18 @@ returned by the directory after publication.
 ### Operator and Admin workflow
 
 1. In the selected Zonity, open **Units** and choose **Apartment** or
-   **Plotted**.
-2. Enter the building or plot name or code as residents know it. Add a prefix
-   per building or plot, then enter its actual unit codes. Add
-   several codes in one batch or add one at a time. Review the draft list
-   before publishing.
-3. Publish the reviewed changes. Check for duplicate code pairs within the
-   Zonity and save against the directory revision the editor reviewed.
-   On conflict, reload the published list and let the editor review again.
-4. In the **Zonity Admin Team** workspace, open **Units** for the selected
-   Zonity. Admins use the same editor as the operator.
+   **Plotted**. Choose the numeric suffix template or the local identifier
+   format. New numeric suffixes use at least three digits, such as `001`,
+   `901` and `1001`.
+2. Enter individual prefixes or inclusive prefix ranges. Apply one or more
+   suffix ranges to those prefixes. The plotted layout pre-fills `001` to
+   `001`, and the repeated-floor helper creates regular floor/door ranges.
+3. Generate the preview, review the naturally sorted unit names, and remove
+   invalid draft units or prefixes. Extend the draft using additional ranges
+   or individual codes. Exclusions remain excluded during regeneration.
+4. Publish the reviewed directory against its revision. Explicit retirement
+   preserves issued unit IDs and member references. An active Zonity Admin
+   can use this same editor for additions and corrections.
 
 ### Member workflow
 
@@ -174,11 +173,14 @@ join request. Reuse the existing location picker for the separate
 membership location step. Base profile completion on the required details
 saved for that membership.
 
-Show the selected Zonity and unit tiles. The member sees the complete unit
-name supplied by the API in the picker, confirmation, and membership summary.
-For example, `SB-001`, `T12A-308`, and `295-002` are all unit names. The
-numbering scheme and its parts belong to the directory editor. Show more
-tiles on demand for large directories and keep the picker usable without typing.
+Show the selected Zonity and searchable, paginated unit tiles. The member
+sees the complete unit name supplied by the API in the picker, confirmation,
+and membership summary. For example, `SB-001`, `T12A-308`, and `295-002`
+are all unit names. Filter by published unit prefix and choose an active
+unit. If a valid suffix is missing, report it using the known prefix and
+configured format. The admin reviews the proposed unit through the regular
+publish workflow. Reports are deduplicated and resolved when the matching unit
+is published.
 
 A saved choice is a self-reported profile detail. Membership approval and
 work authorization continue to follow their own records. Sign-in and join
@@ -202,20 +204,19 @@ ID in the `zonity_id` query parameter.
 | --- | --- | --- |
 | Operator | `GET`, `PATCH /api/v1/operator/providers/unit-directory` | Read and publish the directory for an owned residential Zonity against the reviewed revision. |
 | Zonity Admin | `GET`, `PATCH /api/provider/v1/office/unit-directory` | Require an active Admin assignment for that Zonity and reuse the operator's directory validation and save. |
-| Member | `GET`, `PUT /api/app/v1/onboarding/units` | Read unit IDs and complete names, including the current selection. Save an active unit ID to the caller's membership. |
+| Member | `GET`, `PUT`, `POST /api/app/v1/onboarding/units` | Read active unit names and the saved selection, save an active unit ID, or report a missing suffix. |
 
 Directory edits record the actor, Zonity, and revision. The same edit rules
 apply to both management surfaces. A stale save leaves newer changes intact,
 an Admin in one Zonity cannot edit another, a retired unit cannot be newly
 selected, and a rename preserves references for all linked members.
 
-### Planned directory additions
+### Unit numbering design
 
-A range shortcut can generate consecutive codes for review. **Can't find my
-unit** can prefill a short report for the operator or Zonity Admin to review.
-Keep each report scoped to the member and Zonity, deduplicate repeated open
-reports, and record the reviewer and resolution. The member confirms the
-matched or newly published unit after review.
+The [Zonity unit numbering plan](zonity-unit-numbering-plan.md) describes the
+agreed unified naming convention, inclusive bulk range generation, template
+validation, directory review and publication, and member missing-unit
+correction workflow and acceptance scenarios.
 
 ## Adding an application
 

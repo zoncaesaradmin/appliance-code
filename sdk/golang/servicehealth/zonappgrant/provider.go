@@ -22,12 +22,13 @@ var id = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 
 // Binding is a platform-reviewed grant of access for one installed app.
 type Binding struct {
-	Offering     string   `json:"offering"`
-	ProviderType string   `json:"providerType"`
-	Office       bool     `json:"office,omitempty"`
-	MemberRoster bool     `json:"memberRoster"`
-	Audiences    []string `json:"audiences"`
-	Installed    bool     `json:"installed"`
+	Offering       string   `json:"offering"`
+	ProviderType   string   `json:"providerType"`
+	Office         bool     `json:"office,omitempty"`
+	OperatorOffice bool     `json:"operatorOffice,omitempty"`
+	MemberRoster   bool     `json:"memberRoster"`
+	Audiences      []string `json:"audiences"`
+	Installed      bool     `json:"installed"`
 }
 
 type Bindings map[string]Binding
@@ -43,7 +44,7 @@ func ParseBindings(raw string) (Bindings, error) {
 	offerings := map[string]bool{}
 	for app, binding := range bindings {
 		if !validApp(app) || !validApp(binding.Offering) || offerings[binding.Offering] ||
-			(binding.ProviderType != "internal" && binding.ProviderType != "external") || binding.MemberRoster && binding.ProviderType != "internal" {
+			(binding.ProviderType != "internal" && binding.ProviderType != "external") || binding.MemberRoster && binding.ProviderType != "internal" || binding.OperatorOffice && !binding.Office {
 			return nil, errors.New("invalid provider app binding")
 		}
 		offerings[binding.Offering] = true
@@ -58,7 +59,10 @@ type Provider struct {
 	Expires                              int64
 }
 
-func (g Provider) allowsMethod() bool {
+func (g Provider) allowsMethod(workType string) bool {
+	if (workType == "office" || workType == "operator-office") && (g.Method == http.MethodPut || g.Method == http.MethodDelete) {
+		return true
+	}
 	return g.Method == http.MethodGet || g.Method == http.MethodPost || g.Method == http.MethodPatch
 }
 
@@ -84,7 +88,7 @@ func VerifyCustomer(key []byte, token string, now time.Time) (Provider, bool) {
 }
 
 func (g Provider) sign(key []byte, now time.Time, workType string) string {
-	if len(key) < 32 || !validApp(g.App) || !g.allowsMethod() || g.Account == "" || g.User == "" || g.Provider == "" || len(g.Provider) > 128 {
+	if len(key) < 32 || !validApp(g.App) || !g.allowsMethod(workType) || g.Account == "" || g.User == "" || g.Provider == "" || len(g.Provider) > 128 {
 		return ""
 	}
 	g.Expires = now.Add(Lifetime).Unix()
@@ -95,6 +99,15 @@ func (g Provider) sign(key []byte, now time.Time, workType string) string {
 
 func VerifyProvider(key []byte, token string, now time.Time) (Provider, bool) {
 	return verify(key, token, now, "provider")
+}
+
+// An operator office grant is issued only after operator authorization and
+// ownership checks. It has a distinct signing context from a member's grant.
+func (g Provider) SignOperatorOffice(key []byte, now time.Time) string {
+	return g.sign(key, now, "operator-office")
+}
+func VerifyOperatorOffice(key []byte, token string, now time.Time) (Provider, bool) {
+	return verify(key, token, now, "operator-office")
 }
 
 func VerifyOffice(key []byte, token string, now time.Time) (Provider, bool) {
@@ -112,7 +125,7 @@ func verify(key []byte, token string, now time.Time, workType string) (Provider,
 		return grant, false
 	}
 	data, err := base64.RawURLEncoding.DecodeString(payload)
-	if err != nil || json.Unmarshal(data, &grant) != nil || !validApp(grant.App) || !grant.allowsMethod() || grant.Account == "" || grant.User == "" || grant.Provider == "" || len(grant.Provider) > 128 {
+	if err != nil || json.Unmarshal(data, &grant) != nil || !validApp(grant.App) || !grant.allowsMethod(workType) || grant.Account == "" || grant.User == "" || grant.Provider == "" || len(grant.Provider) > 128 {
 		return Provider{}, false
 	}
 	return grant, grant.Expires > now.Unix() && grant.Expires <= now.Add(Lifetime).Unix()

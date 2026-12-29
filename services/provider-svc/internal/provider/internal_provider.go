@@ -35,7 +35,8 @@ type ManagedZonity struct {
 }
 
 type InternalProviderInput struct {
-	ZonityID string `json:"zonity_id"`
+	ZonityID     string `json:"zonity_id"`
+	ExistingOnly bool   `json:"-"`
 }
 
 func (in InternalProviderInput) Valid(actorID, accountID string) bool {
@@ -60,6 +61,9 @@ func (s *PostgresStore) CreateInternalProvider(ctx context.Context, actorID, acc
 	}
 	defer tx.Rollback()
 
+	if in.ExistingOnly {
+		return s.existingInternalProvider(ctx, tx, actorID, accountID, zonity.ID)
+	}
 	item, err := s.insertInternalProvider(ctx, tx, accountID, actorID, zonity, zonityName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s.existingInternalProvider(ctx, tx, actorID, accountID, zonity.ID)

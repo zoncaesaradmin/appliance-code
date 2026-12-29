@@ -104,11 +104,12 @@ func (h HTTPHandler) workEndpoint(w http.ResponseWriter, r *http.Request) {
 		workError(w, r, err)
 		return
 	}
-	if err := store.AppointOfficeMember(r.Context(), account, input.Zonity, principal.ApplicationUserID, input.Phone, input.Role); err != nil {
+	status, err := store.AppointOfficeMember(r.Context(), account, input.Zonity, principal.ApplicationUserID, input.Phone, input.Role)
+	if err != nil {
 		workError(w, r, err)
 		return
 	}
-	writeAuthJSON(w, http.StatusOK, map[string]string{"status": "approved"})
+	writeAuthJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
 func (h HTTPHandler) listOffice(w http.ResponseWriter, r *http.Request, principal Principal, store officeStore, workType string) {
@@ -118,13 +119,9 @@ func (h HTTPHandler) listOffice(w http.ResponseWriter, r *http.Request, principa
 		Eligible      []managedZonity    `json:"eligible_zonities"`
 		Apps          []string           `json:"apps"`
 		HasMembership bool               `json:"has_active_membership"`
+		Requests      []officeRequest    `json:"requests"`
 	}{WorkType: workType, Zonities: []officeAssignment{}, Eligible: []managedZonity{}, Apps: []string{}}
-	for id, binding := range h.ProviderApps {
-		if binding.Installed && binding.Office {
-			result.Apps = append(result.Apps, id)
-		}
-	}
-	slices.Sort(result.Apps)
+	result.Apps = h.officeApps()
 	account, user := principal.OperatorAccountID, principal.ApplicationUserID
 	memberships, err := h.Service.store.ListActiveMemberships(r.Context(), user, account)
 	if err != nil {
@@ -132,6 +129,20 @@ func (h HTTPHandler) listOffice(w http.ResponseWriter, r *http.Request, principa
 		return
 	}
 	result.HasMembership = len(memberships) != 0
+	result.Requests, err = store.ListOfficeRequests(r.Context(), account, user)
+	if err != nil {
+		workError(w, r, err)
+		return
+	}
+	for i := range result.Requests {
+		zone, err := h.Service.ownedZonity(r.Context(), account, result.Requests[i].ZonityID)
+		if err == nil {
+			result.Requests[i].ZonityName = zone.Name
+		} else if !errors.Is(err, errOwnedZonityNotFound) {
+			workError(w, r, err)
+			return
+		}
+	}
 	assignments, err := store.ListOfficeAssignments(r.Context(), account, user)
 	if err != nil {
 		workError(w, r, err)
@@ -213,6 +224,8 @@ func workError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrWorkTypeConflict):
 		authError(w, r, http.StatusConflict, "This number is registered for a different work type. Sign in with a different number.")
+	case errors.Is(err, errOfficeDecisionChanged):
+		authError(w, r, http.StatusConflict, "This appointment decision changed. Refresh the requests.")
 	case errors.Is(err, ErrOfficeExists):
 		authError(w, r, http.StatusConflict, "This Zonity already has an Admin Team. Ask an Admin to invite you.")
 	case errors.Is(err, ErrWorkIneligible), errors.Is(err, sql.ErrNoRows):
@@ -235,4 +248,15 @@ func readWorkJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 		return false
 	}
 	return readAuthJSON(w, r, out)
+}
+
+func (h HTTPHandler) officeApps() []string {
+	apps := []string{}
+	for id, binding := range h.ProviderApps {
+		if binding.Installed && binding.Office {
+			apps = append(apps, id)
+		}
+	}
+	slices.Sort(apps)
+	return apps
 }

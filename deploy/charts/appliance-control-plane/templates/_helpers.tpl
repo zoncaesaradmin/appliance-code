@@ -364,6 +364,9 @@ channel-integration
 {{- if and $binding.officeSince (semverCompare (printf ">= %s" $binding.officeSince) $app.version) -}}
 {{- $_ := set $binding "office" true -}}
 {{- end -}}
+{{- if and $binding.operatorOfficeSince (semverCompare (printf ">= %s" $binding.operatorOfficeSince) $app.version) -}}
+{{- $_ := set $binding "operatorOffice" true -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

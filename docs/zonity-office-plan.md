@@ -42,7 +42,8 @@ registered work type and the requested domain differ.
 Host the Admin Team domain in the existing platform runtime initially, with
 ownership of its own roles, appointment requests and audit. Reuse existing
 approval mechanics where they fit. Add the operator-owned first Admin and
-sponsored additional Admin workflows with automatic decisions. Preserve an
+sponsored additional Admin workflows with explicit operator approval. See the
+[operator authority plan](zonity-operator-authority-plan.md). Preserve an
 operator recovery path and prevent Staff from granting authority. Recheck
 active Zonity membership for Admin appointments and authorized Admin
 actions. Leave voting and further role presets for later increments.

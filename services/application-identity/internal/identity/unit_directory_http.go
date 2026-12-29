@@ -7,9 +7,11 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
-const unitDirectoryBodyLimit = 512 << 10
+const unitDirectoryBodyLimit = 2 << 20
 
 func (h HTTPHandler) manageUnits(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
@@ -61,8 +63,8 @@ func (h HTTPHandler) manageUnits(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodPut {
-		w.Header().Set("Allow", "GET, PUT")
+	if r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, PUT, POST")
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
@@ -95,7 +97,24 @@ func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
 			unitDirectoryError(w, r, err)
 			return
 		}
+		if err := filterMemberUnits(r, &directory); err != nil {
+			unitDirectoryError(w, r, err)
+			return
+		}
 		writeAuthJSON(w, http.StatusOK, directory)
+		return
+	}
+	if r.Method == http.MethodPost {
+		var input unitPair
+		if !unitWriteOrigin(w, r, h.AllowedOrigin) || !readUnitJSON(w, r, &input, 4096) {
+			return
+		}
+		result, err := store.reportMemberUnit(r.Context(), actor, input)
+		if err != nil {
+			unitDirectoryError(w, r, err)
+			return
+		}
+		writeAuthJSON(w, http.StatusOK, result)
 		return
 	}
 	var input struct {
@@ -185,8 +204,51 @@ func unitDirectoryError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, errUnitUnavailable):
 		authError(w, r, http.StatusConflict, "This unit is unavailable. Reload the unit list and pick again.")
 	case errors.Is(err, errInvalidUnitDirectory):
-		authError(w, r, http.StatusBadRequest, "Check the building or plot codes and unit identifiers. Codes must be unique within their group and cannot contain a hyphen.")
+		authError(w, r, http.StatusBadRequest, "Check the unit prefixes, suffixes, ranges and directory size. Unit names must be unique and follow the numbering template.")
 	default:
 		authError(w, r, http.StatusServiceUnavailable, "The unit directory is unavailable.")
 	}
+}
+
+func filterMemberUnits(r *http.Request, view *memberUnitDirectory) error {
+	q := r.URL.Query()
+	term := strings.TrimSpace(q.Get("q"))
+	prefix := q.Get("prefix")
+	if len(term) > 128 || len(prefix) > 64 {
+		return errInvalidUnitDirectory
+	}
+	if term != "" || prefix != "" {
+		filtered := make([]memberUnit, 0)
+		for _, u := range view.Units {
+			if (prefix == "" || strings.EqualFold(prefix, u.Prefix)) && strings.Contains(strings.ToUpper(u.Name), strings.ToUpper(term)) {
+				filtered = append(filtered, u)
+			}
+		}
+		view.Units = filtered
+	}
+	if !q.Has("limit") && !q.Has("offset") {
+		return nil
+	}
+	limit, err := strconv.Atoi(q.Get("limit"))
+	if err != nil || limit < 1 || limit > 200 {
+		return errInvalidUnitDirectory
+	}
+	offset := 0
+	if q.Has("offset") {
+		offset, err = strconv.Atoi(q.Get("offset"))
+		if err != nil || offset < 0 {
+			return errInvalidUnitDirectory
+		}
+	}
+	total := len(view.Units)
+	view.Total = &total
+	if offset > total {
+		offset = total
+	}
+	end := offset + min(limit, total-offset)
+	if end < total {
+		view.NextOffset = &end
+	}
+	view.Units = view.Units[offset:end]
+	return nil
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { account, officeAssignment, officeContext, personas, zone } from "./community.mjs";
 import { geoScenario, validPosition } from "./geo.mjs";
+import { unitDirectoryScenario } from "./units.mjs";
 import { date, provider as waterProvider } from "./water-can.mjs";
 
 const onboarding = "/api/app/v1/onboarding";
@@ -24,6 +25,7 @@ function catalogEntry(slug, name) {
 
 export function platformScenario(hasBills) {
   const geo = geoScenario(account);
+  const units = unitDirectoryScenario();
   const memberships = new Map([[personas.customer.user, [{
     zone_id: zone.id, zone_type: "residential", name: zone.name, operator_account_id: account, membership_type: "resident",
   }]]]);
@@ -32,6 +34,7 @@ export function platformScenario(hasBills) {
     [personas.provider.user, profile({ ...waterProvider, settings: { business: { time_zone: "UTC" } } }, seedTime)],
   ]);
   const assignments = new Map();
+  const appointments = new Map();
   const membershipRequests = new Map();
   const catalog = [catalogEntry("water-can", "Water Can"), catalogEntry("repairs", "Home repairs")];
   const requests = new Map([[pendingID, {
@@ -43,9 +46,10 @@ export function platformScenario(hasBills) {
   const workType = persona => persona.workType ?? (providers.has(persona.user) ? "service-provider" :
     assignments.has(persona.user) ? "office" : "");
   const memberOf = actor => (memberships.get(actor.user) ?? []).flatMap(member => {
-    if (member.zone_id === zone.id) return [member];
+    const unitInfo=units.published(member.zone_id)?{has_unit_directory:true,unit_name:units.selected(member.zone_id,actor.user)?.name}:{};
+    if (member.zone_id === zone.id) return [{...member,...unitInfo}];
     const current = geo.zones.get(member.zone_id);
-    return current ? [{ ...member, name: current.name, zone_type: current.zone_type }] : [];
+    return current ? [{ ...member, ...unitInfo, name: current.name, zone_type: current.zone_type }] : [];
   });
   const providerRows = () => [...providers.values(), cedarRepairs].sort((a, b) => a.name.localeCompare(b.name));
   const pending = () => [...requests.values()].filter(row => row.current && row.status === "pending");
@@ -64,7 +68,8 @@ export function platformScenario(hasBills) {
     return { work_type: workType(actor) === "office" ? "office" : "",
       zonities: active ? [{ ...selected, name: active.name }] : [],
       eligible_zonities: workType(actor) === "" ? eligible(actor) : [],
-      apps: hasBills ? ["bills"] : [], has_active_membership: memberOf(actor).length > 0 };
+      apps: hasBills ? ["bills"] : [], has_active_membership: memberOf(actor).length > 0,
+      requests: [...appointments.values()].filter(item => item.user_id === actor.user).map(({phone,...item})=>item) };
   };
 
   function billingOffice(actor, zonityID, method, includeRoster) {
@@ -175,20 +180,28 @@ export function platformScenario(hasBills) {
     }],
     ["PATCH", providerAPI + "/providers/{id}", "provider", saveProvider],
     ["GET", office, "provider", ({ actor, reply }) => reply(200, currentOffice(actor))],
-    ["GET", office + "/unit-directory", "provider", ({ actor, query, reply, problem }) => {
-      const ids = query.getAll("zonity_id");
-      if (ids.length !== 1 || !ids[0]) return problem(400, "Choose a Zonity.");
-      if (!currentOffice(actor).zonities.some(item => item.id === ids[0] && item.role === "admin")) {
-        return problem(403, "Zonity admin access is required.", "forbidden");
-      }
-      return reply(200, { revision: 0, layout: "", premises: [] });
-    }],
+    ...["GET","PATCH"].map(method=>[method,office+"/unit-directory","provider",({actor,input,query,reply,problem})=>{
+      const ids=query.getAll("zonity_id");if(ids.length!==1||!ids[0])return problem(400,"Choose a Zonity.");
+      if(!currentOffice(actor).zonities.some(item=>item.id===ids[0]&&item.role==="admin"))return problem(403,"Zonity admin access is required.","forbidden");
+      return units.manage(ids[0],method==="PATCH"?input:undefined,reply,problem);
+    }]),
+    ...["GET","PATCH"].map(method=>[method,operator+"/providers/unit-directory","providers.manage",({input,query,reply,problem})=>{
+      const zonity=query.get("zonity_id");if(!geo.zones.has(zonity))return problem(404,"Zonity not found.");
+      return units.manage(zonity,method==="PATCH"?input:undefined,reply,problem);
+    }]),
+    ...["GET","PUT","POST"].map(method=>[method,onboarding+"/units","customer",({actor,input,query,reply,problem})=>{
+      const zonity=query.get("zonity_id");if(!memberOf(actor).some(m=>m.zone_id===zonity))return problem(403,"Zonity membership required.");
+      return units.customer(zonity,actor.user,method,input,query,reply,problem);
+    }]),
     ["POST", office + "/setup", "provider", ({ actor, input, reply, problem }) => {
       if (workType(actor) === "office" && assignments.get(actor.user)?.id === input.zonity_id) return reply(200, { status: "approved" });
       const selected = workType(actor) === "" && eligible(actor).find(item => item.id === input.zonity_id);
       if (!selected) return problem(403, "You need an eligible resident membership.");
-      assignments.set(actor.user, { ...selected, role: "admin" });
-      return reply(200, { status: "approved" });
+      if (![...appointments.values()].some(item=>item.zonity_id===selected.id && item.user_id===actor.user && item.status==="pending")){
+        const request={id:id(),zonity_id:selected.id,user_id:actor.user,phone:actor.phone,role:"admin",status:"pending",requester_audience:"member",requested_at:new Date().toISOString()};
+        appointments.set(request.id,request);
+      }
+      return reply(200, { status: "pending" });
     }],
     ["GET", providerOffering + "/operator-offerings", "provider", ({ actor, reply, next }) => {
       if (actor === personas.provider && catalog.find(row => row.slug === "water-can").enabled) return next();
@@ -218,6 +231,28 @@ export function platformScenario(hasBills) {
       provider_statistics_available: true, enabled_offering_count: catalog.filter(row => row.enabled).length,
       recent_pending_requests: pending().slice(0, 5),
     })],
+    ["GET", operator + "/providers/zonity-administrators", "providers.manage", ({query,reply}) => {
+      const q=(query.get("q")||"").toLowerCase();
+      const zones=[...geo.zones.values()].filter(z=>z.zone_type==="residential" && z.name.toLowerCase().includes(q));
+      return reply(200,{zonities:zones.map(z=>({id:z.id,name:z.name,revision:"unassigned"}))});
+    }],
+    ...["GET","POST"].map(method=>[method,operator+"/providers/zonity-office","providers.manage",({input,query,reply,problem})=>{
+      const zonity=geo.zones.get(query.get("zonity_id"));
+      if(!zonity)return problem(404,"Zonity unavailable.");
+      if(method==="POST"){
+        const request=appointments.get(input.request_id);
+        if(!request || request.zonity_id!==zonity.id || request.status!=="pending")return problem(409,"Appointment decision changed.");
+        if(input.action==="approve"){
+          assignments.set(request.user_id,{id:zonity.id,name:zonity.name,role:request.role});
+          request.status="approved";
+        }else if(input.action==="reject"){
+          request.status="rejected";
+        }else return problem(400,"Unknown action.");
+      }
+      return reply(200,{zonity:{id:zonity.id,name:zonity.name},apps:hasBills?["bills"]:[],
+        members:[...assignments.entries()].filter(([,v])=>v.id===zonity.id).map(([user_id,v])=>({user_id,role:v.role,eligible:true,phone:Object.values(personas).find(p=>p.user===user_id)?.phone})),
+        requests:[...appointments.values()].filter(item=>item.zonity_id===zonity.id && item.status==="pending")});
+    }]),
     ["GET", operator + "/providers", "providers.manage", ({ reply }) => reply(200, { providers: providerRows() })],
     ["GET", operator + "/offerings", "providers.manage", ({ reply }) => reply(200, { offerings: catalog })],
     ["PUT", operator + "/offerings", "providers.manage", setCatalog],

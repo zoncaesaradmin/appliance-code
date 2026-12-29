@@ -833,7 +833,7 @@
         }
       },
       "OfficeApproval": {
-        "description": "The request was approved and its assignment persisted.",
+        "description": "The appointment request is pending operator approval or the active assignment is approved.",
         "content": {
           "application/json": {
             "schema": {
@@ -845,6 +845,7 @@
                 "status": {
                   "type": "string",
                   "enum": [
+                    "pending",
                     "approved"
                   ]
                 }
@@ -6283,6 +6284,155 @@
           }
         }
       },
+      "OfficeAppointmentRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "zonity_id",
+          "user_id",
+          "role",
+          "status",
+          "requested_at",
+          "requester_audience"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zonity_id": {
+            "$ref": "#/components/schemas/ProviderSetupZonityID"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "zonity_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "staff"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "revoked"
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requester_audience": {
+            "type": "string",
+            "enum": [
+              "member",
+              "office",
+              "operator"
+            ]
+          }
+        }
+      },
+      "OperatorOfficeView": {
+        "type": "object",
+        "required": [
+          "zonity",
+          "members",
+          "requests",
+          "apps"
+        ],
+        "properties": {
+          "zonity": {
+            "$ref": "#/components/schemas/ManagedProviderZonity"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "user_id",
+                "phone",
+                "role",
+                "eligible"
+              ],
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "staff"
+                  ]
+                },
+                "eligible": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficeAppointmentRequest"
+            }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OperatorOfficeAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject",
+              "appoint",
+              "revoke"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "staff"
+            ]
+          },
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
       "ZonityAdministratorPhone": {
         "type": "string",
         "pattern": "^\\+[1-9][0-9]{7,14}$"
@@ -7336,9 +7486,53 @@
           "layout": {
             "$ref": "#/components/schemas/UnitDirectoryLayout"
           },
+          "suffix_format": {
+            "type": "string",
+            "enum": [
+              "numeric",
+              "local"
+            ],
+            "description": "Numeric suffixes follow a minimum three digit convention; local preserves exact identifiers."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Validate and return a draft without publishing."
+          },
+          "generate": {
+            "$ref": "#/components/schemas/UnitGenerationRule"
+          },
+          "rules": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitGenerationRule"
+            }
+          },
+          "excluded_prefixes": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "$ref": "#/components/schemas/UnitNamePair"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "$ref": "#/components/schemas/UnitMissingReport"
+            }
+          },
           "premises": {
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 2000,
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -7362,7 +7556,7 @@
                 },
                 "units": {
                   "type": "array",
-                  "maxItems": 2500,
+                  "maxItems": 10000,
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
@@ -7395,6 +7589,131 @@
           }
         }
       },
+      "UnitNamePair": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prefix",
+          "suffix"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "suffix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        }
+      },
+      "UnitNumberRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional text before a generated prefix."
+          }
+        }
+      },
+      "UnitGenerationRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "all_prefixes": {
+            "type": "boolean"
+          },
+          "prefixes": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "prefix_ranges": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitNumberRange"
+            }
+          },
+          "suffix_ranges": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/UnitNumberRange"
+            }
+          },
+          "suffixes": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        }
+      },
+      "UnitMissingReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "prefix",
+          "suffix",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "MemberUnitReportResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reported"
+        ],
+        "properties": {
+          "reported": {
+            "type": "boolean"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MemberUnitChoice"
+          }
+        }
+      },
       "MemberUnitChoice": {
         "type": "object",
         "additionalProperties": false,
@@ -7413,6 +7732,9 @@
           },
           "retired": {
             "type": "boolean"
+          },
+          "prefix": {
+            "type": "string"
           }
         }
       },
@@ -7425,6 +7747,27 @@
         "properties": {
           "selected": {
             "$ref": "#/components/schemas/MemberUnitChoice"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suffix_format": {
+            "type": "string",
+            "enum": [
+              "numeric",
+              "local"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_offset": {
+            "type": "integer",
+            "minimum": 0
           },
           "units": {
             "type": "array",
@@ -9031,7 +9374,9 @@
                       "enum": [
                         "GET",
                         "POST",
-                        "PATCH"
+                        "PATCH",
+                        "PUT",
+                        "DELETE"
                       ]
                     },
                     "zonity": {
@@ -9093,6 +9438,317 @@
             "$ref": "#/components/responses/OfficeFailure"
           },
           "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/internal/v1/provider-zonities/operator-office": {
+      "get": {
+        "operationId": "getInternalOperatorOffice",
+        "summary": "Read the owned Zonity Admin Team for the authenticated operator service",
+        "security": [
+          {
+            "internalProviderAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "name": "operator_account_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/internal/v1/provider-zonities/operator-office"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current Zonity Admin Team and requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorOfficeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "manageInternalOperatorOffice",
+        "summary": "Apply an operator-owned Admin Team decision",
+        "security": [
+          {
+            "internalProviderAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "name": "operator_account_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/internal/v1/provider-zonities/operator-office"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorOfficeAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current Zonity Admin Team and requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorOfficeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "422": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/internal/v1/provider-zonities/operator-app-grant": {
+      "post": {
+        "operationId": "mintOperatorOfficeAppGrant",
+        "summary": "Bind an authenticated operator to an owned Zonity and installed office app",
+        "security": [
+          {
+            "internalProviderAuth": []
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/internal/v1/provider-zonities/operator-app-grant"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "account",
+                  "actor",
+                  "zonity_id",
+                  "app",
+                  "method"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "string"
+                  },
+                  "actor": {
+                    "type": "string"
+                  },
+                  "zonity_id": {
+                    "$ref": "#/components/schemas/ProviderSetupZonityID"
+                  },
+                  "app": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PATCH",
+                      "PUT",
+                      "DELETE"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A short-lived operator-office grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "grant"
+                  ],
+                  "properties": {
+                    "grant": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "405": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/internal/v1/operator-office-app-auth": {
+      "get": {
+        "operationId": "authorizeOperatorOfficeApp",
+        "summary": "Authorize the ingress request after operator ForwardAuth",
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "private",
+          "audiences": [
+            "service"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management",
+          "implementation": {
+            "file": "services/provider-svc/internal/httpapi/handler.go",
+            "registration": "/internal/v1/operator-office-app-auth"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator-office grant in the response header.",
+            "headers": {
+              "X-Zonapp-Provider-Grant": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
             "$ref": "#/components/responses/OfficeFailure"
           }
         }

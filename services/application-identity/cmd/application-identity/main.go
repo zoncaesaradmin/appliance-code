@@ -66,6 +66,18 @@ CREATE TABLE IF NOT EXISTS identity_unit_directory_audit (
     PRIMARY KEY (operator_account_id, zone_id, revision),
     FOREIGN KEY (operator_account_id, zone_id) REFERENCES identity_unit_directories(operator_account_id, zone_id)
 );
+CREATE TABLE IF NOT EXISTS identity_unit_reports (
+    id text PRIMARY KEY,
+    operator_account_id text NOT NULL, zone_id text NOT NULL,
+    user_id text NOT NULL REFERENCES identity_users(id),
+    prefix text NOT NULL, suffix text NOT NULL,
+    prefix_key text NOT NULL, suffix_key text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz,
+    resolved_by text, resolved_revision bigint,
+    UNIQUE (operator_account_id,zone_id,user_id,prefix_key,suffix_key),
+    FOREIGN KEY (operator_account_id,zone_id) REFERENCES identity_unit_directories(operator_account_id,zone_id)
+);
+CREATE INDEX IF NOT EXISTS identity_unit_reports_pending_idx ON identity_unit_reports(operator_account_id,zone_id) WHERE resolved_at IS NULL;
 CREATE TABLE IF NOT EXISTS identity_zone_creation_requests (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), requested_name text NOT NULL CHECK (char_length(requested_name) BETWEEN 2 AND 100), status text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')), requested_at timestamptz NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_creation_requests_user_name_idx ON identity_zone_creation_requests (user_id, operator_account_id, requested_name);
 CREATE INDEX IF NOT EXISTS identity_zone_creation_requests_operator_account_status_idx ON identity_zone_creation_requests (operator_account_id, status);

@@ -78,3 +78,28 @@ func TestCustomerGrantIsSeparate(t *testing.T) {
 		t.Fatal("provider grant accepted as customer")
 	}
 }
+
+func TestOperatorOfficeGrants(t *testing.T) {
+	key := bytes.Repeat([]byte{42}, 32)
+	now := time.Unix(100, 0)
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete} {
+		g := Provider{App: "bills", Account: "account-a", User: "operator", Provider: "zonity", Method: method}
+		token := g.SignOperatorOffice(key, now)
+		got, ok := VerifyOperatorOffice(key, token, now)
+		if !ok || got.User != g.User || got.Method != method {
+			t.Fatalf("invalid operator grant for %s", method)
+		}
+		if _, ok := VerifyOffice(key, token, now); ok {
+			t.Fatal("operator grant accepted as Office member")
+		}
+		if _, ok := VerifyProvider(key, token, now); ok {
+			t.Fatal("operator grant accepted as provider")
+		}
+		if _, ok := VerifyOperatorOffice(key, g.SignOffice(key, now), now); ok {
+			t.Fatal("member grant accepted as operator")
+		}
+		if _, ok := VerifyOffice(key, g.SignOffice(key, now), now); !ok {
+			t.Fatal("Office method unavailable")
+		}
+	}
+}

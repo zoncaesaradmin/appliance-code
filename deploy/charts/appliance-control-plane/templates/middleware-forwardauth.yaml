@@ -62,3 +62,25 @@ spec:
       - X-Appliance-Channel-Id
       - X-Zonapp-Provider-Grant
 {{- end }}
+
+{{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") (eq (include "appliance-control-plane.miniAppsEnabled" .) "true") .Values.ingress.enabled .Values.ingress.forwardAuth.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-operator-office-app-auth
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+spec:
+  forwardAuth:
+    address: {{ printf "http://%s.%s.svc.cluster.local:%d/internal/v1/operator-office-app-auth" (include "appliance-control-plane.providerSvcName" .) (include "appliance-control-plane.appsNamespace" .) (.Values.applicationServices.providerSvc.service.port | int) | quote }}
+    trustForwardHeader: false
+    authRequestHeaders:
+      - X-Forwarded-Method
+      - X-Forwarded-Uri
+      - X-Appliance-Operator-User-ID
+      - X-Appliance-Operator-Account-ID
+      - X-Appliance-Auth-Audience
+      - X-Appliance-Scopes
+      - X-Appliance-Roles
+    authResponseHeaders: [X-Zonapp-Provider-Grant]
+{{- end }}

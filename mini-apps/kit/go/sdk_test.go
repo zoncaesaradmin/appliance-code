@@ -46,7 +46,16 @@ func TestPrincipalFromRequest(t *testing.T) {
 	}{
 		{name: "customer", audience: Customer, allowed: true},
 		{name: "provider", audience: Provider, allowed: true},
-		{name: "unknown audience", audience: "operator"},
+		{name: "unknown audience", audience: "unknown"},
+		{name: "operator with scoped grant", audience: Operator, allowed: true, change: func(h http.Header) {
+			h.Set("X-Appliance-Auth-Domain", "local")
+			h.Set("X-Appliance-Auth-Method", "session")
+			h.Set("X-Zonapp-Provider-Grant", "signed-grant")
+		}},
+		{name: "operator without scoped grant", audience: Operator, change: func(h http.Header) {
+			h.Set("X-Appliance-Auth-Domain", "local")
+			h.Set("X-Appliance-Auth-Method", "session")
+		}},
 		{name: "missing account", audience: Customer, change: func(h http.Header) {
 			h.Del("X-Appliance-Operator-Account-ID")
 		}},

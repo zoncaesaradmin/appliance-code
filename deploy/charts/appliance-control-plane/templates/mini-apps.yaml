@@ -12,6 +12,7 @@
 {{- $volumeName := printf "%s-data-%s" $name $namespace }}
 {{- $providerContext := hasKey $bindings .id }}
 {{- $officeContext := and $providerContext (get (get $bindings .id) "office") }}
+{{- $operatorOfficeContext := and $officeContext (get (get $bindings .id) "operatorOffice") (eq (include "appliance-control-plane.providerManagementEnabled" $root) "true") }}
 {{- $uid := printf "%d" (int .runAsUser) }}
 {{- if or (hasKey $names .id) (hasKey $uids $uid) (not (hasPrefix (printf "registry.local/%s@sha256:" $name) .imageReference)) }}
 {{- fail (printf "invalid or duplicate standalone mini-app descriptor: %s" .id) }}
@@ -194,6 +195,28 @@ spec:
       {{- range uniq (append $trustedHeaders "X-Appliance-Channel-Id") }}
       {{ . }}: ""
       {{- end }}
+{{- if $operatorOfficeContext }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-operator-ui-path
+  namespace: {{ $namespace }}
+spec:
+  replacePathRegex:
+    regex: {{ printf "^/operator/mini-apps/%s/(.*)$" $app.id | quote }}
+    replacement: {{ printf "/provider/mini-apps/%s/${1}" $app.id | quote }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-operator-api-path
+  namespace: {{ $namespace }}
+spec:
+  replacePathRegex:
+    regex: {{ printf "^/api/v1/operator/zonity-apps/%s/(.*)$" $app.id | quote }}
+    replacement: {{ printf "/api/provider/v1/applications/%s/${1}" $app.id | quote }}
+{{- end }}
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -218,6 +241,28 @@ spec:
       middlewares:
         - name: {{ if eq . "customer" }}{{ include "appliance-control-plane.fullname" $root }}-customer-forward-auth{{ else }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" $root }}{{ end }}
           namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ $name }}-strip-credentials
+      services: [{name: {{ $name }}, port: 8080}]
+    {{- end }}
+    {{- if and $operatorOfficeContext $root.Values.ingress.forwardAuth.enabled }}
+    - match: {{ printf "PathPrefix(`/operator/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $app.id }}
+      priority: 110
+      kind: Rule
+      middlewares:
+        - name: {{ $name }}-strip-credentials
+        - name: {{ $name }}-strip-identity
+        - name: {{ $name }}-operator-ui-path
+      services: [{name: {{ $name }}, port: 8080}]
+    - match: {{ printf "PathPrefix(`/api/v1/operator/zonity-apps/%s/`)" $app.id }}
+      priority: 120
+      kind: Rule
+      middlewares:
+        - name: {{ $name }}-strip-identity
+        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" $root }}
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ include "appliance-control-plane.fullname" $root }}-operator-office-app-auth
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ $name }}-operator-api-path
         - name: {{ $name }}-strip-credentials
       services: [{name: {{ $name }}, port: 8080}]
     {{- end }}

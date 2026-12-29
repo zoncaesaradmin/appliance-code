@@ -163,7 +163,14 @@ func (h Handler) createInternalProvider(w http.ResponseWriter, r *http.Request, 
 	if writeProviderError(w, r, err) {
 		return
 	}
+	// The legacy endpoint can resolve an existing profile. New Zonity
+	// appointments go through the operator-controlled Admin Team workflow.
+	input.ExistingOnly = true
 	item, created, err := store.CreateInternalProvider(r.Context(), actor, account, input, zonity)
+	if errors.Is(err, provider.ErrZonityClaimed) {
+		servicehealth.WriteHTTPProblem(w, r, http.StatusConflict, "New Zonity Admin appointments require operator approval. Use Zonity Admin Team.")
+		return
+	}
 	if writeProviderError(w, r, err) {
 		return
 	}

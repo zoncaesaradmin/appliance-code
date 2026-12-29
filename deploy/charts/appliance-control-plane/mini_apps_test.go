@@ -214,3 +214,31 @@ func TestOfficeSharesWorkIngressAndOnlyBoundAppCanReachContext(t *testing.T) {
 		t.Fatal("Office app context requires a scoped network path")
 	}
 }
+
+func TestOperatorOfficeAppIngressRequiresSupportedVersion(t *testing.T) {
+	t.Parallel()
+	const name = "mini-app-bills"
+	for _, version := range []string{"0.1.21", "0.1.22"} {
+		t.Run(version, func(t *testing.T) {
+			descriptor := strings.Replace(billsDescriptor(), "0.1.0", version, 1)
+			docs := renderChart(t, append(foundationArgs("ace-apps"), "--set-json", "miniApps="+descriptor)...)
+			ingress := findByKindAndName(docs, "IngressRoute", name)
+			routes := fmt.Sprint(at(ingress, "spec", "routes"))
+			present := strings.Contains(routes, "/api/v1/operator/zonity-apps/bills/")
+			if present != (version == "0.1.22") {
+				t.Fatalf("unexpected operator route for %s: %s", version, routes)
+			}
+			if !present {
+				return
+			}
+			for _, part := range []string{"-strip-identity", "-operator-office-app-auth", "-operator-api-path", "-strip-credentials", "/operator/mini-apps/bills/"} {
+				if !strings.Contains(routes, part) {
+					t.Fatalf("missing scoped route middleware %s", part)
+				}
+			}
+			if path := findByKindAndName(docs, "Middleware", name+"-operator-api-path"); at(path, "spec", "replacePathRegex", "replacement") != "/api/provider/v1/applications/bills/${1}" {
+				t.Fatal("incorrect operator app path rewrite")
+			}
+		})
+	}
+}

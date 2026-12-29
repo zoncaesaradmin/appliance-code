@@ -1758,6 +1758,41 @@
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
       },
+      "UnitNamePair": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prefix",
+          "suffix"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "suffix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        }
+      },
+      "MemberUnitReportResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reported"
+        ],
+        "properties": {
+          "reported": {
+            "type": "boolean"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/MemberUnitChoice"
+          }
+        }
+      },
       "MemberUnitChoice": {
         "type": "object",
         "additionalProperties": false,
@@ -1776,6 +1811,9 @@
           },
           "retired": {
             "type": "boolean"
+          },
+          "prefix": {
+            "type": "string"
           }
         }
       },
@@ -1788,6 +1826,27 @@
         "properties": {
           "selected": {
             "$ref": "#/components/schemas/MemberUnitChoice"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suffix_format": {
+            "type": "string",
+            "enum": [
+              "numeric",
+              "local"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_offset": {
+            "type": "integer",
+            "minimum": 0
           },
           "units": {
             "type": "array",
@@ -4705,6 +4764,39 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "x-zon": {
@@ -4794,6 +4886,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemberUnitChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "post": {
+        "operationId": "reportMissingMemberUnit",
+        "summary": "Report a missing unit or find an existing active unit",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitNamePair"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "customer"
+          ],
+          "permissions": [],
+          "capability": "application-identity",
+          "implementation": {
+            "file": "services/application-identity/internal/identity/http.go",
+            "registration": "/api/app/v1/onboarding/units"
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing unit or deduplicated report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberUnitReportResult"
                 }
               }
             }
