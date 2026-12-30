@@ -1,48 +1,55 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.hostAgent.enabled }}
+{{- $root := . }}
+{{- range $instance := (include "appliance-control-plane.hostAgentInstances" . | fromJsonArray) }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "appliance-control-plane.hostAgentName" . }}
-  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  name: {{ $instance.name }}
+  namespace: {{ include "appliance-control-plane.appsNamespace" $root }}
   labels:
-    {{- include "appliance-control-plane.hostAgentLabels" . | nindent 4 }}
+    {{- include "appliance-control-plane.hostAgentLabels" $root | replace (printf "app.kubernetes.io/name: %s" (include "appliance-control-plane.hostAgentName" $root)) (printf "app.kubernetes.io/name: %s" $instance.name) | nindent 4 }}
 spec:
-  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "host-agent") }}
+  replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" $root "name" "host-agent") }}
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 6 }}
+      {{- include "appliance-control-plane.hostAgentSelectorLabels" $root | replace (printf "app.kubernetes.io/name: %s" (include "appliance-control-plane.hostAgentName" $root)) (printf "app.kubernetes.io/name: %s" $instance.name) | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: host-agent
+        {{- include "appliance-control-plane.hostAgentSelectorLabels" $root | replace (printf "app.kubernetes.io/name: %s" (include "appliance-control-plane.hostAgentName" $root)) (printf "app.kubernetes.io/name: %s" $instance.name) | nindent 8 }}
     spec:
       automountServiceAccountToken: false
-      {{- include "appliance-control-plane.podNodeName" . }}
-      {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
+      {{- if $instance.node }}
+      nodeSelector:
+        kubernetes.io/hostname: {{ $instance.node | quote }}
+      {{- end }}
+      {{- include "appliance-control-plane.imagePullSecrets" $root | nindent 6 }}
       securityContext:
-        {{- toYaml .Values.hostAgent.podSecurityContext | nindent 8 }}
+        {{- toYaml $root.Values.hostAgent.podSecurityContext | nindent 8 }}
       containers:
         - name: appliance-host-agent
-          image: {{ required "hostAgent.image.reference is required when hostAgent.enabled=true" .Values.hostAgent.image.reference | quote }}
-          imagePullPolicy: {{ .Values.hostAgent.image.pullPolicy }}
+          image: {{ required "hostAgent.image.reference is required when hostAgent.enabled=true" $root.Values.hostAgent.image.reference | quote }}
+          imagePullPolicy: {{ $root.Values.hostAgent.image.pullPolicy }}
           env:
             - name: HOST_AGENT_ADDR
-              value: {{ printf "0.0.0.0:%d" (.Values.hostAgent.service.port | int) | quote }}
+              value: {{ printf "0.0.0.0:%d" ($root.Values.hostAgent.service.port | int) | quote }}
             - name: HOST_AGENT_SOCKET_PATH
-              value: {{ printf "%s/%s" .Values.hostAgent.runtime.socketMountPath .Values.hostAgent.runtime.socketFileName | quote }}
+              value: {{ printf "%s/%s" $root.Values.hostAgent.runtime.socketMountPath $root.Values.hostAgent.runtime.socketFileName | quote }}
             - name: HOST_AGENT_APPLICATION_LOG_PATH
-              value: {{ printf "%s/application.log" .Values.hostAgent.logs.hostPath | quote }}
+              value: {{ printf "%s/application.log" $root.Values.hostAgent.logs.hostPath | quote }}
             - name: HOST_AGENT_INTERNAL_TOKEN_PATH
               value: /var/run/appliance-internal-auth/api_token_pepper.key
           ports:
             - name: http
-              containerPort: {{ .Values.hostAgent.service.port }}
+              containerPort: {{ $root.Values.hostAgent.service.port }}
           securityContext:
-            {{- toYaml .Values.hostAgent.containerSecurityContext | nindent 12 }}
+            {{- toYaml $root.Values.hostAgent.containerSecurityContext | nindent 12 }}
           resources:
-            {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "host-agent" "resources" .Values.hostAgent.resources) | nindent 12 }}
+            {{- include "appliance-control-plane.workloadResources" (dict "root" $root "name" "host-agent" "resources" $root.Values.hostAgent.resources) | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /healthz
@@ -65,10 +72,10 @@ spec:
             - name: tmp
               mountPath: /tmp
             - name: host-agent-runtime
-              mountPath: {{ .Values.hostAgent.runtime.socketMountPath }}
+              mountPath: {{ $root.Values.hostAgent.runtime.socketMountPath }}
               readOnly: true
             - name: host-agent-logs
-              mountPath: {{ .Values.hostAgent.logs.hostPath }}
+              mountPath: {{ $root.Values.hostAgent.logs.hostPath }}
             - name: internal-auth
               mountPath: /var/run/appliance-internal-auth
               readOnly: true
@@ -77,17 +84,18 @@ spec:
           emptyDir: {}
         - name: host-agent-runtime
           hostPath:
-            path: {{ .Values.hostAgent.runtime.socketHostDir }}
+            path: {{ $root.Values.hostAgent.runtime.socketHostDir }}
             type: Directory
         - name: host-agent-logs
           hostPath:
-            path: {{ .Values.hostAgent.logs.hostPath }}
+            path: {{ $root.Values.hostAgent.logs.hostPath }}
             type: DirectoryOrCreate
         - name: internal-auth
           secret:
-            secretName: {{ .Values.secrets.keysSecretName }}
+            secretName: {{ $root.Values.secrets.keysSecretName }}
             items:
               - key: api_token_pepper.key
                 path: api_token_pepper.key
             defaultMode: 0440
+{{- end }}
 {{- end }}

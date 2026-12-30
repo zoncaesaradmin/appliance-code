@@ -112,7 +112,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 	}
 	expected := sha256.Sum256([]byte(internalToken))
 	mux := http.NewServeMux()
-	var snapshotOperations sync.RWMutex
+	var snapshotOperations sync.Mutex
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		if err := store.Ready(r.Context()); err != nil {
@@ -308,8 +308,13 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		snapshotOperations.RLock()
-		defer snapshotOperations.RUnlock()
+		snapshotOperations.Lock()
+		defer snapshotOperations.Unlock()
+		release, ok := lockSnapshots(w, r, store, false)
+		if !ok {
+			return
+		}
+		defer release()
 		list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix, account)
 		if err != nil {
 			http.Error(w, "could not list zone snapshots", http.StatusBadGateway)
@@ -330,6 +335,11 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 		snapshotOperations.Lock()
 		defer snapshotOperations.Unlock()
+		release, ok := lockSnapshots(w, r, store, false)
+		if !ok {
+			return
+		}
+		defer release()
 		export, err := exportSnapshot(r.Context(), store, snapshots, snapshotPrefix, operatorAccountID, time.Now)
 		if err != nil {
 			http.Error(w, "could not export zone snapshot", http.StatusBadGateway)
@@ -357,6 +367,11 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer snapshotOperations.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
+		release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
+		if !acquired {
+			return
+		}
+		defer release()
 		deleteSnapshot(w, r.WithContext(ctx), deletable, snapshotPrefix, account)
 	}))
 	mux.HandleFunc("POST /api/v1/geo/snapshots/{id}/load", protect(func(w http.ResponseWriter, r *http.Request) {
@@ -377,6 +392,11 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer snapshotOperations.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
+		release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
+		if !acquired {
+			return
+		}
+		defer release()
 		loadSnapshot(w, r.WithContext(ctx), loader, snapshots, snapshotPrefix, account)
 	}))
 	mux.HandleFunc("POST /api/v1/geo/editor/rpc/save_zone", protect(func(w http.ResponseWriter, r *http.Request) {
@@ -788,6 +808,25 @@ func filterZonePage(store Store, ctx context.Context, operatorAccountID, term st
 		return nil, 0, fmt.Errorf("encode zones: %w", err)
 	}
 	return page, len(matches), nil
+}
+
+func lockSnapshots(w http.ResponseWriter, r *http.Request, store Store, try bool) (func(), bool) {
+	locker, ok := store.(interface {
+		LockSnapshots(context.Context, bool) (func(), bool, error)
+	})
+	if !ok {
+		return func() {}, true
+	}
+	release, acquired, err := locker.LockSnapshots(r.Context(), try)
+	if err != nil {
+		http.Error(w, "snapshot coordination is unavailable", http.StatusServiceUnavailable)
+		return nil, false
+	}
+	if !acquired {
+		http.Error(w, "another snapshot operation is in progress", http.StatusConflict)
+		return nil, false
+	}
+	return release, true
 }
 
 func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectStore, prefix, operatorAccountID string, now func() time.Time) (SnapshotExport, error) {

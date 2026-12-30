@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httputil"
@@ -33,6 +34,7 @@ type ServiceProxyRegistration struct {
 	BaseURL       string
 	Routes        []ServiceProxyRoute
 	InternalToken string
+	NodeTargets   map[string]string
 }
 
 func RegistrationsFromRegistry(registry serviceregistry.Registry) []ServiceProxyRegistration {
@@ -101,16 +103,31 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 		return nil, fmt.Errorf("proxied service %q base URL must be absolute", registration.Name)
 	}
 
+	targets := make(map[string]*url.URL, len(registration.NodeTargets))
+	for node, raw := range registration.NodeTargets {
+		parsed, err := url.Parse(raw)
+		if err != nil || node == "" || parsed.Scheme != "http" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return nil, fmt.Errorf("invalid host agent target for node %q", node)
+		}
+		targets[node] = parsed
+	}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(target)
+			selected := target
+			if node := pr.In.URL.Query().Get("node"); targets[node] != nil {
+				selected = targets[node]
+				query := pr.Out.URL.Query()
+				query.Del("node")
+				pr.Out.URL.RawQuery = query.Encode()
+			}
+			pr.SetURL(selected)
 			if route.StripPrefix != "" {
 				pr.Out.URL.Path = stripProxyPrefix(pr.In.URL.Path, route.StripPrefix)
 				pr.Out.URL.RawPath = ""
 			} else {
 				pr.Out.URL.Path, pr.Out.URL.RawPath = expandProxyPath(route.UpstreamPath, pr.In)
 			}
-			pr.Out.Host = target.Host
+			pr.Out.Host = selected.Host
 			if registration.InternalToken != "" {
 				pr.Out.Header.Set("X-Appliance-Internal-Auth", registration.InternalToken)
 			}
@@ -173,6 +190,25 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			r.Header.Set(ctxutil.TraceIDHeader, traceID)
 		}
 
+		node := ""
+		if registration.Name == appliance.ModuleNameHostAgent && strings.HasPrefix(route.ExternalPath, "/api/v1/host/") {
+			query, queryErr := url.ParseQuery(r.URL.RawQuery)
+			if queryErr != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid host query"})
+				return
+			}
+			if nodes, provided := query["node"]; provided {
+				if len(nodes) != 1 || targets[nodes[0]] == nil {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusBadRequest)
+					_ = json.NewEncoder(w).Encode(map[string]string{"error": "Unknown host node"})
+					return
+				}
+				node = nodes[0]
+			}
+		}
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		proxy.ServeHTTP(rec, r)
 
@@ -181,7 +217,7 @@ func newServiceProxyHandler(logger logging.Logger, recorder *audit.Recorder, reg
 			_ = recorder.Record(r.Context(), principal.Actor(requestIDFromRequest(r), r.RemoteAddr), audit.Event{
 				Action: action, TargetType: targetType, TargetID: r.URL.Path,
 				Outcome: storage.AuditOutcomeSuccess,
-				Details: map[string]any{"method": r.Method, "service": registration.Name, "status": rec.status},
+				Details: map[string]any{"method": r.Method, "service": registration.Name, "status": rec.status, "node": node},
 			})
 		}
 	}), nil

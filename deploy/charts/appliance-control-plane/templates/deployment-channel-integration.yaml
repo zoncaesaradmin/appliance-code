@@ -1,4 +1,9 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.channelIntegrationsEnabled" .) "true") }}
+{{- $replicas := include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "channel-integration") | int -}}
+{{- $placement := dict "root" . "name" "channel-integration" "labels" (include "appliance-control-plane.channelIntegrationSelectorLabels" .) -}}
+{{- if and (gt $replicas 1) (ne (.Values.messaging.replicas | int) 3) -}}
+{{- fail "multiple channel integration replicas require clustered messaging" -}}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,12 +13,13 @@ metadata:
     {{- include "appliance-control-plane.channelIntegrationLabels" . | nindent 4 }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "channel-integration") }}
-  # The OTP delivery service has an exclusive JetStream durable consumer.
-  # Stop the old pod before starting its replacement. Explicitly clear the
-  # default RollingUpdate settings when upgrading older Deployments.
+  {{- if gt $replicas 1 }}
+  {{- include "appliance-control-plane.workloadStrategy" $placement | nindent 2 }}
+  {{- else }}
   strategy:
     type: Recreate
     rollingUpdate: null
+  {{- end }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.channelIntegrationSelectorLabels" . | nindent 6 }}
@@ -24,6 +30,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
+      {{- include "appliance-control-plane.workloadPlacement" $placement | nindent 6 }}
       securityContext:
         {{- toYaml .Values.channelIntegration.podSecurityContext | nindent 8 }}
       containers:
@@ -33,11 +40,13 @@ spec:
           env:
             - name: CAPP_WHATSAPP_CONFIG_FILE
               value: /var/run/channel-integration/runtime.json
-            {{- if and (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") (eq .Values.applicationServices.identity.deliveryMode "event") }}
-            - name: CAPP_MESSAGING_URL
+            - name: CAPP_DELIVERY_LEDGER_URL
               value: {{ include "appliance-control-plane.messagingURL" . | quote }}
             - name: APPLIANCE_MESSAGING_REPLICAS
               value: {{ .Values.messaging.replicas | quote }}
+            {{- if and (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") (eq .Values.applicationServices.identity.deliveryMode "event") }}
+            - name: CAPP_MESSAGING_URL
+              value: {{ include "appliance-control-plane.messagingURL" . | quote }}
             - name: CAPP_OTP_DELIVERY_KEY
               valueFrom:
                 secretKeyRef:
@@ -91,4 +100,5 @@ spec:
             items:
               - key: runtime.json
                 path: runtime.json
+{{- include "appliance-control-plane.workloadDisruptionBudget" (merge (dict "deployment" (include "appliance-control-plane.channelIntegrationName" .) "namespace" (include "appliance-control-plane.appsNamespace" .)) $placement) }}
 {{- end }}

@@ -19,12 +19,16 @@ type: Opaque
 data:
   accessKey: {{ $accessKey }}
   secretKey: {{ $secretKey }}
-{{- if not .Values.blobStorage.distributed }}
+{{- $legacy := lookup "v1" "PersistentVolumeClaim" $ns .Values.blobStorage.persistence.claimName }}
+{{- if or (not .Values.blobStorage.distributed) $legacy }}
 ---
 apiVersion: v1
 kind: PersistentVolume
 metadata:
   name: appliance-blob-storage-data
+  {{- if .Values.blobStorage.distributed }}
+  annotations: {helm.sh/resource-policy: keep}
+  {{- end }}
 spec:
   capacity: {storage: {{ .Values.blobStorage.persistence.size | quote }}}
   accessModes: [ReadWriteOnce]
@@ -41,6 +45,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.blobStorage.persistence.claimName }}
   namespace: {{ $ns }}
+  {{- if .Values.blobStorage.distributed }}
+  annotations: {helm.sh/resource-policy: keep}
+  {{- end }}
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: ""
@@ -86,6 +93,7 @@ metadata:
   namespace: {{ $ns }}
 spec:
   {{- if .Values.blobStorage.distributed }}
+  {{- if not .Values.database.postgres.cnpg.enabled }}{{ fail "distributed blob storage requires the CNPG deployment policy" }}{{ end }}
   {{- if ne (len .Values.placement.replicaNodes) 3 }}{{ fail "distributed blob storage requires three inventory nodes" }}{{ end }}
   replicas: 3
   serviceName: blob-storage-peers
@@ -195,6 +203,16 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}}}
           podSelector: {matchLabels: {app.kubernetes.io/name: controlplane}}
       ports: [{protocol: TCP, port: 9000}]
+    {{- if .Values.geo.snapshot.managed }}
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.geo.namespace | quote }}}}
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [geo-data-api, geo-snapshot-migration]
+      ports: [{protocol: TCP, port: 9000}]
+    {{- end }}
     {{- if .Values.blobStorage.distributed }}
     - from:
         - podSelector: {matchLabels: {app.kubernetes.io/name: blob-storage}}

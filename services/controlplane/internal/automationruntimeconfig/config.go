@@ -22,6 +22,12 @@ type Config struct {
 	ShutdownTimeout    time.Duration
 	MaxHeaderBytes     int64
 	AuditRetentionDays int
+	SharedState        bool
+	DatabaseDSN        string
+	BlobEndpoint       string
+	BlobAccessKey      string
+	BlobSecretKey      string
+	BlobRegion         string
 }
 
 func Default() Config {
@@ -55,6 +61,19 @@ func Load(environ []string) (Config, error) {
 	str("DATA_DIR", &cfg.DataDir)
 	str("APPLICATION_LOG_PATH", &cfg.ApplicationLogPath)
 	str("LOG_LEVEL", &cfg.LogLevel)
+	if v, ok := env["AUTOMATION_RUNTIME_SHARED_STATE"]; ok {
+		shared, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, "SHARED_STATE: expected boolean")
+		} else {
+			cfg.SharedState = shared
+		}
+	}
+	str("DATABASE_DSN", &cfg.DatabaseDSN)
+	str("BLOB_STORAGE_ENDPOINT", &cfg.BlobEndpoint)
+	str("BLOB_STORAGE_ACCESS_KEY", &cfg.BlobAccessKey)
+	str("BLOB_STORAGE_SECRET_KEY", &cfg.BlobSecretKey)
+	str("BLOB_STORAGE_REGION", &cfg.BlobRegion)
 
 	for _, item := range []struct {
 		key string
@@ -135,6 +154,12 @@ func (c Config) Validate() error {
 	}
 	if c.MaxHeaderBytes <= 0 {
 		errs = append(errs, "maxHeaderBytes must be positive")
+	}
+	if c.SharedState && strings.TrimSpace(c.DatabaseDSN) == "" {
+		errs = append(errs, "shared state requires database DSN")
+	}
+	if c.DatabaseDSN != "" && (c.BlobEndpoint == "" || c.BlobAccessKey == "" || c.BlobSecretKey == "" || c.BlobRegion == "") {
+		errs = append(errs, "shared database requires complete object storage configuration")
 	}
 	if c.AuditRetentionDays < 90 || c.AuditRetentionDays > 3650 {
 		errs = append(errs, "auditRetentionDays must be between 90 and 3650")

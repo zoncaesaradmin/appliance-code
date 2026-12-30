@@ -1,3 +1,13 @@
+{{- if and (not .Values.clustered) (ne (int .Values.replicaCount) 1) }}
+{{- fail "singleton NATS requires exactly one replica" }}
+{{- end }}
+{{- $claim := "data" }}
+{{- if .Values.clustered }}
+  {{- $legacy := lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "data-%s-0" (include "appliance-message-broker.fullname" .)) }}
+  {{- if not (and $legacy (eq ($legacy.spec.storageClassName | default "") .Values.storage.storageClassName)) }}
+    {{- $claim = "data-ha" }}
+  {{- end }}
+{{- end }}
 {{- if .Values.clustered }}
 {{- if or (ne (int .Values.replicaCount) 3) (ne (len .Values.nodeNames) 3) (empty .Values.storage.storageClassName) (empty .Values.image.digest) }}
 {{- fail "clustered NATS requires three enrolled servers, retained storage, and a pinned image digest" }}
@@ -96,7 +106,7 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
-            - name: data
+            - name: {{ $claim }}
               mountPath: /data
             - name: config
               mountPath: /etc/nats
@@ -107,7 +117,7 @@ spec:
             name: {{ include "appliance-message-broker.fullname" . }}
   volumeClaimTemplates:
     - metadata:
-        name: data
+        name: {{ $claim }}
       spec:
         accessModes: ["ReadWriteOnce"]
         {{- if .Values.storage.storageClassName }}

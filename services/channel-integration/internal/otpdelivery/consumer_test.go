@@ -5,18 +5,19 @@ import (
 	"net/http"
 	"testing"
 
+	"appliance-code/services/channel-integration/internal/delivery"
 	"appliance-code/services/channel-integration/internal/meta"
 )
 
-func TestRetryableDeliveryErrorClassifiesProviderResponses(t *testing.T) {
+func TestDeliveryOutcomeClassifiesProviderResponses(t *testing.T) {
 	cases := []struct {
 		name   string
 		status int
 		want   bool
 	}{
-		{name: "transport", want: true},
+		{name: "transport", want: false},
 		{name: "rate limited", status: http.StatusTooManyRequests, want: true},
-		{name: "server", status: http.StatusBadGateway, want: true},
+		{name: "server", status: http.StatusBadGateway, want: false},
 		{name: "bad template", status: http.StatusBadRequest, want: false},
 		{name: "unauthorized", status: http.StatusUnauthorized, want: false},
 	}
@@ -28,8 +29,8 @@ func TestRetryableDeliveryErrorClassifiesProviderResponses(t *testing.T) {
 			} else {
 				err = errors.New("network unavailable")
 			}
-			if got := retryableDeliveryError(err); got != tc.want {
-				t.Fatalf("retryableDeliveryError() = %v, want %v", got, tc.want)
+			if _, got := delivery.Outcome(err); got != tc.want {
+				t.Fatalf("delivery retry = %v, want %v", got, tc.want)
 			}
 		})
 	}

@@ -10387,6 +10387,13 @@ paths:
         '503':
           $ref: '#/components/responses/GeoTextError'
   /api/v1/host/info:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostInfo
       summary: Inspect host identity and network links
@@ -10409,6 +10416,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostInfo'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10418,6 +10427,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/stats:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostStats
       summary: Inspect host resource usage
@@ -10440,6 +10456,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostStats'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10449,6 +10467,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/health:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostHealth
       summary: Inspect host access health
@@ -10471,6 +10496,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostHealth'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10486,6 +10513,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/HostHealth'
   /api/v1/host/wifi:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostWifi
       summary: Inspect client Wi-Fi state
@@ -10504,6 +10538,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/HostWifiState'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10561,6 +10597,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/wifi/enable:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     put:
       operationId: enableHostWifi
       summary: Enable the client Wi-Fi radio
@@ -10582,6 +10625,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/HostWifiState'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10591,6 +10636,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/wifi/scan:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: scanHostWifi
       summary: Scan client Wi-Fi networks
@@ -10613,6 +10665,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostWifiScan'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10622,6 +10676,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/wifi-ap:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostWifiAP
       summary: Inspect management Wi-Fi access point
@@ -10640,6 +10701,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/HostWifiAPState'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10693,6 +10756,13 @@ paths:
         '502':
           $ref: '#/components/responses/HostProxyFailure'
   /api/v1/host/mdns:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema:
+          type: string
     get:
       operationId: getHostMDNS
       summary: Inspect mDNS advertisement state
@@ -10711,6 +10781,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/HostMDNSState'
+        '400':
+          $ref: '#/components/responses/HostAgentFailure'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

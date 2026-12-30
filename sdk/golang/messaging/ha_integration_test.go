@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -108,6 +109,32 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 		return client.Publish(ctx, "event.system.ready", "ha-test", &gen.SystemEvent{Service: state, State: gen.SystemEvent_READY})
 	}
 	eventually("publish before failure", func() error { return publish("before") })
+	var keys *RevisionKeys
+	eventually("replicated delivery ledger", func() error {
+		var err error
+		keys, err = client.OpenRevisionKeys(context.Background(), "channel-delivery-test", 24*time.Hour)
+		return err
+	})
+	revision, err := keys.Create("challenge", []byte("sending"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := Connect(Options{URL: strings.Join(urls, ","), Name: "other-channel", JetStream: true, Replicas: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	otherKeys, err := other.OpenRevisionKeys(context.Background(), "channel-delivery-test", 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := otherKeys.Create("challenge", []byte("sending")); !errors.Is(err, ErrKeyConflict) {
+		t.Fatalf("duplicate durable claim: %v", err)
+	}
+	if _, err := keys.Update("challenge", []byte("accepted"), revision); err != nil {
+		t.Fatal(err)
+	}
+
 	var leader int
 	eventually("all stream peers current", func() error {
 		info, err := client.js.StreamInfo(spec.Name)
@@ -166,6 +193,19 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 		t.Fatalf("unsubscribe deleted durable: %v", err)
 	}
 	stop(leader)
+	eventually("durable delivery ledger survives broker loss", func() error {
+		value, _, err := otherKeys.Get("challenge")
+		if err != nil {
+			return err
+		}
+		if string(value) != "accepted" {
+			return fmt.Errorf("lost accepted delivery: %q", value)
+		}
+		if _, err := otherKeys.Create("challenge", []byte("sending")); !errors.Is(err, ErrKeyConflict) {
+			return fmt.Errorf("duplicate after failover: %v", err)
+		}
+		return otherKeys.Ready(context.Background())
+	})
 	eventually("publish after leader loss", func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -203,4 +243,114 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
+	binary := os.Getenv("ZON_TEST_NATS_SERVER")
+	if binary == "" {
+		t.Skip("set ZON_TEST_NATS_SERVER to the pinned nats-server executable")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	broker := exec.Command(binary, "-js", "-sd", t.TempDir(), "-a", "127.0.0.1", "-p", fmt.Sprint(port))
+	if err := broker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = broker.Process.Kill(); _ = broker.Wait() }()
+	url := fmt.Sprintf("nats://127.0.0.1:%d", port)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	var active *Client
+	for ctx.Err() == nil {
+		active, err = Connect(Options{URL: url, Name: "active", JetStream: true, Replicas: 1, Timeout: time.Second})
+		if err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer active.Close()
+	standby, err := Connect(Options{URL: url, Name: "standby", JetStream: true, Replicas: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer standby.Close()
+	ledger, err := active.OpenRevisionKeys(ctx, "channel-single-test", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision, err := ledger.Create("otp", []byte("sending"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ledger.Update("otp", []byte("accepted"), revision); err != nil {
+		t.Fatal(err)
+	}
+	otherLedger, err := standby.OpenRevisionKeys(ctx, "channel-single-test", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := otherLedger.Create("otp", []byte("sending")); !errors.Is(err, ErrKeyConflict) {
+		t.Fatalf("duplicate claim: %v", err)
+	}
+	spec := StreamSpec{Name: "system", Subjects: []string{"event.system.>"}}
+	if err := active.EnsureStream(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	leaderCtx, stopLeader := context.WithCancel(ctx)
+	defer stopLeader()
+	received := make(chan struct{}, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- active.Subscribe(leaderCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, _ Message) error {
+			received <- struct{}{}
+			return nil
+		})
+	}()
+	publish := func(value string) error {
+		return active.Publish(ctx, "event.system.ready", "fixture", &gen.SystemEvent{Service: value, State: gen.SystemEvent_READY})
+	}
+	if err := publish("first"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-received:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := standby.Subscribe(ctx, "event.system.ready", "channel-single-durable", func(context.Context, Message) error {
+		t.Fatal("standby consumed while active was bound")
+		return nil
+	}); !errors.Is(err, ErrDurableBusy) {
+		t.Fatalf("standby bind: %v", err)
+	}
+	stopLeader()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := publish("second"); err != nil {
+		t.Fatal(err)
+	}
+	standbyCtx, stopStandby := context.WithCancel(ctx)
+	defer stopStandby()
+	handled := false
+	err = standby.Subscribe(standbyCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, message Message) error {
+		if message.Wire.GetSystemEvent().Service != "second" {
+			return fmt.Errorf("lost durable ACK position")
+		}
+		handled = true
+		stopStandby()
+		return nil
+	})
+	if !handled {
+		t.Fatalf("standby did not take over: %v", err)
+	}
 }

@@ -195,9 +195,33 @@ func (c *Client) Publish(ctx context.Context, subject, producer string, body pro
 	return err
 }
 
+// ErrDurableBusy indicates another instance owns the exclusive push consumer.
+var ErrDurableBusy = errors.New("messaging: durable consumer is already bound")
+
 type Message struct {
 	Wire *gen.Message
 	Ack  func() error
+}
+
+// DurableReady checks that the established exclusive push consumer has an
+// active subscriber. Standby instances can use this to report shared delivery
+// readiness without competing for the bound subscription.
+func (c *Client) DurableReady(ctx context.Context, subject, durable string) error {
+	if c == nil || c.js == nil {
+		return errors.New("messaging: durable readiness requires JetStream")
+	}
+	stream, err := c.js.StreamNameBySubject(subject, nats.Context(ctx))
+	if err != nil {
+		return err
+	}
+	info, err := c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+	if err != nil {
+		return err
+	}
+	if !info.PushBound || info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy {
+		return errors.New("messaging: durable consumer has no active compatible subscriber")
+	}
+	return nil
 }
 
 func (c *Client) Subscribe(ctx context.Context, subject, durable string, handler func(context.Context, Message) error) error {
@@ -220,13 +244,25 @@ func (c *Client) Subscribe(ctx context.Context, subject, durable string, handler
 		}, nats.Context(ctx))
 	}
 	if err != nil {
-		return fmt.Errorf("messaging: ensure durable consumer: %w", err)
+		// Another replica may have created this durable after our lookup.
+		info, err = c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+		if err != nil {
+			return fmt.Errorf("messaging: ensure durable consumer: %w", err)
+		}
 	}
 	if info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy {
 		return fmt.Errorf("messaging: durable %s has incompatible configuration", durable)
 	}
+	if info.PushBound && info.Config.DeliverGroup == "" {
+		return ErrDurableBusy
+	}
 	consumer, err := c.js.SubscribeSync(subject, nats.Bind(stream, durable), nats.ManualAck())
 	if err != nil {
+		// A concurrent bind can win between the inspection and subscription.
+		current, inspectErr := c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+		if inspectErr == nil && current.PushBound && current.Config.DeliverGroup == "" {
+			return ErrDurableBusy
+		}
 		return fmt.Errorf("messaging: subscribe: %w", err)
 	}
 	defer consumer.Unsubscribe()

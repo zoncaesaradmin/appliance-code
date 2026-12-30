@@ -117,3 +117,22 @@ func (s *OperationsStore) IncompleteOperations(ctx context.Context, kind storage
 	}
 	return ids, rows.Err()
 }
+
+// OperationIDs returns all operations of a kind, including completed results,
+// for logical migration from a quiesced database.
+func (s *OperationsStore) OperationIDs(ctx context.Context, kind storage.OperationKind) ([]string, error) {
+	rows, err := s.db.q(ctx).QueryContext(ctx, "SELECT id FROM operations WHERE kind = ? ORDER BY created_at", string(kind))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

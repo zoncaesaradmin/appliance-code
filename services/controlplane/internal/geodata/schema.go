@@ -24,12 +24,20 @@ func EnsureSchema(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('zon:geo-schema', 0))"); err != nil {
+		return fmt.Errorf("acquire Geo schema lock: %w", err)
+	}
 	for index, statement := range statements {
-		if _, err := db.ExecContext(ctx, statement); err != nil {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("apply geo schema statement %d (%s): %w", index+1, sqlPreview(statement), err)
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 func sqlPreview(statement string) string {

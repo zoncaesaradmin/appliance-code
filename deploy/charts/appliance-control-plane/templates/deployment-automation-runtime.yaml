@@ -1,4 +1,7 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.automationRuntime.enabled }}
+{{- if and (gt (include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "automation-runtime") | int) 1) (not (and .Values.automationRuntime.sharedState .Values.blobStorage.distributed .Values.database.postgres.cnpg.enabled)) }}
+{{- fail "multiple automation runtime replicas require shared PostgreSQL and distributed blob storage" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,8 +11,12 @@ metadata:
     {{- include "appliance-control-plane.automationRuntimeLabels" . | nindent 4 }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "automation-runtime") }}
+  {{- if .Values.automationRuntime.sharedState }}
+  {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "automation-runtime") | nindent 2 }}
+  {{- else }}
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.automationRuntimeSelectorLabels" . | nindent 6 }}
@@ -19,7 +26,11 @@ spec:
         {{- include "appliance-control-plane.automationRuntimeLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- if .Values.automationRuntime.sharedState }}
+      {{- include "appliance-control-plane.workloadPlacement" (dict "root" . "name" "automation-runtime" "pin" true "labels" (include "appliance-control-plane.automationRuntimeSelectorLabels" .)) | nindent 6 }}
+      {{- else }}
       {{- include "appliance-control-plane.podNodeName" . }}
+      {{- end }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       {{- if .Values.priorityClassName }}
       priorityClassName: {{ .Values.priorityClassName }}
@@ -38,6 +49,24 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "appliance-control-plane.automationRuntimeName" . }}-config
+          {{- if .Values.automationRuntime.sharedState }}
+          env:
+            - name: AUTOMATION_RUNTIME_DATABASE_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.postgres.connectionSecretName }}
+                  key: {{ .Values.database.postgres.connectionSecretKey }}
+            - name: AUTOMATION_RUNTIME_BLOB_STORAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.blobStorage.credentialsSecretName }}
+                  key: accessKey
+            - name: AUTOMATION_RUNTIME_BLOB_STORAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.blobStorage.credentialsSecretName }}
+                  key: secretKey
+          {{- end }}
           securityContext:
             {{- toYaml .Values.automationRuntime.containerSecurityContext | nindent 12 }}
           resources:
@@ -64,13 +93,14 @@ spec:
             - name: tmp
               mountPath: /tmp
             - name: appliance-logs
-              mountPath: /data/zon/logs
-            {{- if .Values.automationRuntime.persistence.enabled }}
+              mountPath: /data/zon/logs/automation-runtime
+            {{- if or .Values.automationRuntime.sharedState .Values.automationRuntime.persistence.enabled }}
             - name: data
               mountPath: {{ .Values.automationRuntime.config.dataDir }}
             {{- end }}
             - name: metadata-bundles
               mountPath: {{ .Values.automationRuntime.config.dataDir }}/metadata-bundles
+              readOnly: {{ .Values.automationRuntime.sharedState }}
             - name: keys
               mountPath: {{ .Values.automationRuntime.config.dataDir }}/keys
               readOnly: true
@@ -79,9 +109,12 @@ spec:
           emptyDir: {}
         - name: appliance-logs
           hostPath:
-            path: /data/zon/logs
+            path: /data/zon/logs/automation-runtime
             type: DirectoryOrCreate
-        {{- if .Values.automationRuntime.persistence.enabled }}
+        {{- if .Values.automationRuntime.sharedState }}
+        - name: data
+          emptyDir: {}
+        {{- else if .Values.automationRuntime.persistence.enabled }}
         - name: data
           persistentVolumeClaim:
             claimName: {{ include "appliance-control-plane.automationRuntimeClaimName" . }}
@@ -100,4 +133,7 @@ spec:
             items:
               - key: api_token_pepper.key
                 path: api_token_pepper.key
+{{- if .Values.automationRuntime.sharedState }}
+{{- include "appliance-control-plane.workloadDisruptionBudget" (dict "root" . "name" "automation-runtime" "deployment" (include "appliance-control-plane.automationRuntimeName" .) "namespace" (include "appliance-control-plane.appsNamespace" .) "labels" (include "appliance-control-plane.automationRuntimeSelectorLabels" .)) }}
+{{- end }}
 {{- end }}

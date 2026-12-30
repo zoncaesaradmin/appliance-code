@@ -75,3 +75,51 @@ func TestAuditListCursorAndCheckpointRetention(t *testing.T) {
 		t.Fatalf("VerifyChain after prune: %v", err)
 	}
 }
+
+func TestAuditRetentionPreservesSequenceAndContiguousChain(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlstore.OpenSQLite(filepath.Join(t.TempDir(), "audit.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.EnsureSchema(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store := sqlstore.NewAuditStore(db)
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	for index, offset := range []time.Duration{0, 3 * time.Hour, time.Hour} {
+		if err := store.Append(ctx, storage.AuditEvent{
+			ID:         fmt.Sprintf("event-%d", index),
+			OccurredAt: base.Add(offset), ActorType: storage.AuditActorSystem,
+			Action: "test.action", Outcome: storage.AuditOutcomeSuccess, Severity: storage.AuditSeverityInfo,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seq, hash, err := store.LatestSequence(ctx)
+	if err != nil || seq != 3 {
+		t.Fatalf("latest sequence = %d, %v", seq, err)
+	}
+	if err := store.CreateCheckpoint(ctx, storage.AuditCheckpoint{ID: "checkpoint", LastSequence: seq, ChainHash: hash}); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := store.DeleteOlderThan(ctx, base.Add(2*time.Hour), seq); err != nil || removed != 1 {
+		t.Fatalf("out-of-order retention removed %d, %v", removed, err)
+	}
+	if err := store.VerifyChain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := store.DeleteOlderThan(ctx, base.Add(4*time.Hour), seq); err != nil || removed != 2 {
+		t.Fatalf("full retention removed %d, %v", removed, err)
+	}
+	if err := store.Append(ctx, storage.AuditEvent{
+		ID: "event-next", OccurredAt: base.Add(5 * time.Hour), ActorType: storage.AuditActorSystem,
+		Action: "test.action", Outcome: storage.AuditOutcomeSuccess, Severity: storage.AuditSeverityInfo,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if latest, _, err := store.LatestSequence(ctx); err != nil || latest != 4 {
+		t.Fatalf("sequence after full retention = %d, %v", latest, err)
+	}
+}

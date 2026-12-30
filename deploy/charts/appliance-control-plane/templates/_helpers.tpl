@@ -675,3 +675,32 @@ data:
   password: {{ $password }}
   dsn: {{ $dsn }}
 {{- end -}}
+
+{{/* Stable node-specific services. The canonical name remains the bootstrap host. */}}
+{{- define "appliance-control-plane.hostAgentInstances" -}}
+{{- $primary := .Values.placement.nodeName -}}
+{{- $name := include "appliance-control-plane.hostAgentName" . -}}
+{{- $instances := list (dict "name" $name "node" $primary) -}}
+{{- if .Values.hostAgent.perNode -}}
+{{- range .Values.placement.replicaNodes -}}
+{{- if ne . $primary -}}
+{{- $instances = append $instances (dict "name" (printf "host-agent-%s" (sha256sum . | trunc 12)) "node" .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $instances | toJson -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.hostAgentTargets" -}}
+{{- $targets := dict -}}
+{{- if .Values.hostAgent.enabled -}}
+{{- $namespace := include "appliance-control-plane.appsNamespace" . -}}
+{{- $port := .Values.hostAgent.service.port | int -}}
+{{- range (include "appliance-control-plane.hostAgentInstances" . | fromJsonArray) -}}
+{{- if .node -}}
+{{- $_ := set $targets .node (printf "http://%s:%d" (include "appliance-control-plane.serviceDNS" (list .name $namespace)) $port) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $targets | toJson -}}
+{{- end -}}

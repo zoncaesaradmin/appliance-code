@@ -23,6 +23,32 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 	return s.DB.PingContext(ctx)
 }
 
+// LockSnapshots serializes snapshot pointer and object mutations across every
+// Geo replica. Transaction-scoped locks are released automatically on a lost
+// connection. Callers keep local concurrency bounded so this dedicated
+// transaction does not exhaust the pool needed by the snapshot operation.
+func (s PostgresStore) LockSnapshots(ctx context.Context, try bool) (func(), bool, error) {
+	if s.DB == nil {
+		return nil, false, errors.New("geo database is required")
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	if try {
+		var acquired bool
+		err = tx.QueryRowContext(ctx, "SELECT pg_try_advisory_xact_lock(hashtextextended('zon:geo-snapshots', 0))").Scan(&acquired)
+		if err != nil || !acquired {
+			_ = tx.Rollback()
+			return nil, acquired, err
+		}
+	} else if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('zon:geo-snapshots', 0))"); err != nil {
+		_ = tx.Rollback()
+		return nil, false, err
+	}
+	return func() { _ = tx.Rollback() }, true, nil
+}
+
 func (s PostgresStore) List(ctx context.Context, operatorAccountID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")

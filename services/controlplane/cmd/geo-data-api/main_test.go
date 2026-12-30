@@ -181,7 +181,7 @@ func TestConfiguredS3ExcludesLocalSnapshotHistory(t *testing.T) {
 	if _, err := geosnapshot.ReadByID(t.Context(), local, "", remote.SnapshotID); !errors.Is(err, geosnapshot.ErrSnapshotNotFound) {
 		t.Fatalf("S3 export wrote to the local directory: %v", err)
 	}
-	handler, err := geodata.NewHandlerWithSnapshotStore(geodata.PostgresStore{}, "synthetic-token", active, activePrefix)
+	handler, err := geodata.NewHandlerWithSnapshotStore(struct{ geodata.Store }{}, "synthetic-token", active, activePrefix)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,6 +16,7 @@ data:
   APPLIANCE_TRUSTED_PROXY_COUNT: {{ .Values.config.trustedProxyCount | quote }}
   APPLIANCE_ARTIFACT_SERVER_BASE_URL: {{ .Values.config.artifactServerBaseURL | quote }}
   APPLIANCE_ARTIFACT_SERVER_ALLOW_FAKE: {{ .Values.config.artifactServerAllowFake | quote }}
+  APPLIANCE_HOST_AGENT_NODES_JSON: {{ include "appliance-control-plane.hostAgentTargets" . | quote }}
   APPLIANCE_SERVICE_REGISTRY_JSON: {{ .Values.config.serviceRegistry | default dict | toJson | quote }}
   # The control plane starts in the ace-control rollout before Geo's own
   # workload is applied. Its proxy still needs the shared token at startup.
@@ -78,6 +79,11 @@ data:
   AUTOMATION_RUNTIME_SHUTDOWN_TIMEOUT: "30s"
   AUTOMATION_RUNTIME_MAX_HEADER_BYTES: "16384"
   AUTOMATION_RUNTIME_AUDIT_RETENTION_DAYS: "365"
+  {{- if .Values.automationRuntime.sharedState }}
+  AUTOMATION_RUNTIME_SHARED_STATE: "true"
+  AUTOMATION_RUNTIME_BLOB_STORAGE_ENDPOINT: {{ .Values.blobStorage.endpoint | quote }}
+  AUTOMATION_RUNTIME_BLOB_STORAGE_REGION: {{ .Values.blobStorage.region | quote }}
+  {{- end }}
 {{- end }}
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.ui.enabled }}
 ---

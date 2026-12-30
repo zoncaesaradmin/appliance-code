@@ -76,6 +76,11 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 		return nil, err
 	}
 	proxyRegistrations := httpapi.RegistrationsFromRegistry(cfg.ServiceRegistry)
+	for i := range proxyRegistrations {
+		if proxyRegistrations[i].Name == appliance.ModuleNameHostAgent {
+			proxyRegistrations[i].NodeTargets = cfg.HostAgentNodes
+		}
+	}
 	if err := configureFileProxyCredentials(cfg, services.Modules, proxyRegistrations); err != nil {
 		services.DB.Close()
 		return nil, err
@@ -276,8 +281,9 @@ func importBootstrapConfiguration(ctx context.Context, path string, service inte
 func (a *App) Run(ctx context.Context) error {
 	errCh := make(chan error, 2)
 
+	stopMaintenance := func() {}
 	if a.services != nil && a.services.AuditOps != nil {
-		a.services.AuditOps.StartMaintenance(ctx, time.Hour)
+		stopMaintenance = a.services.AuditOps.StartMaintenance(ctx, time.Hour)
 	}
 	go func() {
 		a.processLogger.Infow("public listener starting", "addr", a.cfg.PublicAddr)
@@ -302,11 +308,13 @@ func (a *App) Run(ctx context.Context) error {
 		a.processLogger.Info("shutdown signal received, draining")
 	case err := <-errCh:
 		if err != nil {
+			stopMaintenance()
 			a.shutdown()
 			return err
 		}
 	}
 
+	stopMaintenance()
 	return a.shutdown()
 }
 

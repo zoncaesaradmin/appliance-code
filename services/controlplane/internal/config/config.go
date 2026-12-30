@@ -49,6 +49,7 @@ type Config struct {
 	AutomationRuntimeBaseURL string                   `json:"automationRuntimeBaseURL"`
 	ArtifactServerBaseURL    string                   `json:"artifactServerBaseURL"`
 	ArtifactServerAllowFake  bool                     `json:"artifactServerAllowFake"`
+	HostAgentNodes           map[string]string        `json:"hostAgentNodes,omitempty"`
 	ServiceRegistry          serviceregistry.Registry `json:"serviceRegistry"`
 	GeoInternalTokenFile     string                   `json:"-"`
 	FilesObjectPrefix        string                   `json:"filesObjectPrefix"`
@@ -390,6 +391,11 @@ func applyEnv(cfg *Config, env map[string]string) error {
 		}
 	}
 
+	if v, ok := env[envPrefix+"HOST_AGENT_NODES_JSON"]; ok && strings.TrimSpace(v) != "" {
+		if err := json.Unmarshal([]byte(v), &cfg.HostAgentNodes); err != nil {
+			errs = append(errs, fmt.Sprintf("HOST_AGENT_NODES_JSON: %v", err))
+		}
+	}
 	if v, ok := env[envPrefix+"SERVICE_REGISTRY_JSON"]; ok && strings.TrimSpace(v) != "" {
 		if err := json.Unmarshal([]byte(v), &cfg.ServiceRegistry); err != nil {
 			errs = append(errs, fmt.Sprintf("SERVICE_REGISTRY_JSON: %v", err))

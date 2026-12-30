@@ -1720,3 +1720,96 @@ func TestClusteredInfrastructureAndControlPlane(t *testing.T) {
 		}
 	}
 }
+
+func TestGeoAndChannelReplicaPolicies(t *testing.T) {
+	base := []string{
+		"--set", "geo.enabled=true,applicationServices.identity.enabled=true,channelIntegration.enabled=true",
+		"--set", "config.enabledCapabilities={base,application-identity,channel-integrations,geo-spatial-store,geo-data-api,geo-zone-editor}",
+		"--set", "database.postgres.local.image.digest=sha256:" + strings.Repeat("a", 64),
+		"--set", "placement.nodeName=server-a,rollout.aceApps.enabled=true",
+	}
+	single := renderChartAs(t, "appliance-ace-apps", append(defaultRenderArgs(), base...)...)
+	geo := findByKindAndName(single, "Deployment", "geo-data-api")
+	channel := findByKindAndName(single, "Deployment", "channel-integration")
+	if geo == nil || channel == nil || at(geo, "spec", "replicas") != 1 || at(channel, "spec", "replicas") != 1 {
+		t.Fatal("singleton Geo/channel placement missing")
+	}
+	if at(geo, "spec", "template", "spec", "nodeSelector", "kubernetes.io/hostname") != "server-a" ||
+		!strings.Contains(fmt.Sprint(at(geo, "spec", "template", "spec", "volumes")), "/data/zon/geo/snapshots") {
+		t.Fatal("singleton local snapshot ownership lost")
+	}
+	ha := append(cnpgRenderArgs(3), base...)
+	ha = append(ha, "--set", "placement.replicaNodes={server-a,server-b,server-c},blobStorage.distributed=true,messaging.replicas=3,workloads.geo-data-api.replicas=2,workloads.channel-integration.replicas=3",
+		"--set", "geo.snapshot.enabled=true,geo.snapshot.managed=true,geo.snapshot.endpoint=http://blob-storage.ace-infra.svc.cluster.local:9000,geo.snapshot.bucket=appliance,geo.snapshot.credentialsSecretName=blob-storage-credentials")
+	docs := renderChartAs(t, "appliance-ace-apps", ha...)
+	for name, replicas := range map[string]int{"geo-data-api": 2, "channel-integration": 3} {
+		d := findByKindAndName(docs, "Deployment", name)
+		if d == nil || at(d, "spec", "replicas") != replicas ||
+			at(d, "spec", "template", "spec", "affinity", "podAntiAffinity", "requiredDuringSchedulingIgnoredDuringExecution") == nil ||
+			at(d, "spec", "strategy", "rollingUpdate", "maxUnavailable") != 1 ||
+			findByKindAndName(docs, "PodDisruptionBudget", name) == nil {
+			t.Fatalf("invalid HA placement for %s", name)
+		}
+	}
+	geo = findByKindAndName(docs, "Deployment", "geo-data-api")
+	channel = findByKindAndName(docs, "Deployment", "channel-integration")
+	if strings.Contains(fmt.Sprint(at(geo, "spec", "template", "spec", "volumes")), "/data/zon/geo/snapshots") {
+		t.Fatal("HA Geo uses a node-local snapshot mount")
+	}
+	if !strings.Contains(fmt.Sprint(at(geo, "spec", "template", "spec", "initContainers")), "pg_advisory_xact_lock") {
+		t.Fatal("Geo schema initialization is not serialized")
+	}
+	if !strings.Contains(fmt.Sprint(at(channel, "spec", "template", "spec", "containers")), "CAPP_DELIVERY_LEDGER_URL") {
+		t.Fatal("channel has no durable delivery journal")
+	}
+}
+
+func TestAutomationAndNodeLocalHostAgentPolicies(t *testing.T) {
+	base := []string{
+		"--set", "database.driver=postgres,database.postgres.connectionSecretName=controlplane-database-connection",
+		"--set", "automationRuntime.sharedState=true,placement.nodeName=server-a",
+		"--set", "hostAgent.enabled=true,hostAgent.image.reference=registry.local/host-agent@sha256:" + strings.Repeat("a", 64),
+	}
+	single := renderChart(t, append(defaultRenderArgs(), base...)...)
+	runtime := findByKindAndName(single, "Deployment", "automation-runtime")
+	if runtime == nil || at(runtime, "spec", "replicas") != 1 || findByKindAndName(single, "PersistentVolumeClaim", "automation-runtime-data") != nil {
+		t.Fatal("single runtime should use shared providers with no local claim")
+	}
+	if findByKindAndName(single, "Deployment", "host-agent") == nil {
+		t.Fatal("bootstrap adapter missing")
+	}
+	args := append(cnpgRenderArgs(3), base...)
+	args = append(args, "--set", "placement.replicaNodes={server-a,server-b,server-c},blobStorage.distributed=true,workloads.automation-runtime.replicas=2,hostAgent.perNode=true")
+	docs := renderChart(t, args...)
+	runtime = findByKindAndName(docs, "Deployment", "automation-runtime")
+	if runtime == nil || at(runtime, "spec", "replicas") != 2 || at(runtime, "spec", "template", "spec", "affinity", "podAntiAffinity", "requiredDuringSchedulingIgnoredDuringExecution") == nil ||
+		findByKindAndName(docs, "PodDisruptionBudget", "automation-runtime") == nil || findByKindAndName(docs, "PersistentVolumeClaim", "automation-runtime-data") != nil {
+		t.Fatal("automation replica placement and shared storage missing")
+	}
+	cp := findByKindAndName(docs, "ConfigMap", "controlplane-config")
+	if cp == nil {
+		t.Fatal("control plane config missing")
+	}
+	targets := fmt.Sprint(at(cp, "data", "APPLIANCE_HOST_AGENT_NODES_JSON"))
+	seen := map[string]bool{}
+	for _, doc := range docs {
+		if at(doc, "kind") != "Deployment" || at(doc, "spec", "template", "metadata", "labels", "app.kubernetes.io/component") != "host-agent" {
+			continue
+		}
+		name := fmt.Sprint(at(doc, "metadata", "name"))
+		node := fmt.Sprint(at(doc, "spec", "template", "spec", "nodeSelector", "kubernetes.io/hostname"))
+		if seen[node] || at(doc, "spec", "replicas") != 1 {
+			t.Fatalf("invalid host adapter placement %s %s", name, node)
+		}
+		seen[node] = true
+		svc := findByKindAndName(docs, "Service", name)
+		if svc == nil || at(svc, "spec", "selector", "app.kubernetes.io/name") != name || !strings.Contains(targets, name+".") {
+			t.Fatalf("target mapping missing for %s", name)
+		}
+	}
+	for _, node := range []string{"server-a", "server-b", "server-c"} {
+		if !seen[node] {
+			t.Fatalf("missing host adapter on %s", node)
+		}
+	}
+}

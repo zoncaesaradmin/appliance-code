@@ -114,6 +114,24 @@ func (db *DB) WithLockedTask(ctx context.Context, name string, fn func(context.C
 	})
 }
 
+// TryLockedTask skips work already owned by a different database transaction.
+func (db *DB) TryLockedTask(ctx context.Context, name string, fn func(context.Context) error) error {
+	if !db.postgres {
+		return db.WithTx(ctx, fn)
+	}
+	// Keep export reads stable even when retention or new events run concurrently.
+	return db.withTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead}, func(ctx context.Context) error {
+		var acquired bool
+		if err := db.q(ctx).QueryRowContext(ctx, "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))", "zon:"+name).Scan(&acquired); err != nil {
+			return err
+		}
+		if !acquired {
+			return nil
+		}
+		return fn(ctx)
+	})
+}
+
 type sessionKey struct{}
 
 // WithSessionTask protects a lifecycle operation that uses its own transaction

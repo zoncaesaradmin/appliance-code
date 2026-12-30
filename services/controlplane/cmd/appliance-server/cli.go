@@ -191,6 +191,8 @@ func dispatchCLI(args []string) (handled bool, err error) {
 		switch args[1] {
 		case "reset-password":
 			return true, runRecoveryResetPassword(args[2:])
+		case "migrate-shared-state":
+			return true, runMigrateSharedState(args[2:])
 		default:
 			return true, fmt.Errorf("usage: appliance-server recovery <reset-password> ...")
 		}

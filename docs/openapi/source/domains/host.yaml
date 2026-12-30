@@ -1,27 +1,47 @@
 paths:
   /api/v1/host/info:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostInfo
       summary: Inspect host identity and network links
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/info, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/info'}}
       responses:
         '200': {description: Host facts collected through the host execution bridge., content: {application/json: {schema: {$ref: '#/components/schemas/HostInfo'}}}}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/stats:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostStats
       summary: Inspect host resource usage
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/stats, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/stats'}}
       responses:
         '200': {description: Host resource counters., content: {application/json: {schema: {$ref: '#/components/schemas/HostStats'}}}}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/health:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostHealth
       summary: Inspect host access health
@@ -29,17 +49,25 @@ paths:
       responses:
         '200': {description: Healthy host access., content: {application/json: {schema: {$ref: '#/components/schemas/HostHealth'}}}}
         '503': {description: Non-ok health retains the health DTO., content: {application/json: {schema: {$ref: '#/components/schemas/HostHealth'}}}}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/wifi:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostWifi
       summary: Inspect client Wi-Fi state
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi'}}
       responses:
         '200': {$ref: '#/components/responses/HostWifiState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
@@ -68,6 +96,12 @@ paths:
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/wifi/enable:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     put:
       operationId: enableHostWifi
       summary: Enable the client Wi-Fi radio
@@ -75,28 +109,43 @@ paths:
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.write], capability: host, upstreamPath: /internal/v1/host/wifi/enable, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'PUT /internal/v1/host/wifi/enable'}}
       responses:
         '200': {$ref: '#/components/responses/HostWifiState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/wifi/scan:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: scanHostWifi
       summary: Scan client Wi-Fi networks
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi/scan, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi/scan'}}
       responses:
         '200': {description: Capability assessment and visible networks., content: {application/json: {schema: {$ref: '#/components/schemas/HostWifiScan'}}}}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/wifi-ap:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostWifiAP
       summary: Inspect management Wi-Fi access point
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/wifi-ap, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/wifi-ap'}}
       responses:
         '200': {$ref: '#/components/responses/HostWifiAPState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}
@@ -119,12 +168,19 @@ paths:
         '500': {$ref: '#/components/responses/HostAgentFailure'}
         '502': {$ref: '#/components/responses/HostProxyFailure'}
   /api/v1/host/mdns:
+    parameters:
+      - name: node
+        in: query
+        required: false
+        description: Enrolled Kubernetes node name. Omit to target the bootstrap host.
+        schema: {type: string}
     get:
       operationId: getHostMDNS
       summary: Inspect mDNS advertisement state
       x-zon: {owner: host-agent, visibility: public, audiences: [console], permissions: [host.read], capability: host, upstreamPath: /internal/v1/host/mdns, implementation: {file: services/hostagent/internal/httpapi/handler.go, registration: 'GET /internal/v1/host/mdns'}}
       responses:
         '200': {$ref: '#/components/responses/HostMDNSState'}
+        '400': {$ref: '#/components/responses/HostAgentFailure'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/HostAgentFailure'}

@@ -102,6 +102,15 @@ func WithLockedTask(ctx context.Context, db DB, name string, fn func(context.Con
 	return db.WithTx(ctx, fn)
 }
 
+func TryLockedTask(ctx context.Context, db DB, name string, fn func(context.Context) error) error {
+	if locker, ok := db.(interface {
+		TryLockedTask(context.Context, string, func(context.Context) error) error
+	}); ok {
+		return locker.TryLockedTask(ctx, name, fn)
+	}
+	return WithLockedTask(ctx, db, name, fn)
+}
+
 // WithSessionTask preserves independent transaction boundaries while fencing
 // a multi-step lifecycle operation across PostgreSQL-backed processes.
 func WithSessionTask(ctx context.Context, db DB, name string, fn func(context.Context) error) error {

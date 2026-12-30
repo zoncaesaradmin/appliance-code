@@ -3,6 +3,7 @@ package metadatabundle
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -38,6 +39,22 @@ func (s *Service) loadRecord(ctx context.Context, rec storage.MetadataBundleReco
 			return nil, fmt.Errorf("metadatabundle: invalid shared archive reference")
 		}
 		return s.loadSharedArchive(ctx, rec.Digest, rec.MetadataVersion)
+	}
+	if rec.InstalledBy != "system" {
+		key, err := legacyReferenceKey(rec.Digest)
+		if err != nil {
+			return nil, err
+		}
+		response, _, err := s.objectStore.Get(ctx, key, "")
+		if err != nil {
+			return nil, fmt.Errorf("metadatabundle: read migrated archive reference: %w", err)
+		}
+		defer response.Body.Close()
+		var ref legacyArchiveReference
+		if err := json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&ref); err != nil || ref.Version != rec.MetadataVersion {
+			return nil, fmt.Errorf("metadatabundle: invalid migrated archive reference")
+		}
+		return s.loadSharedArchive(ctx, ref.Digest, ref.Version)
 	}
 	// Only the signed base metadata tree is authoritative on local disk.
 	base, err := BaseMetadataVersion(s.software)

@@ -97,7 +97,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "PUT /internal/v1/host/mdns"
       },
-      "wireSha256": "7f1eab0e6213a7deb3c81651b97055c4dfe6eb1482ec9d8a6ccf17aafebff29d"
+      "wireSha256": "1947527e3b9fa031e878ab72adbc3580e3cd9c685a3391db3c9d0c913ffe8b41"
     },
     {
       "operationId": "applyHostWifi",
@@ -117,7 +117,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "PUT /internal/v1/host/wifi"
       },
-      "wireSha256": "f829c70c96017a0784ee362d6c2887ae3144047427c0ca609606a5fade50429d"
+      "wireSha256": "e2df7d8e4295d597c34c81622987cfb91865454759a55f489e5f2d30ea94986c"
     },
     {
       "operationId": "applyHostWifiAP",
@@ -137,7 +137,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "PUT /internal/v1/host/wifi-ap"
       },
-      "wireSha256": "473692e2f93f34d6fd0d5dec8c8439e63c8fe55c4cc17a047876772e443b22b5"
+      "wireSha256": "915174438e6d28981e23f59fcf7b8c48c6d237a7d8167667f1715139906e01a0"
     },
     {
       "operationId": "archiveProviderConfiguration",
@@ -683,7 +683,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "PUT /internal/v1/host/wifi/enable"
       },
-      "wireSha256": "bf7110b312364afdc78a75f2790d212b5b8e8eda573e1336bc38d98bdaf96f9b"
+      "wireSha256": "5286cd89b384642d16b04b22b0539f6c9ae25ba68cb28342cb5b1f1e56eed45b"
     },
     {
       "operationId": "enableOperator",
@@ -931,7 +931,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/health"
       },
-      "wireSha256": "6c43b3cfd7dc2434fc0008773045aa8c8d8aeae9ce9acf1560842b532965a67b"
+      "wireSha256": "79503b29c3207067f179a1c510ece914e57087fdd7c7f2286c9dc94ef9dc6aa9"
     },
     {
       "operationId": "getHostInfo",
@@ -951,7 +951,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/info"
       },
-      "wireSha256": "4f475c41fcc18e8fc01fe67e7109b27cf244f9388886404def09f2ee58c8f0e7"
+      "wireSha256": "bec881baf76e2e9a24fb1864d9d870ef7024834ee2b4ac8eb8f85b99f49aec91"
     },
     {
       "operationId": "getHostMDNS",
@@ -971,7 +971,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/mdns"
       },
-      "wireSha256": "9c47742949a4c92696822eb642c9ae0731f0c892410e8be5d740988c37ac6976"
+      "wireSha256": "a4a562d80ed31f4cdb6fa6a9bcaa1c0b21783e0421c8cad4fc6c0f48cbf38ab3"
     },
     {
       "operationId": "getHostStats",
@@ -991,7 +991,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/stats"
       },
-      "wireSha256": "d097ca034834a958fbe71f5f0742c893174d60236eb9dfeaeb7fef4d73314805"
+      "wireSha256": "1118540364a4b922e4a02080d6a26ad4b6b97419e9ac08098f41b18d460e138e"
     },
     {
       "operationId": "getHostSystemBackup",
@@ -1028,7 +1028,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/wifi"
       },
-      "wireSha256": "8ac04e31097fbaf53582685c9cbfba52c53bd8dd44ee78cfab47346dcdb4bdc0"
+      "wireSha256": "e0faa961d6c753af36bd3bfff074822bf2b7b2ad6e4c785c15bae73c826afae1"
     },
     {
       "operationId": "getHostWifiAP",
@@ -1048,7 +1048,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/wifi-ap"
       },
-      "wireSha256": "2e4009ab54bc5edfda2d190fb1dced76f93e6bb73d12a7b74077e8c8a52ce26d"
+      "wireSha256": "e3ecfd47cfb9c3816b6bc379c1e94a81b2739eeb204448c4e706f0704ec0ecfa"
     },
     {
       "operationId": "getIdentityGeoZone",
@@ -2530,7 +2530,7 @@
         "file": "services/hostagent/internal/httpapi/handler.go",
         "registration": "GET /internal/v1/host/wifi/scan"
       },
-      "wireSha256": "1281c689d93f658660e742e08c2ecc76db09873bb879b2b9ee74ebf42698b159"
+      "wireSha256": "2aa614bcac8c8aba918ce361e73a40ec5811bec62450b5cca216836e5378cf1d"
     },
     {
       "operationId": "searchGeoZones",

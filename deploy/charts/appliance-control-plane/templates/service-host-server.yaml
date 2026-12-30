@@ -1,17 +1,21 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") .Values.hostAgent.enabled }}
+{{- $root := . }}
+{{- range $instance := (include "appliance-control-plane.hostAgentInstances" . | fromJsonArray) }}
+---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "appliance-control-plane.hostAgentName" . }}
-  namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+  name: {{ $instance.name }}
+  namespace: {{ include "appliance-control-plane.appsNamespace" $root }}
   labels:
-    {{- include "appliance-control-plane.hostAgentLabels" . | nindent 4 }}
+    {{- include "appliance-control-plane.hostAgentLabels" $root | replace (printf "app.kubernetes.io/name: %s" (include "appliance-control-plane.hostAgentName" $root)) (printf "app.kubernetes.io/name: %s" $instance.name) | nindent 4 }}
 spec:
   type: ClusterIP
   selector:
-    {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 4 }}
+    {{- include "appliance-control-plane.hostAgentSelectorLabels" $root | replace (printf "app.kubernetes.io/name: %s" (include "appliance-control-plane.hostAgentName" $root)) (printf "app.kubernetes.io/name: %s" $instance.name) | nindent 4 }}
   ports:
     - name: http
-      port: {{ .Values.hostAgent.service.port }}
+      port: {{ $root.Values.hostAgent.service.port }}
       targetPort: http
+{{- end }}
 {{- end }}

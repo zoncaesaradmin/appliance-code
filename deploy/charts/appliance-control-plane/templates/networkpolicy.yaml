@@ -155,11 +155,13 @@ spec:
               kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
           podSelector:
             matchLabels:
-              {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: host-agent
+              app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
         {{- else }}
         - podSelector:
             matchLabels:
-              {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: host-agent
+              app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
         {{- end }}
       ports:
         - protocol: TCP
@@ -322,6 +324,24 @@ spec:
         - protocol: TCP
           port: {{ .Values.automationRuntime.service.port }}
   egress:
+    {{- if .Values.automationRuntime.sharedState }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.infraNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 14 }}
+      ports: [{protocol: TCP, port: 5432}]
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.infraNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blob-storage
+      ports: [{protocol: TCP, port: 9000}]
+    {{- end }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -331,6 +351,28 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+{{- if .Values.automationRuntime.sharedState }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: automation-runtime-postgres-allow
+  namespace: {{ include "appliance-control-plane.infraNamespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appliance-control-plane.postgresSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.appsNamespace" . | quote }}
+          podSelector:
+            matchLabels:
+              {{- include "appliance-control-plane.automationRuntimeSelectorLabels" . | nindent 14 }}
+      ports: [{protocol: TCP, port: 5432}]
+{{- end }}
 {{- end }}
 {{- if .Values.hostAgent.enabled }}
 ---
@@ -344,7 +386,8 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      {{- include "appliance-control-plane.hostAgentSelectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: host-agent
+      app.kubernetes.io/instance: {{ include "appliance-control-plane.instanceLabel" . }}
   policyTypes:
     - Ingress
     - Egress
@@ -568,7 +611,6 @@ spec:
         - protocol: TCP
           port: {{ .Values.applicationServices.identity.service.port }}
     {{- end }}
-    {{- if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -579,7 +621,7 @@ spec:
       ports:
         - protocol: TCP
           port: 4222
-    {{- end }}
+
     # The adapter is intentionally the only appliance workload with an
     # external egress exception. It is required only while Meta delivery is
     # configured; the base profile remains public-egress denied.

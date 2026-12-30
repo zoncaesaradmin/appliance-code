@@ -32,20 +32,15 @@ func (s *AuditStore) Append(ctx context.Context, event storage.AuditEvent) error
 		event.OccurredAt = time.Now().UTC()
 	}
 	return s.db.WithLockedTask(ctx, "controlplane-audit-chain", func(ctx context.Context) error {
-		var lastSeq int64
-		var lastHash []byte
-		row := s.db.q(ctx).QueryRowContext(ctx, `SELECT sequence, hash FROM audit_events ORDER BY sequence DESC LIMIT 1`)
-		switch err := row.Scan(&lastSeq, &lastHash); {
-		case errors.Is(err, sql.ErrNoRows):
-			lastSeq, lastHash = 0, nil
-		case err != nil:
-			return fmt.Errorf("sqlite: reading last audit sequence: %w", err)
+		lastSeq, lastHash, err := s.LatestSequence(ctx)
+		if err != nil {
+			return err
 		}
 
 		nextSeq := lastSeq + 1
 		hash := chainHash(nextSeq, event, lastHash)
 
-		_, err := s.db.q(ctx).ExecContext(ctx, `
+		_, err = s.db.q(ctx).ExecContext(ctx, `
 			INSERT INTO audit_events (
 				id, sequence, occurred_at, actor_operator_user_id, actor_type, auth_method, credential_id,
 				action, target_type, target_id, outcome, reason_code, request_id, source_addr,
@@ -242,7 +237,14 @@ func (s *AuditStore) LatestSequence(ctx context.Context) (int64, []byte, error) 
 	var hash []byte
 	err := s.db.q(ctx).QueryRowContext(ctx, `SELECT sequence, hash FROM audit_events ORDER BY sequence DESC LIMIT 1`).Scan(&seq, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil, nil
+		checkpoint, checkpointErr := s.LatestCheckpoint(ctx)
+		if errors.Is(checkpointErr, storage.ErrNotFound) {
+			return 0, nil, nil
+		}
+		if checkpointErr != nil {
+			return 0, nil, checkpointErr
+		}
+		return checkpoint.LastSequence, checkpoint.ChainHash, nil
 	}
 	if err != nil {
 		return 0, nil, fmt.Errorf("sqlite: reading latest audit sequence: %w", err)
@@ -290,19 +292,51 @@ func (s *AuditStore) LatestCheckpoint(ctx context.Context) (storage.AuditCheckpo
 }
 
 func (s *AuditStore) DeleteOlderThan(ctx context.Context, cutoff time.Time, maxSequence int64) (int64, error) {
-	res, err := s.db.q(ctx).ExecContext(ctx, `
-		DELETE FROM audit_events
-		WHERE occurred_at < ? AND sequence <= ?`,
-		cutoff.UTC().Format(time.RFC3339Nano), maxSequence,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("sqlite: pruning audit events: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, err
-	}
-	return n, nil
+	var deleted int64
+	err := s.db.WithLockedTask(ctx, "controlplane-audit-chain", func(ctx context.Context) error {
+		// Concurrent requests and clock skew can produce out-of-order timestamps.
+		// Removing an event beyond the first retained sequence breaks the chain.
+		rows, err := s.db.q(ctx).QueryContext(ctx, `
+            SELECT sequence, occurred_at FROM audit_events WHERE sequence <= ? ORDER BY sequence
+        `, maxSequence)
+		if err != nil {
+			return err
+		}
+		var pruneThrough int64
+		for rows.Next() {
+			var seq int64
+			var occurredAt string
+			if err := rows.Scan(&seq, &occurredAt); err != nil {
+				rows.Close()
+				return err
+			}
+			occurred, err := time.Parse(time.RFC3339Nano, occurredAt)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			if !occurred.Before(cutoff) {
+				break
+			}
+			pruneThrough = seq
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if pruneThrough == 0 {
+			return nil
+		}
+		res, err := s.db.q(ctx).ExecContext(ctx, "DELETE FROM audit_events WHERE sequence <= ?", pruneThrough)
+		if err != nil {
+			return fmt.Errorf("sqlite: pruning audit events: %w", err)
+		}
+		deleted, err = res.RowsAffected()
+		return err
+	})
+	return deleted, err
 }
 
 func (s *AuditStore) ExportEvents(ctx context.Context, sinceSequence int64, limit int) ([]storage.AuditEvent, error) {

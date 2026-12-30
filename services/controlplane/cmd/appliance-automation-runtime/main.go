@@ -25,6 +25,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if len(os.Args) == 2 && os.Args[1] == "migrate-legacy-state" {
+		return automationruntimeapp.MigrateLegacyState(context.Background(), cfg)
+	}
 	processLogger, err := logging.NewWithWriter(cfg.LogLevel, os.Stdout)
 	if err != nil {
 		return err

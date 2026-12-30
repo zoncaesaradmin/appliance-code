@@ -166,13 +166,18 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		return nil, fmt.Errorf("app: initializing audit ops: %w", err)
 	}
 	var sharedObjects *blobstore.Client
-	if cfg.SharedControlPlaneState {
+	if cfg.Database.Driver == "postgres" {
 		sharedObjects, err = blobstore.New(cfg.BlobStorageEndpoint, "appliance-internal", cfg.BlobStorageAccessKey, cfg.BlobStorageSecretKey, cfg.BlobStorageRegion)
 		if err == nil {
 			err = sharedObjects.EnsureBucket(ctx)
 		}
 		if err == nil {
-			err = auditOps.UseSharedStorage(db, sharedObjects)
+			err = auditOps.UseSharedStorage(db, sharedObjects, stores.MaintenanceStore)
+		}
+		if err == nil {
+			err = storage.WithLockedTask(ctx, db, "controlplane-metadata", func(ctx context.Context) error {
+				return metadatabundle.MigrateLegacyArchives(ctx, stores.MetadataStore, sharedObjects, cfg.DataDir)
+			})
 		}
 		if err != nil {
 			db.Close()
@@ -298,7 +303,7 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		return nil, fmt.Errorf("app: wiring configuration revisions: %w", err)
 	}
 	var archiveTarget configuration.ArchiveTarget = configuration.FileArchiveTarget{Root: filepath.Join(cfg.DataDir, "configuration-archives")}
-	if sharedObjects != nil && strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "file") {
+	if cfg.SharedControlPlaneState && sharedObjects != nil && strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "file") {
 		archiveTarget = configuration.S3ArchiveTarget{Client: sharedObjects, Prefix: cfg.ConfigurationArchivePrefix}
 	} else if strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "s3") {
 		archiveClient, archiveErr := blobstore.New(cfg.ConfigurationArchiveEndpoint, cfg.ConfigurationArchiveBucket, cfg.ConfigurationArchiveAccessKey, cfg.ConfigurationArchiveSecretKey, cfg.ConfigurationArchiveRegion)

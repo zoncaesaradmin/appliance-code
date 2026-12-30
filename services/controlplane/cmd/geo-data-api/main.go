@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,6 +27,13 @@ import (
 const defaultSnapshotDir = "/data/zon/geo/snapshots"
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "migrate-local-snapshots" {
+		if err := migrateLocalSnapshots(); err != nil {
+			log.Printf("Geo snapshot migration failed: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
 	closeLog, err := configureLog()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "geo-data-api:", err)
@@ -36,6 +44,35 @@ func main() {
 		log.Printf("fatal: %v", err)
 		os.Exit(1)
 	}
+}
+
+func migrateLocalSnapshots() error {
+	if strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_ENDPOINT")) == "" {
+		return errors.New("shared snapshot destination is required")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	source, _, err := localSnapshotStoreFromEnv()
+	if err != nil {
+		return err
+	}
+	destination, prefix, err := snapshotStoreFromEnv()
+	if err != nil {
+		return err
+	}
+	// The foundation provider's bucket normally exists before Geo starts.
+	// Ensure it exists on migration from a previously unused appliance.
+	if os.Getenv("GEO_SNAPSHOT_STORAGE_MANAGED") == "true" {
+		if err := destination.(snapshotBlobStore).client.EnsureBucket(ctx); err != nil {
+			return err
+		}
+	}
+	count, err := geosnapshot.MigrateDirectory(ctx, source, destination, prefix)
+	if err != nil {
+		return err
+	}
+	log.Printf("verified %d local Geo snapshots in shared storage", count)
+	return nil
 }
 
 func configureLog() (func(), error) {
@@ -214,7 +251,15 @@ func run() error {
 	if addr == "" {
 		addr = ":8080"
 	}
-	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
+	var schemaReady atomic.Bool
+	readyHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health/ready" && !schemaReady.Load() {
+			http.Error(w, "not ready", http.StatusServiceUnavailable)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+	server := &http.Server{Addr: addr, Handler: readyHandler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 	log.Printf("listening on %s", addr)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -230,6 +275,7 @@ func run() error {
 		}
 		return err
 	}
+	schemaReady.Store(true)
 	log.Printf("geo schema is current")
 	select {
 	case <-ctx.Done():

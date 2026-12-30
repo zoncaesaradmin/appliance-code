@@ -265,3 +265,40 @@ func TestGeoWriteProxyUsesTrustedPrincipalAndCredential(t *testing.T) {
 		t.Fatalf("Geo write reached upstream %d times, expected once", got)
 	}
 }
+
+func TestHostProxyKeepsOperationsOnSelectedNode(t *testing.T) {
+	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusAccepted) }))
+	defer primary.Close()
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("node") {
+			t.Error("node routing parameter leaked to host")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	logger, err := logging.New("error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := ServiceProxyRoute{Method: "PUT", ExternalPath: "/api/v1/host/wifi", UpstreamPath: "/internal/v1/host/wifi", Permission: "host.write"}
+	handler, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{Name: "host-agent", BaseURL: primary.URL, NodeTargets: map[string]string{"first": primary.URL, "peer": peer.URL}}, route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(query string, want int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPut, route.ExternalPath+query, nil)
+		req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{Permissions: map[string]bool{"host.write": true}}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("query %q: got %d want %d", query, rec.Code, want)
+		}
+	}
+	call("", http.StatusAccepted)
+	call("?node=peer", http.StatusNoContent)
+	call("?node=missing", http.StatusBadRequest)
+	call("?node=peer&node=first", http.StatusBadRequest)
+	peer.Close()
+	call("?node=peer", http.StatusBadGateway)
+	call("", http.StatusAccepted)
+}

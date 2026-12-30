@@ -22,13 +22,17 @@ type Deps struct {
 	Logger        logging.Logger
 	Metadata      *metadatabundle.Service
 	InternalToken string
+	Ready         httpapi.ReadinessChecker
 }
 
 func NewMux(deps Deps) http.Handler {
 	startup := &httpapi.StartupState{}
 	startup.MarkStarted()
 	mux := http.NewServeMux()
-	httpapi.RegisterHealthRoutes(mux, deps.Logger, staticReady{}, startup)
+	if deps.Ready == nil {
+		deps.Ready = staticReady{}
+	}
+	httpapi.RegisterHealthRoutes(mux, deps.Logger, deps.Ready, startup)
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

@@ -50,6 +50,7 @@ type Config struct {
 	IdentityURL              string
 	IdentityKey              string
 	MessagingURL             string
+	DeliveryLedgerURL        string
 	MessagingReplicas        int
 	OTPDeliveryKey           []byte
 	OutreachKey              []byte
@@ -77,6 +78,10 @@ func Load(get func(string) string) (Config, error) {
 	c.IdentityURL = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_URL"))
 	c.IdentityKey = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_KEY"))
 	c.MessagingURL = strings.TrimSpace(get("CAPP_MESSAGING_URL"))
+	c.DeliveryLedgerURL = strings.TrimSpace(get("CAPP_DELIVERY_LEDGER_URL"))
+	if c.DeliveryLedgerURL == "" {
+		c.DeliveryLedgerURL = c.MessagingURL
+	}
 	c.MessagingReplicas, err = messaging.ReplicaFactor(get("APPLIANCE_MESSAGING_REPLICAS"))
 	if err != nil {
 		return Config{}, err

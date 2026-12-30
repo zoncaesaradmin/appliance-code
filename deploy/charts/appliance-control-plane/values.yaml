@@ -308,6 +308,7 @@ geo:
   # credentials are generated or logged by the chart.
   snapshot:
     enabled: false
+    managed: false
     endpoint: ""
     bucket: ""
     region: us-east-1
@@ -389,6 +390,7 @@ ingress:
 
 automationRuntime:
   enabled: true
+  sharedState: false
   service:
     port: 8082
   config:
@@ -711,6 +713,7 @@ containerSecurityContext:
     drop: ["ALL"]
 
 hostAgent:
+  perNode: false
   enabled: true
   # K8s resource basename (Deployment/Service). Independent of controlplane.
   nameOverride: ""

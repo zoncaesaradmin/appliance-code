@@ -82,7 +82,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(channel-integration|automation-runtime|host-agent|geo-data-api)$": {
+        "^host-agent$": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -98,7 +98,7 @@
             }
           }
         },
-        "^(controlplane|ui-server|auth-service|application-identity|offering-svc|provider-svc)$": {
+        "^(controlplane|ui-server|auth-service|application-identity|offering-svc|provider-svc|geo-data-api|channel-integration|automation-runtime)$": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -262,6 +262,10 @@
         }
       }
     },
+    "hostAgent": {
+      "type": "object",
+      "properties": {"perNode": {"type": "boolean"}}
+    },
     "automationRuntime": {
       "type": "object",
       "required": [
@@ -271,6 +275,7 @@
         "resources"
       ],
       "properties": {
+        "sharedState": {"type": "boolean"},
         "enabled": {
           "type": "boolean"
         },

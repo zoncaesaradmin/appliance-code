@@ -8,6 +8,11 @@
 {{- $snapshotEndpoint := "" -}}
 {{- $snapshotBucket := "" -}}
 {{- $snapshotCredentials := "" -}}
+{{- $replicas := include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "geo-data-api") | int -}}
+{{- $placement := dict "root" . "name" "geo-data-api" "labels" "app.kubernetes.io/name: geo-data-api" "pin" true -}}
+{{- if and (gt $replicas 1) (not .Values.geo.snapshot.enabled) -}}
+{{- fail "multiple Geo data API replicas require shared snapshot storage" -}}
+{{- end -}}
 {{- if .Values.geo.snapshot.enabled }}
 {{- $snapshotEndpoint = required "geo.snapshot.endpoint is required when geo.snapshot.enabled" .Values.geo.snapshot.endpoint -}}
 {{- $snapshotBucket = required "geo.snapshot.bucket is required when geo.snapshot.enabled" .Values.geo.snapshot.bucket -}}
@@ -62,20 +67,27 @@ metadata:
   namespace: {{ $ns }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "geo-data-api") }}
-  strategy: {type: Recreate}
+  {{- if gt $replicas 1 }}
+  {{- include "appliance-control-plane.workloadStrategy" $placement | nindent 2 }}
+  {{- else }}
+  strategy:
+    type: Recreate
+    rollingUpdate: null
+  {{- end }}
   selector: {matchLabels: {app.kubernetes.io/name: geo-data-api}}
   template:
     metadata: {labels: {app.kubernetes.io/name: geo-data-api}}
     spec:
       automountServiceAccountToken: false
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
+      {{- include "appliance-control-plane.workloadPlacement" $placement | nindent 6 }}
       securityContext: {{- toYaml .Values.geo.api.podSecurityContext | nindent 8 }}
       initContainers:
         - name: schema
           image: {{ $dbImage }}
           imagePullPolicy: {{ .Values.database.postgres.local.image.pullPolicy }}
           command: ["sh", "-ec"]
-          args: ["until [ \"$(psql \"$GEO_DATABASE_URL\" -tAc \"SELECT count(*) FROM pg_extension WHERE extname IN ('postgis','pgcrypto')\" | tr -d '[:space:]' || true)\" = 2 ]; do sleep 2; done; psql \"$GEO_DATABASE_URL\" -v ON_ERROR_STOP=1 -f /schema/schema.sql"]
+          args: ["until [ \"$(psql \"$GEO_DATABASE_URL\" -tAc \"SELECT count(*) FROM pg_extension WHERE extname IN ('postgis','pgcrypto')\" | tr -d '[:space:]' || true)\" = 2 ]; do sleep 2; done; psql \"$GEO_DATABASE_URL\" -v ON_ERROR_STOP=1 --single-transaction -c \"SELECT pg_advisory_xact_lock(hashtextextended('zon:geo-schema', 0))\" -f /schema/schema.sql"]
           env:
             - name: GEO_DATABASE_URL
               valueFrom: {secretKeyRef: {name: {{ $dbSecret }}, key: dsn}}
@@ -140,4 +152,5 @@ spec:
         - {name: geo-snapshot-access-key, secret: {secretName: {{ $snapshotCredentials }}, items: [{key: accessKey, path: accessKey}], defaultMode: 0440}}
         - {name: geo-snapshot-secret-key, secret: {secretName: {{ $snapshotCredentials }}, items: [{key: secretKey, path: secretKey}], defaultMode: 0440}}
         {{- end }}
+{{- include "appliance-control-plane.workloadDisruptionBudget" (merge (dict "deployment" .Values.geo.api.serviceName "namespace" $ns) $placement) }}
 {{- end }}

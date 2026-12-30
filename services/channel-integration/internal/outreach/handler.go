@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"appliance-code/services/channel-integration/internal/delivery"
 	"appliance-code/services/channel-integration/internal/identityclient"
 	"appliance-code/services/channel-integration/internal/meta"
 )
@@ -152,8 +153,13 @@ func (h *Handler) handleOutreach(w http.ResponseWriter, r *http.Request) {
 	}
 	response, err := channel.Sender.SendOnboardingTemplate(r.Context(), request.Phone, channel.TemplateName, channel.TemplateLanguage)
 	if err != nil {
-		h.logger.Errorw("channel outreach delivery failed", "event", "channel_outreach_delivery_failed", "error_kind", deliveryErrorKind(err))
-		http.Error(w, "outreach delivery failed", http.StatusBadGateway)
+		state, _ := delivery.Outcome(err)
+		h.logger.Errorw("channel outreach delivery failed", "event", "channel_outreach_delivery_failed", "delivery_state", state, "error_kind", deliveryErrorKind(err))
+		message := "outreach delivery failed"
+		if state == delivery.Uncertain {
+			message = "outreach delivery outcome is uncertain; verify delivery before retrying"
+		}
+		http.Error(w, message, http.StatusBadGateway)
 		return
 	}
 	providerMessages := 0

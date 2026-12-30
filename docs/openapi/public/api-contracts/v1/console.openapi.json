@@ -5515,6 +5515,17 @@
       }
     },
     "/api/v1/host/info": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostInfo",
         "summary": "Inspect host identity and network links",
@@ -5545,6 +5556,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
+          },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
           },
@@ -5561,6 +5575,17 @@
       }
     },
     "/api/v1/host/stats": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostStats",
         "summary": "Inspect host resource usage",
@@ -5591,6 +5616,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
+          },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
           },
@@ -5607,6 +5635,17 @@
       }
     },
     "/api/v1/host/health": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostHealth",
         "summary": "Inspect host access health",
@@ -5637,6 +5676,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
+          },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
           },
@@ -5663,6 +5705,17 @@
       }
     },
     "/api/v1/host/wifi": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostWifi",
         "summary": "Inspect client Wi-Fi state",
@@ -5685,6 +5738,9 @@
         "responses": {
           "200": {
             "$ref": "./common.openapi.json#/components/responses/HostWifiState"
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
           },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
@@ -5769,6 +5825,17 @@
       }
     },
     "/api/v1/host/wifi/enable": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "put": {
         "operationId": "enableHostWifi",
         "summary": "Enable the client Wi-Fi radio",
@@ -5793,6 +5860,9 @@
           "200": {
             "$ref": "./common.openapi.json#/components/responses/HostWifiState"
           },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
+          },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
           },
@@ -5809,6 +5879,17 @@
       }
     },
     "/api/v1/host/wifi/scan": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "scanHostWifi",
         "summary": "Scan client Wi-Fi networks",
@@ -5839,6 +5920,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
+          },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
           },
@@ -5855,6 +5939,17 @@
       }
     },
     "/api/v1/host/wifi-ap": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostWifiAP",
         "summary": "Inspect management Wi-Fi access point",
@@ -5877,6 +5972,9 @@
         "responses": {
           "200": {
             "$ref": "./common.openapi.json#/components/responses/HostWifiAPState"
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
           },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"
@@ -5958,6 +6056,17 @@
       }
     },
     "/api/v1/host/mdns": {
+      "parameters": [
+        {
+          "name": "node",
+          "in": "query",
+          "required": false,
+          "description": "Enrolled Kubernetes node name. Omit to target the bootstrap host.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "get": {
         "operationId": "getHostMDNS",
         "summary": "Inspect mDNS advertisement state",
@@ -5980,6 +6089,9 @@
         "responses": {
           "200": {
             "$ref": "./common.openapi.json#/components/responses/HostMDNSState"
+          },
+          "400": {
+            "$ref": "./common.openapi.json#/components/responses/HostAgentFailure"
           },
           "401": {
             "$ref": "./common.openapi.json#/components/responses/Unauthorized"

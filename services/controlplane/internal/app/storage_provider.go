@@ -30,6 +30,7 @@ type StorageSet struct {
 	ThrottleStore        storage.ThrottleStore
 	AuditStore           storage.AuditStore
 	OperationsStore      storage.OperationsStore
+	MaintenanceStore     storage.MaintenanceStore
 	RegistryGrantStore   storage.RegistryGrantStore
 	DNSRecordStore       storage.DNSRecordStore
 	LicensingStore       storage.LicensingStore
@@ -83,6 +84,7 @@ func (localSQLStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 		ThrottleStore:        sqlstore.NewThrottleStore(db),
 		AuditStore:           sqlstore.NewAuditStore(db),
 		OperationsStore:      sqlstore.NewOperationsStore(db),
+		MaintenanceStore:     sqlstore.NewMaintenanceStore(db),
 		RegistryGrantStore:   sqlstore.NewRegistryGrantStore(db),
 		DNSRecordStore:       sqlstore.NewDNSRecordStore(db),
 		LicensingStore:       sqlstore.NewLicensingStore(db),
@@ -115,6 +117,7 @@ func (postgresStorageProvider) Open(ctx context.Context, cfg config.Config) (Sto
 		ThrottleStore:        sqlstore.NewThrottleStore(db),
 		AuditStore:           sqlstore.NewAuditStore(db),
 		OperationsStore:      sqlstore.NewOperationsStore(db),
+		MaintenanceStore:     sqlstore.NewMaintenanceStore(db),
 		RegistryGrantStore:   sqlstore.NewRegistryGrantStore(db),
 		DNSRecordStore:       sqlstore.NewDNSRecordStore(db),
 		LicensingStore:       sqlstore.NewLicensingStore(db),

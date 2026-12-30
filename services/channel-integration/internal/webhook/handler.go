@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"appliance-code/services/channel-integration/internal/delivery"
 	"appliance-code/services/channel-integration/internal/identityclient"
 	"appliance-code/services/channel-integration/internal/meta"
 	"context"
@@ -12,7 +13,6 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
-	"time"
 )
 
 const maxWebhookBytes = 1 << 20
@@ -54,9 +54,19 @@ type Handler struct {
 	logger              Logger
 	principalResolver   identityclient.Resolver
 	interactionResolver InteractionResolver
-	deduplicator        *messageDeduplicator
-	now                 func() time.Time
+	journal             *delivery.Journal
+	requireMessageID    bool
+	dependencyReady     func(context.Context) error
 	ready               atomic.Bool
+}
+
+// SetJournal is called at startup before the HTTP listener begins accepting
+// requests. The signed appliance deployment uses the same durable journal on
+// every replica.
+func (h *Handler) SetJournal(journal *delivery.Journal, ready func(context.Context) error) {
+	h.journal = journal
+	h.requireMessageID = true
+	h.dependencyReady = ready
 }
 
 func (h *Handler) SetPrincipalResolver(resolver identityclient.Resolver) {
@@ -77,7 +87,7 @@ func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logg
 	if logger == nil {
 		panic("channel integration logger is required")
 	}
-	return &Handler{credentials: []Credential{{VerifyToken: verifyToken, AppSecret: appSecret}}, sender: sender, logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
+	return &Handler{credentials: []Credential{{VerifyToken: verifyToken, AppSecret: appSecret}}, sender: sender, logger: logger, journal: delivery.NewMemory()}
 }
 
 func NewMultiHandler(verifyToken, appSecret string, channels []Channel, logger Logger) *Handler {
@@ -88,7 +98,7 @@ func NewMultiHandlerWithCredentials(credentials []Credential, channels []Channel
 	if logger == nil {
 		panic("channel integration logger is required")
 	}
-	handler := &Handler{credentials: append([]Credential(nil), credentials...), logger: logger, now: time.Now, deduplicator: newMessageDeduplicator(time.Now)}
+	handler := &Handler{credentials: append([]Credential(nil), credentials...), logger: logger, journal: delivery.NewMemory()}
 	handler.channels = make(map[string][]Channel, len(channels))
 	for _, channel := range channels {
 		if channel.PhoneNumberID != "" {
@@ -108,8 +118,8 @@ func (h *Handler) handleLive(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("ok\n"))
 }
-func (h *Handler) handleReady(w http.ResponseWriter, _ *http.Request) {
-	if !h.ready.Load() {
+func (h *Handler) handleReady(w http.ResponseWriter, r *http.Request) {
+	if !h.ready.Load() || (h.dependencyReady != nil && h.dependencyReady(r.Context()) != nil) {
 		http.Error(w, "not ready", http.StatusServiceUnavailable)
 		return
 	}
@@ -276,12 +286,27 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 				} else {
 					summary.locationMessages++
 				}
-				if message.ID != "" && !h.deduplicator.reserve(message.ID) {
-					summary.duplicateMessages++
-					h.logger.Infow("duplicate webhook message skipped", "event", "webhook_duplicate_message_skipped", "message_id_present", true)
+				if message.ID == "" && h.requireMessageID {
+					summary.otherMessages++
+					h.logger.Warnw("webhook message skipped", "event", "webhook_message_skipped", "reason", "missing_message_id")
 					continue
 				}
-				reserved := message.ID != ""
+				var claim *delivery.Claim
+				if message.ID != "" {
+					var state string
+					var err error
+					claim, state, err = h.journal.Reserve("webhook:"+channel.ID, message.ID)
+					if err != nil || state == delivery.Preparing || state == delivery.Sending {
+						summary.repliesFailed++
+						h.logger.Warnw("webhook delivery reservation unavailable", "event", "webhook_delivery_pending", "delivery_state", state)
+						continue
+					}
+					if claim == nil {
+						summary.duplicateMessages++
+						h.logger.Infow("duplicate webhook message skipped", "event", "webhook_duplicate_message_skipped", "message_id_present", true, "delivery_state", state)
+						continue
+					}
+				}
 				resolver := channel.InteractionResolver
 				if resolver == nil {
 					resolver = h.interactionResolver
@@ -290,54 +315,55 @@ func (h *Handler) replyToTextMessages(ctx context.Context, payload meta.WebhookP
 				if sender == nil {
 					sender = h.sender
 				}
-				if resolver != nil {
-					summary.replyAttempts++
-					phone := normalizePhone(message.From)
-					result, err := resolver.Interact(ctx, message.From, phone, identityclient.InteractionInput{EventID: message.ID, Kind: kind, Text: text, ActionID: actionID, Latitude: latitude, Longitude: longitude})
-					if err == nil {
-						sent, sendErr := h.sendActions(ctx, message.From, result.Actions, sender)
-						if sendErr == nil {
-							summary.repliesSent += sent
-						} else {
-							if reserved {
-								h.deduplicator.release(message.ID)
-							}
-							summary.repliesFailed++
-						}
-					} else {
-						if reserved {
-							h.deduplicator.release(message.ID)
-						}
-						summary.repliesFailed++
-						h.logger.Errorw("channel interaction failed", "event", "channel_interaction_failed", "error_kind", "identity_unavailable")
-					}
-					continue
-				}
 				if sender == nil {
-					if reserved {
-						h.deduplicator.release(message.ID)
+					if claim != nil {
+						_ = claim.Release()
 					}
 					summary.repliesSkipped++
 					continue
 				}
 				summary.replyAttempts++
-				reply := "Thanks for your message."
-				response, err := sender.SendText(ctx, message.From, reply)
-				if err != nil {
-					if reserved {
-						h.deduplicator.release(message.ID)
+				var actions []identityclient.Action
+				if resolver != nil {
+					phone := normalizePhone(message.From)
+					result, err := resolver.Interact(ctx, message.From, phone, identityclient.InteractionInput{EventID: message.ID, Kind: kind, Text: text, ActionID: actionID, Latitude: latitude, Longitude: longitude})
+					if err != nil {
+						if claim != nil {
+							_ = claim.Release()
+						}
+						summary.repliesFailed++
+						h.logger.Errorw("channel interaction failed", "event", "channel_interaction_failed", "error_kind", "identity_unavailable")
+						continue
 					}
+					actions = result.Actions
+				} else {
+					actions = []identityclient.Action{{Kind: "text", Text: "Thanks for your message."}}
+				}
+				if claim != nil && claim.BeginSend() != nil {
 					summary.repliesFailed++
-					errorKind, statusCode := safeDeliveryError(err)
-					h.logger.Errorw("webhook reply failed", "event", "webhook_reply_failed", "provider", "meta", "error_kind", errorKind, "http_status", statusCode)
 					continue
 				}
-				summary.repliesSent++
-				providerMessages := 0
-				if response != nil {
-					providerMessages = len(response.Messages)
+				sent, sendErr := h.sendActions(ctx, message.From, actions, sender)
+				summary.repliesSent += sent
+				outcome, retry := delivery.Outcome(sendErr)
+				if sent > 0 && sendErr != nil {
+					outcome, retry = delivery.Partial, false
 				}
-				h.logger.Infow("webhook reply sent", "event", "webhook_reply_sent", "provider", "meta", "provider_messages", providerMessages)
+				var journalErr error
+				if claim != nil {
+					if retry {
+						journalErr = claim.Release()
+					} else {
+						journalErr = claim.Finish(outcome)
+					}
+				}
+				if sendErr != nil || journalErr != nil {
+					summary.repliesFailed++
+					errorKind, statusCode := safeDeliveryError(sendErr)
+					h.logger.Errorw("webhook reply failed", "event", "webhook_reply_failed", "provider", "meta", "delivery_state", outcome, "error_kind", errorKind, "http_status", statusCode)
+					continue
+				}
+				h.logger.Infow("webhook reply sent", "event", "webhook_reply_sent", "provider", "meta", "replies_sent", sent)
 			}
 		}
 	}

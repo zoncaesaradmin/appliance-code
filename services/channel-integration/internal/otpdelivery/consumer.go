@@ -3,14 +3,13 @@ package otpdelivery
 import (
 	"context"
 	"errors"
-	"net/http"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	gen "appliance-code/sdk/golang/gen/messaging"
 	"appliance-code/sdk/golang/messaging"
+	"appliance-code/services/channel-integration/internal/delivery"
 	"appliance-code/services/channel-integration/internal/meta"
 )
 
@@ -37,46 +36,6 @@ var (
 	phonePattern       = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
 )
 
-type deduper struct {
-	mu   sync.Mutex
-	seen map[string]time.Time
-}
-
-// The JetStream durable consumer provides redelivery, while this process-local
-// cache suppresses a second Meta request after a successful send whose ACK was
-// lost. This deployment is intentionally single-replica; durable cross-replica
-// idempotency needs a provider-side idempotency key or a shared delivery store.
-func newDeduper() *deduper { return &deduper{seen: make(map[string]time.Time)} }
-
-func (d *deduper) delivered(id string, now time.Time) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	for key, expires := range d.seen {
-		if !expires.After(now) {
-			delete(d.seen, key)
-		}
-	}
-	_, exists := d.seen[id]
-	return exists
-}
-
-func (d *deduper) mark(id string, now time.Time) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.seen[id] = now.Add(10 * time.Minute)
-	if len(d.seen) <= 2048 {
-		return
-	}
-	var oldestID string
-	var oldest time.Time
-	for key, expires := range d.seen {
-		if oldestID == "" || expires.Before(oldest) {
-			oldestID, oldest = key, expires
-		}
-	}
-	delete(d.seen, oldestID)
-}
-
 // Run consumes the durable WhatsApp OTP delivery stream. Events for other
 // channels are acknowledged without side effects, allowing independent
 // adapters to share the same provider-neutral event subject.
@@ -85,7 +44,15 @@ func Run(ctx context.Context, client *messaging.Client, key []byte, templateName
 }
 
 func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, customerDefaultChannelID, providerDefaultChannelID string, logger Logger) error {
-	if client == nil || len(key) != 32 || len(channels) == 0 || logger == nil {
+	keys, err := client.OpenRevisionKeys(ctx, delivery.Bucket, delivery.Retention)
+	if err != nil {
+		return err
+	}
+	return RunWithJournal(ctx, client, key, channels, customerDefaultChannelID, providerDefaultChannelID, logger, delivery.New(keys))
+}
+
+func RunWithJournal(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, customerDefaultChannelID, providerDefaultChannelID string, logger Logger, journal *delivery.Journal) error {
+	if client == nil || len(key) != 32 || len(channels) == 0 || logger == nil || journal == nil {
 		return errors.New("invalid OTP delivery consumer configuration")
 	}
 	byID := make(map[string]Channel, len(channels))
@@ -103,7 +70,6 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 	if providerDefaultChannelID != "" && !providerConfigured {
 		return errors.New("default provider OTP delivery channel is not configured")
 	}
-	delivered := newDeduper()
 	return client.Subscribe(ctx, "event.identity.otp.requested", "channel-integration-whatsapp-otp", func(ctx context.Context, message messaging.Message) error {
 		event := message.Wire.GetIdentityEvent()
 		if event == nil || event.GetType() != gen.IdentityEvent_OTP_REQUESTED || !contains(event.GetDeliveryChannels(), "whatsapp") {
@@ -116,10 +82,6 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 		expiresAt := event.GetExpiresAt()
 		if expiresAt == nil || !expiresAt.IsValid() || !expiresAt.AsTime().After(time.Now()) {
 			logger.Warnw("expired OTP event skipped", "event", "otp_delivery_skipped", "error_kind", "expired")
-			return nil
-		}
-		if delivered.delivered(event.GetChallengeId(), time.Now()) {
-			logger.Infow("duplicate OTP event skipped", "event", "otp_delivery_skipped", "error_kind", "duplicate")
 			return nil
 		}
 		codeBytes, err := messaging.Open(key, event.GetEncryptedCode())
@@ -143,16 +105,37 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 		if configured, exists := byID[event.GetOriginChannel()]; exists && normalizedAudience(configured.Audience) == normalizedAudience(event.GetAudience()) {
 			channel = configured
 		}
+		claim, state, err := journal.Reserve("otp", event.GetChallengeId())
+		if err != nil {
+			return err
+		}
+		if claim == nil {
+			if state == delivery.Preparing || state == delivery.Sending {
+				return errors.New("OTP delivery is being processed")
+			}
+			logger.Infow("duplicate OTP event skipped", "event", "otp_delivery_skipped", "delivery_state", state)
+			return nil
+		}
+		if !expiresAt.AsTime().After(time.Now()) {
+			return claim.Release()
+		}
+		if err := claim.BeginSend(); err != nil {
+			return err
+		}
 		response, err := channel.Sender.SendOTPTemplate(ctx, event.GetPhone(), channel.TemplateName, channel.TemplateLanguage, code)
 		if err != nil {
 			kind, status, providerCode, providerType, providerMessage := safeDeliveryError(err)
-			logger.Errorw("WhatsApp OTP delivery failed", "event", "otp_delivery_failed", "error_kind", kind, "http_status", status, "provider_code", providerCode, "provider_type", providerType, "provider_message", providerMessage)
-			// Do not poison the durable consumer with a permanent provider
-			// rejection (bad template, credentials, or recipient). Transient
-			// transport/provider failures are retried by JetStream.
-			if !retryableDeliveryError(err) {
-				return nil
+			outcome, retry := delivery.Outcome(err)
+			logger.Errorw("WhatsApp OTP delivery failed", "event", "otp_delivery_failed", "delivery_state", outcome, "error_kind", kind, "http_status", status, "provider_code", providerCode, "provider_type", providerType, "provider_message", providerMessage)
+			if retry {
+				if releaseErr := claim.Release(); releaseErr != nil {
+					return releaseErr
+				}
+				return err
 			}
+			return claim.Finish(outcome)
+		}
+		if err := claim.Finish(delivery.Accepted); err != nil {
 			return err
 		}
 		providerMessages := 0
@@ -169,7 +152,6 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 		// processing. Actual WhatsApp delivery is reported asynchronously by
 		// the status webhook and must not be described as delivered here.
 		logger.Infow("WhatsApp OTP accepted by Meta", "event", "otp_delivery_accepted", "provider", "meta", "provider_messages", providerMessages, "message_id", messageID, "message_status", messageStatus)
-		delivered.mark(event.GetChallengeId(), time.Now())
 		return nil
 	})
 }
@@ -199,13 +181,4 @@ func safeDeliveryError(err error) (string, int, int, string, string) {
 		return deliveryErr.Kind, deliveryErr.StatusCode, deliveryErr.ProviderCode, deliveryErr.ProviderType, deliveryErr.ProviderMessage
 	}
 	return "delivery_failed", 0, 0, "", ""
-}
-
-func retryableDeliveryError(err error) bool {
-	var deliveryErr *meta.DeliveryError
-	if !errors.As(err, &deliveryErr) || deliveryErr == nil {
-		return true
-	}
-	status := deliveryErr.StatusCode
-	return status == 0 || status == http.StatusRequestTimeout || status == http.StatusTooEarly || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError
 }

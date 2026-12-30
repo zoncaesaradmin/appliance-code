@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +37,7 @@ type Service struct {
 	now         func() time.Time
 	objectStore *blobstore.Client
 	db          storage.DB
+	maintenance storage.MaintenanceStore
 	incomplete  interface {
 		IncompleteOperations(context.Context, storage.OperationKind) ([]string, error)
 	}
@@ -71,14 +74,14 @@ func NewService(store storage.AuditStore, operations storage.OperationsStore, da
 
 // UseSharedStorage enables recoverable export jobs and an object store that
 // every control-plane replica can read.
-func (s *Service) UseSharedStorage(db storage.DB, client *blobstore.Client) error {
+func (s *Service) UseSharedStorage(db storage.DB, client *blobstore.Client, maintenance storage.MaintenanceStore) error {
 	incomplete, ok := s.operations.(interface {
 		IncompleteOperations(context.Context, storage.OperationKind) ([]string, error)
 	})
 	if !ok || db == nil || client == nil {
 		return errors.New("auditops: shared exports require durable operations and object storage")
 	}
-	s.db, s.objectStore, s.incomplete = db, client, incomplete
+	s.db, s.objectStore, s.incomplete, s.maintenance = db, client, incomplete, maintenance
 	return nil
 }
 
@@ -95,7 +98,11 @@ func (s *Service) StartExport(ctx context.Context, ownerID string) (storage.Oper
 		return storage.Operation{}, err
 	}
 	if s.objectStore == nil {
-		go s.runExport(context.Background(), op.ID)
+		go func() {
+			if err := s.runExport(context.Background(), op.ID); err != nil {
+				s.failExport(context.Background(), op.ID, err)
+			}
+		}()
 	}
 	return op, nil
 }
@@ -144,12 +151,26 @@ func (s *Service) OpenExportContent(ctx context.Context, id string) (string, fun
 	}
 	var result struct {
 		ObjectKey string `json:"objectKey"`
+		Path      string `json:"path"`
 	}
-	if err := json.Unmarshal(op.ResultBody, &result); err != nil || result.ObjectKey != exportObjectKey(id) {
+	if err := json.Unmarshal(op.ResultBody, &result); err != nil {
+		return "", nil, fmt.Errorf("auditops: invalid shared export result")
+	}
+	if result.ObjectKey == "" && result.Path == filepath.Join(s.dataDir, "audit-exports", id+".jsonl") {
+		result.ObjectKey = exportObjectKey(id)
+	}
+	attempt := strings.TrimSuffix(strings.TrimPrefix(result.ObjectKey, "audit-exports/"+id+"/"), ".jsonl")
+	_, attemptErr := uuid.Parse(attempt)
+	if result.ObjectKey != exportObjectKey(id) && (attemptErr != nil || result.ObjectKey != "audit-exports/"+id+"/"+attempt+".jsonl") {
 		return "", nil, fmt.Errorf("auditops: invalid shared export result")
 	}
 	response, _, err := s.objectStore.Get(ctx, result.ObjectKey, "")
 	if err != nil {
+		if errors.Is(err, blobstore.ErrNotFound) && result.Path == filepath.Join(s.dataDir, "audit-exports", id+".jsonl") {
+			if _, statErr := os.Stat(result.Path); statErr == nil {
+				return result.Path, func() {}, nil
+			}
+		}
 		return "", nil, err
 	}
 	defer response.Body.Close()
@@ -172,23 +193,29 @@ func (s *Service) OpenExportContent(ctx context.Context, id string) (string, fun
 
 func exportObjectKey(id string) string { return "audit-exports/" + id + ".jsonl" }
 
-func (s *Service) runExport(ctx context.Context, id string) {
-	_ = s.operations.UpdateStatus(ctx, id, storage.OperationStatusRunning, nil, nil)
+func (s *Service) runExport(ctx context.Context, id string) error {
+	if err := s.operations.UpdateStatus(ctx, id, storage.OperationStatusRunning, nil, nil); err != nil {
+		return err
+	}
 	path := filepath.Join(s.dataDir, "audit-exports", id+".jsonl")
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o640)
+	var file *os.File
+	var err error
+	if s.objectStore != nil {
+		file, err = os.CreateTemp(filepath.Dir(path), id+"-*.jsonl")
+	} else {
+		file, err = os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o640)
+	}
 	if err != nil {
-		s.failExport(ctx, id, err)
-		return
+		return err
 	}
 	defer file.Close()
 	if s.objectStore != nil {
-		defer os.Remove(path)
+		defer os.Remove(file.Name())
 	}
 
 	lastSeq, lastHash, err := s.store.LatestSequence(ctx)
 	if err != nil {
-		s.failExport(ctx, id, err)
-		return
+		return err
 	}
 	header := map[string]any{
 		"schemaVersion": exportSchemaVersion,
@@ -197,8 +224,7 @@ func (s *Service) runExport(ctx context.Context, id string) {
 		"chainHash":     hex.EncodeToString(lastHash),
 	}
 	if err := writeJSONLine(file, header); err != nil {
-		s.failExport(ctx, id, err)
-		return
+		return err
 	}
 
 	var since int64
@@ -206,8 +232,7 @@ func (s *Service) runExport(ctx context.Context, id string) {
 	for since < lastSeq {
 		batch, err := s.store.ExportEvents(ctx, since, 500)
 		if err != nil {
-			s.failExport(ctx, id, err)
-			return
+			return err
 		}
 		if len(batch) == 0 {
 			break
@@ -231,16 +256,14 @@ func (s *Service) runExport(ctx context.Context, id string) {
 				}
 			}
 			if err := writeJSONLine(file, row); err != nil {
-				s.failExport(ctx, id, err)
-				return
+				return err
 			}
 			since = event.Sequence
 			count++
 		}
 	}
 	if err := file.Sync(); err != nil {
-		s.failExport(ctx, id, err)
-		return
+		return err
 	}
 	resultFields := map[string]any{
 		"path":          path,
@@ -252,23 +275,20 @@ func (s *Service) runExport(ctx context.Context, id string) {
 	if s.objectStore != nil {
 		info, err := file.Stat()
 		if err != nil {
-			s.failExport(ctx, id, err)
-			return
+			return err
 		}
 		if _, err := file.Seek(0, io.SeekStart); err != nil {
-			s.failExport(ctx, id, err)
-			return
+			return err
 		}
-		objectKey := exportObjectKey(id)
+		objectKey := "audit-exports/" + id + "/" + uuid.NewString() + ".jsonl"
 		if _, err := s.objectStore.Put(ctx, objectKey, file, info.Size(), "application/x-ndjson"); err != nil {
-			s.failExport(ctx, id, err)
-			return
+			return err
 		}
 		delete(resultFields, "path")
 		resultFields["objectKey"] = objectKey
 	}
 	result, _ := json.Marshal(resultFields)
-	_ = s.operations.UpdateStatus(ctx, id, storage.OperationStatusSucceeded, result, nil)
+	return s.operations.UpdateStatus(ctx, id, storage.OperationStatusSucceeded, result, nil)
 }
 
 func (s *Service) failExport(ctx context.Context, id string, err error) {
@@ -332,26 +352,32 @@ func (s *Service) RunRetention(ctx context.Context) error {
 }
 
 // StartMaintenance runs checkpoint + retention on an interval until ctx ends.
-func (s *Service) StartMaintenance(ctx context.Context, interval time.Duration) {
+func (s *Service) StartMaintenance(ctx context.Context, interval time.Duration) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	var workers sync.WaitGroup
 	if interval <= 0 {
 		interval = time.Hour
 	}
 	if s.objectStore != nil {
-		go s.resumeExports(ctx)
+		workers.Add(1)
+		go func() { defer workers.Done(); s.resumeExports(ctx) }()
 	}
+	workers.Add(1)
 	go func() {
+		defer workers.Done()
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
-		s.runMaintenanceOnce(ctx)
+		s.runMaintenanceOnce(ctx, interval)
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				s.runMaintenanceOnce(ctx)
+				s.runMaintenanceOnce(ctx, interval)
 			}
 		}
 	}()
+	return func() { cancel(); workers.Wait() }
 }
 
 func (s *Service) resumeExports(ctx context.Context) {
@@ -363,13 +389,13 @@ func (s *Service) resumeExports(ctx context.Context) {
 			s.logger.Warnw("list incomplete audit exports failed", "error", err)
 		}
 		for _, id := range ids {
-			err := storage.WithLockedTask(ctx, s.db, "audit-export:"+id, func(ctx context.Context) error {
+			err := storage.TryLockedTask(ctx, s.db, "audit-export:"+id, func(ctx context.Context) error {
 				op, err := s.GetExport(ctx, id)
 				if err != nil {
 					return err
 				}
 				if op.Status == storage.OperationStatusPending || op.Status == storage.OperationStatusRunning {
-					s.runExport(ctx, id)
+					return s.runExport(ctx, id)
 				}
 				return ctx.Err()
 			})
@@ -388,13 +414,29 @@ func (s *Service) resumeExports(ctx context.Context) {
 	}
 }
 
-func (s *Service) runMaintenanceOnce(ctx context.Context) {
+func (s *Service) runMaintenanceOnce(ctx context.Context, interval time.Duration) {
 	if s.db != nil {
 		err := storage.WithLockedTask(ctx, s.db, "controlplane-audit-chain", func(ctx context.Context) error {
+			now := s.now().UTC()
+			if s.maintenance != nil {
+				checkpoint, err := s.maintenance.Get(ctx, "audit-maintenance")
+				if err != nil && !errors.Is(err, storage.ErrNotFound) {
+					return err
+				}
+				if err == nil && now.Sub(checkpoint.LastRunAt) < interval {
+					return nil
+				}
+			}
 			if err := s.RunCheckpoint(ctx); err != nil {
 				return err
 			}
-			return s.RunRetention(ctx)
+			if err := s.RunRetention(ctx); err != nil {
+				return err
+			}
+			if s.maintenance != nil {
+				return s.maintenance.Save(ctx, storage.MaintenanceCheckpoint{TaskName: "audit-maintenance", LastRunAt: now, UpdatedAt: now})
+			}
+			return nil
 		})
 		if err != nil {
 			s.logger.Warnw("audit maintenance failed", "error", err)
