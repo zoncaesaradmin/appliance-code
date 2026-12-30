@@ -114,11 +114,20 @@ func TestProductionCompositionAgreement(t *testing.T) {
 			if w := request("GET", "/health/ready", nil); w.Code != 503 {
 				t.Fatal("runtime ready before initialization", w)
 			}
+			peer, _, err := composeRuntime(db, compositionDirectory{}, approval.Policy{}, tt.commerce, ready)
+			if err != nil {
+				t.Fatal(err)
+			}
+			startup := make(chan error, 2)
+			go func() { startup <- runtime.Initialize(t.Context()) }()
+			go func() { startup <- peer.Initialize(t.Context()) }()
 			for i := 0; i < 2; i++ {
-				if err := runtime.Initialize(t.Context()); err != nil {
+				if err := <-startup; err != nil {
 					t.Fatal(err)
 				}
 			}
+			runtime = peer
+			handler = httpapi.Scoped(peer)
 			initialized.Store(true)
 			if w := request("GET", "/health/ready", nil); w.Code != 200 {
 				t.Fatal("initialized runtime unavailable", w)

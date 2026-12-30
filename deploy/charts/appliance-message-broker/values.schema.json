@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "clustered": {"type": "boolean"},
+    "replicaCount": {"type": "integer", "enum": [1, 3]},
+    "nodeNames": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"type": "string"}}
+  }
+}

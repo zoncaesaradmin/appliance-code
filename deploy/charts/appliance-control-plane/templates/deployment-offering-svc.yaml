@@ -8,6 +8,7 @@ metadata:
     {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 4 }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "offering-svc") }}
+  {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "offering-svc") | nindent 2 }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.offeringSvcSelectorLabels" . | nindent 6 }}
@@ -17,7 +18,7 @@ spec:
         {{- include "appliance-control-plane.offeringSvcLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
-      {{- include "appliance-control-plane.podNodeName" . }}
+      {{- include "appliance-control-plane.workloadPlacement" (dict "root" . "name" "offering-svc" "labels" (include "appliance-control-plane.offeringSvcSelectorLabels" .) "pin" true) | nindent 6 }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.applicationServices.offeringSvc.podSecurityContext | nindent 8 }}
@@ -111,4 +112,5 @@ spec:
           hostPath:
             path: /data/zon/logs/offering-svc
             type: Directory
+{{ include "appliance-control-plane.workloadDisruptionBudget" (dict "root" . "name" "offering-svc" "deployment" (include "appliance-control-plane.offeringSvcName" .) "namespace" (include "appliance-control-plane.appsNamespace" .) "labels" (include "appliance-control-plane.offeringSvcSelectorLabels" .)) }}
 {{- end }}

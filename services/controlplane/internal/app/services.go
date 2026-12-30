@@ -123,25 +123,28 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 	db := stores.DB
 
 	roleStore := stores.RoleStore
-	if err := roles.Seed(ctx, roleStore); err != nil {
+	operatorStore := stores.OperatorUserStore
+	operatorAccountStore := stores.OperatorAccountStore
+	if err := storage.WithLockedTask(ctx, db, "controlplane-bootstrap-identities", func(ctx context.Context) error {
+		if err := roles.Seed(ctx, roleStore); err != nil {
+			return fmt.Errorf("app: seeding roles: %w", err)
+		}
+		if resolved.Capabilities.Enabled(appliance.CapabilityGuestAccess) {
+			if err := ensureGuestOperator(ctx, db, operatorStore, roleStore); err != nil {
+				return fmt.Errorf("app: ensuring guest user: %w", err)
+			}
+		}
+		return nil
+	}); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("app: seeding roles: %w", err)
+		return nil, err
 	}
-
 	keyMaterial, err := keys.LoadOrGenerate(cfg.KeysDir())
 	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("app: loading key material: %w", err)
 	}
 
-	operatorStore := stores.OperatorUserStore
-	operatorAccountStore := stores.OperatorAccountStore
-	if resolved.Capabilities.Enabled(appliance.CapabilityGuestAccess) {
-		if err := ensureGuestOperator(ctx, db, operatorStore, roleStore); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("app: ensuring guest user: %w", err)
-		}
-	}
 	tokenStore := stores.TokenStore
 	sessionStore := stores.SessionStore
 	throttleStore := stores.ThrottleStore
@@ -162,6 +165,20 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		db.Close()
 		return nil, fmt.Errorf("app: initializing audit ops: %w", err)
 	}
+	var sharedObjects *blobstore.Client
+	if cfg.SharedControlPlaneState {
+		sharedObjects, err = blobstore.New(cfg.BlobStorageEndpoint, "appliance-internal", cfg.BlobStorageAccessKey, cfg.BlobStorageSecretKey, cfg.BlobStorageRegion)
+		if err == nil {
+			err = sharedObjects.EnsureBucket(ctx)
+		}
+		if err == nil {
+			err = auditOps.UseSharedStorage(db, sharedObjects)
+		}
+		if err != nil {
+			db.Close()
+			return nil, fmt.Errorf("app: shared control-plane storage: %w", err)
+		}
+	}
 	var metadataSvc metadatabundle.Runtime
 	if strings.TrimSpace(cfg.AutomationRuntimeBaseURL) != "" {
 		metadataSvc, err = automationruntimeclient.New(cfg.AutomationRuntimeBaseURL, nil, automationruntimeauth.TokenFromPepper(keyMaterial.APITokenPepper))
@@ -171,7 +188,11 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		}
 	} else {
 		metadataStore := stores.MetadataStore
-		metadataSvc, err = metadatabundle.NewService(db, metadataStore, recorder, auditOps, cfg.DataDir)
+		if sharedObjects != nil {
+			metadataSvc, err = metadatabundle.NewSharedService(db, metadataStore, recorder, auditOps, cfg.DataDir, sharedObjects)
+		} else {
+			metadataSvc, err = metadatabundle.NewService(db, metadataStore, recorder, auditOps, cfg.DataDir)
+		}
 		if err != nil {
 			db.Close()
 			return nil, fmt.Errorf("app: initializing metadata bundle: %w", err)
@@ -277,7 +298,9 @@ func wireServicesWithStorageProvider(cfg config.Config, resolved appliance.Resol
 		return nil, fmt.Errorf("app: wiring configuration revisions: %w", err)
 	}
 	var archiveTarget configuration.ArchiveTarget = configuration.FileArchiveTarget{Root: filepath.Join(cfg.DataDir, "configuration-archives")}
-	if strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "s3") {
+	if sharedObjects != nil && strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "file") {
+		archiveTarget = configuration.S3ArchiveTarget{Client: sharedObjects, Prefix: cfg.ConfigurationArchivePrefix}
+	} else if strings.EqualFold(strings.TrimSpace(cfg.ConfigurationArchiveTarget), "s3") {
 		archiveClient, archiveErr := blobstore.New(cfg.ConfigurationArchiveEndpoint, cfg.ConfigurationArchiveBucket, cfg.ConfigurationArchiveAccessKey, cfg.ConfigurationArchiveSecretKey, cfg.ConfigurationArchiveRegion)
 		if archiveErr != nil {
 			db.Close()

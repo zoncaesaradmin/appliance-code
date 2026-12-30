@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
 
+	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/logging"
 	"appliance-code/services/controlplane/internal/storage"
 )
@@ -25,12 +27,17 @@ const (
 var ErrNotReady = errors.New("auditops: export not ready")
 
 type Service struct {
-	store      storage.AuditStore
-	operations storage.OperationsStore
-	dataDir    string
-	retention  time.Duration
-	logger     logging.Logger
-	now        func() time.Time
+	store       storage.AuditStore
+	operations  storage.OperationsStore
+	dataDir     string
+	retention   time.Duration
+	logger      logging.Logger
+	now         func() time.Time
+	objectStore *blobstore.Client
+	db          storage.DB
+	incomplete  interface {
+		IncompleteOperations(context.Context, storage.OperationKind) ([]string, error)
+	}
 }
 
 func NewService(store storage.AuditStore, operations storage.OperationsStore, dataDir string, retentionDays int, logger logging.Logger) (*Service, error) {
@@ -62,6 +69,19 @@ func NewService(store storage.AuditStore, operations storage.OperationsStore, da
 	}, nil
 }
 
+// UseSharedStorage enables recoverable export jobs and an object store that
+// every control-plane replica can read.
+func (s *Service) UseSharedStorage(db storage.DB, client *blobstore.Client) error {
+	incomplete, ok := s.operations.(interface {
+		IncompleteOperations(context.Context, storage.OperationKind) ([]string, error)
+	})
+	if !ok || db == nil || client == nil {
+		return errors.New("auditops: shared exports require durable operations and object storage")
+	}
+	s.db, s.objectStore, s.incomplete = db, client, incomplete
+	return nil
+}
+
 func (s *Service) StartExport(ctx context.Context, ownerID string) (storage.Operation, error) {
 	op := storage.Operation{
 		ID:        uuid.Must(uuid.NewV7()).String(),
@@ -74,7 +94,9 @@ func (s *Service) StartExport(ctx context.Context, ownerID string) (storage.Oper
 	if err := s.operations.Create(ctx, op); err != nil {
 		return storage.Operation{}, err
 	}
-	go s.runExport(op.ID)
+	if s.objectStore == nil {
+		go s.runExport(context.Background(), op.ID)
+	}
 	return op, nil
 }
 
@@ -106,16 +128,62 @@ func (s *Service) ExportContentPath(ctx context.Context, id string) (string, err
 	return result.Path, nil
 }
 
-func (s *Service) runExport(id string) {
-	ctx := context.Background()
+// OpenExportContent materializes a shared object into a request-scoped local
+// file so the HTTP handler can preserve its existing range/download behavior.
+func (s *Service) OpenExportContent(ctx context.Context, id string) (string, func(), error) {
+	if s.objectStore == nil {
+		path, err := s.ExportContentPath(ctx, id)
+		return path, func() {}, err
+	}
+	op, err := s.GetExport(ctx, id)
+	if err != nil {
+		return "", nil, err
+	}
+	if op.Status != storage.OperationStatusSucceeded {
+		return "", nil, ErrNotReady
+	}
+	var result struct {
+		ObjectKey string `json:"objectKey"`
+	}
+	if err := json.Unmarshal(op.ResultBody, &result); err != nil || result.ObjectKey != exportObjectKey(id) {
+		return "", nil, fmt.Errorf("auditops: invalid shared export result")
+	}
+	response, _, err := s.objectStore.Get(ctx, result.ObjectKey, "")
+	if err != nil {
+		return "", nil, err
+	}
+	defer response.Body.Close()
+	file, err := os.CreateTemp(s.dataDir, "audit-download-*.jsonl")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { _ = os.Remove(file.Name()) }
+	_, err = io.Copy(file, response.Body)
+	closeErr := file.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return file.Name(), cleanup, nil
+}
+
+func exportObjectKey(id string) string { return "audit-exports/" + id + ".jsonl" }
+
+func (s *Service) runExport(ctx context.Context, id string) {
 	_ = s.operations.UpdateStatus(ctx, id, storage.OperationStatusRunning, nil, nil)
 	path := filepath.Join(s.dataDir, "audit-exports", id+".jsonl")
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o640)
 	if err != nil {
 		s.failExport(ctx, id, err)
 		return
 	}
 	defer file.Close()
+	if s.objectStore != nil {
+		defer os.Remove(path)
+	}
 
 	lastSeq, lastHash, err := s.store.LatestSequence(ctx)
 	if err != nil {
@@ -135,7 +203,7 @@ func (s *Service) runExport(id string) {
 
 	var since int64
 	var count int
-	for {
+	for since < lastSeq {
 		batch, err := s.store.ExportEvents(ctx, since, 500)
 		if err != nil {
 			s.failExport(ctx, id, err)
@@ -145,6 +213,10 @@ func (s *Service) runExport(id string) {
 			break
 		}
 		for _, event := range batch {
+			if event.Sequence > lastSeq {
+				since = lastSeq
+				break
+			}
 			row := map[string]any{
 				"id": event.ID, "sequence": event.Sequence, "occurredAt": event.OccurredAt.UTC().Format(time.RFC3339Nano),
 				"actorOperatorUserId": event.ActorOperatorUserID, "actorType": string(event.ActorType), "authMethod": event.AuthMethod,
@@ -170,13 +242,32 @@ func (s *Service) runExport(id string) {
 		s.failExport(ctx, id, err)
 		return
 	}
-	result, _ := json.Marshal(map[string]any{
+	resultFields := map[string]any{
 		"path":          path,
 		"eventCount":    count,
 		"lastSequence":  lastSeq,
 		"chainHash":     hex.EncodeToString(lastHash),
 		"schemaVersion": exportSchemaVersion,
-	})
+	}
+	if s.objectStore != nil {
+		info, err := file.Stat()
+		if err != nil {
+			s.failExport(ctx, id, err)
+			return
+		}
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			s.failExport(ctx, id, err)
+			return
+		}
+		objectKey := exportObjectKey(id)
+		if _, err := s.objectStore.Put(ctx, objectKey, file, info.Size(), "application/x-ndjson"); err != nil {
+			s.failExport(ctx, id, err)
+			return
+		}
+		delete(resultFields, "path")
+		resultFields["objectKey"] = objectKey
+	}
+	result, _ := json.Marshal(resultFields)
 	_ = s.operations.UpdateStatus(ctx, id, storage.OperationStatusSucceeded, result, nil)
 }
 
@@ -245,6 +336,9 @@ func (s *Service) StartMaintenance(ctx context.Context, interval time.Duration) 
 	if interval <= 0 {
 		interval = time.Hour
 	}
+	if s.objectStore != nil {
+		go s.resumeExports(ctx)
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
@@ -260,7 +354,53 @@ func (s *Service) StartMaintenance(ctx context.Context, interval time.Duration) 
 	}()
 }
 
+func (s *Service) resumeExports(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		ids, err := s.incomplete.IncompleteOperations(ctx, OperationKindAuditExport)
+		if err != nil {
+			s.logger.Warnw("list incomplete audit exports failed", "error", err)
+		}
+		for _, id := range ids {
+			err := storage.WithLockedTask(ctx, s.db, "audit-export:"+id, func(ctx context.Context) error {
+				op, err := s.GetExport(ctx, id)
+				if err != nil {
+					return err
+				}
+				if op.Status == storage.OperationStatusPending || op.Status == storage.OperationStatusRunning {
+					s.runExport(ctx, id)
+				}
+				return ctx.Err()
+			})
+			if err != nil {
+				s.logger.Warnw("resume audit export failed", "exportId", id, "error", err)
+			}
+			if ctx.Err() != nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 func (s *Service) runMaintenanceOnce(ctx context.Context) {
+	if s.db != nil {
+		err := storage.WithLockedTask(ctx, s.db, "controlplane-audit-chain", func(ctx context.Context) error {
+			if err := s.RunCheckpoint(ctx); err != nil {
+				return err
+			}
+			return s.RunRetention(ctx)
+		})
+		if err != nil {
+			s.logger.Warnw("audit maintenance failed", "error", err)
+		}
+		return
+	}
 	if err := s.RunCheckpoint(ctx); err != nil {
 		s.logger.Warnw("audit checkpoint failed", "error", err)
 	}

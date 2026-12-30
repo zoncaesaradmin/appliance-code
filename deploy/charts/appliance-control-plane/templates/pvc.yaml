@@ -1,4 +1,4 @@
-{{- if and (eq (include "appliance-control-plane.aceSystemEnabled" .) "true") .Values.persistence.enabled }}
+{{- if and (eq (include "appliance-control-plane.aceSystemEnabled" .) "true") .Values.persistence.enabled (not .Values.blobStorage.distributed) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

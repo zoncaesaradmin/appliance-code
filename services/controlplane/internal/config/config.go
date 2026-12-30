@@ -67,6 +67,7 @@ type Config struct {
 	InferenceArchitecture    string                   `json:"inferenceArchitecture"`
 	WebUIEnabled             bool                     `json:"webUIEnabled"`
 	WebUIHealthURL           string                   `json:"webUIHealthURL"`
+	SharedControlPlaneState  bool                     `json:"sharedControlPlaneState"`
 	BlobStorageEndpoint      string                   `json:"blobStorageEndpoint"`
 	BlobStorageBucket        string                   `json:"blobStorageBucket"`
 	BlobStorageAccessKey     string                   `json:"blobStorageAccessKey"`
@@ -265,6 +266,13 @@ func applyEnv(cfg *Config, env map[string]string) error {
 		cfg.WebUIEnabled = b
 	}
 	str("WEBUI_HEALTH_URL", &cfg.WebUIHealthURL)
+	if v, ok := env[envPrefix+"SHARED_CONTROL_PLANE_STATE"]; ok {
+		enabled, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: SHARED_CONTROL_PLANE_STATE: %w", err)
+		}
+		cfg.SharedControlPlaneState = enabled
+	}
 	str("BLOB_STORAGE_ENDPOINT", &cfg.BlobStorageEndpoint)
 	str("BLOB_STORAGE_BUCKET", &cfg.BlobStorageBucket)
 	str("BLOB_STORAGE_ACCESS_KEY", &cfg.BlobStorageAccessKey)
@@ -453,6 +461,9 @@ func (c Config) Validate() error {
 		if c.FilesMaxUploadBytes <= 0 {
 			errs = append(errs, "filesMaxUploadBytes must be positive when the files capability is enabled")
 		}
+	}
+	if c.SharedControlPlaneState && c.Database.Driver != "postgres" {
+		errs = append(errs, "sharedControlPlaneState requires PostgreSQL")
 	}
 	archiveTarget := strings.ToLower(strings.TrimSpace(c.ConfigurationArchiveTarget))
 	if archiveTarget != "file" && archiveTarget != "s3" {

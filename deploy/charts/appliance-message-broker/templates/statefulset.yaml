@@ -1,3 +1,8 @@
+{{- if .Values.clustered }}
+{{- if or (ne (int .Values.replicaCount) 3) (ne (len .Values.nodeNames) 3) (empty .Values.storage.storageClassName) (empty .Values.image.digest) }}
+{{- fail "clustered NATS requires three enrolled servers, retained storage, and a pinned image digest" }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -5,7 +10,10 @@ metadata:
   labels:
     {{- include "appliance-message-broker.labels" . | nindent 4 }}
 spec:
-  serviceName: {{ include "appliance-message-broker.fullname" . }}
+  serviceName: {{ include "appliance-message-broker.fullname" . }}{{ if .Values.clustered }}-peers{{ end }}
+  {{- if .Values.clustered }}
+  podManagementPolicy: Parallel
+  {{- end }}
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
@@ -16,15 +24,36 @@ spec:
       labels:
         {{- include "appliance-message-broker.labels" . | nindent 8 }}
     spec:
+      {{- if .Values.clustered }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: {{ .Values.nodeNames | toJson }}
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: {{ include "appliance-message-broker.name" . }}
+                  app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
+        {{- if .Values.clustered }}
+        {{- toYaml (mergeOverwrite (deepCopy .Values.podSecurityContext) (dict "runAsUser" 10032 "runAsGroup" 10032 "fsGroup" 10032)) | nindent 8 }}
+        {{- else }}
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- end }}
       containers:
         - name: nats
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ else }}:{{ .Values.image.tag }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
             - nats-server
@@ -33,20 +62,30 @@ spec:
             - --jetstream
             - --store_dir=/data/jetstream
             - --http_port=8222
+          {{- if .Values.clustered }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+          {{- end }}
           ports:
+            {{- if .Values.clustered }}
+            - name: cluster
+              containerPort: 6222
+            {{- end }}
             - name: client
               containerPort: {{ .Values.service.port }}
             - name: monitor
               containerPort: 8222
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /healthz{{ if .Values.clustered }}?js-enabled-only=true{{ end }}
               port: monitor
             initialDelaySeconds: 3
             periodSeconds: 5
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: {{ ternary "/varz" "/healthz" .Values.clustered }}
               port: monitor
             periodSeconds: 10
           securityContext:
@@ -77,3 +116,17 @@ spec:
         resources:
           requests:
             storage: {{ .Values.storage.size }}
+
+{{- if .Values.clustered }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "appliance-message-broker.fullname" . }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "appliance-message-broker.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}

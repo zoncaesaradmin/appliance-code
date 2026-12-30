@@ -7,6 +7,7 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"os"
@@ -99,6 +100,50 @@ func (db *DB) WithTx(ctx context.Context, fn func(ctx context.Context) error) er
 	return db.withTx(ctx, nil, fn)
 }
 
+// WithLockedTask serializes database-backed lifecycle work across processes.
+// The lock belongs to the transaction and is released on commit, rollback,
+// connection loss, or primary failover. SQLite already serializes writes.
+func (db *DB) WithLockedTask(ctx context.Context, name string, fn func(context.Context) error) error {
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if db.postgres {
+			if _, err := db.q(ctx).ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "zon:"+name); err != nil {
+				return err
+			}
+		}
+		return fn(ctx)
+	})
+}
+
+type sessionKey struct{}
+
+// WithSessionTask protects a lifecycle operation that uses its own transaction
+// boundaries (including serializable configuration import). The dedicated
+// connection remains held until the whole operation completes.
+func (db *DB) WithSessionTask(ctx context.Context, name string, fn func(context.Context) error) error {
+	if !db.postgres {
+		return fn(ctx)
+	}
+	conn, err := db.sqlDB.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	key := "zon:" + name
+	if _, err = conn.ExecContext(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", key); err != nil {
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		return err
+	}
+	defer func() {
+		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := conn.ExecContext(unlockCtx, "SELECT pg_advisory_unlock(hashtextextended($1, 0))", key); err != nil {
+			// Never return a session holding a lock to the pool.
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+	}()
+	return fn(context.WithValue(ctx, sessionKey{}, conn))
+}
+
 // WithSerializableTx gives configuration capture and restore a stable
 // snapshot and rejects conflicting writes to that snapshot.
 func (db *DB) WithSerializableTx(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -115,7 +160,13 @@ func (db *DB) withTx(ctx context.Context, opts *sql.TxOptions, fn func(ctx conte
 		return fn(ctx)
 	}
 
-	tx, err := db.sqlDB.BeginTx(ctx, opts)
+	var tx *sql.Tx
+	var err error
+	if conn, ok := ctx.Value(sessionKey{}).(*sql.Conn); ok {
+		tx, err = conn.BeginTx(ctx, opts)
+	} else {
+		tx, err = db.sqlDB.BeginTx(ctx, opts)
+	}
 	if err != nil {
 		return fmt.Errorf("sqlite: beginning transaction: %w", err)
 	}
@@ -148,6 +199,8 @@ func (db *DB) q(ctx context.Context) querier {
 	var q querier
 	if tx, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
 		q = tx
+	} else if conn, ok := ctx.Value(sessionKey{}).(*sql.Conn); ok {
+		q = conn
 	} else {
 		q = db.sqlDB
 	}

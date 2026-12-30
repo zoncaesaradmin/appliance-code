@@ -566,11 +566,69 @@ ForwardAuth middleware name.
 {{- end }}
 {{- end -}}
 
-{{- /* All current application workloads have a qualified singleton contract.
-       The chart schema refuses other replica counts until a workload qualifies. */ -}}
+{{- /* Application replica bounds are enforced by the signed chart schema. */ -}}
 {{- define "appliance-control-plane.workloadReplicas" -}}
 {{- $override := get .root.Values.workloads .name | default dict -}}
 {{- get $override "replicas" | default 1 -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.workloadPlacement" -}}
+{{- $replicas := include "appliance-control-plane.workloadReplicas" . | int -}}
+{{- if gt $replicas 1 -}}
+{{- if not .root.Values.database.postgres.cnpg.enabled -}}
+{{- fail "multiple application replicas require CNPG" -}}
+{{- end -}}
+{{- $nodes := .root.Values.placement.replicaNodes -}}
+{{- if lt (len $nodes) $replicas -}}
+{{- fail (printf "workload %s requires at least %d eligible inventory servers" .name $replicas) -}}
+{{- end }}
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: {{ $nodes | toJson }}
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels:
+            {{- .labels | nindent 12 }}
+{{- else if and .pin .root.Values.placement.nodeName }}
+nodeSelector:
+  kubernetes.io/hostname: {{ .root.Values.placement.nodeName | quote }}
+{{- end -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.workloadStrategy" -}}
+{{- if gt (include "appliance-control-plane.workloadReplicas" . | int) 1 }}
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+{{- else if eq .name "ui-server" }}
+strategy:
+  type: Recreate
+{{- end -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.workloadDisruptionBudget" -}}
+{{- if gt (include "appliance-control-plane.workloadReplicas" . | int) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .deployment }}
+  namespace: {{ .namespace }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- .labels | nindent 6 }}
+{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.workloadResources" -}}

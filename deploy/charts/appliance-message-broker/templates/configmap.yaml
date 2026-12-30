@@ -7,3 +7,16 @@ metadata:
 data:
   nats.conf: |
     max_payload: {{ .Values.config.maxPayload }}
+    {{- if .Values.clustered }}
+    server_name: $POD_NAME
+    cluster {
+      name: zon-messaging
+      listen: 0.0.0.0:6222
+      routes: [
+      {{- $name := include "appliance-message-broker.fullname" . }}
+      {{- range $i := until (int .Values.replicaCount) }}
+        nats://{{ $name }}-{{ $i }}.{{ $name }}-peers.{{ $.Release.Namespace }}.svc.cluster.local:6222,
+      {{- end }}
+      ]
+    }
+    {{- end }}

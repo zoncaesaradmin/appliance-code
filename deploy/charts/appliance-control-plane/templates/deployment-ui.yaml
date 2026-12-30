@@ -8,8 +8,7 @@ metadata:
     {{- include "appliance-control-plane.uiLabels" . | nindent 4 }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
-  strategy:
-    type: Recreate
+  {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "ui-server") | nindent 2 }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.uiSelectorLabels" . | nindent 6 }}
@@ -19,7 +18,7 @@ spec:
         {{- include "appliance-control-plane.uiLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
-      {{- include "appliance-control-plane.podNodeName" . }}
+      {{- include "appliance-control-plane.workloadPlacement" (dict "root" . "name" "ui-server" "labels" (include "appliance-control-plane.uiSelectorLabels" .) "pin" true) | nindent 6 }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       {{- if .Values.priorityClassName }}
       priorityClassName: {{ .Values.priorityClassName }}
@@ -70,4 +69,5 @@ spec:
           hostPath:
             path: /data/zon/logs
             type: DirectoryOrCreate
+{{ include "appliance-control-plane.workloadDisruptionBudget" (dict "root" . "name" "ui-server" "deployment" (include "appliance-control-plane.uiServiceName" .) "namespace" (include "appliance-control-plane.appsNamespace" .) "labels" (include "appliance-control-plane.uiSelectorLabels" .)) }}
 {{- end }}

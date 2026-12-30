@@ -1,0 +1,206 @@
+package messaging
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	gen "appliance-code/sdk/golang/gen/messaging"
+	"github.com/nats-io/nats.go"
+)
+
+// TestJetStreamThreeMemberFailover uses the pinned broker executable when
+// supplied. No cluster, credentials, or network service outside localhost
+// is required.
+func TestJetStreamThreeMemberFailover(t *testing.T) {
+	binary := os.Getenv("ZON_TEST_NATS_SERVER")
+	if binary == "" {
+		t.Skip("set ZON_TEST_NATS_SERVER to the pinned nats-server executable")
+	}
+	dir := t.TempDir()
+	allocate := func() int {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := listener.Addr().(*net.TCPAddr).Port
+		listener.Close()
+		return port
+	}
+	var ports, routes [3]int
+	for i := range ports {
+		ports[i], routes[i] = allocate(), allocate()
+	}
+	var urls, routeURLs []string
+	for i := range ports {
+		urls = append(urls, fmt.Sprintf("nats://127.0.0.1:%d", ports[i]))
+		routeURLs = append(routeURLs, fmt.Sprintf("nats://127.0.0.1:%d", routes[i]))
+	}
+	var servers [3]*exec.Cmd
+	start := func(i int) {
+		cfg := fmt.Sprintf("server_name: node%d\nport: %d\njetstream {store_dir: %q}\ncluster { name: zon-test, listen: 127.0.0.1:%d, routes: [%s] }\n", i, ports[i], filepath.Join(dir, fmt.Sprint(i)), routes[i], strings.Join(routeURLs, ","))
+		path := filepath.Join(dir, fmt.Sprintf("node%d.conf", i))
+		if err := os.WriteFile(path, []byte(cfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+		log, err := os.Create(filepath.Join(dir, fmt.Sprintf("node%d-%d.log", i, time.Now().UnixNano())))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(binary, "-c", path)
+		cmd.Stdout, cmd.Stderr = log, log
+		if err := cmd.Start(); err != nil {
+			log.Close()
+			t.Fatal(err)
+		}
+		log.Close()
+		servers[i] = cmd
+	}
+	stop := func(i int) {
+		if servers[i] != nil {
+			_ = servers[i].Process.Kill()
+			_ = servers[i].Wait()
+			servers[i] = nil
+		}
+	}
+	defer func() {
+		for i := range servers {
+			stop(i)
+		}
+	}()
+	for i := range servers {
+		start(i)
+	}
+	eventually := func(label string, fn func() error) {
+		t.Helper()
+		deadline := time.Now().Add(45 * time.Second)
+		var err error
+		for time.Now().Before(deadline) {
+			if err = fn(); err == nil {
+				return
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		t.Fatalf("%s: %v", label, err)
+	}
+	var client *Client
+	eventually("connect", func() error {
+		var err error
+		client, err = Connect(Options{URL: strings.Join(urls, ","), Name: "ha-test", JetStream: true, Replicas: 3})
+		return err
+	})
+	defer client.Close()
+	spec := StreamSpec{Name: "system", Subjects: []string{"event.system.>"}}
+	eventually("replicated stream", func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return client.EnsureStream(ctx, spec)
+	})
+	publish := func(state string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return client.Publish(ctx, "event.system.ready", "ha-test", &gen.SystemEvent{Service: state, State: gen.SystemEvent_READY})
+	}
+	eventually("publish before failure", func() error { return publish("before") })
+	var leader int
+	eventually("all stream peers current", func() error {
+		info, err := client.js.StreamInfo(spec.Name)
+		if err != nil {
+			return err
+		}
+		if info.Cluster == nil || len(info.Cluster.Replicas) != 2 {
+			return fmt.Errorf("missing cluster peers")
+		}
+		for _, peer := range info.Cluster.Replicas {
+			if !peer.Current {
+				return fmt.Errorf("peer %s catching up", peer.Name)
+			}
+		}
+		_, err = fmt.Sscanf(info.Cluster.Leader, "node%d", &leader)
+		return err
+	})
+	sub, err := client.js.PullSubscribe("event.system.ready", "ha-durable", nats.BindStream(spec.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Unsubscribe()
+	messages, err := sub.Fetch(1, nats.MaxWait(5*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := messages[0].AckSync(); err != nil {
+		t.Fatal(err)
+	}
+	// The SDK's managed push consumer must survive an unsubscribe and
+	// reconnect. The client explicitly starts on the broker that will fail.
+	leaderClient, err := Connect(Options{URL: urls[leader], Name: "leader-client", JetStream: true, Replicas: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leaderClient.Close()
+	consume := func(want string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		delivered := false
+		err := leaderClient.Subscribe(ctx, "event.system.ready", "ha-sdk-durable", func(_ context.Context, message Message) error {
+			if message.Wire.GetSystemEvent().Service != want {
+				return fmt.Errorf("unexpected durable message")
+			}
+			delivered = true
+			cancel()
+			return nil
+		})
+		if delivered && ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("durable delivery: %w", err)
+	}
+	eventually("SDK durable consumer before failure", func() error { return consume("before") })
+	if _, err := leaderClient.js.ConsumerInfo(spec.Name, "ha-sdk-durable"); err != nil {
+		t.Fatalf("unsubscribe deleted durable: %v", err)
+	}
+	stop(leader)
+	eventually("publish after leader loss", func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return leaderClient.Publish(ctx, "event.system.ready", "ha-test", &gen.SystemEvent{Service: "during", State: gen.SystemEvent_READY})
+	})
+	eventually("SDK durable delivery after reconnect", func() error { return consume("during") })
+	eventually("readiness with one member offline", func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return client.Ready(ctx, spec)
+	})
+	eventually("durable delivery after leader loss", func() error {
+		messages, err := sub.Fetch(1, nats.MaxWait(time.Second))
+		if err != nil {
+			return err
+		}
+		return messages[0].AckSync()
+	})
+	start(leader)
+	eventually("restored replication", func() error {
+		info, err := client.js.StreamInfo(spec.Name)
+		if err != nil {
+			return err
+		}
+		if info.Cluster == nil || len(info.Cluster.Replicas) != 2 {
+			return fmt.Errorf("missing cluster peers")
+		}
+		for _, peer := range info.Cluster.Replicas {
+			if !peer.Current || peer.Offline {
+				return fmt.Errorf("peer %s catching up", peer.Name)
+			}
+		}
+		if info.State.Msgs < 2 {
+			return fmt.Errorf("lost stored messages")
+		}
+		return nil
+	})
+}

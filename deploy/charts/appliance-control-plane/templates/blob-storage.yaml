@@ -19,6 +19,7 @@ type: Opaque
 data:
   accessKey: {{ $accessKey }}
   secretKey: {{ $secretKey }}
+{{- if not .Values.blobStorage.distributed }}
 ---
 apiVersion: v1
 kind: PersistentVolume
@@ -45,6 +46,7 @@ spec:
   storageClassName: ""
   volumeName: appliance-blob-storage-data
   resources: {requests: {storage: {{ .Values.blobStorage.persistence.size | quote }}}}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -54,22 +56,66 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: blob-storage}
   ports: [{name: s3, port: 9000, targetPort: s3}]
+{{- if .Values.blobStorage.distributed }}
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: blob-storage-peers
+  namespace: {{ $ns }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app.kubernetes.io/name: blob-storage}
+  ports: [{name: s3, port: 9000, targetPort: s3}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
 metadata:
   name: blob-storage
   namespace: {{ $ns }}
 spec:
+  maxUnavailable: 1
+  selector: {matchLabels: {app.kubernetes.io/name: blob-storage}}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: {{ ternary "StatefulSet" "Deployment" .Values.blobStorage.distributed }}
+metadata:
+  name: blob-storage
+  namespace: {{ $ns }}
+spec:
+  {{- if .Values.blobStorage.distributed }}
+  {{- if ne (len .Values.placement.replicaNodes) 3 }}{{ fail "distributed blob storage requires three inventory nodes" }}{{ end }}
+  replicas: 3
+  serviceName: blob-storage-peers
+  podManagementPolicy: Parallel
+  {{- else }}
   replicas: 1
   strategy: {type: Recreate}
+  {{- end }}
   selector: {matchLabels: {app.kubernetes.io/name: blob-storage}}
   template:
     metadata:
       labels: {app.kubernetes.io/name: blob-storage}
     spec:
       automountServiceAccountToken: false
+      {{- if .Values.blobStorage.distributed }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: {{ .Values.placement.replicaNodes | toJson }}
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: {matchLabels: {app.kubernetes.io/name: blob-storage}}
+      {{- else }}
       {{- include "appliance-control-plane.podNodeName" . }}
+      {{- end }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
@@ -81,26 +127,59 @@ spec:
       # Ownership of /data/zon/blob-storage is prepared by zonctl EnsureOwnedDir
       # (UID 10009 / shared GID 20000). Do not add a root init container here:
       # ace-infra enforces Pod Security Admission restricted.
+      {{- if .Values.blobStorage.distributed }}
+      initContainers:
+        - name: verify-data-filesystem
+          image: {{ required "distributed blob storage requires the signed CNPG operand for filesystem verification" .Values.database.postgres.cnpg.imageReference }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args: ['test "$(stat -f -c %T /data)" = xfs']
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts: [{name: data, mountPath: /data, readOnly: true}]
+      {{- end }}
       containers:
         - name: blob-storage
           image: {{ .Values.blobStorage.image.repository }}{{ if .Values.blobStorage.image.digest }}@{{ .Values.blobStorage.image.digest }}{{ else }}:{{ .Values.blobStorage.image.tag }}{{ end }}
           imagePullPolicy: {{ .Values.blobStorage.image.pullPolicy }}
+          {{- if .Values.blobStorage.distributed }}
+          args: ["server", "http://blob-storage-{0...2}.blob-storage-peers.{{ $ns }}.svc.cluster.local:9000/data"]
+          {{- else }}
           args: ["server", "/data"]
+          {{- end }}
           ports: [{name: s3, containerPort: 9000}]
           env:
+            {{- if .Values.blobStorage.distributed }}
+            - name: MINIO_STORAGE_CLASS_STANDARD
+              value: "EC:1"
+            - name: MINIO_STORAGE_CLASS_RRS
+              value: "EC:1"
+            {{- end }}
             - name: MINIO_ROOT_USER
               valueFrom: {secretKeyRef: {name: {{ .Values.blobStorage.credentialsSecretName }}, key: accessKey}}
             - name: MINIO_ROOT_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ .Values.blobStorage.credentialsSecretName }}, key: secretKey}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
-          readinessProbe: {httpGet: {path: /minio/health/ready, port: s3}}
+          readinessProbe: {httpGet: {path: {{ ternary "/minio/health/cluster" "/minio/health/ready" .Values.blobStorage.distributed }}, port: s3}}
+          {{- if .Values.blobStorage.distributed }}
+          startupProbe: {httpGet: {path: /minio/health/live, port: s3}, periodSeconds: 5, failureThreshold: 60}
+          {{- end }}
           livenessProbe: {httpGet: {path: /minio/health/live, port: s3}}
           volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
       volumes:
+        {{- if not .Values.blobStorage.distributed }}
         - name: data
           persistentVolumeClaim: {claimName: {{ .Values.blobStorage.persistence.claimName }}}
+        {{- end }}
         - name: tmp
           emptyDir: {}
+  {{- if .Values.blobStorage.distributed }}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.blobStorage.storageClassName | quote }}
+        resources: {requests: {storage: {{ .Values.blobStorage.persistence.size | quote }}}}
+  {{- end }}
 ---
 # Pod-scoped only: the infrastructure namespace has no namespace-wide deny.
 apiVersion: networking.k8s.io/v1
@@ -116,7 +195,17 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ include "appliance-control-plane.namespace" . | quote }}}}
           podSelector: {matchLabels: {app.kubernetes.io/name: controlplane}}
       ports: [{protocol: TCP, port: 9000}]
+    {{- if .Values.blobStorage.distributed }}
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: blob-storage}}
+      ports: [{protocol: TCP, port: 9000}]
+    {{- end }}
   egress:
+    {{- if .Values.blobStorage.distributed }}
+    - to:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: blob-storage}}
+      ports: [{protocol: TCP, port: 9000}]
+    {{- end }}
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
       ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]

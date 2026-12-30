@@ -36,6 +36,8 @@ spec:
             {{- if and (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true") (eq .Values.applicationServices.identity.deliveryMode "event") }}
             - name: CAPP_MESSAGING_URL
               value: {{ include "appliance-control-plane.messagingURL" . | quote }}
+            - name: APPLIANCE_MESSAGING_REPLICAS
+              value: {{ .Values.messaging.replicas | quote }}
             - name: CAPP_OTP_DELIVERY_KEY
               valueFrom:
                 secretKeyRef:

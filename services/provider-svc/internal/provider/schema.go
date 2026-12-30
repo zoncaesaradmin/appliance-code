@@ -23,7 +23,7 @@ func EnsureSchema(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("read provider schema: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, string(schema)); err != nil {
+	if _, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:provider-schema', 0));`+"\n"+string(schema)); err != nil {
 		return fmt.Errorf("apply provider schema: %w", err)
 	}
 	return nil

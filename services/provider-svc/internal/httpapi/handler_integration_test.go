@@ -15,8 +15,14 @@ import (
 
 func TestProviderRoutesWithPersistence(t *testing.T) {
 	db := testdb.Start(t).Open(t, "")
-	if err := provider.EnsureSchema(t.Context(), db); err != nil {
-		t.Fatal(err)
+	startup := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { startup <- provider.EnsureSchema(t.Context(), db) }()
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-startup; err != nil {
+			t.Fatal(err)
+		}
 	}
 	store, err := provider.NewPostgresStore(db)
 	if err != nil {
@@ -53,6 +59,15 @@ func TestProviderRoutesWithPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := root + "/providers/" + created.ID
+	// The next replica must authorize and read the first replica's writes.
+	store, err = provider.NewPostgresStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err = New(Handler{Store: store, InternalAuth: strings.Repeat("s", 48)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct {
 		method, path, body string
 		want               int

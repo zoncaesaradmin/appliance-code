@@ -2,6 +2,7 @@
 package config
 
 import (
+	"appliance-code/sdk/golang/messaging"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,7 @@ type Config struct {
 	IdentityURL              string
 	IdentityKey              string
 	MessagingURL             string
+	MessagingReplicas        int
 	OTPDeliveryKey           []byte
 	OutreachKey              []byte
 	Channels                 []ChannelConfig
@@ -75,6 +77,10 @@ func Load(get func(string) string) (Config, error) {
 	c.IdentityURL = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_URL"))
 	c.IdentityKey = strings.TrimSpace(get("CAPP_APPLICATION_IDENTITY_KEY"))
 	c.MessagingURL = strings.TrimSpace(get("CAPP_MESSAGING_URL"))
+	c.MessagingReplicas, err = messaging.ReplicaFactor(get("APPLIANCE_MESSAGING_REPLICAS"))
+	if err != nil {
+		return Config{}, err
+	}
 	if c.MessagingURL != "" {
 		encodedKey := strings.TrimSpace(get("CAPP_OTP_DELIVERY_KEY"))
 		decodedKey, decodeErr := base64.StdEncoding.DecodeString(encodedKey)

@@ -60,8 +60,14 @@ func authProductionDDL(t *testing.T) string {
 
 func TestPrivatePostgresSerializesMembershipLimitsAcrossAccounts(t *testing.T) {
 	db := testdb.Start(t).Open(t, authProductionDDL(t))
-	if err := ensureSchema(t.Context(), db); err != nil {
-		t.Fatal(err)
+	startup := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { startup <- ensureSchema(t.Context(), db) }()
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-startup; err != nil {
+			t.Fatal(err)
+		}
 	}
 	const user = "22222222222222222222222222222222"
 	const account = identity.DefaultOperatorAccountID
@@ -85,9 +91,13 @@ func TestPrivatePostgresSerializesMembershipLimitsAcrossAccounts(t *testing.T) {
 	start := make(chan struct{})
 	results := make(chan error, len(zones))
 	for _, zone := range zones {
+		replica, err := identity.NewPostgresStore(db, []byte(strings.Repeat("k", 32)))
+		if err != nil {
+			t.Fatal(err)
+		}
 		go func() {
 			<-start
-			_, err := store.CreateZoneJoinRequest(t.Context(), user, zone.account, zone.id, identity.MembershipTypeResident, 12.9, 77.6, time.Now())
+			_, err := replica.CreateZoneJoinRequest(t.Context(), user, zone.account, zone.id, identity.MembershipTypeResident, 12.9, 77.6, time.Now())
 			results <- err
 		}()
 	}

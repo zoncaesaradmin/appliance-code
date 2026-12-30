@@ -15,6 +15,7 @@ import (
 
 	"appliance-code/services/controlplane/internal/audit"
 	"appliance-code/services/controlplane/internal/auditops"
+	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/storage"
 	"appliance-code/services/controlplane/internal/version"
 )
@@ -27,28 +28,44 @@ var (
 
 // Service owns active metadata loading, install, and rollback.
 type Service struct {
-	mu       sync.RWMutex
-	active   *Bundle
-	store    storage.MetadataBundleStore
-	db       storage.DB
-	audit    *audit.Recorder
-	auditOps *auditops.Service
-	dataDir  string
-	software string
-	now      func() time.Time
+	mu          sync.RWMutex
+	active      *Bundle
+	store       storage.MetadataBundleStore
+	db          storage.DB
+	audit       *audit.Recorder
+	auditOps    *auditops.Service
+	dataDir     string
+	software    string
+	now         func() time.Time
+	objectStore *blobstore.Client
+	cacheMu     sync.Mutex
 }
 
 func NewService(db storage.DB, store storage.MetadataBundleStore, recorder *audit.Recorder, auditOps *auditops.Service, dataDir string) (*Service, error) {
-	s := &Service{
-		db:       db,
-		store:    store,
-		audit:    recorder,
-		auditOps: auditOps,
-		dataDir:  dataDir,
-		software: version.Version,
-		now:      time.Now,
+	return newService(db, store, recorder, auditOps, dataDir, nil)
+}
+
+// NewSharedService retains uploaded metadata archives in the shared object
+// store and treats extracted bundles on each replica as immutable caches.
+func NewSharedService(db storage.DB, store storage.MetadataBundleStore, recorder *audit.Recorder, auditOps *auditops.Service, dataDir string, objects *blobstore.Client) (*Service, error) {
+	if objects == nil {
+		return nil, errors.New("metadatabundle: shared object store required")
 	}
-	if err := s.ensureActive(context.Background()); err != nil {
+	return newService(db, store, recorder, auditOps, dataDir, objects)
+}
+
+func newService(db storage.DB, store storage.MetadataBundleStore, recorder *audit.Recorder, auditOps *auditops.Service, dataDir string, objects *blobstore.Client) (*Service, error) {
+	s := &Service{
+		objectStore: objects,
+		db:          db,
+		store:       store,
+		audit:       recorder,
+		auditOps:    auditOps,
+		dataDir:     dataDir,
+		software:    version.Version,
+		now:         time.Now,
+	}
+	if err := storage.WithLockedTask(context.Background(), db, "controlplane-metadata", s.ensureActive); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -60,8 +77,15 @@ func (s *Service) Active() *Bundle {
 	return s.active
 }
 
-func (s *Service) ActiveBundle(context.Context) (*Bundle, error) {
-	return s.Active(), nil
+func (s *Service) ActiveBundle(ctx context.Context) (*Bundle, error) {
+	if s.objectStore == nil {
+		return s.Active(), nil
+	}
+	rec, err := s.store.GetMetadataBundle(ctx, "active")
+	if err != nil {
+		return nil, err
+	}
+	return s.loadRecord(ctx, rec)
 }
 
 func (s *Service) Status(ctx context.Context) (Status, error) {
@@ -118,6 +142,20 @@ func (s *Service) ValidateArchive(ctx context.Context, archivePath, signature st
 }
 
 func (s *Service) InstallArchive(ctx context.Context, actor audit.Actor, archivePath, signature string) (Status, ValidationResult, error) {
+	if s.objectStore == nil {
+		return s.installArchive(ctx, actor, archivePath, signature)
+	}
+	var status Status
+	var validation ValidationResult
+	err := storage.WithLockedTask(ctx, s.db, "controlplane-metadata", func(ctx context.Context) error {
+		var err error
+		status, validation, err = s.installArchive(ctx, actor, archivePath, signature)
+		return err
+	})
+	return status, validation, err
+}
+
+func (s *Service) installArchive(ctx context.Context, actor audit.Actor, archivePath, signature string) (Status, ValidationResult, error) {
 	validation, b, err := s.ValidateArchive(ctx, archivePath, signature)
 	if err != nil {
 		return Status{}, ValidationResult{}, err
@@ -129,28 +167,58 @@ func (s *Service) InstallArchive(ctx context.Context, actor audit.Actor, archive
 	if err != nil {
 		return Status{}, validation, err
 	}
-	destRoot := filepath.Join(s.dataDir, "metadata-bundles")
-	if err := os.MkdirAll(destRoot, 0o755); err != nil {
-		return Status{}, validation, err
-	}
-	dirName := DirectoryName(b.Manifest.Metadata.MetadataVersion)
-	dest := filepath.Join(destRoot, dirName)
-	_ = os.RemoveAll(dest)
-	extracted, err := ExtractArchive(archivePath, destRoot)
-	if err != nil {
-		return Status{}, validation, err
-	}
-	if filepath.Base(extracted) != dirName {
-		// normalize name
-		_ = os.RemoveAll(dest)
-		if err := os.Rename(extracted, dest); err != nil {
+	var dirName, extracted string
+	var loaded *Bundle
+	if s.objectStore != nil {
+		dirName = DirectoryName(b.Manifest.Metadata.MetadataVersion)
+		key, err := sharedMetadataKey(digest)
+		if err != nil {
 			return Status{}, validation, err
 		}
-		extracted = dest
-	}
-	loaded, err := LoadDirectory(extracted)
-	if err != nil {
-		return Status{}, validation, err
+		file, err := os.Open(archivePath)
+		if err != nil {
+			return Status{}, validation, err
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil {
+			return Status{}, validation, err
+		}
+		if info.Size() > maxSharedArchiveBytes {
+			return Status{}, validation, fmt.Errorf("metadatabundle: shared archive too large")
+		}
+		if _, err := s.objectStore.Put(ctx, key, file, info.Size(), "application/zstd"); err != nil {
+			return Status{}, validation, err
+		}
+		extracted = "s3:" + key
+		loaded, err = s.loadSharedArchive(ctx, digest, b.Manifest.Metadata.MetadataVersion)
+		if err != nil {
+			return Status{}, validation, err
+		}
+	} else {
+		destRoot := filepath.Join(s.dataDir, "metadata-bundles")
+		if err := os.MkdirAll(destRoot, 0o755); err != nil {
+			return Status{}, validation, err
+		}
+		dirName = DirectoryName(b.Manifest.Metadata.MetadataVersion)
+		dest := filepath.Join(destRoot, dirName)
+		_ = os.RemoveAll(dest)
+		extracted, err = ExtractArchive(archivePath, destRoot)
+		if err != nil {
+			return Status{}, validation, err
+		}
+		if filepath.Base(extracted) != dirName {
+			// normalize name
+			_ = os.RemoveAll(dest)
+			if err := os.Rename(extracted, dest); err != nil {
+				return Status{}, validation, err
+			}
+			extracted = dest
+		}
+		loaded, err = LoadDirectory(extracted)
+		if err != nil {
+			return Status{}, validation, err
+		}
 	}
 	err = s.db.WithTx(ctx, func(txCtx context.Context) error {
 		if current, err := s.store.GetMetadataBundle(txCtx, "active"); err == nil {
@@ -199,6 +267,19 @@ func (s *Service) InstallArchive(ctx context.Context, actor audit.Actor, archive
 }
 
 func (s *Service) Rollback(ctx context.Context, actor audit.Actor) (Status, error) {
+	if s.objectStore == nil {
+		return s.rollback(ctx, actor)
+	}
+	var status Status
+	err := storage.WithLockedTask(ctx, s.db, "controlplane-metadata", func(ctx context.Context) error {
+		var err error
+		status, err = s.rollback(ctx, actor)
+		return err
+	})
+	return status, err
+}
+
+func (s *Service) rollback(ctx context.Context, actor audit.Actor) (Status, error) {
 	prev, err := s.store.GetMetadataBundle(ctx, "previous")
 	if errors.Is(err, storage.ErrNotFound) {
 		return Status{}, fmt.Errorf("metadatabundle: no previous metadata bundle to roll back to")
@@ -209,7 +290,7 @@ func (s *Service) Rollback(ctx context.Context, actor audit.Actor) (Status, erro
 	if err := CompatibleWithSoftware(s.software, prev.MetadataVersion); err != nil {
 		return Status{}, err
 	}
-	loaded, err := LoadDirectory(prev.DirectoryPath)
+	loaded, err := s.loadRecord(ctx, prev)
 	if err != nil {
 		return Status{}, err
 	}
@@ -263,8 +344,12 @@ func (s *Service) ensureActive(ctx context.Context) error {
 		})
 	}
 	if rec, err := s.store.GetMetadataBundle(ctx, "active"); err == nil && rec.Signature != "development-only" {
-		b, err := LoadDirectory(rec.DirectoryPath)
-		if err == nil && b.Manifest.Metadata.MetadataVersion == rec.MetadataVersion && CompatibleWithSoftware(s.software, b.Manifest.Metadata.MetadataVersion) == nil {
+		b, err := s.loadRecord(ctx, rec)
+		compatible := CompatibleWithSoftware(s.software, rec.MetadataVersion) == nil
+		if s.objectStore != nil && compatible && err != nil && (rec.InstalledBy != "system" || strings.HasPrefix(rec.DirectoryPath, "s3:")) {
+			return err
+		}
+		if err == nil && b.Manifest.Metadata.MetadataVersion == rec.MetadataVersion && compatible {
 			s.active = b
 			return nil
 		}
@@ -282,7 +367,10 @@ func (s *Service) ensureActive(ctx context.Context) error {
 	// zonctl stages this exact signed metadata tree before the control plane is
 	// started. Runtime policy must never be regenerated from image content.
 	if b, err := LoadDirectory(dest); err == nil && CompatibleWithSoftware(s.software, b.Manifest.Metadata.MetadataVersion) == nil {
-		digest, _ := dirDigest(dest)
+		digest, err := dirDigest(dest)
+		if err != nil {
+			return err
+		}
 		rec := storage.MetadataBundleRecord{
 			Slot:            "active",
 			MetadataVersion: b.Manifest.Metadata.MetadataVersion,

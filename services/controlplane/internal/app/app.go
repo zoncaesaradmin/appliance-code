@@ -63,13 +63,17 @@ func New(cfg config.Config, logger, processLogger logging.Logger) (*App, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := importBootstrapConfiguration(context.Background(), cfg.BootstrapConfigurationPayloadPath, services.Configuration); err != nil {
+	if err := storage.WithSessionTask(context.Background(), services.DB, "controlplane-bootstrap-configuration", func(ctx context.Context) error {
+		if err := importBootstrapConfiguration(ctx, cfg.BootstrapConfigurationPayloadPath, services.Configuration); err != nil {
+			return err
+		}
+		if _, err := services.Configuration.ReconcileLatest(ctx); err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return fmt.Errorf("reconcile persisted configuration: %w", err)
+		}
+		return nil
+	}); err != nil {
 		services.DB.Close()
 		return nil, err
-	}
-	if _, err := services.Configuration.ReconcileLatest(context.Background()); err != nil && !errors.Is(err, storage.ErrNotFound) {
-		services.DB.Close()
-		return nil, fmt.Errorf("reconcile persisted configuration: %w", err)
 	}
 	proxyRegistrations := httpapi.RegistrationsFromRegistry(cfg.ServiceRegistry)
 	if err := configureFileProxyCredentials(cfg, services.Modules, proxyRegistrations); err != nil {

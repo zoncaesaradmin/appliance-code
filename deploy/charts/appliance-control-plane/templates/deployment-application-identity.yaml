@@ -8,6 +8,7 @@ metadata:
     {{- include "appliance-control-plane.applicationIdentityLabels" . | nindent 4 }}
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "application-identity") }}
+  {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "application-identity") | nindent 2 }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.applicationIdentitySelectorLabels" . | nindent 6 }}
@@ -17,6 +18,7 @@ spec:
         {{- include "appliance-control-plane.applicationIdentityLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- include "appliance-control-plane.workloadPlacement" (dict "root" . "name" "application-identity" "labels" (include "appliance-control-plane.applicationIdentitySelectorLabels" .) "pin" false) | nindent 6 }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       securityContext:
         {{- toYaml .Values.applicationServices.identity.podSecurityContext | nindent 8 }}
@@ -102,4 +104,5 @@ spec:
           configMap:
             name: approval-policy
             defaultMode: 0440
+{{ include "appliance-control-plane.workloadDisruptionBudget" (dict "root" . "name" "application-identity" "deployment" (include "appliance-control-plane.identityName" .) "namespace" (include "appliance-control-plane.appsNamespace" .) "labels" (include "appliance-control-plane.applicationIdentitySelectorLabels" .)) }}
 {{- end }}

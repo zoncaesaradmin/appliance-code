@@ -23,7 +23,10 @@ type simpleJSONSchemaField struct {
 }
 
 func (s *Service) InvokeAutomation(ctx context.Context, actor audit.Actor, automationID string, input []byte) (AutomationInvokeResult, error) {
-	bundle := s.Active()
+	bundle, err := s.ActiveBundle(ctx)
+	if err != nil {
+		return AutomationInvokeResult{}, err
+	}
 	if bundle == nil || bundle.DebugTools == nil {
 		return AutomationInvokeResult{}, ErrNotFound
 	}

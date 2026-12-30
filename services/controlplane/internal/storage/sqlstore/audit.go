@@ -31,7 +31,7 @@ func (s *AuditStore) Append(ctx context.Context, event storage.AuditEvent) error
 	if event.OccurredAt.IsZero() {
 		event.OccurredAt = time.Now().UTC()
 	}
-	return s.db.WithTx(ctx, func(ctx context.Context) error {
+	return s.db.WithLockedTask(ctx, "controlplane-audit-chain", func(ctx context.Context) error {
 		var lastSeq int64
 		var lastHash []byte
 		row := s.db.q(ctx).QueryRowContext(ctx, `SELECT sequence, hash FROM audit_events ORDER BY sequence DESC LIMIT 1`)

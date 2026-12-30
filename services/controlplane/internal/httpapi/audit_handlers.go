@@ -161,7 +161,7 @@ func (h *AuditHandlers) GetExport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuditHandlers) GetExportContent(w http.ResponseWriter, r *http.Request) {
-	path, err := h.Ops.ExportContentPath(r.Context(), r.PathValue("id"))
+	path, cleanup, err := h.Ops.OpenExportContent(r.Context(), r.PathValue("id"))
 	if errors.Is(err, storage.ErrNotFound) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "Audit export not found", "")
 		return
@@ -174,6 +174,7 @@ func (h *AuditHandlers) GetExportContent(w http.ResponseWriter, r *http.Request)
 		WriteProblem(w, r, http.StatusInternalServerError, "internal_error", "Internal server error", "")
 		return
 	}
+	defer cleanup()
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, path)

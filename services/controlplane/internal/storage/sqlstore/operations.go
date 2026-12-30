@@ -98,3 +98,22 @@ func nullableString(s string) any {
 	}
 	return s
 }
+
+// IncompleteOperations returns durable jobs that can be resumed after a process
+// restart. Workers acquire an operation-specific database lock before running.
+func (s *OperationsStore) IncompleteOperations(ctx context.Context, kind storage.OperationKind) ([]string, error) {
+	rows, err := s.db.q(ctx).QueryContext(ctx, "SELECT id FROM operations WHERE kind = ? AND status IN ('pending', 'running') ORDER BY created_at LIMIT 100", string(kind))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

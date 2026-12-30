@@ -27,6 +27,11 @@ var buildVersion = "development"
 
 func loadConfig(get func(string) string) (config, error) {
 	c := config{environment: strings.TrimSpace(get("AUTH_SERVICE_ENV")), address: strings.TrimSpace(get("AUTH_SERVICE_LISTEN_ADDR")), databaseURL: strings.TrimSpace(get("AUTH_SERVICE_DATABASE_URL")), origin: strings.TrimSpace(get("AUTH_SERVICE_ORIGIN")), providerOrigin: strings.TrimSpace(get("AUTH_SERVICE_PROVIDER_ORIGIN")), socketParent: strings.TrimSpace(get("AUTH_SERVICE_OTP_SOCKET_PARENT")), deliveryMode: strings.TrimSpace(get("AUTH_SERVICE_OTP_DELIVERY_MODE")), messagingURL: strings.TrimSpace(get("AUTH_SERVICE_MESSAGING_URL")), otpKey: strings.TrimSpace(get("AUTH_SERVICE_OTP_KEY")), rateKey: strings.TrimSpace(get("AUTH_SERVICE_RATE_KEY")), deliveryKey: strings.TrimSpace(get("AUTH_SERVICE_DELIVERY_KEY"))}
+	replicas, err := messaging.ReplicaFactor(get("APPLIANCE_MESSAGING_REPLICAS"))
+	if err != nil {
+		return config{}, err
+	}
+	c.messagingReplicas = replicas
 	if c.environment == "" {
 		c.environment = "local"
 	}
@@ -112,10 +117,10 @@ func (s eventSender) SendOTP(ctx context.Context, r otpRequest) error {
 	}
 	return s.client.Publish(ctx, "event.identity.otp.requested", "auth-service", &gen.IdentityEvent{Type: gen.IdentityEvent_OTP_REQUESTED, ChallengeId: r.ChallengeID, Phone: r.Phone, Factor: r.Factor, DeliveryChannels: channels, Purpose: r.Purpose, OriginChannel: r.OriginChannel, Audience: r.Audience, OperatorAccountId: r.OperatorAccountID, EncryptedCode: encrypted, ExpiresAt: timestamppb.New(r.ExpiresAt)})
 }
-func connectMessaging(ctx context.Context, url string) (*messaging.Client, error) {
+func connectMessaging(ctx context.Context, url string, replicas int) (*messaging.Client, error) {
 	var client *messaging.Client
 	err := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}.Wait(ctx, func(ctx context.Context) error {
-		candidate, err := messaging.Connect(messaging.Options{URL: url, Name: "auth-service", JetStream: true, Timeout: 5 * time.Second})
+		candidate, err := messaging.Connect(messaging.Options{URL: url, Replicas: replicas, Name: "auth-service", JetStream: true, Timeout: 5 * time.Second})
 		if err != nil {
 			return err
 		}
@@ -132,7 +137,7 @@ func connectMessaging(ctx context.Context, url string) (*messaging.Client, error
 }
 func waitAuthSchema(ctx context.Context, db *sql.DB) error {
 	return servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}.Wait(ctx, func(ctx context.Context) error {
-		_, err := db.ExecContext(ctx, authSchemaSQL)
+		_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:identity-schema', 0));`+"\n"+authSchemaSQL)
 		return err
 	}, func(err error, retryIn time.Duration) {
 		fmt.Fprintf(os.Stderr, "{\"level\":\"warn\",\"service\":\"auth-service\",\"event\":\"database_unavailable\",\"retry_in\":%q,\"error\":%q}\n", retryIn.String(), err.Error())
@@ -229,7 +234,7 @@ func main() {
 	}
 	var messagingClient *messaging.Client
 	if c.deliveryMode == "event" {
-		messagingClient, err = connectMessaging(ctx, c.messagingURL)
+		messagingClient, err = connectMessaging(ctx, c.messagingURL, c.messagingReplicas)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "auth messaging: ", err)
 			os.Exit(1)

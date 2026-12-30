@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	gen "appliance-code/sdk/golang/gen/messaging"
@@ -33,11 +34,26 @@ type Options struct {
 	Name      string
 	Timeout   time.Duration
 	JetStream bool
+	Replicas  int
 }
 
 type Client struct {
-	conn *nats.Conn
-	js   nats.JetStreamContext
+	conn     *nats.Conn
+	js       nats.JetStreamContext
+	replicas int
+}
+
+// ReplicaFactor parses the shared deployment setting. Omitted settings retain
+// the singleton contract for existing installations.
+func ReplicaFactor(raw string) (int, error) {
+	switch strings.TrimSpace(raw) {
+	case "", "1":
+		return 1, nil
+	case "3":
+		return 3, nil
+	default:
+		return 0, fmt.Errorf("messaging: replica factor must be 1 or 3")
+	}
 }
 
 func Connect(opts Options) (*Client, error) {
@@ -50,11 +66,17 @@ func Connect(opts Options) (*Client, error) {
 	if opts.Timeout == 0 {
 		opts.Timeout = 5 * time.Second
 	}
-	conn, err := nats.Connect(opts.URL, nats.Name(opts.Name), nats.Timeout(opts.Timeout))
+	if opts.Replicas == 0 {
+		opts.Replicas = 1
+	}
+	if opts.Replicas != 1 && opts.Replicas != 3 {
+		return nil, errors.New("messaging: replica factor must be 1 or 3")
+	}
+	conn, err := nats.Connect(opts.URL, nats.Name(opts.Name), nats.Timeout(opts.Timeout), nats.MaxReconnects(-1))
 	if err != nil {
 		return nil, fmt.Errorf("messaging: connect: %w", err)
 	}
-	client := &Client{conn: conn}
+	client := &Client{conn: conn, replicas: opts.Replicas}
 	if opts.JetStream {
 		client.js, err = conn.JetStream()
 		if err != nil {
@@ -81,27 +103,29 @@ func (c *Client) EnsureStream(ctx context.Context, spec StreamSpec) error {
 	if spec.MaxAge == 0 {
 		spec.MaxAge = 7 * 24 * time.Hour
 	}
-	if info, err := c.js.StreamInfo(spec.Name, nats.Context(ctx)); err == nil {
-		if !hasSubjects(info.Config.Subjects, spec.Subjects) {
-			return fmt.Errorf("messaging: stream %s exists without required subjects", spec.Name)
+	info, err := c.js.StreamInfo(spec.Name, nats.Context(ctx))
+	if errors.Is(err, nats.ErrStreamNotFound) {
+		info, err = c.js.AddStream(&nats.StreamConfig{Name: spec.Name, Subjects: spec.Subjects, Storage: nats.FileStorage, MaxAge: spec.MaxAge, Retention: nats.LimitsPolicy, Replicas: c.replicas}, nats.Context(ctx))
+		if errors.Is(err, nats.ErrStreamNameAlreadyInUse) {
+			info, err = c.js.StreamInfo(spec.Name, nats.Context(ctx))
 		}
-		return nil
-	} else if !errors.Is(err, nats.ErrStreamNotFound) {
-		return fmt.Errorf("messaging: inspect stream %s: %w", spec.Name, err)
-	}
-	_, err := c.js.AddStream(&nats.StreamConfig{Name: spec.Name, Subjects: spec.Subjects, Storage: nats.FileStorage, MaxAge: spec.MaxAge, Retention: nats.LimitsPolicy}, nats.Context(ctx))
-	if errors.Is(err, nats.ErrStreamNameAlreadyInUse) {
-		info, inspectErr := c.js.StreamInfo(spec.Name, nats.Context(ctx))
-		if inspectErr != nil {
-			return fmt.Errorf("messaging: inspect concurrently-created stream %s: %w", spec.Name, inspectErr)
-		}
-		if !hasSubjects(info.Config.Subjects, spec.Subjects) {
-			return fmt.Errorf("messaging: stream %s exists without required subjects", spec.Name)
-		}
-		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("messaging: ensure stream %s: %w", spec.Name, err)
+	}
+	if !hasSubjects(info.Config.Subjects, spec.Subjects) {
+		return fmt.Errorf("messaging: stream %s exists without required subjects", spec.Name)
+	}
+	if info.Config.Replicas != c.replicas {
+		// Never silently downgrade a durable stream.
+		if info.Config.Replicas != 1 || c.replicas != 3 {
+			return fmt.Errorf("messaging: stream %s has %d replicas, expected %d", spec.Name, info.Config.Replicas, c.replicas)
+		}
+		config := info.Config
+		config.Replicas = c.replicas
+		if _, err := c.js.UpdateStream(&config, nats.Context(ctx)); err != nil {
+			return fmt.Errorf("messaging: replicate stream %s: %w", spec.Name, err)
+		}
 	}
 	return nil
 }
@@ -130,6 +154,13 @@ func (c *Client) Ready(ctx context.Context, spec StreamSpec) error {
 	if !hasSubjects(info.Config.Subjects, spec.Subjects) {
 		return fmt.Errorf("messaging: stream %s exists without required subjects", spec.Name)
 	}
+	if info.Config.Replicas != c.replicas {
+		return fmt.Errorf("messaging: stream %s has %d replicas, expected %d", spec.Name, info.Config.Replicas, c.replicas)
+	}
+	if c.replicas == 3 && (info.Cluster == nil || info.Cluster.Leader == "") {
+		return fmt.Errorf("messaging: stream %s has no leader", spec.Name)
+	}
+
 	return nil
 }
 
@@ -176,7 +207,25 @@ func (c *Client) Subscribe(ctx context.Context, subject, durable string, handler
 	if durable == "" {
 		return errors.New("messaging: durable name is required")
 	}
-	consumer, err := c.js.SubscribeSync(subject, nats.Durable(durable), nats.ManualAck())
+	// Bind to an explicitly managed durable so Unsubscribe during a
+	// reconnect or process shutdown cannot delete pending deliveries.
+	stream, err := c.js.StreamNameBySubject(subject, nats.Context(ctx))
+	if err != nil {
+		return fmt.Errorf("messaging: find stream: %w", err)
+	}
+	info, err := c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+	if errors.Is(err, nats.ErrConsumerNotFound) {
+		info, err = c.js.AddConsumer(stream, &nats.ConsumerConfig{
+			Durable: durable, DeliverSubject: nats.NewInbox(), AckPolicy: nats.AckExplicitPolicy, FilterSubject: subject,
+		}, nats.Context(ctx))
+	}
+	if err != nil {
+		return fmt.Errorf("messaging: ensure durable consumer: %w", err)
+	}
+	if info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy {
+		return fmt.Errorf("messaging: durable %s has incompatible configuration", durable)
+	}
+	consumer, err := c.js.SubscribeSync(subject, nats.Bind(stream, durable), nats.ManualAck())
 	if err != nil {
 		return fmt.Errorf("messaging: subscribe: %w", err)
 	}

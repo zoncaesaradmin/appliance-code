@@ -82,6 +82,7 @@ fullnameOverride: ""
 
 messaging:
   url: ""
+  replicas: 1
 
 namespace:
   # The installer may pre-create the namespace with its own Pod Security
@@ -325,6 +326,8 @@ files:
   transferTimeout: 30m
 
 blobStorage:
+  distributed: false
+  storageClassName: zon-blob-ha
   # The local foundation service is S3-compatible in ace-infra. Cloud
   # deployments replace this endpoint and secret without changing object keys.
   endpoint: http://blob-storage.ace-infra.svc.cluster.local:9000
@@ -787,3 +790,5 @@ priorityClassName: ""
 # WaitForFirstConsumer PVCs such as controlplane-data can bind.
 placement:
   nodeName: ""
+  # Signed installer supplies eligible, preloaded CNPG server hostnames.
+  replicaNodes: []

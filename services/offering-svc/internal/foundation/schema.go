@@ -18,7 +18,7 @@ func EnsureSchema(ctx context.Context, db *sql.DB, omittedCatalogSlugs ...string
 	if db == nil {
 		return fmt.Errorf("offering schema: database is nil")
 	}
-	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
+	if _, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:offering-schema', 0));`+"\n"+schemaSQL); err != nil {
 		return fmt.Errorf("offering schema: create tables: %w", err)
 	}
 	if err := seedCatalog(ctx, db, omittedCatalogSlugs); err != nil {
@@ -37,6 +37,9 @@ func seedCatalog(ctx context.Context, db *sql.DB, omitted []string) error {
 		return fmt.Errorf("offering catalog: begin seed: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:offering-schema', 0))`); err != nil {
+		return fmt.Errorf("offering catalog: lock seed: %w", err)
+	}
 	for _, item := range items {
 		if slices.Contains(omitted, item.Slug) {
 			continue

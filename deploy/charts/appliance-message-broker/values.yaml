@@ -1,8 +1,11 @@
 replicaCount: 1
+clustered: false
+nodeNames: []
 
 image:
   repository: registry.local/nats
   tag: bundled
+  digest: ""
   pullPolicy: IfNotPresent
 
 # Installer-injected LAN registry pull credentials (see zonctl image-pull).

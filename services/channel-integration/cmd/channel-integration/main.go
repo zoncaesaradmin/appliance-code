@@ -145,7 +145,7 @@ func runOTPDelivery(ctx context.Context, c config.Config, senders map[string]*me
 	for ctx.Err() == nil {
 		var client *messaging.Client
 		err := policy.Wait(ctx, func(attemptCtx context.Context) error {
-			candidate, err := messaging.Connect(messaging.Options{URL: c.MessagingURL, Name: "channel-integration", JetStream: true, Timeout: 5 * time.Second})
+			candidate, err := messaging.Connect(messaging.Options{URL: c.MessagingURL, Replicas: c.MessagingReplicas, Name: "channel-integration", JetStream: true, Timeout: 5 * time.Second})
 			if err != nil {
 				return err
 			}

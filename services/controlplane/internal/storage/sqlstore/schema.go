@@ -25,10 +25,12 @@ func (db *DB) EnsureSchema(ctx context.Context) error {
 	if db.postgres {
 		sql = postgresSchemaSQL(sql)
 	}
-	if _, err := db.sqlDB.ExecContext(ctx, sql); err != nil {
-		return fmt.Errorf("schema: initialize current schema: %w", err)
-	}
-	return nil
+	return db.WithLockedTask(ctx, "controlplane-schema", func(ctx context.Context) error {
+		if _, err := db.q(ctx).ExecContext(ctx, sql); err != nil {
+			return fmt.Errorf("schema: initialize current schema: %w", err)
+		}
+		return nil
+	})
 }
 
 // postgresSchemaSQL converts the SQLite-oriented current schema to the

@@ -114,7 +114,7 @@ func New(db *sql.DB, effects map[string]Effect) (*Store, error) {
 }
 
 func EnsureSchema(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, schema)
+	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:offering-schema', 0));`+"\n"+schema)
 	return err
 }
 

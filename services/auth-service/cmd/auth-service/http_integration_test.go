@@ -20,7 +20,17 @@ func TestPrivatePostgresHTTPAuthentication(t *testing.T) {
 	cluster := testdb.Start(t)
 	for _, flow := range []authFlow{{PathPrefix: "/api/provider/v1/auth/", ChannelID: providerChannelID, Audience: "provider", CookieName: providerSessionCookieName, Origin: "https://provider.fixture"}, {PathPrefix: "/api/app/v1/auth/", ChannelID: appChannelID, Audience: "customer", CookieName: appSessionCookieName, Origin: "https://app.fixture"}} {
 		t.Run(flow.Audience, func(t *testing.T) {
-			db := cluster.Open(t, authSchemaSQL)
+			db := cluster.Open(t, "")
+			// Two replicas may initialize on a fresh database at the same time.
+			startup := make(chan error, 2)
+			for i := 0; i < 2; i++ {
+				go func() { startup <- waitAuthSchema(t.Context(), db) }()
+			}
+			for i := 0; i < 2; i++ {
+				if err := <-startup; err != nil {
+					t.Fatal(err)
+				}
+			}
 			inbox := newLocalInbox()
 			ready := new(atomic.Bool)
 			ready.Store(true)
@@ -61,6 +71,11 @@ func TestPrivatePostgresHTTPAuthentication(t *testing.T) {
 				t.Fatal(err)
 			}
 			payload := `{"challenge_id":"` + challenge.ID + `","code":"` + code + `"}`
+			// Simulate loss of the issuing replica: the other HTTP handler gets
+			// only the shared database and keys, without its local OTP inbox.
+			h.store = newAuthStore(db, []byte(strings.Repeat("r", 32)))
+			h.inbox = newLocalInbox()
+			h.sender = localSender{inbox: h.inbox}
 			other := appFlow(h)
 			if flow.Audience == "customer" {
 				other = providerFlow(h)

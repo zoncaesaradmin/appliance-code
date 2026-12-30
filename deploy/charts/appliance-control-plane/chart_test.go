@@ -1658,3 +1658,65 @@ func TestWorkloadOverrideRejectsUnqualifiedReplicaCount(t *testing.T) {
 		t.Fatalf("expected unsafe replica count to fail: %s", out)
 	}
 }
+
+func TestDistributedApplicationReplicas(t *testing.T) {
+	args := append(cnpgRenderArgs(3),
+		"--set", "placement.nodeName=server-a,placement.replicaNodes={server-a,server-b,server-c}",
+		"--set", "config.enabledCapabilities={base,commerce,provider-management,application-identity,application-auth}",
+		"--set", "applicationServices.auth.enabled=true,applicationServices.identity.enabled=true,applicationServices.providerSvc.enabled=true,applicationServices.offeringSvc.enabled=true",
+		"--set", "applicationServices.auth.deliveryMode=event",
+		"--set", "workloads.ui-server.replicas=2,workloads.auth-service.replicas=2,workloads.application-identity.replicas=3,workloads.provider-svc.replicas=2,workloads.offering-svc.replicas=2")
+	docs := renderChart(t, args...)
+	for name, count := range map[string]int{"ui-server": 2, "auth-service": 2, "identity": 3, "provider-svc": 2, "offering-svc": 2} {
+		d := findByKindAndName(docs, "Deployment", name)
+		if d == nil || at(d, "spec", "replicas") != count {
+			t.Fatalf("wrong replicas for %s: %v", name, d)
+		}
+		if at(d, "spec", "template", "spec", "nodeSelector") != nil {
+			t.Fatalf("%s remains pinned to one host", name)
+		}
+		if at(d, "spec", "template", "spec", "affinity", "podAntiAffinity", "requiredDuringSchedulingIgnoredDuringExecution") == nil || at(d, "spec", "template", "spec", "affinity", "nodeAffinity", "requiredDuringSchedulingIgnoredDuringExecution") == nil {
+			t.Fatalf("%s missing hard placement", name)
+		}
+		if at(d, "spec", "strategy", "rollingUpdate", "maxSurge") != 0 || at(d, "spec", "strategy", "rollingUpdate", "maxUnavailable") != 1 {
+			t.Fatalf("%s has unsafe rolling strategy", name)
+		}
+		pdb := findByKindAndName(docs, "PodDisruptionBudget", name)
+		if pdb == nil || at(pdb, "spec", "maxUnavailable") != 1 {
+			t.Fatalf("%s missing PDB", name)
+		}
+	}
+	cp := findByKindAndName(docs, "Deployment", controlPlaneDeploymentName)
+	if at(cp, "spec", "replicas") != 1 || at(cp, "spec", "template", "spec", "nodeSelector", "kubernetes.io/hostname") != "server-a" {
+		t.Fatal("singleton placement changed")
+	}
+}
+
+func TestClusteredInfrastructureAndControlPlane(t *testing.T) {
+	docs := renderChart(t, append(cnpgRenderArgs(3),
+		"--set", "placement.nodeName=server-a,placement.replicaNodes={server-a,server-b,server-c}",
+		"--set", "blobStorage.distributed=true,messaging.replicas=3,workloads.controlplane.replicas=2")...)
+	cp := findByKindAndName(docs, "Deployment", controlPlaneDeploymentName)
+	if cp == nil || at(cp, "spec", "replicas") != 2 || at(cp, "spec", "template", "spec", "affinity", "podAntiAffinity", "requiredDuringSchedulingIgnoredDuringExecution") == nil {
+		t.Fatal("control plane is not distributed")
+	}
+	if findByKindAndName(docs, "PersistentVolumeClaim", controlPlaneDeploymentName+"-data") != nil {
+		t.Fatal("control plane still requires singleton PVC")
+	}
+	blob := findByKindAndName(docs, "StatefulSet", "blob-storage")
+	if blob == nil || at(blob, "spec", "replicas") != 3 || at(blob, "spec", "podManagementPolicy") != "Parallel" {
+		t.Fatal("distributed blob provider missing")
+	}
+	if findByKindAndName(docs, "Deployment", "blob-storage") != nil {
+		t.Fatal("singleton blob provider also rendered")
+	}
+	peers := findByKindAndName(docs, "Service", "blob-storage-peers")
+	if peers == nil || at(peers, "spec", "publishNotReadyAddresses") != true {
+		t.Fatal("blob peer discovery missing")
+	}
+	for _, name := range []string{"blob-storage", controlPlaneDeploymentName} {
+		if findByKindAndName(docs, "PodDisruptionBudget", name) == nil {
+			t.Fatalf("missing budget for %s", name)
+		}
+	}
+}

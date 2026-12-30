@@ -7,11 +7,13 @@ metadata:
   labels:
     {{- include "appliance-control-plane.labels" . | nindent 4 }}
 spec:
-  # The chart schema retains the qualified singleton configuration while
-  # control-plane storage and concurrent lifecycle operations are qualified.
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
-  strategy:
-    type: Recreate
+  {{- if gt (include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") | int) 1 }}
+  {{- if or (not .Values.blobStorage.distributed) (ne (int .Values.messaging.replicas) 3) }}{{ fail "control-plane replicas require clustered messaging and distributed blob storage" }}{{ end }}
+  {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "controlplane") | nindent 2 }}
+  {{- else }}
+  strategy: {type: Recreate}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "appliance-control-plane.selectorLabels" . | nindent 6 }}
@@ -22,7 +24,7 @@ spec:
     spec:
       serviceAccountName: {{ include "appliance-control-plane.serviceAccountName" . }}
       automountServiceAccountToken: {{ or .Values.serviceAccount.automountServiceAccountToken (eq (include "appliance-control-plane.serviceAccountTokenRequired" .) "true") }}
-      {{- include "appliance-control-plane.podNodeName" . }}
+      {{- include "appliance-control-plane.workloadPlacement" (dict "root" . "name" "controlplane" "pin" true "labels" (include "appliance-control-plane.selectorLabels" .)) | nindent 6 }}
       {{- include "appliance-control-plane.imagePullSecrets" . | nindent 6 }}
       {{- if .Values.priorityClassName }}
       priorityClassName: {{ .Values.priorityClassName }}
@@ -109,6 +111,9 @@ spec:
               mountPath: {{ .Values.persistence.dataDir }}
             - name: metadata-bundles
               mountPath: {{ .Values.persistence.dataDir }}/metadata-bundles
+              {{- if .Values.blobStorage.distributed }}
+              readOnly: true
+              {{- end }}
             {{- end }}
             - name: keys
               mountPath: {{ .Values.persistence.dataDir }}/keys
@@ -136,8 +141,12 @@ spec:
             type: DirectoryOrCreate
         {{- if .Values.persistence.enabled }}
         - name: data
+          {{- if .Values.blobStorage.distributed }}
+          emptyDir: {}
+          {{- else }}
           persistentVolumeClaim:
             claimName: {{ include "appliance-control-plane.fullname" . }}-data
+          {{- end }}
         - name: metadata-bundles
           hostPath:
             path: {{ .Values.persistence.metadataBundlesHostPath }}
@@ -176,4 +185,5 @@ spec:
               - key: token
                 path: token
         {{- end }}
+{{- include "appliance-control-plane.workloadDisruptionBudget" (dict "root" . "name" "controlplane" "deployment" (include "appliance-control-plane.fullname" .) "namespace" (include "appliance-control-plane.namespace" .) "labels" (include "appliance-control-plane.selectorLabels" .)) }}
 {{- end }}

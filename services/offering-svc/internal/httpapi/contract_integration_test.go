@@ -207,6 +207,20 @@ func TestOfferingHTTPContract(t *testing.T) {
 	}
 	enable := string(payload)
 	success("PUT", "/api/operator/v1/offerings", enable, "operator", 200)
+	// Switch to an independently initialized store and handler; repeated
+	// requests and optimistic versions must still see the committed state.
+	f, err = foundation.NewPostgresStoreWithPolicy(db, contractDirectory{}, nil, manualPolicy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = commerce.NewPostgresStore(db, f, zones)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err = New(Handler{CustomerAccess: admission, Catalog: f, Participation: f, Listings: c, Orders: c, Menus: c, Advertisements: c, ChannelID: "test-web"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	request("PUT", "/api/operator/v1/offerings", enable, "operator", 409)
 	const operatorCatalog = "/api/provider/v1/offering/operator-offerings"
 	success("GET", operatorCatalog+"?provider_id="+contractProvider, "", "provider", 200)

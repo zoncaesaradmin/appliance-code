@@ -90,3 +90,25 @@ type MaintenanceStore interface {
 	Get(ctx context.Context, taskName string) (MaintenanceCheckpoint, error)
 	Save(ctx context.Context, checkpoint MaintenanceCheckpoint) error
 }
+
+// WithLockedTask uses a shared transactional lock when the storage provider
+// implements one. Local test providers retain their transaction semantics.
+func WithLockedTask(ctx context.Context, db DB, name string, fn func(context.Context) error) error {
+	if locker, ok := db.(interface {
+		WithLockedTask(context.Context, string, func(context.Context) error) error
+	}); ok {
+		return locker.WithLockedTask(ctx, name, fn)
+	}
+	return db.WithTx(ctx, fn)
+}
+
+// WithSessionTask preserves independent transaction boundaries while fencing
+// a multi-step lifecycle operation across PostgreSQL-backed processes.
+func WithSessionTask(ctx context.Context, db DB, name string, fn func(context.Context) error) error {
+	if locker, ok := db.(interface {
+		WithSessionTask(context.Context, string, func(context.Context) error) error
+	}); ok {
+		return locker.WithSessionTask(ctx, name, fn)
+	}
+	return fn(ctx)
+}
