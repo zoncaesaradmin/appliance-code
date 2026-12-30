@@ -63,7 +63,9 @@ func migrateLocalSnapshots() error {
 	// The foundation provider's bucket normally exists before Geo starts.
 	// Ensure it exists on migration from a previously unused appliance.
 	if os.Getenv("GEO_SNAPSHOT_STORAGE_MANAGED") == "true" {
-		if err := destination.(snapshotBlobStore).client.EnsureBucket(ctx); err != nil {
+		// A new migration pod can start before the cluster has programmed its
+		// network policy. Wait for access to the managed provider before copying.
+		if err := waitForManagedSnapshotBucket(ctx, destination.(snapshotBlobStore).client); err != nil {
 			return err
 		}
 	}
@@ -73,6 +75,18 @@ func migrateLocalSnapshots() error {
 	}
 	log.Printf("verified %d local Geo snapshots in shared storage", count)
 	return nil
+}
+
+func waitForManagedSnapshotBucket(ctx context.Context, client *blobstore.Client) error {
+	readyCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	return (servicehealth.RetryPolicy{
+		InitialDelay:   time.Second,
+		MaxDelay:       10 * time.Second,
+		AttemptTimeout: 10 * time.Second,
+	}).Wait(readyCtx, client.EnsureBucket, func(err error, retryIn time.Duration) {
+		log.Printf("managed Geo snapshot bucket unavailable; retrying in %s: %v", retryIn, err)
+	})
 }
 
 func configureLog() (func(), error) {

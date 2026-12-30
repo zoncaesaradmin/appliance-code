@@ -12,12 +12,40 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"appliance-code/sdk/golang/geosnapshot"
+	"appliance-code/services/controlplane/internal/blobstore"
 	"appliance-code/services/controlplane/internal/geodata"
 )
+
+func TestManagedSnapshotBucketWaitsForProvider(t *testing.T) {
+	var attempts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/snapshots" {
+			http.Error(w, "unexpected bucket request", http.StatusBadRequest)
+			return
+		}
+		if attempts.Add(1) == 1 {
+			http.Error(w, "provider not ready", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	client, err := blobstore.New(server.URL, "snapshots", "test-access", "test-secret", "us-east-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := waitForManagedSnapshotBucket(t.Context(), client); err != nil {
+		t.Fatal(err)
+	}
+	if got := attempts.Load(); got != 2 {
+		t.Fatalf("bucket creation attempts = %d, want 2", got)
+	}
+}
 
 func TestSecretFileRequiresNonemptyFile(t *testing.T) {
 	t.Setenv("GEO_TEST_SECRET_FILE", "")
