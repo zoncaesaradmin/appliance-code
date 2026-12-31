@@ -49,6 +49,25 @@ spec:
     kind: ImageCatalog
     name: platform-postgres-ha-images
     major: 16
+  {{- if $cnpg.fastRecovery }}
+  primaryLease:
+    leaseDurationSeconds: 10
+    renewDeadlineSeconds: 6
+    retryPeriodSeconds: 1
+  probes:
+    startup: {}
+    # Keep the default nominal 30-second failure window for both probes.
+    liveness:
+      periodSeconds: 5
+      failureThreshold: 6
+      timeoutSeconds: 5
+      isolationCheck:
+        enabled: true
+    readiness:
+      periodSeconds: 5
+      failureThreshold: 6
+      timeoutSeconds: 5
+  {{- end }}
   imagePullPolicy: IfNotPresent
   postgresUID: 26
   postgresGID: 26

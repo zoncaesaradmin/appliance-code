@@ -252,6 +252,8 @@ database:
     # The local provider above remains the default for current releases.
     cnpg:
       enabled: false
+      # Installer-derived HA availability policy.
+      fastRecovery: false
       imageReference: ""
       instances: 1
       synchronousStandbys: 0

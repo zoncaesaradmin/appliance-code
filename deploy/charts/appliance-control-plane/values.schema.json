@@ -56,9 +56,10 @@
             "cnpg": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["enabled", "imageReference", "instances", "synchronousStandbys", "storageClass", "storageSize", "apiServerCIDRs", "spreadAcrossZones", "resources"],
+              "required": ["enabled", "fastRecovery", "imageReference", "instances", "synchronousStandbys", "storageClass", "storageSize", "apiServerCIDRs", "spreadAcrossZones", "resources"],
               "properties": {
                 "enabled": {"type": "boolean"},
+                "fastRecovery": {"type": "boolean"},
                 "imageReference": {"type": "string", "pattern": "^$|^registry[.]local/cnpg-postgis@sha256:[a-f0-9]{64}$"},
                 "instances": {"type": "integer", "minimum": 1},
                 "synchronousStandbys": {"type": "integer", "minimum": 0},

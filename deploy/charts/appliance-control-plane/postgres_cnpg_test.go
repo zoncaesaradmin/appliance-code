@@ -97,6 +97,33 @@ func TestCNPGProvider(t *testing.T) {
 	}
 }
 
+func TestCNPGRecoveryPolicy(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		docs := renderChart(t, append(cnpgRenderArgs(3), "--set", fmt.Sprintf("database.postgres.cnpg.fastRecovery=%t", enabled))...)
+		cluster := findByKindAndName(docs, "Cluster", "platform-postgres-ha")
+		if !enabled {
+			if at(cluster, "spec", "primaryLease") != nil || at(cluster, "spec", "probes") != nil {
+				t.Fatal("standard availability must use CNPG defaults")
+			}
+			continue
+		}
+		if at(cluster, "spec", "primaryLease", "leaseDurationSeconds") != 10 ||
+			at(cluster, "spec", "primaryLease", "renewDeadlineSeconds") != 6 ||
+			at(cluster, "spec", "primaryLease", "retryPeriodSeconds") != 1 ||
+			at(cluster, "spec", "probes", "liveness", "isolationCheck", "enabled") != true ||
+			at(cluster, "spec", "postgresql", "synchronous", "failoverQuorum") != true ||
+			at(cluster, "spec", "postgresql", "synchronous", "dataDurability") != "required" {
+			t.Fatal("HA recovery must preserve fencing and synchronous quorum")
+		}
+		for _, probe := range []string{"liveness", "readiness"} {
+			if at(cluster, "spec", "probes", probe, "periodSeconds") != 5 ||
+				at(cluster, "spec", "probes", probe, "failureThreshold") != 6 {
+				t.Fatalf("unexpected %s probe timing", probe)
+			}
+		}
+	}
+}
+
 func TestCNPGRejectsUnsupportedValues(t *testing.T) {
 	requireHelm(t)
 	for _, override := range []string{
