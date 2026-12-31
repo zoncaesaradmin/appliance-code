@@ -31,3 +31,13 @@ spec:
         - protocol: TCP
           port: 6222
     {{- end }}
+    {{- if and .Values.clustered .Values.recovery.image }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "appliance-message-broker.fullname" . }}-recovery
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 8222
+    {{- end }}

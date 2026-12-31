@@ -3,6 +3,10 @@ clustered: false
 retainedStorage: false
 nodeNames: []
 
+# A signed platform image is injected for clustered messaging by zonctl.
+recovery:
+  image: ""
+
 image:
   repository: registry.local/nats
   tag: bundled

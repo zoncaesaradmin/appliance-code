@@ -1,0 +1,111 @@
+{{- if .Values.clustered }}
+{{- $name := include "appliance-message-broker.fullname" . }}
+{{- $image := required "clustered NATS requires the signed platform recovery image" .Values.recovery.image }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-recovery
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-recovery
+# The recovery job owns data.incident via a resource-version precondition.
+# Helm owns only the resource identity, so an upgrade preserves the fence.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-recovery
+rules:
+  - apiGroups: ["apps"]
+    resources: ["statefulsets"]
+    resourceNames: [{{ $name | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames:
+      {{- range $i := until (int .Values.replicaCount) }}
+      - {{ printf "%s-%d" $name $i | quote }}
+      {{- end }}
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/eviction"]
+    resourceNames:
+      {{- range $i := until (int .Values.replicaCount) }}
+      - {{ printf "%s-%d" $name $i | quote }}
+      {{- end }}
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ printf "%s-recovery" $name | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-recovery
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}-recovery
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-recovery
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-recovery
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 30
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 150
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: {{ $name }}-recovery
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ $name }}-recovery
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10033
+            runAsGroup: 10033
+            fsGroup: 10033
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile: {type: RuntimeDefault}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: {{ .Values.nodeNames | toJson }}
+          containers:
+            - name: recovery
+              image: {{ $image | quote }}
+              imagePullPolicy: IfNotPresent
+              command: ["/broker-recovery"]
+              args: ["--namespace", {{ .Release.Namespace | quote }}, "--broker", {{ $name | quote }}]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+{{- end }}

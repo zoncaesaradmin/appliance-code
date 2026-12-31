@@ -198,7 +198,8 @@ func TestInventoryProviderLayout(t *testing.T) {
 				"--set", fmt.Sprintf("retainedStorage=true,clustered=%t,replicaCount=%d", test.distributed, replicas),
 				"--set", "nodeNames={" + test.nodes + "}",
 				"--set", "storage.storageClassName=zon-nats-ha",
-				"--set", "image.digest=sha256:" + strings.Repeat("a", 64)}
+				"--set", "image.digest=sha256:" + strings.Repeat("a", 64),
+				"--set", "recovery.image=registry.local/appliance-control-plane:qualification"}
 			out, err := exec.Command("helm", args...).CombinedOutput()
 			if err != nil {
 				t.Fatalf("broker render: %v\n%s", err, out)
@@ -209,11 +210,18 @@ func TestInventoryProviderLayout(t *testing.T) {
 				}
 			}
 			if test.distributed {
+				for _, required := range []string{"kind: CronJob", "concurrencyPolicy: Forbid", "kind: RoleBinding", "resources: [\"pods/eviction\"]", "port: 8222", "image: \"registry.local/appliance-control-plane:qualification\""} {
+					if !strings.Contains(string(out), required) {
+						t.Fatalf("broker recovery lacks %q", required)
+					}
+				}
 				for i := 0; i < replicas; i++ {
 					if !strings.Contains(string(out), fmt.Sprintf("nats://message-broker-%d.", i)) {
 						t.Fatalf("missing route for member %d", i)
 					}
 				}
+			} else if strings.Contains(string(out), "kind: CronJob") {
+				t.Fatal("singleton messaging must not enable peer recovery")
 			}
 		})
 	}

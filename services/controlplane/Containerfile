@@ -37,6 +37,9 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=vendor \
               -X appliance-code/services/controlplane/internal/version.BuildTime=${BUILD_TIME}" \
     -o /out/geo-data-api ./cmd/geo-data-api
 
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=vendor \
+    -o /out/broker-recovery ./cmd/broker-recovery
+
 # Final stage: small Alpine runtime with basic operator/debug ergonomics
 # while still staying lean. We keep the runtime to a static Go binary,
 # CA bundle, tzdata, and a minimal shell/tooling layer from Alpine.
@@ -70,6 +73,7 @@ RUN set -eux; \
 COPY --from=build /out/appliance-server /appliance-server
 COPY --from=build /out/appliance-automation-runtime /appliance-automation-runtime
 COPY --from=build /out/geo-data-api /geo-data-api
+COPY --from=build /out/broker-recovery /broker-recovery
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/entrypoint.sh
 USER 10001:10001
