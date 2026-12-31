@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -26,8 +27,11 @@ func TestReconcileFencesEviction(t *testing.T) {
 		name                                        string
 		stale, progress, fenced, conflict, rejected bool
 		wantEviction                                int
+		startupFailures                             int
 	}{
 		{name: "healthy"},
+		{name: "network policy startup delay", startupFailures: 5},
+		{name: "monitor remains unreachable", startupFailures: 20},
 		{name: "stalled", stale: true, wantEviction: 1},
 		{name: "progressing", stale: true, progress: true},
 		{name: "prior attempt", stale: true, fenced: true},
@@ -97,6 +101,9 @@ func TestReconcileFencesEviction(t *testing.T) {
 				obs := members[name]
 				switch r.URL.Path {
 				case "/varz":
+					if sample <= tc.startupFailures {
+						return nil, syscall.ECONNREFUSED
+					}
 					return response(t, 200, map[string]string{"server_name": name, "server_id": obs.JS.ID})
 				case "/jsz":
 					return response(t, 200, obs.JS)
@@ -112,6 +119,9 @@ func TestReconcileFencesEviction(t *testing.T) {
 			err := c.reconcile(context.Background(), time.Millisecond)
 			if (err != nil) != (tc.conflict || tc.rejected) || evictions != tc.wantEviction {
 				t.Fatalf("evictions=%d err=%v", evictions, err)
+			}
+			if tc.startupFailures > 0 && sample != min(tc.startupFailures+1, 8) {
+				t.Fatalf("startup snapshots %d, expected bounded retry", sample)
 			}
 			if tc.rejected && record != "" {
 				t.Fatal("explicitly rejected eviction retained an incident")

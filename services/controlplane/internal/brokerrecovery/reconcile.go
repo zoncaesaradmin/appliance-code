@@ -251,6 +251,25 @@ func (c client) snapshot(ctx context.Context) (map[string]observation, error) {
 	return members, nil
 }
 
+// The recovery pod can start before Kubernetes has propagated its monitoring
+// NetworkPolicy rules. Retry transport failures only during the initial read;
+// no partial observation can enter the stall window or authorize eviction.
+func (c client) initialSnapshot(ctx context.Context, retryInterval time.Duration) (map[string]observation, error) {
+	for attempt := 0; ; attempt++ {
+		members, err := c.snapshot(ctx)
+		var transportErr *url.Error
+		if err == nil || !errors.As(err, &transportErr) || attempt == 7 {
+			return members, err
+		}
+		log.Printf("Initial broker monitoring connection unavailable; retrying: %v", err)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(retryInterval):
+		}
+	}
+}
+
 func (c client) reconcile(ctx context.Context, interval time.Duration) error {
 	var record recoveryRecord
 	if err := c.get(ctx, c.recordPath(), &record); err != nil {
@@ -272,7 +291,11 @@ func (c client) reconcile(ctx context.Context, interval time.Duration) error {
 	var members map[string]observation
 	for sample := 0; sample < 3; sample++ {
 		var err error
-		members, err = c.snapshot(ctx)
+		if sample == 0 {
+			members, err = c.initialSnapshot(ctx, min(2*time.Second, interval))
+		} else {
+			members, err = c.snapshot(ctx)
+		}
 		if err != nil {
 			log.Printf("Recovery deferred: %v", err)
 			return nil
