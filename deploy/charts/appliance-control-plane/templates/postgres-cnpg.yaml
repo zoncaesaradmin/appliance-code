@@ -15,6 +15,7 @@
 {{- fail "existing local PostgreSQL requires an explicit data migration before enabling CNPG" -}}
 {{- end -}}
 {{- $instances := int $cnpg.instances -}}
+{{- $ha := eq .Values.availability "ha" -}}
 {{- if or $local.enabled (lt $instances 1) (eq (mod $instances 2) 0) -}}
 {{- fail "CNPG requires an odd positive instance count and the local PostgreSQL provider disabled" -}}
 {{- end -}}
@@ -49,7 +50,7 @@ spec:
     kind: ImageCatalog
     name: platform-postgres-ha-images
     major: 16
-  {{- if $cnpg.fastRecovery }}
+  {{- if $ha }}
   primaryLease:
     leaseDurationSeconds: 10
     renewDeadlineSeconds: 6
@@ -95,8 +96,14 @@ spec:
         matchLabels:
           cnpg.io/cluster: platform-postgres-ha
   {{- end }}
-  {{- if gt $instances 1 }}
+  {{- if or $ha (gt $instances 1) }}
   postgresql:
+    {{- if $ha }}
+    parameters:
+      # Retry unavailable WAL sooner while the surviving standby follows a new primary.
+      wal_retrieve_retry_interval: "2s"
+    {{- end }}
+    {{- if gt $instances 1 }}
     synchronous:
       method: any
       number: {{ $cnpg.synchronousStandbys }}
@@ -105,6 +112,7 @@ spec:
       {{- if $cnpg.spreadAcrossZones }}
       nodeFailureDomainKeys: [topology.kubernetes.io/zone]
       {{- end }}
+    {{- end }}
   {{- end }}
   {{- if or $local.geoDatabase.enabled $local.providerDatabase.enabled $local.offeringDatabase.enabled }}
   managed:

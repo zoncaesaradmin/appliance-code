@@ -785,9 +785,10 @@ data:
 {{- $targets | toJson -}}
 {{- end -}}
 
-{{/* Bound dependency readiness detection and recovery independently of replica count. */}}
+{{/* Select a recovery cadence with the same nominal failure window for every workload. */}}
 {{- define "appliance-control-plane.dependencyReadinessTiming" -}}
-periodSeconds: 3
+{{- $ha := eq .Values.availability "ha" -}}
+periodSeconds: {{ ternary 2 3 $ha }}
 timeoutSeconds: 2
-failureThreshold: 2
+failureThreshold: {{ ternary 3 2 $ha }}
 {{- end -}}

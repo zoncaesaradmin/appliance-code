@@ -214,6 +214,24 @@ func TestChannelIntegrationSingletonDeploymentAndReadiness(t *testing.T) {
 	}
 }
 
+func TestSharedDependencyReadinessAvailability(t *testing.T) {
+	for _, policy := range []struct {
+		availability     string
+		period, failures int
+	}{{"standard", 3, 2}, {"ha", 2, 3}} {
+		t.Run(policy.availability, func(t *testing.T) {
+			args := append(cnpgRenderArgs(3), foundationArgs("ace-apps")...)
+			docs := renderChart(t, append(args, "--set", "availability="+policy.availability)...)
+			for _, name := range []string{"controlplane", "auth-service", "identity", "provider-svc", "offering-svc", "channel-integration"} {
+				probe := foundationContainer(t, docs, name)["readinessProbe"].(map[string]any)
+				if probe["periodSeconds"] != policy.period || probe["timeoutSeconds"] != 2 || probe["failureThreshold"] != policy.failures {
+					t.Fatalf("%s has unexpected %s dependency readiness: %v", name, policy.availability, probe)
+				}
+			}
+		})
+	}
+}
+
 func foundationEnv(container map[string]any) map[string]map[string]any {
 	out := map[string]map[string]any{}
 	for _, raw := range container["env"].([]any) {

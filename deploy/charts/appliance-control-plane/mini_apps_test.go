@@ -237,23 +237,27 @@ func TestOperatorOfficeAppIngressRequiresSupportedVersion(t *testing.T) {
 func TestSharedMiniAppAvailability(t *testing.T) {
 	for _, storage := range []string{"stateless", "postgres"} {
 		apps := strings.Replace(billsDescriptor(), `"storage":"stateless"`, fmt.Sprintf(`"storage":%q`, storage), 1)
-		for _, count := range []int{1, 2} {
-			t.Run(fmt.Sprintf("%s/%d", storage, count), func(t *testing.T) {
+		for _, policy := range []struct {
+			availability            string
+			count, period, failures int
+		}{{"standard", 1, 3, 2}, {"standard", 2, 3, 2}, {"ha", 1, 2, 3}, {"ha", 2, 2, 3}} {
+			count := policy.count
+			t.Run(fmt.Sprintf("%s/%s/%d", policy.availability, storage, count), func(t *testing.T) {
 				args := foundationArgs("ace-apps")
-				if storage == "postgres" && count == 1 {
+				if storage == "postgres" && count == 1 && policy.availability == "standard" {
 					args = append(args, "--set", "database.postgres.local.enabled=true,database.postgres.connectionSecretName=controlplane-database-connection,database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64))
 				}
-				if count == 2 {
+				if count == 2 || policy.availability == "ha" {
 					args = append(cnpgRenderArgs(3), args...)
 					args = append(args, "--set", "placement.replicaNodes={prime,peer-a,peer-b}")
 				}
-				docs := renderChart(t, append(args, "--set", fmt.Sprintf("miniAppReplicas=%d", count), "--set-json", "miniApps="+apps)...)
+				docs := renderChart(t, append(args, "--set", "availability="+policy.availability, "--set", fmt.Sprintf("miniAppReplicas=%d", count), "--set-json", "miniApps="+apps)...)
 				deployment := findByKindAndName(docs, "Deployment", "bills")
 				if deployment == nil || at(deployment, "spec", "replicas") != count {
 					t.Fatalf("expected %d replicas, got %v", count, deployment)
 				}
 				probe := foundationContainer(t, docs, "bills")["readinessProbe"].(map[string]any)
-				if probe["periodSeconds"] != 3 || probe["timeoutSeconds"] != 2 || probe["failureThreshold"] != 2 {
+				if probe["periodSeconds"] != policy.period || probe["timeoutSeconds"] != 2 || probe["failureThreshold"] != policy.failures {
 					t.Fatalf("managed app dependency readiness differs from platform policy: %v", probe)
 				}
 				if findByKindAndName(docs, "PersistentVolumeClaim", "mini-app-bills") != nil ||

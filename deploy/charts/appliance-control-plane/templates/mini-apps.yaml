@@ -141,7 +141,7 @@ spec:
             {{- end }}
           readinessProbe:
             httpGet: {path: /health/ready, port: http}
-            {{- include "appliance-control-plane.dependencyReadinessTiming" . | nindent 12 }}
+            {{- include "appliance-control-plane.dependencyReadinessTiming" $root | nindent 12 }}
           livenessProbe:
             httpGet: {path: /health/live, port: http}
           volumeMounts:

@@ -98,29 +98,42 @@ func TestCNPGProvider(t *testing.T) {
 }
 
 func TestCNPGRecoveryPolicy(t *testing.T) {
-	for _, enabled := range []bool{false, true} {
-		docs := renderChart(t, append(cnpgRenderArgs(3), "--set", fmt.Sprintf("database.postgres.cnpg.fastRecovery=%t", enabled))...)
-		cluster := findByKindAndName(docs, "Cluster", "platform-postgres-ha")
-		if !enabled {
-			if at(cluster, "spec", "primaryLease") != nil || at(cluster, "spec", "probes") != nil {
-				t.Fatal("standard availability must use CNPG defaults")
+	for _, tc := range []struct {
+		availability string
+		instances    int
+	}{{"standard", 1}, {"standard", 3}, {"ha", 3}, {"ha", 5}} {
+		t.Run(fmt.Sprintf("%s/%d", tc.availability, tc.instances), func(t *testing.T) {
+			docs := renderChart(t, append(cnpgRenderArgs(tc.instances), "--set", "availability="+tc.availability)...)
+			cluster := findByKindAndName(docs, "Cluster", "platform-postgres-ha")
+			if tc.availability == "standard" {
+				if at(cluster, "spec", "primaryLease") != nil || at(cluster, "spec", "probes") != nil ||
+					at(cluster, "spec", "postgresql", "parameters", "wal_retrieve_retry_interval") != nil {
+					t.Fatal("standard availability must use CNPG defaults")
+				}
+				return
 			}
-			continue
-		}
-		if at(cluster, "spec", "primaryLease", "leaseDurationSeconds") != 10 ||
-			at(cluster, "spec", "primaryLease", "renewDeadlineSeconds") != 6 ||
-			at(cluster, "spec", "primaryLease", "retryPeriodSeconds") != 1 ||
-			at(cluster, "spec", "probes", "liveness", "isolationCheck", "enabled") != true ||
-			at(cluster, "spec", "postgresql", "synchronous", "failoverQuorum") != true ||
-			at(cluster, "spec", "postgresql", "synchronous", "dataDurability") != "required" {
-			t.Fatal("HA recovery must preserve fencing and synchronous quorum")
-		}
-		for _, probe := range []string{"liveness", "readiness"} {
-			if at(cluster, "spec", "probes", probe, "periodSeconds") != 5 ||
-				at(cluster, "spec", "probes", probe, "failureThreshold") != 6 {
-				t.Fatalf("unexpected %s probe timing", probe)
+			if at(cluster, "spec", "primaryLease", "leaseDurationSeconds") != 10 ||
+				at(cluster, "spec", "primaryLease", "renewDeadlineSeconds") != 6 ||
+				at(cluster, "spec", "primaryLease", "retryPeriodSeconds") != 1 ||
+				at(cluster, "spec", "probes", "liveness", "isolationCheck", "enabled") != true ||
+				at(cluster, "spec", "postgresql", "synchronous", "number") != tc.instances/2 ||
+				at(cluster, "spec", "postgresql", "synchronous", "failoverQuorum") != true ||
+				at(cluster, "spec", "postgresql", "synchronous", "dataDurability") != "required" {
+				t.Fatal("HA recovery must preserve fencing and synchronous quorum")
 			}
-		}
+			if at(cluster, "spec", "postgresql", "parameters", "wal_retrieve_retry_interval") != "2s" {
+				t.Fatal("HA recovery must shorten standby WAL retrieval retries")
+			}
+			if at(cluster, "spec", "postgresql", "parameters", "wal_receiver_timeout") != nil {
+				t.Fatal("HA recovery must preserve the CNPG receiver timeout")
+			}
+			for _, probe := range []string{"liveness", "readiness"} {
+				if at(cluster, "spec", "probes", probe, "periodSeconds") != 5 ||
+					at(cluster, "spec", "probes", probe, "failureThreshold") != 6 {
+					t.Fatalf("unexpected %s probe timing", probe)
+				}
+			}
+		})
 	}
 }
 
