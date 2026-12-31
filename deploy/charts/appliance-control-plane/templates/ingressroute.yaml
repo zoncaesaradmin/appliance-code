@@ -10,7 +10,7 @@ spec:
   entryPoints:
     {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
   routes:
-    {{- include "appliance-control-plane.ingressRouteRules" . | nindent 4 }}
+    {{- include "appliance-control-plane.ingressRoutePolicy" (dict "root" . "routes" (include "appliance-control-plane.ingressRouteRules" . | fromYamlArray)) | nindent 4 }}
   tls:
     secretName: {{ .Values.ingress.tlsSecretName }}
 {{- if or (eq (include "appliance-control-plane.plaintextHTTPEnabled" .) "true") (eq (include "appliance-control-plane.cloudflareHTTPOriginEnabled" .) "true") }}
@@ -26,6 +26,6 @@ spec:
   entryPoints:
     - web
   routes:
-    {{- include "appliance-control-plane.ingressRouteRules" . | nindent 4 }}
+    {{- include "appliance-control-plane.ingressRoutePolicy" (dict "root" . "routes" (include "appliance-control-plane.ingressRouteRules" . | fromYamlArray)) | nindent 4 }}
 {{- end }}
 {{- end }}

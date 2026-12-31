@@ -72,7 +72,14 @@ func Connect(opts Options) (*Client, error) {
 	if opts.Replicas != 1 && opts.Replicas != 3 {
 		return nil, errors.New("messaging: replica factor must be 1 or 3")
 	}
-	conn, err := nats.Connect(opts.URL, nats.Name(opts.Name), nats.Timeout(opts.Timeout), nats.MaxReconnects(-1))
+	// A node outage can leave the client socket open while the broker is
+	// unreachable. The default two-minute ping permits a stale connection
+	// for several minutes. Use the same bounded detection policy on every
+	// deployment, retaining server discovery and reconnect jitter.
+	conn, err := nats.Connect(opts.URL,
+		nats.Name(opts.Name), nats.Timeout(opts.Timeout),
+		nats.PingInterval(5*time.Second), nats.MaxPingsOutstanding(2),
+		nats.ReconnectWait(time.Second), nats.MaxReconnects(-1))
 	if err != nil {
 		return nil, fmt.Errorf("messaging: connect: %w", err)
 	}

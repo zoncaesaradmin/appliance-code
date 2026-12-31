@@ -1,3 +1,58 @@
+{{- define "appliance-control-plane.miniAppIngressRoutes" -}}
+{{- $root := .root }}
+{{- $app := .app }}
+{{- $name := .name }}
+{{- $replicas := .replicas }}
+{{- $operatorOfficeContext := .operatorOfficeContext }}
+    {{- range $app.audiences }}
+    {{- $workspace := ternary "app" "provider" (eq . "customer") }}
+    - match: {{ printf "PathPrefix(`/%s/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $workspace $app.id }}
+      priority: 110
+      kind: Rule
+      haReplicas: {{ $replicas }}
+      readRetry: static
+      middlewares:
+        - name: {{ $name }}-strip-credentials
+        - name: {{ $name }}-strip-identity
+      services: [{name: {{ $name }}, port: 8080}]
+    - match: {{ printf "PathPrefix(`/api/%s/v1/applications/%s/`)" . $app.id }}
+      priority: 110
+      kind: Rule
+      haReplicas: {{ $replicas }}
+      readRetry: methods
+      middlewares:
+        - name: {{ if eq . "customer" }}{{ include "appliance-control-plane.fullname" $root }}-customer-forward-auth{{ else }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" $root }}{{ end }}
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ $name }}-strip-credentials
+      services: [{name: {{ $name }}, port: 8080}]
+    {{- end }}
+    {{- if and $operatorOfficeContext $root.Values.ingress.forwardAuth.enabled }}
+    - match: {{ printf "PathPrefix(`/operator/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $app.id }}
+      priority: 110
+      kind: Rule
+      haReplicas: {{ $replicas }}
+      readRetry: static
+      middlewares:
+        - name: {{ $name }}-strip-credentials
+        - name: {{ $name }}-strip-identity
+        - name: {{ $name }}-operator-ui-path
+      services: [{name: {{ $name }}, port: 8080}]
+    - match: {{ printf "PathPrefix(`/api/v1/operator/zonity-apps/%s/`)" $app.id }}
+      priority: 120
+      kind: Rule
+      haReplicas: {{ $replicas }}
+      readRetry: methods
+      middlewares:
+        - name: {{ $name }}-strip-identity
+        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" $root }}
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ include "appliance-control-plane.fullname" $root }}-operator-office-app-auth
+          namespace: {{ include "appliance-control-plane.namespace" $root }}
+        - name: {{ $name }}-operator-api-path
+        - name: {{ $name }}-strip-credentials
+      services: [{name: {{ $name }}, port: 8080}]
+    {{- end }}
+{{- end -}}
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.miniAppsEnabled" .) "true") }}
 {{- $root := . }}
 {{- $namespace := include "appliance-control-plane.miniAppsNamespace" . }}
@@ -218,46 +273,7 @@ metadata:
 spec:
   entryPoints: {{ toJson $root.Values.applicationServices.offeringSvc.ingress.entryPoints }}
   routes:
-    {{- range .audiences }}
-    {{- $workspace := ternary "app" "provider" (eq . "customer") }}
-    - match: {{ printf "PathPrefix(`/%s/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $workspace $app.id }}
-      priority: 110
-      kind: Rule
-      middlewares:
-        - name: {{ $name }}-strip-credentials
-        - name: {{ $name }}-strip-identity
-      services: [{name: {{ $name }}, port: 8080}]
-    - match: {{ printf "PathPrefix(`/api/%s/v1/applications/%s/`)" . $app.id }}
-      priority: 110
-      kind: Rule
-      middlewares:
-        - name: {{ if eq . "customer" }}{{ include "appliance-control-plane.fullname" $root }}-customer-forward-auth{{ else }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" $root }}{{ end }}
-          namespace: {{ include "appliance-control-plane.namespace" $root }}
-        - name: {{ $name }}-strip-credentials
-      services: [{name: {{ $name }}, port: 8080}]
-    {{- end }}
-    {{- if and $operatorOfficeContext $root.Values.ingress.forwardAuth.enabled }}
-    - match: {{ printf "PathPrefix(`/operator/mini-apps/%s/`) && (Method(`GET`) || Method(`HEAD`))" $app.id }}
-      priority: 110
-      kind: Rule
-      middlewares:
-        - name: {{ $name }}-strip-credentials
-        - name: {{ $name }}-strip-identity
-        - name: {{ $name }}-operator-ui-path
-      services: [{name: {{ $name }}, port: 8080}]
-    - match: {{ printf "PathPrefix(`/api/v1/operator/zonity-apps/%s/`)" $app.id }}
-      priority: 120
-      kind: Rule
-      middlewares:
-        - name: {{ $name }}-strip-identity
-        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" $root }}
-          namespace: {{ include "appliance-control-plane.namespace" $root }}
-        - name: {{ include "appliance-control-plane.fullname" $root }}-operator-office-app-auth
-          namespace: {{ include "appliance-control-plane.namespace" $root }}
-        - name: {{ $name }}-operator-api-path
-        - name: {{ $name }}-strip-credentials
-      services: [{name: {{ $name }}, port: 8080}]
-    {{- end }}
+    {{- include "appliance-control-plane.ingressRoutePolicy" (dict "root" $root "routes" (include "appliance-control-plane.miniAppIngressRoutes" (dict "root" $root "app" $app "name" $name "replicas" $replicas "operatorOfficeContext" $operatorOfficeContext) | fromYamlArray)) | nindent 4 }}
   {{- if $root.Values.applicationServices.offeringSvc.ingress.tls.enabled }}
   tls:
     secretName: {{ $root.Values.applicationServices.offeringSvc.ingress.tlsSecretName }}

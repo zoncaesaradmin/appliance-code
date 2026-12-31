@@ -1,3 +1,37 @@
+{{- define "appliance-control-plane.ingressRoutes.provider-ui" }}
+    - match: PathPrefix(`/provider`)
+      kind: Rule
+      haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
+      readRetry: methods
+      priority: 10
+      services:
+        - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+          port: {{ .Values.ui.service.port }}
+    {{- if .Values.applicationServices.providerSvc.ingress.host }}
+    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/api/v1`)
+      kind: Rule
+      haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
+      readRetry: methods
+      readRetryMatch: Path(`/api/v1/auth/session`)
+      priority: 100
+      middlewares:
+        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.fullname" . }}
+          port: {{ .Values.service.publicPort }}
+    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/`)
+      kind: Rule
+      haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
+      readRetry: methods
+      priority: 1
+      services:
+        - name: {{ include "appliance-control-plane.uiServiceName" . }}
+          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
+          port: {{ .Values.ui.service.port }}
+    {{- end }}
+{{- end -}}
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (or (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") (eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true")) .Values.ingress.enabled .Values.ui.enabled .Values.applicationServices.providerSvc.ingress.enabled }}
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -10,31 +44,7 @@ spec:
   entryPoints:
     {{- toYaml .Values.ingress.entryPoints | nindent 4 }}
   routes:
-    - match: PathPrefix(`/provider`)
-      kind: Rule
-      priority: 10
-      services:
-        - name: {{ include "appliance-control-plane.uiServiceName" . }}
-          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
-          port: {{ .Values.ui.service.port }}
-    {{- if .Values.applicationServices.providerSvc.ingress.host }}
-    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/api/v1`)
-      kind: Rule
-      priority: 100
-      middlewares:
-        - name: {{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}
-          namespace: {{ include "appliance-control-plane.namespace" . }}
-      services:
-        - name: {{ include "appliance-control-plane.fullname" . }}
-          port: {{ .Values.service.publicPort }}
-    - match: Host(`{{ .Values.applicationServices.providerSvc.ingress.host }}`) && PathPrefix(`/`)
-      kind: Rule
-      priority: 1
-      services:
-        - name: {{ include "appliance-control-plane.uiServiceName" . }}
-          namespace: {{ include "appliance-control-plane.appsNamespace" . }}
-          port: {{ .Values.ui.service.port }}
-    {{- end }}
+    {{- include "appliance-control-plane.ingressRoutePolicy" (dict "root" . "routes" (include "appliance-control-plane.ingressRoutes.provider-ui" . | fromYamlArray)) | nindent 4 }}
   tls:
     secretName: {{ .Values.ingress.tlsSecretName }}
 {{- end }}

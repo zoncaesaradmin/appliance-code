@@ -502,6 +502,59 @@ ForwardAuth middleware name.
 {{- printf "%s-provider-forward-auth" (include "appliance-control-plane.fullname" .) -}}
 {{- end -}}
 
+{{- /* Apply transport failover only when the backend has multiple replicas.
+     Raw route declarations carry local policy fields that are stripped before
+     serialization. Retry the backend only after the original auth/path
+     middleware chain. A safe read route outranks its original route by one;
+     write methods retain the original match, middleware and priority. */ -}}
+{{- define "appliance-control-plane.ingressRoutePolicy" -}}
+{{- $root := .root -}}
+{{- $routes := list -}}
+{{- $retry := dict "name" (printf "%s-read-retry" (include "appliance-control-plane.fullname" $root)) "namespace" (include "appliance-control-plane.namespace" $root) -}}
+{{- range .routes -}}
+{{- $replicas := get . "haReplicas" | default 1 | int -}}
+{{- $readRetry := get . "readRetry" | default "" -}}
+{{- $readMatch := get . "readRetryMatch" | default "" -}}
+{{- $_ := unset . "haReplicas" -}}
+{{- $_ := unset . "readRetry" -}}
+{{- $_ := unset . "readRetryMatch" -}}
+{{- if gt $replicas 1 -}}
+{{- range .services -}}
+{{- $_ := set . "passiveHealthCheck" (dict "failureWindow" "10s" "maxFailedAttempts" 2) -}}
+{{- end -}}
+{{- if eq $readRetry "static" -}}
+{{- $_ := set . "middlewares" (append (.middlewares | default list) $retry) -}}
+{{- else if eq $readRetry "methods" -}}
+{{- $read := deepCopy . -}}
+{{- $match := printf "(%s) && (Method(`GET`) || Method(`HEAD`))" .match -}}
+{{- if $readMatch -}}
+{{- $match = printf "%s && (%s)" $match $readMatch -}}
+{{- end -}}
+{{- $_ := set $read "match" $match -}}
+{{- $priority := get . "priority" | default (len .match) | int -}}
+{{- $_ := set $read "priority" (add $priority 1) -}}
+{{- $_ := set $read "middlewares" (append (.middlewares | default list) $retry) -}}
+{{- $routes = append $routes $read -}}
+{{- end -}}
+{{- end -}}
+{{- $routes = append $routes . -}}
+{{- end -}}
+{{- toYaml $routes -}}
+{{- end -}}
+
+{{- define "appliance-control-plane.ingressReadRetryEnabled" -}}
+{{- $enabled := false -}}
+{{- range list "controlplane" "ui-server" "application-identity" "provider-svc" "offering-svc" -}}
+{{- if gt (include "appliance-control-plane.workloadReplicas" (dict "root" $ "name" .) | int) 1 -}}
+{{- $enabled = true -}}
+{{- end -}}
+{{- end -}}
+{{- if and (gt ($.Values.miniAppReplicas | int) 1) (gt (len $.Values.miniApps) 0) -}}
+{{- $enabled = true -}}
+{{- end -}}
+{{- $enabled -}}
+{{- end -}}
+
 {{- define "appliance-control-plane.ingressRouteRules" -}}
 {{- $hostMatch := "" }}
 {{- if .Values.ingress.host }}
@@ -510,6 +563,9 @@ ForwardAuth middleware name.
 - match: {{ printf "%s(PathPrefix(`/api/v1`) || PathPrefix(`/mcp`) || PathPrefix(`/ai/v1`) || PathPrefix(`/inference/v1`) || PathPrefix(`/video/v1`))" $hostMatch }}
   kind: Rule
   priority: 100
+  haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
+  readRetry: methods
+  readRetryMatch: Path(`/api/v1/auth/session`)
   services:
     - name: {{ include "appliance-control-plane.fullname" . }}
       port: {{ .Values.service.publicPort }}
@@ -517,6 +573,8 @@ ForwardAuth middleware name.
 - match: {{ printf "%sPathPrefix(`/api/app/`)" $hostMatch }}
   kind: Rule
   priority: 105
+  haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "application-identity") }}
+  readRetry: methods
   services:
     - name: {{ include "appliance-control-plane.identityName" . }}
       {{- if include "appliance-control-plane.appsNamespaced" . }}
@@ -537,6 +595,8 @@ ForwardAuth middleware name.
 - match: {{ printf "%sPathPrefix(`/`) && !Path(`/api`) && !PathPrefix(`/api/`) && !PathPrefix(`/mcp`) && !PathPrefix(`/ai`) && !PathPrefix(`/inference`) && !PathPrefix(`/video`) && !PathPrefix(`/webui`) && !PathPrefix(`/v2`)" $hostMatch }}
   kind: Rule
   priority: 1
+  haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
+  readRetry: methods
   services:
     - name: {{ include "appliance-control-plane.uiServiceName" . }}
       {{- if include "appliance-control-plane.appsNamespaced" . }}

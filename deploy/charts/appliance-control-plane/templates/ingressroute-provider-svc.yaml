@@ -1,3 +1,15 @@
+{{- define "appliance-control-plane.ingressRoutes.provider-svc" }}
+    - match: PathPrefix(`/api/provider/v1/provider/`)
+      kind: Rule
+      haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "provider-svc") }}
+      readRetry: methods
+      middlewares:
+        - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}
+          namespace: {{ include "appliance-control-plane.namespace" . }}
+      services:
+        - name: {{ include "appliance-control-plane.providerSvcName" . }}
+          port: {{ .Values.applicationServices.providerSvc.service.port }}
+{{- end -}}
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.providerManagementEnabled" .) "true") .Values.applicationServices.providerSvc.ingress.enabled }}
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -10,14 +22,7 @@ spec:
   entryPoints:
     {{- toYaml .Values.applicationServices.providerSvc.ingress.entryPoints | nindent 4 }}
   routes:
-    - match: PathPrefix(`/api/provider/v1/provider/`)
-      kind: Rule
-      middlewares:
-        - name: {{ if eq (include "appliance-control-plane.applicationIdentityEnabled" .) "true" }}{{ include "appliance-control-plane.providerForwardAuthMiddlewareName" . }}{{ else }}{{ include "appliance-control-plane.forwardAuthMiddlewareName" . }}{{ end }}
-          namespace: {{ include "appliance-control-plane.namespace" . }}
-      services:
-        - name: {{ include "appliance-control-plane.providerSvcName" . }}
-          port: {{ .Values.applicationServices.providerSvc.service.port }}
+    {{- include "appliance-control-plane.ingressRoutePolicy" (dict "root" . "routes" (include "appliance-control-plane.ingressRoutes.provider-svc" . | fromYamlArray)) | nindent 4 }}
   {{- if .Values.applicationServices.providerSvc.ingress.tls.enabled }}
   tls:
     secretName: {{ .Values.applicationServices.providerSvc.ingress.tlsSecretName }}

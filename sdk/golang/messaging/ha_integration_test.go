@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -166,11 +167,48 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 	}
 	// The SDK's managed push consumer must survive an unsubscribe and
 	// reconnect. The client explicitly starts on the broker that will fail.
-	leaderClient, err := Connect(Options{URL: urls[leader], Name: "leader-client", JetStream: true, Replicas: 3})
+	// Keep the client-side socket open after the broker disappears, modeling
+	// a node loss where no TCP FIN/RST reaches the client. NATS discovery must
+	// supply the remaining broker addresses, and its heartbeat must detect
+	// the stale connection without a process restart.
+	proxy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxyURL := "nats://" + proxy.Addr().String()
+	stopProxy, proxyDone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(proxyDone)
+		clientSide, err := proxy.Accept()
+		if err != nil {
+			return
+		}
+		defer clientSide.Close()
+		_ = proxy.Close()
+		brokerSide, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", ports[leader]), 2*time.Second)
+		if err != nil {
+			return
+		}
+		defer brokerSide.Close()
+		// Neither EOF nor an error on the broker-side socket closes the
+		// client-side socket. The stale connection remains until PINGs fail.
+		go func() { _, _ = io.Copy(brokerSide, clientSide) }()
+		go func() { _, _ = io.Copy(clientSide, brokerSide) }()
+		<-stopProxy
+	}()
+	defer func() { close(stopProxy); _ = proxy.Close(); <-proxyDone }()
+	leaderClient, err := Connect(Options{URL: proxyURL, Name: "leader-client", JetStream: true, Replicas: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer leaderClient.Close()
+	if leaderClient.conn.ConnectedUrl() != proxyURL {
+		t.Fatal("client did not initially use the fault proxy")
+	}
+	leaderKeys, err := leaderClient.OpenRevisionKeys(t.Context(), "channel-delivery-test", 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
 	consume := func(want string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
@@ -192,7 +230,34 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 	if _, err := leaderClient.js.ConsumerInfo(spec.Name, "ha-sdk-durable"); err != nil {
 		t.Fatalf("unsubscribe deleted durable: %v", err)
 	}
+	failedAt := time.Now()
 	stop(leader)
+	eventually("stale socket reconnects to a surviving discovered broker", func() error {
+		if !leaderClient.conn.IsConnected() || leaderClient.conn.ConnectedUrl() == proxyURL {
+			return errors.New("client still attached to the failed broker")
+		}
+		return nil
+	})
+	if elapsed := time.Since(failedAt); elapsed > 25*time.Second {
+		t.Fatalf("stale broker connection recovery took %s", elapsed)
+	} else {
+		t.Logf("stale broker connection recovered in %s", elapsed.Round(time.Millisecond))
+	}
+	eventually("existing journal client recovers after stale connection", func() error {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		if err := leaderKeys.Ready(ctx); err != nil {
+			return err
+		}
+		value, _, err := leaderKeys.Get("challenge")
+		if err != nil {
+			return err
+		}
+		if string(value) != "accepted" {
+			return errors.New("lost journal state")
+		}
+		return nil
+	})
 	eventually("durable delivery ledger survives broker loss", func() error {
 		value, _, err := otherKeys.Get("challenge")
 		if err != nil {
@@ -256,7 +321,11 @@ func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
-	broker := exec.Command(binary, "-js", "-sd", t.TempDir(), "-a", "127.0.0.1", "-p", fmt.Sprint(port))
+	store := t.TempDir()
+	newBroker := func() *exec.Cmd {
+		return exec.Command(binary, "-js", "-sd", store, "-a", "127.0.0.1", "-p", fmt.Sprint(port))
+	}
+	broker := newBroker()
 	if err := broker.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -352,5 +421,35 @@ func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
 	})
 	if !handled {
 		t.Fatalf("standby did not take over: %v", err)
+	}
+	// In the one-server profile the same client reconnects to the restarted
+	// broker, retaining the journal and durable position on disk.
+	_ = broker.Process.Kill()
+	_ = broker.Wait()
+	broker = newBroker()
+	if err := broker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	recoveryCtx, cancelRecovery := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancelRecovery()
+	for recoveryCtx.Err() == nil {
+		probeCtx, cancelProbe := context.WithTimeout(recoveryCtx, time.Second)
+		err = otherLedger.Ready(probeCtx)
+		cancelProbe()
+		if err == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err != nil || recoveryCtx.Err() != nil {
+		t.Fatalf("single broker reconnect failed: %v", err)
+	}
+	value, _, err := otherLedger.Get("otp")
+	if err != nil || string(value) != "accepted" {
+		t.Fatalf("journal did not survive restart: %v", err)
+	}
+	info, err := standby.js.ConsumerInfo(spec.Name, "channel-single-durable", nats.Context(recoveryCtx))
+	if err != nil || info.AckFloor.Stream != 2 {
+		t.Fatalf("durable acknowledgement position did not survive restart: %v", err)
 	}
 }
