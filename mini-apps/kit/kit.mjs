@@ -18,11 +18,12 @@ const fixtureSessions = {
 export function validateManifest(manifest) {
   const properties = schema.properties;
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
-      Object.keys(manifest).length !== schema.required.length || schema.required.some(key => !Object.hasOwn(manifest, key))) {
+      Object.keys(manifest).some(key => !Object.hasOwn(properties, key)) || schema.required.some(key => !Object.hasOwn(manifest, key))) {
     throw new Error("manifest fields do not match zon.app/v1");
   }
   for (const [key, rule] of Object.entries(properties)) {
     const value = manifest[key];
+    if (rule.enum && !rule.enum.includes(value)) throw new Error(`invalid ${key}`);
     if (rule.const !== undefined && value !== rule.const) throw new Error(`unsupported ${key}`);
     if (rule.type === "string" && (typeof value !== "string" || value.trim() !== value || !new RegExp(rule.pattern).test(value) ||
         (rule.minLength !== undefined && [...value].length < rule.minLength) || (rule.maxLength !== undefined && [...value].length > rule.maxLength))) {

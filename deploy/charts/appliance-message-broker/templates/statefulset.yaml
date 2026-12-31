@@ -1,17 +1,19 @@
 {{- if and (not .Values.clustered) (ne (int .Values.replicaCount) 1) }}
 {{- fail "singleton NATS requires exactly one replica" }}
 {{- end }}
-{{- $claim := "data" }}
-{{- if .Values.clustered }}
-  {{- $legacy := lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "data-%s-0" (include "appliance-message-broker.fullname" .)) }}
-  {{- if not (and $legacy (eq ($legacy.spec.storageClassName | default "") .Values.storage.storageClassName)) }}
-    {{- $claim = "data-ha" }}
+{{- $retained := or .Values.retainedStorage .Values.clustered }}
+{{- $claim := ternary "data-ha" "data" $retained }}
+{{- if $retained }}
+  {{- $existing := lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "data-%s-0" (include "appliance-message-broker.fullname" .)) }}
+  {{- if and $existing (eq ($existing.spec.storageClassName | default "") .Values.storage.storageClassName) }}
+    {{- $claim = "data" }}
   {{- end }}
 {{- end }}
-{{- if .Values.clustered }}
-{{- if or (ne (int .Values.replicaCount) 3) (ne (len .Values.nodeNames) 3) (empty .Values.storage.storageClassName) (empty .Values.image.digest) }}
-{{- fail "clustered NATS requires three enrolled servers, retained storage, and a pinned image digest" }}
+{{- if and .Values.clustered (lt (int .Values.replicaCount) 3) }}
+{{- fail "clustered NATS requires quorum redundancy" }}
 {{- end }}
+{{- if and $retained (or (gt (int .Values.replicaCount) (len .Values.nodeNames)) (empty .Values.storage.storageClassName) (empty .Values.image.digest)) }}
+{{- fail "retained NATS requires enrolled servers, retained storage, and a pinned image digest" }}
 {{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
@@ -20,8 +22,8 @@ metadata:
   labels:
     {{- include "appliance-message-broker.labels" . | nindent 4 }}
 spec:
-  serviceName: {{ include "appliance-message-broker.fullname" . }}{{ if .Values.clustered }}-peers{{ end }}
-  {{- if .Values.clustered }}
+  serviceName: {{ include "appliance-message-broker.fullname" . }}{{ if $retained }}-peers{{ end }}
+  {{- if $retained }}
   podManagementPolicy: Parallel
   {{- end }}
   replicas: {{ .Values.replicaCount }}
@@ -34,7 +36,7 @@ spec:
       labels:
         {{- include "appliance-message-broker.labels" . | nindent 8 }}
     spec:
-      {{- if .Values.clustered }}
+      {{- if $retained }}
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -56,7 +58,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
-        {{- if .Values.clustered }}
+        {{- if $retained }}
         {{- toYaml (mergeOverwrite (deepCopy .Values.podSecurityContext) (dict "runAsUser" 10032 "runAsGroup" 10032 "fsGroup" 10032)) | nindent 8 }}
         {{- else }}
         {{- toYaml .Values.podSecurityContext | nindent 8 }}

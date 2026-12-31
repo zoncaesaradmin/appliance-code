@@ -1,5 +1,5 @@
 {{- $legacy := lookup "v1" "PersistentVolumeClaim" (include "appliance-control-plane.namespace" .) (printf "%s-data" (include "appliance-control-plane.fullname" .)) }}
-{{- if and (eq (include "appliance-control-plane.aceSystemEnabled" .) "true") .Values.persistence.enabled (or (not .Values.blobStorage.distributed) $legacy) }}
+{{- if and (eq (include "appliance-control-plane.aceSystemEnabled" .) "true") .Values.persistence.enabled (or (not (or .Values.blobStorage.retainedStorage .Values.blobStorage.distributed)) $legacy) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -7,7 +7,7 @@ metadata:
   namespace: {{ include "appliance-control-plane.namespace" . }}
   labels:
     {{- include "appliance-control-plane.labels" . | nindent 4 }}
-  {{- if .Values.blobStorage.distributed }}
+  {{- if or .Values.blobStorage.retainedStorage .Values.blobStorage.distributed }}
   annotations: {helm.sh/resource-policy: keep}
   {{- end }}
 spec:

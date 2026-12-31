@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -153,5 +154,67 @@ func TestLocalPostgresConnectionUnchanged(t *testing.T) {
 	dsn, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil || !strings.Contains(string(dsn), "@platform-postgres.ace-infra.svc.cluster.local:5432/controlplane?sslmode=disable") {
 		t.Fatal("legacy PostgreSQL DSN contract changed")
+	}
+}
+
+func TestInventoryProviderLayout(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		nodes       string
+		count       int
+		distributed bool
+	}{
+		{"one server", "server-a", 1, false},
+		{"three servers standard", "server-a,server-b,server-c", 3, false},
+		{"three servers HA", "server-a,server-b,server-c", 3, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			replicas := 1
+			if test.distributed {
+				replicas = test.count
+			}
+			docs := renderChart(t, append(cnpgRenderArgs(test.count),
+				"--set", "placement.nodeName=server-a,placement.replicaNodes={"+test.nodes+"}",
+				"--set", fmt.Sprintf("blobStorage.retainedStorage=true,blobStorage.distributed=%t,blobStorage.replicas=%d,messaging.replicas=%d", test.distributed, replicas, replicas),
+			)...)
+			blob := findByKindAndName(docs, "StatefulSet", "blob-storage")
+			if blob == nil || at(blob, "spec", "replicas") != replicas || at(blob, "spec", "serviceName") != "blob-storage-peers" {
+				t.Fatal("expected common object storage StatefulSet")
+			}
+			if !strings.Contains(fmt.Sprint(at(blob, "spec", "volumeClaimTemplates")), "zon-blob-ha") ||
+				findByKindAndName(docs, "PersistentVolumeClaim", "blob-storage-data") != nil ||
+				findByKindAndName(docs, "Deployment", "blob-storage") != nil {
+				t.Fatal("expected retained object storage volume layout")
+			}
+			cp := findByKindAndName(docs, "Deployment", controlPlaneDeploymentName)
+			if at(cp, "spec", "template", "spec", "nodeSelector") != nil || at(cp, "spec", "template", "spec", "affinity", "nodeAffinity") == nil {
+				t.Fatal("singleton application must use eligible inventory placement")
+			}
+			if findByKindAndName(docs, "PersistentVolumeClaim", controlPlaneDeploymentName+"-data") != nil {
+				t.Fatal("control plane requires node-local application data")
+			}
+			args := []string{"template", "appliance-message-broker", filepath.Join(chartDir(t), "..", "appliance-message-broker"),
+				"--namespace", "ace-infra",
+				"--set", fmt.Sprintf("retainedStorage=true,clustered=%t,replicaCount=%d", test.distributed, replicas),
+				"--set", "nodeNames={" + test.nodes + "}",
+				"--set", "storage.storageClassName=zon-nats-ha",
+				"--set", "image.digest=sha256:" + strings.Repeat("a", 64)}
+			out, err := exec.Command("helm", args...).CombinedOutput()
+			if err != nil {
+				t.Fatalf("broker render: %v\n%s", err, out)
+			}
+			for _, required := range []string{"kind: StatefulSet", "serviceName: message-broker-peers", "name: data-ha", "storageClassName: zon-nats-ha", "runAsUser: 10032", fmt.Sprintf("replicas: %d", replicas)} {
+				if !strings.Contains(string(out), required) {
+					t.Fatalf("broker lacks common provider contract %q", required)
+				}
+			}
+			if test.distributed {
+				for i := 0; i < replicas; i++ {
+					if !strings.Contains(string(out), fmt.Sprintf("nats://message-broker-%d.", i)) {
+						t.Fatalf("missing route for member %d", i)
+					}
+				}
+			}
+		})
 	}
 }

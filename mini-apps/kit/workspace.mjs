@@ -25,8 +25,8 @@ function parse(args) {
       const { manifest, contract } = applicationDefinition(JSON.parse(readFileSync(file, "utf8")));
       if (!contract) throw new Error("Use the mini app's OpenAPI with x-application metadata");
       if (config.apps.some(app => app.id === manifest.id)) throw new Error(`Duplicate app ID: ${manifest.id}`);
-      const { id, title, audiences, runAsUser } = manifest;
-      config.apps.push({ image, id, title, audiences, runAsUser, port: 8100 + config.apps.length });
+      const { id, title, audiences, runAsUser, storage } = manifest;
+      config.apps.push({ image, id, title, audiences, runAsUser, storage, port: 8100 + config.apps.length });
     } else if (flag === "--simulator" && !config.simulator) {
       config.simulator = image;
     } else if (flag === "--ui" && !config.ui) {
@@ -67,10 +67,10 @@ async function start(config) {
   const api = pod + "-api";
   const components = [];
   run("pod", "create", "--name", pod, "-p", "127.0.0.1::8080");
-  function launch(name, image, flags) {
+  function launch(name, image, flags, env = process.env) {
     components.push(name);
-    run("run", "-d", "--pod", pod, "--pull", "never", "--read-only", "--cap-drop", "all",
-      "--security-opt", "no-new-privileges", "--name", name, ...flags, image.Id);
+    execFileSync("podman", ["run", "-d", "--pod", pod, "--pull", "never", "--read-only", "--cap-drop", "all",
+      "--security-opt", "no-new-privileges", "--name", name, ...flags, image.Id], { encoding: "utf8", env });
   }
   const signalHandlers = ["SIGINT", "SIGTERM"].map(signal => {
     const cleanup = () => {
@@ -90,9 +90,14 @@ async function start(config) {
         "-e", "APPLIANCE_UI_MINI_APPS=" + JSON.stringify(apps.map(({ id, title, audiences }) => ({ id, title, audiences })))]);
     }
     for (const [index, app] of apps.entries()) {
-      launch(pod + "-app-" + index, app.image, ["--mount", "type=tmpfs,destination=/var/lib/zon-app,tmpfs-mode=0750,U",
+      const variable = "ZONAPP_DATABASE_DSN_" + app.id.toUpperCase().replaceAll("-", "_");
+      const dsn = app.storage === "postgres" ? process.env[variable] : undefined;
+      if (app.storage === "postgres" && !dsn) throw new Error(`Set ${variable} to the app's development PostgreSQL connection`);
+      launch(pod + "-app-" + index, app.image, [
+        ...(dsn ? ["-e", "ZONAPP_DATABASE_DSN"] : []),
         "-e", "ZONAPP_LISTEN_ADDR=127.0.0.1:" + app.port,
-        "-e", "ZONAPP_OFFICE_CONTEXT_ORIGIN=http://127.0.0.1:8090", ...(app.id === "bills" ? ["-e", "ZONAPP_PLATFORM_CONTEXT_ORIGIN=http://127.0.0.1:8090"] : [])]);
+        "-e", "ZONAPP_OFFICE_CONTEXT_ORIGIN=http://127.0.0.1:8090", ...(app.id === "bills" ? ["-e", "ZONAPP_PLATFORM_CONTEXT_ORIGIN=http://127.0.0.1:8090"] : [])],
+        dsn ? { ...process.env, ZONAPP_DATABASE_DSN: dsn } : process.env);
     }
     const origin = "http://" + run("port", api, "8080/tcp");
     const get = path => fetch(origin + path, { signal: AbortSignal.timeout(1200) }).catch(() => null);

@@ -13,7 +13,7 @@ import { applicationDefinition, entryPoints, fixtureGateway, validateAppContract
 const source = JSON.parse(readFileSync(new URL('kit/starter/openapi.json', import.meta.url), 'utf8'));
 const manifest = {
   apiVersion: 'zon.app/v1', id: 'example-mini-app', title: 'Example mini-app', version: '0.1.0',
-  audiences: ['customer'], runAsUser: 12001,
+  audiences: ['customer'], runAsUser: 12001, storage: 'stateless', replicaSafe: true,
 };
 
 test('the published kit validates and builds its starter offline outside the product workspace', t => {
@@ -119,6 +119,16 @@ test('manifest constrains route owners, version, audiences and workload identity
   assert.doesNotThrow(() => validateManifest({ ...manifest, title: '🌿'.repeat(60) }));
 });
 
+test('storage metadata is required and replica-safe', () => {
+  assert.deepEqual(validateManifest(manifest), manifest);
+  for (const storage of ['stateless', 'postgres']) {
+    assert.deepEqual(validateManifest({ ...manifest, storage, replicaSafe: true }), { ...manifest, storage, replicaSafe: true });
+  }
+  for (const options of [{ replicaSafe: false }, { storage: 'local' }, { storage: 'unknown' }, { storage: undefined }, { replicaSafe: undefined }, { storage: 'stateless', replicaSafe: 'true' }]) {
+    assert.throws(() => validateManifest({ ...manifest, ...options }));
+  }
+});
+
 test('app contracts keep endpoint ownership and require the audience cookie', () => {
   const api = entryPoints(manifest)[0].api + 'notes';
   const spec = {
@@ -191,7 +201,7 @@ test('preview starts a starter app on available ports and stops both processes',
   writeFileSync(join(work, 'fixture-cases.json'), JSON.stringify(cases));
   const child = spawn('make', ['preview'], {
     cwd: work, detached: true, stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, KIT: kit, GOPROXY: 'off', GOTOOLCHAIN: 'local', ZONAPP_PREVIEW_PORT: '0', ZON_APP_DATA_DIR: '' }
+    env: { ...process.env, KIT: kit, GOPROXY: 'off', GOTOOLCHAIN: 'local', ZONAPP_PREVIEW_PORT: '0' }
   });
   const exited = once(child, 'exit');
   t.after(async () => {

@@ -12,7 +12,7 @@ func TestFreshMiniAppComposition(t *testing.T) {
 	const workload = "pilot-fixture"
 	const volumeName = name + "-data-ace-apps-mini"
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
-	descriptor := fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"pilot-fixture","version":"0.1.0","title":"Pilot fixture","audiences":["customer","provider"],"runAsUser":12001,"imageReference":%q}]`, image)
+	descriptor := fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"pilot-fixture","version":"0.1.0","title":"Pilot fixture","audiences":["customer","provider"],"runAsUser":12001,"storage":"stateless","replicaSafe":true,"imageReference":%q}]`, image)
 	for _, tc := range []struct {
 		name, capabilities string
 		selected, active   bool
@@ -40,7 +40,7 @@ func TestFreshMiniAppComposition(t *testing.T) {
 			if strings.Contains(fmt.Sprint(at(offering, "spec", "routes")), "/applications/") {
 				t.Fatal("offering service must leave app routes to the selected workloads")
 			}
-			for _, kind := range []string{"PersistentVolumeClaim", "Service", "NetworkPolicy", "IngressRoute"} {
+			for _, kind := range []string{"Service", "NetworkPolicy", "IngressRoute"} {
 				resource := findByKindAndName(docs, kind, name)
 				if (resource != nil) != tc.active {
 					t.Fatalf("%s presence disagrees with the signed selection and profile", kind)
@@ -53,21 +53,12 @@ func TestFreshMiniAppComposition(t *testing.T) {
 			if (deployment != nil) != tc.active || findByKindAndName(docs, "Deployment", name) != nil {
 				t.Fatal("the deployment must use the app ID as the pod prefix")
 			}
-			volume := findByKindAndName(docs, "PersistentVolume", volumeName)
-			if (volume != nil) != tc.active || findByKindAndName(docs, "PersistentVolume", name) != nil ||
-				findByKindAndName(docs, "PersistentVolume", name+"-data") != nil {
-				t.Fatal("new claims must use a separate PV from the legacy release")
+			if findByKindAndName(docs, "PersistentVolume", volumeName) != nil ||
+				findByKindAndName(docs, "PersistentVolumeClaim", name) != nil {
+				t.Fatal("Zonapps must not attach local persistent volumes")
 			}
 			if !tc.active {
 				return
-			}
-			claim := findByKindAndName(docs, "PersistentVolumeClaim", name)
-			if at(volume, "spec", "local", "path") != "/data/zon/mini-apps/pilot-fixture" ||
-				at(volume, "spec", "claimRef", "namespace") != at(claim, "metadata", "namespace") ||
-				at(volume, "spec", "claimRef", "name") != name || at(claim, "spec", "volumeName") != volumeName ||
-				at(volume, "spec", "persistentVolumeReclaimPolicy") != "Retain" ||
-				!strings.Contains(fmt.Sprint(at(volume, "spec", "nodeAffinity")), "values:[prime]") {
-				t.Fatal("app claim must bind only to its retained bootstrap volume")
 			}
 			container := foundationContainer(t, docs, workload)
 			if container["image"] != image || container["imagePullPolicy"] != "Never" {
@@ -123,7 +114,7 @@ func TestFreshMiniAppComposition(t *testing.T) {
 func billsDescriptor() string {
 	const name = "mini-app-bills"
 	image := "registry.local/" + name + "@sha256:" + strings.Repeat("a", 64)
-	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"bills","version":"0.1.0","title":"Bills","audiences":["customer","provider"],"runAsUser":12003,"imageReference":%q}]`, image)
+	return fmt.Sprintf(`[{"apiVersion":"zon.app/v1","id":"bills","version":"0.1.0","title":"Bills","audiences":["customer","provider"],"runAsUser":12003,"storage":"stateless","replicaSafe":true,"imageReference":%q}]`, image)
 }
 
 func TestBillsOnlyReachesItsContextPort(t *testing.T) {
@@ -240,5 +231,56 @@ func TestOperatorOfficeAppIngressRequiresSupportedVersion(t *testing.T) {
 				t.Fatal("incorrect operator app path rewrite")
 			}
 		})
+	}
+}
+
+func TestSharedMiniAppAvailability(t *testing.T) {
+	for _, storage := range []string{"stateless", "postgres"} {
+		apps := strings.Replace(billsDescriptor(), `"storage":"stateless"`, fmt.Sprintf(`"storage":%q`, storage), 1)
+		for _, count := range []int{1, 2} {
+			t.Run(fmt.Sprintf("%s/%d", storage, count), func(t *testing.T) {
+				args := foundationArgs("ace-apps")
+				if storage == "postgres" && count == 1 {
+					args = append(args, "--set", "database.postgres.local.enabled=true,database.postgres.connectionSecretName=controlplane-database-connection,database.postgres.local.image.digest=sha256:"+strings.Repeat("a", 64))
+				}
+				if count == 2 {
+					args = append(cnpgRenderArgs(3), args...)
+					args = append(args, "--set", "placement.replicaNodes={prime,peer-a,peer-b}")
+				}
+				docs := renderChart(t, append(args, "--set", fmt.Sprintf("miniAppReplicas=%d", count), "--set-json", "miniApps="+apps)...)
+				deployment := findByKindAndName(docs, "Deployment", "bills")
+				if deployment == nil || at(deployment, "spec", "replicas") != count {
+					t.Fatalf("expected %d replicas, got %v", count, deployment)
+				}
+				if findByKindAndName(docs, "PersistentVolumeClaim", "mini-app-bills") != nil ||
+					findByKindAndName(docs, "PersistentVolume", "mini-app-bills-data-ace-apps-mini") != nil {
+					t.Fatal("shared mini-app must not attach bootstrap storage")
+				}
+				if count == 2 {
+					if !strings.Contains(fmt.Sprint(at(deployment, "spec", "template", "spec", "affinity")), "podAntiAffinity") ||
+						findByKindAndName(docs, "PodDisruptionBudget", "bills") == nil {
+						t.Fatal("replicas need anti-affinity and a disruption budget")
+					}
+				}
+				env := foundationEnv(foundationContainer(t, docs, "bills"))
+				if storage == "postgres" {
+					if at(env["ZONAPP_DATABASE_DSN"], "valueFrom", "secretKeyRef", "name") != "mini-app-bills-database-connection" {
+						t.Fatal("database DSN must use app-specific credentials")
+					}
+					if findByKindAndName(docs, "Secret", "mini-app-bills-database-connection") == nil {
+						t.Fatal("managed app database credentials missing")
+					}
+					policy := findByKindAndName(docs, "NetworkPolicy", "platform-postgres-allow")
+					ingress := fmt.Sprint(at(policy, "spec", "ingress"))
+					if !strings.Contains(ingress, "kubernetes.io/metadata.name:ace-apps-mini") ||
+						!strings.Contains(ingress, "app.kubernetes.io/name:bills") {
+
+						t.Fatal("managed app needs scoped database access")
+					}
+				} else if env["ZONAPP_DATABASE_DSN"] != nil {
+					t.Fatal("stateless app must not receive database credentials")
+				}
+			})
+		}
 	}
 }

@@ -55,18 +55,21 @@ and uses the platform's existing item coverage screen.
 
 ## Runtime and storage
 
-Helm creates a restricted pod with an allocated numeric UID/GID and an app PVC.
-The PVC binds to `/data/zon/mini-apps/<id>/` on the bootstrap node with mode
-`2770`. Runtime logs use `/data/zon/logs/mini-app-<id>/` with mode `2755`.
-The installer prepares both directories and checks the running app, image pin,
-ingress, bound claim, and host-directory ownership with `zonctl verify`.
-Browser calls to platform APIs use the workspace origin. Server egress is
-denied by default, and the chart grants the specific connection needed by
-apps with a reviewed provider context binding. The signed chart carries this
-reviewed binding independently of app-authored metadata.
+Every signed Zonapp declares stateless or managed PostgreSQL storage and
+concurrent-replica safety. Helm runs one replica in the singleton profile and
+two on separate enrolled servers in the HA profile, with a numeric UID/GID
+and a read-only root filesystem. Runtime logs use
+`/data/zon/logs/mini-app-<id>/` with mode `2755`.
 
-Appliance backups currently exclude app-local volumes. An uninstall preserves
-them. A factory reset with `--force-data-loss` clears them.
+PostgreSQL apps use an isolated logical database and connection Secret from
+the platform provider. The installer prepares log directories and verifies
+the running app, replica count, image pin, ingress, database connection and
+log ownership. Browser calls use the workspace origin. Server egress permits
+only the reviewed platform endpoints and the app's managed database route.
+The signed chart carries reviewed context bindings independently of app metadata.
+
+Managed Zonapp databases are included in portable PostgreSQL recovery sets.
+Apps initialize their own schema idempotently during normal startup.
 
 ## Approvals and side effects
 

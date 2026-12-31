@@ -9,7 +9,7 @@ metadata:
 spec:
   replicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
   {{- if gt (include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") | int) 1 }}
-  {{- if or (not .Values.blobStorage.distributed) (ne (int .Values.messaging.replicas) 3) }}{{ fail "control-plane replicas require clustered messaging and distributed blob storage" }}{{ end }}
+  {{- if or (not .Values.blobStorage.distributed) (lt (int .Values.messaging.replicas) 2) }}{{ fail "control-plane replicas require clustered messaging and distributed blob storage" }}{{ end }}
   {{- include "appliance-control-plane.workloadStrategy" (dict "root" . "name" "controlplane") | nindent 2 }}
   {{- else }}
   strategy: {type: Recreate}
@@ -111,7 +111,7 @@ spec:
               mountPath: {{ .Values.persistence.dataDir }}
             - name: metadata-bundles
               mountPath: {{ .Values.persistence.dataDir }}/metadata-bundles
-              {{- if .Values.blobStorage.distributed }}
+              {{- if or .Values.blobStorage.retainedStorage .Values.blobStorage.distributed }}
               readOnly: true
               {{- end }}
             {{- end }}
@@ -141,7 +141,7 @@ spec:
             type: DirectoryOrCreate
         {{- if .Values.persistence.enabled }}
         - name: data
-          {{- if .Values.blobStorage.distributed }}
+          {{- if or .Values.blobStorage.retainedStorage .Values.blobStorage.distributed }}
           emptyDir: {}
           {{- else }}
           persistentVolumeClaim:

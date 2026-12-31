@@ -1,6 +1,7 @@
 {{- if and (eq (include "appliance-control-plane.aceInfraEnabled" .) "true") (eq (include "appliance-control-plane.embeddedPostgresEnabled" .) "true") }}
 {{- $ns := include "appliance-control-plane.infraNamespace" . -}}
 {{- $local := .Values.database.postgres.local -}}
+{{- $root := . -}}
 # PostgreSQL is an appliance-private control-plane dependency. Restrict access
 # to the control-plane pod; DNS egress remains necessary for normal service
 # resolution and avoids an implicit namespace-wide policy exception.
@@ -70,6 +71,18 @@ spec:
             matchLabels:
               app.kubernetes.io/name: geo-data-api
       ports: [{protocol: TCP, port: 5432}]
+    {{- end }}
+    {{- range .Values.miniApps }}
+    {{- if eq .storage "postgres" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ include "appliance-control-plane.miniAppsNamespace" $root | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .id | quote }}
+      ports: [{protocol: TCP, port: 5432}]
+    {{- end }}
     {{- end }}
     {{- if .Values.database.postgres.cnpg.enabled }}
     # Replication and instance-manager communication stay inside the cluster.

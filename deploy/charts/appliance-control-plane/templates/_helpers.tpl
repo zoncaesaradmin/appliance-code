@@ -568,17 +568,22 @@ ForwardAuth middleware name.
 
 {{- /* Application replica bounds are enforced by the signed chart schema. */ -}}
 {{- define "appliance-control-plane.workloadReplicas" -}}
+{{- if hasKey . "replicas" -}}
+{{- .replicas -}}
+{{- else -}}
 {{- $override := get .root.Values.workloads .name | default dict -}}
 {{- get $override "replicas" | default 1 -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "appliance-control-plane.workloadPlacement" -}}
 {{- $replicas := include "appliance-control-plane.workloadReplicas" . | int -}}
-{{- if gt $replicas 1 -}}
+{{- $nodes := .root.Values.placement.replicaNodes -}}
+{{- $managed := and .root.Values.database.postgres.cnpg.enabled .root.Values.blobStorage.retainedStorage -}}
+{{- if or (gt $replicas 1) (and $managed (gt (len $nodes) 0)) -}}
 {{- if not .root.Values.database.postgres.cnpg.enabled -}}
 {{- fail "multiple application replicas require CNPG" -}}
 {{- end -}}
-{{- $nodes := .root.Values.placement.replicaNodes -}}
 {{- if lt (len $nodes) $replicas -}}
 {{- fail (printf "workload %s requires at least %d eligible inventory servers" .name $replicas) -}}
 {{- end }}
@@ -590,12 +595,14 @@ affinity:
             - key: kubernetes.io/hostname
               operator: In
               values: {{ $nodes | toJson }}
+  {{- if gt $replicas 1 }}
   podAntiAffinity:
     requiredDuringSchedulingIgnoredDuringExecution:
       - topologyKey: kubernetes.io/hostname
         labelSelector:
           matchLabels:
             {{- .labels | nindent 12 }}
+  {{- end }}
 {{- else if and .pin .root.Values.placement.nodeName }}
 nodeSelector:
   kubernetes.io/hostname: {{ .root.Values.placement.nodeName | quote }}

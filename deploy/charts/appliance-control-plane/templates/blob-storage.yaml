@@ -1,4 +1,6 @@
 {{- if eq (include "appliance-control-plane.aceInfraEnabled" .) "true" }}
+{{- $retained := or .Values.blobStorage.retainedStorage .Values.blobStorage.distributed -}}
+{{- $replicas := int (.Values.blobStorage.replicas | default (ternary (len .Values.placement.replicaNodes) 1 .Values.blobStorage.distributed)) -}}
 {{- $ns := include "appliance-control-plane.infraNamespace" . -}}
 {{- $existing := lookup "v1" "Secret" $ns .Values.blobStorage.credentialsSecretName -}}
 {{- $accessKey := "" -}}
@@ -20,13 +22,13 @@ data:
   accessKey: {{ $accessKey }}
   secretKey: {{ $secretKey }}
 {{- $legacy := lookup "v1" "PersistentVolumeClaim" $ns .Values.blobStorage.persistence.claimName }}
-{{- if or (not .Values.blobStorage.distributed) $legacy }}
+{{- if or (not $retained) $legacy }}
 ---
 apiVersion: v1
 kind: PersistentVolume
 metadata:
   name: appliance-blob-storage-data
-  {{- if .Values.blobStorage.distributed }}
+  {{- if $retained }}
   annotations: {helm.sh/resource-policy: keep}
   {{- end }}
 spec:
@@ -45,7 +47,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: {{ .Values.blobStorage.persistence.claimName }}
   namespace: {{ $ns }}
-  {{- if .Values.blobStorage.distributed }}
+  {{- if $retained }}
   annotations: {helm.sh/resource-policy: keep}
   {{- end }}
 spec:
@@ -63,7 +65,7 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: blob-storage}
   ports: [{name: s3, port: 9000, targetPort: s3}]
-{{- if .Values.blobStorage.distributed }}
+{{- if $retained }}
 ---
 apiVersion: v1
 kind: Service
@@ -75,6 +77,8 @@ spec:
   publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: blob-storage}
   ports: [{name: s3, port: 9000, targetPort: s3}]
+{{- end }}
+{{- if gt $replicas 1 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -87,15 +91,17 @@ spec:
 {{- end }}
 ---
 apiVersion: apps/v1
-kind: {{ ternary "StatefulSet" "Deployment" .Values.blobStorage.distributed }}
+kind: {{ ternary "StatefulSet" "Deployment" $retained }}
 metadata:
   name: blob-storage
   namespace: {{ $ns }}
 spec:
-  {{- if .Values.blobStorage.distributed }}
-  {{- if not .Values.database.postgres.cnpg.enabled }}{{ fail "distributed blob storage requires the CNPG deployment policy" }}{{ end }}
-  {{- if ne (len .Values.placement.replicaNodes) 3 }}{{ fail "distributed blob storage requires three inventory nodes" }}{{ end }}
-  replicas: 3
+  {{- if $retained }}
+  {{- if not .Values.database.postgres.cnpg.enabled }}{{ fail "retained blob storage requires the CNPG deployment policy" }}{{ end }}
+  {{- if or (lt $replicas 1) (gt $replicas (len .Values.placement.replicaNodes)) }}{{ fail "blob storage replicas exceed the enrolled inventory" }}{{ end }}
+  {{- if and .Values.blobStorage.distributed (lt $replicas 3) }}{{ fail "distributed blob storage requires quorum redundancy" }}{{ end }}
+  {{- if and (not .Values.blobStorage.distributed) (ne $replicas 1) }}{{ fail "standalone blob storage requires one replica" }}{{ end }}
+  replicas: {{ $replicas }}
   serviceName: blob-storage-peers
   podManagementPolicy: Parallel
   {{- else }}
@@ -108,7 +114,7 @@ spec:
       labels: {app.kubernetes.io/name: blob-storage}
     spec:
       automountServiceAccountToken: false
-      {{- if .Values.blobStorage.distributed }}
+      {{- if $retained }}
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -150,7 +156,7 @@ spec:
           image: {{ .Values.blobStorage.image.repository }}{{ if .Values.blobStorage.image.digest }}@{{ .Values.blobStorage.image.digest }}{{ else }}:{{ .Values.blobStorage.image.tag }}{{ end }}
           imagePullPolicy: {{ .Values.blobStorage.image.pullPolicy }}
           {{- if .Values.blobStorage.distributed }}
-          args: ["server", "http://blob-storage-{0...2}.blob-storage-peers.{{ $ns }}.svc.cluster.local:9000/data"]
+          args: ["server", "http://blob-storage-{0...{{ sub $replicas 1 }}}.blob-storage-peers.{{ $ns }}.svc.cluster.local:9000/data"]
           {{- else }}
           args: ["server", "/data"]
           {{- end }}
@@ -158,9 +164,9 @@ spec:
           env:
             {{- if .Values.blobStorage.distributed }}
             - name: MINIO_STORAGE_CLASS_STANDARD
-              value: "EC:1"
+              value: "EC:{{ div $replicas 2 }}"
             - name: MINIO_STORAGE_CLASS_RRS
-              value: "EC:1"
+              value: "EC:{{ div $replicas 2 }}"
             {{- end }}
             - name: MINIO_ROOT_USER
               valueFrom: {secretKeyRef: {name: {{ .Values.blobStorage.credentialsSecretName }}, key: accessKey}}
@@ -174,13 +180,13 @@ spec:
           livenessProbe: {httpGet: {path: /minio/health/live, port: s3}}
           volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
       volumes:
-        {{- if not .Values.blobStorage.distributed }}
+        {{- if not $retained }}
         - name: data
           persistentVolumeClaim: {claimName: {{ .Values.blobStorage.persistence.claimName }}}
         {{- end }}
         - name: tmp
           emptyDir: {}
-  {{- if .Values.blobStorage.distributed }}
+  {{- if $retained }}
   volumeClaimTemplates:
     - metadata: {name: data}
       spec:

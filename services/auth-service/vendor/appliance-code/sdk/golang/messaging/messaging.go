@@ -118,7 +118,7 @@ func (c *Client) EnsureStream(ctx context.Context, spec StreamSpec) error {
 	}
 	if info.Config.Replicas != c.replicas {
 		// Never silently downgrade a durable stream.
-		if info.Config.Replicas != 1 || c.replicas != 3 {
+		if info.Config.Replicas < 1 || info.Config.Replicas > c.replicas {
 			return fmt.Errorf("messaging: stream %s has %d replicas, expected %d", spec.Name, info.Config.Replicas, c.replicas)
 		}
 		config := info.Config
@@ -157,7 +157,7 @@ func (c *Client) Ready(ctx context.Context, spec StreamSpec) error {
 	if info.Config.Replicas != c.replicas {
 		return fmt.Errorf("messaging: stream %s has %d replicas, expected %d", spec.Name, info.Config.Replicas, c.replicas)
 	}
-	if c.replicas == 3 && (info.Cluster == nil || info.Cluster.Leader == "") {
+	if c.replicas > 1 && (info.Cluster == nil || info.Cluster.Leader == "") {
 		return fmt.Errorf("messaging: stream %s has no leader", spec.Name)
 	}
 

@@ -46,7 +46,7 @@ func (c *Client) OpenRevisionKeys(ctx context.Context, name string, retention ti
 		return nil, errors.New("messaging: incompatible durable key bucket")
 	}
 	if info.Config.Replicas != c.replicas {
-		if info.Config.Replicas != 1 || c.replicas != 3 {
+		if info.Config.Replicas < 1 || info.Config.Replicas > c.replicas {
 			return nil, errors.New("messaging: incompatible durable key replica count")
 		}
 		config := info.Config

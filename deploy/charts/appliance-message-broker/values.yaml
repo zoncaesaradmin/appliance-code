@@ -1,5 +1,6 @@
 replicaCount: 1
 clustered: false
+retainedStorage: false
 nodeNames: []
 
 image:

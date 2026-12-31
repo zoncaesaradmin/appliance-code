@@ -14,7 +14,7 @@ Run from the root of the Go app checkout.
 The default command is package. ZON_WS defaults to $HOME/ws.
 Packages are written under release/<architecture>/ in the app directory.
 Preview starts the app and gateway on loopback. Set ZONAPP_PREVIEW_PORT to
-keep the browser URL stable, or ZON_APP_DATA_DIR to keep app data after exit.
+keep the browser URL stable. Managed PostgreSQL apps require a development DSN.
 HELP
 }
 
@@ -163,8 +163,6 @@ case "$command" in
       node "$kit_dir/kit.mjs" validate "$source_file" "$contract_file" > /dev/null
     fi
     go build -o "$work_dir/app" .
-    export ZON_APP_DATA_DIR="${ZON_APP_DATA_DIR:-$work_dir/data}"
-    mkdir -p "$ZON_APP_DATA_DIR"
     node "$kit_dir/preview.mjs" "$source_file" "$work_dir/app"
     ;;
   package) package_app ;;

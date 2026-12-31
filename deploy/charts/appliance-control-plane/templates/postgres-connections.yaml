@@ -14,4 +14,10 @@
 {{- include "appliance-control-plane.postgresConnectionSecret" (dict "namespace" $ns "name" (default (printf "%s-database-connection" $kind) $database.credentialsSecretName) "username" $database.username "database" $database.name "service" $service "sslmode" $sslmode "cnpg" $cnpg "includeUsername" true) | nindent 0 }}
 {{- end }}
 {{- end }}
+{{- range .Values.miniApps }}
+{{- if eq .storage "postgres" }}
+{{- $database := printf "zonapp_%s" (replace "-" "_" .id) }}
+{{- include "appliance-control-plane.postgresConnectionSecret" (dict "namespace" $ns "name" (printf "mini-app-%s-database-connection" .id) "username" $database "database" $database "service" $service "sslmode" $sslmode "cnpg" $cnpg "includeUsername" true) | nindent 0 }}
+{{- end }}
+{{- end }}
 {{- end }}

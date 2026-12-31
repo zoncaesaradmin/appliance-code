@@ -1,7 +1,7 @@
 {{- if and (eq (include "appliance-control-plane.aceAppsEnabled" .) "true") (eq (include "appliance-control-plane.channelIntegrationsEnabled" .) "true") }}
 {{- $replicas := include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "channel-integration") | int -}}
 {{- $placement := dict "root" . "name" "channel-integration" "labels" (include "appliance-control-plane.channelIntegrationSelectorLabels" .) -}}
-{{- if and (gt $replicas 1) (ne (.Values.messaging.replicas | int) 3) -}}
+{{- if and (gt $replicas 1) (lt (.Values.messaging.replicas | int) 2) -}}
 {{- fail "multiple channel integration replicas require clustered messaging" -}}
 {{- end }}
 apiVersion: apps/v1

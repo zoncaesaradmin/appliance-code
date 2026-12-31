@@ -70,7 +70,9 @@ Both the platform shell and your app use the same gateway origin. The app owns
 its HTML and API. Shared platform UI assets used by the starter ship with the
 app through the SDK. The gateway serves the simulator's platform APIs and
 forwards app API calls to the app container. A missing operation returns
-HTTP 501. App state is temporary and isolated per workspace.
+HTTP 501. A PostgreSQL app requires a dedicated development database reachable
+from Podman. Set `ZONAPP_DATABASE_DSN_<APP_ID>` with the app ID uppercased
+and hyphens replaced by underscores, such as `ZONAPP_DATABASE_DSN_BILLS`.
 
 The starter is a sample UI implementation. Sign in as the synthetic customer
 at `/app/login` with `+12025550101` and code `123456` when the standalone UI
@@ -118,9 +120,9 @@ make preview
 
 Open the customer URL printed by the command. Preview waits for the app to
 be ready and stops it when you press Ctrl+C. Both listeners use loopback and
-available ports. Set `ZONAPP_PREVIEW_PORT=8082` for a stable browser URL. App
-data goes in a temporary directory by default. Set `ZON_APP_DATA_DIR` to keep
-state for an app such as Bills. A stable browser URL also preserves
+available ports. Set `ZONAPP_PREVIEW_PORT=8082` for a stable browser URL. For
+PostgreSQL apps, set `ZONAPP_DATABASE_DSN` to a dedicated development database.
+A stable browser URL also preserves
 browser storage for apps such as Water Can.
 
 For separate app and gateway processes, start the app in one terminal.
@@ -330,9 +332,9 @@ the selected case and fixture session.
 
 Use relative asset URLs and same-origin API calls. The installed container
 listens on port 8080, runs as its allocated numeric UID/GID, and has a
-read-only root filesystem and restricted network access. For a stateful app,
-write data under `/var/lib/zon-app`, check its writability in readiness, and test
-that a record created in one account is inaccessible from the other. Write
+read-only root filesystem and restricted network access. A PostgreSQL app uses
+its managed connection, checks database readiness, and tests that records
+created in one account are inaccessible from another. Write
 structured app logs under `/data/zon/logs/mini-app-<id>/application.log` and
 exclude session material, request bodies, and secrets.
 
@@ -380,3 +382,18 @@ Apps using a different toolchain can produce a compatible OCI archive and use
 `kit.mjs validate`, `package`, and `contract` directly. Legacy apps with
 separate `app.json` and `openapi.json` pass both files to `validate`, pass
 `app.json` to `run` and `package`, and submit the validated OpenAPI file.
+
+
+### Storage and availability
+
+Every signed application declares `storage` as `stateless` or `postgres`
+and `replicaSafe: true`. The declaration confirms that concurrent requests
+and background jobs are safe. The HA profile runs two replicas on distinct
+enrolled servers; the singleton profile runs one.
+
+Stateless apps need no app-owned persistent disk. PostgreSQL apps receive an
+isolated logical database and the writable service endpoint through
+`ZONAPP_DATABASE_DSN`. They initialize their schema idempotently during normal
+startup, coordinating concurrent instances through the database. The platform
+owns physical backup and restoration. The app owns its schema, business rules,
+and tenant isolation.

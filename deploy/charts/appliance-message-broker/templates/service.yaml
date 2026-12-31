@@ -1,3 +1,4 @@
+{{- $retained := or .Values.retainedStorage .Values.clustered }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -5,7 +6,7 @@ metadata:
   labels:
     {{- include "appliance-message-broker.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.clustered }}
+  {{- if not $retained }}
   clusterIP: None
   {{- end }}
   selector:
@@ -16,7 +17,7 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: client
 
-{{- if .Values.clustered }}
+{{- if $retained }}
 ---
 apiVersion: v1
 kind: Service
@@ -31,9 +32,11 @@ spec:
     app.kubernetes.io/name: {{ include "appliance-message-broker.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
   ports:
+    {{- if .Values.clustered }}
     - name: cluster
       port: 6222
       targetPort: cluster
+    {{- end }}
     - name: client
       port: {{ .Values.service.port }}
       targetPort: client

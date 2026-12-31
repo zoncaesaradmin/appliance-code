@@ -114,6 +114,7 @@ appCoreNamespace:
 # keys, TLS, etc.) are never templated by this chart; the installer/lifecycle
 # CLI creates them out of band and the chart only references their names,
 # per ADR 0005.
+miniAppReplicas: 1 # availability profile default for replica-safe apps
 miniApps: [] # standalone app descriptors projected by zonctl from the signed catalog
 
 config:
@@ -328,6 +329,9 @@ files:
 
 blobStorage:
   distributed: false
+  retainedStorage: false
+  # Zero derives the provider count from the inventory and mode.
+  replicas: 0
   storageClassName: zon-blob-ha
   # The local foundation service is S3-compatible in ace-infra. Cloud
   # deployments replace this endpoint and secret without changing object keys.
