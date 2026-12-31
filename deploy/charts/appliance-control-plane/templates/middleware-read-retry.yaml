@@ -10,4 +10,31 @@ spec:
     initialInterval: 100ms
     timeout: 6s
     retryNonIdempotentMethod: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-fast-read-retry
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+spec:
+  retry:
+    attempts: 3
+    initialInterval: 100ms
+    timeout: 2500ms
+    retryNonIdempotentMethod: false
+    status:
+      - "504"
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ include "appliance-control-plane.fullname" . }}-fast-read
+  namespace: {{ include "appliance-control-plane.namespace" . }}
+spec:
+  forwardingTimeouts:
+    dialTimeout: 750ms
+    # Bound a stalled response on static UI and session reads, including a
+    # reused upstream connection to a failed node. Other API routes and
+    # transfers retain their ordinary response timeouts.
+    responseHeaderTimeout: 1s
 {{- end }}

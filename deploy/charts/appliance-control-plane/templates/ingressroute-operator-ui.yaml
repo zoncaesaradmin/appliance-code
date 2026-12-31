@@ -2,7 +2,7 @@
     - match: Host(`{{ .Values.ui.operatorHost }}`) && PathPrefix(`/api/v1`)
       kind: Rule
       haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
-      readRetry: methods
+      readRetry: fast
       readRetryMatch: Path(`/api/v1/auth/session`)
       priority: 100
       services:
@@ -11,7 +11,7 @@
     - match: Host(`{{ .Values.ui.operatorHost }}`) && PathPrefix(`/`)
       kind: Rule
       haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
-      readRetry: methods
+      readRetry: fast
       priority: 1
       services:
         - name: {{ include "appliance-control-plane.uiServiceName" . }}

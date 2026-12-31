@@ -506,11 +506,14 @@ ForwardAuth middleware name.
      Raw route declarations carry local policy fields that are stripped before
      serialization. Retry the backend only after the original auth/path
      middleware chain. A safe read route outranks its original route by one;
-     write methods retain the original match, middleware and priority. */ -}}
+     write methods retain the original match, middleware and priority.
+     Fast and static reads also use a bounded response-header timeout. */ -}}
 {{- define "appliance-control-plane.ingressRoutePolicy" -}}
 {{- $root := .root -}}
 {{- $routes := list -}}
 {{- $retry := dict "name" (printf "%s-read-retry" (include "appliance-control-plane.fullname" $root)) "namespace" (include "appliance-control-plane.namespace" $root) -}}
+{{- $fastRetry := dict "name" (printf "%s-fast-read-retry" (include "appliance-control-plane.fullname" $root)) "namespace" (include "appliance-control-plane.namespace" $root) -}}
+{{- $fastTransport := printf "%s-%s-fast-read@kubernetescrd" (include "appliance-control-plane.namespace" $root) (include "appliance-control-plane.fullname" $root) -}}
 {{- range .routes -}}
 {{- $replicas := get . "haReplicas" | default 1 | int -}}
 {{- $readRetry := get . "readRetry" | default "" -}}
@@ -523,8 +526,11 @@ ForwardAuth middleware name.
 {{- $_ := set . "passiveHealthCheck" (dict "failureWindow" "10s" "maxFailedAttempts" 2) -}}
 {{- end -}}
 {{- if eq $readRetry "static" -}}
-{{- $_ := set . "middlewares" (append (.middlewares | default list) $retry) -}}
-{{- else if eq $readRetry "methods" -}}
+{{- range .services -}}
+{{- $_ := set . "serversTransport" $fastTransport -}}
+{{- end -}}
+{{- $_ := set . "middlewares" (append (.middlewares | default list) $fastRetry) -}}
+{{- else if or (eq $readRetry "methods") (eq $readRetry "fast") -}}
 {{- $read := deepCopy . -}}
 {{- $match := printf "(%s) && (Method(`GET`) || Method(`HEAD`))" .match -}}
 {{- if $readMatch -}}
@@ -533,7 +539,14 @@ ForwardAuth middleware name.
 {{- $_ := set $read "match" $match -}}
 {{- $priority := get . "priority" | default (len .match) | int -}}
 {{- $_ := set $read "priority" (add $priority 1) -}}
+{{- if eq $readRetry "fast" -}}
+{{- range $read.services -}}
+{{- $_ := set . "serversTransport" $fastTransport -}}
+{{- end -}}
+{{- $_ := set $read "middlewares" (append (.middlewares | default list) $fastRetry) -}}
+{{- else -}}
 {{- $_ := set $read "middlewares" (append (.middlewares | default list) $retry) -}}
+{{- end -}}
 {{- $routes = append $routes $read -}}
 {{- end -}}
 {{- end -}}
@@ -564,7 +577,7 @@ ForwardAuth middleware name.
   kind: Rule
   priority: 100
   haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "controlplane") }}
-  readRetry: methods
+  readRetry: fast
   readRetryMatch: Path(`/api/v1/auth/session`)
   services:
     - name: {{ include "appliance-control-plane.fullname" . }}
@@ -596,7 +609,7 @@ ForwardAuth middleware name.
   kind: Rule
   priority: 1
   haReplicas: {{ include "appliance-control-plane.workloadReplicas" (dict "root" . "name" "ui-server") }}
-  readRetry: methods
+  readRetry: fast
   services:
     - name: {{ include "appliance-control-plane.uiServiceName" . }}
       {{- if include "appliance-control-plane.appsNamespaced" . }}

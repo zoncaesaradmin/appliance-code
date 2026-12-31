@@ -112,13 +112,24 @@ func TestIngressFailoverPolicyFollowsBackendReplicas(t *testing.T) {
 	haArgs = append(haArgs, "--set", "placement.replicaNodes={prime,peer-a,peer-b},blobStorage.distributed=true,messaging.replicas=3,applicationServices.auth.deliveryMode=event,miniAppReplicas=2,workloads.controlplane.replicas=2,workloads.ui-server.replicas=2,workloads.application-identity.replicas=2,workloads.auth-service.replicas=2,workloads.offering-svc.replicas=2,workloads.provider-svc.replicas=2,workloads.channel-integration.replicas=2")
 	ha := renderChart(t, haArgs...)
 	const retryName = "controlplane-read-retry"
-	if findByKindAndName(single, "Middleware", retryName) != nil {
+	const fastRetryName = "controlplane-fast-read-retry"
+	const fastTransportName = "controlplane-fast-read"
+	if findByKindAndName(single, "Middleware", retryName) != nil || findByKindAndName(single, "Middleware", fastRetryName) != nil || findByKindAndName(single, "ServersTransport", fastTransportName) != nil {
 		t.Fatal("singleton backend should not create read-retry middleware")
 	}
 	middleware := findByKindAndName(ha, "Middleware", retryName)
 	if at(middleware, "spec", "retry", "attempts") != 3 || at(middleware, "spec", "retry", "timeout") != "6s" || at(middleware, "spec", "retry", "retryNonIdempotentMethod") != false {
 		t.Fatalf("missing bounded retry policy: %v", middleware)
 	}
+	fastMiddleware := findByKindAndName(ha, "Middleware", fastRetryName)
+	if at(fastMiddleware, "spec", "retry", "attempts") != 3 || at(fastMiddleware, "spec", "retry", "timeout") != "2500ms" || at(fastMiddleware, "spec", "retry", "retryNonIdempotentMethod") != false || !reflect.DeepEqual(at(fastMiddleware, "spec", "retry", "status"), []any{"504"}) {
+		t.Fatalf("missing bounded fast read retry policy: %v", fastMiddleware)
+	}
+	transport := findByKindAndName(ha, "ServersTransport", fastTransportName)
+	if at(transport, "spec", "forwardingTimeouts", "dialTimeout") != "750ms" || at(transport, "spec", "forwardingTimeouts", "responseHeaderTimeout") != "1s" {
+		t.Fatalf("missing fast read transport: %v", transport)
+	}
+	fastTransportRef := fmt.Sprintf("%s-%s@kubernetescrd", at(transport, "metadata", "namespace"), fastTransportName)
 	routesByMatch := func(doc map[string]any) map[string]map[string]any {
 		result := map[string]map[string]any{}
 		for _, raw := range at(doc, "spec", "routes").([]any) {
@@ -167,7 +178,19 @@ func TestIngressFailoverPolicyFollowsBackendReplicas(t *testing.T) {
 		}
 		for match, route := range next {
 			mw := middlewareList(route)
-			if len(mw) == 0 || at(mw[len(mw)-1].(map[string]any), "name") != retryName {
+			var lastMiddleware any
+			if len(mw) > 0 {
+				lastMiddleware = at(mw[len(mw)-1].(map[string]any), "name")
+			}
+			fastRead := lastMiddleware == fastRetryName
+			for _, raw := range route["services"].([]any) {
+				svc := raw.(map[string]any)
+				ref := at(svc, "serversTransport")
+				if fastRead && ref != fastTransportRef || !fastRead && ref != nil {
+					t.Fatalf("incorrect fast transport scope on %s/%s: %v", name, match, svc)
+				}
+			}
+			if lastMiddleware != retryName && !fastRead {
 				continue
 			}
 			if !strings.Contains(match, readMethods) {
@@ -188,6 +211,10 @@ func TestIngressFailoverPolicyFollowsBackendReplicas(t *testing.T) {
 			}
 			if strings.Contains(match, "PathPrefix(`/api/v1`)") && !strings.Contains(match, "Path(`/api/v1/auth/session`)") {
 				t.Fatalf("retry must not cover generic controlplane writes/transfers: %s", match)
+			}
+			allowedFastRead := strings.Contains(match, "Path(`/api/v1/auth/session`)") || strings.Contains(match, "/mini-apps/") || strings.Contains(match, "PathPrefix(`/`)") || strings.Contains(match, "PathPrefix(`/provider`)")
+			if fastRead != allowedFastRead {
+				t.Fatalf("incorrect fast read retry scope: %s/%s", name, match)
 			}
 			checkPassive(route, true)
 			seen[name] = true
