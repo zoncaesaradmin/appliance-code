@@ -163,6 +163,24 @@ func TestHealthEndpointsSeparateLivenessFromMessagingReadiness(t *testing.T) {
 	if readyRecorder.Code != http.StatusOK {
 		t.Fatalf("ready status after dependency recovery = %d, want %d", readyRecorder.Code, http.StatusOK)
 	}
+	workerRequest := httptest.NewRequest(http.MethodGet, "/health/otp-ready", nil)
+	workerRecorder := httptest.NewRecorder()
+	mux.ServeHTTP(workerRecorder, workerRequest)
+	if workerRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("HTTP readiness must not claim OTP worker readiness: %d", workerRecorder.Code)
+	}
+	handler.SetOTPReady(true)
+	workerRecorder = httptest.NewRecorder()
+	mux.ServeHTTP(workerRecorder, workerRequest)
+	if workerRecorder.Code != http.StatusOK {
+		t.Fatalf("OTP-ready status after worker recovery = %d", workerRecorder.Code)
+	}
+	handler.SetOTPReady(false)
+	readyRecorder = httptest.NewRecorder()
+	mux.ServeHTTP(readyRecorder, readyRequest)
+	if readyRecorder.Code != http.StatusOK {
+		t.Fatal("worker outage removed healthy webhook readiness")
+	}
 }
 
 func TestHandleEventLogsReferenceLifecycle(t *testing.T) {

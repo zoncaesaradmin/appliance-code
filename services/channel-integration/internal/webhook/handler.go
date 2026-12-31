@@ -58,6 +58,7 @@ type Handler struct {
 	requireMessageID    bool
 	dependencyReady     func(context.Context) error
 	ready               atomic.Bool
+	otpReady            atomic.Bool
 }
 
 // SetJournal is called at startup before the HTTP listener begins accepting
@@ -77,10 +78,15 @@ func (h *Handler) SetInteractionResolver(resolver InteractionResolver) {
 	h.interactionResolver = resolver
 }
 
-// SetReady controls whether the handler may receive traffic that depends on
-// the configured OTP delivery transport. Liveness remains process-only.
+// SetReady controls HTTP readiness after identity registration. The shared
+// delivery journal remains a separate dependency of webhook processing.
 func (h *Handler) SetReady(ready bool) {
 	h.ready.Store(ready)
+}
+
+// SetOTPReady tracks the background worker independently of HTTP availability.
+func (h *Handler) SetOTPReady(ready bool) {
+	h.otpReady.Store(ready)
 }
 
 func NewHandler(verifyToken, appSecret string, sender MessageSender, logger Logger) *Handler {
@@ -113,6 +119,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", h.handleLive)
 	mux.HandleFunc("GET /health/live", h.handleLive)
 	mux.HandleFunc("GET /health/ready", h.handleReady)
+	mux.HandleFunc("GET /health/otp-ready", h.handleOTPReady)
 }
 func (h *Handler) handleLive(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -125,6 +132,14 @@ func (h *Handler) handleReady(w http.ResponseWriter, r *http.Request) {
 	}
 	h.handleLive(w, nil)
 }
+func (h *Handler) handleOTPReady(w http.ResponseWriter, r *http.Request) {
+	if !h.otpReady.Load() || (h.dependencyReady != nil && h.dependencyReady(r.Context()) != nil) {
+		http.Error(w, "OTP worker not ready", http.StatusServiceUnavailable)
+		return
+	}
+	h.handleLive(w, r)
+}
+
 func (h *Handler) handleVerify(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	mode := query.Get("hub.mode")

@@ -64,7 +64,7 @@ func Connect(opts Options) (*Client, error) {
 		return nil, errors.New("messaging: Name is required")
 	}
 	if opts.Timeout == 0 {
-		opts.Timeout = 5 * time.Second
+		opts.Timeout = 3 * time.Second
 	}
 	if opts.Replicas == 0 {
 		opts.Replicas = 1
@@ -78,14 +78,14 @@ func Connect(opts Options) (*Client, error) {
 	// deployment, retaining server discovery and reconnect jitter.
 	conn, err := nats.Connect(opts.URL,
 		nats.Name(opts.Name), nats.Timeout(opts.Timeout),
-		nats.PingInterval(5*time.Second), nats.MaxPingsOutstanding(2),
+		nats.PingInterval(3*time.Second), nats.MaxPingsOutstanding(2),
 		nats.ReconnectWait(time.Second), nats.MaxReconnects(-1))
 	if err != nil {
 		return nil, fmt.Errorf("messaging: connect: %w", err)
 	}
 	client := &Client{conn: conn, replicas: opts.Replicas}
 	if opts.JetStream {
-		client.js, err = conn.JetStream()
+		client.js, err = conn.JetStream(nats.MaxWait(3 * time.Second))
 		if err != nil {
 			conn.Close()
 			return nil, fmt.Errorf("messaging: jetstream: %w", err)
@@ -202,20 +202,22 @@ func (c *Client) Publish(ctx context.Context, subject, producer string, body pro
 	return err
 }
 
-// ErrDurableBusy indicates another instance owns the exclusive push consumer.
-var ErrDurableBusy = errors.New("messaging: durable consumer is already bound")
-
 type Message struct {
 	Wire *gen.Message
 	Ack  func() error
 }
 
-// DurableReady checks that the established exclusive push consumer has an
-// active subscriber. Standby instances can use this to report shared delivery
-// readiness without competing for the bound subscription.
+// Closed distinguishes terminal closure from the NATS client's automatic
+// reconnection. Workers retain a reconnecting client and its discovered peers.
+func (c *Client) Closed() bool {
+	return c == nil || c.conn == nil || c.conn.IsClosed()
+}
+
+// DurableReady verifies the shared pull consumer and its live broker. Pull
+// workers do not depend on an exclusive bound subscription.
 func (c *Client) DurableReady(ctx context.Context, subject, durable string) error {
-	if c == nil || c.js == nil {
-		return errors.New("messaging: durable readiness requires JetStream")
+	if c == nil || c.js == nil || !c.conn.IsConnected() {
+		return errors.New("messaging: durable readiness requires a connected JetStream client")
 	}
 	stream, err := c.js.StreamNameBySubject(subject, nats.Context(ctx))
 	if err != nil {
@@ -225,83 +227,117 @@ func (c *Client) DurableReady(ctx context.Context, subject, durable string) erro
 	if err != nil {
 		return err
 	}
-	if !info.PushBound || info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy {
-		return errors.New("messaging: durable consumer has no active compatible subscriber")
+	return c.validateSharedConsumer(info, subject)
+}
+
+func (c *Client) validateSharedConsumer(info *nats.ConsumerInfo, subject string) error {
+	if info.Config.DeliverSubject != "" || info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy || (info.Config.Replicas != 0 && info.Config.Replicas != c.replicas) {
+		return errors.New("messaging: incompatible shared durable consumer")
+	}
+	if c.replicas > 1 && (info.Cluster == nil || info.Cluster.Leader == "") {
+		return errors.New("messaging: durable consumer has no leader")
 	}
 	return nil
 }
 
 func (c *Client) Subscribe(ctx context.Context, subject, durable string, handler func(context.Context, Message) error) error {
-	if c.js == nil {
-		return errors.New("messaging: durable subscribe requires JetStream")
+	return c.SubscribeShared(ctx, subject, durable, handler, nil)
+}
+
+// SubscribeShared binds a managed, replicated pull consumer. Each worker
+// fetches one message at a time; JetStream distributes pending work among
+// replicas and persists acknowledgements independently of worker lifetimes.
+// onReady reports the lifetime of the binding, separately from HTTP readiness.
+func (c *Client) SubscribeShared(ctx context.Context, subject, durable string, handler func(context.Context, Message) error, onReady func(bool)) error {
+	if c == nil || c.js == nil || !c.conn.IsConnected() {
+		return errors.New("messaging: durable subscribe requires connected JetStream")
 	}
-	if durable == "" {
-		return errors.New("messaging: durable name is required")
+	if subject == "" || durable == "" || handler == nil {
+		return errors.New("messaging: durable subject, name and handler are required")
 	}
-	// Bind to an explicitly managed durable so Unsubscribe during a
-	// reconnect or process shutdown cannot delete pending deliveries.
-	stream, err := c.js.StreamNameBySubject(subject, nats.Context(ctx))
+	bindCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	stream, err := c.js.StreamNameBySubject(subject, nats.Context(bindCtx))
 	if err != nil {
 		return fmt.Errorf("messaging: find stream: %w", err)
 	}
-	info, err := c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+	info, err := c.js.ConsumerInfo(stream, durable, nats.Context(bindCtx))
 	if errors.Is(err, nats.ErrConsumerNotFound) {
 		info, err = c.js.AddConsumer(stream, &nats.ConsumerConfig{
-			Durable: durable, DeliverSubject: nats.NewInbox(), AckPolicy: nats.AckExplicitPolicy, FilterSubject: subject,
-		}, nats.Context(ctx))
-	}
-	if err != nil {
-		// Another replica may have created this durable after our lookup.
-		info, err = c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
+			Durable: durable, AckPolicy: nats.AckExplicitPolicy, FilterSubject: subject,
+			// Inherit stream replication so backup/restore and inventory
+			// changes never pin the durable to an old member count.
+			DeliverPolicy: nats.DeliverAllPolicy,
+		}, nats.Context(bindCtx))
 		if err != nil {
-			return fmt.Errorf("messaging: ensure durable consumer: %w", err)
+			// Another worker may have created the identical consumer.
+			info, err = c.js.ConsumerInfo(stream, durable, nats.Context(bindCtx))
 		}
 	}
-	if info.Config.FilterSubject != subject || info.Config.AckPolicy != nats.AckExplicitPolicy {
-		return fmt.Errorf("messaging: durable %s has incompatible configuration", durable)
-	}
-	if info.PushBound && info.Config.DeliverGroup == "" {
-		return ErrDurableBusy
-	}
-	consumer, err := c.js.SubscribeSync(subject, nats.Bind(stream, durable), nats.ManualAck())
 	if err != nil {
-		// A concurrent bind can win between the inspection and subscription.
-		current, inspectErr := c.js.ConsumerInfo(stream, durable, nats.Context(ctx))
-		if inspectErr == nil && current.PushBound && current.Config.DeliverGroup == "" {
-			return ErrDurableBusy
-		}
-		return fmt.Errorf("messaging: subscribe: %w", err)
+		return fmt.Errorf("messaging: ensure shared durable: %w", err)
+	}
+	if err := c.validateSharedConsumer(info, subject); err != nil {
+		return err
+	}
+	consumer, err := c.js.PullSubscribe(subject, durable, nats.Bind(stream, durable), nats.ManualAck())
+	if err != nil {
+		return fmt.Errorf("messaging: bind shared durable: %w", err)
 	}
 	defer consumer.Unsubscribe()
-	for {
-		msg, err := consumer.NextMsg(time.Second)
+	cancel()
+	if onReady != nil {
+		onReady(true)
+		defer onReady(false)
+	}
+	for ctx.Err() == nil {
+		if !c.conn.IsConnected() {
+			return errors.New("messaging: broker reconnecting")
+		}
+		fetchCtx, cancelFetch := context.WithTimeout(ctx, 2*time.Second)
+		messages, err := consumer.Fetch(1, nats.Context(fetchCtx))
+		cancelFetch()
 		if err != nil {
-			if errors.Is(err, nats.ErrTimeout) {
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				default:
-					continue
-				}
+			if errors.Is(err, nats.ErrTimeout) || errors.Is(err, context.DeadlineExceeded) {
+				continue
 			}
 			return err
 		}
-		wire := &gen.Message{}
-		if err := proto.Unmarshal(msg.Data, wire); err != nil || wire.GetBody() == nil {
-			_ = msg.Term()
-			continue
-		}
-		if err := handler(ctx, Message{Wire: wire, Ack: func() error { return msg.Ack() }}); err != nil {
-			// Avoid a hot redelivery loop when an external provider is
-			// temporarily unavailable. The durable consumer retains the event
-			// and will retry after the short backoff.
-			_ = msg.NakWithDelay(5 * time.Second)
-			return err
-		}
-		if err := msg.Ack(); err != nil {
-			return err
+		for _, msg := range messages {
+			wire := &gen.Message{}
+			if err := proto.Unmarshal(msg.Data, wire); err != nil || wire.GetBody() == nil {
+				_ = msg.Term()
+				continue
+			}
+			acknowledged := false
+			ack := func() error {
+				if acknowledged {
+					return nil
+				}
+				// A completed effect must be acknowledged even if a worker's
+				// shutdown was requested while the handler was running.
+				ackCtx, cancelAck := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancelAck()
+				if err := msg.AckSync(nats.Context(ackCtx)); err != nil {
+					return err
+				}
+				acknowledged = true
+				return nil
+			}
+			if err := handler(ctx, Message{Wire: wire, Ack: ack}); err != nil {
+				// One work item's temporary failure must not stop the other
+				// pending deliveries or destroy the worker's broker connection.
+				if err := msg.NakWithDelay(5 * time.Second); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := ack(); err != nil {
+				return err
+			}
 		}
 	}
+	return ctx.Err()
 }
 
 func (c *Client) Request(ctx context.Context, subject, producer string, body proto.Message) (*gen.Reply, error) {

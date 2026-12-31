@@ -94,8 +94,7 @@ spec:
             httpGet:
               path: /health/ready
               port: http
-            periodSeconds: 10
-            failureThreshold: 3
+            {{- include "appliance-control-plane.dependencyReadinessTiming" . | nindent 12 }}
           volumeMounts:
             - name: approval-policy
               mountPath: /etc/zon/approval-policy

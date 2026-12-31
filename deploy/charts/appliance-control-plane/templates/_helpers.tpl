@@ -736,7 +736,7 @@ app.kubernetes.io/name: platform-postgres
 {{- else -}}
 {{- $password = randAlphaNum 40 | b64enc -}}
 {{- end -}}
-{{- $dsn := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=%s" .username ($password | b64dec) .service .namespace .database .sslmode | b64enc -}}
+{{- $dsn := printf "postgresql://%s:%s@%s.%s.svc.cluster.local:5432/%s?sslmode=%s&connect_timeout=3&target_session_attrs=read-write" .username ($password | b64dec) .service .namespace .database .sslmode | b64enc -}}
 ---
 apiVersion: v1
 kind: Secret
@@ -783,4 +783,11 @@ data:
 {{- end -}}
 {{- end -}}
 {{- $targets | toJson -}}
+{{- end -}}
+
+{{/* Bound dependency readiness detection and recovery independently of replica count. */}}
+{{- define "appliance-control-plane.dependencyReadinessTiming" -}}
+periodSeconds: 3
+timeoutSeconds: 2
+failureThreshold: 2
 {{- end -}}

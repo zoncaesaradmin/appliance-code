@@ -252,6 +252,10 @@ func TestSharedMiniAppAvailability(t *testing.T) {
 				if deployment == nil || at(deployment, "spec", "replicas") != count {
 					t.Fatalf("expected %d replicas, got %v", count, deployment)
 				}
+				probe := foundationContainer(t, docs, "bills")["readinessProbe"].(map[string]any)
+				if probe["periodSeconds"] != 3 || probe["timeoutSeconds"] != 2 || probe["failureThreshold"] != 2 {
+					t.Fatalf("managed app dependency readiness differs from platform policy: %v", probe)
+				}
 				if findByKindAndName(docs, "PersistentVolumeClaim", "mini-app-bills") != nil ||
 					findByKindAndName(docs, "PersistentVolume", "mini-app-bills-data-ace-apps-mini") != nil {
 					t.Fatal("shared mini-app must not attach bootstrap storage")

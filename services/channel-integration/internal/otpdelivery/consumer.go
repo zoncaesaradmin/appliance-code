@@ -31,6 +31,12 @@ type Channel struct {
 	TemplateLanguage string
 }
 
+// A distinct shared durable can replay the retained identity stream during
+// rollout. The longer-lived delivery journal and OTP expiry prevent duplicate
+// external sends, while unacknowledged events remain available.
+const Subject = "event.identity.otp.requested"
+const Durable = "channel-integration-whatsapp-otp-workers"
+
 var (
 	challengeIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	phonePattern       = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
@@ -52,6 +58,10 @@ func RunMulti(ctx context.Context, client *messaging.Client, key []byte, channel
 }
 
 func RunWithJournal(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, customerDefaultChannelID, providerDefaultChannelID string, logger Logger, journal *delivery.Journal) error {
+	return RunSharedWithJournal(ctx, client, key, channels, customerDefaultChannelID, providerDefaultChannelID, logger, journal, nil)
+}
+
+func RunSharedWithJournal(ctx context.Context, client *messaging.Client, key []byte, channels []Channel, customerDefaultChannelID, providerDefaultChannelID string, logger Logger, journal *delivery.Journal, onReady func(bool)) error {
 	if client == nil || len(key) != 32 || len(channels) == 0 || logger == nil || journal == nil {
 		return errors.New("invalid OTP delivery consumer configuration")
 	}
@@ -70,7 +80,7 @@ func RunWithJournal(ctx context.Context, client *messaging.Client, key []byte, c
 	if providerDefaultChannelID != "" && !providerConfigured {
 		return errors.New("default provider OTP delivery channel is not configured")
 	}
-	return client.Subscribe(ctx, "event.identity.otp.requested", "channel-integration-whatsapp-otp", func(ctx context.Context, message messaging.Message) error {
+	return client.SubscribeShared(ctx, Subject, Durable, func(ctx context.Context, message messaging.Message) error {
 		event := message.Wire.GetIdentityEvent()
 		if event == nil || event.GetType() != gen.IdentityEvent_OTP_REQUESTED || !contains(event.GetDeliveryChannels(), "whatsapp") {
 			return nil
@@ -153,7 +163,7 @@ func RunWithJournal(ctx context.Context, client *messaging.Client, key []byte, c
 		// the status webhook and must not be described as delivered here.
 		logger.Infow("WhatsApp OTP accepted by Meta", "event", "otp_delivery_accepted", "provider", "meta", "provider_messages", providerMessages, "message_id", messageID, "message_status", messageStatus)
 		return nil
-	})
+	}, onReady)
 }
 
 func normalizedAudience(audience string) string {

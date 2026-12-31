@@ -93,8 +93,7 @@ spec:
             httpGet:
               path: {{ .Values.probes.readinessPath }}
               port: internal
-            periodSeconds: 10
-            failureThreshold: 3
+            {{- include "appliance-control-plane.dependencyReadinessTiming" . | nindent 12 }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startupPath }}

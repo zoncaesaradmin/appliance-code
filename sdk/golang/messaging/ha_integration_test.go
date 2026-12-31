@@ -165,7 +165,7 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 	if err := messages[0].AckSync(); err != nil {
 		t.Fatal(err)
 	}
-	// The SDK's managed push consumer must survive an unsubscribe and
+	// The SDK's managed pull consumer must survive an unsubscribe and
 	// reconnect. The client explicitly starts on the broker that will fail.
 	// Keep the client-side socket open after the broker disappears, modeling
 	// a node loss where no TCP FIN/RST reaches the client. NATS discovery must
@@ -310,7 +310,7 @@ func TestJetStreamThreeMemberFailover(t *testing.T) {
 	})
 }
 
-func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
+func TestSingleMemberDeliveryLedgerAndSharedWorkers(t *testing.T) {
 	binary := os.Getenv("ZON_TEST_NATS_SERVER")
 	if binary == "" {
 		t.Skip("set ZON_TEST_NATS_SERVER to the pinned nats-server executable")
@@ -372,16 +372,36 @@ func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
 	if err := active.EnsureStream(ctx, spec); err != nil {
 		t.Fatal(err)
 	}
-	leaderCtx, stopLeader := context.WithCancel(ctx)
-	defer stopLeader()
-	received := make(chan struct{}, 1)
-	done := make(chan error, 1)
+	firstCtx, stopFirst := context.WithCancel(ctx)
+	defer stopFirst()
+	firstReady := make(chan struct{})
+	firstReceived := make(chan struct{})
+	finishFirst := make(chan struct{})
+	firstDone := make(chan error, 1)
 	go func() {
-		done <- active.Subscribe(leaderCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, _ Message) error {
-			received <- struct{}{}
+		firstDone <- active.SubscribeShared(firstCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, message Message) error {
+			if message.Wire.GetSystemEvent().Service != "first" {
+				return fmt.Errorf("first worker received unexpected message")
+			}
+			close(firstReceived)
+			select {
+			case <-finishFirst:
+			case <-firstCtx.Done():
+				return firstCtx.Err()
+			}
+			stopFirst()
 			return nil
+		}, func(ready bool) {
+			if ready {
+				close(firstReady)
+			}
 		})
 	}()
+	select {
+	case <-firstReady:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
 	publish := func(value string) error {
 		return active.Publish(ctx, "event.system.ready", "fixture", &gen.SystemEvent{Service: value, State: gen.SystemEvent_READY})
 	}
@@ -389,42 +409,67 @@ func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-received:
+	case <-firstReceived:
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	if err := standby.Subscribe(ctx, "event.system.ready", "channel-single-durable", func(context.Context, Message) error {
-		t.Fatal("standby consumed while active was bound")
-		return nil
-	}); !errors.Is(err, ErrDurableBusy) {
-		t.Fatalf("standby bind: %v", err)
-	}
-	stopLeader()
+	secondCtx, stopSecond := context.WithCancel(ctx)
+	defer stopSecond()
+	secondReady := make(chan struct{})
+	secondDone := make(chan error, 1)
+	go func() {
+		secondDone <- standby.SubscribeShared(secondCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, message Message) error {
+			if message.Wire.GetSystemEvent().Service != "second" {
+				return fmt.Errorf("second worker received unexpected message")
+			}
+			stopSecond()
+			return nil
+		}, func(ready bool) {
+			if ready {
+				close(secondReady)
+			}
+		})
+	}()
 	select {
-	case <-done:
+	case <-secondReady:
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+	if err := standby.DurableReady(ctx, "event.system.ready", "channel-single-durable"); err != nil {
+		t.Fatal(err)
 	}
 	if err := publish("second"); err != nil {
 		t.Fatal(err)
 	}
-	standbyCtx, stopStandby := context.WithCancel(ctx)
-	defer stopStandby()
-	handled := false
-	err = standby.Subscribe(standbyCtx, "event.system.ready", "channel-single-durable", func(_ context.Context, message Message) error {
-		if message.Wire.GetSystemEvent().Service != "second" {
-			return fmt.Errorf("lost durable ACK position")
+	select {
+	case err := <-secondDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
 		}
-		handled = true
-		stopStandby()
-		return nil
-	})
-	if !handled {
-		t.Fatalf("standby did not take over: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
 	}
-	// In the one-server profile the same client reconnects to the restarted
-	// broker, retaining the journal and durable position on disk.
-	_ = broker.Process.Kill()
+	// The second worker processed and acknowledged a separate item while
+	// the first remained bound and held its own unacknowledged item.
+	close(finishFirst)
+	select {
+	case err := <-firstDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	infoBefore, err := standby.js.ConsumerInfo(spec.Name, "channel-single-durable", nats.Context(ctx))
+	if err != nil || infoBefore.AckFloor.Stream != 2 || infoBefore.NumAckPending != 0 {
+		t.Fatalf("durable acknowledgement before restart: %+v error: %v", infoBefore, err)
+	}
+	// The singleton broker batches consumer-state disk writes. An orderly
+	// restart flushes acknowledged state; abrupt broker failure is tested
+	// against the replicated cluster above.
+	if err := broker.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
 	_ = broker.Wait()
 	broker = newBroker()
 	if err := broker.Start(); err != nil {
@@ -450,6 +495,6 @@ func TestSingleMemberDeliveryLedgerAndSubscriberTakeover(t *testing.T) {
 	}
 	info, err := standby.js.ConsumerInfo(spec.Name, "channel-single-durable", nats.Context(recoveryCtx))
 	if err != nil || info.AckFloor.Stream != 2 {
-		t.Fatalf("durable acknowledgement position did not survive restart: %v", err)
+		t.Fatalf("durable acknowledgement position did not survive restart: %+v error: %v", info, err)
 	}
 }

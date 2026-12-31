@@ -120,7 +120,7 @@ func (s eventSender) SendOTP(ctx context.Context, r otpRequest) error {
 func connectMessaging(ctx context.Context, url string, replicas int) (*messaging.Client, error) {
 	var client *messaging.Client
 	err := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}.Wait(ctx, func(ctx context.Context) error {
-		candidate, err := messaging.Connect(messaging.Options{URL: url, Replicas: replicas, Name: "auth-service", JetStream: true, Timeout: 5 * time.Second})
+		candidate, err := messaging.Connect(messaging.Options{URL: url, Replicas: replicas, Name: "auth-service", JetStream: true})
 		if err != nil {
 			return err
 		}

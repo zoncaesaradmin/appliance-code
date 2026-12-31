@@ -80,11 +80,11 @@ func main() {
 	handler := webhook.NewMultiHandlerWithCredentials(credentials, webhookChannels, logger)
 	journal := delivery.NewMemory()
 	if c.DeliveryLedgerURL != "" {
-		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
+		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 3 * time.Second, AttemptTimeout: 3 * time.Second}
 		var ledgerClient *messaging.Client
 		var keys *messaging.RevisionKeys
 		err := policy.Wait(ctx, func(attemptCtx context.Context) error {
-			candidate, err := messaging.Connect(messaging.Options{URL: c.DeliveryLedgerURL, Replicas: c.MessagingReplicas, Name: "channel-delivery-journal", JetStream: true, Timeout: 5 * time.Second})
+			candidate, err := messaging.Connect(messaging.Options{URL: c.DeliveryLedgerURL, Replicas: c.MessagingReplicas, Name: "channel-delivery-journal", JetStream: true})
 			if err != nil {
 				return err
 			}
@@ -104,18 +104,13 @@ func main() {
 		defer ledgerClient.Close()
 		journal = delivery.New(keys)
 		handler.SetJournal(journal, func(probeCtx context.Context) error {
-			probeCtx, cancel := context.WithTimeout(probeCtx, 800*time.Millisecond)
+			probeCtx, cancel := context.WithTimeout(probeCtx, time.Second)
 			defer cancel()
-			if err := keys.Ready(probeCtx); err != nil {
-				return err
-			}
-			if c.MessagingURL != "" && c.MessagingURL == c.DeliveryLedgerURL {
-				return ledgerClient.DurableReady(probeCtx, "event.identity.otp.requested", "channel-integration-whatsapp-otp")
-			}
-			return nil
+			return keys.Ready(probeCtx)
 		})
 	}
-	handler.SetReady(c.MessagingURL == "" && c.IdentityURL == "")
+	handler.SetReady(c.IdentityURL == "")
+	handler.SetOTPReady(c.MessagingURL == "")
 	handler.Register(mux)
 	if c.IdentityURL != "" {
 		outreach.NewMultiHandler(c.OutreachKey, c.DefaultChannelID, outreachChannels, logger).Register(mux)
@@ -136,7 +131,7 @@ func main() {
 	}()
 	logger.Infow("channel integration started", "event", "service_started", "address", c.ListenAddress, "version", buildVersion)
 	if len(identityResolvers) > 0 {
-		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
+		policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 3 * time.Second, AttemptTimeout: 3 * time.Second}
 		for index, resolver := range identityResolvers {
 			channel := c.Channels[index]
 			channelID := channel.ChannelID
@@ -155,9 +150,7 @@ func main() {
 			}
 			logger.Infow("application identity channel registered", "event", "channel_registered", "channel_id", channelID, "operator_account_id", channel.OperatorAccountID, "auto_register", autoRegister)
 		}
-		if c.MessagingURL == "" {
-			handler.SetReady(true)
-		}
+		handler.SetReady(true)
 	}
 	if c.MessagingURL != "" {
 		go runOTPDelivery(ctx, c, metaSenders, logger, handler, journal)
@@ -179,60 +172,52 @@ func main() {
 }
 
 func runOTPDelivery(ctx context.Context, c config.Config, senders map[string]*meta.Client, logger logging.Logger, handler *webhook.Handler, journal *delivery.Journal) {
-	policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 30 * time.Second, AttemptTimeout: 5 * time.Second}
+	policy := servicehealth.RetryPolicy{InitialDelay: time.Second, MaxDelay: 3 * time.Second, AttemptTimeout: 3 * time.Second}
+	otpChannels := make([]otpdelivery.Channel, 0, len(c.Channels))
+	for _, configured := range c.Channels {
+		otpChannels = append(otpChannels, otpdelivery.Channel{ID: configured.ChannelID, Audience: configured.Audience, Sender: senders[configured.ChannelID], TemplateName: configured.OTPTemplateName, TemplateLanguage: configured.OTPTemplateLanguage})
+	}
 	for ctx.Err() == nil {
 		var client *messaging.Client
 		err := policy.Wait(ctx, func(attemptCtx context.Context) error {
-			candidate, err := messaging.Connect(messaging.Options{URL: c.MessagingURL, Replicas: c.MessagingReplicas, Name: "channel-integration", JetStream: true, Timeout: 5 * time.Second})
-			if err != nil {
-				return err
-			}
-			if err := candidate.EnsureStream(attemptCtx, messaging.StreamSpec{Name: "identity", Subjects: []string{"event.identity.>"}, MaxAge: 24 * time.Hour}); err != nil {
-				candidate.Close()
-				return err
-			}
-			client = candidate
-			return nil
+			var err error
+			client, err = messaging.Connect(messaging.Options{URL: c.MessagingURL, Replicas: c.MessagingReplicas, Name: "channel-integration", JetStream: true})
+			return err
 		}, func(err error, retryIn time.Duration) {
-			handler.SetReady(false)
-			logger.Warnw("OTP delivery messaging unavailable", "event", "otp_delivery_dependency_unavailable", "retry_in", retryIn.String(), "error_kind", "messaging_unavailable", "error", err.Error())
+			logger.Warnw("OTP delivery messaging unavailable", "event", "otp_delivery_dependency_unavailable", "retry_in", retryIn.String(), "error_kind", "messaging_unavailable")
 		})
 		if err != nil {
-			handler.SetReady(false)
 			return
 		}
-		handler.SetReady(true)
-		logger.Infow("OTP delivery dependencies ready", "event", "dependencies_ready", "dependency", "jetstream")
-		otpChannels := make([]otpdelivery.Channel, 0, len(c.Channels))
-		for _, configured := range c.Channels {
-			otpChannels = append(otpChannels, otpdelivery.Channel{ID: configured.ChannelID, Audience: configured.Audience, Sender: senders[configured.ChannelID], TemplateName: configured.OTPTemplateName, TemplateLanguage: configured.OTPTemplateLanguage})
-		}
-		// The durable's existing acknowledgement position is retained.
-		// One replica binds it; standby replicas keep serving webhooks and
-		// periodically attempt to take over when the active subscriber exits.
-		for ctx.Err() == nil {
-			err = otpdelivery.RunWithJournal(ctx, client, c.OTPDeliveryKey, otpChannels, c.DefaultCustomerChannelID, c.DefaultProviderChannelID, logger, journal)
-			if !errors.Is(err, messaging.ErrDurableBusy) {
+		// Keep the client (and its discovered broker pool) across transient
+		// connection, stream, or consumer errors. Reconnect a terminally
+		// closed client through the bounded startup policy only.
+		for ctx.Err() == nil && !client.Closed() {
+			attemptCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			err = client.EnsureStream(attemptCtx, messaging.StreamSpec{Name: "identity", Subjects: []string{"event.identity.>"}, MaxAge: 24 * time.Hour})
+			cancel()
+			if err != nil {
+				logger.Warnw("OTP delivery stream unavailable", "event", "otp_delivery_dependency_unavailable", "error_kind", "stream_unavailable")
+				if err := servicehealth.Sleep(ctx, time.Second); err != nil {
+					break
+				}
+				continue
+			}
+			err = otpdelivery.RunSharedWithJournal(ctx, client, c.OTPDeliveryKey, otpChannels, c.DefaultCustomerChannelID, c.DefaultProviderChannelID, logger, journal, func(ready bool) {
+				handler.SetOTPReady(ready)
+				if ready {
+					logger.Infow("OTP delivery worker ready", "event", "dependencies_ready", "dependency", "jetstream")
+				}
+			})
+			handler.SetOTPReady(false)
+			if ctx.Err() != nil {
 				break
 			}
-			select {
-			case <-ctx.Done():
-			case <-time.After(2 * time.Second):
+			logger.Warnw("OTP delivery worker rebinding", "event", "otp_delivery_consumer_stopped", "error_kind", "consumer_retry")
+			if err := servicehealth.Sleep(ctx, time.Second); err != nil {
+				break
 			}
 		}
 		client.Close()
-		handler.SetReady(false)
-		if ctx.Err() != nil {
-			return
-		}
-		errorKind := "consumer_stopped"
-		if err != nil {
-			errorKind = "consumer_error"
-		}
-		logger.Warnw("OTP delivery consumer stopped; reconnecting", "event", "otp_delivery_consumer_stopped", "error_kind", errorKind)
-		select {
-		case <-ctx.Done():
-		case <-time.After(2 * time.Second):
-		}
 	}
 }

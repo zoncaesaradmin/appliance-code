@@ -74,7 +74,7 @@ func TestCNPGProvider(t *testing.T) {
 				}
 				dsn, err := base64.StdEncoding.DecodeString(raw)
 				if err != nil || !strings.Contains(string(dsn), "@platform-postgres-ha-rw.ace-infra.svc.cluster.local:5432/") ||
-					!strings.HasSuffix(string(dsn), "?sslmode=require") {
+					!strings.HasSuffix(string(dsn), "?sslmode=require&connect_timeout=3&target_session_attrs=read-write") {
 					t.Fatalf("invalid connection contract for %s", name)
 				}
 			}
@@ -152,7 +152,7 @@ func TestLocalPostgresConnectionUnchanged(t *testing.T) {
 		t.Fatal("legacy PostgreSQL connection Secret contract changed")
 	}
 	dsn, err := base64.StdEncoding.DecodeString(raw)
-	if err != nil || !strings.Contains(string(dsn), "@platform-postgres.ace-infra.svc.cluster.local:5432/controlplane?sslmode=disable") {
+	if err != nil || !strings.Contains(string(dsn), "@platform-postgres.ace-infra.svc.cluster.local:5432/controlplane?sslmode=disable&connect_timeout=3&target_session_attrs=read-write") {
 		t.Fatal("legacy PostgreSQL DSN contract changed")
 	}
 }

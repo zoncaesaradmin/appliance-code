@@ -119,7 +119,9 @@ spec:
             {{- end }}
           securityContext: {{- toYaml .Values.geo.api.containerSecurityContext | nindent 12 }}
           startupProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 5, failureThreshold: 24}
-          readinessProbe: {httpGet: {path: /health/ready, port: http}, periodSeconds: 10}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            {{- include "appliance-control-plane.dependencyReadinessTiming" . | nindent 12 }}
           livenessProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 20}
           resources: {{- include "appliance-control-plane.workloadResources" (dict "root" . "name" "geo-data-api" "resources" .Values.geo.api.resources) | nindent 12 }}
           volumeMounts:

@@ -191,7 +191,7 @@ func foundationContainer(t *testing.T, docs []map[string]any, name string) map[s
 	return at(d, "spec", "template", "spec", "containers").([]any)[0].(map[string]any)
 }
 
-func TestChannelIntegrationRecreatesSingleOTPConsumer(t *testing.T) {
+func TestChannelIntegrationSingletonDeploymentAndReadiness(t *testing.T) {
 	t.Parallel()
 	docs := renderChartAs(t, "appliance-ace-apps", foundationArgs("ace-apps")...)
 	deployment := findByKindAndName(docs, "Deployment", "channel-integration")
@@ -203,10 +203,14 @@ func TestChannelIntegrationRecreatesSingleOTPConsumer(t *testing.T) {
 	}
 	strategy, ok := at(deployment, "spec", "strategy").(map[string]any)
 	if !ok || strategy["type"] != "Recreate" {
-		t.Fatalf("strategy = %v, want Recreate to prevent competing durable consumers", strategy)
+		t.Fatalf("strategy = %v, want Recreate for the singleton resource budget", strategy)
 	}
 	if rollingUpdate, present := strategy["rollingUpdate"]; !present || rollingUpdate != nil {
 		t.Fatal("strategy must explicitly clear the previous RollingUpdate settings on upgrade")
+	}
+	probe := foundationContainer(t, docs, "channel-integration")["readinessProbe"].(map[string]any)
+	if probe["periodSeconds"] != 3 || probe["failureThreshold"] != 2 || probe["timeoutSeconds"] != 2 || at(probe, "httpGet", "path") != "/health/ready" {
+		t.Fatalf("invalid HTTP dependency readiness policy: %v", probe)
 	}
 }
 
