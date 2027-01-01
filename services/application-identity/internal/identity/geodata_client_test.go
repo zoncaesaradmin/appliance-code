@@ -13,7 +13,7 @@ import (
 func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 	key := []byte(strings.Repeat("g", 32))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/internal/v1/geodata/zones/nearby" || r.URL.Query().Get("latitude") != "12.72" || r.URL.Query().Get("longitude") != "77.71" || r.URL.Query().Get("radius_km") != "10" || r.URL.Query().Get("limit") != "5" {
+		if r.URL.Path != "/api/v1/geo/zones" || r.URL.Query().Get("latitude") != "12.72" || r.URL.Query().Get("longitude") != "77.71" || r.URL.Query().Get("radius_km") != "10" || r.URL.Query().Get("limit") != "5" {
 			t.Fatalf("unexpected Geo request: %s", r.URL.String())
 		}
 		if r.Header.Get("X-Application-Identity-Key") != base64.StdEncoding.EncodeToString(key) {
@@ -23,7 +23,7 @@ func TestHTTPGeoZoneReaderReadsAuthoritativeNearbyZones(t *testing.T) {
 			t.Fatalf("Geo operator-account header = %q", r.Header.Get("X-Application-Operator-Account-ID"))
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `[{"id":"zone-1","name":"Local","operator_account_id":"default-operator-account","zone_type":"residential","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]`)
+		_, _ = io.WriteString(w, `{"zones":[{"id":"zone-1","name":"Local","operator_account_id":"default-operator-account","zone_type":"residential","latitude":12.72,"longitude":77.71,"distance_km":0.1,"inside_boundary":true}]}`)
 	}))
 	defer server.Close()
 

@@ -46,10 +46,9 @@ workspaces, see the [Zonity Admin Team ADR](adr/0015-zonity-office.md) and
 | `/app/activity` | `OrderList` / `CustomerFeedback` | Customer session | `GET`, `PATCH /api/offering/v1/purchases` | Shows expandable receipts with a named status and lets customers leave optional feedback on completed orders. Read retry stays in Activity and failed feedback keeps the draft. |
 | `/app/offerings` Find a zonity dialog | `NearbyJoinDialog` (`ApplicationWorkspacePage`) | Browser geolocation or an explicit map pin | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Shows nearby Zonities in distance order with Resident preselected. More Zonities uses the optional v1 offset at the same location and radius. Customers can choose Non-resident before requesting access. |
 | `/app/discover` | `NearbyDiscoveryPage` | Same two location workflows | `POST /api/app/v1/onboarding/nearby`, `POST /api/app/v1/onboarding/join` | Full-page discovery with the same distance-ordered pages and Resident default. An already-member response keeps the picker open and marks the existing membership. New requests open the join result page. |
-| `/geo/login` | Geo-Zone entry | `POST /api/v1/auth/login` with the local appliance domain | Control-plane session, then `/api/v1/geo/*` | Employee Geo workspace at `/geo` |
-| `/geo` | Zone Studio editor entry | Existing control-plane bearer session | `/api/v1/geo/*`, authorized by `geo.read`/`geo.write` | Full map on entry. Zones opens the saved-zone picker and coordinate search. Zone details opens on demand or when a boundary is finished, as a desktop side panel or a mobile bottom sheet. |
-| `/geo/zones` | Microzone registry | Existing control-plane bearer session | `GET /api/v1/geo/zones/search`, `DELETE /api/v1/geo/zones/{id}` | List and map of saved microzones, with detail and delete. |
-| `/geo/snapshots` | Geo snapshots (`src/geo/snapshots.js`) | Existing control-plane bearer session with `geo.read` to list and `geo.write` to create, load, or delete | `GET /api/v1/geo/snapshots`, `POST /api/v1/geo/snapshots/export`, `POST /api/v1/geo/snapshots/{id}/load`, `DELETE /api/v1/geo/snapshots/{id}` | Lists saved snapshots and confirms loading a saved copy or deleting a snapshot with recorded ownership. The list removes a deleted copy after confirmation from storage. The Registry and Editor links open live data. |
+| `/operator/geo` | Geo editor | Operator session with `geo.read` and `geo.write` | `GET`, `POST /api/v1/geo/zones`, `GET`, `PUT /api/v1/geo/zones/{id}` | Full-screen map, saved zone selection and boundary editing when local authoring is enabled. |
+| `/operator/geo/zones` | Microzone registry | Operator session | `GET /api/v1/geo/zones`, `DELETE /api/v1/geo/zones/{id}` | Searchable registry and map of saved boundaries. |
+| `/operator/geo/snapshots` | Geo snapshots (`src/geo/snapshots.js`) | Operator session with `geo.read` or `geo.write` | `GET`, `POST /api/v1/geo/snapshots`, `POST /api/v1/geo/snapshots/apply`, `DELETE /api/v1/geo/snapshots/{id}` | Publish, inspect and apply snapshots. Consumer mode shows the applied dataset and synchronization controls. |
 | `/operator/users` | `OperatorUsersPage` / `useOperatorUsers` | Existing bearer session with `operators.read` for listing and `operators.create` for creating | `GET`, `POST /api/v1/operators` | Lists users for the authenticated operator account and creates operator members from a username and password. A failed list refresh can be retried after a confirmed create. |
 | `/admin/users` | General control-plane user administration | Appliance administrator bearer session | `/api/v1/users` | Creates and lists ordinary control-plane users without operator-account membership |
 | `/operator/providers` | `OperatorProviderNetworkPage` | Existing operator bearer session | `GET /api/v1/operator/providers` | Lists provider type, active status and any linked Zonities. |
@@ -100,7 +99,7 @@ Appliance administration remains under `/admin/...` in the console. Only the old
 operator workspace; general appliance users remain at `/admin/users`. Operator
 application routes are distinct from appliance administration.
 
-Explicit `/app`, `/provider`, `/operator` and `/geo` namespaces select their own
+Explicit `/app`, `/provider`, and `/operator` namespaces select their own
 audience on any host. Configured audience hosts then select root entrypoints;
 the appliance profile supplies the root fallback only when no audience host
 matches. Root boot checks only that audience's session, restores an authenticated
@@ -120,20 +119,7 @@ Application OTP and onboarding calls use the `/api/app/v1/...` namespace. Auth
 service principal resolution is an internal service-to-service call at
 `/internal/v1/auth/principal` and is not exposed through the public ingress.
 
-The Geo editor is a second static entrypoint in the shared UI image. It does
-not add a second operator-account store or SuperTokens deployment. The browser sends the
-existing access token to the control-plane Geo proxy; the Geo service must
-never trust caller-supplied operator-account headers from an untrusted network.
-The proxy resolves the operator account from the authenticated console context.
-Newly created local operator accounts use the appliance's single scope;
-the initial bootstrap operator is bound to the seeded technical
-`default-operator-account`.
-
-The built-in administrator role already includes `geo.read` and `geo.write`,
-so the appliance administrator can use `/geo/login` immediately. The
-operator-user page provisions accounts with the dedicated `operator-member`
-role, which grants the Geo permissions without creating a separate operator
-or role database. The Geo login page itself does not create accounts.
+The Geo editor is a full-screen document within the Operator workspace. It uses the existing operator session and canonical Geo API. The proxy resolves active operator membership, enforces Geo permissions and forwards only the trusted account scope. A Geo consumer uses the same read API and permits snapshot application while disabling authoring.
 
 The Geo page uses the Zone Studio OpenFreeMap Bright style when no style is
 configured, preserving the geographic map used by the original POC. A signed

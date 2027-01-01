@@ -8,6 +8,14 @@ CREATE TABLE IF NOT EXISTS public.geo_snapshot_fence (
   owner_host text NOT NULL,
   acquired_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS public.geo_snapshot_sync (
+  operator_account_id text PRIMARY KEY,
+  source text NOT NULL,
+  snapshot_id text NOT NULL,
+  content_sha256 text NOT NULL,
+  exported_at timestamptz NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS public.zones (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),

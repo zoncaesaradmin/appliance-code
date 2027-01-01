@@ -63,41 +63,46 @@ listGeoZones:
     file: services/controlplane/internal/geodata/handler.go
     registration: GET /api/v1/geo/zones
   upstreamPath: /api/v1/geo/zones
-searchGeoZones:
+createGeoZone:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
-    registration: GET /api/v1/geo/zones/search
-  upstreamPath: /api/v1/geo/zones/search
+    registration: POST /api/v1/geo/zones
+  upstreamPath: /api/v1/geo/zones
 deleteGeoZone:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
     registration: DELETE /api/v1/geo/zones/{id}
+  upstreamPath: /api/v1/geo/zones/{id}
+updateGeoZone:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: PUT /api/v1/geo/zones/{id}
+  upstreamPath: /api/v1/geo/zones/{id}
+getGeoZone:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: GET /api/v1/geo/zones/{id}
   upstreamPath: /api/v1/geo/zones/{id}
 listGeoSnapshots:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
     registration: GET /api/v1/geo/snapshots
   upstreamPath: /api/v1/geo/snapshots
-exportGeoSnapshot:
+publishGeoSnapshot:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
-    registration: POST /api/v1/geo/snapshots/export
-  upstreamPath: /api/v1/geo/snapshots/export
+    registration: POST /api/v1/geo/snapshots
+  upstreamPath: /api/v1/geo/snapshots
 deleteGeoSnapshot:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
     registration: DELETE /api/v1/geo/snapshots/{id}
   upstreamPath: /api/v1/geo/snapshots/{id}
-loadGeoSnapshot:
+applyGeoSnapshot:
   implementation:
     file: services/controlplane/internal/geodata/handler.go
-    registration: POST /api/v1/geo/snapshots/{id}/load
-  upstreamPath: /api/v1/geo/snapshots/{id}/load
-saveGeoZone:
-  implementation:
-    file: services/controlplane/internal/geodata/handler.go
-    registration: POST /api/v1/geo/editor/rpc/save_zone
-  upstreamPath: /api/v1/geo/editor/rpc/save_zone
+    registration: POST /api/v1/geo/snapshots/apply
+  upstreamPath: /api/v1/geo/snapshots/apply
 getHostInfo:
   implementation:
     file: services/hostagent/internal/httpapi/handler.go

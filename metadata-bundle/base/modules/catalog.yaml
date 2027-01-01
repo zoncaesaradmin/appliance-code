@@ -32,7 +32,6 @@ modules:
       - {method: GET, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.read}
       - {method: POST, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: PUT, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
-      - {method: PATCH, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
       - {method: DELETE, externalPath: "/api/v1/geo/{path...}", upstreamPath: "/api/v1/geo/{path...}", permission: geo.write}
   - name: channel-integration
     kind: platform

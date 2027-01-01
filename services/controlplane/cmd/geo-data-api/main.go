@@ -257,7 +257,26 @@ func run() error {
 		}
 		identityToken = identityKey
 	}
-	handler, err := geodata.NewHandlerWithSnapshotStoreAndIdentityToken(store, token, snapshotStore, snapshotPrefix, identityToken)
+	var consumer *geodata.SnapshotConsumer
+	if os.Getenv("GEO_SNAPSHOT_CONSUMER") == "true" {
+		endpoint := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_ENDPOINT"))
+		if endpoint == "" {
+			return errors.New("Geo consumer requires an explicit S3 snapshot source")
+		}
+		interval := 24 * time.Hour
+		if raw := strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_SYNC_INTERVAL")); raw != "" {
+			interval, err = time.ParseDuration(raw)
+			if err != nil || interval <= 0 {
+				return errors.New("Geo snapshot synchronization interval must be a positive duration")
+			}
+		}
+		source := strings.TrimRight(endpoint, "/") + "/" + strings.TrimSpace(os.Getenv("GEO_SNAPSHOT_STORAGE_BUCKET")) + "/" + snapshotPrefix
+		consumer, err = geodata.NewSnapshotConsumer(store, snapshotStore, snapshotPrefix, source, interval)
+		if err != nil {
+			return err
+		}
+	}
+	handler, err := geodata.NewHandlerWithSnapshotConsumer(store, token, snapshotStore, snapshotPrefix, identityToken, consumer)
 	if err != nil {
 		return err
 	}
@@ -290,6 +309,9 @@ func run() error {
 		return err
 	}
 	schemaReady.Store(true)
+	if consumer != nil {
+		go consumer.Run(ctx)
+	}
 	log.Printf("geo schema is current")
 	select {
 	case <-ctx.Done():

@@ -61,14 +61,20 @@ func (c *Client) zonities(ctx context.Context, account string, q url.Values) (co
 	if c.origin == "" || account == "" {
 		return page, foundation.ErrUnavailable
 	}
-	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+q.Encode())
+	q.Set("view", "summary")
+	body, err := c.get(ctx, account, "/api/v1/geo/zones?"+q.Encode())
 	if err != nil {
 		return page, err
 	}
-	if json.Unmarshal(body, &page) != nil || page.Zonities == nil || page.Total < len(page.Zonities) {
+	var result struct {
+		Zones    []commerce.ZonityOption `json:"zones"`
+		Selected []commerce.ZonityOption `json:"selected"`
+		Total    int                     `json:"total"`
+	}
+	if json.Unmarshal(body, &result) != nil || result.Zones == nil || result.Total < len(result.Zones) {
 		return page, foundation.ErrUnavailable
 	}
-	return page, nil
+	return commerce.ZonityPage{Zonities: result.Zones, Selected: result.Selected, Total: result.Total}, nil
 }
 
 func (c *Client) Validate(ctx context.Context, account, zoneID string) error {
@@ -93,7 +99,7 @@ func (c *Client) zonity(ctx context.Context, account, zoneID string, allowShared
 	if account == "" || zoneID == "" || strings.Contains(zoneID, "/") {
 		return commerce.ZonityOption{}, foundation.ErrInvalid
 	}
-	body, err := c.get(ctx, account, "/internal/v1/geodata/zones/"+url.PathEscape(zoneID))
+	body, err := c.get(ctx, account, "/api/v1/geo/zones/"+url.PathEscape(zoneID)+"?view=summary")
 	if err != nil {
 		return commerce.ZonityOption{}, err
 	}

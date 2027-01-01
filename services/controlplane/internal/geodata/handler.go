@@ -35,13 +35,13 @@ const (
 )
 
 type SaveRequest struct {
-	Name        string          `json:"p_name"`
-	Description string          `json:"p_description"`
-	Geometry    json.RawMessage `json:"p_geometry"`
-	ID          *string         `json:"p_id"`
-	Revision    *int            `json:"p_revision"`
-	ZoneType    string          `json:"p_zone_type"`
-	AccessScope string          `json:"p_access_scope"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Geometry    json.RawMessage `json:"geometry"`
+	ID          *string         `json:"-"`
+	Revision    *int            `json:"revision"`
+	ZoneType    string          `json:"zone_type"`
+	AccessScope string          `json:"access_scope"`
 }
 
 type SavedZone struct {
@@ -93,6 +93,7 @@ type SnapshotExport = geosnapshot.Manifest
 type SnapshotList struct {
 	Prefix    string           `json:"prefix"`
 	Snapshots []SnapshotExport `json:"snapshots"`
+	Sync      *SnapshotStatus  `json:"sync,omitempty"`
 }
 
 func NewHandler(store Store, internalToken string) (http.Handler, error) {
@@ -104,6 +105,10 @@ func NewHandlerWithSnapshotStore(store Store, internalToken string, snapshots Sn
 }
 
 func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix, identityToken string) (http.Handler, error) {
+	return NewHandlerWithSnapshotConsumer(store, internalToken, snapshots, snapshotPrefix, identityToken, nil)
+}
+
+func NewHandlerWithSnapshotConsumer(store Store, internalToken string, snapshots SnapshotObjectStore, snapshotPrefix, identityToken string, consumer *SnapshotConsumer) (http.Handler, error) {
 	if store == nil || strings.TrimSpace(internalToken) == "" {
 		return nil, errors.New("geo data store and internal token are required")
 	}
@@ -131,33 +136,45 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			next(w, r)
 		}
 	}
-	identityProtect := func(next http.HandlerFunc) http.HandlerFunc {
+	authoring := func(next http.HandlerFunc) http.HandlerFunc {
+		return protect(func(w http.ResponseWriter, r *http.Request) {
+			if consumer != nil {
+				http.Error(w, "published Geo dataset is read-only", http.StatusForbidden)
+				return
+			}
+			next(w, r)
+		})
+	}
+	// The same read resources serve the authenticated operator proxy and trusted
+	// application services. Only the proxy credential authorizes mutations.
+	protectRead := func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			actual := sha256.Sum256([]byte(r.Header.Get(InternalAuthHeader)))
+			if subtle.ConstantTimeCompare(actual[:], expected[:]) == 1 {
+				next(w, r)
+				return
+			}
 			if !validIdentityToken(r.Header.Get("X-Application-Identity-Key"), identityToken) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
+			account, err := applicationOperatorAccountID(r)
+			if err != nil || strings.TrimSpace(r.Header.Get(ApplicationOperatorAccountHeader)) == "" {
+				http.Error(w, "operator account required", http.StatusBadRequest)
+				return
+			}
+			r = r.Clone(r.Context())
+			r.Header.Set(OperatorAccountHeader, account)
+			// Service clients need compact results; the browser proxy may request
+			// complete geometry for editing and spatial display.
 			next(w, r)
 		}
 	}
-	mux.HandleFunc("GET /api/v1/geo/zones", protect(func(w http.ResponseWriter, r *http.Request) {
-		operatorAccountID, err := operatorAccountID(r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		zones, err := store.List(r.Context(), operatorAccountID)
-		if err != nil {
-			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(zones)
-	}))
-	mux.HandleFunc("GET /api/v1/geo/zones/search", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/geo/zones", protectRead(func(w http.ResponseWriter, r *http.Request) {
+		account, err := operatorAccountID(r)
 		term := strings.TrimSpace(r.URL.Query().Get("q"))
-		if len(term) > 120 {
-			http.Error(w, "search text is too long", http.StatusBadRequest)
+		if err != nil || len(term) > 120 || !validZoneView(r) {
+			http.Error(w, "invalid zone search", http.StatusBadRequest)
 			return
 		}
 		limit, offset, err := pageParams(r)
@@ -165,17 +182,31 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		operatorAccountID, err := operatorAccountID(r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if r.URL.Query().Has("radius_km") {
+			writeNearbyZonitySearch(w, r, store, account, limit, offset)
+			return
+		}
+		if r.URL.Query().Has("ids") || r.URL.Query().Has("selected") || r.URL.Query().Has("latitude") || r.URL.Query().Has("longitude") {
+			http.Error(w, "spatial filters require a radius", http.StatusBadRequest)
 			return
 		}
 		var zones json.RawMessage
 		var total int
-		if paged, ok := store.(PagedStore); ok {
-			zones, total, err = paged.Search(r.Context(), operatorAccountID, term, limit, offset)
+		ownedOnly := r.URL.Query().Get("owned_only") == "true"
+		if paged, ok := store.(PagedStore); ok && !ownedOnly {
+			zones, total, err = paged.Search(r.Context(), account, term, limit, offset)
 		} else {
-			zones, total, err = filterZonePage(store, r.Context(), operatorAccountID, term, limit, offset, false)
+			zones, total, err = filterZonePage(store, r.Context(), account, term, limit, offset, ownedOnly)
+		}
+		if err == nil && r.URL.Query().Get("view") == "summary" {
+			var summary []storedGeoZone
+			if err = json.Unmarshal(zones, &summary); err == nil {
+				items := make([]NearbyZone, 0, len(summary))
+				for _, zone := range summary {
+					items = append(items, zone.summary())
+				}
+				zones, err = json.Marshal(items)
+			}
 		}
 		if err != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
@@ -183,100 +214,59 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(struct {
-			Zones  json.RawMessage `json:"zones"`
-			Total  int             `json:"total"`
-			Limit  int             `json:"limit"`
-			Offset int             `json:"offset"`
-		}{Zones: zones, Total: total, Limit: limit, Offset: offset})
+			Zones    json.RawMessage `json:"zones"`
+			Total    int             `json:"total"`
+			Limit    int             `json:"limit"`
+			Offset   int             `json:"offset"`
+			Editable bool            `json:"editable"`
+		}{zones, total, limit, offset, consumer == nil})
 	}))
-	mux.HandleFunc("GET /internal/v1/geodata/zones/search", identityProtect(func(w http.ResponseWriter, r *http.Request) {
-		account, err := applicationOperatorAccountID(r)
-		term := strings.TrimSpace(r.URL.Query().Get("q"))
-		if err != nil || len(term) > 120 {
-			http.Error(w, "invalid zone search", http.StatusBadRequest)
-			return
-		}
-		limit, offset, err := pageParams(r)
-		if err != nil {
-			http.Error(w, "invalid zone page", http.StatusBadRequest)
-			return
-		}
-		if r.URL.Query().Has("radius_km") {
-			writeNearbyZonitySearch(w, r, store, account, limit, offset)
-			return
-		}
-		if r.URL.Query().Has("ids") {
-			http.Error(w, "zone ID filtering requires a radius", http.StatusBadRequest)
-			return
-		}
-		var raw json.RawMessage
-		var total int
-		ownedOnly := r.URL.Query().Get("owned_only") == "true"
-		if paged, ok := store.(PagedStore); ok && !ownedOnly {
-			raw, total, err = paged.Search(r.Context(), account, term, limit, offset)
-		} else {
-			raw, total, err = filterZonePage(store, r.Context(), account, term, limit, offset, ownedOnly)
-		}
-		type zone struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
-		}
-		zones := []zone{}
-		if err != nil || json.Unmarshal(raw, &zones) != nil {
-			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"zonities": zones, "total": total})
-	}))
-	mux.HandleFunc("GET /internal/v1/geodata/zones/nearby", identityProtect(func(w http.ResponseWriter, r *http.Request) {
-		latitude, longitude, radiusKM, limit, err := nearbyParams(r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		operatorAccountID, err := applicationOperatorAccountID(r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		offset, err := nearbyOffset(r)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		zones, err := listNearbyZones(r.Context(), store, operatorAccountID, latitude, longitude, radiusKM, limit, offset)
-		if err != nil {
-			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(zones)
-	}))
-	mux.HandleFunc("GET /internal/v1/geodata/zones/{id}", identityProtect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/geo/zones/{id}", protectRead(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
 		if err != nil {
 			http.Error(w, "invalid zone ID", http.StatusBadRequest)
 			return
 		}
-		operatorAccountID, err := applicationOperatorAccountID(r)
+		account, err := operatorAccountID(r)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		zone, found, err := findZone(r.Context(), store, operatorAccountID, id.String())
-		if err != nil {
+		if r.URL.Query().Get("view") == "summary" {
+			zone, found, err := findZone(r.Context(), store, account, id.String())
+			if err != nil {
+				http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			if !found {
+				http.Error(w, "zone not found", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(zone)
+			return
+		}
+		payload, err := store.List(r.Context(), account)
+		var rows []json.RawMessage
+		if err != nil || json.Unmarshal(payload, &rows) != nil {
 			http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		if !found {
-			http.Error(w, "zone not found", http.StatusNotFound)
-			return
+		for _, row := range rows {
+			var zone storedGeoZone
+			if json.Unmarshal(row, &zone) != nil {
+				http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			if zone.ID == id.String() {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(row)
+				return
+			}
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(zone)
+		http.Error(w, "zone not found", http.StatusNotFound)
 	}))
-	mux.HandleFunc("DELETE /api/v1/geo/zones/{id}", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("DELETE /api/v1/geo/zones/{id}", authoring(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(strings.TrimSpace(r.PathValue("id")))
 		if err != nil {
 			http.Error(w, "invalid zone ID", http.StatusBadRequest)
@@ -308,6 +298,31 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if consumer != nil {
+			status, err := consumer.Status(r.Context(), account)
+			if err != nil {
+				http.Error(w, "could not read applied snapshot status", http.StatusServiceUnavailable)
+				return
+			}
+			list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix, account)
+			if err != nil {
+				status.StorageUnavailable = true
+				list = SnapshotList{Prefix: snapshotPrefix, Snapshots: []SnapshotExport{}}
+			}
+			if !status.StorageUnavailable {
+				owned := list.Snapshots[:0]
+				for _, snapshot := range list.Snapshots {
+					if snapshot.OperatorAccount == account {
+						owned = append(owned, snapshot)
+					}
+				}
+				list.Snapshots = owned
+			}
+			list.Sync = &status
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(list)
+			return
+		}
 		snapshotOperations.Lock()
 		defer snapshotOperations.Unlock()
 		ctx, release, ok := lockSnapshots(w, r, store, false)
@@ -323,7 +338,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(list)
 	}))
-	mux.HandleFunc("POST /api/v1/geo/snapshots/export", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/v1/geo/snapshots", authoring(func(w http.ResponseWriter, r *http.Request) {
 		if snapshots == nil {
 			http.Error(w, "snapshot export is not configured", http.StatusServiceUnavailable)
 			return
@@ -349,7 +364,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(export)
 	}))
-	mux.HandleFunc("DELETE /api/v1/geo/snapshots/{id}", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("DELETE /api/v1/geo/snapshots/{id}", authoring(func(w http.ResponseWriter, r *http.Request) {
 		deletable, ok := snapshots.(geosnapshot.DeleteStore)
 		if !ok {
 			http.Error(w, "snapshot deletion is unavailable", http.StatusServiceUnavailable)
@@ -374,7 +389,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer release()
 		deleteSnapshot(w, r.WithContext(ctx), fencedDeleteStore{fencedSnapshotStore{deletable}, deletable}, snapshotPrefix, account)
 	}))
-	mux.HandleFunc("POST /api/v1/geo/snapshots/{id}/load", protect(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/v1/geo/snapshots/apply", protect(func(w http.ResponseWriter, r *http.Request) {
 		loader, ok := store.(snapshotLoader)
 		if snapshots == nil || !ok {
 			http.Error(w, "snapshot loading is unavailable", http.StatusServiceUnavailable)
@@ -383,6 +398,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		account, err := operatorAccountID(r)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if consumer != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+			defer cancel()
+			applyPublishedSnapshot(w, r.WithContext(ctx), consumer, account)
 			return
 		}
 		if !snapshotOperations.TryLock() {
@@ -399,7 +420,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer release()
 		loadSnapshot(w, r.WithContext(ctx), loader, snapshots, snapshotPrefix, account)
 	}))
-	mux.HandleFunc("POST /api/v1/geo/editor/rpc/save_zone", protect(func(w http.ResponseWriter, r *http.Request) {
+	saveZone := authoring(func(w http.ResponseWriter, r *http.Request) {
 		var request SaveRequest
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
 		decoder.DisallowUnknownFields()
@@ -411,7 +432,16 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			http.Error(w, "invalid zone request", http.StatusBadRequest)
 			return
 		}
-		if strings.TrimSpace(request.Name) == "" || len(request.Name) > 120 || len(request.Geometry) == 0 || (request.ID == nil) != (request.Revision == nil) {
+		if r.Method == http.MethodPut {
+			id, err := uuid.Parse(r.PathValue("id"))
+			if err != nil || id.String() != r.PathValue("id") {
+				http.Error(w, "invalid zone ID", http.StatusBadRequest)
+				return
+			}
+			value := id.String()
+			request.ID = &value
+		}
+		if strings.TrimSpace(request.Name) == "" || len(request.Name) > 120 || len(request.Geometry) == 0 || (request.ID == nil) != (request.Revision == nil) || (request.Revision != nil && *request.Revision < 1) {
 			http.Error(w, "invalid zone request", http.StatusBadRequest)
 			return
 		}
@@ -447,8 +477,15 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(saved.ID)
-	}))
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+		}
+		_ = json.NewEncoder(w).Encode(struct {
+			ID string `json:"id"`
+		}{saved.ID})
+	})
+	mux.HandleFunc("POST /api/v1/geo/zones", saveZone)
+	mux.HandleFunc("PUT /api/v1/geo/zones/{id}", saveZone)
 	return mux, nil
 }
 
@@ -488,33 +525,6 @@ func validIdentityToken(encoded, expected string) bool {
 	return err == nil && subtle.ConstantTimeCompare(decoded, []byte(expected)) == 1
 }
 
-func nearbyParams(r *http.Request) (float64, float64, float64, int, error) {
-	latitude, longitude, radiusKM, err := nearbyCoordinates(r, 10)
-	if err != nil {
-		return 0, 0, 0, 0, err
-	}
-	limit := 5
-	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
-		limit, err = strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > 100 {
-			return 0, 0, 0, 0, errors.New("limit must be between 1 and 100")
-		}
-	}
-	return latitude, longitude, radiusKM, limit, nil
-}
-
-func nearbyOffset(r *http.Request) (int, error) {
-	raw := strings.TrimSpace(r.URL.Query().Get("offset"))
-	if raw == "" {
-		return 0, nil
-	}
-	offset, err := strconv.Atoi(raw)
-	if err != nil || offset < 0 || offset > 100000 {
-		return 0, errors.New("offset must be between 0 and 100000")
-	}
-	return offset, nil
-}
-
 func nearbyCoordinates(r *http.Request, maxRadiusKM float64) (float64, float64, float64, error) {
 	latitude, err := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("latitude")), 64)
 	if err != nil || math.IsNaN(latitude) || latitude < -90 || latitude > 90 {
@@ -529,6 +539,11 @@ func nearbyCoordinates(r *http.Request, maxRadiusKM float64) (float64, float64, 
 		return 0, 0, 0, fmt.Errorf("radius_km must be greater than 0 and no more than %g", maxRadiusKM)
 	}
 	return latitude, longitude, radiusKM, nil
+}
+
+func validZoneView(r *http.Request) bool {
+	view := r.URL.Query().Get("view")
+	return view == "" || view == "full" || view == "summary"
 }
 
 func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store, account string, limit, offset int) {
@@ -546,6 +561,7 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 		return
 	}
 	ownedOnly := r.URL.Query().Get("owned_only") == "true"
+	term := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	filter := make(map[string]bool, len(filterIDs))
 	for _, id := range filterIDs {
 		parsed, err := uuid.Parse(id)
@@ -565,19 +581,23 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 		http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	type option struct {
-		ID         string  `json:"id"`
-		Name       string  `json:"name"`
-		DistanceKM float64 `json:"distance_km"`
-	}
-	nearby, included := []option{}, []option{}
+	nearby, included := []NearbyZone{}, []NearbyZone{}
 	for _, zone := range stored {
 		if ownedOnly && zone.OperatorAccountID != account {
 			continue
 		}
 		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
-		item := option{ID: zone.ID, Name: zone.Name, DistanceKM: distance}
-		if distance <= radiusKM && (len(filter) == 0 || filter[zone.ID]) {
+		item := zone.summary()
+		item.Distance = distance
+		if len(zone.Geometry) != 0 && distance <= radiusKM {
+			inside, err := pointInsideGeometry(longitude, latitude, zone.Geometry)
+			if err != nil {
+				http.Error(w, "zone data unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			item.InsideBoundary = inside
+		}
+		if distance <= radiusKM && (len(filter) == 0 || filter[zone.ID]) && (term == "" || strings.Contains(strings.ToLower(zone.Name), term) || strings.Contains(zone.ID, term)) {
 			nearby = append(nearby, item)
 		}
 		if selected[zone.ID] {
@@ -585,19 +605,21 @@ func writeNearbyZonitySearch(w http.ResponseWriter, r *http.Request, store Store
 		}
 	}
 	sort.Slice(nearby, func(i, j int) bool {
-		if nearby[i].DistanceKM == nearby[j].DistanceKM {
+		if nearby[i].Distance == nearby[j].Distance {
 			return nearby[i].ID < nearby[j].ID
 		}
-		return nearby[i].DistanceKM < nearby[j].DistanceKM
+		return nearby[i].Distance < nearby[j].Distance
 	})
 	total := len(nearby)
 	start := min(offset, total)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
-		Zonities []option `json:"zonities"`
-		Selected []option `json:"selected"`
-		Total    int      `json:"total"`
-	}{nearby[start:min(start+limit, total)], included, total})
+		Zones    []NearbyZone `json:"zones"`
+		Selected []NearbyZone `json:"selected"`
+		Total    int          `json:"total"`
+		Limit    int          `json:"limit"`
+		Offset   int          `json:"offset"`
+	}{nearby[start:min(start+limit, total)], included, total, limit, offset})
 }
 
 type storedGeoZone struct {
@@ -609,6 +631,10 @@ type storedGeoZone struct {
 	CenterLatitude    float64         `json:"center_latitude"`
 	CenterLongitude   float64         `json:"center_longitude"`
 	Geometry          json.RawMessage `json:"geometry"`
+}
+
+func (z storedGeoZone) summary() NearbyZone {
+	return NearbyZone{ID: z.ID, Name: z.Name, OperatorAccountID: z.OperatorAccountID, ZoneType: z.ZoneType, AccessScope: z.AccessScope, Latitude: z.CenterLatitude, Longitude: z.CenterLongitude}
 }
 
 func readStoredZones(ctx context.Context, store Store, operatorAccountID string) ([]storedGeoZone, error) {
@@ -634,32 +660,6 @@ func findZone(ctx context.Context, store Store, operatorAccountID, id string) (N
 		}
 	}
 	return NearbyZone{}, false, nil
-}
-
-func listNearbyZones(ctx context.Context, store Store, operatorAccountID string, latitude, longitude, radiusKM float64, limit, offset int) ([]NearbyZone, error) {
-	stored, err := readStoredZones(ctx, store, operatorAccountID)
-	if err != nil {
-		return nil, err
-	}
-	zones := make([]NearbyZone, 0, len(stored))
-	for _, zone := range stored {
-		distance := haversineKM(latitude, longitude, zone.CenterLatitude, zone.CenterLongitude)
-		if distance <= radiusKM {
-			insideBoundary, err := pointInsideGeometry(longitude, latitude, zone.Geometry)
-			if err != nil {
-				return nil, fmt.Errorf("check zone %s boundary: %w", zone.ID, err)
-			}
-			zones = append(zones, NearbyZone{ID: zone.ID, Name: zone.Name, OperatorAccountID: zone.OperatorAccountID, ZoneType: zone.ZoneType, AccessScope: zone.AccessScope, Latitude: zone.CenterLatitude, Longitude: zone.CenterLongitude, Distance: distance, InsideBoundary: insideBoundary})
-		}
-	}
-	sort.Slice(zones, func(i, j int) bool {
-		if zones[i].Distance == zones[j].Distance {
-			return zones[i].ID < zones[j].ID
-		}
-		return zones[i].Distance < zones[j].Distance
-	})
-	start := min(offset, len(zones))
-	return zones[start:min(start+limit, len(zones))], nil
 }
 
 func pointInsideGeometry(x, y float64, raw json.RawMessage) (bool, error) {

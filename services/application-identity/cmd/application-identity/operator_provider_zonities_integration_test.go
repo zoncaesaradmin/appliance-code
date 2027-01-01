@@ -41,14 +41,14 @@ func TestOperatorZonityAdministratorPhoneIdentity(t *testing.T) {
 		}
 		zone := identity.Zone{ID: zonityID, Name: "Terrace Commons", OperatorAccountID: account, ZoneType: identity.ZoneTypeResidential}
 		switch r.URL.Path {
-		case "/internal/v1/geodata/zones/search":
+		case "/api/v1/geo/zones":
 			if q := r.URL.Query(); q.Get("owned_only") != "true" || q.Get("q") != "Terrace" {
 				t.Errorf("unexpected Geo lookup: %s", r.URL)
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"zonities": []map[string]string{{"id": zonityID, "name": zone.Name}}, "total": 1})
-		case "/internal/v1/geodata/zones/" + zonityID:
+			_ = json.NewEncoder(w).Encode(map[string]any{"zones": []map[string]string{{"id": zonityID, "name": zone.Name}}, "total": 1})
+		case "/api/v1/geo/zones/" + zonityID:
 			_ = json.NewEncoder(w).Encode(zone)
-		case "/internal/v1/geodata/zones/" + foreignID:
+		case "/api/v1/geo/zones/" + foreignID:
 			zone.ID, zone.OperatorAccountID, zone.AccessScope = foreignID, "other-account", "platform_shared"
 			_ = json.NewEncoder(w).Encode(zone)
 		default:

@@ -44,7 +44,7 @@ func NewHTTPGeoZoneReader(baseURL string, key []byte, client *http.Client) (*HTT
 }
 
 func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID string, latitude, longitude, radiusKM float64, limit, offset int) ([]Zone, error) {
-	query := url.Values{}
+	query := url.Values{"view": {"summary"}}
 	query.Set("latitude", strconv.FormatFloat(latitude, 'f', -1, 64))
 	query.Set("longitude", strconv.FormatFloat(longitude, 'f', -1, 64))
 	query.Set("radius_km", strconv.FormatFloat(radiusKM, 'f', -1, 64))
@@ -52,7 +52,7 @@ func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID s
 	if offset > 0 {
 		query.Set("offset", strconv.Itoa(offset))
 	}
-	response, err := c.get(ctx, operatorAccountID, "/internal/v1/geodata/zones/nearby?"+query.Encode())
+	response, err := c.get(ctx, operatorAccountID, "/api/v1/geo/zones?"+query.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("request Geo nearby zones: %w", err)
 	}
@@ -61,16 +61,21 @@ func (c *HTTPGeoZoneReader) NearbyZones(ctx context.Context, operatorAccountID s
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 		return nil, fmt.Errorf("Geo nearby request returned HTTP %d", response.StatusCode)
 	}
-	var zones []Zone
-	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&zones); err != nil {
+	var page struct {
+		Zones []Zone `json:"zones"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&page); err != nil {
 		return nil, fmt.Errorf("decode Geo nearby response: %w", err)
 	}
-	for _, zone := range zones {
+	if page.Zones == nil {
+		return nil, errors.New("Geo nearby response is missing zones")
+	}
+	for _, zone := range page.Zones {
 		if strings.TrimSpace(zone.ID) == "" || strings.TrimSpace(zone.Name) == "" || !zone.ZoneType.Valid() || !validCoordinates(zone.Latitude, zone.Longitude) || !zoneVisibleToOperatorAccount(zone, operatorAccountID) {
 			return nil, errors.New("Geo nearby response contains an invalid zone")
 		}
 	}
-	return zones, nil
+	return page.Zones, nil
 }
 
 func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, operatorAccountID, zoneID string) (Zone, error) {
@@ -78,7 +83,7 @@ func (c *HTTPGeoZoneReader) GetZone(ctx context.Context, operatorAccountID, zone
 	if zoneID == "" || strings.Contains(zoneID, "/") {
 		return Zone{}, ErrInvalidZone
 	}
-	response, err := c.get(ctx, operatorAccountID, "/internal/v1/geodata/zones/"+url.PathEscape(zoneID))
+	response, err := c.get(ctx, operatorAccountID, "/api/v1/geo/zones/"+url.PathEscape(zoneID)+"?view=summary")
 	if err != nil {
 		return Zone{}, fmt.Errorf("request Geo zone: %w", err)
 	}
@@ -109,7 +114,8 @@ func (c *HTTPGeoZoneReader) searchOwnedZonities(ctx context.Context, account str
 	query.Set("limit", strconv.Itoa(pageSize))
 	query.Set("offset", strconv.Itoa(offset))
 	query.Set("owned_only", "true")
-	response, err := c.get(ctx, account, "/internal/v1/geodata/zones/search?"+query.Encode())
+	query.Set("view", "summary")
+	response, err := c.get(ctx, account, "/api/v1/geo/zones?"+query.Encode())
 	if err != nil {
 		return providerZonityPage{}, fmt.Errorf("search Geo provider Zonities: %w", err)
 	}
@@ -118,7 +124,7 @@ func (c *HTTPGeoZoneReader) searchOwnedZonities(ctx context.Context, account str
 		return providerZonityPage{}, fmt.Errorf("Geo provider search returned HTTP %d", response.StatusCode)
 	}
 	var result struct {
-		Zonities []managedZonity `json:"zonities"`
+		Zonities []managedZonity `json:"zones"`
 		Total    int             `json:"total"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result); err != nil {

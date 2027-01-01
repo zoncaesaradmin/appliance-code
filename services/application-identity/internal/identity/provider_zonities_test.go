@@ -47,11 +47,11 @@ func TestProviderZonitiesUseAuthoritativeAccountScope(t *testing.T) {
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var data any
 		switch r.URL.Path {
-		case "/internal/v1/geodata/zones/" + ownedID:
+		case "/api/v1/geo/zones/" + ownedID:
 			data = owned
-		case "/internal/v1/geodata/zones/" + anotherID:
+		case "/api/v1/geo/zones/" + anotherID:
 			data = another
-		case "/internal/v1/geodata/zones/" + sharedID:
+		case "/api/v1/geo/zones/" + sharedID:
 			data = shared
 		default:
 			http.NotFound(w, r)

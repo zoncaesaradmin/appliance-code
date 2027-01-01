@@ -81,7 +81,7 @@ async function operatorSignIn(page) {
 }
 
 async function editor(page) {
-  await page.goto("/geo");
+  await page.goto("/operator/geo");
   const details = page.getByRole("complementary", { name: "Zone details" });
   const name = details.getByRole("textbox", { name: "Microzone name" });
   await expect(page.getByText("Offline coordinate map", { exact: false }).last()).toBeVisible();
@@ -95,9 +95,9 @@ async function editor(page) {
   await page.getByRole("button", { name: "Finish boundary" }).click();
   await name.fill(fieldZone);
   await details.getByRole("textbox", { name: "Description" }).fill("Surveyed using the mobile editor");
-  const saved = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/save_zone"));
+  const saved = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/api/v1/geo/zones"));
   await details.getByRole("button", { name: "Save microzone" }).click();
-  const id = await (await saved).json();
+  const { id } = await (await saved).json();
   assert.match(id, /^[a-f0-9-]{36}$/);
   await expect(details.getByRole("status")).toContainText("Microzone created.");
   await capture(page, "geo-mobile-saved");
@@ -200,20 +200,20 @@ async function operatorJourney(page) {
 }
 
 async function geoRecords(page, id) {
-  await page.goto("/geo/zones");
+  await page.goto("/operator/geo/zones");
   const row = page.getByRole("row").filter({ hasText: fieldZone });
   await expect(row.getByText(id, { exact: true })).toBeVisible();
   await page.getByRole("searchbox").fill(fieldZone);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(row).toBeVisible();
   await page.getByRole("link", { name: "Snapshots", exact: true }).click();
-  const exported = page.waitForResponse(response => response.url().endsWith("/snapshots/export"));
+  const exported = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/api/v1/geo/snapshots"));
   await page.getByRole("button", { name: "Create snapshot" }).click();
   const { snapshotId } = await (await exported).json();
   assert.match(snapshotId, /^\d{8}T\d{6}Z-[a-f0-9]{16}$/);
   await expect(page.getByLabel("Actions for snapshot " + snapshotId)).toBeVisible();
 
-  await page.goto(`/geo?zone=${id}`);
+  await page.goto(`/operator/geo?zone=${id}`);
   await page.getByRole("button", { name: "Details", exact: true }).click();
   const details = page.getByRole("complementary", { name: "Zone details" });
   const name = details.getByRole("textbox", { name: "Microzone name" });
@@ -221,10 +221,10 @@ async function geoRecords(page, id) {
   await name.fill(fieldZone + " edited");
   await details.getByRole("button", { name: "Update microzone" }).click();
   await expect(details.getByRole("status")).toContainText("Microzone updated.");
-  await page.goto("/geo/zones");
+  await page.goto("/operator/geo/zones");
   await expect(page.getByRole("button", { name: fieldZone + " edited", exact: true })).toBeVisible();
 
-  await page.goto("/geo/snapshots");
+  await page.goto("/operator/geo/snapshots");
   async function snapshotAction(label) {
     await page.getByLabel("Actions for snapshot " + snapshotId).click();
     await page.getByRole("button", { name: label + " snapshot " + snapshotId }).click();
@@ -238,19 +238,19 @@ async function geoRecords(page, id) {
   await expect(page.getByRole("status")).toContainText("Loaded 2 zones");
   await snapshotAction("Delete");
   await expect(page.getByText("No snapshots have been created yet.")).toBeVisible();
-  await page.goto("/geo/zones");
+  await page.goto("/operator/geo/zones");
   await expect(page.getByRole("button", { name: fieldZone, exact: true })).toBeVisible();
   await expect(page.getByText(fieldZone + " edited", { exact: true })).toHaveCount(0);
 }
 
 async function readOnlyGeo(id) {
   const page = await newPage();
-  await page.goto(`/geo/login?next=/geo%3Fzone%3D${id}`);
-  await page.getByLabel("Username").fill("sim-geo-reader");
-  await page.getByLabel("Password").fill(password);
+  await page.goto(`/operator/login?next=/operator/geo%3Fzone%3D${id}`);
+  await page.getByLabel("Operator username").fill("sim-geo-reader");
+  await page.getByLabel("Operator password", { exact: true }).fill(password);
   const session = page.waitForRequest(request => request.url().endsWith("/api/v1/auth/session") &&
     !!request.headers().authorization);
-  await page.getByRole("button", { name: "Open Geo-Zone" }).click();
+  await page.getByRole("button", { name: "Sign in to operator workspace" }).click();
   const { authorization } = (await session).headers();
   assert.match(authorization, /^Bearer [a-f0-9]{32}$/);
   await expect(page).toHaveURL(new RegExp("/geo\\?zone=" + id));

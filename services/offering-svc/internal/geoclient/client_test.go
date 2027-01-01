@@ -42,7 +42,7 @@ func TestZoneOwnerValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/internal/v1/geodata/zones/zone" || r.Header.Get("X-Application-Identity-Key") != key || r.Header.Get("X-Application-Operator-Account-ID") != "account" {
+				if r.URL.Path != "/api/v1/geo/zones/zone" || r.Header.Get("X-Application-Identity-Key") != key || r.Header.Get("X-Application-Operator-Account-ID") != "account" {
 					t.Error("wrong owner contract")
 				}
 				w.WriteHeader(tc.code)
@@ -73,12 +73,12 @@ func TestSearchScopesZonityNames(t *testing.T) {
 		name, body string
 		want       error
 	}{
-		{"visible page", `{"zonities":[{"id":"zone-a","name":"North Court"}],"total":30}`, nil},
-		{"invalid count", `{"zonities":[{"id":"zone-a","name":"North Court"}],"total":0}`, foundation.ErrUnavailable},
+		{"visible page", `{"zones":[{"id":"zone-a","name":"North Court"}],"total":30}`, nil},
+		{"invalid count", `{"zones":[{"id":"zone-a","name":"North Court"}],"total":0}`, foundation.ErrUnavailable},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/internal/v1/geodata/zones/search" || r.URL.Query().Get("q") != "north court" || r.URL.Query().Get("offset") != "25" || r.Header.Get("X-Application-Operator-Account-ID") != "account" || r.Header.Get("X-Application-Identity-Key") != key {
+				if r.URL.Path != "/api/v1/geo/zones" || r.URL.Query().Get("q") != "north court" || r.URL.Query().Get("offset") != "25" || r.Header.Get("X-Application-Operator-Account-ID") != "account" || r.Header.Get("X-Application-Identity-Key") != key {
 					t.Error("incorrect search query or account")
 				}
 				_, _ = io.WriteString(w, scenario.body)
@@ -100,13 +100,13 @@ func TestNearbyUsesProviderSearchSettings(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		if r.Method != http.MethodGet || r.URL.Path != "/internal/v1/geodata/zones/search" ||
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/geo/zones" ||
 			r.Header.Get("X-Application-Operator-Account-ID") != "operator-a" || r.Header.Get("X-Application-Identity-Key") != key ||
 			query.Get("latitude") != "0" || query.Get("longitude") != "77.71" || query.Get("radius_km") != "35" ||
 			query.Get("limit") != "25" || query.Get("offset") != "25" || query.Get("selected") != "zone-b,zone-c" {
 			t.Error("nearby search did not preserve the provider location, range, scope and page")
 		}
-		_, _ = io.WriteString(w, `{"zonities":[{"id":"zone-a","name":"North Court","distance_km":24}],"selected":[{"id":"zone-b","name":"West Court","distance_km":42}],"total":30}`)
+		_, _ = io.WriteString(w, `{"zones":[{"id":"zone-a","name":"North Court","distance_km":24}],"selected":[{"id":"zone-b","name":"West Court","distance_km":42}],"total":30}`)
 	}))
 	defer server.Close()
 	client, err := New(server.URL, key)

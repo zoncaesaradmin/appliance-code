@@ -221,13 +221,6 @@ components:
       schema:
         type: string
         minLength: 1
-    GeoIdentityAccount:
-      name: X-Application-Operator-Account-ID
-      in: header
-      description: Trusted service-selected account; omitted/empty defaults default-operator-account.
-      schema:
-        type: string
-        maxLength: 63
     ProviderZonityAccount:
       name: operator_account_id
       in: query
@@ -2211,6 +2204,9 @@ components:
           type: array
           items:
             type: string
+        operatorMember:
+          type: boolean
+          description: Whether the authenticated account is active operator staff.
     DNSRecord:
       type: object
       required:
@@ -5213,6 +5209,123 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+    GeoZoneCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - geometry
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Nonblank and at most 120 UTF-8 bytes.
+        description:
+          type: string
+        geometry:
+          $ref: '#/components/schemas/GeoBoundary'
+        zone_type:
+          type: string
+          enum:
+            - ''
+            - residential
+            - commercial
+        access_scope:
+          type: string
+          enum:
+            - ''
+            - operator
+            - platform_shared
+    GeoZoneUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - geometry
+        - revision
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Nonblank and at most 120 UTF-8 bytes.
+        description:
+          type: string
+        geometry:
+          $ref: '#/components/schemas/GeoBoundary'
+        zone_type:
+          type: string
+          enum:
+            - ''
+            - residential
+            - commercial
+        access_scope:
+          type: string
+          enum:
+            - ''
+            - operator
+            - platform_shared
+        revision:
+          type: integer
+          minimum: 1
+    GeoZoneSummary:
+      type: object
+      required:
+        - id
+        - name
+        - operator_account_id
+        - zone_type
+        - access_scope
+        - latitude
+        - longitude
+        - distance_km
+        - inside_boundary
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        operator_account_id:
+          type: string
+        zone_type:
+          type: string
+          enum:
+            - residential
+            - commercial
+        access_scope:
+          type: string
+          enum:
+            - operator
+            - platform_shared
+        latitude:
+          type: number
+        longitude:
+          type: number
+        distance_km:
+          type: number
+        inside_boundary:
+          type: boolean
+    GeoSnapshotStatus:
+      type: object
+      required:
+        - consumer
+      properties:
+        consumer:
+          type: boolean
+        snapshotId:
+          type: string
+        exportedAt:
+          type: string
+          format: date-time
+        appliedAt:
+          type: string
+          format: date-time
+        contentSha256:
+          type: string
+        lastError:
+          type: string
+        storageUnavailable:
+          type: boolean
     IdentityChannelSubject:
       type: object
       required:
@@ -5311,44 +5424,6 @@ components:
           type: boolean
         settings:
           $ref: '#/components/schemas/ProviderSettings'
-    GeoNearbyZone:
-      type: object
-      required:
-        - id
-        - name
-        - operator_account_id
-        - zone_type
-        - access_scope
-        - latitude
-        - longitude
-        - distance_km
-        - inside_boundary
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        operator_account_id:
-          type: string
-        zone_type:
-          type: string
-          enum:
-            - residential
-            - commercial
-        access_scope:
-          type: string
-          enum:
-            - operator
-            - platform_shared
-        latitude:
-          type: number
-        longitude:
-          type: number
-        distance_km:
-          type: number
-        inside_boundary:
-          type: boolean
     ProviderAppContext:
       type: object
       required:
@@ -9687,15 +9762,11 @@ paths:
   /api/v1/geo/zones:
     get:
       operationId: listGeoZones
-      summary: List visible Geo editor zones
-      description: >-
-        Account-scoped rows plus platform_shared zones. Control plane supplies authenticated account header;
-        clients cannot select an account with that header.
+      summary: List, search or locate account-visible geographic zones
       x-zon:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.read
@@ -9704,42 +9775,6 @@ paths:
           file: services/controlplane/internal/geodata/handler.go
           registration: GET /api/v1/geo/zones
         upstreamPath: /api/v1/geo/zones
-      responses:
-        '200':
-          description: Ordered zone rows from api.zones.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/GeoZoneRow'
-        '400':
-          $ref: '#/components/responses/GeoTextError'
-        '401':
-          $ref: '#/components/responses/GeoAuthError'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '502':
-          $ref: '#/components/responses/GeoProxyError'
-        '503':
-          $ref: '#/components/responses/GeoTextError'
-  /api/v1/geo/zones/search:
-    get:
-      operationId: searchGeoZones
-      summary: Search visible zones by name, identifier or description
-      x-zon:
-        owner: geo-data-api
-        visibility: public
-        audiences:
-          - console
-          - operator
-        permissions:
-          - geo.read
-        capability: geo-data-api
-        implementation:
-          file: services/controlplane/internal/geodata/handler.go
-          registration: GET /api/v1/geo/zones/search
-        upstreamPath: /api/v1/geo/zones/search
       parameters:
         - name: q
           in: query
@@ -9759,9 +9794,52 @@ paths:
             type: integer
             minimum: 0
             default: 0
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum:
+              - full
+              - summary
+            default: full
+        - name: owned_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: latitude
+          in: query
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - name: radius_km
+          in: query
+          schema:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 100
+        - name: ids
+          in: query
+          schema:
+            type: string
+            maxLength: 3699
+          description: Comma-separated zone UUIDs for distance queries.
+        - name: selected
+          in: query
+          schema:
+            type: string
+            maxLength: 12899
+          description: Include selected account-visible zones for distance queries.
       responses:
         '200':
-          description: Name/id ordered zone page and total count.
+          description: Zone page and total, with selected summary records when requested.
           content:
             application/json:
               schema:
@@ -9775,23 +9853,83 @@ paths:
                   zones:
                     type: array
                     items:
-                      $ref: '#/components/schemas/GeoZoneRow'
+                      oneOf:
+                        - $ref: '#/components/schemas/GeoZoneRow'
+                        - $ref: '#/components/schemas/GeoZoneSummary'
                   total:
                     type: integer
+                    minimum: 0
                   limit:
                     type: integer
+                    minimum: 1
                   offset:
                     type: integer
+                    minimum: 0
+                  selected:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GeoZoneSummary'
+                  editable:
+                    type: boolean
+                    description: Whether the local geographic dataset permits authoring.
         '400':
           $ref: '#/components/responses/GeoTextError'
         '401':
           $ref: '#/components/responses/GeoAuthError'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          $ref: '#/components/responses/GeoForbiddenError'
         '502':
           $ref: '#/components/responses/GeoProxyError'
         '503':
           $ref: '#/components/responses/GeoTextError'
+      description: >-
+        List zones with name search and optional distance filters. Summary projection returns compact zone
+        records. Distance queries return summary records with spatial results.
+    post:
+      operationId: createGeoZone
+      summary: Create a geographic zone
+      description: >-
+        Strict JSON, up to 2 MiB. Valid two-dimensional WGS84 Polygon or MultiPolygon, at most 10000 points.
+        Empty zone_type defaults to residential; access_scope defaults to the account scope.
+      x-zon:
+        owner: geo-data-api
+        visibility: public
+        audiences:
+          - operator
+        permissions:
+          - geo.write
+        capability: geo-data-api
+        implementation:
+          file: services/controlplane/internal/geodata/handler.go
+          registration: POST /api/v1/geo/zones
+        upstreamPath: /api/v1/geo/zones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeoZoneCreate'
+      responses:
+        '201':
+          description: Saved zone identifier.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/GeoTextError'
+        '401':
+          $ref: '#/components/responses/GeoAuthError'
+        '403':
+          $ref: '#/components/responses/GeoForbiddenError'
+        '502':
+          $ref: '#/components/responses/GeoProxyError'
   /api/v1/geo/zones/{id}:
     delete:
       operationId: deleteGeoZone
@@ -9800,7 +9938,6 @@ paths:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.write
@@ -9824,7 +9961,108 @@ paths:
         '401':
           $ref: '#/components/responses/GeoAuthError'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          $ref: '#/components/responses/GeoForbiddenError'
+        '404':
+          $ref: '#/components/responses/GeoTextError'
+        '502':
+          $ref: '#/components/responses/GeoProxyError'
+        '503':
+          $ref: '#/components/responses/GeoTextError'
+    put:
+      operationId: updateGeoZone
+      summary: Replace a geographic zone at its expected revision
+      description: Replace the editable zone fields. The expected revision prevents overwriting a newer edit.
+      x-zon:
+        owner: geo-data-api
+        visibility: public
+        audiences:
+          - operator
+        permissions:
+          - geo.write
+        capability: geo-data-api
+        implementation:
+          file: services/controlplane/internal/geodata/handler.go
+          registration: PUT /api/v1/geo/zones/{id}
+        upstreamPath: /api/v1/geo/zones/{id}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeoZoneUpdate'
+      responses:
+        '200':
+          description: Saved zone identifier.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/GeoTextError'
+        '401':
+          $ref: '#/components/responses/GeoAuthError'
+        '403':
+          $ref: '#/components/responses/GeoForbiddenError'
+        '502':
+          $ref: '#/components/responses/GeoProxyError'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+    get:
+      operationId: getGeoZone
+      summary: Read a geographic zone by ID
+      x-zon:
+        owner: geo-data-api
+        visibility: public
+        audiences:
+          - operator
+        permissions:
+          - geo.read
+        capability: geo-data-api
+        implementation:
+          file: services/controlplane/internal/geodata/handler.go
+          registration: GET /api/v1/geo/zones/{id}
+        upstreamPath: /api/v1/geo/zones/{id}
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum:
+              - full
+              - summary
+            default: full
+      responses:
+        '200':
+          description: The visible geographic zone.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GeoZoneRow'
+                  - $ref: '#/components/schemas/GeoZoneSummary'
+        '400':
+          $ref: '#/components/responses/GeoTextError'
+        '401':
+          $ref: '#/components/responses/GeoAuthError'
+        '403':
+          $ref: '#/components/responses/GeoForbiddenError'
         '404':
           $ref: '#/components/responses/GeoTextError'
         '502':
@@ -9842,7 +10080,6 @@ paths:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.read
@@ -9868,6 +10105,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/GeoSnapshotManifest'
+                  sync:
+                    $ref: '#/components/schemas/GeoSnapshotStatus'
         '400':
           $ref: '#/components/responses/GeoTextError'
         '401':
@@ -9878,10 +10117,9 @@ paths:
           $ref: '#/components/responses/GeoUpstreamOrProxyError'
         '503':
           $ref: '#/components/responses/GeoTextError'
-  /api/v1/geo/snapshots/export:
     post:
-      operationId: exportGeoSnapshot
-      summary: Export visible zones into immutable object-storage snapshot
+      operationId: publishGeoSnapshot
+      summary: Create and publish a Geo snapshot
       description: >-
         No request body. Exports account-visible zones and publishes content digest metadata via the
         configured snapshot store; this is not an HTTP GeoJSON download.
@@ -9889,15 +10127,14 @@ paths:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.write
         capability: geo-data-api
         implementation:
           file: services/controlplane/internal/geodata/handler.go
-          registration: POST /api/v1/geo/snapshots/export
-        upstreamPath: /api/v1/geo/snapshots/export
+          registration: POST /api/v1/geo/snapshots
+        upstreamPath: /api/v1/geo/snapshots
       responses:
         '201':
           description: Published snapshot manifest.
@@ -9910,7 +10147,7 @@ paths:
         '401':
           $ref: '#/components/responses/GeoAuthError'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          $ref: '#/components/responses/GeoForbiddenError'
         '502':
           $ref: '#/components/responses/GeoUpstreamOrProxyError'
         '503':
@@ -9926,7 +10163,6 @@ paths:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.write
@@ -9950,7 +10186,7 @@ paths:
         '401':
           $ref: '#/components/responses/GeoAuthError'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          $ref: '#/components/responses/GeoForbiddenError'
         '404':
           $ref: '#/components/responses/GeoTextError'
         '409':
@@ -9959,35 +10195,25 @@ paths:
           $ref: '#/components/responses/GeoUpstreamOrProxyError'
         '503':
           $ref: '#/components/responses/GeoTextError'
-  /api/v1/geo/snapshots/{id}/load:
+  /api/v1/geo/snapshots/apply:
     post:
-      operationId: loadGeoSnapshot
-      summary: Replace the operator account's live Geo zones with a selected snapshot
+      operationId: applyGeoSnapshot
+      summary: Apply the latest or a specific verified Geo snapshot
       description: >-
-        Verifies the selected snapshot before applying an atomic replacement of the caller's owned zones,
-        including owned shared zones. Geo writes are serialized. Other operators' zones and saved snapshot
-        files are preserved. Older snapshots must contain at least one zone owned by the caller to establish
-        the restore scope.
+        Verify the selected immutable snapshot or the configured latest publication before applying its owned
+        zones. A consumer refuses removal of existing zone IDs pending reference reconciliation.
       x-zon:
         owner: geo-data-api
         visibility: public
         audiences:
-          - console
           - operator
         permissions:
           - geo.write
         capability: geo-data-api
         implementation:
           file: services/controlplane/internal/geodata/handler.go
-          registration: POST /api/v1/geo/snapshots/{id}/load
-        upstreamPath: /api/v1/geo/snapshots/{id}/load
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$
+          registration: POST /api/v1/geo/snapshots/apply
+        upstreamPath: /api/v1/geo/snapshots/apply
       responses:
         '200':
           description: Snapshot ID and count of live zones loaded for this operator account.
@@ -10020,29 +10246,6 @@ paths:
           $ref: '#/components/responses/GeoUpstreamOrProxyError'
         '503':
           $ref: '#/components/responses/GeoTextError'
-  /api/v1/geo/editor/rpc/save_zone:
-    post:
-      operationId: saveGeoZone
-      summary: Create or revise a Geo editor zone
-      description: >-
-        Strict JSON, maximum 2 MiB. p_id and p_revision must both be provided or both omitted/null. Boundary
-        must be valid, nonempty, two-dimensional Polygon/MultiPolygon in SRID 4326, at most 10000 points,
-        within geographic bounds. Revision conflict currently returns 400, not 409. Empty p_zone_type defaults
-        residential. Empty p_access_scope defaults platform_shared for default-operator-account, otherwise
-        operator. Only the default account may create platform_shared zones. Response is the JSON string UUID.
-      x-zon:
-        owner: geo-data-api
-        visibility: public
-        audiences:
-          - console
-          - operator
-        permissions:
-          - geo.write
-        capability: geo-data-api
-        implementation:
-          file: services/controlplane/internal/geodata/handler.go
-          registration: POST /api/v1/geo/editor/rpc/save_zone
-        upstreamPath: /api/v1/geo/editor/rpc/save_zone
       requestBody:
         required: true
         content:
@@ -10050,55 +10253,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required:
-                - p_name
-                - p_geometry
               properties:
-                p_name:
+                snapshotId:
                   type: string
-                  minLength: 1
-                  description: Nonblank and at most 120 UTF-8 bytes.
-                p_description:
-                  type: string
-                p_geometry:
-                  $ref: '#/components/schemas/GeoBoundary'
-                p_id:
-                  type:
-                    - string
-                    - 'null'
-                  format: uuid
-                p_revision:
-                  type:
-                    - integer
-                    - 'null'
-                p_zone_type:
-                  type: string
-                  enum:
-                    - ''
-                    - residential
-                    - commercial
-                p_access_scope:
-                  type: string
-                  enum:
-                    - ''
-                    - operator
-                    - platform_shared
-      responses:
-        '200':
-          description: Saved zone identifier.
-          content:
-            application/json:
-              schema:
-                type: string
-                format: uuid
-        '400':
-          $ref: '#/components/responses/GeoTextError'
-        '401':
-          $ref: '#/components/responses/GeoAuthError'
-        '403':
-          $ref: '#/components/responses/GeoForbiddenError'
-        '502':
-          $ref: '#/components/responses/GeoProxyError'
+                  pattern: ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}$
+                  description: Omit to select the published current snapshot.
   /api/v1/host/info:
     parameters:
       - name: node
@@ -17972,198 +18131,6 @@ paths:
         audiences:
           - service
         permissions: []
-  /internal/v1/geodata/zones/search:
-    get:
-      operationId: searchIdentityZonities
-      summary: Find account-visible zonity names for provider coverage
-      security:
-        - internalIdentityAuth: []
-      x-zon:
-        owner: geo-data-api
-        visibility: private
-        audiences:
-          - service
-        permissions: []
-        capability: geo-data-api
-        implementation:
-          file: services/controlplane/internal/geodata/handler.go
-          registration: GET /internal/v1/geodata/zones/search
-      parameters:
-        - $ref: '#/components/parameters/GeoIdentityAccount'
-        - name: q
-          in: query
-          schema:
-            type: string
-            maxLength: 120
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            minimum: 0
-        - name: latitude
-          in: query
-          description: Required with radius_km.
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: longitude
-          in: query
-          description: Required with radius_km.
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - name: radius_km
-          in: query
-          description: Select distance-ordered search around the supplied coordinates.
-          schema:
-            type: number
-            exclusiveMinimum: 0
-            maximum: 100
-        - name: selected
-          in: query
-          description: Include details for up to 100 comma-separated account-visible IDs in distance mode.
-          schema:
-            type: string
-            maxLength: 12899
-        - name: ids
-          in: query
-          description: Restrict distance-mode results before pagination to up to 100 comma-separated Zonity IDs.
-          schema:
-            type: string
-            maxLength: 3699
-        - name: owned_only
-          in: query
-          description: Limit results to Zonities owned by the account.
-          schema:
-            type: boolean
-            default: false
-      responses:
-        '200':
-          description: Scoped zonity names and total count.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OfferingZonityPage'
-        '400':
-          $ref: '#/components/responses/GeoTextError'
-        '401':
-          $ref: '#/components/responses/GeoTextError'
-        '503':
-          $ref: '#/components/responses/GeoTextError'
-  /internal/v1/geodata/zones/nearby:
-    get:
-      operationId: findIdentityNearbyGeoZones
-      summary: Find visible nearby zones for identity onboarding
-      security:
-        - internalIdentityAuth: []
-      x-zon:
-        owner: geo-data-api
-        visibility: private
-        audiences:
-          - service
-        permissions: []
-        capability: geo-data-api
-        implementation:
-          file: services/controlplane/internal/geodata/handler.go
-          registration: GET /internal/v1/geodata/zones/nearby
-      parameters:
-        - $ref: '#/components/parameters/GeoIdentityAccount'
-        - name: latitude
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: longitude
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - name: radius_km
-          in: query
-          required: true
-          schema:
-            type: number
-            exclusiveMinimum: 0
-            maximum: 10
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 5
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            minimum: 0
-            maximum: 100000
-      responses:
-        '200':
-          description: Distance-ordered visible nearby zones.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/GeoNearbyZone'
-        '400':
-          $ref: '#/components/responses/GeoTextError'
-        '401':
-          $ref: '#/components/responses/GeoTextError'
-        '503':
-          $ref: '#/components/responses/GeoTextError'
-  /internal/v1/geodata/zones/{id}:
-    get:
-      operationId: getIdentityGeoZone
-      summary: Resolve an account-visible physical zone
-      security:
-        - internalIdentityAuth: []
-      x-zon:
-        owner: geo-data-api
-        visibility: private
-        audiences:
-          - service
-        permissions: []
-        capability: geo-data-api
-        implementation:
-          file: services/controlplane/internal/geodata/handler.go
-          registration: GET /internal/v1/geodata/zones/{id}
-      parameters:
-        - $ref: '#/components/parameters/GeoIdentityAccount'
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: Visible zone; distance is zero and inside_boundary false for this direct lookup.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeoNearbyZone'
-        '400':
-          $ref: '#/components/responses/GeoTextError'
-        '401':
-          $ref: '#/components/responses/GeoTextError'
-        '404':
-          $ref: '#/components/responses/GeoTextError'
-        '503':
-          $ref: '#/components/responses/GeoTextError'
   /internal/v1/system-backups:
     post:
       operationId: createHostSystemBackup

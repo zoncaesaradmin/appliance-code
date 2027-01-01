@@ -60,8 +60,8 @@ type nearbyFakeStore struct{}
 
 func (nearbyFakeStore) List(context.Context, string) (json.RawMessage, error) {
 	return json.RawMessage(`[
-		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","operator_account_id":"default-operator-account","zone_type":"residential","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
-		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","operator_account_id":"default-operator-account","zone_type":"residential","center_latitude":13.20,"center_longitude":77.71}
+		{"id":"11111111-1111-4111-8111-111111111111","name":"Nearby","operator_account_id":"default-operator-account","zone_type":"residential","access_scope":"operator","center_latitude":12.72,"center_longitude":77.71,"geometry":{"type":"Polygon","coordinates":[[[77.70,12.70],[77.72,12.70],[77.72,12.73],[77.70,12.73],[77.70,12.70]]]}},
+		{"id":"22222222-2222-4222-8222-222222222222","name":"Far","operator_account_id":"default-operator-account","zone_type":"residential","access_scope":"operator","center_latitude":13.20,"center_longitude":77.71}
 	]`), nil
 }
 func (nearbyFakeStore) Export(context.Context, string) (json.RawMessage, error) {
@@ -79,7 +79,7 @@ func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/internal/v1/geodata/zones/nearby?latitude=12.7184&longitude=77.7139&radius_km=10&limit=5"
+	path := "/api/v1/geo/zones?view=summary&latitude=12.7184&longitude=77.7139&radius_km=10&limit=5"
 	request := httptest.NewRequest(http.MethodGet, path, nil)
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, request)
@@ -88,24 +88,26 @@ func TestNearbyEndpointReadsGeoCentersAndRequiresIdentityKey(t *testing.T) {
 	}
 
 	request = httptest.NewRequest(http.MethodGet, path, nil)
+	request.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(identityKey)))
 	response = httptest.NewRecorder()
 	h.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
 	}
-	var zones []NearbyZone
-	if err := json.NewDecoder(response.Body).Decode(&zones); err != nil {
+	var page struct{ Zones []NearbyZone }
+	if err := json.NewDecoder(response.Body).Decode(&page); err != nil {
 		t.Fatal(err)
 	}
+	zones := page.Zones
 	if len(zones) != 1 || zones[0].ID != "11111111-1111-4111-8111-111111111111" || zones[0].Latitude != 12.72 || zones[0].Longitude != 77.71 || !zones[0].InsideBoundary {
 		t.Fatalf("nearby zones = %+v", zones)
 	}
 
-	request = httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/11111111-1111-4111-8111-111111111111", nil)
+	request = httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones/11111111-1111-4111-8111-111111111111?view=summary", nil)
+	request.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 	request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(identityKey)))
-	response = httptest.NewRecorder()
-	h.ServeHTTP(response, request)
+	response = testdb.TraceHTTP(t, h, request)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"name":"Nearby"`) {
 		t.Fatalf("zone lookup status = %d, body = %s", response.Code, response.Body.String())
 	}
@@ -127,15 +129,17 @@ func TestNearbyEndpointPagesWithinRadius(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/internal/v1/geodata/zones/nearby?latitude=12.72&longitude=77.71&radius_km=10&limit=1"
+	path := "/api/v1/geo/zones?view=summary&latitude=12.72&longitude=77.71&radius_km=10&limit=1"
 	for _, scenario := range []struct{ offset, want string }{{"0", "First"}, {"1", "Second"}, {"2", ""}} {
 		r := httptest.NewRequest(http.MethodGet, path+"&offset="+scenario.offset, nil)
+		r.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 		r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
 		w := testdb.TraceHTTP(t, h, r)
-		var zones []NearbyZone
-		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &zones) != nil {
+		var page struct{ Zones []NearbyZone }
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &page) != nil {
 			t.Fatalf("offset %s returned %d %s", scenario.offset, w.Code, w.Body)
 		}
+		zones := page.Zones
 		if scenario.want == "" {
 			if len(zones) != 0 {
 				t.Fatalf("expected an empty final page, got %+v", zones)
@@ -196,7 +200,7 @@ func TestZoneSearchEndpointReturnsFilteredPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones/search?q=a&limit=1&offset=1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones?q=a&limit=1&offset=1", nil)
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -297,7 +301,8 @@ func TestLoadSelectedSnapshotVerifiesContentAndScope(t *testing.T) {
 	}
 	load := func(id, operator, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
-		r := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/"+id+"/load", nil)
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/apply", strings.NewReader(`{"snapshotId":"`+id+`"}`))
+		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set(InternalAuthHeader, token)
 		r.Header.Set(OperatorAccountHeader, operator)
 		w := testdb.TraceHTTP(t, h, r)
@@ -367,21 +372,21 @@ func TestEditorEndpointsRequireInternalAuthentication(t *testing.T) {
 			}
 		})
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/zones", strings.NewReader(`{"name":"zone","description":"","geometry":{"type":"Polygon","coordinates":[]},"revision":null}`))
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `"zone-id"` || store.saved.Name != "zone" || store.saved.ZoneType != DefaultZoneType || store.saved.AccessScope != PlatformSharedAccessScope {
+	if rec.Code != http.StatusCreated || strings.TrimSpace(rec.Body.String()) != `{"id":"zone-id"}` || store.saved.Name != "zone" || store.saved.ZoneType != DefaultZoneType || store.saved.AccessScope != PlatformSharedAccessScope {
 		t.Fatalf("status %d body %q request %+v", rec.Code, rec.Body.String(), store.saved)
 	}
-	invalid := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null,"p_access_scope":"unknown"}`))
+	invalid := httptest.NewRequest(http.MethodPost, "/api/v1/geo/zones", strings.NewReader(`{"name":"zone","description":"","geometry":{"type":"Polygon","coordinates":[]},"revision":null,"access_scope":"unknown"}`))
 	invalid.Header.Set(InternalAuthHeader, "test-internal-token")
 	invalidRec := httptest.NewRecorder()
 	h.ServeHTTP(invalidRec, invalid)
 	if invalidRec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid access scope status %d, want 400", invalidRec.Code)
 	}
-	shared := httptest.NewRequest(http.MethodPost, "/api/v1/geo/editor/rpc/save_zone", strings.NewReader(`{"p_name":"zone","p_description":"","p_geometry":{"type":"Polygon","coordinates":[]},"p_id":null,"p_revision":null,"p_access_scope":"platform_shared"}`))
+	shared := httptest.NewRequest(http.MethodPost, "/api/v1/geo/zones", strings.NewReader(`{"name":"zone","description":"","geometry":{"type":"Polygon","coordinates":[]},"revision":null,"access_scope":"platform_shared"}`))
 	shared.Header.Set(InternalAuthHeader, "test-internal-token")
 	shared.Header.Set(OperatorAccountHeader, "operator-a")
 	sharedRec := httptest.NewRecorder()
@@ -398,10 +403,13 @@ func TestSnapshotExportPublishesVerifiableCurrentSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/export", nil)
+	unauthorized := testdb.TraceHTTP(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots", nil))
+	if unauthorized.Code != http.StatusUnauthorized {
+		t.Fatal("expected unauthorized snapshot publication")
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots", nil)
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	rec := testdb.TraceHTTP(t, h, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status %d, want %d", rec.Code, http.StatusCreated)
 	}
@@ -479,7 +487,7 @@ func TestSnapshotExportUsesLocalSnapshotIDDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/export", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots", nil)
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -514,7 +522,7 @@ func TestSnapshotExportRequiresStorageConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots/export", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/geo/snapshots", nil)
 	req.Header.Set(InternalAuthHeader, "test-internal-token")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -537,10 +545,11 @@ func TestIdentityZoneSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, authorized := range []bool{true, false} {
-		r := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?q=nearby&limit=25", nil)
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones?view=summary&q=nearby&limit=25", nil)
 		r.Header.Set("X-Application-Operator-Account-ID", DefaultOperatorAccountID)
 		want := http.StatusUnauthorized
 		if authorized {
+			r.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 			r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
 			want = http.StatusOK
 		}
@@ -560,7 +569,7 @@ func TestIdentityZonitySearchUsesProviderRangeAndPagesByDistance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := "/internal/v1/geodata/zones/search?latitude=12.72&longitude=77.71&limit=1&radius_km="
+	base := "/api/v1/geo/zones?view=summary&latitude=12.72&longitude=77.71&limit=1&radius_km="
 	for _, scenario := range []struct {
 		name, query, result string
 		total               int
@@ -571,10 +580,11 @@ func TestIdentityZonitySearchUsesProviderRangeAndPagesByDistance(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, base+scenario.query, nil)
+			r.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 			r.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
 			w := testdb.TraceHTTP(t, h, r)
 			var page struct {
-				Zonities []struct{ Name string }
+				Zonities []struct{ Name string } `json:"zones"`
 				Selected []struct{ Name string }
 				Total    int
 			}
@@ -616,13 +626,14 @@ func TestOwnedZonitySearchFiltersBeforePagination(t *testing.T) {
 		{"&latitude=12.9&longitude=77.6&radius_km=10&owned_only=true&ids=33333333-3333-4333-8333-333333333333,11111111-1111-4111-8111-111111111111", "Next owned", 1},
 		{"&owned_only=true&q=Next", "Next owned", 1},
 	} {
-		request := httptest.NewRequest(http.MethodGet, "/internal/v1/geodata/zones/search?limit=1"+tt.query, nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones?view=summary&limit=1"+tt.query, nil)
+		request.Header.Set(ApplicationOperatorAccountHeader, DefaultOperatorAccountID)
 		request.Header.Set("X-Application-Identity-Key", base64.StdEncoding.EncodeToString([]byte(key)))
 		request.Header.Set("X-Application-Operator-Account-ID", "operator-a")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 		var result struct {
-			Zonities []struct{ Name string }
+			Zonities []struct{ Name string } `json:"zones"`
 			Total    int
 		}
 		if err := json.Unmarshal(response.Body.Bytes(), &result); response.Code != http.StatusOK || err != nil ||
@@ -698,5 +709,48 @@ func TestDeleteGeoSnapshotPreservesLiveZonesAndRepointsCurrent(t *testing.T) {
 	}
 	if live.calls != 0 {
 		t.Fatalf("snapshot deletion tried to restore live zones %d times", live.calls)
+	}
+}
+
+type canonicalWriteStore struct{ fakeStore }
+
+func (s *canonicalWriteStore) Save(ctx context.Context, account string, r SaveRequest) (SavedZone, error) {
+	_, err := s.fakeStore.Save(ctx, account, r)
+	id := "11111111-1111-4111-8111-111111111111"
+	if r.ID != nil {
+		id = *r.ID
+	}
+	return SavedZone{ID: id, Name: r.Name}, err
+}
+
+func TestCanonicalGeoWrites(t *testing.T) {
+	store := &canonicalWriteStore{}
+	handler, err := NewHandler(store, "proxy-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/v1/geo/zones", `{"name":"Garden","geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]}}`},
+		{http.MethodPut, "/api/v1/geo/zones/11111111-1111-4111-8111-111111111111", `{"name":"Garden","revision":1,"geometry":{"type":"Polygon","coordinates":[[[77,12],[78,12],[78,13],[77,12]]]}}`},
+	} {
+		for _, authorized := range []bool{false, true} {
+			r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			r.Header.Set("Content-Type", "application/json")
+			want := http.StatusUnauthorized
+			if authorized {
+				r.Header.Set(InternalAuthHeader, "proxy-key")
+				want = http.StatusOK
+				if tc.method == http.MethodPost {
+					want = http.StatusCreated
+				}
+			}
+			w := testdb.TraceHTTP(t, handler, r)
+			if w.Code != want {
+				t.Fatalf("%s %s returned %d %s", tc.method, tc.path, w.Code, w.Body)
+			}
+		}
+	}
+	if store.saved.ID == nil || *store.saved.ID != "11111111-1111-4111-8111-111111111111" || store.saved.Revision == nil || *store.saved.Revision != 1 {
+		t.Fatalf("update scope was not propagated: %+v", store.saved)
 	}
 }

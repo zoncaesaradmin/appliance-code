@@ -40,7 +40,7 @@ func TestWaterCanCheckoutAndFulfillmentWithoutBills(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
-	dependencies.HandleFunc("GET /internal/v1/geodata/zones/"+zone, func(w http.ResponseWriter, r *http.Request) {
+	dependencies.HandleFunc("GET /api/v1/geo/zones/"+zone, func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Application-Identity-Key") != identityKey || r.Header.Get("X-Application-Operator-Account-ID") != account {
 			w.WriteHeader(http.StatusForbidden)
 			return

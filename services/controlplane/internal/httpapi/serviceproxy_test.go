@@ -31,21 +31,21 @@ func TestGeoWildcardProxyPreservesPathAndAuthorization(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle(proxyPattern(route), handler)
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/editor/rpc/save_zone?order=name.asc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones?order=name.asc", nil)
 	req.Header.Set("X-Appliance-Operator-Account-ID", "attacker-scope")
-	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorUserID: "u1", Permissions: map[string]bool{"geo.read": true}}))
+	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorMember: true, OperatorUserID: "u1", OperatorAccountID: "default-operator-account", Permissions: map[string]bool{"geo.read": true}}))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNoContent || gotPath != "/api/v1/geo/editor/rpc/save_zone" || gotQuery != "order=name.asc" {
+	if rec.Code != http.StatusNoContent || gotPath != "/api/v1/geo/zones" || gotQuery != "order=name.asc" {
 		t.Fatalf("status=%d path=%q query=%q", rec.Code, gotPath, gotQuery)
 	}
-	if gotScope != "" {
+	if gotScope != "default-operator-account" {
 		t.Fatalf("browser scope header was not replaced: %q", gotScope)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/geo/editor/rpc/save_zone?order=name.asc", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/geo/zones?order=name.asc", nil)
 	req.Header.Set("X-Appliance-Operator-Account-ID", "attacker-scope")
-	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorUserID: "u1", OperatorAccountID: "operator-a", Permissions: map[string]bool{"geo.read": true}}))
+	req = req.WithContext(context.WithValue(req.Context(), principalCtxKey{}, Principal{OperatorMember: true, OperatorUserID: "u1", OperatorAccountID: "operator-a", Permissions: map[string]bool{"geo.read": true}}))
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent || gotScope != "operator-a" {
@@ -203,13 +203,13 @@ func TestGeoWriteProxyUsesTrustedPrincipalAndCredential(t *testing.T) {
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.URL.Path != "/api/v1/geo/editor/rpc/save_zone" ||
+		if r.URL.Path != "/api/v1/geo/zones" ||
 			r.Header.Get("X-Appliance-Internal-Auth") != key ||
 			r.Header.Get("X-Appliance-Operator-Account-ID") != "default-operator-account" ||
-			r.Header.Get("X-Appliance-Operator-User-ID") != "bootstrap-admin" ||
-			r.Header.Get("X-Appliance-Auth-Audience") != "customer" ||
+			r.Header.Get("X-Appliance-Operator-User-ID") != "operator-staff" ||
+			r.Header.Get("X-Appliance-Auth-Audience") != "operator" ||
 			r.Header.Get("X-Appliance-Scopes") != "geo.write" ||
-			r.Header.Get("X-Appliance-Roles") != "administrator" {
+			r.Header.Get("X-Appliance-Roles") != "operator-member" {
 			t.Error("Geo write proxy did not pass its trusted credential and actor scope")
 		}
 		requestBody, err := io.ReadAll(r.Body)
@@ -225,8 +225,8 @@ func TestGeoWriteProxyUsesTrustedPrincipalAndCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	route := ServiceProxyRoute{
-		Method: http.MethodPost, ExternalPath: "/api/v1/geo/editor/rpc/save_zone",
-		UpstreamPath: "/api/v1/geo/editor/rpc/save_zone", Permission: "geo.write",
+		Method: http.MethodPost, ExternalPath: "/api/v1/geo/zones",
+		UpstreamPath: "/api/v1/geo/zones", Permission: "geo.write",
 	}
 	handler, err := newServiceProxyHandler(logger, nil, ServiceProxyRegistration{
 		Name: "geo-data-api", BaseURL: upstream.URL, InternalToken: key,
@@ -241,8 +241,8 @@ func TestGeoWriteProxyUsesTrustedPrincipalAndCredential(t *testing.T) {
 		{status: http.StatusUnauthorized},
 		{status: http.StatusForbidden, principal: &Principal{Permissions: map[string]bool{"geo.read": true}}},
 		{status: http.StatusOK, principal: &Principal{
-			OperatorUserID: "bootstrap-admin", OperatorAccountID: "default-operator-account",
-			RoleNames: []string{"administrator"}, Permissions: map[string]bool{"geo.write": true},
+			OperatorUserID: "operator-staff", OperatorAccountID: "default-operator-account",
+			OperatorMember: true, RoleNames: []string{"operator-member"}, Permissions: map[string]bool{"geo.write": true},
 		}},
 	} {
 		r := httptest.NewRequest(http.MethodPost, route.ExternalPath, strings.NewReader(body))

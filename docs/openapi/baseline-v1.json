@@ -80,6 +80,26 @@
       "wireSha256": "173b7e9909f7fb2be58a8bb4dbae0f117d08e5b3306a60d3cfbfea45c88181ae"
     },
     {
+      "operationId": "applyGeoSnapshot",
+      "method": "POST",
+      "path": "/api/v1/geo/snapshots/apply",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "POST /api/v1/geo/snapshots/apply"
+      },
+      "upstreamPath": "/api/v1/geo/snapshots/apply",
+      "wireSha256": "251fc29bd88bf6ae3d639dfd18cefee1a8ba270fa70a2d96d7db474e2393eb73"
+    },
+    {
       "operationId": "applyHostMDNS",
       "method": "PUT",
       "path": "/api/v1/host/mdns",
@@ -286,6 +306,26 @@
       ],
       "permissions": [],
       "wireSha256": "a1be198c703206a20b9a92345772bc32f090ec761f8e12c6d297b9a73ef2057c"
+    },
+    {
+      "operationId": "createGeoZone",
+      "method": "POST",
+      "path": "/api/v1/geo/zones",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "POST /api/v1/geo/zones"
+      },
+      "upstreamPath": "/api/v1/geo/zones",
+      "wireSha256": "a55a7a671a927fd8b6d0ce5eb99c3cca8573bcb46cd6260ed039d0aed8dd92dc"
     },
     {
       "operationId": "createHostSystemBackup",
@@ -499,25 +539,44 @@
       "wireSha256": "27d23005ed652cb8fa99fca258e9ea5dc7beb2516456427d3d72eff890a62c59"
     },
     {
-      "operationId": "deleteGeoZone",
+      "operationId": "deleteGeoSnapshot",
       "method": "DELETE",
-      "path": "/api/v1/geo/zones/{id}",
+      "path": "/api/v1/geo/snapshots/{id}",
       "owner": "geo-data-api",
       "visibility": "public",
       "audiences": [
-        "console",
         "operator"
       ],
       "permissions": [
         "geo.write"
       ],
       "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/zones/{id}",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "DELETE /api/v1/geo/snapshots/{id}"
+      },
+      "upstreamPath": "/api/v1/geo/snapshots/{id}",
+      "wireSha256": "b163f3bf8a3c25ecbaa7f9e6b437b7d24dc6c94fde04334457715914558b94b9"
+    },
+    {
+      "operationId": "deleteGeoZone",
+      "method": "DELETE",
+      "path": "/api/v1/geo/zones/{id}",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
       "implementation": {
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "DELETE /api/v1/geo/zones/{id}"
       },
-      "wireSha256": "8ba4f5203c5b7ce929c05254afb7b0110985394cdefab83911452aa1143b073b"
+      "upstreamPath": "/api/v1/geo/zones/{id}",
+      "wireSha256": "6d7f707b008c2d0995f174813a266be8f9490eb93b29e82ab875f396b0a76242"
     },
     {
       "operationId": "deleteInferenceModel",
@@ -700,44 +759,6 @@
       "wireSha256": "079829501569eea10ca2f0169e9b24f4a5abe7524b3267c96efd16f5dee006b7"
     },
     {
-      "operationId": "exportGeoSnapshot",
-      "method": "POST",
-      "path": "/api/v1/geo/snapshots/export",
-      "owner": "geo-data-api",
-      "visibility": "public",
-      "audiences": [
-        "console",
-        "operator"
-      ],
-      "permissions": [
-        "geo.write"
-      ],
-      "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/snapshots/export",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "POST /api/v1/geo/snapshots/export"
-      },
-      "wireSha256": "0469677f05635d8a8698f3f78057ada545e538fc8dd76a086ab145a0c16ab29b"
-    },
-    {
-      "operationId": "findIdentityNearbyGeoZones",
-      "method": "GET",
-      "path": "/internal/v1/geodata/zones/nearby",
-      "owner": "geo-data-api",
-      "visibility": "private",
-      "audiences": [
-        "service"
-      ],
-      "permissions": [],
-      "capability": "geo-data-api",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "GET /internal/v1/geodata/zones/nearby"
-      },
-      "wireSha256": "d6a37ef2478371f6fcf50614bf1f0cd711e235230c097ac7216087dceb12dd3f"
-    },
-    {
       "operationId": "findNearbyOnboardingZones",
       "method": "POST",
       "path": "/api/app/v1/onboarding/nearby",
@@ -914,6 +935,26 @@
       "wireSha256": "57a7a1b0ff81eabddf310c45473bbcaf3ea0dd295d51ccd697ea317b9760e655"
     },
     {
+      "operationId": "getGeoZone",
+      "method": "GET",
+      "path": "/api/v1/geo/zones/{id}",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.read"
+      ],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "GET /api/v1/geo/zones/{id}"
+      },
+      "upstreamPath": "/api/v1/geo/zones/{id}",
+      "wireSha256": "c6c432f446d229c2044ee470ef8382fee64d14f860666b9e4c5d081b65bbc47e"
+    },
+    {
       "operationId": "getHostHealth",
       "method": "GET",
       "path": "/api/v1/host/health",
@@ -1049,23 +1090,6 @@
         "registration": "GET /internal/v1/host/wifi-ap"
       },
       "wireSha256": "e3ecfd47cfb9c3816b6bc379c1e94a81b2739eeb204448c4e706f0704ec0ecfa"
-    },
-    {
-      "operationId": "getIdentityGeoZone",
-      "method": "GET",
-      "path": "/internal/v1/geodata/zones/{id}",
-      "owner": "geo-data-api",
-      "visibility": "private",
-      "audiences": [
-        "service"
-      ],
-      "permissions": [],
-      "capability": "geo-data-api",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "GET /internal/v1/geodata/zones/{id}"
-      },
-      "wireSha256": "dcbb67d00af3365e519326b20be17f8f8b145591a6b5952b10ca0a17364f75ba"
     },
     {
       "operationId": "getInferenceCatalog",
@@ -1342,7 +1366,7 @@
         "appliance"
       ],
       "permissions": [],
-      "wireSha256": "a827f4fda9fe5acfe45996864109e098bbbba21e12cccc6c4ecbd667aac1b9f2"
+      "wireSha256": "5c8a0cd22f1f367dd85ac7451f3f957e4cffea37f2e9f1802c78038a3845dc92"
     },
     {
       "operationId": "getSetupStatus",
@@ -1634,19 +1658,18 @@
       "owner": "geo-data-api",
       "visibility": "public",
       "audiences": [
-        "console",
         "operator"
       ],
       "permissions": [
         "geo.read"
       ],
       "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/snapshots",
       "implementation": {
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /api/v1/geo/snapshots"
       },
-      "wireSha256": "f78b6ae5fef5fe45919ac5b1a8900d825f5a7ec2f502646ec1bf7bb2e76155ce"
+      "upstreamPath": "/api/v1/geo/snapshots",
+      "wireSha256": "1cb383e51de5ae187064e04d449420f3549ca2159f769470c36df66543e803ef"
     },
     {
       "operationId": "listGeoZones",
@@ -1655,19 +1678,18 @@
       "owner": "geo-data-api",
       "visibility": "public",
       "audiences": [
-        "console",
         "operator"
       ],
       "permissions": [
         "geo.read"
       ],
       "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/zones",
       "implementation": {
         "file": "services/controlplane/internal/geodata/handler.go",
         "registration": "GET /api/v1/geo/zones"
       },
-      "wireSha256": "00fd08c842a089e6173650c24745a51cddd54db6e8045241323deb7ba489cfe8"
+      "upstreamPath": "/api/v1/geo/zones",
+      "wireSha256": "66f290e1c73d3a2c7e357efc45c32066e31cdbf5f07a4e29cf96b569f3a15605"
     },
     {
       "operationId": "listInferenceModels",
@@ -2182,6 +2204,26 @@
       "wireSha256": "8058b9deb3c4bf1a806327b42a6ef143eb4efcb1f8d96225993ef0da511e57bf"
     },
     {
+      "operationId": "publishGeoSnapshot",
+      "method": "POST",
+      "path": "/api/v1/geo/snapshots",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "POST /api/v1/geo/snapshots"
+      },
+      "upstreamPath": "/api/v1/geo/snapshots",
+      "wireSha256": "1c2091ded906dd09c1127626933e68cb97dbaf8708fc2d9bc8296558e88bba91"
+    },
+    {
       "operationId": "publishProviderConfiguration",
       "method": "POST",
       "path": "/api/provider/v1/offering/offerings/{providerID}/{offeringID}/publish",
@@ -2492,27 +2534,6 @@
       "wireSha256": "2c9c1076d7b9a559d95492c8a1e7436d795dd933d40ed01c8d28b9aee7a6c8b0"
     },
     {
-      "operationId": "saveGeoZone",
-      "method": "POST",
-      "path": "/api/v1/geo/editor/rpc/save_zone",
-      "owner": "geo-data-api",
-      "visibility": "public",
-      "audiences": [
-        "console",
-        "operator"
-      ],
-      "permissions": [
-        "geo.write"
-      ],
-      "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/editor/rpc/save_zone",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "POST /api/v1/geo/editor/rpc/save_zone"
-      },
-      "wireSha256": "e2ed2cae0dc7299cab6d3f687c9d0bed011a0be9ad8bccf49321e4abff48e29f"
-    },
-    {
       "operationId": "scanHostWifi",
       "method": "GET",
       "path": "/api/v1/host/wifi/scan",
@@ -2531,44 +2552,6 @@
         "registration": "GET /internal/v1/host/wifi/scan"
       },
       "wireSha256": "2aa614bcac8c8aba918ce361e73a40ec5811bec62450b5cca216836e5378cf1d"
-    },
-    {
-      "operationId": "searchGeoZones",
-      "method": "GET",
-      "path": "/api/v1/geo/zones/search",
-      "owner": "geo-data-api",
-      "visibility": "public",
-      "audiences": [
-        "console",
-        "operator"
-      ],
-      "permissions": [
-        "geo.read"
-      ],
-      "capability": "geo-data-api",
-      "upstreamPath": "/api/v1/geo/zones/search",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "GET /api/v1/geo/zones/search"
-      },
-      "wireSha256": "af79bca91f26f005046e0d0fe09774d6b8f8b3fd264bce758009f6ff070709e7"
-    },
-    {
-      "operationId": "searchIdentityZonities",
-      "method": "GET",
-      "path": "/internal/v1/geodata/zones/search",
-      "owner": "geo-data-api",
-      "visibility": "private",
-      "audiences": [
-        "service"
-      ],
-      "permissions": [],
-      "capability": "geo-data-api",
-      "implementation": {
-        "file": "services/controlplane/internal/geodata/handler.go",
-        "registration": "GET /internal/v1/geodata/zones/search"
-      },
-      "wireSha256": "d7b376b6c88e9d8d79b32c2ee7f34ab1293d5c5fc410a6d10bab62b2f830d33a"
     },
     {
       "operationId": "sendOperatorZonityOnboarding",
@@ -2696,6 +2679,26 @@
         "operators.disable"
       ],
       "wireSha256": "277910dff04adfdadcef5e5f847446fef48549e488586e6744906b182bae2639"
+    },
+    {
+      "operationId": "updateGeoZone",
+      "method": "PUT",
+      "path": "/api/v1/geo/zones/{id}",
+      "owner": "geo-data-api",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "geo.write"
+      ],
+      "capability": "geo-data-api",
+      "implementation": {
+        "file": "services/controlplane/internal/geodata/handler.go",
+        "registration": "PUT /api/v1/geo/zones/{id}"
+      },
+      "upstreamPath": "/api/v1/geo/zones/{id}",
+      "wireSha256": "80cd3c840e478f52c759161010aff70f8b2fb7f13411f3ee88e617f5b6e0269d"
     },
     {
       "operationId": "updateOfferingCatalog",

@@ -313,6 +313,8 @@ geo:
   snapshot:
     enabled: false
     managed: false
+    consumer: false
+    syncInterval: ""
     endpoint: ""
     bucket: ""
     region: us-east-1

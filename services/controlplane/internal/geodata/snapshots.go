@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"appliance-code/sdk/golang/geosnapshot"
@@ -14,8 +15,52 @@ type snapshotLoader interface {
 	RestoreZones(context.Context, string, []geosnapshot.Zone) error
 }
 
+func snapshotSelection(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var selection struct {
+		SnapshotID string `json:"snapshotId"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&selection); err != nil || decoder.Decode(new(any)) != io.EOF {
+		http.Error(w, "invalid snapshot selection", http.StatusBadRequest)
+		return "", false
+	}
+	return selection.SnapshotID, true
+}
+
+func applyPublishedSnapshot(w http.ResponseWriter, r *http.Request, consumer *SnapshotConsumer, account string) {
+	id, ok := snapshotSelection(w, r)
+	if !ok {
+		return
+	}
+	result, err := consumer.Apply(r.Context(), account, id)
+	switch {
+	case errors.Is(err, geosnapshot.ErrInvalidSnapshotID):
+		http.Error(w, "invalid snapshot ID", http.StatusBadRequest)
+	case errors.Is(err, geosnapshot.ErrSnapshotNotFound):
+		http.Error(w, "snapshot not found", http.StatusNotFound)
+	case errors.Is(err, errSnapshotWouldRetire), errors.Is(err, errOlderSnapshot), errors.Is(err, errRestoreBusy):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case err != nil:
+		http.Error(w, "could not verify or apply published snapshot", http.StatusBadGateway)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+	}
+}
+
 func loadSnapshot(w http.ResponseWriter, r *http.Request, loader snapshotLoader, store SnapshotObjectStore, prefix, account string) {
-	snapshot, err := geosnapshot.ReadByID(r.Context(), store, prefix, r.PathValue("id"))
+	id, ok := snapshotSelection(w, r)
+	if !ok {
+		return
+	}
+	var snapshot geosnapshot.Snapshot
+	var err error
+	if id == "" {
+		snapshot, err = geosnapshot.Read(r.Context(), store, prefix)
+	} else {
+		snapshot, err = geosnapshot.ReadByID(r.Context(), store, prefix, id)
+	}
 	switch {
 	case errors.Is(err, geosnapshot.ErrInvalidSnapshotID):
 		http.Error(w, "invalid snapshot ID", http.StatusBadRequest)

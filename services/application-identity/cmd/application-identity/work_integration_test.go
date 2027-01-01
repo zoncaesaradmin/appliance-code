@@ -65,7 +65,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	}))
 	defer auth.Close()
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+		id := strings.TrimPrefix(r.URL.Path, "/api/v1/geo/zones/")
 		if id != zone && id != other {
 			w.WriteHeader(http.StatusNotFound)
 			return

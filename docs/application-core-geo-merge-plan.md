@@ -1,6 +1,6 @@
 # Application Core and Geo merge
 
-Implemented. Day-one install only. Existing databases can be wiped. There is no upgrade or data-migration path.
+Implemented. The subsequent Geo operator consolidation supersedes the login and document routes described below; see [the consolidation plan](geo-operator-consolidation-plan.md). Day-one install only. Existing databases can be wiped. There is no upgrade or data-migration path.
 
 ## Agreed
 

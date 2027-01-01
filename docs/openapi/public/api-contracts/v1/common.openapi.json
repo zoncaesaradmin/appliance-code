@@ -2994,6 +2994,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "operatorMember": {
+            "type": "boolean",
+            "description": "Whether the authenticated account is active operator staff."
           }
         }
       },
@@ -7159,6 +7163,168 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          }
+        }
+      },
+      "GeoZoneCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "geometry"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nonblank and at most 120 UTF-8 bytes."
+          },
+          "description": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeoBoundary"
+          },
+          "zone_type": {
+            "type": "string",
+            "enum": [
+              "",
+              "residential",
+              "commercial"
+            ]
+          },
+          "access_scope": {
+            "type": "string",
+            "enum": [
+              "",
+              "operator",
+              "platform_shared"
+            ]
+          }
+        }
+      },
+      "GeoZoneUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "geometry",
+          "revision"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nonblank and at most 120 UTF-8 bytes."
+          },
+          "description": {
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeoBoundary"
+          },
+          "zone_type": {
+            "type": "string",
+            "enum": [
+              "",
+              "residential",
+              "commercial"
+            ]
+          },
+          "access_scope": {
+            "type": "string",
+            "enum": [
+              "",
+              "operator",
+              "platform_shared"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "GeoZoneSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "operator_account_id",
+          "zone_type",
+          "access_scope",
+          "latitude",
+          "longitude",
+          "distance_km",
+          "inside_boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "zone_type": {
+            "type": "string",
+            "enum": [
+              "residential",
+              "commercial"
+            ]
+          },
+          "access_scope": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "platform_shared"
+            ]
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "distance_km": {
+            "type": "number"
+          },
+          "inside_boundary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GeoSnapshotStatus": {
+        "type": "object",
+        "required": [
+          "consumer"
+        ],
+        "properties": {
+          "consumer": {
+            "type": "boolean"
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "storageUnavailable": {
+            "type": "boolean"
           }
         }
       }

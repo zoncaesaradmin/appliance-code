@@ -159,7 +159,7 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	var zoneDeleted atomic.Bool
 	var zoneTemporarilyUnavailable atomic.Bool
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/internal/v1/geodata/zones/nearby" {
+		if r.URL.Path == "/api/v1/geo/zones" {
 			offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 			zones := []identity.Zone{}
@@ -169,10 +169,10 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 					ZoneType: "residential", AccessScope: "platform_shared", Latitude: 12.9, Longitude: 77.6, Distance: float64(i),
 				})
 			}
-			_ = json.NewEncoder(w).Encode(zones)
+			_ = json.NewEncoder(w).Encode(map[string]any{"zones": zones})
 			return
 		}
-		zoneID := strings.TrimPrefix(r.URL.Path, "/internal/v1/geodata/zones/")
+		zoneID := strings.TrimPrefix(r.URL.Path, "/api/v1/geo/zones/")
 		if zoneID == "zone-fixture" && zoneTemporarilyUnavailable.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return

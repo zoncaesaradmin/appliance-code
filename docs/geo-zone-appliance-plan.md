@@ -23,11 +23,7 @@ application and provider capabilities. `geo-stack` is the delivery pack for
 the Geo runtime image, chart, and basemap. The PostGIS server itself is the
 foundation database image and also holds the control-plane database.
 
-The Geo employee entrypoint and Zone Studio editor are now delivered as a
-second static entrypoint in the shared appliance UI image. `/geo/login` uses
-the appliance's local username/password session API and `/geo` serves the
-MapLibre/Terra Draw editor. Geo data requests remain behind the control-plane
-`/api/v1/geo/*` proxy and are authorized with `geo.read` and `geo.write`.
+The Geo editor is delivered as a full-screen document under `/operator/geo` in the shared appliance UI. Operators authenticate at `/operator/login`. Geo requests use the canonical `/api/v1/geo/*` API with operator membership and `geo.read` or `geo.write`. Application services use the same query endpoints through authenticated internal connections.
 
 The Geo runtime workloads run in the Kubernetes namespace `ace-app-geo`, and
 the service endpoint is `geo-data-api.ace-app-geo.svc.cluster.local`. Existing
@@ -48,13 +44,8 @@ data service is absent.
 1. Install the `application-core` profile with the signed `foundation`,
    `app-stack`, `provider-stack`, and `geo-stack` packs present.
 2. Complete normal appliance setup and create the first local administrator.
-3. Open `/geo/login` and sign in with that local operator username/password. A
-   successful session lands at `/geo`; `/console/login` remains the separate
-   appliance-operations entrypoint and `/app/login` remains the OTP-based
-   application entrypoint.
-4. The built-in administrator already has `geo.read` and `geo.write`. For
-   other employees, assign those permissions through a local role before
-   granting them Geo access.
+3. Open `/operator/login` using the bootstrap operator credentials and select Geo.
+4. Operator membership and `geo.read` or `geo.write` grant access to the corresponding Geo operations. The appliance administrator retains system recovery responsibilities.
 
 The UI and login boundary are therefore usable before the persistence service
 is shipped, while missing Geo runtime artifacts cannot silently become an
@@ -103,8 +94,8 @@ cases that require a point guaranteed to lie inside a concave boundary.
 backend. With S3 configured, listing, creation, loading, and deletion use only the
 configured bucket and prefix. Local snapshots stay on disk and are visible
 only in local storage mode. S3 outages return an error.
-`POST /api/v1/geo/snapshots/export` creates a new snapshot. The three-dot
-menu under `/geo/snapshots` loads or deletes the selected copy. These writes
+`POST /api/v1/geo/snapshots` creates a new snapshot. The three-dot
+menu under `/operator/geo/snapshots` loads or deletes the selected copy. These writes
 require `geo.write`. Delete applies to snapshots with a recorded owner and
 leaves the live zone registry in place. If the deleted copy was current, its
 pointer moves to the newest remaining copy for the same account, or is removed
@@ -171,6 +162,8 @@ pod and never returned by the API or rendered into the UI. Manual Secret
 creation remains a supported recovery path when the install config omits the
 credentials file, but enabling snapshots still fails closed if the Secret is
 missing.
+
+Consumer mode is selected on the existing profile using `install.geo_snapshot.consumer: true`. Set `sync_interval` to a Go duration, default `24h`. After local database initialization the consumer retrieves the published snapshot, verifies ownership and digest, and applies it in a transaction. A failed, older or incomplete publication retains the previously applied local data. Consumer mode disables Geo authoring and object deletion. Snapshots that omit existing Zonity IDs require reference reconciliation before application.
 
 The reusable reader/import code lives in
 `sdk/golang/geosnapshot`. An application-core consumer adapts its S3 client to

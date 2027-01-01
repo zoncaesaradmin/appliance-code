@@ -13,6 +13,12 @@
 {{- if and (gt $replicas 1) (not .Values.geo.snapshot.enabled) -}}
 {{- fail "multiple Geo data API replicas require shared snapshot storage" -}}
 {{- end -}}
+{{- if and .Values.geo.snapshot.consumer (or (not .Values.geo.snapshot.enabled) .Values.geo.snapshot.managed) -}}
+{{- fail "Geo snapshot consumer requires an explicit external S3 source" -}}
+{{- end -}}
+{{- if and .Values.geo.snapshot.syncInterval (not .Values.geo.snapshot.consumer) -}}
+{{- fail "Geo snapshot sync interval requires consumer mode" -}}
+{{- end -}}
 {{- if .Values.geo.snapshot.enabled }}
 {{- $snapshotEndpoint = required "geo.snapshot.endpoint is required when geo.snapshot.enabled" .Values.geo.snapshot.endpoint -}}
 {{- $snapshotBucket = required "geo.snapshot.bucket is required when geo.snapshot.enabled" .Values.geo.snapshot.bucket -}}
@@ -108,6 +114,10 @@ spec:
             - {name: GEO_APPLICATION_IDENTITY_KEY_FILE, value: /var/run/appliance/application-identity/internal-key}
             {{- end }}
             {{- if .Values.geo.snapshot.enabled }}
+            {{- if .Values.geo.snapshot.consumer }}
+            - {name: GEO_SNAPSHOT_CONSUMER, value: "true"}
+            - {name: GEO_SNAPSHOT_SYNC_INTERVAL, value: {{ .Values.geo.snapshot.syncInterval | quote }}}
+            {{- end }}
             - {name: GEO_SNAPSHOT_STORAGE_ENDPOINT, value: {{ $snapshotEndpoint | quote }}}
             - {name: GEO_SNAPSHOT_STORAGE_BUCKET, value: {{ $snapshotBucket | quote }}}
             - {name: GEO_SNAPSHOT_STORAGE_REGION, value: {{ .Values.geo.snapshot.region | quote }}}

@@ -62,7 +62,7 @@ func TestZonityUnitDirectory(t *testing.T) {
 	}))
 	defer auth.Close()
 	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/internal/v1/geodata/zones/"+zone {
+		if r.URL.Path != "/api/v1/geo/zones/"+zone {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}

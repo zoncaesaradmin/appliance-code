@@ -83,9 +83,15 @@
     "cancelCustomerChangedWaterOrder": {"owner":"offering-svc","statuses":[204,403,404]},
     "getProviderZonityCoverage": {"owner":"offering-svc","statuses":[200,403]},
     "setProviderZonityCoverage": {"owner":"offering-svc","statuses":[204,403]},
-    "searchIdentityZonities": {"owner":"geo-data-api","statuses":[200,401]},
+    "listGeoZones": {"owner":"geo-data-api","statuses":[200,401]},
+    "getGeoZone": {"owner":"geo-data-api","statuses":[200]},
+    "createGeoZone": {"owner":"geo-data-api","statuses":[201,401]},
+    "updateGeoZone": {"owner":"geo-data-api","statuses":[200,401]},
+    "deleteGeoZone": {"owner":"geo-data-api","exclusion":{"reason":"Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.","tests":[{"file":"services/controlplane/internal/geodata/handler_test.go","name":"TestEditorEndpointsRequireInternalAuthentication"}]}},
+    "listGeoSnapshots": {"owner":"geo-data-api","exclusion":{"reason":"Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.","tests":[{"file":"services/controlplane/internal/geodata/handler_test.go","name":"TestEditorEndpointsRequireInternalAuthentication"}]}},
+    "publishGeoSnapshot": {"owner":"geo-data-api","statuses":[201,401]},
     "deleteGeoSnapshot": {"owner":"geo-data-api","statuses":[204,401,404]},
-    "loadGeoSnapshot": {"owner":"geo-data-api","statuses":[200,401,404,409,422,502]},
+    "applyGeoSnapshot": {"owner":"geo-data-api","statuses":[200,401,404,409,422,502]},
     "listCustomerMenus": {"owner":"offering-svc","statuses":[200,403]},
     "readOfferingCart": {"owner":"offering-svc","statuses":[200,403]},
     "changeOfferingCart": {"owner":"offering-svc","statuses":[204,403]},
@@ -1141,102 +1147,6 @@
       "statuses": [
         201
       ]
-    },
-    "listGeoZones": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "searchGeoZones": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "deleteGeoZone": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "listGeoSnapshots": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "exportGeoSnapshot": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "saveGeoZone": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "findIdentityNearbyGeoZones": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
-    },
-    "getIdentityGeoZone": {
-      "owner": "geo-data-api",
-      "exclusion": {
-        "reason": "Existing owner suite remains required; this operation does not yet have mandatory per-operation wire receipts. This exclusion does not claim end-to-end or schema-conformance coverage.",
-        "tests": [
-          {
-            "file": "services/controlplane/internal/geodata/handler_test.go",
-            "name": "TestEditorEndpointsRequireInternalAuthentication"
-          }
-        ]
-      }
     },
     "getHostInfo": {
       "owner": "host-agent",
