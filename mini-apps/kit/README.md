@@ -240,7 +240,9 @@ arrow, such as on a step with an existing Close or Cancel action.
 For numeric fields, import `appendNumberField` from
 `workspace-header/number-field.js`. Pass the parent, label and a native
 `input` of type `number`. The control retains native validation and keyboard
-entry and adds touch-sized decrement and increment buttons.
+entry and adds touch-sized decrement and increment buttons. A fractional
+validation step such as `0.01` still permits paise entry; the buttons and arrow
+keys adjust the value by one whole currency unit.
 
 Use `createWorkspaceTile({ href, label, icon })` from `workspace-header/header.js`.
 It requires a destination, a visible label and an SVG or image icon. It builds
