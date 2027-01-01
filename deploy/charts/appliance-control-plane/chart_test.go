@@ -10,6 +10,7 @@ package chart
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -1704,8 +1705,12 @@ func TestClusteredInfrastructureAndControlPlane(t *testing.T) {
 		t.Fatal("control plane still requires singleton PVC")
 	}
 	blob := findByKindAndName(docs, "StatefulSet", "blob-storage")
-	if blob == nil || at(blob, "spec", "replicas") != 3 || at(blob, "spec", "podManagementPolicy") != "Parallel" {
+	if blob == nil || at(blob, "spec", "replicas") != 3 || at(blob, "spec", "podManagementPolicy") != "Parallel" || at(blob, "spec", "updateStrategy", "type") != "OnDelete" {
 		t.Fatal("distributed blob provider missing")
+	}
+	encodedBlob, err := json.Marshal(blob)
+	if err != nil || !bytes.Contains(encodedBlob, []byte("zon-blob-mount-identities")) || !bytes.Contains(encodedBlob, []byte("stat -f -c %i /data")) || !bytes.Contains(encodedBlob, []byte("spec.nodeName")) {
+		t.Fatal("distributed blob must verify the enrolled node's exact filesystem identity before starting")
 	}
 	if findByKindAndName(docs, "Deployment", "blob-storage") != nil {
 		t.Fatal("singleton blob provider also rendered")

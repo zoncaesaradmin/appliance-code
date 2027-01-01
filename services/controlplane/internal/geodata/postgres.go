@@ -23,32 +23,6 @@ func (s PostgresStore) Ready(ctx context.Context) error {
 	return s.DB.PingContext(ctx)
 }
 
-// LockSnapshots serializes snapshot pointer and object mutations across every
-// Geo replica. Transaction-scoped locks are released automatically on a lost
-// connection. Callers keep local concurrency bounded so this dedicated
-// transaction does not exhaust the pool needed by the snapshot operation.
-func (s PostgresStore) LockSnapshots(ctx context.Context, try bool) (func(), bool, error) {
-	if s.DB == nil {
-		return nil, false, errors.New("geo database is required")
-	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, false, err
-	}
-	if try {
-		var acquired bool
-		err = tx.QueryRowContext(ctx, "SELECT pg_try_advisory_xact_lock(hashtextextended('zon:geo-snapshots', 0))").Scan(&acquired)
-		if err != nil || !acquired {
-			_ = tx.Rollback()
-			return nil, acquired, err
-		}
-	} else if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('zon:geo-snapshots', 0))"); err != nil {
-		_ = tx.Rollback()
-		return nil, false, err
-	}
-	return func() { _ = tx.Rollback() }, true, nil
-}
-
 func (s PostgresStore) List(ctx context.Context, operatorAccountID string) (json.RawMessage, error) {
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
@@ -92,9 +66,20 @@ func (s PostgresStore) Export(ctx context.Context, operatorAccountID string) (js
 	if s.DB == nil {
 		return nil, errors.New("geo database is required")
 	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if err := bindSnapshotFence(ctx, tx); err != nil {
+		return nil, err
+	}
 	var result []byte
-	if err := s.DB.QueryRowContext(ctx, `SELECT api.export_zones($1)`, operatorAccountID).Scan(&result); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT api.export_zones($1)`, operatorAccountID).Scan(&result); err != nil {
 		return nil, fmt.Errorf("export zones: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
 	return json.RawMessage(result), nil
 }
@@ -129,6 +114,9 @@ func (s PostgresStore) RestoreZones(ctx context.Context, account string, zones [
 		return fmt.Errorf("begin zone restore: %w", err)
 	}
 	defer tx.Rollback()
+	if err := bindSnapshotFence(ctx, tx); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `LOCK TABLE public.zones IN SHARE ROW EXCLUSIVE MODE NOWAIT`); err != nil {
 		var state interface{ SQLState() string }
 		if errors.As(err, &state) && state.SQLState() == "55P03" {

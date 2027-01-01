@@ -104,6 +104,11 @@ spec:
   replicas: {{ $replicas }}
   serviceName: blob-storage-peers
   podManagementPolicy: Parallel
+  {{- if .Values.blobStorage.distributed }}
+  # A Ready pod does not demonstrate full erasure-shard redundancy. The
+  # appliance's explicit maintenance workflow owns member replacement.
+  updateStrategy: {type: OnDelete}
+  {{- end }}
   {{- else }}
   replicas: 1
   strategy: {type: Recreate}
@@ -147,9 +152,17 @@ spec:
           image: {{ required "distributed blob storage requires the signed CNPG operand for filesystem verification" .Values.database.postgres.cnpg.imageReference }}
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-ec"]
-          args: ['test "$(stat -f -c %T /data)" = xfs']
+          args:
+            - |
+              test "$(stat -f -c %T /data)" = xfs
+              expected=$(cat "/expected-mounts/$ZON_NODE_NAME")
+              test -n "$expected"
+              test "$(stat -f -c %i /data)" = "$expected"
+          env:
+            - name: ZON_NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
-          volumeMounts: [{name: data, mountPath: /data, readOnly: true}]
+          volumeMounts: [{name: data, mountPath: /data, readOnly: true}, {name: mount-identities, mountPath: /expected-mounts, readOnly: true}]
       {{- end }}
       containers:
         - name: blob-storage
@@ -180,6 +193,10 @@ spec:
           livenessProbe: {httpGet: {path: /minio/health/live, port: s3}}
           volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
       volumes:
+        {{- if .Values.blobStorage.distributed }}
+        - name: mount-identities
+          configMap: {name: zon-blob-mount-identities}
+        {{- end }}
         {{- if not $retained }}
         - name: data
           persistentVolumeClaim: {claimName: {{ .Values.blobStorage.persistence.claimName }}}

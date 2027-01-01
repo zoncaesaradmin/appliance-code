@@ -203,3 +203,30 @@ The standalone Zone Studio catalog remains useful as the source inventory, but
 its `ingress`, `auth-service`, and `backups` components map to appliance-owned
 concerns: Traefik, the common foundation Auth Service, and the appliance
 recovery-set/backup contract. They are not duplicated as Geo-specific packs.
+
+
+### Snapshot ownership after connection or coordinator loss
+
+The snapshot coordinator commits an owner UUID and pod hostname in
+`public.geo_snapshot_fence` before operating on the shared object store.
+Database export and restore transactions check the owner in the same
+transaction, and object publication and deletion independently recheck it.
+An ambiguous object-store request leaves the ownership row in place. A
+connection loss, elapsed timeout or process restart cannot release that row.
+
+If snapshot operations stay blocked, inspect the recorded UUID, owner host
+and acquisition time in the Geo database. Establish that every old
+snapshot handler is fenced, including the identified pod/host, and drain or
+otherwise conclusively settle in-flight object-store requests. Inspect the
+current pointer and snapshot contents and reconcile any incomplete
+publication before retiring the exact owner. An authorized database operator
+may then delete that owner record only, matching its UUID:
+
+```sql
+DELETE FROM public.geo_snapshot_fence WHERE owner = '<verified-owner-uuid>'::uuid;
+```
+
+A portable restore can contain a retained fence in the recovered database;
+apply the same fencing and reconciliation procedure before resuming Geo
+snapshot mutations. Never use age alone to decide that an owner is safe to
+retire.

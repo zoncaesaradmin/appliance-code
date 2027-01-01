@@ -53,15 +53,15 @@ func TestConcurrentGeoSchemaAndSnapshotLock(t *testing.T) {
 		}
 	}
 	a, b := PostgresStore{DB: first}, PostgresStore{DB: second}
-	release, acquired, err := a.LockSnapshots(ctx, false)
+	_, release, acquired, err := a.LockSnapshots(ctx, false)
 	if err != nil || !acquired {
 		t.Fatalf("first snapshot lock: %v", err)
 	}
-	if _, acquired, err := b.LockSnapshots(ctx, true); err != nil || acquired {
+	if _, _, acquired, err := b.LockSnapshots(ctx, true); err != nil || acquired {
 		t.Fatalf("second replica acquired an occupied lock: %t %v", acquired, err)
 	}
 	release()
-	release, acquired, err = b.LockSnapshots(ctx, true)
+	_, release, acquired, err = b.LockSnapshots(ctx, true)
 	if err != nil || !acquired {
 		t.Fatalf("second snapshot lock: %v", err)
 	}

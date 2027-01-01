@@ -1,5 +1,13 @@
 -- postgis and pgcrypto are installed by platform-postgres as the superuser.
 -- This script runs as the non-superuser geo role and cannot create those extensions.
+-- A committed ownership record survives a lost PostgreSQL connection. Never
+-- expire it automatically: an in-flight object-store mutation may still finish.
+CREATE TABLE IF NOT EXISTS public.geo_snapshot_fence (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  owner uuid NOT NULL,
+  owner_host text NOT NULL,
+  acquired_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS public.zones (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),

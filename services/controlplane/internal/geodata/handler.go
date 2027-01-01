@@ -310,12 +310,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 		snapshotOperations.Lock()
 		defer snapshotOperations.Unlock()
-		release, ok := lockSnapshots(w, r, store, false)
+		ctx, release, ok := lockSnapshots(w, r, store, false)
 		if !ok {
 			return
 		}
 		defer release()
-		list, err := listSnapshots(r.Context(), snapshots, snapshotPrefix, account)
+		list, err := listSnapshots(ctx, snapshots, snapshotPrefix, account)
 		if err != nil {
 			http.Error(w, "could not list zone snapshots", http.StatusBadGateway)
 			return
@@ -335,12 +335,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		}
 		snapshotOperations.Lock()
 		defer snapshotOperations.Unlock()
-		release, ok := lockSnapshots(w, r, store, false)
+		ctx, release, ok := lockSnapshots(w, r, store, false)
 		if !ok {
 			return
 		}
 		defer release()
-		export, err := exportSnapshot(r.Context(), store, snapshots, snapshotPrefix, operatorAccountID, time.Now)
+		export, err := exportSnapshot(ctx, store, fencedSnapshotStore{snapshots}, snapshotPrefix, operatorAccountID, time.Now)
 		if err != nil {
 			http.Error(w, "could not export zone snapshot", http.StatusBadGateway)
 			return
@@ -367,12 +367,12 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer snapshotOperations.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
-		release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
+		ctx, release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
 		if !acquired {
 			return
 		}
 		defer release()
-		deleteSnapshot(w, r.WithContext(ctx), deletable, snapshotPrefix, account)
+		deleteSnapshot(w, r.WithContext(ctx), fencedDeleteStore{fencedSnapshotStore{deletable}, deletable}, snapshotPrefix, account)
 	}))
 	mux.HandleFunc("POST /api/v1/geo/snapshots/{id}/load", protect(func(w http.ResponseWriter, r *http.Request) {
 		loader, ok := store.(snapshotLoader)
@@ -392,7 +392,7 @@ func NewHandlerWithSnapshotStoreAndIdentityToken(store Store, internalToken stri
 		defer snapshotOperations.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
-		release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
+		ctx, release, acquired := lockSnapshots(w, r.WithContext(ctx), store, true)
 		if !acquired {
 			return
 		}
@@ -810,23 +810,23 @@ func filterZonePage(store Store, ctx context.Context, operatorAccountID, term st
 	return page, len(matches), nil
 }
 
-func lockSnapshots(w http.ResponseWriter, r *http.Request, store Store, try bool) (func(), bool) {
+func lockSnapshots(w http.ResponseWriter, r *http.Request, store Store, try bool) (context.Context, func(), bool) {
 	locker, ok := store.(interface {
-		LockSnapshots(context.Context, bool) (func(), bool, error)
+		LockSnapshots(context.Context, bool) (context.Context, func(), bool, error)
 	})
 	if !ok {
-		return func() {}, true
+		return r.Context(), func() {}, true
 	}
-	release, acquired, err := locker.LockSnapshots(r.Context(), try)
+	ctx, release, acquired, err := locker.LockSnapshots(r.Context(), try)
 	if err != nil {
 		http.Error(w, "snapshot coordination is unavailable", http.StatusServiceUnavailable)
-		return nil, false
+		return r.Context(), nil, false
 	}
 	if !acquired {
 		http.Error(w, "another snapshot operation is in progress", http.StatusConflict)
-		return nil, false
+		return r.Context(), nil, false
 	}
-	return release, true
+	return ctx, release, true
 }
 
 func exportSnapshot(ctx context.Context, store Store, snapshots SnapshotObjectStore, prefix, operatorAccountID string, now func() time.Time) (SnapshotExport, error) {

@@ -28,6 +28,7 @@ func TestReconcileFencesEviction(t *testing.T) {
 		stale, progress, fenced, conflict, rejected bool
 		wantEviction                                int
 		startupFailures                             int
+		agedFence                                   bool
 	}{
 		{name: "healthy"},
 		{name: "network policy startup delay", startupFailures: 5},
@@ -35,6 +36,8 @@ func TestReconcileFencesEviction(t *testing.T) {
 		{name: "stalled", stale: true, wantEviction: 1},
 		{name: "progressing", stale: true, progress: true},
 		{name: "prior attempt", stale: true, fenced: true},
+		{name: "stale ambiguous eviction", stale: true, fenced: true, agedFence: true},
+		{name: "healthy same UID still fenced", fenced: true, agedFence: true},
 		{name: "concurrent record update", stale: true, conflict: true},
 		{name: "disruption budget rejection", stale: true, rejected: true, wantEviction: 1},
 	} {
@@ -47,6 +50,9 @@ func TestReconcileFencesEviction(t *testing.T) {
 			record := ""
 			if tc.fenced {
 				record = jsonString(t, incident{Name: target, UID: "old", At: time.Now().UTC()})
+				if tc.agedFence {
+					record = jsonString(t, incident{Name: target, UID: members[target].UID, At: time.Now().Add(-incidentAlertAge - time.Minute).UTC()})
+				}
 			}
 			kube := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				path := r.URL.Path
@@ -117,11 +123,14 @@ func TestReconcileFencesEviction(t *testing.T) {
 			})}
 			c := client{api: "https://kube.test", namespace: "ace-infra", broker: "message-broker", kube: kube, monitor: monitor}
 			err := c.reconcile(context.Background(), time.Millisecond)
-			if (err != nil) != (tc.conflict || tc.rejected) || evictions != tc.wantEviction {
+			if (err != nil) != (tc.conflict || tc.rejected || tc.agedFence) || evictions != tc.wantEviction {
 				t.Fatalf("evictions=%d err=%v", evictions, err)
 			}
 			if tc.startupFailures > 0 && sample != min(tc.startupFailures+1, 8) {
 				t.Fatalf("startup snapshots %d, expected bounded retry", sample)
+			}
+			if tc.agedFence && (record == "" || !strings.Contains(err.Error(), "unresolved")) {
+				t.Fatal("ambiguous aged eviction was not retained and surfaced")
 			}
 			if tc.rejected && record != "" {
 				t.Fatal("explicitly rejected eviction retained an incident")

@@ -20,7 +20,7 @@ import (
 
 const (
 	sampleInterval   = 30 * time.Second
-	incidentCooldown = 3 * time.Minute
+	incidentAlertAge = 10 * time.Minute
 	serviceAccount   = "/var/run/secrets/kubernetes.io/serviceaccount/"
 )
 
@@ -270,6 +270,16 @@ func (c client) initialSnapshot(ctx context.Context, retryInterval time.Duration
 	}
 }
 
+// Preserve ambiguous eviction claims while alerting on a stale incident.
+// A healthy observation alone cannot prove that a delayed UID-bound eviction
+// request has completed.
+func unresolvedIncident(previous incident) error {
+	if previous.UID != "" && time.Since(previous.At) >= incidentAlertAge {
+		return fmt.Errorf("broker recovery incident for %s (UID %s) has been unresolved for %s; reconcile the original eviction before another attempt", previous.Name, previous.UID, time.Since(previous.At).Round(time.Second))
+	}
+	return nil
+}
+
 func (c client) reconcile(ctx context.Context, interval time.Duration) error {
 	var record recoveryRecord
 	if err := c.get(ctx, c.recordPath(), &record); err != nil {
@@ -298,12 +308,12 @@ func (c client) reconcile(ctx context.Context, interval time.Duration) error {
 		}
 		if err != nil {
 			log.Printf("Recovery deferred: %v", err)
-			return nil
+			return unresolvedIncident(previous)
 		}
 		current, err := assess(members)
 		if err != nil {
 			log.Printf("Recovery deferred: %v", err)
-			return nil
+			return unresolvedIncident(previous)
 		}
 		if previous.UID != "" {
 			old, exists := members[previous.Name]
@@ -311,13 +321,13 @@ func (c client) reconcile(ctx context.Context, interval time.Duration) error {
 			// When the old UID has disappeared, the eviction precondition
 			// makes a delayed request harmless. A distinct degraded follower
 			// also proves the previously repaired member is current again.
-			if (replaced && current.Target != previous.Name) || (current.Target == "" && time.Since(previous.At) >= incidentCooldown) {
+			if replaced && current.Target != previous.Name {
 				log.Printf("Previous broker recovery completed: %s", previous.Name)
 				_, err := c.record(ctx, record.Metadata.ResourceVersion, "")
 				return err
 			}
-			log.Printf("Recovery deferred: prior eviction attempt %s at %s; waiting for full replication", previous.UID, previous.At)
-			return nil
+			log.Printf("Recovery deferred: prior eviction attempt %s at %s; waiting for full replication and retirement of the old pod UID", previous.UID, previous.At)
+			return unresolvedIncident(previous)
 		}
 		if current.Target == "" {
 			log.Print("JetStream replication current")

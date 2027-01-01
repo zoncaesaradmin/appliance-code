@@ -3,8 +3,10 @@
 package geodata
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 
 	"appliance-code/sdk/golang/geosnapshot"
@@ -13,8 +15,22 @@ import (
 )
 
 func TestPostgresSnapshotRestoreIsAtomicAndAccountScoped(t *testing.T) {
-	cluster := testdb.Start(t)
-	db := cluster.Open(t, "")
+	var open func() *sql.DB
+	if dsn := os.Getenv("ZON_TEST_GEO_POSTGIS_DSN"); dsn != "" {
+		// This explicitly supplied DSN must refer to a disposable local DB.
+		open = func() *sql.DB {
+			db, err := sql.Open("pgx", dsn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = db.Close() })
+			return db
+		}
+	} else {
+		cluster := testdb.Start(t)
+		open = func() *sql.DB { return cluster.Open(t, "") }
+	}
+	db := open()
 	ctx := t.Context()
 	var hasPostGIS bool
 	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM pg_available_extensions WHERE name = 'postgis')").Scan(&hasPostGIS); err != nil {
@@ -25,10 +41,10 @@ func TestPostgresSnapshotRestoreIsAtomicAndAccountScoped(t *testing.T) {
 	}
 	db.SetMaxOpenConns(1)
 	if _, err := db.ExecContext(ctx, `
-		CREATE EXTENSION postgis WITH SCHEMA public;
-		CREATE EXTENSION pgcrypto WITH SCHEMA public;
-		CREATE ROLE geo;
-		GRANT CREATE ON DATABASE postgres TO geo;
+		CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public;
+		CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+		DO $$ BEGIN CREATE ROLE geo; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+		DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO geo', current_database()); END $$;
 		GRANT CREATE ON SCHEMA public TO geo;
 		SET search_path TO public;
 		SET ROLE geo;`); err != nil {
@@ -77,7 +93,7 @@ func TestPostgresSnapshotRestoreIsAtomicAndAccountScoped(t *testing.T) {
 	}
 	assertPrevious()
 
-	writer := cluster.Open(t, "")
+	writer := open()
 	tx, err := writer.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -94,9 +110,23 @@ func TestPostgresSnapshotRestoreIsAtomicAndAccountScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.RestoreZones(ctx, account, []geosnapshot.Zone{zone}); err != nil {
+	retired, releaseRetired, acquired, err := store.LockSnapshots(ctx, true)
+	if err != nil || !acquired {
+		t.Fatalf("claim first snapshot owner: %v", err)
+	}
+	releaseRetired()
+	successor, releaseSuccessor, acquired, err := store.LockSnapshots(ctx, true)
+	if err != nil || !acquired {
+		t.Fatalf("claim successor: %v", err)
+	}
+	if err := store.RestoreZones(retired, account, []geosnapshot.Zone{zone}); err == nil {
+		t.Fatal("retired snapshot owner changed the live zone registry")
+	}
+	assertPrevious()
+	if err := store.RestoreZones(successor, account, []geosnapshot.Zone{zone}); err != nil {
 		t.Fatal(err)
 	}
+	releaseSuccessor()
 	list, err := store.List(ctx, account)
 	var restored []struct {
 		ID       string `json:"id"`
