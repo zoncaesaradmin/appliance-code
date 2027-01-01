@@ -10,7 +10,7 @@ source "${SCRIPT_DIR}/target-arch.sh"
 target_arch_resolve
 OUT_FILE=""
 REFERENCE_OUT_FILE=""
-SOURCE_IMAGE="${MESSAGE_BROKER_SOURCE_IMAGE:-docker.io/library/nats:2.10.26-alpine}"
+SOURCE_IMAGE="${MESSAGE_BROKER_SOURCE_IMAGE:-docker.io/library/nats:2.11.9-alpine}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out-file) OUT_FILE="${2:-}"; shift 2 ;;
@@ -25,14 +25,14 @@ for tool in skopeo python3 tar; do command -v "${tool}" >/dev/null || { echo "ex
 mkdir -p "$(dirname "${OUT_FILE}")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
-if ! oci_skopeo_prefetch_docker "${SOURCE_IMAGE}" "localhost/appliance-message-broker:2.10.26" "${TARGET_ARCH}"; then
+if ! oci_skopeo_prefetch_docker "${SOURCE_IMAGE}" "localhost/appliance-message-broker:2.11.9" "${TARGET_ARCH}"; then
   if oci_ref_is_dev_registry "${SOURCE_IMAGE}"; then
     cat >&2 <<EOF
 export-message-broker-image-archive: seeded message broker image is missing or unavailable
 export-message-broker-image-archive: expected LAN image: ${SOURCE_IMAGE}
 export-message-broker-image-archive: seed it before an offline build with:
 export-message-broker-image-archive:   TARGET_ARCH=amd64 make -C deps/message-broker release
-export-message-broker-image-archive:   # publishes build-cache/nats:2.10.26-alpine-${TARGET_ARCH}
+export-message-broker-image-archive:   # publishes build-cache/nats:2.11.9-alpine-${TARGET_ARCH}
 export-message-broker-image-archive: or: make seed-build-deps
 EOF
   else
@@ -40,7 +40,7 @@ EOF
   fi
   exit 1
 fi
-skopeo copy --override-os linux --override-arch "${TARGET_ARCH}" containers-storage:localhost/appliance-message-broker:2.10.26 "oci:${tmp}/oci:registry.local/nats:bundled"
+skopeo copy --override-os linux --override-arch "${TARGET_ARCH}" containers-storage:localhost/appliance-message-broker:2.11.9 "oci:${tmp}/oci:registry.local/nats:bundled"
 digest="$(python3 - "${tmp}/oci/index.json" "${TARGET_ARCH}" <<'PY'
 import json, sys
 

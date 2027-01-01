@@ -179,3 +179,20 @@ func TestNativeMonitoringFixture(t *testing.T) {
 		t.Fatalf("native stale view: %+v %v", result, err)
 	}
 }
+
+// Qualify the real monitor response from the broker version selected for
+// the replicated snapshot-restore health fix.
+func TestQualifiedNativeMonitoringFixture(t *testing.T) {
+	raw, err := os.ReadFile("testdata/native-monitor-2.11.9.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members map[string]observation
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	result, err := assess(members)
+	if err != nil || result.Target != "" {
+		t.Fatalf("native healthy view: %+v %v", result, err)
+	}
+}

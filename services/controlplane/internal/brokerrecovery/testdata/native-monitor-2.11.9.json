@@ -1,0 +1,357 @@
+{
+  "message-broker-0": {
+    "UID": "0",
+    "Revision": "local-2.11.9",
+    "JS": {
+      "server_id": "ND7V6NVAJZD2TE7JLUPMOASHDBLFM7PCIR2Q7B6RCYJAXMH2R64CA4KA",
+      "streams": 1,
+      "meta_cluster": {
+        "leader": "message-broker-2",
+        "cluster_size": 3
+      },
+      "account_details": [
+        {
+          "id": "$G",
+          "stream_detail": [
+            {
+              "name": "test",
+              "config": {
+                "num_replicas": 3
+              },
+              "cluster": {
+                "raft_group": "S-R3F-WYs0gxr0",
+                "leader": "message-broker-2",
+                "replicas": [
+                  {
+                    "name": "message-broker-1",
+                    "current": false,
+                    "active": 0,
+                    "lag": 2,
+                    "peer": "J2dknno7"
+                  },
+                  {
+                    "name": "message-broker-2",
+                    "current": true,
+                    "active": 13174875,
+                    "lag": 2,
+                    "peer": "XZXUXigh"
+                  }
+                ]
+              },
+              "state": {
+                "consumer_count": 1,
+                "last_seq": 1
+              },
+              "consumer_detail": [
+                {
+                  "name": "worker",
+                  "config": {
+                    "num_replicas": 3
+                  },
+                  "cluster": {
+                    "raft_group": "C-R3F-Vg6kTCbQ",
+                    "leader": "message-broker-1",
+                    "replicas": [
+                      {
+                        "name": "message-broker-1",
+                        "current": true,
+                        "active": 13524584,
+                        "lag": 2,
+                        "peer": "J2dknno7"
+                      },
+                      {
+                        "name": "message-broker-2",
+                        "current": false,
+                        "active": 0,
+                        "lag": 2,
+                        "peer": "XZXUXigh"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "consumer_count": 0,
+                    "last_seq": 0
+                  },
+                  "consumer_detail": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Raft": {
+      "": {
+        "_meta_": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 8,
+          "applied": 8,
+          "pindex": 8
+        }
+      },
+      "$G": {
+        "C-R3F-Vg6kTCbQ": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        },
+        "S-R3F-WYs0gxr0": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        }
+      }
+    }
+  },
+  "message-broker-1": {
+    "UID": "1",
+    "Revision": "local-2.11.9",
+    "JS": {
+      "server_id": "NDNPK33WV3A45Q75JIBFFZW4J6UNF6RHK2XAZRH5KOQ7MMYUGD6R3YNB",
+      "streams": 1,
+      "meta_cluster": {
+        "leader": "message-broker-2",
+        "cluster_size": 3
+      },
+      "account_details": [
+        {
+          "id": "$G",
+          "stream_detail": [
+            {
+              "name": "test",
+              "config": {
+                "num_replicas": 3
+              },
+              "cluster": {
+                "raft_group": "S-R3F-WYs0gxr0",
+                "leader": "message-broker-2",
+                "replicas": [
+                  {
+                    "name": "message-broker-0",
+                    "current": false,
+                    "active": 0,
+                    "lag": 2,
+                    "peer": "Iu4WBDgD"
+                  },
+                  {
+                    "name": "message-broker-2",
+                    "current": true,
+                    "active": 14422792,
+                    "lag": 2,
+                    "peer": "XZXUXigh"
+                  }
+                ]
+              },
+              "state": {
+                "consumer_count": 1,
+                "last_seq": 1
+              },
+              "consumer_detail": [
+                {
+                  "name": "worker",
+                  "config": {
+                    "num_replicas": 3
+                  },
+                  "cluster": {
+                    "raft_group": "C-R3F-Vg6kTCbQ",
+                    "leader": "message-broker-1",
+                    "replicas": [
+                      {
+                        "name": "message-broker-0",
+                        "current": true,
+                        "active": 14672042,
+                        "peer": "Iu4WBDgD"
+                      },
+                      {
+                        "name": "message-broker-2",
+                        "current": true,
+                        "active": 14672333,
+                        "peer": "XZXUXigh"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "consumer_count": 0,
+                    "last_seq": 0
+                  },
+                  "consumer_detail": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Raft": {
+      "": {
+        "_meta_": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 8,
+          "applied": 8,
+          "pindex": 8
+        }
+      },
+      "$G": {
+        "C-R3F-Vg6kTCbQ": {
+          "state": "LEADER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        },
+        "S-R3F-WYs0gxr0": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        }
+      }
+    }
+  },
+  "message-broker-2": {
+    "UID": "2",
+    "Revision": "local-2.11.9",
+    "JS": {
+      "server_id": "NBTVTZKZ7MNIU6YMFZBWYA2PLBHRKNPINWIIRMLONUCG6DGMMYTWSH5J",
+      "streams": 1,
+      "meta_cluster": {
+        "leader": "message-broker-2",
+        "replicas": [
+          {
+            "name": "message-broker-0",
+            "current": true,
+            "active": 68689417,
+            "peer": "Iu4WBDgD"
+          },
+          {
+            "name": "message-broker-1",
+            "current": true,
+            "active": 68683417,
+            "peer": "J2dknno7"
+          }
+        ],
+        "cluster_size": 3
+      },
+      "account_details": [
+        {
+          "id": "$G",
+          "stream_detail": [
+            {
+              "name": "test",
+              "config": {
+                "num_replicas": 3
+              },
+              "cluster": {
+                "raft_group": "S-R3F-WYs0gxr0",
+                "leader": "message-broker-2",
+                "replicas": [
+                  {
+                    "name": "message-broker-0",
+                    "current": true,
+                    "active": 15403750,
+                    "peer": "Iu4WBDgD"
+                  },
+                  {
+                    "name": "message-broker-1",
+                    "current": true,
+                    "active": 15441625,
+                    "peer": "J2dknno7"
+                  }
+                ]
+              },
+              "state": {
+                "consumer_count": 1,
+                "last_seq": 1
+              },
+              "consumer_detail": [
+                {
+                  "name": "worker",
+                  "config": {
+                    "num_replicas": 3
+                  },
+                  "cluster": {
+                    "raft_group": "C-R3F-Vg6kTCbQ",
+                    "leader": "message-broker-1",
+                    "replicas": [
+                      {
+                        "name": "message-broker-0",
+                        "current": false,
+                        "active": 0,
+                        "lag": 2,
+                        "peer": "Iu4WBDgD"
+                      },
+                      {
+                        "name": "message-broker-1",
+                        "current": true,
+                        "active": 15777208,
+                        "lag": 2,
+                        "peer": "J2dknno7"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "consumer_count": 0,
+                    "last_seq": 0
+                  },
+                  "consumer_detail": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Raft": {
+      "": {
+        "_meta_": {
+          "state": "LEADER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 8,
+          "applied": 8,
+          "pindex": 8
+        }
+      },
+      "$G": {
+        "C-R3F-Vg6kTCbQ": {
+          "state": "FOLLOWER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        },
+        "S-R3F-WYs0gxr0": {
+          "state": "LEADER",
+          "size": 3,
+          "quorum_needed": 2,
+          "term": 1,
+          "committed": 2,
+          "applied": 2,
+          "pindex": 2
+        }
+      }
+    }
+  }
+}

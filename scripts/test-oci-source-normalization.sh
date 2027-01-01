@@ -10,7 +10,7 @@ tagged="docker.io/postgis/postgis:16-3.7@${digest}"
 normalized="docker.io/postgis/postgis@${digest}"
 
 [[ "$(oci_normalize_source_ref "${tagged}")" == "${normalized}" ]]
-[[ "$(oci_normalize_source_ref "docker.io/nats:2.10.26")" == "docker.io/nats:2.10.26" ]]
+[[ "$(oci_normalize_source_ref "docker.io/nats:2.11.9")" == "docker.io/nats:2.11.9" ]]
 [[ "$(oci_normalize_source_ref "registry.example:5000/postgis/postgis:16-3.7@${digest}")" == "registry.example:5000/postgis/postgis@${digest}" ]]
 
 calls="$(mktemp)"

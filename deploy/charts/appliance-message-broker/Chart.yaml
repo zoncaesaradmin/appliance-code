@@ -3,7 +3,7 @@ name: appliance-message-broker
 description: Always-on internal JetStream message broker for appliance services
 type: application
 version: 0.1.0
-appVersion: "2.10.26"
+appVersion: "2.11.9"
 keywords:
   - appliance
   - messaging
