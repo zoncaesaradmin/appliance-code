@@ -1,420 +1,102 @@
 paths:
-  /api/v1/operator/providers/unit-directory:
-    get:
-      operationId: getOperatorUnitDirectory
-      summary: Read the Zonity unit directory
-      security: [{bearerAuth: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-      x-zon:
-        owner: provider-svc
-        visibility: public
-        audiences: [operator]
-        permissions: [providers.manage]
-        capability: provider-management
-        upstreamPath: /api/operator/v1/providers/unit-directory
-        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/operator/v1/providers/unit-directory}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-    patch:
-      operationId: publishOperatorUnitDirectory
-      summary: Publish the Zonity unit directory
-      security: [{bearerAuth: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-      x-zon:
-        owner: provider-svc
-        visibility: public
-        audiences: [operator]
-        permissions: [providers.manage]
-        capability: provider-management
-        upstreamPath: /api/operator/v1/providers/unit-directory
-        implementation: {file: services/provider-svc/internal/httpapi/handler.go, registration: /api/operator/v1/providers/unit-directory}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '409': {$ref: '#/components/responses/OfficeFailure'}
-        '415': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
   /internal/v1/provider-zonities/unit-directory:
     get:
       operationId: getInternalUnitDirectory
       summary: Read the Zonity unit directory
-      security: [{internalProviderAuth: []}]
+      security:
+        - internalProviderAuth: []
       parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {name: operator_account_id, in: query, required: true, schema: {type: string}}
-        - {name: actor_id, in: query, required: true, schema: {type: string, maxLength: 128}}
+        - $ref: '#/components/parameters/UnitDirectoryZonity'
+        - name: operator_account_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
       x-zon:
         owner: application-identity
         visibility: private
-        audiences: [service]
+        audiences:
+          - service
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/unit-directory}
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities/unit-directory
       responses:
         '200':
           description: Current directory or saved selection.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
+              schema:
+                $ref: '#/components/schemas/ZonityUnitDirectory'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '401':
+          $ref: '#/components/responses/OfficeFailure'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
     patch:
       operationId: publishInternalUnitDirectory
       summary: Publish the Zonity unit directory
-      security: [{internalProviderAuth: []}]
+      security:
+        - internalProviderAuth: []
       parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {name: operator_account_id, in: query, required: true, schema: {type: string}}
-        - {name: actor_id, in: query, required: true, schema: {type: string, maxLength: 128}}
+        - $ref: '#/components/parameters/UnitDirectoryZonity'
+        - name: operator_account_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
+            schema:
+              $ref: '#/components/schemas/ZonityUnitDirectory'
       x-zon:
         owner: application-identity
         visibility: private
-        audiences: [service]
+        audiences:
+          - service
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/unit-directory}
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities/unit-directory
       responses:
         '200':
           description: Current directory or saved selection.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '409': {$ref: '#/components/responses/OfficeFailure'}
-        '415': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-  /api/provider/v1/office/unit-directory:
-    get:
-      operationId: getOfficeUnitDirectory
-      summary: Read the Zonity unit directory
-      security: [{providerSession: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [provider]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office/unit-directory}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-    patch:
-      operationId: publishOfficeUnitDirectory
-      summary: Publish the Zonity unit directory
-      security: [{providerSession: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {$ref: '#/components/parameters/ApplicationOrigin'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [provider]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/provider/v1/office/unit-directory}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ZonityUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '409': {$ref: '#/components/responses/OfficeFailure'}
-        '415': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-  /api/app/v1/onboarding/units:
-    get:
-      operationId: getMemberUnitDirectory
-      summary: Read the Zonity unit directory
-      security: [{customerSession: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {name: q, in: query, schema: {type: string, maxLength: 128}}
-        - {name: prefix, in: query, schema: {type: string, maxLength: 64}}
-        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
-        - {name: offset, in: query, schema: {type: integer, minimum: 0}}
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [customer]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/app/v1/onboarding/units}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MemberUnitDirectory'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-    put:
-      operationId: selectMemberUnit
-      summary: Save a selection from the Zonity unit directory
-      security: [{customerSession: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {$ref: '#/components/parameters/ApplicationOrigin'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MemberUnitSelection'}
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [customer]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/app/v1/onboarding/units}
-      responses:
-        '200':
-          description: Current directory or saved selection.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MemberUnitChoice'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '409': {$ref: '#/components/responses/OfficeFailure'}
-        '415': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-    post:
-      operationId: reportMissingMemberUnit
-      summary: Report a missing unit or find an existing active unit
-      security: [{customerSession: []}]
-      parameters:
-        - {$ref: '#/components/parameters/UnitDirectoryZonity'}
-        - {$ref: '#/components/parameters/ApplicationOrigin'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/UnitNamePair'}
-      x-zon:
-        owner: application-identity
-        visibility: public
-        audiences: [customer]
-        permissions: []
-        capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /api/app/v1/onboarding/units}
-      responses:
-        '200':
-          description: Existing unit or deduplicated report.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MemberUnitReportResult'}
-        '400': {$ref: '#/components/responses/OfficeFailure'}
-        '401': {$ref: '#/components/responses/OfficeFailure'}
-        '403': {$ref: '#/components/responses/OfficeFailure'}
-        '404': {$ref: '#/components/responses/OfficeFailure'}
-        '409': {$ref: '#/components/responses/OfficeFailure'}
-        '415': {$ref: '#/components/responses/OfficeFailure'}
-        '503': {$ref: '#/components/responses/OfficeFailure'}
-components:
-  parameters:
-    UnitDirectoryZonity:
-      name: zonity_id
-      in: query
-      required: true
-      schema: {$ref: '#/components/schemas/ProviderSetupZonityID'}
-  schemas:
-    UnitDirectoryLayout:
-      type: string
-      enum: ['', apartment, plotted]
-    ZonityUnitDirectory:
-      type: object
-      additionalProperties: false
-      required: [revision, layout, premises]
-      properties:
-        revision: {type: integer, minimum: 0}
-        layout: {$ref: '#/components/schemas/UnitDirectoryLayout'}
-        suffix_format: {type: string, enum: [numeric, local], description: Numeric suffixes follow a minimum three digit convention; local preserves exact identifiers.}
-        preview: {type: boolean, description: Validate and return a draft without publishing.}
-        generate: {$ref: '#/components/schemas/UnitGenerationRule'}
-        rules:
-          type: array
-          maxItems: 200
-          items: {$ref: '#/components/schemas/UnitGenerationRule'}
-        excluded_prefixes:
-          type: array
-          maxItems: 2000
-          items: {type: string, maxLength: 64}
-        excluded:
-          type: array
-          maxItems: 10000
-          items: {$ref: '#/components/schemas/UnitNamePair'}
-        reports:
-          type: array
-          readOnly: true
-          items: {$ref: '#/components/schemas/UnitMissingReport'}
-        premises:
-          type: array
-          maxItems: 2000
-          items:
-            type: object
-            additionalProperties: false
-            required: [code, units]
-            properties:
-              id: {type: string, description: Omit for a new building or plot.}
-              code: {type: string, maxLength: 64, description: Existing premise code. A single unnamed apartment building defaults to SB.}
-              label: {type: string, maxLength: 100}
-              units:
-                type: array
-                maxItems: 10000
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [portion]
-                  properties:
-                    id: {type: string, description: Omit for a new unit.}
-                    portion: {type: string, minLength: 1, maxLength: 32}
-                    retired: {type: boolean}
-                    name: {type: string, readOnly: true, description: Complete published unit name from the Zonity's numbering scheme.}
-    UnitNamePair:
-      type: object
-      additionalProperties: false
-      required: [prefix, suffix]
-      properties:
-        prefix: {type: string, minLength: 1, maxLength: 64}
-        suffix: {type: string, minLength: 1, maxLength: 32}
-    UnitNumberRange:
-      type: object
-      additionalProperties: false
-      required: [from, to]
-      properties:
-        from: {type: string, minLength: 1, maxLength: 32, pattern: '^[0-9]+$'}
-        to: {type: string, minLength: 1, maxLength: 32, pattern: '^[0-9]+$'}
-        text: {type: string, maxLength: 64, description: Optional text before a generated prefix.}
-    UnitPrefixRange:
-      type: object
-      additionalProperties: false
-      required: [from, to]
-      description: Inclusive range of complete prefixes. Identical endpoints generate a single prefix.
-      properties:
-        from: {type: string, minLength: 1, maxLength: 64, description: "First prefix such as 1, A, SB or T1."}
-        to: {type: string, minLength: 1, maxLength: 64, description: Last prefix using the same numbering pattern.}
-        text: {type: string, maxLength: 64, description: Optional text retained for older numeric prefix ranges.}
-    UnitGenerationRule:
-      type: object
-      additionalProperties: false
-      properties:
-        all_prefixes: {type: boolean}
-        prefixes:
-          type: array
-          maxItems: 2000
-          items: {type: string, maxLength: 64}
-        prefix_ranges:
-          type: array
-          maxItems: 200
-          items: {$ref: '#/components/schemas/UnitPrefixRange'}
-        suffix_ranges:
-          type: array
-          maxItems: 200
-          items: {$ref: '#/components/schemas/UnitNumberRange'}
-        suffixes:
-          type: array
-          maxItems: 10000
-          items: {type: string, maxLength: 32}
-    UnitMissingReport:
-      type: object
-      additionalProperties: false
-      required: [id, prefix, suffix, name]
-      properties:
-        id: {type: string}
-        prefix: {type: string}
-        suffix: {type: string}
-        name: {type: string}
-    MemberUnitReportResult:
-      type: object
-      additionalProperties: false
-      required: [reported]
-      properties:
-        reported: {type: boolean}
-        unit: {$ref: '#/components/schemas/MemberUnitChoice'}
-    MemberUnitChoice:
-      type: object
-      additionalProperties: false
-      required: [id, name]
-      properties:
-        id: {type: string}
-        name: {type: string, description: Complete unit name from the Zonity's numbering scheme., example: SB-001}
-        retired: {type: boolean}
-        prefix: {type: string}
-    MemberUnitDirectory:
-      type: object
-      additionalProperties: false
-      required: [units]
-      properties:
-        selected: {$ref: '#/components/schemas/MemberUnitChoice'}
-        prefixes:
-          type: array
-          items: {type: string}
-        suffix_format: {type: string, enum: [numeric, local]}
-        total: {type: integer, minimum: 0}
-        next_offset: {type: integer, minimum: 0}
-        units:
-          type: array
-          items: {$ref: '#/components/schemas/MemberUnitChoice'}
-    MemberUnitSelection:
-      type: object
-      additionalProperties: false
-      required: [unit_id]
-      properties:
-        unit_id: {type: string, minLength: 1, maxLength: 64}
+              schema:
+                $ref: '#/components/schemas/ZonityUnitDirectory'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '401':
+          $ref: '#/components/responses/OfficeFailure'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'

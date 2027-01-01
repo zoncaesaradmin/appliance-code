@@ -108,11 +108,6 @@
         "scheme": "basic",
         "description": "Appliance API token in password slot for registry exchange; not an appliance login password."
       },
-      "applicationSessionBearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "Opaque application session token for private principal resolution; distinct from control-plane bearer credentials."
-      },
       "providerSession": {
         "type": "apiKey",
         "in": "cookie",
@@ -123,6 +118,16 @@
         "in": "cookie",
         "name": "__Host-app_session"
       },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque"
+      },
+      "applicationSessionBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Opaque application session token for private principal resolution; distinct from control-plane bearer credentials."
+      },
       "internalProviderAuth": {
         "type": "apiKey",
         "in": "header",
@@ -132,11 +137,6 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Application-Identity-Key"
-      },
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "opaque"
       },
       "hostAgentInternalAuth": {
         "type": "apiKey",
@@ -209,15 +209,6 @@
           "type": "boolean"
         }
       },
-      "InferenceModelId": {
-        "name": "modelId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
       "TokenID": {
         "in": "path",
         "name": "id",
@@ -267,6 +258,33 @@
           "type": "string"
         }
       },
+      "ProviderZonityOffset": {
+        "name": "offset",
+        "in": "query",
+        "description": "Offset returned by the previous result page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "UnitDirectoryZonity": {
+        "name": "zonity_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/ProviderSetupZonityID"
+        }
+      },
+      "InferenceModelId": {
+        "name": "modelId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
       "GeoIdentityAccount": {
         "name": "X-Application-Operator-Account-ID",
         "in": "header",
@@ -285,16 +303,6 @@
           "pattern": "^[a-z][a-z0-9.-]{1,62}$"
         }
       },
-      "ProviderZonityOffset": {
-        "name": "offset",
-        "in": "query",
-        "description": "Offset returned by the previous result page.",
-        "schema": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 0
-        }
-      },
       "ProviderZonityMember": {
         "name": "application_user_id",
         "in": "query",
@@ -304,27 +312,9 @@
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
         }
-      },
-      "UnitDirectoryZonity": {
-        "name": "zonity_id",
-        "in": "query",
-        "required": true,
-        "schema": {
-          "$ref": "#/components/schemas/ProviderSetupZonityID"
-        }
       }
     },
     "responses": {
-      "IdentityPrivateError": {
-        "description": "Private identity request rejected; status distinguishes invalid input, credential, policy, media type, conflict or dependency failure.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
       "InventoryConfigurationRevision": {
         "description": "Portable desired-state revision.",
         "content": {
@@ -794,44 +784,6 @@
           }
         }
       },
-      "HostSystemBackupState": {
-        "description": "Host backup operation state.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "required": [
-                "id",
-                "status",
-                "createdAt",
-                "updatedAt"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                },
-                "recoverySetPath": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "updatedAt": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
-          }
-        }
-      },
       "OfficeApproval": {
         "description": "The appointment request is pending operator approval or the active assignment is approved.",
         "content": {
@@ -932,36 +884,6 @@
           }
         }
       },
-      "ManagedProviderZonities": {
-        "description": "Owned Zonity search page with adjacent offsets when available.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "zonities"
-              ],
-              "properties": {
-                "zonities": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ManagedProviderZonity"
-                  }
-                },
-                "next_offset": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "previous_offset": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              }
-            }
-          }
-        }
-      },
       "MemberProviderZonities": {
         "description": "Zonities available for setup and the caller's active membership status.",
         "content": {
@@ -995,6 +917,84 @@
           "application/problem+json": {
             "schema": {
               "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "IdentityPrivateError": {
+        "description": "Private identity request rejected; status distinguishes invalid input, credential, policy, media type, conflict or dependency failure.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "HostSystemBackupState": {
+        "description": "Host backup operation state.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "id",
+                "status",
+                "createdAt",
+                "updatedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "recoverySetPath": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ManagedProviderZonities": {
+        "description": "Owned Zonity search page with adjacent offsets when available.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "zonities"
+              ],
+              "properties": {
+                "zonities": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManagedProviderZonity"
+                  }
+                },
+                "next_offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "previous_offset": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
             }
           }
         }
@@ -1038,106 +1038,10 @@
           }
         }
       },
-      "IdentityChannelSubject": {
-        "type": "object",
-        "required": [
-          "operator_account_id",
-          "channel_id",
-          "subject_id"
-        ],
-        "properties": {
-          "operator_account_id": {
-            "type": "string"
-          },
-          "channel_id": {
-            "type": "string"
-          },
-          "subject_id": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          }
-        }
-      },
-      "IdentityChannelRegistration": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "operator_account_id",
-          "channel_id",
-          "audience"
-        ],
-        "properties": {
-          "operator_account_id": {
-            "type": "string"
-          },
-          "channel_id": {
-            "type": "string"
-          },
-          "audience": {
-            "type": "string"
-          },
-          "auto_register": {
-            "type": "boolean"
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
       "EmptyAuthResult": {
         "type": "object",
         "additionalProperties": false,
         "maxProperties": 0
-      },
-      "AuthSessionPrincipal": {
-        "type": "object",
-        "required": [
-          "application_user_id",
-          "operator_account_id",
-          "channel_id",
-          "audience",
-          "auth_method",
-          "roles",
-          "permissions",
-          "zone_scopes"
-        ],
-        "properties": {
-          "application_user_id": {
-            "type": "string"
-          },
-          "operator_account_id": {
-            "type": "string"
-          },
-          "channel_id": {
-            "type": "string"
-          },
-          "audience": {
-            "type": "string"
-          },
-          "auth_method": {
-            "type": "string"
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "zone_scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
       },
       "IdentityZoneType": {
         "type": "string",
@@ -2185,47 +2089,6 @@
             }
           }
         ]
-      },
-      "ProviderAccess": {
-        "type": "object",
-        "required": [
-          "provider_id",
-          "operator_account_id",
-          "name",
-          "active",
-          "provider_type",
-          "managed_zonities"
-        ],
-        "properties": {
-          "provider_type": {
-            "$ref": "#/components/schemas/ProviderType"
-          },
-          "managed_zonities": {
-            "type": "array",
-            "description": "Zonities linked through verified internal-management authorization. Empty for an external provider.",
-            "items": {
-              "$ref": "#/components/schemas/ManagedProviderZonity"
-            }
-          },
-          "provider_id": {
-            "type": "string"
-          },
-          "operator_account_id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/ProviderSettings"
-          }
-        }
       },
       "OfferingOrderStatistics": {
         "type": "object",
@@ -4287,58 +4150,6 @@
           }
         }
       },
-      "GeoNearbyZone": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "operator_account_id",
-          "zone_type",
-          "access_scope",
-          "latitude",
-          "longitude",
-          "distance_km",
-          "inside_boundary"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "operator_account_id": {
-            "type": "string"
-          },
-          "zone_type": {
-            "type": "string",
-            "enum": [
-              "residential",
-              "commercial"
-            ]
-          },
-          "access_scope": {
-            "type": "string",
-            "enum": [
-              "operator",
-              "platform_shared"
-            ]
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "longitude": {
-            "type": "number"
-          },
-          "distance_km": {
-            "type": "number"
-          },
-          "inside_boundary": {
-            "type": "boolean"
-          }
-        }
-      },
       "GeoSnapshotManifest": {
         "type": "object",
         "required": [
@@ -4790,125 +4601,6 @@
             "type": "string"
           },
           "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ProviderAppContext": {
-        "type": "object",
-        "required": [
-          "app",
-          "account",
-          "user",
-          "provider",
-          "method",
-          "name",
-          "provider_type",
-          "role",
-          "zonities",
-          "participation"
-        ],
-        "properties": {
-          "app": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string"
-          },
-          "user": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "GET",
-              "POST",
-              "PATCH"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "provider_type": {
-            "type": "string",
-            "enum": [
-              "internal",
-              "external"
-            ]
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "provider-admin",
-              "provider-operator"
-            ]
-          },
-          "zonities": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "name"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "participation": {
-            "type": "string",
-            "enum": [
-              "allowed",
-              "denied",
-              "unavailable",
-              "not_checked"
-            ]
-          },
-          "roster": {
-            "$ref": "#/components/schemas/ActiveMemberRoster"
-          }
-        }
-      },
-      "ActiveMemberRoster": {
-        "type": "object",
-        "required": [
-          "zonity_name",
-          "members"
-        ],
-        "properties": {
-          "zonity_name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "members": {
-            "type": "array",
-            "maxItems": 2000,
-            "items": {
-              "$ref": "#/components/schemas/ActiveRosterMember"
-            }
-          }
-        }
-      },
-      "ActiveRosterMember": {
-        "type": "object",
-        "required": [
-          "id",
-          "phone_suffix"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "phone_suffix": {
             "type": "string"
           }
         }
@@ -6793,54 +6485,6 @@
           "revision"
         ]
       },
-      "PaymentPayable": {
-        "type": "object",
-        "properties": {
-          "payee_kind": {
-            "type": "string",
-            "enum": [
-              "provider",
-              "office"
-            ]
-          },
-          "payee_id": {
-            "type": "string"
-          },
-          "app": {
-            "type": "string"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "due_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "partial": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "payee_kind",
-          "payee_id",
-          "app",
-          "business_ref",
-          "customer_id",
-          "purpose",
-          "payee_name",
-          "due_minor",
-          "partial"
-        ]
-      },
       "PaymentContext": {
         "type": "object",
         "properties": {
@@ -7302,144 +6946,6 @@
           "provider_id"
         ]
       },
-      "AppPaymentReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "context_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "cash",
-              "upi",
-              "external"
-            ]
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "started",
-              "reported",
-              "confirmed",
-              "reversed"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "provider"
-            ]
-          },
-          "initiated_by": {
-            "type": "string"
-          },
-          "initiated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "confirmed_by": {
-            "type": "string"
-          },
-          "confirmation": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "has_evidence": {
-            "type": "boolean"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "context_id",
-          "amount_minor",
-          "method",
-          "state",
-          "origin",
-          "initiated_by",
-          "initiated_at",
-          "has_evidence",
-          "business_ref",
-          "customer_id"
-        ]
-      },
-      "AppPaymentOpenInput": {
-        "type": "object",
-        "properties": {
-          "payee_kind": {
-            "type": "string",
-            "enum": [
-              "provider",
-              "office"
-            ]
-          },
-          "payee_id": {
-            "type": "string"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "due_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "partial": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "payee_kind",
-          "payee_id",
-          "business_ref",
-          "customer_id",
-          "purpose",
-          "payee_name",
-          "due_minor",
-          "partial"
-        ]
-      },
       "ProviderSetupZonityID": {
         "type": "string",
         "format": "uuid",
@@ -7818,6 +7324,500 @@
             "maxLength": 64
           }
         }
+      },
+      "IdentityChannelSubject": {
+        "type": "object",
+        "required": [
+          "operator_account_id",
+          "channel_id",
+          "subject_id"
+        ],
+        "properties": {
+          "operator_account_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "IdentityChannelRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operator_account_id",
+          "channel_id",
+          "audience"
+        ],
+        "properties": {
+          "operator_account_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "auto_register": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuthSessionPrincipal": {
+        "type": "object",
+        "required": [
+          "application_user_id",
+          "operator_account_id",
+          "channel_id",
+          "audience",
+          "auth_method",
+          "roles",
+          "permissions",
+          "zone_scopes"
+        ],
+        "properties": {
+          "application_user_id": {
+            "type": "string"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "auth_method": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "zone_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProviderAccess": {
+        "type": "object",
+        "required": [
+          "provider_id",
+          "operator_account_id",
+          "name",
+          "active",
+          "provider_type",
+          "managed_zonities"
+        ],
+        "properties": {
+          "provider_type": {
+            "$ref": "#/components/schemas/ProviderType"
+          },
+          "managed_zonities": {
+            "type": "array",
+            "description": "Zonities linked through verified internal-management authorization. Empty for an external provider.",
+            "items": {
+              "$ref": "#/components/schemas/ManagedProviderZonity"
+            }
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProviderSettings"
+          }
+        }
+      },
+      "GeoNearbyZone": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "operator_account_id",
+          "zone_type",
+          "access_scope",
+          "latitude",
+          "longitude",
+          "distance_km",
+          "inside_boundary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operator_account_id": {
+            "type": "string"
+          },
+          "zone_type": {
+            "type": "string",
+            "enum": [
+              "residential",
+              "commercial"
+            ]
+          },
+          "access_scope": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "platform_shared"
+            ]
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "distance_km": {
+            "type": "number"
+          },
+          "inside_boundary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProviderAppContext": {
+        "type": "object",
+        "required": [
+          "app",
+          "account",
+          "user",
+          "provider",
+          "method",
+          "name",
+          "provider_type",
+          "role",
+          "zonities",
+          "participation"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PATCH"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider_type": {
+            "type": "string",
+            "enum": [
+              "internal",
+              "external"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "provider-admin",
+              "provider-operator"
+            ]
+          },
+          "zonities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "participation": {
+            "type": "string",
+            "enum": [
+              "allowed",
+              "denied",
+              "unavailable",
+              "not_checked"
+            ]
+          },
+          "roster": {
+            "$ref": "#/components/schemas/ActiveMemberRoster"
+          }
+        }
+      },
+      "ActiveMemberRoster": {
+        "type": "object",
+        "required": [
+          "zonity_name",
+          "members"
+        ],
+        "properties": {
+          "zonity_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "members": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/ActiveRosterMember"
+            }
+          }
+        }
+      },
+      "ActiveRosterMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "phone_suffix"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone_suffix": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentPayable": {
+        "type": "object",
+        "properties": {
+          "payee_kind": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "office"
+            ]
+          },
+          "payee_id": {
+            "type": "string"
+          },
+          "app": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "due_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payee_kind",
+          "payee_id",
+          "app",
+          "business_ref",
+          "customer_id",
+          "purpose",
+          "payee_name",
+          "due_minor",
+          "partial"
+        ]
+      },
+      "AppPaymentReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "upi",
+              "external"
+            ]
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "reported",
+              "confirmed",
+              "reversed"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ]
+          },
+          "initiated_by": {
+            "type": "string"
+          },
+          "initiated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "confirmed_by": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_evidence": {
+            "type": "boolean"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "context_id",
+          "amount_minor",
+          "method",
+          "state",
+          "origin",
+          "initiated_by",
+          "initiated_at",
+          "has_evidence",
+          "business_ref",
+          "customer_id"
+        ]
+      },
+      "AppPaymentOpenInput": {
+        "type": "object",
+        "properties": {
+          "payee_kind": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "office"
+            ]
+          },
+          "payee_id": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "due_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payee_kind",
+          "payee_id",
+          "business_ref",
+          "customer_id",
+          "purpose",
+          "payee_name",
+          "due_minor",
+          "partial"
+        ]
       }
     }
   },

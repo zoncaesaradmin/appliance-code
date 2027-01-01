@@ -160,7 +160,7 @@ async function browserChecks(customer, provider, office) {
       await expect(admin).toHaveURL(/\/provider\/mini-apps\/bills\//);
       await admin.getByRole("button", { name: /add bill/i }).click();
       await admin.getByLabel("Bill name").fill("Shared workspace bill");
-      await admin.getByLabel("Amount per member").fill("125");
+      await admin.getByRole("spinbutton", { name: "Amount per member (₹)", exact: true }).fill("125");
       await admin.getByLabel("Frequency").selectOption("once");
       admin.once("dialog", dialog => dialog.accept());
       await admin.getByRole("button", { name: "Save bill" }).click();

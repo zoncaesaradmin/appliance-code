@@ -79,6 +79,17 @@ test('real exchanges reject response drift, wrong operation and unexpected statu
   assert.equal(check({ ...exchange, path: '/api/items/123', status: 403, responseHeaders: { 'content-type': 'application/problem+json' }, responseBody: { code: 'forbidden' } }), 'getItem');
 });
 
+test('private upstream paths use the same public exchange validation', () => {
+  const spec = fixture();
+  spec.paths['/api/items/{id}'].get['x-zon'].upstreamPath = '/internal/items/{id}';
+  const check = exchangeValidator(spec);
+  const exchange = { method: 'GET', status: 200, responseHeaders: { 'Content-Type': 'application/json' },
+    responseBody: { id: 'abc', enabled: true } };
+  assert.equal(check({ ...exchange, path: '/api/items/abc' }), 'getItem');
+  assert.equal(check({ ...exchange, path: '/internal/items/abc' }), 'getItem');
+  assert.throws(() => check({ ...exchange, path: '/internal/items/123' }), /pattern/);
+});
+
 test('binary request exchanges validate media and body presence without parsing recorded bytes as JSON', () => {
   const spec = fixture();
   const item = spec.paths['/api/items/{id}'];

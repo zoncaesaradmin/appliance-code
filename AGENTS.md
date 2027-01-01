@@ -39,9 +39,9 @@ Current functional boundaries:
   authoritative. Use clean API/service prefixes rather than suffix-based route
   exceptions.
 - OpenAPI is the stable product boundary for UI, clients and services. Use
-  categorized domain sources plus `source/shared.yaml`, regenerate the public
-  artifacts, and update handlers, route metadata, clients and conformance tests
-  together.
+  categorized public sources in `zon-api`; import its reviewed artifacts. Keep
+  private definitions and implementation bindings in `docs/openapi/source/`.
+  Update handlers, route metadata, clients and conformance tests together.
 
 UI mutations should invalidate and refresh only the affected resource/card or
 bounded collection. Avoid full-page reloads and redundant fetches. Preserve

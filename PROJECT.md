@@ -106,9 +106,9 @@ consumers, tests and documentation. Run `make verify` in every edited repo.
 ## API, UI and application rules
 
 - OpenAPI is the stable product boundary for UI, clients and services.
-- Domain contracts live under `docs/openapi/source/domains/` and common
-  definitions live in `docs/openapi/source/shared.yaml`.
-- Regenerate categorized and bundled public contracts after API changes.
+- Public domain contracts and common definitions live in `zon-api`. Private
+  definitions and public implementation bindings live under `docs/openapi/source/`.
+- Regenerate public contracts in `zon-api` and import the reviewed developer sources after API changes.
 - Route APIs by stable service/domain prefixes rather than endpoint suffixes or
   per-offering routing exceptions.
 - Do not expose SQL rows or copied membership tables as API contracts.

@@ -42,7 +42,7 @@ Use the Zonapp Kit’s Calendar tiles on customer menus and checkout. Menus
 show the next slot and up to two later slots in chronological order. Checkout
 shows the slot tied to the current quote. Highlight the next delivery and
 its cutoff, and show the localized date and time without adding tap targets.
-See the [Zonapp Kit guidance](../mini-apps/kit/README.md#show-upcoming-deliveries-as-calendar-tiles).
+See the [Zonapp Kit guidance](https://github.com/zoncaesaradmin/zonapp-kit/blob/main/README.md#show-upcoming-deliveries-as-calendar-tiles).
 
 ### Dashboard advertisements
 

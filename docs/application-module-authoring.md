@@ -1,7 +1,7 @@
 # Authoring a standalone Zonapp
 
 Start with the [public Zonapp Kit](https://zonity.in/developers/) and its
-[README](../mini-apps/kit/README.md). Author and test the app in its own
+[README](https://github.com/zoncaesaradmin/zonapp-kit/blob/main/README.md). Author and test the app in its own
 repository. Use the [appliance release guide](https://github.com/zoncaesaradmin/appliance-release/blob/main/docs/developer-guide.md#ship-reviewed-mini-apps-in-a-regular-appliance-release)
 to qualify the app and pin its reviewed artifacts in a release.
 
@@ -13,7 +13,7 @@ offering participation, and any shared commerce your app uses. Keep each
 app's storage behind its own API. A catalog definition describes an offering.
 Operator availability and provider participation are separate platform decisions.
 
-Use the kit's [visual action tiles](../mini-apps/kit/README.md#make-the-main-actions-easy-to-recognize)
+Use the kit's [visual action tiles](https://github.com/zoncaesaradmin/zonapp-kit/blob/main/README.md#make-the-main-actions-easy-to-recognize)
 for common destinations. During app review, check the main task at 320 px.
 Look for recognizable icons, short labels, full-surface taps and visible
 keyboard focus. Keep essential status and recovery cues available to screen readers.

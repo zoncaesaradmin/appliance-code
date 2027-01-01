@@ -3,75 +3,97 @@ paths:
     get:
       operationId: getOwnedProviderZonity
       summary: Validate active membership and resolve an owned Zonity
-      security: [{internalProviderAuth: []}]
+      security:
+        - internalProviderAuth: []
       x-zon:
         owner: application-identity
         visibility: private
-        audiences: [service]
+        audiences:
+          - service
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities}
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
         - name: zonity_id
           in: query
           required: true
-          schema: {$ref: '#/components/schemas/ProviderSetupZonityID'}
+          schema:
+            $ref: '#/components/schemas/ProviderSetupZonityID'
         - $ref: '#/components/parameters/ProviderZonityMember'
         - name: membership_type
           in: query
           description: Require an active Resident membership for self-setup. Omit for an active membership of any type.
-          schema: {type: string, enum: [resident]}
+          schema:
+            type: string
+            enum:
+              - resident
       responses:
         '200':
           description: Authoritative Zonity identity.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ManagedProviderZonity'}
-        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '403': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '422': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+              schema:
+                $ref: '#/components/schemas/ManagedProviderZonity'
+        '400':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '403':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '404':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '422':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '503':
+          $ref: '#/components/responses/ProviderSetupFailure'
   /internal/v1/provider-zonities/memberships:
     get:
       operationId: listMemberProviderZonities
       summary: Resolve owned Zonities where the application user has active Resident membership
-      security: [{internalProviderAuth: []}]
+      security:
+        - internalProviderAuth: []
       x-zon:
         owner: application-identity
         visibility: private
-        audiences: [service]
+        audiences:
+          - service
         permissions: []
         capability: application-identity
-        implementation: {file: services/application-identity/internal/identity/http.go, registration: /internal/v1/provider-zonities/memberships}
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities/memberships
       parameters:
         - $ref: '#/components/parameters/ProviderZonityAccount'
         - $ref: '#/components/parameters/ProviderZonityMember'
       responses:
-        '200': {$ref: '#/components/responses/MemberProviderZonities'}
-        '400': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '403': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '404': {$ref: '#/components/responses/ProviderSetupFailure'}
-        '503': {$ref: '#/components/responses/ProviderSetupFailure'}
+        '200':
+          $ref: '#/components/responses/MemberProviderZonities'
+        '400':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '403':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '404':
+          $ref: '#/components/responses/ProviderSetupFailure'
+        '503':
+          $ref: '#/components/responses/ProviderSetupFailure'
 components:
   parameters:
     ProviderZonityAccount:
       name: operator_account_id
       in: query
       required: true
-      schema: {type: string, pattern: '^[a-z][a-z0-9.-]{1,62}$'}
-    ProviderZonityOffset:
-      name: offset
-      in: query
-      description: Offset returned by the previous result page.
-      schema: {type: integer, minimum: 0, default: 0}
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9.-]{1,62}$
     ProviderZonityMember:
       name: application_user_id
       in: query
       required: true
       description: Canonical phone-backed application user ID whose active membership is checked.
-      schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+      schema:
+        type: string
+        pattern: ^[0-9a-f]{32}$
   responses:
     ManagedProviderZonities:
       description: Owned Zonity search page with adjacent offsets when available.
@@ -80,42 +102,16 @@ components:
           schema:
             type: object
             additionalProperties: false
-            required: [zonities]
+            required:
+              - zonities
             properties:
               zonities:
                 type: array
-                items: {$ref: '#/components/schemas/ManagedProviderZonity'}
-              next_offset: {type: integer, minimum: 0}
-              previous_offset: {type: integer, minimum: 0}
-    MemberProviderZonities:
-      description: Zonities available for setup and the caller's active membership status.
-      content:
-        application/json:
-          schema:
-            type: object
-            additionalProperties: false
-            required: [zonities, has_active_membership]
-            properties:
-              zonities:
-                type: array
-                items: {$ref: '#/components/schemas/ManagedProviderZonity'}
-              has_active_membership:
-                type: boolean
-                description: Whether the application user has an active Zonity membership in this account, including memberships in Zonities unavailable for provider setup.
-    ProviderSetupFailure:
-      description: The provider or Zonity setup request could not be completed.
-      content:
-        application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
-  schemas:
-    ProviderSetupZonityID:
-      type: string
-      format: uuid
-      pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-    ManagedProviderZonity:
-      type: object
-      additionalProperties: false
-      required: [id, name]
-      properties:
-        id: {$ref: '#/components/schemas/ProviderSetupZonityID'}
-        name: {type: string, minLength: 1}
+                items:
+                  $ref: '#/components/schemas/ManagedProviderZonity'
+              next_offset:
+                type: integer
+                minimum: 0
+              previous_offset:
+                type: integer
+                minimum: 0

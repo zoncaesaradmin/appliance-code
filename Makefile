@@ -1,6 +1,5 @@
 BACKEND_DIR := services/controlplane
 API_CONTRACT_TOOLS_DIR := scripts/api-contract
-ZONAPP_KIT_TOOLS_DIR := scripts/package/zonapp-kit
 HOST_AGENT_SERVICE_DIR := services/hostagent
 SDK_DIR     := sdk/golang/applianceclient
 GEOSNAPSHOT_SDK_DIR := sdk/golang/geosnapshot
@@ -885,8 +884,6 @@ api-contract:
 	node scripts/api-contract.mjs check
 	node --test scripts/check-offering-api.test.mjs
 	node scripts/check-offering-api.mjs
-	npm ci --prefix "$(ZONAPP_KIT_TOOLS_DIR)" --no-audit --no-fund
-	node --test mini-apps/kit.test.mjs
 
 ## mini-app-kit: compatibility entrypoint for the independent Zonapp Kit release.
 ZONAPP_KIT_SOURCE ?= $(abspath ../zonapp-kit-src)

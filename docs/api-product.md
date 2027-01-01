@@ -13,10 +13,11 @@ reviewed API and Zonapp Kit commits are imported with
 The imported public artifacts and app validator are pinned by
 `scripts/package/developer-sources.lock.json`.
 
-During the extraction transition, the existing domain OpenAPI sources under
-`docs/openapi/source/domains/` and shared definitions in `source/shared.yaml`
-remain available for private implementation binding and conformance checks. The
-contract gate checks their public projection against the imported public API. `x-zon` operation
+The appliance composes the imported public contract with private operations and
+components in `docs/openapi/source/domains/` and `source/shared.yaml`. The
+`source/public-bindings.yaml` file supplies public operation implementation
+registrations and upstream paths. The contract gate verifies the public
+projection against the imported API. `x-zon` operation
 metadata records the service owner, audience, visibility, permissions, and any
 public/upstream mapping. These are policy descriptions checked against routing;
 the authoritative runtime still enforces authentication and resource ownership.
@@ -31,7 +32,7 @@ make api-contract
 
 `bundle` produces the combined specification and private documentation, and
 checks the imported public JSON under `docs/openapi/public/` against the
-product definitions. Import the generated files and regenerate
+pinned public API. Import the generated files and regenerate
 the TypeScript client using the [UI contract import](https://github.com/zoncaesaradmin/appliance-ui#platform-dependency)
 from the reviewed platform commit. The public document excludes private operations and unreferenced private
 definitions; installation needs no external documentation server. Generated
@@ -39,11 +40,10 @@ outputs are checked in and must match the owned sources exactly.
 
 ### Categorized developer contracts and common definitions
 
-`source/shared.yaml` is the canonical source for common definitions, including
-errors, authentication, parameters and reusable models. Domain-specific
-definitions can live with their owning domain. Generation merges those owned
-definitions and produces the public `common.openapi.json`; there is no second
-manually maintained copy of a shared definition.
+Public common definitions and domain-specific definitions are maintained in
+`zon-api/openapi/source/`. Zon API generates and validates the categorized
+contracts, including the shared `common.openapi.json`. The appliance imports
+these verified artifacts.
 
 The generated developer directory is
 `docs/openapi/public/api-contracts/v1/`. It contains:

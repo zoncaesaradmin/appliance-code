@@ -74,7 +74,8 @@ participation requests, offering approvals, or provider-specific channels.
 | GET | /internal/v1/providers/{providerID}?actor_id=... | Authoritative provider status/operator ownership and, when an actor is supplied, active staff role. Requires internal service authentication. |
 | GET | /api/v1/operator/providers | List providers belonging to the authenticated operator account. |
 
-Define provider settings and their field rules in [`ProviderSettings`](openapi/source/shared.yaml).
+Define provider settings and their field rules in the `ProviderSettings` schema
+in Zon API. Import the reviewed public contract into appliance-code.
 Each top-level object is a section in the Settings menu. The form supports switches,
 text and numeric inputs, fixed choices, and nested groups. Use schema titles and
 defaults for the form. Run `npm ci --prefix scripts/api-contract`, then `node scripts/api-contract.mjs bundle` and regenerate

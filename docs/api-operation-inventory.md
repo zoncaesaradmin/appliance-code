@@ -1,36 +1,23 @@
 # HTTP operation inventory
 
-The **Zon Platform API** contract inventories 248 operations. OpenAPI paths and
+The **Zon Platform API** contract inventories 300 operations. OpenAPI paths and
 stable operation IDs form the machine-readable index; this document explains
 ownership, protocol boundaries, current wire behavior and verification scope.
 All regular host, GeoData and outreach operations identified in the initial
 review now have typed contracts. They are not protocol exemptions.
 
-Authoritative sources are `docs/openapi/source/shared.yaml` and the domain files
-under `docs/openapi/source/domains/`. Shared definitions remain small; domain
-files can own local components as well as paths. The composed sources are checked
-for duplicate paths/components, unresolved references and operation-policy drift.
+The public API is authored in `zon-api/openapi/source/`. The appliance imports
+the pinned public contract and composes it with the private domain files under
+`docs/openapi/source/domains/`, private shared definitions in
+`source/shared.yaml`, and integration bindings in `source/public-bindings.yaml`.
+The composed contract is checked for duplicate definitions, unresolved
+references, operation-policy drift and compatibility with the wire baseline.
 
-| Source | Owned contract area |
-| --- | --- |
-| `source/shared.yaml` | Platform title/version, common schemas, responses and credential schemes |
-| `source/domains/appliance.yaml` | Console administration, appliance management, files/video, registry, inference management and workspace bridge |
-| `source/domains/operator.yaml` | Operator login and operator-facing offering/provider management |
-| `source/domains/provider.yaml` | Provider authentication, profiles, staff, tools and offering participation/configuration |
-| `source/domains/customer.yaml` | Customer authentication and onboarding |
-| `source/domains/commerce.yaml` | Customer offering discovery and existing generic order operations |
-| `source/domains/internal.yaml` | Private application identity and provider-access contracts |
-| `source/domains/host.yaml` | Host information, network configuration and private host backup operations |
-| `source/domains/geo.yaml` | Geo editor, zone search, snapshots and private identity adapters |
-| `source/domains/outreach.yaml` | Public operator outreach and private channel outreach adapters |
-| `source/domains/runtime.yaml` | Provider/offering API release identity |
-
-`control-plane-v1.yaml`, `internal-v1.json` and the UI's public contract JSON are
-generated outputs. Edit owned sources, then use `node scripts/api-contract.mjs
-bundle`; do not edit generated bundles. Public output excludes operations marked
-private, including the workspace bridge despite its `/api/v1` spelling. Each
-operation records `x-zon` owner, visibility, audiences and permissions, plus
-capability, upstream mapping or implementation registration where applicable.
+`control-plane-v1.yaml` and `internal-v1.json` are generated product outputs.
+Run `node scripts/api-contract.mjs bundle` after editing private sources or
+importing a new reviewed public API. Each operation records its owner,
+visibility, audiences and permissions, with implementation registration and
+upstream mapping supplied by the product where applicable.
 
 ## Owned JSON and download contracts
 

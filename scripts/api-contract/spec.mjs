@@ -1,60 +1,44 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { methods, operations } from './zon-api/spec.mjs';
 
+export { methods, operations, publicSpec, json } from './zon-api/spec.mjs';
 export const root = resolve(import.meta.dirname, '../..');
-export const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options']);
-export const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
+// The imported public contract owns every public declaration. Product sources
+// supply only private definitions, routes and implementation bindings.
 export function compose(readYaml, source = `${root}/docs/openapi/source`) {
-  const spec = readYaml(`${source}/shared.yaml`);
-  spec.paths = {};
-  for (const name of readdirSync(`${source}/domains`).filter((v) => v.endsWith('.yaml')).sort()) {
-    const domain = readYaml(`${source}/domains/${name}`);
-    for (const [kind, definitions] of Object.entries(domain.components || {})) {
+  const spec = readYaml(`${root}/docs/openapi/public/api-contract-v1.json`);
+  const addComponents = (components = {}) => {
+    for (const [kind, definitions] of Object.entries(components)) {
       spec.components[kind] ||= {};
       for (const [key, value] of Object.entries(definitions)) {
-        if (spec.components[kind][key]) throw new Error(`duplicate component ${kind}/${key}`);
+        if (Object.hasOwn(spec.components[kind], key)) throw new Error(`duplicate component ${kind}/${key}`);
         spec.components[kind][key] = value;
       }
     }
-    for (const [path, item] of Object.entries(domain.paths)) {
-      if (spec.paths[path]) throw new Error(`duplicate path ${path}`);
-      spec.paths[path] = item;
-    }
-  }
-  return spec;
-}
-
-export function operations(spec) {
-  return Object.entries(spec.paths).flatMap(([path, item]) => Object.entries(item)
-    .filter(([method]) => methods.has(method))
-    .map(([method, operation]) => ({ path, method, item, operation, id: operation.operationId })));
-}
-
-export function publicSpec(spec) {
-  const output = structuredClone(spec);
-  output.paths = Object.fromEntries(Object.entries(output.paths).flatMap(([path, item]) => {
-    const kept = Object.fromEntries(Object.entries(item).filter(([method, operation]) => !methods.has(method) ||
-      (operation['x-zon']?.visibility === 'public' && !path.startsWith('/internal/'))));
-    return Object.keys(kept).some((key) => methods.has(key)) ? [[path, kept]] : [];
-  }));
-  // Keep only definitions transitively referenced by public operations/security.
-  const needed = new Set();
-  const walk = (value) => {
-    if (!value || typeof value !== 'object') return;
-    if (value.$ref) {
-      const ref = value.$ref;
-      if (!needed.has(ref)) {
-        needed.add(ref);
-        walk(ref.slice(2).split('/').reduce((v, k) => v?.[k], spec));
+  };
+  addComponents(readYaml(`${source}/shared.yaml`).components);
+  for (const name of readdirSync(`${source}/domains`).filter(v => v.endsWith('.yaml')).sort()) {
+    const domain = readYaml(`${source}/domains/${name}`);
+    addComponents(domain.components);
+    for (const [path, item] of Object.entries(domain.paths || {})) {
+      spec.paths[path] ||= {};
+      for (const [key, value] of Object.entries(item)) {
+        if (Object.hasOwn(spec.paths[path], key)) throw new Error(`duplicate path entry ${path} ${key}`);
+        if (methods.has(key) && value['x-zon']?.visibility !== 'private') throw new Error(`public operation must be defined in Zon API: ${path} ${key}`);
+        spec.paths[path][key] = value;
       }
     }
-    for (const child of Object.values(value)) walk(child);
-  };
-  walk(output.paths);
-  const schemes = new Set((output.security || []).flatMap(Object.keys));
-  for (const { operation } of operations(output)) for (const security of operation.security || []) for (const key of Object.keys(security)) schemes.add(key);
-  output.components = Object.fromEntries(Object.entries(spec.components).map(([kind, entries]) => [kind,
-    Object.fromEntries(Object.entries(entries).filter(([name]) => kind === 'securitySchemes' ? schemes.has(name) : needed.has(`#/components/${kind}/${name}`))) ]));
-  return output;
+  }
+  const bindings = readYaml(`${source}/public-bindings.yaml`);
+  const publicOperations = new Map(operations(spec).filter(({operation}) => operation['x-zon']?.visibility === 'public').map(entry => [entry.id, entry.operation]));
+  for (const [id, binding] of Object.entries(bindings || {})) {
+    const operation = publicOperations.get(id);
+    if (!operation || Object.keys(binding).some(key => !['implementation', 'upstreamPath'].includes(key))) {
+      throw new Error(`invalid public implementation binding: ${id}`);
+    }
+    Object.assign(operation['x-zon'], binding);
+  }
+  return spec;
 }

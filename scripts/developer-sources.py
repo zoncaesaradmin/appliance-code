@@ -10,6 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "scripts/package/developer-sources.lock.json"
 PUBLIC = "docs/openapi/public/"
+API_TOOLS = "scripts/api-contract/zon-api/"
 VALIDATOR = "scripts/package/zonapp-validator/"
 API_CONTRACT = PUBLIC + "api-contract-v1.json"
 
@@ -36,6 +37,8 @@ def import_sources(api, api_ref, kit, kit_ref):
     files = {API_CONTRACT: contract}
     for path in git(api, "ls-tree", "-r", "--name-only", api_rev, "openapi/api-contracts/v1").decode().splitlines():
         files[PUBLIC + path.removeprefix("openapi/")] = git(api, "show", f"{api_rev}:{path}")
+    for name in ("spec.mjs", "lib.mjs"):
+        files[API_TOOLS + name] = git(api, "show", f"{api_rev}:scripts/api-contract/{name}")
     for name in ("kit.mjs", "manifest.schema.json"):
         files[VALIDATOR + name] = git(kit, "show", f"{kit_rev}:{name}")
     lock = {
@@ -61,9 +64,9 @@ def verify():
         if not re.fullmatch(r"[0-9a-f]{40}", lock[key]["revision"]):
             raise ValueError(f"invalid source revision for {key}")
     for name, expected in lock["files"].items():
-        if not name.startswith((PUBLIC, VALIDATOR)) or ".." in Path(name).parts or digest((ROOT / name).read_bytes()) != expected:
+        if not name.startswith((PUBLIC, VALIDATOR, API_TOOLS)) or ".." in Path(name).parts or digest((ROOT / name).read_bytes()) != expected:
             raise ValueError(f"developer input differs from its committed pin: {name}")
-    expected_files = {API_CONTRACT, VALIDATOR + "kit.mjs", VALIDATOR + "manifest.schema.json"}
+    expected_files = {API_CONTRACT, API_TOOLS + "spec.mjs", API_TOOLS + "lib.mjs", VALIDATOR + "kit.mjs", VALIDATOR + "manifest.schema.json"}
     expected_files.update(path.relative_to(ROOT).as_posix() for path in (ROOT / PUBLIC / "api-contracts/v1").rglob("*") if path.is_file())
     if expected_files != set(lock["files"]):
         raise ValueError("missing or unexpected developer input files")

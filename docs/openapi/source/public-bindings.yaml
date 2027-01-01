@@ -1,0 +1,636 @@
+discoverCustomerOfferings:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/offerings
+createCustomerOrder:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/orders
+getCustomerOrder:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/orders/
+cancelCustomerChangedWaterOrder:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/orders/
+listCustomerAdvertisements:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/advertisements
+getCustomerAdvertisementImage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/advertisements/
+getCustomerAuthCapabilities:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/auth/capabilities
+createCustomerOTPChallenge:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/auth/otp/challenges
+verifyCustomerOTP:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/auth/otp/verify
+getCustomerSession:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/auth/session
+logoutCustomer:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/auth/logout
+findNearbyOnboardingZones:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/nearby
+listCustomerMemberships:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/memberships
+requestCustomerZoneMembership:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/join
+requestCustomerZoneCreation:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/zone-requests
+listGeoZones:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: GET /api/v1/geo/zones
+  upstreamPath: /api/v1/geo/zones
+searchGeoZones:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: GET /api/v1/geo/zones/search
+  upstreamPath: /api/v1/geo/zones/search
+deleteGeoZone:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: DELETE /api/v1/geo/zones/{id}
+  upstreamPath: /api/v1/geo/zones/{id}
+listGeoSnapshots:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: GET /api/v1/geo/snapshots
+  upstreamPath: /api/v1/geo/snapshots
+exportGeoSnapshot:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: POST /api/v1/geo/snapshots/export
+  upstreamPath: /api/v1/geo/snapshots/export
+deleteGeoSnapshot:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: DELETE /api/v1/geo/snapshots/{id}
+  upstreamPath: /api/v1/geo/snapshots/{id}
+loadGeoSnapshot:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: POST /api/v1/geo/snapshots/{id}/load
+  upstreamPath: /api/v1/geo/snapshots/{id}/load
+saveGeoZone:
+  implementation:
+    file: services/controlplane/internal/geodata/handler.go
+    registration: POST /api/v1/geo/editor/rpc/save_zone
+  upstreamPath: /api/v1/geo/editor/rpc/save_zone
+getHostInfo:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/info
+  upstreamPath: /internal/v1/host/info
+getHostStats:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/stats
+  upstreamPath: /internal/v1/host/stats
+getHostHealth:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/health
+  upstreamPath: /internal/v1/host/health
+getHostWifi:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/wifi
+  upstreamPath: /internal/v1/host/wifi
+applyHostWifi:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: PUT /internal/v1/host/wifi
+  upstreamPath: /internal/v1/host/wifi
+enableHostWifi:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: PUT /internal/v1/host/wifi/enable
+  upstreamPath: /internal/v1/host/wifi/enable
+scanHostWifi:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/wifi/scan
+  upstreamPath: /internal/v1/host/wifi/scan
+getHostWifiAP:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/wifi-ap
+  upstreamPath: /internal/v1/host/wifi-ap
+applyHostWifiAP:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: PUT /internal/v1/host/wifi-ap
+  upstreamPath: /internal/v1/host/wifi-ap
+getHostMDNS:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: GET /internal/v1/host/mdns
+  upstreamPath: /internal/v1/host/mdns
+applyHostMDNS:
+  implementation:
+    file: services/hostagent/internal/httpapi/handler.go
+    registration: PUT /internal/v1/host/mdns
+  upstreamPath: /internal/v1/host/mdns
+listCustomerMenus:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/menus
+readOfferingCart:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/cart
+changeOfferingCart:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/cart
+listCustomerPurchases:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/purchases
+saveCustomerOrderFeedback:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/purchases
+checkoutOfferingCart:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/purchases
+getProviderMenu:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-items
+saveProviderMenuItem:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-items
+listProviderWork:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/work
+updateProviderWork:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/work
+getCustomerWaterKhata:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/water-khata
+getProviderWaterKhata:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-khata
+recordProviderWaterCanReturn:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-khata
+recordProviderWaterKhataPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-khata
+getProviderWaterKhataOverview:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-khata/overview
+listProviderPricingCustomers:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/pricing-customers
+getProviderMenuPricing:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-pricing
+setProviderMenuPricing:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-pricing
+listProviderMenuZonityPrices:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-zonity-prices
+findProviderMenuZonities:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-zonities
+getProviderZonityCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/zonity-coverage
+setProviderZonityCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/zonity-coverage
+getProviderWaterSchedule:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-schedule
+saveProviderWaterSchedule:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-schedule
+getProviderWaterDeliveryDay:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-delivery-day
+changeProviderWaterDayWindow:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-delivery-day
+deleteProviderMenuProduct:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-products
+saveProviderMenuProduct:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/menu-products
+listOfficeZonities:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office
+setUpZonityOffice:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/setup
+appointZonityOfficeMember:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/members
+getOperatorZonityOffice:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zonity-office
+  upstreamPath: /api/operator/v1/providers/zonity-office
+manageOperatorZonityOffice:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zonity-office
+  upstreamPath: /api/operator/v1/providers/zonity-office
+listOperatorZonityAdministrators:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zonity-administrators
+  upstreamPath: /api/operator/v1/providers/zonity-administrators
+assignOperatorZonityAdministrator:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zonity-administrators
+  upstreamPath: /api/operator/v1/providers/zonity-administrators
+getOperatorOverview:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/overview
+  upstreamPath: /api/operator/v1/overview
+listOperatorProviders:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers
+  upstreamPath: /api/operator/v1/providers
+listOperatorOfferingAccessRequests:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offering-access-requests
+  upstreamPath: /api/operator/v1/offering-access-requests
+reviewOperatorOfferingAccessRequest:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offering-access-requests/
+  upstreamPath: /api/operator/v1/offering-access-requests/{id}
+listOperatorOfferingCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offering-coverage/
+  upstreamPath: /api/operator/v1/offering-coverage/{offeringID}
+removeOperatorCoverageRestriction:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offering-coverage/
+  upstreamPath: /api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}
+restrictOperatorOfferingCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offering-coverage/
+  upstreamPath: /api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}
+listOfferingCatalog:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offerings
+  upstreamPath: /api/operator/v1/offerings
+updateOfferingCatalog:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/offerings
+  upstreamPath: /api/operator/v1/offerings
+listOperatorAdvertisements:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements
+  upstreamPath: /api/operator/v1/advertisements
+createOperatorAdvertisement:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements
+  upstreamPath: /api/operator/v1/advertisements
+getOperatorAdvertisement:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements/
+  upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+updateOperatorAdvertisement:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements/
+  upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+deleteOperatorAdvertisement:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements/
+  upstreamPath: /api/operator/v1/advertisements/{advertisementID}
+getOperatorAdvertisementImage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements/
+  upstreamPath: /api/operator/v1/advertisements/{advertisementID}/image
+replaceOperatorAdvertisementImage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/advertisements/
+  upstreamPath: /api/operator/v1/advertisements/{advertisementID}/image
+listOperatorZonityAdvertisements:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/zonities/
+  upstreamPath: /api/operator/v1/zonities/{zonityID}/advertisements
+replaceOperatorZonityAdvertisements:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/zonities/
+  upstreamPath: /api/operator/v1/zonities/{zonityID}/advertisements
+sendOperatorZonityOnboarding:
+  implementation:
+    file: services/channel-integration/internal/outreach/handler.go
+    registration: POST /internal/v1/channel/outreach/operator
+  upstreamPath: /internal/v1/channel/outreach/operator
+getCustomerPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/payments/
+startCustomerPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/payments/
+reportCustomerPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/payments/
+getCustomerPaymentQR:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/payments/
+openCustomerWaterPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/water-khata/payment-context
+openProviderWaterPayment:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/water-khata/payment-context
+providerListPaymentOptions:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerSavePaymentOption:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerListPaymentContexts:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerListPaymentCredits:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerImportPaymentCredits:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerGetPaymentContext:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerRecordPaymentReceipt:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerConfirmPaymentReceipt:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerMatchPaymentCredit:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerReversePaymentReceipt:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerGetPaymentHistory:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+providerGetPaymentEvidence:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/payments/
+getProviderAuthCapabilities:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/auth/capabilities
+createProviderOTPChallenge:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/auth/otp/challenges
+verifyProviderOTP:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/auth/otp/verify
+getProviderSession:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/auth/session
+logoutProvider:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/auth/logout
+getProviderContext:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/me
+listEligibleProviderZonities:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/eligible-zonities
+listProviderProfiles:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers
+createProviderProfile:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers
+getProviderProfile:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+updateProviderProfile:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+getProviderSettings:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+updateProviderSettings:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+listProviderMembers:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+addProviderMember:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+listBusinessTools:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/tools
+listProviderTools:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+setProviderTool:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/provider/providers/
+listProviderOperatorOfferings:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/operator-offerings
+listProviderOrderStatistics:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/order-statistics
+listProviderOfferingAccess:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offering-access/
+setProviderOfferingAccess:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offering-access/
+requestProviderOfferingAccess:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/operator-offerings/
+listProviderConfigurations:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+createProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+getProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+updateProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+publishProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+archiveProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+draftProviderConfiguration:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+listConfigurationCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+addConfigurationCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+deleteConfigurationCoverage:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/offering/offerings/
+getProviderAPIRelease:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/provider/v1/release
+getOfferingAPIRelease:
+  implementation:
+    file: services/offering-svc/internal/httpapi/handler.go
+    registration: /api/offering/v1/release
+getOperatorUnitDirectory:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/unit-directory
+  upstreamPath: /api/operator/v1/providers/unit-directory
+publishOperatorUnitDirectory:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/unit-directory
+  upstreamPath: /api/operator/v1/providers/unit-directory
+getOfficeUnitDirectory:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/unit-directory
+publishOfficeUnitDirectory:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/unit-directory
+getMemberUnitDirectory:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/units
+selectMemberUnit:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/units
+reportMissingMemberUnit:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/units

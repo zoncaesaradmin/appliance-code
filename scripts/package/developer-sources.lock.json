@@ -1,13 +1,13 @@
 {
   "api": {
     "repository": "zoncaesaradmin/zon-api",
-    "revision": "0a86a229bd654113233caa2f4ec06fa4354576c8",
+    "revision": "df948e9e0825e360405d615869879de3250ca36d",
     "version": "0.1.0"
   },
   "kit": {
     "repository": "zoncaesaradmin/zonapp-kit",
-    "revision": "686ed477fc1142138bb6365de2c963a963ecb3a1",
-    "version": "1.0.41"
+    "revision": "5ec2c3ade4b7af7214737455399d1b1f59398b73",
+    "version": "1.0.42"
   },
   "files": {
     "docs/openapi/public/api-contract-v1.json": "65dc37e5856059f972f7fb4b1e8cbe2431009eb5448be6a92239e37c4508e24c",
@@ -23,6 +23,8 @@
     "docs/openapi/public/api-contracts/v1/operator.openapi.json": "bf805baef621242ea8c33e77c77fe8ad1c7e75df9d728d52ad58599a795d7bca",
     "docs/openapi/public/api-contracts/v1/platform.openapi.json": "03d708c2dcb1570ef1136842d08f12e87a01ea112a6d572d03214a3543383299",
     "docs/openapi/public/api-contracts/v1/provider.openapi.json": "fd310048854b1a0a11f3453e4eb2a4a6e6fe190fdc3adaaf9212e21d10a6af3c",
+    "scripts/api-contract/zon-api/lib.mjs": "81db0ca974b84d038a0970b5237ec84b2932526149cbd65d3eb2888d456ca6f0",
+    "scripts/api-contract/zon-api/spec.mjs": "8ac53afd6705b938fe1eb50b0bc7d43173abd4df8109dc59ee8b175db418d2bd",
     "scripts/package/zonapp-validator/kit.mjs": "0acbdc243a4799378fd5b6b993e9861b26686c693e975e59608f71c0c10626ba",
     "scripts/package/zonapp-validator/manifest.schema.json": "10bea9b2b04b0ef208c326cba8014d7144b66758608fe50f633b2ddd5298ee3a"
   }

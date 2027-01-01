@@ -1,5109 +1,1398 @@
-{
-  "paths": {
-    "/api/offering/v1/payments/{context_id}": {
-      "get": {
-        "operationId": "getCustomerPayment",
-        "summary": "Read customer payment",
-        "security": [
-          {
-            "customerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "customer"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/api/offering/v1/payments/{context_id}/start": {
-      "post": {
-        "operationId": "startCustomerPayment",
-        "summary": "Start UPI payment",
-        "security": [
-          {
-            "customerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentStartedReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "customer"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentStartInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/offering/v1/payments/{context_id}/report": {
-      "post": {
-        "operationId": "reportCustomerPayment",
-        "summary": "Report UPI payment evidence",
-        "security": [
-          {
-            "customerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "customer"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentReportInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/offering/v1/payments/{context_id}/qr": {
-      "get": {
-        "operationId": "getCustomerPaymentQR",
-        "summary": "Read reusable provider QR",
-        "security": [
-          {
-            "customerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "customer"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "option_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/api/offering/v1/water-khata/payment-context": {
-      "post": {
-        "operationId": "openCustomerWaterPayment",
-        "summary": "Open Water Can payment context",
-        "security": [
-          {
-            "customerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentContext"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "customer"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/water-khata/payment-context"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaterPaymentContextInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/water-khata/payment-context": {
-      "post": {
-        "operationId": "openProviderWaterPayment",
-        "summary": "Open Water Can payment context",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentContext"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/water-khata/payment-context"
-          },
-          "capabilities": [
-            "commerce"
-          ]
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaterPaymentContextInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/options": {
-      "get": {
-        "operationId": "providerListPaymentOptions",
-        "summary": "List receiving options",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentOption"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      },
-      "post": {
-        "operationId": "providerSavePaymentOption",
-        "summary": "Save receiving option",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentOption"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentOptionInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts": {
-      "get": {
-        "operationId": "providerListPaymentContexts",
-        "summary": "List collection requests",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentContext"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/api/provider/v1/offering/payments/credits": {
-      "get": {
-        "operationId": "providerListPaymentCredits",
-        "summary": "List imported credits",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentCredit"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      },
-      "post": {
-        "operationId": "providerImportPaymentCredits",
-        "summary": "Import incoming credit report",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentCredit"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentImportInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}": {
-      "get": {
-        "operationId": "providerGetPaymentContext",
-        "summary": "Read collection request",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/record": {
-      "post": {
-        "operationId": "providerRecordPaymentReceipt",
-        "summary": "Record provider payment receipt",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentRecordInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/confirm": {
-      "post": {
-        "operationId": "providerConfirmPaymentReceipt",
-        "summary": "Confirm customer payment",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentConfirmInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/match": {
-      "post": {
-        "operationId": "providerMatchPaymentCredit",
-        "summary": "Match incoming credit",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentCredit"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentMatchInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/reverse": {
-      "post": {
-        "operationId": "providerReversePaymentReceipt",
-        "summary": "Record payment reversal",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentReverseInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/history": {
-      "get": {
-        "operationId": "providerGetPaymentHistory",
-        "summary": "Read payment audit history",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentEvent"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "receipt_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/api/provider/v1/offering/payments/contexts/{context_id}/evidence": {
-      "get": {
-        "operationId": "providerGetPaymentEvidence",
-        "summary": "Read payment screenshot",
-        "security": [
-          {
-            "providerSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "image/jpeg": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "image/webp": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "public",
-          "audiences": [
-            "provider"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/provider/v1/offering/payments/"
-          },
-          "capabilities": [
-            "provider-management"
-          ]
-        },
-        "parameters": [
-          {
-            "name": "provider_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "receipt_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/options": {
-      "get": {
-        "operationId": "appListPaymentOptions",
-        "summary": "List receiving options",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentOption"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        }
-      },
-      "post": {
-        "operationId": "appSavePaymentOption",
-        "summary": "Save receiving option",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentOption"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentOptionInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts": {
-      "get": {
-        "operationId": "appListPaymentContexts",
-        "summary": "List collection requests",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentContext"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/credits": {
-      "get": {
-        "operationId": "appListPaymentCredits",
-        "summary": "List imported credits",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentCredit"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        }
-      },
-      "post": {
-        "operationId": "appImportPaymentCredits",
-        "summary": "Import incoming credit report",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentCredit"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentImportInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}": {
-      "get": {
-        "operationId": "appGetPaymentContext",
-        "summary": "Read collection request",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/record": {
-      "post": {
-        "operationId": "appRecordPaymentReceipt",
-        "summary": "Record provider payment receipt",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentRecordInput"
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "recordLegacyAppPaymentReceipt",
-        "summary": "Adapt a legacy externally recorded receipt",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentRecordInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/confirm": {
-      "post": {
-        "operationId": "appConfirmPaymentReceipt",
-        "summary": "Confirm customer payment",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentConfirmInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/match": {
-      "post": {
-        "operationId": "appMatchPaymentCredit",
-        "summary": "Match incoming credit",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentCredit"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentMatchInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/reverse": {
-      "post": {
-        "operationId": "appReversePaymentReceipt",
-        "summary": "Record payment reversal",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentReverseInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/history": {
-      "get": {
-        "operationId": "appGetPaymentHistory",
-        "summary": "Read payment audit history",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentEvent"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "receipt_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/internal/v1/zonapps/payments/provider/contexts/{context_id}/evidence": {
-      "get": {
-        "operationId": "appGetPaymentEvidence",
-        "summary": "Read payment screenshot",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "image/jpeg": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "image/webp": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "context_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "receipt_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/internal/v1/zonapps/payments/open": {
-      "post": {
-        "operationId": "openAppPaymentContext",
-        "summary": "Open app-authorized payment request",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentContext"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppPaymentOpenInput"
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "openLegacyAppPaymentContext",
-        "summary": "Adapt a legacy externally recorded receipt",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentContext"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppPaymentOpenInput"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/internal/v1/zonapps/payments/resolve": {
-      "get": {
-        "operationId": "resolveAppPaymentContext",
-        "summary": "Resolve app payment context",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "receipts": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PaymentReceipt"
-                      }
-                    },
-                    "context": {
-                      "$ref": "#/components/schemas/PaymentContext"
-                    },
-                    "options": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/PaymentOption"
-                      }
-                    }
-                  },
-                  "required": [
-                    "receipts"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "business_ref",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "customer_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "payee_kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "payee_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
-    "/internal/v1/zonapps/payments/effects": {
-      "get": {
-        "operationId": "listAppPaymentEffects",
-        "summary": "Read durable app payment receipt effects",
-        "security": [
-          {
-            "providerAppGrant": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful payment operation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AppPaymentReceipt"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Payment request rejected or unavailable.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-zon": {
-          "owner": "offering-svc",
-          "visibility": "private",
-          "audiences": [
-            "service"
-          ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/payment_app_context.go",
-            "registration": "/internal/v1/zonapps/payments/"
-          }
-        },
-        "parameters": [
-          {
-            "name": "business_ref",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ]
-      }
-    }
-  },
-  "components": {
-    "schemas": {
-      "PaymentOption": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "apps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "recipient_name",
-          "upi_id",
-          "apps",
-          "enabled",
-          "revision"
-        ]
-      },
-      "PaymentOptionInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "apps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "qr_image": {
-            "type": "string",
-            "description": "Base64-encoded QR image."
-          },
-          "inspect_only": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "label",
-          "recipient_name",
-          "upi_id",
-          "apps",
-          "enabled",
-          "revision"
-        ]
-      },
-      "PaymentPayable": {
-        "type": "object",
-        "properties": {
-          "payee_kind": {
-            "type": "string",
-            "enum": [
-              "provider",
-              "office"
-            ]
-          },
-          "payee_id": {
-            "type": "string"
-          },
-          "app": {
-            "type": "string"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "due_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "partial": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "payee_kind",
-          "payee_id",
-          "app",
-          "business_ref",
-          "customer_id",
-          "purpose",
-          "payee_name",
-          "due_minor",
-          "partial"
-        ]
-      },
-      "PaymentContext": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "payee_kind": {
-            "type": "string",
-            "enum": [
-              "provider",
-              "office"
-            ]
-          },
-          "payee_id": {
-            "type": "string"
-          },
-          "app": {
-            "type": "string"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "due_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "partial": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "payee_kind",
-          "payee_id",
-          "app",
-          "business_ref",
-          "customer_id",
-          "purpose",
-          "payee_name",
-          "due_minor",
-          "partial"
-        ]
-      },
-      "PaymentReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "context_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "cash",
-              "upi",
-              "external"
-            ]
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "started",
-              "reported",
-              "confirmed",
-              "reversed"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "provider"
-            ]
-          },
-          "initiated_by": {
-            "type": "string"
-          },
-          "initiated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "confirmed_by": {
-            "type": "string"
-          },
-          "confirmation": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "has_evidence": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "context_id",
-          "amount_minor",
-          "method",
-          "state",
-          "origin",
-          "initiated_by",
-          "initiated_at",
-          "has_evidence"
-        ]
-      },
-      "PaymentStartedReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "context_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "cash",
-              "upi",
-              "external"
-            ]
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "started",
-              "reported",
-              "confirmed",
-              "reversed"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "provider"
-            ]
-          },
-          "initiated_by": {
-            "type": "string"
-          },
-          "initiated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "confirmed_by": {
-            "type": "string"
-          },
-          "confirmation": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "has_evidence": {
-            "type": "boolean"
-          },
-          "upi_uri": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "context_id",
-          "amount_minor",
-          "method",
-          "state",
-          "origin",
-          "initiated_by",
-          "initiated_at",
-          "has_evidence",
-          "upi_uri"
-        ]
-      },
-      "PaymentView": {
-        "type": "object",
-        "properties": {
-          "context": {
-            "$ref": "#/components/schemas/PaymentContext"
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentOption"
-            }
-          },
-          "receipts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentReceipt"
-            }
-          }
-        },
-        "required": [
-          "context",
-          "options",
-          "receipts"
-        ]
-      },
-      "PaymentStartInput": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          }
-        },
-        "required": [
-          "key",
-          "option_id",
-          "amount_minor"
-        ]
-      },
-      "PaymentReportInput": {
-        "type": "object",
-        "properties": {
-          "receipt_id": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "image": {
-            "type": "string",
-            "description": "Base64-encoded payment screenshot."
-          },
-          "image_type": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "receipt_id"
-        ]
-      },
-      "PaymentRecordInput": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "cash",
-              "upi",
-              "external"
-            ]
-          },
-          "reference": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "key",
-          "amount_minor",
-          "method"
-        ]
-      },
-      "PaymentConfirmInput": {
-        "type": "object",
-        "properties": {
-          "receipt_id": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "receipt_id"
-        ]
-      },
-      "PaymentMatchInput": {
-        "type": "object",
-        "properties": {
-          "receipt_id": {
-            "type": "string"
-          },
-          "credit_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "receipt_id",
-          "credit_id"
-        ]
-      },
-      "PaymentReverseInput": {
-        "type": "object",
-        "properties": {
-          "receipt_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "receipt_id"
-        ]
-      },
-      "PaymentCredit": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "receipt_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "option_id",
-          "reference",
-          "amount_minor",
-          "received_at"
-        ]
-      },
-      "PaymentImportInput": {
-        "type": "object",
-        "properties": {
-          "option_id": {
-            "type": "string"
-          },
-          "csv": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "option_id",
-          "csv"
-        ]
-      },
-      "PaymentEvent": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "actor": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "kind",
-          "actor",
-          "source",
-          "at"
-        ]
-      },
-      "WaterPaymentContextInput": {
-        "type": "object",
-        "properties": {
-          "provider_id": {
-            "type": "string"
-          },
-          "order_id": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider_id"
-        ]
-      },
-      "AppPaymentReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "context_id": {
-            "type": "string"
-          },
-          "amount_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "cash",
-              "upi",
-              "external"
-            ]
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "upi_id": {
-            "type": "string"
-          },
-          "recipient_name": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "started",
-              "reported",
-              "confirmed",
-              "reversed"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "provider"
-            ]
-          },
-          "initiated_by": {
-            "type": "string"
-          },
-          "initiated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "confirmed_by": {
-            "type": "string"
-          },
-          "confirmation": {
-            "type": "string"
-          },
-          "received_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "has_evidence": {
-            "type": "boolean"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "context_id",
-          "amount_minor",
-          "method",
-          "state",
-          "origin",
-          "initiated_by",
-          "initiated_at",
-          "has_evidence",
-          "business_ref",
-          "customer_id"
-        ]
-      },
-      "AppPaymentOpenInput": {
-        "type": "object",
-        "properties": {
-          "payee_kind": {
-            "type": "string",
-            "enum": [
-              "provider",
-              "office"
-            ]
-          },
-          "payee_id": {
-            "type": "string"
-          },
-          "business_ref": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "due_minor": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "partial": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "payee_kind",
-          "payee_id",
-          "business_ref",
-          "customer_id",
-          "purpose",
-          "payee_name",
-          "due_minor",
-          "partial"
-        ]
-      }
-    }
-  }
-}
+paths:
+  /internal/v1/zonapps/payments/provider/options:
+    get:
+      operationId: appListPaymentOptions
+      summary: List receiving options
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentOption'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+    post:
+      operationId: appSavePaymentOption
+      summary: Save receiving option
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOption'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentOptionInput'
+  /internal/v1/zonapps/payments/provider/contexts:
+    get:
+      operationId: appListPaymentContexts
+      summary: List collection requests
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentContext'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+  /internal/v1/zonapps/payments/provider/credits:
+    get:
+      operationId: appListPaymentCredits
+      summary: List imported credits
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentCredit'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+    post:
+      operationId: appImportPaymentCredits
+      summary: Import incoming credit report
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentCredit'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentImportInput'
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}:
+    get:
+      operationId: appGetPaymentContext
+      summary: Read collection request
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentView'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/record:
+    post:
+      operationId: appRecordPaymentReceipt
+      summary: Record provider payment receipt
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRecordInput'
+    patch:
+      operationId: recordLegacyAppPaymentReceipt
+      summary: Adapt a legacy externally recorded receipt
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRecordInput'
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/confirm:
+    post:
+      operationId: appConfirmPaymentReceipt
+      summary: Confirm customer payment
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentConfirmInput'
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/match:
+    post:
+      operationId: appMatchPaymentCredit
+      summary: Match incoming credit
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentCredit'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMatchInput'
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/reverse:
+    post:
+      operationId: appReversePaymentReceipt
+      summary: Record payment reversal
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReverseInput'
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/history:
+    get:
+      operationId: appGetPaymentHistory
+      summary: Read payment audit history
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentEvent'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: receipt_id
+          in: query
+          required: true
+          schema:
+            type: string
+  /internal/v1/zonapps/payments/provider/contexts/{context_id}/evidence:
+    get:
+      operationId: appGetPaymentEvidence
+      summary: Read payment screenshot
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: context_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: receipt_id
+          in: query
+          required: true
+          schema:
+            type: string
+  /internal/v1/zonapps/payments/open:
+    post:
+      operationId: openAppPaymentContext
+      summary: Open app-authorized payment request
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentContext'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppPaymentOpenInput'
+    patch:
+      operationId: openLegacyAppPaymentContext
+      summary: Adapt a legacy externally recorded receipt
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentContext'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppPaymentOpenInput'
+  /internal/v1/zonapps/payments/resolve:
+    get:
+      operationId: resolveAppPaymentContext
+      summary: Resolve app payment context
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentReceipt'
+                  context:
+                    $ref: '#/components/schemas/PaymentContext'
+                  options:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentOption'
+                required:
+                  - receipts
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: business_ref
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: customer_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: payee_kind
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: payee_id
+          in: query
+          required: false
+          schema:
+            type: string
+  /internal/v1/zonapps/payments/effects:
+    get:
+      operationId: listAppPaymentEffects
+      summary: Read durable app payment receipt effects
+      security:
+        - providerAppGrant: []
+      responses:
+        '200':
+          description: Successful payment operation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppPaymentReceipt'
+        '400':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Payment request rejected or unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      x-zon:
+        owner: offering-svc
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        implementation:
+          file: services/offering-svc/internal/httpapi/payment_app_context.go
+          registration: /internal/v1/zonapps/payments/
+      parameters:
+        - name: business_ref
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+components:
+  schemas:
+    PaymentPayable:
+      type: object
+      properties:
+        payee_kind:
+          type: string
+          enum:
+            - provider
+            - office
+        payee_id:
+          type: string
+        app:
+          type: string
+        business_ref:
+          type: string
+        customer_id:
+          type: string
+        purpose:
+          type: string
+        payee_name:
+          type: string
+        due_minor:
+          type: integer
+          format: int64
+        partial:
+          type: boolean
+      required:
+        - payee_kind
+        - payee_id
+        - app
+        - business_ref
+        - customer_id
+        - purpose
+        - payee_name
+        - due_minor
+        - partial
+    AppPaymentReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+        context_id:
+          type: string
+        amount_minor:
+          type: integer
+          format: int64
+        method:
+          type: string
+          enum:
+            - cash
+            - upi
+            - external
+        option_id:
+          type: string
+        upi_id:
+          type: string
+        recipient_name:
+          type: string
+        state:
+          type: string
+          enum:
+            - started
+            - reported
+            - confirmed
+            - reversed
+        origin:
+          type: string
+          enum:
+            - customer
+            - provider
+        initiated_by:
+          type: string
+        initiated_at:
+          type: string
+          format: date-time
+        reference:
+          type: string
+        confirmed_by:
+          type: string
+        confirmation:
+          type: string
+        received_at:
+          type: string
+          format: date-time
+        confirmed_at:
+          type: string
+          format: date-time
+        has_evidence:
+          type: boolean
+        business_ref:
+          type: string
+        customer_id:
+          type: string
+      required:
+        - id
+        - context_id
+        - amount_minor
+        - method
+        - state
+        - origin
+        - initiated_by
+        - initiated_at
+        - has_evidence
+        - business_ref
+        - customer_id
+    AppPaymentOpenInput:
+      type: object
+      properties:
+        payee_kind:
+          type: string
+          enum:
+            - provider
+            - office
+        payee_id:
+          type: string
+        business_ref:
+          type: string
+        customer_id:
+          type: string
+        purpose:
+          type: string
+        payee_name:
+          type: string
+        due_minor:
+          type: integer
+          format: int64
+        partial:
+          type: boolean
+      required:
+        - payee_kind
+        - payee_id
+        - business_ref
+        - customer_id
+        - purpose
+        - payee_name
+        - due_minor
+        - partial

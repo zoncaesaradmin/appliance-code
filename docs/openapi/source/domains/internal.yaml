@@ -18,7 +18,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [operator_account_id, provider_count]
+                required:
+                  - operator_account_id
+                  - provider_count
                 properties:
                   operator_account_id:
                     type: string
@@ -38,7 +40,8 @@ paths:
       x-zon:
         owner: provider-svc
         visibility: private
-        audiences: [service]
+        audiences:
+          - service
         permissions: []
         implementation:
           file: services/provider-svc/internal/httpapi/handler.go
