@@ -2,7 +2,11 @@
 # One instrumented run includes unit + integration tests; profiles are never
 # concatenated or averaged. Artifacts live outside all module clean paths.
 set -euo pipefail
-repo=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+# The outer verification holds the report lock through any nested coverage gate.
+if [[ ${VERIFICATION_RETENTION_ROOT:-} != "$repo" ]]; then
+  exec python3 "$repo/scripts/verification-retention.py" run bash "$repo/scripts/coverage-go.sh" "$@"
+fi
 module=${1:?module directory required}
 suite=${2:-unit}
 case "$suite" in unit|integration) ;; *) echo "invalid coverage suite: $suite" >&2; exit 2;; esac

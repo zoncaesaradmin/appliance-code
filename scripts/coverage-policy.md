@@ -1,10 +1,14 @@
 # Local API verification and coverage
 
 `make verify` runs the platform checks without containers or K3s.
-`make api-contract` installs the platform's locked contract tooling and the kit's
-locked YAML parser for the associated checks. The standalone `appliance-ui`
-`make verify` checks the generated TypeScript, React coverage and Go UI server. Avoid running `npm ci` in the same package
-directory while its modules are in use.
+`make api-contract` installs the pinned Zon API tooling for its checks and
+removes its local `node_modules` when finished, including on failure.
+`make verify-api` shares one installation across its nested verification and
+exchange checks and removes it when the full gate exits. A checkout-local lock
+serializes toolchain installations. For direct contract commands use
+`python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs ...`.
+The standalone `appliance-ui` `make verify` checks the generated TypeScript,
+React coverage and Go UI server.
 
 `make verify-api` is the full local API gate for source qualification. Developer
 release entrypoints invoke it only when `--verify-local` is explicitly requested;
@@ -34,7 +38,16 @@ once in the statement denominator; inconsistent block sizes fail.
 
 Reports live under root `.run/verification`, outside module clean paths. Each Go
 report retains raw profiles, test events/counts, package/function summaries, HTML,
-toolchain and revision/worktree metadata. Coverage producers capture `workspace.json` using the same content fingerprint before
+toolchain and revision/worktree metadata. Automatic retention runs when coverage
+or the full API verification finishes, keeping the three newest reports for each
+module and suite, the three newest successful API runs, and the newest failed
+or interrupted API run. All coverage directories referenced by retained API
+indices are preserved, along with manually collected evidence. A shared
+verification lock defers cleanup while any report producer or API gate is
+active. Export evidence required beyond this retention window to a separate
+artifact location. To preview manual cleanup, run
+`python3 scripts/verification-retention.py prune --dry-run`; omit `--dry-run`
+to apply it. Coverage producers capture `workspace.json` using the same content fingerprint before
 testing, verify it afterward, and the gate compares it with the current workspace.
 This identity includes tracked and nonignored untracked content, paths, deletions,
 symlink targets and executable bits. Versioned and nonignored new vendored Go

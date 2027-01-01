@@ -30,7 +30,7 @@ NDJSON exchanges from `apiverify` and owner `testdb.TraceHTTP` tests. Use one fi
 per suite/process; retain it outside clean paths. Each record includes method,
 actual URI (including query), status, headers and JSON bodies. Credentials are
 redacted before writing. Feed the result to
-`node scripts/api-contract.mjs exchanges <file>` from the repository root.
+`python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs exchanges <file>` from the repository root.
 Non-JSON bodies are represented by an omission marker, not guessed JSON.
 
 `apiverify.Client` is the reusable external client. `HTTPClient()` lets the

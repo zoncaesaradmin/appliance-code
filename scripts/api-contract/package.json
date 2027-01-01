@@ -1,5 +1,5 @@
 {
-  "name": "appliance-api-contract-tools",
+  "name": "zon-api-contract-tools",
   "private": true,
   "devDependencies": {
     "@redocly/ajv": "8.11.2",

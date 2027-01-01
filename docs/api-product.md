@@ -10,8 +10,15 @@ and verification lanes are recorded in the
 The public API contract is maintained in the independent `zon-api` repository. The
 reviewed API and Zonapp Kit commits are imported with
 `python3 scripts/developer-sources.py import ../zon-api ../zonapp-kit-src`.
-The imported public artifacts and app validator are pinned by
-`scripts/package/developer-sources.lock.json`.
+The imported public artifacts, shared API validation tools, and app validator
+are pinned by `scripts/package/developer-sources.lock.json`. Zon API also owns
+the npm toolchain manifest and lockfile. The importer copies both files into
+`scripts/api-contract/` at the same reviewed API revision. Dependency upgrades
+are made in Zon API and imported together with the contract. The appliance
+retains its private composition, route, scenario and provider-settings checks.
+Its local npm installation uses the pinned toolchain and can run without a
+sibling Zon API checkout. Verification and generation commands install the
+toolchain for their duration and remove `node_modules` on exit.
 
 The appliance composes the imported public contract with private operations and
 components in `docs/openapi/source/domains/` and `source/shared.yaml`. The
@@ -25,8 +32,7 @@ the authoritative runtime still enforces authentication and resource ownership.
 Run these commands from the appliance-code root:
 
 ```sh
-npm ci --prefix scripts/api-contract
-node scripts/api-contract.mjs bundle
+python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs bundle
 make api-contract
 ```
 

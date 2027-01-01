@@ -1,5 +1,4 @@
 BACKEND_DIR := services/controlplane
-API_CONTRACT_TOOLS_DIR := scripts/api-contract
 HOST_AGENT_SERVICE_DIR := services/hostagent
 SDK_DIR     := sdk/golang/applianceclient
 GEOSNAPSHOT_SDK_DIR := sdk/golang/geosnapshot
@@ -879,11 +878,10 @@ test-foundation-integration:
 
 .PHONY: api-contract verify-api test-api-workflows test-coverage-tools mini-app-kit
 api-contract:
-	npm ci --prefix "$(API_CONTRACT_TOOLS_DIR)" --no-audit --no-fund
-	node --test scripts/api-contract/*.test.mjs
-	node scripts/api-contract.mjs check
-	node --test scripts/check-offering-api.test.mjs
-	node scripts/check-offering-api.mjs
+	python3 scripts/run-api-contract-tools.py bash -ec 'node --test scripts/api-contract/*.test.mjs; \
+		node scripts/api-contract.mjs check; \
+		node --test scripts/check-offering-api.test.mjs; \
+		node scripts/check-offering-api.mjs'
 
 ## mini-app-kit: compatibility entrypoint for the independent Zonapp Kit release.
 ZONAPP_KIT_SOURCE ?= $(abspath ../zonapp-kit-src)

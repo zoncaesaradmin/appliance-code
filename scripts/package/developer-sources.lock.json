@@ -23,6 +23,8 @@
     "docs/openapi/public/api-contracts/v1/operator.openapi.json": "1465be206049dc11f3c6f197fff0811bfd92025125be916ededd2ad14ed2e1cb",
     "docs/openapi/public/api-contracts/v1/platform.openapi.json": "1d80cfac6cb6f2b645485a315f35e51270867c6d48746ac7956fe055d3813010",
     "docs/openapi/public/api-contracts/v1/provider.openapi.json": "fd310048854b1a0a11f3453e4eb2a4a6e6fe190fdc3adaaf9212e21d10a6af3c",
+    "scripts/api-contract/package-lock.json": "dd5f3f75a31c37539e87621586e6faa80775eabdd37aae054d8a4391a08af573",
+    "scripts/api-contract/package.json": "f13d9d9a14f1c289cca71fa2a4217ac063025c49b0499fee9ad37ee17e89abd0",
     "scripts/api-contract/zon-api/lib.mjs": "81db0ca974b84d038a0970b5237ec84b2932526149cbd65d3eb2888d456ca6f0",
     "scripts/api-contract/zon-api/spec.mjs": "8ac53afd6705b938fe1eb50b0bc7d43173abd4df8109dc59ee8b175db418d2bd",
     "scripts/package/zonapp-validator/kit.mjs": "0acbdc243a4799378fd5b6b993e9861b26686c693e975e59608f71c0c10626ba",

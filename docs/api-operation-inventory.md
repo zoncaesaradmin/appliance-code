@@ -14,7 +14,7 @@ The composed contract is checked for duplicate definitions, unresolved
 references, operation-policy drift and compatibility with the wire baseline.
 
 `control-plane-v1.yaml` and `internal-v1.json` are generated product outputs.
-Run `node scripts/api-contract.mjs bundle` after editing private sources or
+Run `python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs bundle` after editing private sources or
 importing a new reviewed public API. Each operation records its owner,
 visibility, audiences and permissions, with implementation registration and
 upstream mapping supplied by the product where applicable.
@@ -158,8 +158,8 @@ explicitly by the checker, rather than treated as successful API coverage.
 External service mocks with incomplete product DTOs do not establish conformance
 for those DTOs.
 
-Use `node scripts/api-contract.mjs check` for generated-output, baseline, route
-and scenario-inventory checks. `node scripts/api-contract.mjs exchanges <file>`
+Use `python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs check` for generated-output, baseline, route
+and scenario-inventory checks. `python3 scripts/run-api-contract-tools.py node scripts/api-contract.mjs exchanges <file>`
 validates a diagnostic transcript; add `--require-scenarios` only with the complete
 required receipt set. `make verify-api` owns the full local API workflow and
 coverage gate. Final verification records its executed results separately; this
