@@ -157,7 +157,7 @@ spec:
               test "$(stat -f -c %T /data)" = xfs
               expected=$(cat "/expected-mounts/$ZON_NODE_NAME")
               test -n "$expected"
-              test "$(stat -f -c %i /data)" = "$expected"
+              test "$(cat /data/.zon-blob-filesystem-uuid)" = "$expected"
           env:
             - name: ZON_NODE_NAME
               valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
@@ -195,7 +195,7 @@ spec:
       volumes:
         {{- if .Values.blobStorage.distributed }}
         - name: mount-identities
-          configMap: {name: zon-blob-mount-identities}
+          configMap: {name: zon-blob-mount-identities-v2}
         {{- end }}
         {{- if not $retained }}
         - name: data

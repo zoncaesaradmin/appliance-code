@@ -1709,7 +1709,7 @@ func TestClusteredInfrastructureAndControlPlane(t *testing.T) {
 		t.Fatal("distributed blob provider missing")
 	}
 	encodedBlob, err := json.Marshal(blob)
-	if err != nil || !bytes.Contains(encodedBlob, []byte("zon-blob-mount-identities")) || !bytes.Contains(encodedBlob, []byte("stat -f -c %i /data")) || !bytes.Contains(encodedBlob, []byte("spec.nodeName")) {
+	if err != nil || !bytes.Contains(encodedBlob, []byte("zon-blob-mount-identities-v2")) || !bytes.Contains(encodedBlob, []byte(".zon-blob-filesystem-uuid")) || !bytes.Contains(encodedBlob, []byte("stat -f -c %T /data")) || !bytes.Contains(encodedBlob, []byte("spec.nodeName")) {
 		t.Fatal("distributed blob must verify the enrolled node's exact filesystem identity before starting")
 	}
 	if findByKindAndName(docs, "Deployment", "blob-storage") != nil {
