@@ -70,6 +70,16 @@ spec:
       timeoutSeconds: 5
   {{- end }}
   imagePullPolicy: IfNotPresent
+  # The instance manager must renew the primary lease through its enrolled
+  # server's local API, including when the shared API Service can still route
+  # pod traffic around a host-path partition.
+  env:
+    - name: KUBERNETES_SERVICE_HOST
+      valueFrom:
+        fieldRef:
+          fieldPath: status.hostIP
+    - name: KUBERNETES_SERVICE_PORT
+      value: "6443"
   postgresUID: 26
   postgresGID: 26
   enableSuperuserAccess: false

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -48,6 +49,14 @@ func TestCNPGProvider(t *testing.T) {
 				at(cluster, "spec", "affinity", "podAntiAffinityType") != "required" ||
 				at(cluster, "spec", "affinity", "topologyKey") != "kubernetes.io/hostname" {
 				t.Fatal("CNPG must use separate provisioned PVCs and distinct hosts")
+			}
+			env := at(cluster, "spec", "env")
+			wantEnv := []any{
+				map[string]any{"name": "KUBERNETES_SERVICE_HOST", "valueFrom": map[string]any{"fieldRef": map[string]any{"fieldPath": "status.hostIP"}}},
+				map[string]any{"name": "KUBERNETES_SERVICE_PORT", "value": "6443"},
+			}
+			if !reflect.DeepEqual(env, wantEnv) {
+				t.Fatalf("CNPG instance manager must use its hosting server's Kubernetes API: %v", env)
 			}
 			sync := at(cluster, "spec", "postgresql", "synchronous")
 			if instances == 1 {
