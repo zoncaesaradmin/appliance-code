@@ -65,7 +65,9 @@ PWA/icon contexts. Do not substitute the operator mark on application pages.
 
 This repository is the product source in a single project:
 
-- `appliance-code` owns product services, OpenAPI, catalogs and Helm charts.
+- `zon-api` owns the public OpenAPI contract and contract validation tools.
+- `zonapp-kit` owns the app SDK, starter, simulator and packaging tools.
+- `appliance-code` owns product services, private API bindings, catalogs and Helm charts.
 - `appliance-ui` owns the platform browser UI, HTTP server and OCI image.
 - `appliance-ctl` owns `zonctl`, signed-bundle validation and target lifecycle.
 - `appliance-release` builds/publishes the signed offline bundle and coordinates

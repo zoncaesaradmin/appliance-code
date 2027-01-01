@@ -150,11 +150,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/offerings"
-          }
+          ]
         }
       }
     },
@@ -296,11 +292,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/orders"
-          }
+          ]
         }
       }
     },
@@ -389,11 +381,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/orders/"
-          }
+          ]
         }
       },
       "patch": {
@@ -506,11 +494,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/orders/"
-          }
+          ]
         }
       }
     },
@@ -580,11 +564,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/advertisements"
-          }
+          ]
         }
       }
     },
@@ -686,11 +666,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/advertisements/"
-          }
+          ]
         }
       }
     },
@@ -714,11 +690,7 @@
           "audiences": [
             "anonymous"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/auth/capabilities"
-          }
+          "permissions": []
         }
       }
     },
@@ -763,11 +735,7 @@
           "audiences": [
             "anonymous"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/auth/otp/challenges"
-          }
+          "permissions": []
         }
       }
     },
@@ -825,11 +793,7 @@
           "audiences": [
             "anonymous"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/auth/otp/verify"
-          }
+          "permissions": []
         }
       }
     },
@@ -860,11 +824,7 @@
           "audiences": [
             "customer"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/auth/session"
-          }
+          "permissions": []
         }
       }
     },
@@ -897,11 +857,7 @@
           "audiences": [
             "anonymous"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/auth/logout"
-          }
+          "permissions": []
         }
       }
     },
@@ -1021,11 +977,7 @@
           "audiences": [
             "customer"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/nearby"
-          }
+          "permissions": []
         }
       }
     },
@@ -1106,11 +1058,7 @@
           "audiences": [
             "customer"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/memberships"
-          }
+          "permissions": []
         }
       }
     },
@@ -1211,11 +1159,7 @@
           "audiences": [
             "customer"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/join"
-          }
+          "permissions": []
         }
       }
     },
@@ -1303,11 +1247,7 @@
           "audiences": [
             "customer"
           ],
-          "permissions": [],
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/zone-requests"
-          }
+          "permissions": []
         }
       }
     },
@@ -1462,11 +1402,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/menus"
-          }
+          ]
         }
       }
     },
@@ -1589,11 +1525,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/cart"
-          }
+          ]
         }
       },
       "put": {
@@ -1707,11 +1639,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/cart"
-          }
+          ]
         }
       }
     },
@@ -1842,11 +1770,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/purchases"
-          }
+          ]
         }
       },
       "patch": {
@@ -1982,11 +1906,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/purchases"
-          }
+          ]
         }
       },
       "post": {
@@ -2117,11 +2037,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/purchases"
-          }
+          ]
         }
       }
     },
@@ -2215,11 +2131,7 @@
           "permissions": [],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/water-khata"
-          }
+          ]
         }
       }
     },
@@ -2321,10 +2233,6 @@
             "customer"
           ],
           "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
           "capabilities": [
             "commerce"
           ]
@@ -2439,10 +2347,6 @@
             "customer"
           ],
           "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
           "capabilities": [
             "commerce"
           ]
@@ -2567,10 +2471,6 @@
             "customer"
           ],
           "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
           "capabilities": [
             "commerce"
           ]
@@ -2696,10 +2596,6 @@
             "customer"
           ],
           "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/payments/"
-          },
           "capabilities": [
             "commerce"
           ]
@@ -2822,10 +2718,6 @@
             "customer"
           ],
           "permissions": [],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/water-khata/payment-context"
-          },
           "capabilities": [
             "commerce"
           ]
@@ -2862,11 +2754,7 @@
           ],
           "capabilities": [
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/offering/v1/release"
-          }
+          ]
         },
         "responses": {
           "200": {
@@ -2959,11 +2847,7 @@
             "customer"
           ],
           "permissions": [],
-          "capability": "application-identity",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/units"
-          }
+          "capability": "application-identity"
         },
         "responses": {
           "200": {
@@ -3026,11 +2910,7 @@
             "customer"
           ],
           "permissions": [],
-          "capability": "application-identity",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/units"
-          }
+          "capability": "application-identity"
         },
         "responses": {
           "200": {
@@ -3099,11 +2979,7 @@
             "customer"
           ],
           "permissions": [],
-          "capability": "application-identity",
-          "implementation": {
-            "file": "services/application-identity/internal/identity/http.go",
-            "registration": "/api/app/v1/onboarding/units"
-          }
+          "capability": "application-identity"
         },
         "responses": {
           "200": {

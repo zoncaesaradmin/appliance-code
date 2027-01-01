@@ -4948,12 +4948,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/zones"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "200": {
@@ -5001,12 +4996,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones/search",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/zones/search"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -5103,12 +5093,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones/{id}",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "DELETE /api/v1/geo/zones/{id}"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -5161,12 +5146,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/snapshots"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "200": {
@@ -5227,12 +5207,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/export",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/snapshots/export"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "201": {
@@ -5278,12 +5253,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/{id}",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "DELETE /api/v1/geo/snapshots/{id}"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -5339,12 +5309,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/{id}/load",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/snapshots/{id}/load"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -5423,12 +5388,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/editor/rpc/save_zone",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/editor/rpc/save_zone"
-          }
+          "capability": "geo-data-api"
         },
         "requestBody": {
           "required": true,
@@ -5538,12 +5498,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/info",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/info"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5598,12 +5553,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/stats",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/stats"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5658,12 +5608,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/health",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/health"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5728,12 +5673,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/wifi"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5769,12 +5709,7 @@
           "permissions": [
             "host.write"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "PUT /internal/v1/host/wifi"
-          }
+          "capability": "host"
         },
         "requestBody": {
           "required": true,
@@ -5849,12 +5784,7 @@
           "permissions": [
             "host.write"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi/enable",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "PUT /internal/v1/host/wifi/enable"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5902,12 +5832,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi/scan",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/wifi/scan"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -5962,12 +5887,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi-ap",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/wifi-ap"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -6003,12 +5923,7 @@
           "permissions": [
             "host.write"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/wifi-ap",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "PUT /internal/v1/host/wifi-ap"
-          }
+          "capability": "host"
         },
         "requestBody": {
           "required": true,
@@ -6079,12 +5994,7 @@
           "permissions": [
             "host.read"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/mdns",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "GET /internal/v1/host/mdns"
-          }
+          "capability": "host"
         },
         "responses": {
           "200": {
@@ -6120,12 +6030,7 @@
           "permissions": [
             "host.write"
           ],
-          "capability": "host",
-          "upstreamPath": "/internal/v1/host/mdns",
-          "implementation": {
-            "file": "services/hostagent/internal/httpapi/handler.go",
-            "registration": "PUT /internal/v1/host/mdns"
-          }
+          "capability": "host"
         },
         "requestBody": {
           "required": true,
@@ -6184,12 +6089,7 @@
           "permissions": [
             "outreach.send"
           ],
-          "capability": "channel-integrations",
-          "upstreamPath": "/internal/v1/channel/outreach/operator",
-          "implementation": {
-            "file": "services/channel-integration/internal/outreach/handler.go",
-            "registration": "POST /internal/v1/channel/outreach/operator"
-          }
+          "capability": "channel-integrations"
         },
         "requestBody": {
           "$ref": "./common.openapi.json#/components/requestBodies/OutreachOnboardingInput"

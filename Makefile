@@ -888,9 +888,10 @@ api-contract:
 	npm ci --prefix "$(ZONAPP_KIT_TOOLS_DIR)" --no-audit --no-fund
 	node --test mini-apps/kit.test.mjs
 
-## mini-app-kit: build the kit from Git HEAD after npm ci --prefix scripts/package/zonapp-kit.
+## mini-app-kit: compatibility entrypoint for the independent Zonapp Kit release.
+ZONAPP_KIT_SOURCE ?= $(abspath ../zonapp-kit-src)
 mini-app-kit:
-	node "$(ZONAPP_KIT_TOOLS_DIR)/build.mjs" "$(OUT_DIR)" "$(KIT_VERSION)" "$(KIT_SOURCE_COMMIT)"
+	$(MAKE) -C "$(ZONAPP_KIT_SOURCE)" release OUT_DIR="$(OUT_DIR)" KIT_VERSION="$(KIT_VERSION)" KIT_SOURCE_COMMIT="$(KIT_SOURCE_COMMIT)"
 
 test-api-workflows:
 	$(MAKE) -C $(E2E_DIR) test-local

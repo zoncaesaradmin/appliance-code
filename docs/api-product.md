@@ -7,8 +7,16 @@ and verification lanes are recorded in the
 
 ## Sources and generated outputs
 
-Domain-owned OpenAPI sources live under `docs/openapi/source/domains/`; shared
-schemas/security definitions live in `source/shared.yaml`. `x-zon` operation
+The public API contract is maintained in the independent `zon-api` repository. The
+reviewed API and Zonapp Kit commits are imported with
+`python3 scripts/developer-sources.py import ../zon-api ../zonapp-kit-src`.
+The imported public artifacts and app validator are pinned by
+`scripts/package/developer-sources.lock.json`.
+
+During the extraction transition, the existing domain OpenAPI sources under
+`docs/openapi/source/domains/` and shared definitions in `source/shared.yaml`
+remain available for private implementation binding and conformance checks. The
+contract gate checks their public projection against the imported public API. `x-zon` operation
 metadata records the service owner, audience, visibility, permissions, and any
 public/upstream mapping. These are policy descriptions checked against routing;
 the authoritative runtime still enforces authentication and resource ownership.
@@ -21,8 +29,9 @@ node scripts/api-contract.mjs bundle
 make api-contract
 ```
 
-`bundle` produces the combined specification, private documentation and the
-public JSON under `docs/openapi/public/`. Import the generated files and regenerate
+`bundle` produces the combined specification and private documentation, and
+checks the imported public JSON under `docs/openapi/public/` against the
+product definitions. Import the generated files and regenerate
 the TypeScript client using the [UI contract import](https://github.com/zoncaesaradmin/appliance-ui#platform-dependency)
 from the reviewed platform commit. The public document excludes private operations and unreferenced private
 definitions; installation needs no external documentation server. Generated

@@ -1,7 +1,10 @@
 import { constants, copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describeArtifact, validateAppContract, validateManifest } from '../../mini-apps/kit/kit.mjs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describeArtifact, validateAppContract, validateManifest } from './zonapp-validator/kit.mjs';
 
+execFileSync('python3', [fileURLToPath(new URL('../developer-sources.py', import.meta.url)), 'verify'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const [source, destination, architecture] = process.argv.slice(2);
 const releaseSuffix = '.release.json';
 const readJSON = path => JSON.parse(readFileSync(path, 'utf8'));

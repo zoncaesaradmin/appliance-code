@@ -1,0 +1,29 @@
+{
+  "api": {
+    "repository": "zoncaesaradmin/zon-api",
+    "revision": "0a86a229bd654113233caa2f4ec06fa4354576c8",
+    "version": "0.1.0"
+  },
+  "kit": {
+    "repository": "zoncaesaradmin/zonapp-kit",
+    "revision": "686ed477fc1142138bb6365de2c963a963ecb3a1",
+    "version": "1.0.41"
+  },
+  "files": {
+    "docs/openapi/public/api-contract-v1.json": "65dc37e5856059f972f7fb4b1e8cbe2431009eb5448be6a92239e37c4508e24c",
+    "docs/openapi/public/api-contracts/v1/README.md": "8bef3291d36366289814c7c80f5c805d1abb6ff8ca086ac259f3c097fe1c0e4a",
+    "docs/openapi/public/api-contracts/v1/bundled/console.openapi.json": "4a5572a22dcf706225145ae50a39430f39ab387d6620e7705ff34c383f96299d",
+    "docs/openapi/public/api-contracts/v1/bundled/customer.openapi.json": "ed055f9d5af9edb0cbd25a70285a37da551b2e6925c32c7e009df7421ecd9e21",
+    "docs/openapi/public/api-contracts/v1/bundled/operator.openapi.json": "70b8633ff9e4977a4b7ca4c4ee95213cc59d0ecbf29b611614ac92d91484cbe6",
+    "docs/openapi/public/api-contracts/v1/bundled/platform.openapi.json": "65dc37e5856059f972f7fb4b1e8cbe2431009eb5448be6a92239e37c4508e24c",
+    "docs/openapi/public/api-contracts/v1/bundled/provider.openapi.json": "78066132924b626465763ba34b5e3b8bc0348d7c6ddd7eae85ce1452fc0c6352",
+    "docs/openapi/public/api-contracts/v1/common.openapi.json": "920c2366446f8c9aa2b088d506dcecdf25054d183e3d668735a7cf64acba5bdf",
+    "docs/openapi/public/api-contracts/v1/console.openapi.json": "ea61f252dd5901b9f4cfe23d1ebc225c2d7526709a02ecb90114789c576d9f62",
+    "docs/openapi/public/api-contracts/v1/customer.openapi.json": "e624cd8bae035ad5eed7f0ac7b744f2f0e4564fd812d5d3f5df8dcd7efa4de2e",
+    "docs/openapi/public/api-contracts/v1/operator.openapi.json": "bf805baef621242ea8c33e77c77fe8ad1c7e75df9d728d52ad58599a795d7bca",
+    "docs/openapi/public/api-contracts/v1/platform.openapi.json": "03d708c2dcb1570ef1136842d08f12e87a01ea112a6d572d03214a3543383299",
+    "docs/openapi/public/api-contracts/v1/provider.openapi.json": "fd310048854b1a0a11f3453e4eb2a4a6e6fe190fdc3adaaf9212e21d10a6af3c",
+    "scripts/package/zonapp-validator/kit.mjs": "0acbdc243a4799378fd5b6b993e9861b26686c693e975e59608f71c0c10626ba",
+    "scripts/package/zonapp-validator/manifest.schema.json": "10bea9b2b04b0ef208c326cba8014d7144b66758608fe50f633b2ddd5298ee3a"
+  }
+}

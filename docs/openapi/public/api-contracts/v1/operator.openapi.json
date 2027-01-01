@@ -220,12 +220,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/zones"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "200": {
@@ -273,12 +268,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones/search",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/zones/search"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -375,12 +365,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/zones/{id}",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "DELETE /api/v1/geo/zones/{id}"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -433,12 +418,7 @@
           "permissions": [
             "geo.read"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "GET /api/v1/geo/snapshots"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "200": {
@@ -499,12 +479,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/export",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/snapshots/export"
-          }
+          "capability": "geo-data-api"
         },
         "responses": {
           "201": {
@@ -550,12 +525,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/{id}",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "DELETE /api/v1/geo/snapshots/{id}"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -611,12 +581,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/snapshots/{id}/load",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/snapshots/{id}/load"
-          }
+          "capability": "geo-data-api"
         },
         "parameters": [
           {
@@ -695,12 +660,7 @@
           "permissions": [
             "geo.write"
           ],
-          "capability": "geo-data-api",
-          "upstreamPath": "/api/v1/geo/editor/rpc/save_zone",
-          "implementation": {
-            "file": "services/controlplane/internal/geodata/handler.go",
-            "registration": "POST /api/v1/geo/editor/rpc/save_zone"
-          }
+          "capability": "geo-data-api"
         },
         "requestBody": {
           "required": true,
@@ -809,12 +769,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/zonity-office",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/zonity-office"
-          }
+          "capability": "provider-management"
         },
         "responses": {
           "200": {
@@ -875,12 +830,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/zonity-office",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/zonity-office"
-          }
+          "capability": "provider-management"
         },
         "requestBody": {
           "required": true,
@@ -961,12 +911,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/zonity-administrators",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/zonity-administrators"
-          }
+          "capability": "provider-management"
         },
         "responses": {
           "200": {
@@ -1011,12 +956,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/zonity-administrators",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/zonity-administrators"
-          }
+          "capability": "provider-management"
         },
         "requestBody": {
           "required": true,
@@ -1121,14 +1061,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/overview",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/overview"
-          }
+          ]
         }
       }
     },
@@ -1232,14 +1167,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/providers",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers"
-          }
+          ]
         }
       }
     },
@@ -1288,14 +1218,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offering-access-requests",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offering-access-requests"
-          }
+          ]
         }
       }
     },
@@ -1433,14 +1358,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offering-access-requests/{id}",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offering-access-requests/"
-          }
+          ]
         }
       }
     },
@@ -1525,15 +1445,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offering-coverage/"
-          }
+          ]
         }
       }
     },
@@ -1615,15 +1530,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offering-coverage/"
-          }
+          ]
         }
       },
       "delete": {
@@ -1696,15 +1606,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offering-coverage/{offeringID}/{geoZoneID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offering-coverage/"
-          }
+          ]
         }
       }
     },
@@ -1750,14 +1655,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offerings",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offerings"
-          }
+          ]
         }
       },
       "put": {
@@ -1867,14 +1767,9 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/offerings",
           "capabilities": [
             "provider-management"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/offerings"
-          }
+          ]
         }
       }
     },
@@ -1909,15 +1804,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements"
-          }
+          ]
         }
       },
       "post": {
@@ -1980,15 +1870,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements"
-          }
+          ]
         }
       }
     },
@@ -2044,15 +1929,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements/{advertisementID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements/"
-          }
+          ]
         }
       },
       "patch": {
@@ -2135,15 +2015,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements/{advertisementID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements/"
-          }
+          ]
         }
       },
       "delete": {
@@ -2179,15 +2054,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements/{advertisementID}",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements/"
-          }
+          ]
         }
       }
     },
@@ -2256,15 +2126,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements/{advertisementID}/image",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements/"
-          }
+          ]
         }
       },
       "put": {
@@ -2340,15 +2205,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/advertisements/{advertisementID}/image",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/advertisements/"
-          }
+          ]
         }
       }
     },
@@ -2393,15 +2253,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/zonities/{zonityID}/advertisements",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/zonities/"
-          }
+          ]
         }
       },
       "put": {
@@ -2484,15 +2339,10 @@
           "permissions": [
             "providers.manage"
           ],
-          "upstreamPath": "/api/operator/v1/zonities/{zonityID}/advertisements",
           "capabilities": [
             "provider-management",
             "commerce"
-          ],
-          "implementation": {
-            "file": "services/offering-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/zonities/"
-          }
+          ]
         }
       }
     },
@@ -2511,12 +2361,7 @@
           "permissions": [
             "outreach.send"
           ],
-          "capability": "channel-integrations",
-          "upstreamPath": "/internal/v1/channel/outreach/operator",
-          "implementation": {
-            "file": "services/channel-integration/internal/outreach/handler.go",
-            "registration": "POST /internal/v1/channel/outreach/operator"
-          }
+          "capability": "channel-integrations"
         },
         "requestBody": {
           "$ref": "./common.openapi.json#/components/requestBodies/OutreachOnboardingInput"
@@ -2569,12 +2414,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/unit-directory",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/unit-directory"
-          }
+          "capability": "provider-management"
         },
         "responses": {
           "200": {
@@ -2636,12 +2476,7 @@
           "permissions": [
             "providers.manage"
           ],
-          "capability": "provider-management",
-          "upstreamPath": "/api/operator/v1/providers/unit-directory",
-          "implementation": {
-            "file": "services/provider-svc/internal/httpapi/handler.go",
-            "registration": "/api/operator/v1/providers/unit-directory"
-          }
+          "capability": "provider-management"
         },
         "responses": {
           "200": {
