@@ -93,10 +93,6 @@ func TestOperatorZonityAdministratorPhoneIdentity(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zones (id, operator_account_id, created_at) VALUES ($1,$3,now()),($2,$3,now())`, zonityID, otherID, account); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zone_join_requests
-		(user_id,operator_account_id,zone_id,status,approval_mode,requested_at) VALUES ($1,$2,$3,'pending','admin_review',now())`, memberID, account, zonityID); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO identity_zone_memberships
 		(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES
 		($1,$2,$3,'active',now(),'resident'),($1,$2,$4,'revoked',now(),'non_resident')`, memberID, account, otherID, zonityID); err != nil {

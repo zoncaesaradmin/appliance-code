@@ -21,9 +21,11 @@ import (
 	"time"
 
 	"appliance-code/sdk/golang/approval"
+	"appliance-code/sdk/golang/approval/durable"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"appliance-code/services/application-identity/internal/identity"
+	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -36,14 +38,6 @@ CREATE TABLE IF NOT EXISTS identity_zones (id text PRIMARY KEY, operator_account
 CREATE INDEX IF NOT EXISTS identity_zones_operator_account_idx ON identity_zones (operator_account_id);
 CREATE TABLE IF NOT EXISTS identity_discovery_links (token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32), user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), channel_id text NOT NULL REFERENCES identity_channels (id), audience text NOT NULL, expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL);
 CREATE INDEX IF NOT EXISTS identity_discovery_links_expiry_idx ON identity_discovery_links (expires_at);
-CREATE TABLE IF NOT EXISTS identity_zone_join_requests (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')), approval_mode text NOT NULL CHECK (approval_mode IN ('admin_review', 'auto_no_admin')), approved_at timestamptz, approved_by_user_id text REFERENCES identity_users (id), requested_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
-CREATE INDEX IF NOT EXISTS identity_zone_join_requests_operator_account_status_idx ON identity_zone_join_requests (operator_account_id, status);
-ALTER TABLE identity_zone_join_requests
-    ADD COLUMN IF NOT EXISTS join_latitude double precision CHECK (join_latitude BETWEEN -90 AND 90),
-    ADD COLUMN IF NOT EXISTS join_longitude double precision CHECK (join_longitude BETWEEN -180 AND 180),
-    ADD COLUMN IF NOT EXISTS membership_type text CHECK (membership_type IN ('resident', 'non_resident'));
-CREATE TABLE IF NOT EXISTS identity_zone_admins (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), assigned_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
-CREATE INDEX IF NOT EXISTS identity_zone_admins_zone_status_idx ON identity_zone_admins (zone_id, status);
 CREATE TABLE IF NOT EXISTS identity_zone_memberships (user_id text NOT NULL REFERENCES identity_users (id), operator_account_id text NOT NULL REFERENCES identity_operator_accounts (id), zone_id text NOT NULL REFERENCES identity_zones (id), status text NOT NULL CHECK (status IN ('active', 'revoked')), joined_at timestamptz NOT NULL, PRIMARY KEY (user_id, operator_account_id, zone_id));
 CREATE INDEX IF NOT EXISTS identity_zone_memberships_zone_status_idx ON identity_zone_memberships (zone_id, status);
 ALTER TABLE identity_zone_memberships
@@ -54,7 +48,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_type_idx
 CREATE UNIQUE INDEX IF NOT EXISTS identity_zone_memberships_active_typed_zone_idx
     ON identity_zone_memberships (user_id, zone_id)
     WHERE status = 'active' AND membership_type IS NOT NULL;
-ALTER TABLE identity_zone_memberships ADD COLUMN IF NOT EXISTS unit_id text;
 CREATE TABLE IF NOT EXISTS identity_unit_directories (
     operator_account_id text NOT NULL REFERENCES identity_operator_accounts(id),
     zone_id text NOT NULL REFERENCES identity_zones(id), directory jsonb NOT NULL,
@@ -239,6 +232,25 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	workflowPoolConfig, err := pgxpool.ParseConfig(c.databaseURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot configure approval database pool")
+		os.Exit(1)
+	}
+	workflowPoolConfig.MaxConns = 4
+	workflowPool, err := pgxpool.NewWithConfig(ctx, workflowPoolConfig)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot open approval database pool")
+		os.Exit(1)
+	}
+	defer workflowPool.Close()
+	approvalRuntime, err := durable.Start(ctx, workflowPool, "application-identity", store.ProcessApprovalEvent)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot initialize approval workflow runtime")
+		os.Exit(1)
+	}
+	defer func() { _ = approvalRuntime.Close() }()
+	store.SetApprovalEventSink(approvalRuntime)
 	authClient := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("auth service redirect rejected") }}
 	service := identity.NewOnboardingService(store, c.origin, identity.HTTPPrincipalResolver{URL: c.authServiceURL, Client: authClient})
 	service.SetWorkOrigin(c.providerOrigin)
@@ -278,7 +290,7 @@ func main() {
 }
 
 func ensureSchema(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:identity-schema', 0));`+"\n"+schemaSQL+identity.WorkSchema)
+	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:identity-schema', 0));`+"\n"+schemaSQL+identity.WorkSchema+approval.SchemaSQL+identity.UnitApprovalSchema)
 	return err
 }
 

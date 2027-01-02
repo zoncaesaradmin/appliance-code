@@ -596,6 +596,12 @@
                 },
                 "distance_km": {
                   "type": "number"
+                },
+                "workflows": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ZonityApprovalWorkflow"
+                  }
                 }
               }
             }
@@ -7264,6 +7270,12 @@
           },
           "prefix": {
             "type": "string"
+          },
+          "has_owner": {
+            "type": "boolean"
+          },
+          "has_admin": {
+            "type": "boolean"
           }
         }
       },
@@ -7303,20 +7315,9 @@
             "items": {
               "$ref": "#/components/schemas/MemberUnitChoice"
             }
-          }
-        }
-      },
-      "MemberUnitSelection": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "unit_id"
-        ],
-        "properties": {
-          "unit_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
+          },
+          "has_zonity_admin": {
+            "type": "boolean"
           }
         }
       },
@@ -7479,6 +7480,216 @@
           },
           "storageUnavailable": {
             "type": "boolean"
+          }
+        }
+      },
+      "ZonityUnitAssociationSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "unit_id",
+          "relationship"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "unit_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "occupant",
+              "occupying_owner",
+              "non_occupying_owner"
+            ]
+          },
+          "request_zone_admin": {
+            "type": "boolean"
+          },
+          "request_unit_admin": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ZonityApprovalWorkflow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "target_id",
+          "status",
+          "activation",
+          "version",
+          "review_required"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "zonity",
+              "unit"
+            ]
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "unit_id": {
+            "type": "string"
+          },
+          "unit_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "withdrawn",
+              "superseded"
+            ]
+          },
+          "activation": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "effective",
+              "closed"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "review_required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ZonityApprovalWorkflowList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workflows"
+        ],
+        "properties": {
+          "workflows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZonityApprovalWorkflow"
+            }
+          }
+        }
+      },
+      "ZonityApprovalSubmission": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "request_id",
+              "kind"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "unit_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unit-membership",
+                  "unit-ownership-claim",
+                  "unit-admin-appointment",
+                  "unit-membership-withdrawal",
+                  "unit-ownership-withdrawal",
+                  "unit-admin-resignation",
+                  "zone-membership-withdrawal",
+                  "zone-admin-appointment"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "association"
+            ],
+            "properties": {
+              "association": {
+                "$ref": "#/components/schemas/ZonityUnitAssociationSelection"
+              }
+            }
+          }
+        ]
+      },
+      "ZonityApprovalDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "scope",
+          "decision"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "zonity",
+              "unit"
+            ]
+          },
+          "decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "version"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
           }
         }
       },

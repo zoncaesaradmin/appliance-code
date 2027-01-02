@@ -631,11 +631,27 @@ getMemberUnitDirectory:
   implementation:
     file: services/application-identity/internal/identity/http.go
     registration: /api/app/v1/onboarding/units
-selectMemberUnit:
-  implementation:
-    file: services/application-identity/internal/identity/http.go
-    registration: /api/app/v1/onboarding/units
 reportMissingMemberUnit:
   implementation:
     file: services/application-identity/internal/identity/http.go
     registration: /api/app/v1/onboarding/units
+listCustomerApprovalWorkflows:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/workflows
+submitCustomerApprovalWorkflow:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/workflows
+decideUnitApprovalWorkflow:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/app/v1/onboarding/workflows
+listZonityAdminApprovalWorkflows:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/workflows
+decideZonityAdminApprovalWorkflow:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/workflows

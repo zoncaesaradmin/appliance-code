@@ -63,8 +63,8 @@ func (h HTTPHandler) manageUnits(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost {
-		w.Header().Set("Allow", "GET, PUT, POST")
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, POST")
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
@@ -93,6 +93,13 @@ func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet {
 		directory, err := store.getMemberUnitDirectory(r.Context(), actor)
+		if errors.Is(err, sql.ErrNoRows) {
+			latitude, latErr := strconv.ParseFloat(r.URL.Query().Get("latitude"), 64)
+			longitude, lonErr := strconv.ParseFloat(r.URL.Query().Get("longitude"), 64)
+			if latErr == nil && lonErr == nil && validCoordinates(latitude, longitude) && haversineKM(latitude, longitude, actor.latitude, actor.longitude) <= onboardingRadiusKM {
+				directory, err = store.getDiscoverableUnitDirectory(r.Context(), actor)
+			}
+		}
 		if err != nil {
 			unitDirectoryError(w, r, err)
 			return
@@ -117,22 +124,6 @@ func (h HTTPHandler) memberUnits(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, http.StatusOK, result)
 		return
 	}
-	var input struct {
-		UnitID string `json:"unit_id"`
-	}
-	if !unitWriteOrigin(w, r, h.AllowedOrigin) || !readUnitJSON(w, r, &input, 4096) {
-		return
-	}
-	if input.UnitID == "" || len(input.UnitID) > 64 {
-		unitDirectoryError(w, r, errUnitUnavailable)
-		return
-	}
-	unit, err := store.setMemberUnit(r.Context(), actor, input.UnitID)
-	if err != nil {
-		unitDirectoryError(w, r, err)
-		return
-	}
-	writeAuthJSON(w, http.StatusOK, unit)
 }
 
 func (h HTTPHandler) unitStore(w http.ResponseWriter, r *http.Request, actor *unitDirectoryActor) (unitDirectoryStore, bool) {
@@ -157,7 +148,7 @@ func (h HTTPHandler) unitStore(w http.ResponseWriter, r *http.Request, actor *un
 	} else {
 		zone, err = h.Service.ownedZonity(r.Context(), actor.account, actor.zone)
 	}
-	if errors.Is(err, ErrGeoZoneNotFound) || (err == nil && (zone.ID != actor.zone || zone.ZoneType != ZoneTypeResidential || !operatorAccountIDPattern.MatchString(zone.OperatorAccountID))) {
+	if errors.Is(err, ErrGeoZoneNotFound) || (err == nil && (zone.ID != actor.zone || !operatorAccountIDPattern.MatchString(zone.OperatorAccountID))) {
 		err = errOwnedZonityNotFound
 	}
 	if err != nil {
@@ -165,6 +156,8 @@ func (h HTTPHandler) unitStore(w http.ResponseWriter, r *http.Request, actor *un
 		return nil, false
 	}
 	actor.owner = zone.OperatorAccountID
+	actor.zoneType = zone.ZoneType
+	actor.latitude, actor.longitude = zone.Latitude, zone.Longitude
 	return store, true
 }
 
@@ -198,7 +191,9 @@ func unitDirectoryError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrWorkIneligible), errors.Is(err, errZonityMembershipNeeded), errors.Is(err, sql.ErrNoRows):
 		authError(w, r, http.StatusForbidden, "You cannot access units in this Zonity.")
 	case errors.Is(err, errOwnedZonityNotFound):
-		authError(w, r, http.StatusNotFound, "This residential Zonity is unavailable.")
+		authError(w, r, http.StatusNotFound, "This Zonity is unavailable.")
+	case errors.Is(err, ErrUnitApprovalPending):
+		authError(w, r, http.StatusConflict, "Your unit association is awaiting approval.")
 	case errors.Is(err, errUnitDirectoryChanged):
 		authError(w, r, http.StatusConflict, "The unit directory changed. Reload it and review your edits.")
 	case errors.Is(err, errUnitUnavailable):

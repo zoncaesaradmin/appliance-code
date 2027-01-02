@@ -2957,6 +2957,132 @@
             "type": "string"
           }
         }
+      },
+      "ZonityApprovalWorkflow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "target_id",
+          "status",
+          "activation",
+          "version",
+          "review_required"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "zonity",
+              "unit"
+            ]
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "unit_id": {
+            "type": "string"
+          },
+          "unit_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "withdrawn",
+              "superseded"
+            ]
+          },
+          "activation": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "effective",
+              "closed"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "review_required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ZonityApprovalWorkflowList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workflows"
+        ],
+        "properties": {
+          "workflows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZonityApprovalWorkflow"
+            }
+          }
+        }
+      },
+      "ZonityApprovalDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "scope",
+          "decision"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "zonity",
+              "unit"
+            ]
+          },
+          "decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "version"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -10647,6 +10773,127 @@
           },
           "503": {
             "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/provider/v1/office/workflows": {
+      "get": {
+        "operationId": "listZonityAdminApprovalWorkflows",
+        "summary": "List Zonity and unit requests for the Zonity Admin Team",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity"
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped approval workflow result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityApprovalWorkflowList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "decideZonityAdminApprovalWorkflow",
+        "summary": "Review an authorized Zonity or unit request",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity"
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped approval workflow result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityApprovalWorkflow"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityApprovalDecision"
+              }
+            }
           }
         }
       }

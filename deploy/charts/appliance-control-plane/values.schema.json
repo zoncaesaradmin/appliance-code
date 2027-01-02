@@ -177,7 +177,7 @@
           "type": "object",
           "additionalProperties": {
             "type": "string",
-            "enum": ["manual", "auto", "auto-if-no-admin"]
+            "enum": ["manual", "auto", "auto-if-no-admin", "auto-if-no-owner"]
           }
         }
       }

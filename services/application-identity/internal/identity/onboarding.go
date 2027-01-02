@@ -59,6 +59,7 @@ type JoinRequest struct {
 	ApprovalMode   string         `json:"approval_mode"`
 	DistanceKM     float64        `json:"distance_km"`
 	MembershipType MembershipType `json:"membership_type,omitempty"`
+	Workflows      []WorkflowView `json:"workflows,omitempty"`
 }
 
 type ZoneCreationRequest struct {
@@ -102,10 +103,6 @@ func (s *Service) ActiveMemberships(ctx context.Context, sessionToken string) ([
 		}
 		membership.Name = zone.Name
 		membership.ZoneType = zone.ZoneType
-		if zone.ZoneType != ZoneTypeResidential {
-			membership.HasUnitDirectory = false
-			membership.UnitName = ""
-		}
 		active = append(active, membership)
 	}
 	memberships = active
@@ -156,9 +153,23 @@ func (s *Service) nearby(ctx context.Context, sessionToken, discoveryToken strin
 }
 
 func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, membershipType MembershipType, latitude, longitude float64) (JoinRequest, Principal, error) {
+	return s.requestJoinSelection(ctx, sessionToken, zoneID, membershipType, latitude, longitude, nil)
+}
+
+func (s *Service) requestJoinSelection(ctx context.Context, sessionToken, zoneID string, membershipType MembershipType, latitude, longitude float64, selection *AssociationSelection) (JoinRequest, Principal, error) {
 	zoneID = strings.TrimSpace(zoneID)
 	if zoneID == "" || len(zoneID) > 128 || !validCoordinates(latitude, longitude) {
 		return JoinRequest{}, Principal{}, ErrInvalidZone
+	}
+	if selection != nil {
+		derived, err := selection.membershipType()
+		if err != nil {
+			return JoinRequest{}, Principal{}, ErrMembershipType
+		}
+		if membershipType != "" && membershipType != derived {
+			return JoinRequest{}, Principal{}, ErrMembershipType
+		}
+		membershipType = derived
 	}
 	if !membershipType.Valid() {
 		return JoinRequest{}, Principal{}, ErrMembershipType
@@ -193,6 +204,15 @@ func (s *Service) RequestJoin(ctx context.Context, sessionToken, zoneID string, 
 	// latitude/longitude are the user's selected join location. They may come
 	// from browser GPS or from a custom map pin; joining does not require a
 	// second current-location lookup.
+	if selection != nil {
+		associations, ok := s.store.(onboardingAssociationStore)
+		if !ok {
+			return JoinRequest{}, Principal{}, errors.New("association onboarding unavailable")
+		}
+		request, err := associations.CreateZoneJoinSelection(ctx, principal.ApplicationUserID, principal.OperatorAccountID, zone.OperatorAccountID, zoneID, latitude, longitude, s.now(), *selection)
+		request.DistanceKM = distance
+		return request, principal, err
+	}
 	request, err := s.joinWithMembershipLimit(ctx, store, principal, zoneID, membershipType, latitude, longitude)
 	request.DistanceKM = distance
 	return request, principal, err

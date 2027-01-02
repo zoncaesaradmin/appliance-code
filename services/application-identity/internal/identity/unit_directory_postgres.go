@@ -11,12 +11,14 @@ import (
 
 type unitDirectoryActor struct {
 	account, owner, zone, user, audience string
+	zoneType                             ZoneType
+	latitude, longitude                  float64
 }
 
 type unitDirectoryStore interface {
 	manageUnitDirectory(context.Context, unitDirectoryActor, *unitDirectory) (unitDirectory, error)
 	getMemberUnitDirectory(context.Context, unitDirectoryActor) (memberUnitDirectory, error)
-	setMemberUnit(context.Context, unitDirectoryActor, string) (memberUnit, error)
+	getDiscoverableUnitDirectory(context.Context, unitDirectoryActor) (memberUnitDirectory, error)
 	reportMemberUnit(context.Context, unitDirectoryActor, unitPair) (unitReportResult, error)
 }
 
@@ -55,8 +57,8 @@ func (s *PostgresStore) manageUnitDirectory(ctx context.Context, a unitDirectory
 		if a.audience == "operator" {
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO identity_zones (id,operator_account_id,zone_type,created_at)
-				VALUES ($1,$2,'residential',now()) ON CONFLICT (id) DO NOTHING
-			`, a.zone, a.owner); err != nil {
+				VALUES ($1,$2,$3,now()) ON CONFLICT (id) DO NOTHING
+			`, a.zone, a.owner, a.zoneType); err != nil {
 				return unitDirectory{}, err
 			}
 		}
@@ -103,6 +105,23 @@ func (s *PostgresStore) manageUnitDirectory(ctx context.Context, a unitDirectory
 	`, a.account, a.zone, directory.Revision, a.audience, a.user); err != nil {
 		return unitDirectory{}, err
 	}
+	view, err := directory.memberView("")
+	if err != nil {
+		return unitDirectory{}, err
+	}
+	activeIDs := make([]string, 0, len(view.Units))
+	for _, unit := range view.Units {
+		activeIDs = append(activeIDs, unit.ID)
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE identity_unit_associations SET active=false,changed_at=now() WHERE owner_account_id=$1 AND zone_id=$2 AND active AND NOT(unit_id=ANY($3))`, a.owner, a.zone, activeIDs); err != nil {
+		return unitDirectory{}, err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE identity_unit_admin_assignments SET active=false WHERE owner_account_id=$1 AND zone_id=$2 AND active AND NOT(unit_id=ANY($3))`, a.owner, a.zone, activeIDs); err != nil {
+		return unitDirectory{}, err
+	}
+	if err = s.closeUnitRequests(ctx, tx, a.owner, a.zone, "", a.user, "unit retired", activeIDs); err != nil {
+		return unitDirectory{}, err
+	}
 	if err = resolveUnitReports(ctx, tx, a, directory); err != nil {
 		return unitDirectory{}, err
 	}
@@ -121,8 +140,8 @@ func (s *PostgresStore) getMemberUnitDirectory(ctx context.Context, a unitDirect
 	defer tx.Rollback()
 	var selected string
 	err = tx.QueryRowContext(ctx, `
-		SELECT COALESCE(unit_id,'') FROM identity_zone_memberships
-		WHERE operator_account_id=$1 AND zone_id=$2 AND user_id=$3 AND status='active'
+		SELECT COALESCE((SELECT a.unit_id FROM identity_unit_associations a WHERE a.operator_account_id=m.operator_account_id AND a.zone_id=m.zone_id AND a.user_id=m.user_id AND a.relationship='occupancy' AND a.active ORDER BY a.changed_at DESC,a.unit_id LIMIT 1),'')
+ FROM identity_zone_memberships m WHERE m.operator_account_id=$1 AND m.zone_id=$2 AND m.user_id=$3 AND m.status='active'
 	`, a.account, a.zone, a.user).Scan(&selected)
 	if err != nil {
 		return memberUnitDirectory{}, err
@@ -135,40 +154,82 @@ func (s *PostgresStore) getMemberUnitDirectory(ctx context.Context, a unitDirect
 	if err != nil {
 		return memberUnitDirectory{}, err
 	}
+	if err := unitDirectoryContext(ctx, tx, a, &view); err != nil {
+		return view, err
+	}
 	return view, tx.Commit()
 }
 
-func (s *PostgresStore) setMemberUnit(ctx context.Context, a unitDirectoryActor, id string) (memberUnit, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+func (s *PostgresStore) getDiscoverableUnitDirectory(ctx context.Context, a unitDirectoryActor) (memberUnitDirectory, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return memberUnit{}, err
+		return memberUnitDirectory{}, err
 	}
 	defer tx.Rollback()
-	if err := lockUnitDirectory(ctx, tx, a); err != nil {
-		return memberUnit{}, err
-	}
-	var user string
-	if err := tx.QueryRowContext(ctx, `
-		SELECT user_id FROM identity_zone_memberships
-		WHERE operator_account_id=$1 AND zone_id=$2 AND user_id=$3 AND status='active' FOR UPDATE
-	`, a.account, a.zone, a.user).Scan(&user); err != nil {
-		return memberUnit{}, err
-	}
-	directory, err := readUnitDirectory(ctx, tx, a)
+	d, err := readUnitDirectory(ctx, tx, a)
 	if err != nil {
-		return memberUnit{}, err
+		return memberUnitDirectory{}, err
 	}
-	unit, err := directory.findActiveMemberUnit(id)
+	view, err := d.memberView("")
 	if err != nil {
-		return memberUnit{}, err
+		return view, err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE identity_zone_memberships SET unit_id=$4
-		WHERE operator_account_id=$1 AND zone_id=$2 AND user_id=$3 AND status='active'
-	`, a.account, a.zone, a.user, id); err != nil {
-		return memberUnit{}, err
+	if err = unitDirectoryContext(ctx, tx, a, &view); err != nil {
+		return view, err
 	}
-	return unit, tx.Commit()
+	return view, tx.Commit()
+}
+
+func unitDirectoryContext(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, view *memberUnitDirectory) error {
+	if err := tx.QueryRowContext(ctx, activeOfficeAdminSQL, a.owner, a.zone).Scan(&view.HasZonityAdmin); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT unit_id FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND active AND relationship='ownership' GROUP BY unit_id`, a.owner, a.zone)
+	if err != nil {
+		return err
+	}
+	owners := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		owners[id] = true
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	rows, err = tx.QueryContext(ctx, `SELECT DISTINCT a.unit_id FROM identity_unit_admin_assignments a
+ JOIN identity_unit_associations o ON o.owner_account_id=a.owner_account_id AND o.zone_id=a.zone_id AND o.unit_id=a.unit_id AND o.user_id=a.user_id AND o.relationship='occupancy' AND o.active
+ JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active'
+ JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended'
+ WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.active`, a.owner, a.zone)
+	if err != nil {
+		return err
+	}
+	admins := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		admins[id] = true
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for i := range view.Units {
+		u := &view.Units[i]
+		u.HasOwner = owners[u.ID]
+		u.HasAdmin = u.HasOwner && admins[u.ID]
+	}
+	return nil
 }
 
 // readUnitReports exposes one pending correction per name, without exposing

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth"
 	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 )
@@ -55,6 +56,12 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/api/app/v1/onboarding/workflows":
+		h.approvalWorkflows(w, r, false)
+		return
+	case "/api/provider/v1/office/workflows":
+		h.approvalWorkflows(w, r, true)
+		return
 	case "/api/app/v1/onboarding/units":
 		h.memberUnits(w, r)
 		return
@@ -648,11 +655,12 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		DiscoveryToken string         `json:"discovery_token"`
-		ZoneID         string         `json:"zone_id"`
-		Latitude       *float64       `json:"latitude"`
-		Longitude      *float64       `json:"longitude"`
-		MembershipType MembershipType `json:"membership_type"`
+		DiscoveryToken string                `json:"discovery_token"`
+		ZoneID         string                `json:"zone_id"`
+		Latitude       *float64              `json:"latitude"`
+		Longitude      *float64              `json:"longitude"`
+		MembershipType MembershipType        `json:"membership_type"`
+		Association    *AssociationSelection `json:"association,omitempty"`
 	}
 	if !readAuthJSON(w, r, &input) {
 		return
@@ -664,9 +672,13 @@ func (h HTTPHandler) joinZone(w http.ResponseWriter, r *http.Request) {
 	// A discovery link is enough to inspect nearby public zones, but joining
 	// requires an application login session. This keeps channel identity and
 	// authenticated membership requests separate.
-	request, _, err := h.Service.RequestJoin(r.Context(), h.sessionCookie(r), input.ZoneID, input.MembershipType, *input.Latitude, *input.Longitude)
+	request, _, err := h.Service.requestJoinSelection(r.Context(), h.sessionCookie(r), input.ZoneID, input.MembershipType, *input.Latitude, *input.Longitude, input.Association)
 	if errors.Is(err, ErrInvalidZone) {
 		authError(w, r, http.StatusBadRequest, "Choose a valid zone and share your location.")
+		return
+	}
+	if errors.Is(err, errUnitUnavailable) || errors.Is(err, approval.ErrConflict) {
+		authError(w, r, http.StatusConflict, "The unit or requested association changed. Reload and choose again.")
 		return
 	}
 	if errors.Is(err, ErrJoinTooFar) {

@@ -1,6 +1,8 @@
 package approval
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +18,7 @@ const (
 	ModeManual        Mode = "manual"
 	ModeAuto          Mode = "auto"
 	ModeAutoIfNoAdmin Mode = "auto-if-no-admin"
+	ModeAutoIfNoOwner Mode = "auto-if-no-owner"
 )
 
 // Policy is the boot-time product approval behavior map. Domain services own
@@ -64,10 +67,39 @@ func (p Policy) Validate() error {
 			return errors.New("approval policy: workflow kind is empty")
 		}
 		switch mode {
-		case ModeManual, ModeAuto, ModeAutoIfNoAdmin:
+		case ModeManual, ModeAuto, ModeAutoIfNoAdmin, ModeAutoIfNoOwner:
 		default:
 			return fmt.Errorf("approval policy: unsupported mode %q for workflow %q", mode, kind)
 		}
 	}
 	return nil
+}
+
+// Rule pins the selected mode to a workflow and revision for its lifetime.
+// The revision includes an explicit definition version so changing the meaning
+// of a named mode can be audited separately from configuration changes.
+type Rule struct {
+	Key      string
+	Mode     Mode
+	Revision string
+}
+
+// Resolve selects a registered workflow's mode and rejects incompatible modes.
+// The domain supplies a default and the supported alternatives. Unrelated
+// policy keys remain available to other domains.
+func (p Policy) Resolve(key, definitionVersion string, fallback Mode, allowed ...Mode) (Rule, error) {
+	if strings.TrimSpace(key) == "" || strings.TrimSpace(definitionVersion) == "" {
+		return Rule{}, ErrInvalid
+	}
+	mode := p.ModeFor(key)
+	if mode == ModeUnknown {
+		mode = fallback
+	}
+	for _, candidate := range allowed {
+		if mode == candidate && mode != ModeUnknown {
+			hash := sha256.Sum256([]byte(key + "\x00" + definitionVersion + "\x00" + string(mode)))
+			return Rule{Key: key, Mode: mode, Revision: hex.EncodeToString(hash[:])}, nil
+		}
+	}
+	return Rule{}, fmt.Errorf("approval policy: unsupported mode %q for workflow %q", mode, key)
 }

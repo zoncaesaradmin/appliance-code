@@ -41,6 +41,28 @@ approvalPolicy:
   workflows:
     offering-participation: auto
     zone-membership: auto-if-no-admin
+    zone-membership-amendment: auto-if-no-admin
+    zone-membership-withdrawal: auto
+    zone-membership-correction: auto
+    zone-admin-appointment: auto-if-no-admin
+    zone-admin-resignation: auto
+    zone-admin-revocation: auto
+    zone-admin-recovery: auto
+    zone-staff-appointment: auto
+    zone-staff-removal: auto
+    unit-membership: auto-if-no-admin
+    unit-membership-amendment: auto-if-no-admin
+    unit-membership-withdrawal: auto
+    unit-membership-correction: auto
+    unit-ownership-claim: auto-if-no-owner
+    unit-ownership-withdrawal: auto
+    unit-ownership-correction: manual
+    unit-admin-appointment: auto-if-no-admin
+    unit-admin-resignation: auto
+    unit-admin-revocation: auto
+    unit-admin-recovery: auto
+    unit-directory-correction: manual
+    zone-creation-request: manual
 
 identity:
   instance: appliance

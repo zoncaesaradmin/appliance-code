@@ -16,8 +16,10 @@ Supported modes are deliberately small:
 - `manual`: create a pending request for an authoritative reviewer.
 - `auto`: complete the request automatically. This is currently supported by
   offering participation.
-- `auto-if-no-admin`: preserve the zone-membership behavior that automatically
-  joins a user only when the zone has no active admin.
+- `auto-if-no-admin`: use the effective eligible Admin Team roster at the exact
+  scope. Automatically approve eligible requests when no active Admin exists.
+- `auto-if-no-owner`: allow an eligible, uncontested initial ownership claim
+  while a unit has no approved owner. Additional claims retain human review.
 
 The file is read once at service startup. An empty path preserves the built-in
 defaults for local development and older deployments. Invalid JSON or an
@@ -28,3 +30,5 @@ uses one action to request access and start using an operator-enabled offering.
 Set `offering-participation: manual` when an operator review queue is required.
 The policy controls new requests. It does not rewrite existing request history
 or change already-approved memberships and participations.
+
+See the [Zonity Unit association plan](zonity-unit-association-plan.md) for the canonical named policy list and the [approval implementation plan](zonity-approval-execution-plan.md) for implementation status and DBOS integration.

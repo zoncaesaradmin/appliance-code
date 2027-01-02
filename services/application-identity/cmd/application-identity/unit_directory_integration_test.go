@@ -83,6 +83,8 @@ func TestZonityUnitDirectory(t *testing.T) {
 	internal := "/internal/v1/provider-zonities/unit-directory?zonity_id=" + zone + "&operator_account_id=" + account + "&actor_id=operator"
 	office := "/api/provider/v1/office/unit-directory?zonity_id=" + zone
 	customer := "/api/app/v1/onboarding/units?zonity_id=" + zone
+	workflows := "/api/app/v1/onboarding/workflows?zonity_id=" + zone
+	parentWorkflows := "/api/provider/v1/office/workflows?zonity_id=" + zone
 
 	call := func(method, path, user, body string, expected int) []byte {
 		t.Helper()
@@ -129,11 +131,39 @@ func TestZonityUnitDirectory(t *testing.T) {
 		t.Fatalf("wrong member picker choices: %+v", pick)
 	}
 	id := pick.Units[0].ID
-	link := `{"unit_id":"` + id + `"}`
-	call("PUT", customer, member, `{"unit_id":"another-unit"}`, 409)
-	if saved := string(call("PUT", customer, member, link, 200)); !strings.Contains(saved, `"name":"SB-001"`) {
+	link := `{"request_id":"member-first-occupancy","kind":"unit-membership","unit_id":"` + id + `"}`
+	call("POST", workflows, member, `{"request_id":"invalid-unit","kind":"unit-membership","unit_id":"another-unit"}`, 409)
+	if saved := string(call("POST", workflows, member, link, 200)); !strings.Contains(saved, `"activation":"effective"`) {
 		t.Fatalf("saved selection did not return its complete name: %s", saved)
 	}
+	call("GET", workflows, "", "", 401)
+	call("GET", workflows, member, "", 200)
+	call("GET", parentWorkflows, member, "", 403)
+	call("GET", parentWorkflows, admin, "", 200)
+	// The first owner and first eligible Unit Admin can bootstrap. The
+	// second owner and administrator must be reviewed in distinct audiences.
+	call("POST", workflows, admin, `{"association":{"request_id":"admin-unit-selection","unit_id":"`+id+`","relationship":"occupying_owner","request_unit_admin":true}}`, 200)
+	var ownership struct {
+		Workflows []identity.WorkflowView `json:"workflows"`
+	}
+	if err := json.Unmarshal(call("POST", workflows, member, `{"request_id":"member-owner","kind":"unit-ownership-claim","unit_id":"`+id+`"}`, 200), &ownership); err != nil || len(ownership.Workflows) != 1 || ownership.Workflows[0].Status != "pending" {
+		t.Fatalf("additional ownership: %+v %v", ownership, err)
+	}
+	reviewBody := func(w identity.WorkflowView) string {
+		body, _ := json.Marshal(map[string]any{"scope": w.Scope, "request_id": w.ID, "decision": map[string]any{"status": "approved", "version": w.Version}})
+		return string(body)
+	}
+	call("PATCH", workflows, admin, reviewBody(ownership.Workflows[0]), 403)
+	call("PATCH", parentWorkflows, member, reviewBody(ownership.Workflows[0]), 403)
+	call("PATCH", parentWorkflows, admin, reviewBody(ownership.Workflows[0]), 200)
+	var appointment struct {
+		Workflows []identity.WorkflowView `json:"workflows"`
+	}
+	if err := json.Unmarshal(call("POST", workflows, member, `{"request_id":"member-admin","kind":"unit-admin-appointment","unit_id":"`+id+`"}`, 200), &appointment); err != nil || len(appointment.Workflows) != 1 || appointment.Workflows[0].Status != "pending" {
+		t.Fatalf("additional admin: %+v %v", appointment, err)
+	}
+	call("PATCH", workflows, member, reviewBody(appointment.Workflows[0]), 403)
+	call("PATCH", workflows, admin, reviewBody(appointment.Workflows[0]), 200)
 	if memberships := string(call("GET", "/api/app/v1/onboarding/memberships", member, "", 200)); !strings.Contains(memberships, `"has_unit_directory":true`) || !strings.Contains(memberships, `"unit_name":"SB-001"`) {
 		t.Fatalf("saved unit name not available in My Zonities: %s", memberships)
 	}
@@ -151,7 +181,7 @@ func TestZonityUnitDirectory(t *testing.T) {
 	}
 	retired := strings.Replace(string(updated), `"id":"`+id+`","portion":"01A"`, `"id":"`+id+`","portion":"01A","retired":true`, 1)
 	call("PATCH", office, admin, retired, 200)
-	call("PUT", customer, member, link, 409)
+	call("POST", workflows, member, link, 409)
 	// Generate 300 prefixes through a read-only preview, then publish from the
 	// Admin workspace and add a resident-reported portion through the same editor.
 	var draft map[string]any
@@ -233,7 +263,7 @@ func TestZonityUnitDirectory(t *testing.T) {
 	if len(final.Units) != 2 || final.Units[1].Name != "295-002" {
 		t.Fatalf("new portion not selectable: %+v", final)
 	}
-	call("PUT", customer, member, wire(map[string]string{"unit_id": final.Units[1].ID}), 200)
+	call("POST", workflows, member, wire(map[string]string{"request_id": "second-occupancy", "kind": "unit-membership", "unit_id": final.Units[1].ID}), 200)
 
 	// The same range workflow supports named and numbered building prefixes.
 	var towers map[string]any
@@ -255,6 +285,6 @@ func TestZonityUnitDirectory(t *testing.T) {
 	}
 	seed(`UPDATE identity_zone_memberships SET status='revoked' WHERE user_id=$1`, member)
 	call("GET", customer, member, "", 403)
-	call("PUT", customer, member, link, 403)
+	call("POST", workflows, member, link, 403)
 	call("POST", customer, member, `{"prefix":"295","suffix":"003"}`, 403)
 }

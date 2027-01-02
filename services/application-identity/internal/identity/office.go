@@ -62,11 +62,8 @@ const activeOfficeAdminSQL = `SELECT EXISTS(SELECT 1 FROM identity_office_assign
  WHERE a.operator_account_id=$1 AND a.zonity_id=$2 AND a.role='admin' AND a.active)`
 
 func lockOffice(ctx context.Context, tx *sql.Tx, account, zone string) error {
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "office:"+zone); err != nil {
-		return err
-	}
 	var owned string
-	err := tx.QueryRowContext(ctx, `SELECT id FROM identity_zones WHERE id=$1 AND operator_account_id=$2`, zone, account).Scan(&owned)
+	err := tx.QueryRowContext(ctx, `SELECT id FROM identity_zones WHERE id=$1 AND operator_account_id=$2 FOR UPDATE`, zone, account).Scan(&owned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errOwnedZonityNotFound
 	}

@@ -256,8 +256,16 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,'+19999990002',CURRENT_TIMESTAMP)`, administrator); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO identity_zone_admins(user_id,operator_account_id,zone_id,status,assigned_at)
-		VALUES ($1,$2,'zone-review','active',CURRENT_TIMESTAMP)`, administrator, account); err != nil {
+	if _, err := db.Exec(`INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES ($1,$2,'zone-review','active',now(),'resident')`, administrator, account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity_work_enrollments(user_id,work_type) VALUES ($1,'office')`, administrator); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity_offices(operator_account_id,zonity_id) VALUES ($1,'zone-review')`, account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity_office_assignments(operator_account_id,zonity_id,user_id,role) VALUES ($1,'zone-review',$2,'admin')`, account, administrator); err != nil {
 		t.Fatal(err)
 	}
 	for _, status := range []int{201, 200} {
@@ -300,10 +308,9 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 		t.Helper()
 		var record joinRecord
 		err := db.QueryRowContext(t.Context(), `
-			SELECT r.join_latitude, r.join_longitude, r.requested_at, r.approved_at, m.joined_at, r.xmin::text, m.xmin::text
-			FROM identity_zone_join_requests r
-			JOIN identity_zone_memberships m USING (user_id, operator_account_id, zone_id)
-			WHERE r.user_id = $1 AND r.operator_account_id = $2 AND r.zone_id = 'zone-fixture'`, user, account,
+			SELECT (r.body->'payload'->>'latitude')::double precision,(r.body->'payload'->>'longitude')::double precision,r.created_at,(r.body->>'reviewed_at')::timestamptz,m.joined_at,r.xmin::text,m.xmin::text
+ FROM approval_workflows r JOIN identity_zone_memberships m ON m.user_id=r.target_id AND m.operator_account_id=r.body->'payload'->>'member_account' AND m.zone_id=r.scope_id
+ WHERE r.target_id=$1 AND m.operator_account_id=$2 AND r.scope_id='zone-fixture' AND r.workflow_key='zone-membership'`, user, account,
 		).Scan(&record.latitude, &record.longitude, &record.requestedAt, &record.approvedAt, &record.joinedAt, &record.requestVersion, &record.memberVersion)
 		if err != nil {
 			t.Fatal(err)
@@ -345,7 +352,7 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	}
 	assertAlreadyMember("legacy-zone", identity.MembershipTypeNonResident)
 	var legacyRequests int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM identity_zone_join_requests WHERE user_id = $1 AND zone_id = 'legacy-zone'`, user).Scan(&legacyRequests); err != nil || legacyRequests != 0 {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM approval_workflows WHERE target_id=$1 AND scope_id='legacy-zone' AND workflow_key='zone-membership'`, user).Scan(&legacyRequests); err != nil || legacyRequests != 0 {
 		t.Fatalf("legacy member duplicate created a join request: count=%d error=%v", legacyRequests, err)
 	}
 	call("POST", "/api/app/v1/onboarding/zone-requests", `{"name":"Fixture community"}`, false, 201)

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -55,12 +56,14 @@ func (s *PostgresStore) ListActiveMemberships(ctx context.Context, userID, opera
 		       d.zone_id IS NOT NULL, selected.premise_code, selected.portion_code
 		FROM identity_zone_memberships m
 		JOIN identity_zones z ON z.id = m.zone_id
-		LEFT JOIN identity_unit_directories d ON d.operator_account_id = z.operator_account_id AND d.zone_id = z.id AND z.zone_type = 'residential'
+		LEFT JOIN identity_unit_directories d ON d.operator_account_id = z.operator_account_id AND d.zone_id = z.id
 		LEFT JOIN LATERAL (
 		    SELECT premise ->> 'code' AS premise_code, unit ->> 'portion' AS portion_code
 		    FROM jsonb_array_elements(d.directory -> 'premises') AS premise
 		    CROSS JOIN LATERAL jsonb_array_elements(premise -> 'units') AS unit
-		    WHERE unit ->> 'id' = m.unit_id AND unit ->> 'retired' IS DISTINCT FROM 'true'
+		    JOIN identity_unit_associations a ON a.unit_id=unit->>'id' AND a.operator_account_id=m.operator_account_id AND a.zone_id=m.zone_id AND a.user_id=m.user_id AND a.relationship='occupancy' AND a.active
+ WHERE unit ->> 'retired' IS DISTINCT FROM 'true'
+ ORDER BY a.changed_at DESC,a.unit_id
 		    LIMIT 1
 		) selected ON true
 		WHERE m.user_id = $1 AND m.operator_account_id = $2 AND m.status = 'active'
@@ -109,14 +112,29 @@ func (s *PostgresStore) activeMembershipOfType(ctx context.Context, userID strin
 }
 
 func (s *PostgresStore) revokeMissingMembership(ctx context.Context, userID string, membership ActiveMembership) error {
-	_, err := s.db.ExecContext(ctx, `
-		UPDATE identity_zone_memberships SET status='revoked'
-		WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND membership_type=$4 AND status='active'
-	`, userID, membership.OperatorAccountID, membership.ZoneID, membership.MembershipType)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("revoke membership in missing Zonity: %w", err)
+		return err
 	}
-	return nil
+	defer tx.Rollback()
+	var owner string
+	if err = tx.QueryRowContext(ctx, `SELECT operator_account_id FROM identity_zones WHERE id=$1 FOR UPDATE`, membership.ZoneID).Scan(&owner); err != nil {
+		return err
+	}
+	// Recheck the exact membership before deactivating its dependent facts.
+	var active bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND membership_type=$4 AND status='active')`, userID, membership.OperatorAccountID, membership.ZoneID, membership.MembershipType).Scan(&active); err != nil {
+		return err
+	}
+	if active {
+		if err = withdrawZoneMembership(ctx, tx, userID, membership.OperatorAccountID, membership.ZoneID); err != nil {
+			return err
+		}
+		if err = s.closeUnitRequests(ctx, tx, owner, membership.ZoneID, userID, "system-policy", "Zonity removed", []string{}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, now time.Time) (JoinRequest, error) {
@@ -125,19 +143,28 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 		return JoinRequest{}, fmt.Errorf("begin zone join request: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	// Serialize requests for the user across operator accounts. Hold the lock
-	// before inserting a request or checking the user's active memberships.
-	var lockedUserID string
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id = $1 FOR NO KEY UPDATE`, userID).Scan(&lockedUserID); err != nil {
-		return JoinRequest{}, fmt.Errorf("lock customer for zone join: %w", err)
+	request, err := s.createZoneJoinRequestTx(ctx, tx, userID, operatorAccountID, zoneID, membershipType, latitude, longitude, now)
+	if err != nil {
+		return request, err
 	}
+	return request, tx.Commit()
+}
+
+func (s *PostgresStore) createZoneJoinRequestTx(ctx context.Context, tx *sql.Tx, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+	// Lock the same Zonity row as directory edits and Admin appointments
+	// before the user-wide admission lock. This serializes bootstrap decisions.
 	var zoneType ZoneType
-	err = tx.QueryRowContext(ctx, `SELECT zone_type FROM identity_zones WHERE id = $1 FOR SHARE`, zoneID).Scan(&zoneType)
+	var ownerAccount string
+	err := tx.QueryRowContext(ctx, `SELECT zone_type,operator_account_id FROM identity_zones WHERE id = $1 FOR UPDATE`, zoneID).Scan(&zoneType, &ownerAccount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return JoinRequest{}, ErrInvalidZone
 	}
 	if err != nil {
 		return JoinRequest{}, fmt.Errorf("load join zone: %w", err)
+	}
+	var lockedUserID string
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id = $1 AND onboarding_state<>'suspended' FOR NO KEY UPDATE`, userID).Scan(&lockedUserID); err != nil {
+		return JoinRequest{}, fmt.Errorf("lock customer for zone join: %w", err)
 	}
 	var sameZone, sameType bool
 	if err := tx.QueryRowContext(ctx, `
@@ -150,74 +177,103 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	if sameZone {
 		return JoinRequest{}, ErrAlreadyMember
 	}
-	const (
-		adminReviewMode = "admin_review"
-		noAdminMode     = "auto_no_admin"
-	)
-	status := "pending"
-	approvalMode := adminReviewMode
-	autoApproved := false
-	switch s.approvalMode {
-	case approval.ModeAutoIfNoAdmin:
-		var hasAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM identity_zone_admins WHERE zone_id = $1 AND operator_account_id = $2 AND status = 'active')`, zoneID, operatorAccountID).Scan(&hasAdmin); err != nil {
-			return JoinRequest{}, fmt.Errorf("check zonity admins: %w", err)
+	rule := s.approvalRules[zoneMembershipKind]
+	previous, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows
+ WHERE account_id=$1 AND scope_kind='zonity' AND scope_id=$2 AND workflow_key=$3 AND target_id=$4
+ AND body->'payload'->>'member_account'=$5 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, ownerAccount, zoneID, zoneMembershipKind, userID, operatorAccountID))
+	if err == nil {
+		var payload zoneJoinPayload
+		if err = json.Unmarshal(previous.Payload, &payload); err != nil {
+			return JoinRequest{}, err
 		}
-		if !hasAdmin {
-			status = "approved"
-			approvalMode = noAdminMode
-			autoApproved = true
+		request := joinResult(previous, zoneType, payload.MembershipType)
+		if previous.Status == approval.Approved {
+			var withdrawn bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_workflows WHERE scope_kind='zonity' AND scope_id=$1 AND target_id=$2 AND workflow_key='zone-membership-withdrawal' AND activation='effective' AND created_at>$3)`, zoneID, userID, previous.CreatedAt).Scan(&withdrawn); err != nil {
+				return JoinRequest{}, err
+			}
+			if !withdrawn {
+				return JoinRequest{}, ErrJoinInactive
+			}
+		} else {
+			if payload.MembershipType != membershipType {
+				return JoinRequest{}, ErrMembershipLinked
+			}
+			return request, ErrJoinExists
 		}
-	}
-	var request JoinRequest
-	err = tx.QueryRowContext(ctx, `
-		INSERT INTO identity_zone_join_requests
-			(user_id, operator_account_id, zone_id, status, approval_mode, approved_at, requested_at, join_latitude, join_longitude, membership_type)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN $7::timestamptz ELSE NULL END, $7, $8, $9, $10)
-		ON CONFLICT (user_id, operator_account_id, zone_id) DO NOTHING
-		RETURNING zone_id, status, approval_mode, membership_type`,
-		userID, operatorAccountID, zoneID, status, approvalMode, autoApproved, now, latitude, longitude, membershipType,
-	).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType)
-	request.ZoneType = zoneType
-	if errors.Is(err, sql.ErrNoRows) {
-		// Pending and rejected requests retain their original decision on retry.
-		err = tx.QueryRowContext(ctx, `
-			SELECT zone_id, status, approval_mode, COALESCE(membership_type, '')
-			FROM identity_zone_join_requests
-			WHERE user_id = $1 AND operator_account_id = $2 AND zone_id = $3`,
-			userID, operatorAccountID, zoneID,
-		).Scan(&request.ZoneID, &request.Status, &request.ApprovalMode, &request.MembershipType)
-		if err != nil {
-			return JoinRequest{}, fmt.Errorf("read existing zone join request: %w", err)
-		}
-		if request.Status == "approved" {
-			return JoinRequest{}, ErrJoinInactive
-		}
-		if request.MembershipType != "" && request.MembershipType != membershipType {
-			return JoinRequest{}, ErrMembershipLinked
-		}
-		return request, ErrJoinExists
-	}
-	if err != nil {
-		return JoinRequest{}, fmt.Errorf("create zone join request: %w", err)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return JoinRequest{}, err
 	}
 	if sameType {
 		return JoinRequest{}, ErrMembershipLimit
 	}
-	if request.Status == "approved" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships (user_id, operator_account_id, zone_id, status, joined_at, membership_type) VALUES ($1, $2, $3, 'active', $4, $5)`, userID, operatorAccountID, zoneID, now, membershipType); err != nil {
-			return JoinRequest{}, fmt.Errorf("create zone membership: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = 'onboarded' WHERE id = $1`, userID); err != nil {
-			return JoinRequest{}, fmt.Errorf("update onboarded state: %w", err)
-		}
-	} else if _, err := tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state = CASE WHEN onboarding_state = 'identified' THEN 'join_pending' ELSE onboarding_state END WHERE id = $1`, userID); err != nil {
-		return JoinRequest{}, fmt.Errorf("update onboarding state: %w", err)
+	var hasAdmin bool
+	if err := tx.QueryRowContext(ctx, activeOfficeAdminSQL, ownerAccount, zoneID).Scan(&hasAdmin); err != nil {
+		return JoinRequest{}, fmt.Errorf("check Zonity Admin Team: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return JoinRequest{}, fmt.Errorf("commit zone join request: %w", err)
+	facts := approval.Facts{PrerequisitesMet: true}
+	if hasAdmin {
+		facts.ActiveAdmins = 1
 	}
+	outcome, err := approval.Evaluate(rule.Mode, facts)
+	if err != nil {
+		return JoinRequest{}, err
+	}
+	payload, err := json.Marshal(zoneJoinPayload{MemberAccount: operatorAccountID, MembershipType: membershipType, Latitude: latitude, Longitude: longitude})
+	if err != nil {
+		return JoinRequest{}, err
+	}
+	w, err := approval.NewWorkflow(rand.Text(), userID, userID, approval.Scope{AccountID: ownerAccount, Kind: "zonity", ID: zoneID}, rule, payload, now)
+	if err != nil {
+		return JoinRequest{}, err
+	}
+	if err = s.approvalRepo.Insert(ctx, tx, w); err != nil {
+		return JoinRequest{}, err
+	}
+	if outcome == approval.Automatic {
+		before := w.Version
+		w, _, err = w.Review("system-policy", approval.Decision{Status: approval.Approved, Version: before, Reason: string(rule.Mode)}, now)
+		if err != nil {
+			return JoinRequest{}, err
+		}
+		if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+			return JoinRequest{}, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES($1,$2,$3,'active',$4,$5) ON CONFLICT(user_id,operator_account_id,zone_id) DO UPDATE SET status='active',joined_at=EXCLUDED.joined_at,membership_type=EXCLUDED.membership_type WHERE identity_zone_memberships.status='revoked'`, userID, operatorAccountID, zoneID, now, membershipType); err != nil {
+			return JoinRequest{}, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state='onboarded' WHERE id=$1`, userID); err != nil {
+			return JoinRequest{}, err
+		}
+		before = w.Version
+		w, _, err = w.Activate(before)
+		if err != nil {
+			return JoinRequest{}, err
+		}
+		if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+			return JoinRequest{}, err
+		}
+	} else if _, err = tx.ExecContext(ctx, `UPDATE identity_users SET onboarding_state=CASE WHEN onboarding_state='identified' THEN 'join_pending' ELSE onboarding_state END WHERE id=$1`, userID); err != nil {
+		return JoinRequest{}, err
+	}
+	request := joinResult(w, zoneType, membershipType)
+
 	return request, nil
+}
+
+type zoneJoinPayload struct {
+	MemberAccount  string         `json:"member_account"`
+	MembershipType MembershipType `json:"membership_type"`
+	Latitude       float64        `json:"latitude"`
+	Longitude      float64        `json:"longitude"`
+}
+
+func joinResult(w approval.Workflow, zoneType ZoneType, membershipType MembershipType) JoinRequest {
+	mode := "admin_review"
+	if w.Status == approval.Approved && w.ReviewedBy == "system-policy" {
+		mode = "auto_no_admin"
+	}
+	return JoinRequest{ZoneID: w.Scope.ID, ZoneType: zoneType, Status: string(w.Status), ApprovalMode: mode, MembershipType: membershipType}
 }
 
 func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, operatorAccountID, name string, now time.Time) (ZoneCreationRequest, error) {

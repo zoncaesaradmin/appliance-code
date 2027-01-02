@@ -33,7 +33,7 @@ OFFERING_SVC_DIR := services/offering-svc
 PROVIDER_SVC_DIR := services/provider-svc
 APPLICATION_IDENTITY_DIR := services/application-identity
 AUTH_SERVICE_DIR := services/auth-service
-GO_MODULE_DIRS := $(BACKEND_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
+GO_MODULE_DIRS := $(BACKEND_DIR) $(HOST_AGENT_SERVICE_DIR) $(INFERENCE_MANAGER_DIR) $(CHANNEL_INTEGRATION_DIR) $(OFFERING_SVC_DIR) $(PROVIDER_SVC_DIR) $(APPLICATION_IDENTITY_DIR) $(AUTH_SERVICE_DIR) $(SDK_DIR) $(GEOSNAPSHOT_SDK_DIR) $(MESSAGING_SDK_DIR) $(SERVICEHEALTH_SDK_DIR) sdk/golang/approval sdk/golang/approval/durable sdk/golang/testdb $(CHART_DIR) $(REGISTRY_CHART_DIR) $(DNS_CHART_DIR) $(INFERENCE_CHART_DIR) $(E2E_DIR) services/open-webui-gateway
 
 # Local aggregate targets verify the checked-in modules and their dependencies.
 # An optional developer go.work may contain retired or unrelated modules.

@@ -50,19 +50,22 @@ type directoryUnit struct {
 }
 
 type memberUnit struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Retired bool   `json:"retired,omitempty"`
-	Prefix  string `json:"prefix,omitempty"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Retired  bool   `json:"retired,omitempty"`
+	Prefix   string `json:"prefix,omitempty"`
+	HasOwner bool   `json:"has_owner,omitempty"`
+	HasAdmin bool   `json:"has_admin,omitempty"`
 }
 
 type memberUnitDirectory struct {
-	Units        []memberUnit `json:"units"`
-	Selected     *memberUnit  `json:"selected,omitempty"`
-	Prefixes     []string     `json:"prefixes,omitempty"`
-	SuffixFormat string       `json:"suffix_format,omitempty"`
-	Total        *int         `json:"total,omitempty"`
-	NextOffset   *int         `json:"next_offset,omitempty"`
+	HasZonityAdmin bool         `json:"has_zonity_admin,omitempty"`
+	Units          []memberUnit `json:"units"`
+	Selected       *memberUnit  `json:"selected,omitempty"`
+	Prefixes       []string     `json:"prefixes,omitempty"`
+	SuffixFormat   string       `json:"suffix_format,omitempty"`
+	Total          *int         `json:"total,omitempty"`
+	NextOffset     *int         `json:"next_offset,omitempty"`
 }
 
 func (p unitPremise) memberUnit(unit directoryUnit) (memberUnit, error) {

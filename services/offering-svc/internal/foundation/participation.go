@@ -125,7 +125,11 @@ func (s *PostgresStore) RequestOfferingAccess(ctx context.Context, actor, provid
 	if err != nil {
 		return item, err
 	}
-	if s.approvalMode == approval.ModeAuto {
+	outcome, err := approval.Evaluate(s.approvalMode, approval.Facts{PrerequisitesMet: true})
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	if outcome == approval.Automatic {
 		next, changed, err := approval.Decide(toApprovalRequest(item), autoApprovalActor, approval.Decision{Status: approval.Approved, Reason: autoApprovalReason, Version: item.Version}, time.Now())
 		if err != nil {
 			return AccessRequest{}, err
