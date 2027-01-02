@@ -376,13 +376,44 @@ func TestPrivatePostgresOnboardingAndAdmissionHTTP(t *testing.T) {
 	}
 	call("POST", "/internal/v1/customer-access/check", input, true, 204)
 	call("POST", "/internal/v1/customer-access/check", strings.Replace(input, account, "other-account", 1), true, 403)
-	replacement := `{"zone_id":"zone-three","latitude":12.928,"longitude":77.6,"membership_type":"resident"}`
+	// S-12/S-13: a real ownership grant survives a transient Geo outage,
+	// while confirmed absence permits compound admission and closes old facts.
+	if err = store.EnsureZoneReference(t.Context(), account, "zone-three", "residential"); err != nil {
+		t.Fatal(err)
+	}
+	for _, z := range []string{"zone-fixture", "zone-three"} {
+		if _, err = db.Exec(`INSERT INTO identity_unit_directories(operator_account_id,zone_id,directory) VALUES($1,$2,$3::jsonb)`, account, z, `{"revision":1,"layout":"apartment","premises":[{"code":"A","units":[{"id":"fixture-unit","portion":"001"}]}]}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"unit-membership", "unit-ownership-claim", "unit-admin-appointment"} {
+		w, err := store.RequestUnitWorkflow(t.Context(), account, account, "zone-fixture", user, identity.UnitWorkflowInput{RequestID: "geo-" + kind, Kind: kind, UnitID: "fixture-unit"})
+		if err != nil || w.Activation != "effective" {
+			t.Fatalf("source grant: %+v %v", w, err)
+		}
+	}
+	countFacts := func(z string, want int) {
+		t.Helper()
+		var actual int
+		if err = db.QueryRow(`SELECT count(*) FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND user_id=$3 AND active`, account, z, user).Scan(&actual); err != nil || actual != want {
+			t.Fatalf("%s association count=%d want=%d: %v", z, actual, want, err)
+		}
+	}
+	replacement := `{"zone_id":"zone-three","latitude":12.928,"longitude":77.6,"membership_type":"resident","association":{"request_id":"replacement-unit","unit_id":"fixture-unit","relationship":"occupant"}}`
 	zoneTemporarilyUnavailable.Store(true)
 	call("POST", "/api/app/v1/onboarding/join", replacement, false, 503)
+	countFacts("zone-fixture", 2)
+	countFacts("zone-three", 0)
 	zoneTemporarilyUnavailable.Store(false)
 	call("POST", "/api/app/v1/onboarding/join", replacement, false, 409)
 	zoneDeleted.Store(true)
 	call("POST", "/api/app/v1/onboarding/join", replacement, false, 201)
+	countFacts("zone-fixture", 0)
+	countFacts("zone-three", 1)
+	var activeAdmins int
+	if err = db.QueryRow(`SELECT count(*) FROM identity_unit_admin_assignments WHERE zone_id='zone-fixture' AND user_id=$1 AND active`, user).Scan(&activeAdmins); err != nil || activeAdmins != 0 {
+		t.Fatalf("stale admin after Geo removal: %d %v", activeAdmins, err)
+	}
 	call("POST", "/internal/v1/customer-access/check", input, true, 403)
 	retained := readJoinRecord()
 	// Recovery revokes the stale membership. Compare the preserved join data.

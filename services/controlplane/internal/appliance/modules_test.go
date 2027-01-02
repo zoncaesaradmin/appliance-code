@@ -51,13 +51,27 @@ func TestOfferingOperatorRoutesFollowProviderCapability(t *testing.T) {
 		t.Fatalf("missing operator offering routes: %v", required)
 	}
 	providers, ok := appliance.ModuleNamed(modules, "provider-svc")
-	if !ok || len(providers.Routes) != 5 {
+	providerRequired := map[string]bool{
+		"GET /api/v1/operator/providers":                          true,
+		"GET /api/v1/operator/providers/zonity-administrators":    true,
+		"PUT /api/v1/operator/providers/zonity-administrators":    true,
+		"GET /api/v1/operator/providers/unit-directory":           true,
+		"PATCH /api/v1/operator/providers/unit-directory":         true,
+		"GET /api/v1/operator/providers/zone-creation-requests":   true,
+		"PATCH /api/v1/operator/providers/zone-creation-requests": true,
+	}
+	if !ok || len(providers.Routes) != len(providerRequired) {
 		t.Fatalf("unexpected provider routes: %+v", providers)
 	}
 	for _, route := range providers.Routes {
-		if route.Permission != "providers.manage" || route.UpstreamPath != strings.Replace(route.ExternalPath, "/api/v1/operator/", "/api/operator/v1/", 1) {
+		key := route.Method + " " + route.ExternalPath
+		if !providerRequired[key] || route.Permission != "providers.manage" || route.UpstreamPath != strings.Replace(route.ExternalPath, "/api/v1/operator/", "/api/operator/v1/", 1) {
 			t.Fatalf("invalid operator provider route: %+v", route)
 		}
+		delete(providerRequired, key)
+	}
+	if len(providerRequired) != 0 {
+		t.Fatalf("missing operator provider routes: %v", providerRequired)
 	}
 }
 

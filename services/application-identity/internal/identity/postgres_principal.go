@@ -121,6 +121,9 @@ func (s *PostgresStore) revokeMissingMembership(ctx context.Context, userID stri
 	if err = tx.QueryRowContext(ctx, `SELECT operator_account_id FROM identity_zones WHERE id=$1 FOR UPDATE`, membership.ZoneID).Scan(&owner); err != nil {
 		return err
 	}
+	if err = lockApprovalUsers(ctx, tx, userID); err != nil {
+		return err
+	}
 	// Recheck the exact membership before deactivating its dependent facts.
 	var active bool
 	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND membership_type=$4 AND status='active')`, userID, membership.OperatorAccountID, membership.ZoneID, membership.MembershipType).Scan(&active); err != nil {
