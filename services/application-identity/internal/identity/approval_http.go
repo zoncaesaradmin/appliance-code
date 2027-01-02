@@ -256,19 +256,29 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
-// ListPersonalWorkflows provides an unresolved-request view before membership
-// is effective. It never returns a review queue or another member's requests.
+// ListPersonalWorkflows provides unresolved requests and admission history
+// for Zonities where membership is no longer active or has not been granted.
+// It never returns a review queue or another member's requests.
 func (s *PostgresStore) ListPersonalWorkflows(ctx context.Context, account, user string) ([]WorkflowView, error) {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx, `SELECT w.body FROM approval_workflows w
  WHERE w.target_id=$2 AND w.body->'payload'->>'member_account'=$1
- AND w.scope_kind IN ('zonity','unit') AND w.status IN ('pending','approved') AND w.activation='waiting'
+ AND w.scope_kind IN ('zonity','unit')
+ AND ((w.status IN ('pending','approved') AND w.activation='waiting') OR (
+  w.status IN ('approved','rejected','withdrawn','superseded') AND w.activation IN ('closed','effective')
+  AND w.workflow_key IN ('zone-membership','zone-membership-amendment','zone-membership-withdrawal','zone-membership-correction',
+   'zone-admin-appointment','zone-admin-recovery','zone-admin-resignation','zone-admin-revocation',
+   'unit-membership','unit-membership-amendment','unit-membership-withdrawal','unit-membership-correction',
+   'unit-ownership-claim','unit-ownership-withdrawal','unit-ownership-correction',
+   'unit-admin-appointment','unit-admin-recovery','unit-admin-resignation','unit-admin-revocation')
+  AND NOT EXISTS(SELECT 1 FROM identity_zone_memberships m WHERE m.operator_account_id=$1 AND m.user_id=$2 AND m.status='active'
+    AND m.zone_id=CASE WHEN w.scope_kind='zonity' THEN w.scope_id ELSE w.parent_id END)))
  AND EXISTS(SELECT 1 FROM identity_users u,identity_operator_accounts a WHERE u.id=$2 AND u.onboarding_state<>'suspended' AND a.id=$1 AND a.status='active')
- ORDER BY w.created_at DESC,w.id DESC LIMIT 200`, account, user)
+ ORDER BY (w.activation='waiting') DESC,w.created_at DESC,w.id DESC LIMIT 200`, account, user)
 	if err != nil {
 		return nil, err
 	}
@@ -292,6 +302,16 @@ func (s *PostgresStore) ListPersonalWorkflows(ctx context.Context, account, user
 		view := workflowView(workflow)
 		if err = populateWorkflowPermissions(ctx, tx, &view, workflow, account, workflow.Scope.AccountID, view.ZonityID, user, false); err != nil {
 			return nil, err
+		}
+		// Effective grant history enters this view only when the membership
+		// no longer exists. Preserve the historical approval and present the
+		// grant as closed. Completed removal/correction actions stay effective.
+		if view.Activation == approval.ActivationEffective {
+			switch view.Kind {
+			case zoneMembershipKind, "zone-membership-amendment", "zone-admin-appointment", "zone-admin-recovery",
+				unitMembershipKind, "unit-membership-amendment", unitOwnershipKind, unitAdminKind, "unit-admin-recovery":
+				view.Activation = approval.ActivationClosed
+			}
 		}
 		if view.UnitID != "" {
 			key := workflow.Scope.AccountID + ":" + view.ZonityID

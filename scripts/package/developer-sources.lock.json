@@ -1,27 +1,27 @@
 {
   "api": {
     "repository": "zoncaesaradmin/zon-api",
-    "revision": "6f8f88f04d83d80c61e29fb187d64351dbe54f0a",
+    "revision": "6f5faedd208e6439eeacc13c47578f9ae010e63f",
     "version": "0.1.0"
   },
   "kit": {
     "repository": "zoncaesaradmin/zonapp-kit",
-    "revision": "7dd710dbd3b6612756f4f14213484e99e3d219d4",
+    "revision": "614392ed3bfac00c2a2c5d623cf4f1fb999838f9",
     "version": "1.0.42"
   },
   "files": {
-    "docs/openapi/public/api-contract-v1.json": "b154ea40cef1025e7b4a43ea401a216c6dd2b9879e962bfb14a709b9452debd3",
+    "docs/openapi/public/api-contract-v1.json": "137caa7baaf377e4562358a09fbbcc14190e6e471f90bdff8e69fb06b74d1787",
     "docs/openapi/public/api-contracts/v1/README.md": "8bef3291d36366289814c7c80f5c805d1abb6ff8ca086ac259f3c097fe1c0e4a",
     "docs/openapi/public/api-contracts/v1/bundled/console.openapi.json": "cd4a97738406143b603dd50a2f471fc6d4b179dc10d431f3fc8fc69766157034",
-    "docs/openapi/public/api-contracts/v1/bundled/customer.openapi.json": "76a544618614a642b33dfd9a2fe9d7e8388c4997081b9683aff440f1fd1cfee6",
+    "docs/openapi/public/api-contracts/v1/bundled/customer.openapi.json": "8aca49a5c76b326f3fd6f3338dba24c029de6cacd2437c46f2af2327034bcbce",
     "docs/openapi/public/api-contracts/v1/bundled/operator.openapi.json": "14d7bf4757a6bc63c4c5f79580117f6f23868086f5eb16497b7428208f97d7c3",
-    "docs/openapi/public/api-contracts/v1/bundled/platform.openapi.json": "b154ea40cef1025e7b4a43ea401a216c6dd2b9879e962bfb14a709b9452debd3",
+    "docs/openapi/public/api-contracts/v1/bundled/platform.openapi.json": "137caa7baaf377e4562358a09fbbcc14190e6e471f90bdff8e69fb06b74d1787",
     "docs/openapi/public/api-contracts/v1/bundled/provider.openapi.json": "656a33390cb0f127ff707e945024de723a317ee20225947a07d4bd4a05268ced",
     "docs/openapi/public/api-contracts/v1/common.openapi.json": "d32b713343a113c32fb36dfcf94ff6d7c1570d839d4ead3ac5e15aef906cec23",
     "docs/openapi/public/api-contracts/v1/console.openapi.json": "1ca5cb34b91868a58d95381eceb5d4c00c8032efcc969c1ec8e3a26f8c145281",
-    "docs/openapi/public/api-contracts/v1/customer.openapi.json": "9c7acb51e74527a5399daa82fa97b9a8cada99c335987a9ae52d709d86236ba4",
+    "docs/openapi/public/api-contracts/v1/customer.openapi.json": "849f98840f8fa33a99121340d80e24b8eee94452189f974f5b63608ad1ecc403",
     "docs/openapi/public/api-contracts/v1/operator.openapi.json": "0bc57db9608e770d5f80e66a09af79b7f15d52b1740616e087ad9165b04d9fb3",
-    "docs/openapi/public/api-contracts/v1/platform.openapi.json": "4efb07c8b6cf9f13a9daaa8c38fd1bb9c468686e6a4e89d604d3837fa88e2277",
+    "docs/openapi/public/api-contracts/v1/platform.openapi.json": "37fb7cec3d709e667b9265d46869be5fb6ee328b266651efac94b41b7e224668",
     "docs/openapi/public/api-contracts/v1/provider.openapi.json": "083b6ea76a8a7dca86624fb227b9a9c714e58d3a4a6a057130a1b0325e9c2e1d",
     "scripts/api-contract/package-lock.json": "dd5f3f75a31c37539e87621586e6faa80775eabdd37aae054d8a4391a08af573",
     "scripts/api-contract/package.json": "f13d9d9a14f1c289cca71fa2a4217ac063025c49b0499fee9ad37ee17e89abd0",

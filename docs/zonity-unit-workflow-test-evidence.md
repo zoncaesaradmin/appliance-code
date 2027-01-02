@@ -202,7 +202,7 @@ The release-readiness review extends the scenario evidence with the following ch
 | Extended transient failures, restart and bounded retry delay | `TestExhaustedStepRetriesRecoverAfterRestart`, `TestRetryBackoffIsBoundedAndReplayStable` |
 | Concurrent workflow runtimes and recovery of interrupted work | `TestConcurrentRuntimesRecoverPendingEvents` |
 | Workflow runtime does not expose database credentials | `TestRuntimeLoggerOmitsConnectionCredentials` |
-| Personal unresolved requests remain discoverable across Zonities | `TestApprovalPersonalPendingRequests` and the browser pending-admission reload and withdrawal scenario |
+| Personal unresolved requests and closed admission history remain discoverable across Zonities, including after rejection, withdrawal, reapplication and departure | `TestApprovalPersonalPendingRequests` and the browser admission reload, withdrawal and reapplication scenario |
 | Reconciliation preserves its retry obligation under lock contention | `TestApprovalEventRetriesContendedCandidate` |
 | A real DBOS callback activates a waiting domain request and enqueues the resulting event | `TestApprovalDurableReconciliationEnqueuesActivation` |
 | Independent decisions and current account authority | `TestUnitApprovalIndependentDecisionsAndAccountScope` |

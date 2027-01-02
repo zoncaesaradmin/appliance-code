@@ -107,6 +107,98 @@ func TestApprovalPersonalPendingRequests(t *testing.T) {
 			t.Fatalf("unscoped command: %s %s: %d %s", test.method, test.path, response.Code, response.Body)
 		}
 	}
+
+	readPersonal := func(want int) []identity.WorkflowView {
+		t.Helper()
+		response := call(http.MethodGet, "/api/app/v1/onboarding/workflows")
+		var result struct {
+			Workflows []identity.WorkflowView `json:"workflows"`
+		}
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil || len(result.Workflows) != want {
+			t.Fatalf("personal history after reload: %d %s", response.Code, response.Body)
+		}
+		for _, view := range result.Workflows {
+			if view.TargetID != applicant || view.ZonityID != raceApprovalZone || view.ZonityName != "Race Fixture" || !view.Personal || view.CanManage || view.CanReview {
+				t.Fatalf("personal history leaked or lost identity: %+v", view)
+			}
+			if view.Activation != approval.ActivationWaiting && (view.CanAccept || view.CanCancel || view.CanSubmitEvidence || view.CanReportConcern || view.CanReevaluate) {
+				t.Fatalf("terminal history offered an unauthorized action: %+v", view)
+			}
+		}
+		return result.Workflows
+	}
+	admission := func() approval.Workflow {
+		t.Helper()
+		workflow, err := approval.ScanWorkflow(f.db.QueryRowContext(t.Context(), `SELECT body FROM approval_workflows WHERE target_id=$1 AND workflow_key='zone-membership' AND status='pending'`, applicant))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return workflow
+	}
+	first := admission()
+	if _, err := f.store.ReviewZoneWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, admin, first.ID, approval.Decision{Status: approval.Rejected, Version: first.Version}); err != nil {
+		t.Fatal(err)
+	}
+	rejected := readPersonal(3)
+	for _, view := range rejected {
+		if view.Activation != approval.ActivationClosed || (view.ID == first.ID && view.Status != approval.Rejected) {
+			t.Fatalf("wrong rejected admission history: %+v", view)
+		}
+	}
+	applyAgain := func(id string, unitAdmin bool) {
+		t.Helper()
+		request, err := f.store.CreateZoneJoinSelection(t.Context(), applicant, raceApprovalAccount, raceApprovalAccount, raceApprovalZone, 12.9, 77.6, time.Now(), identity.AssociationSelection{
+			RequestID: id, UnitID: raceApprovalUnit, Relationship: identity.RelationshipOccupant, RequestUnitAdmin: unitAdmin,
+		})
+		if err != nil || request.Status != "pending" {
+			t.Fatalf("reapplication: %+v %v", request, err)
+		}
+	}
+	applyAgain("reapply-after-rejection", true)
+	second := admission()
+	if second.ID == first.ID {
+		t.Fatal("reapplication reused terminal admission")
+	}
+	for i, view := range readPersonal(6) {
+		if i < 3 && view.Activation != approval.ActivationWaiting {
+			t.Fatalf("terminal history displaced an unresolved request: %+v", view)
+		}
+	}
+	if _, err := f.store.TransitionApprovalWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, applicant, identity.WorkflowCommand{Kind: "withdraw-request", ReferenceID: second.ID, Version: second.Version, Reason: "Changed plans"}, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range readPersonal(6) {
+		if view.Activation != approval.ActivationClosed || (view.ID == second.ID && view.Status != approval.Withdrawn) {
+			t.Fatalf("wrong withdrawn admission history: %+v", view)
+		}
+	}
+	applyAgain("reapply-after-withdrawal", false)
+	third := admission()
+	if _, err := f.store.ReviewZoneWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, admin, third.ID, approval.Decision{Status: approval.Approved, Version: third.Version}); err != nil {
+		t.Fatal(err)
+	}
+	readPersonal(0)
+	departure, err := f.store.RequestZoneWithdrawal(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, applicant, "personal-successful-membership-departure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range readPersonal(9) {
+		if view.ID == departure.ID {
+			if view.Status != approval.Approved || view.Activation != approval.ActivationEffective {
+				t.Fatalf("completed departure lost its historical outcome: %+v", view)
+			}
+		} else if view.Activation != approval.ActivationClosed {
+			t.Fatalf("prior admission or unit grant presented as active after departure: %+v", view)
+		}
+	}
+	views, err = f.store.ListPersonalWorkflows(t.Context(), raceApprovalAccount, admin)
+	if err != nil || len(views) != 0 {
+		t.Fatalf("terminal history appeared in the Admin's personal list: %+v %v", views, err)
+	}
+	views, err = f.store.ListPersonalWorkflows(t.Context(), otherAccount, applicant)
+	if err != nil || len(views) != 0 {
+		t.Fatalf("terminal history appeared under the wrong account: %+v %v", views, err)
+	}
 }
 
 func TestApprovalEventRetriesContendedCandidate(t *testing.T) {
