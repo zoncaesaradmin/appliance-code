@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/controlplane/internal/audit"
 	"appliance-code/services/controlplane/internal/authn"
 	"appliance-code/services/controlplane/internal/config"
@@ -24,20 +25,19 @@ import (
 	"appliance-code/services/controlplane/internal/version"
 )
 
-// TestSharedControlPlaneFailover requires disposable, empty localhost
-// PostgreSQL and MinIO services. It exercises two independent app processes'
+// TestSharedControlPlaneFailover uses a private test PostgreSQL cluster and
+// a disposable localhost MinIO service. It exercises two independent app processes'
 // storage and listeners with the same signing keys and database.
 func TestSharedControlPlaneFailover(t *testing.T) {
-	dsn, endpoint := os.Getenv("ZON_TEST_POSTGRES_DSN"), os.Getenv("ZON_TEST_MINIO_ENDPOINT")
-	if dsn == "" || endpoint == "" {
-		t.Skip("set disposable localhost PostgreSQL and MinIO test endpoints")
+	endpoint := os.Getenv("ZON_TEST_MINIO_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("set a disposable loopback MinIO test endpoint")
 	}
-	for _, raw := range []string{dsn, endpoint} {
-		parsed, err := url.Parse(raw)
-		if err != nil || parsed.Hostname() != "127.0.0.1" {
-			t.Fatal("HA test requires isolated loopback services")
-		}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Hostname() != "127.0.0.1" {
+		t.Fatal("HA test requires isolated loopback object storage")
 	}
+	dsn := testdb.Start(t).URL()
 	source, err := metadatabundle.DevelopmentDirectory()
 	if err != nil {
 		t.Fatal(err)

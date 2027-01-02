@@ -5,20 +5,17 @@ package geodata
 import (
 	"context"
 	"database/sql"
-	"os"
 	"testing"
 	"time"
 
+	"appliance-code/sdk/golang/testdb"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// The DSN must reference a disposable local PostGIS database created for this
-// test. No installed appliance is contacted.
+// Start a private PostgreSQL cluster with the locally installed PostGIS
+// extension. Both connections exercise the same isolated database.
 func TestConcurrentGeoSchemaAndSnapshotLock(t *testing.T) {
-	dsn := os.Getenv("ZON_TEST_GEO_POSTGIS_DSN")
-	if dsn == "" {
-		t.Skip("set ZON_TEST_GEO_POSTGIS_DSN to a disposable local PostGIS database")
-	}
+	dsn := testdb.Start(t).URL()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	first, err := sql.Open("pgx", dsn)
@@ -33,8 +30,8 @@ func TestConcurrentGeoSchemaAndSnapshotLock(t *testing.T) {
 	defer second.Close()
 	if _, err := first.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS postgis;
 		CREATE EXTENSION IF NOT EXISTS pgcrypto;
-		DO $$ BEGIN CREATE ROLE geo; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-		GRANT CREATE ON DATABASE geo_test TO geo;
+		CREATE ROLE geo;
+		GRANT CREATE ON DATABASE postgres TO geo;
 		GRANT CREATE ON SCHEMA public TO geo;`); err != nil {
 		t.Fatal(err)
 	}

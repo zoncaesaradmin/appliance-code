@@ -1,6 +1,8 @@
 package config_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -304,5 +306,25 @@ func TestValidateRejectsMalformedServiceRegistryRoute(t *testing.T) {
 	}}
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "serviceRegistry") {
 		t.Fatalf("Validate with malformed registry route = %v, want serviceRegistry error", err)
+	}
+}
+
+func TestLoadConfigFileAndEnvironmentPrecedence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"logLevel":"warn"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load([]string{"APPLIANCE_CONFIG_FILE=" + path, "APPLIANCE_LOG_LEVEL=debug"})
+	if err != nil || cfg.LogLevel != "debug" {
+		t.Fatalf("file/env override: %q %v", cfg.LogLevel, err)
+	}
+	if _, err = config.Load([]string{"APPLIANCE_CONFIG_FILE=" + path + ".missing"}); err == nil {
+		t.Fatal("missing file accepted")
+	}
+	if err = os.WriteFile(path, []byte(`{`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = config.Load([]string{"APPLIANCE_CONFIG_FILE=" + path}); err == nil {
+		t.Fatal("malformed file accepted")
 	}
 }

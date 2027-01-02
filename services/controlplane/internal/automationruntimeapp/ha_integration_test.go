@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/controlplane/internal/automationruntimeauth"
 	"appliance-code/services/controlplane/internal/automationruntimeconfig"
 	"appliance-code/services/controlplane/internal/logging"
@@ -26,16 +27,15 @@ import (
 // Exercise the existing signed automation, legacy conversion, and durable
 // queue on isolated, disposable PostgreSQL and MinIO providers.
 func TestAutomationSharedStateMigrationAndWorkerRecovery(t *testing.T) {
-	dsn, endpoint := os.Getenv("ZON_TEST_POSTGRES_DSN"), os.Getenv("ZON_TEST_MINIO_ENDPOINT")
-	if dsn == "" || endpoint == "" {
-		t.Skip("requires disposable localhost PostgreSQL and MinIO")
+	endpoint := os.Getenv("ZON_TEST_MINIO_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("set a disposable loopback MinIO test endpoint")
 	}
-	for _, raw := range []string{dsn, endpoint} {
-		u, err := url.Parse(raw)
-		if err != nil || u.Hostname() != "127.0.0.1" {
-			t.Fatal("test only supports isolated loopback providers")
-		}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Hostname() != "127.0.0.1" {
+		t.Fatal("HA test requires isolated loopback object storage")
 	}
+	dsn := testdb.Start(t).URL()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	metadata, err := metadatabundle.DevelopmentDirectory()

@@ -13,7 +13,7 @@ React coverage and Go UI server.
 `make verify-api` is the full local API gate for source qualification. Developer
 release entrypoints invoke it only when `--verify-local` is explicitly requested;
 it is not part of the default build/publish/install path.
-It checks for `initdb`, `pg_ctl`, and a non-root test user, then runs local verify
+It checks for `initdb`, `pg_ctl`, a non-root test user, and the pinned native MinIO and NATS executables (`ZON_TEST_MINIO`, `ZON_TEST_NATS_SERVER`). The local PostgreSQL server must have PostGIS available for the Geo HA test. Each HA test starts its own private PostgreSQL cluster. The API gate starts a disposable loopback MinIO process and cleans up its data on exit; the distributed MinIO and NATS tests start their own isolated members. An explicitly supplied `ZON_TEST_MINIO_ENDPOINT` must refer to a disposable loopback object store. No installed host is used. The gate then runs local verify
 with integration coverage, `test-api-workflows`, exchange validation, and package
 coverage gates. `API_CONTRACT_TRACE_FILE` points to the run's `exchanges.jsonl`
 before verification starts, so owner-handler integration tests and workflows

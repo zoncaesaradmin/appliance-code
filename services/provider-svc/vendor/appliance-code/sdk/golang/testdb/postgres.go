@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,8 @@ import (
 
 // Cluster owns a temporary PostgreSQL server with no TCP listener.
 type Cluster struct {
-	dsn string
+	dsn       string
+	socketDir string
 }
 
 // Start launches PostgreSQL on a private Unix socket and stops it at cleanup.
@@ -53,7 +55,14 @@ func Start(t *testing.T) *Cluster {
 		}
 	})
 	run("pg_ctl", "-D", data, "-l", filepath.Join(dir, "postgres.log"), "-w", "-t", "10", "-o", "-F -k "+dir+" -c listen_addresses='' -c unix_socket_permissions=0700", "start")
-	return &Cluster{dsn: "host=" + dir + " user=postgres dbname=postgres sslmode=disable"}
+	return &Cluster{dsn: "host=" + dir + " user=postgres dbname=postgres sslmode=disable", socketDir: dir}
+}
+
+// URL returns a PostgreSQL URL for production constructors which validate URL
+// syntax. The explicit host parameter selects the cluster's private socket;
+// PostgreSQL remains isolated from TCP and other test packages.
+func (c *Cluster) URL() string {
+	return (&url.URL{Scheme: "postgres", User: url.User("postgres"), Host: "localhost", Path: "/postgres", RawQuery: url.Values{"host": {c.socketDir}, "sslmode": {"disable"}}.Encode()}).String()
 }
 
 // Open creates an isolated schema, applies the caller's production DDL, and

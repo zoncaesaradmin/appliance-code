@@ -73,6 +73,7 @@
     "appliance-code/services/channel-integration/internal/config": {"covered": 153, "statements": 183, "percent": 83.606557, "floor": 80},
     "appliance-code/services/channel-integration/internal/identityclient": {"covered": 53, "statements": 93, "percent": 56.989247, "floor": 55},
     "appliance-code/services/channel-integration/internal/meta": {"covered": 65, "statements": 93, "percent": 69.892473, "floor": 65},
+    "appliance-code/services/channel-integration/internal/delivery": {"covered": 76, "statements": 91, "percent": 83.516484, "floor": 80},
     "appliance-code/services/channel-integration/internal/otpdelivery": {"covered": 5, "statements": 100, "percent": 5.0, "floor": 5},
     "appliance-code/services/channel-integration/internal/outreach": {"covered": 48, "statements": 75, "percent": 64.0, "floor": 60},
     "appliance-code/services/channel-integration/internal/webhook": {"covered": 194, "statements": 275, "percent": 70.545455, "floor": 70}
