@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/application-identity/internal/identity"
@@ -33,7 +34,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	const visitor = "66666666666666666666666666666666"
 	key := []byte(strings.Repeat("k", 32))
 	providerKey := strings.Repeat("p", 48)
-	store, err := identity.NewPostgresStore(db, key)
+	store, err := identity.NewPostgresStoreWithPolicy(db, key, approval.Policy{Workflows: map[string]approval.Mode{"zone-admin-appointment": approval.ModeManual}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,10 +180,14 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	decide(other, "approve", adminRequest, 409)
 	decide(zone, "approve", adminRequest, 200)
 	decide(zone, "approve", adminRequest, 200)
-	decide(zone, "reject", secondRequest, 200)
-	decide(zone, "reject", secondRequest, 200)
+	// Once the first Admin is active, the existing team reviews the
+	// additional self-appointment. Operator recovery cannot act as a peer.
+	decide(zone, "reject", secondRequest, 409)
 	decide(zone, "approve", secondRequest, 409)
-	call("POST", setup, second, zonityBody, false, 409)
+	reviewPath := "/api/provider/v1/office/workflows?zonity_id=" + zone
+	reviewBody := fmt.Sprintf(`{"scope":"zonity","request_id":%q,"decision":{"status":"rejected","version":1}}`, secondRequest)
+	call("PATCH", reviewPath, admin, reviewBody, false, 200)
+	call("PATCH", reviewPath, admin, reviewBody, false, 200)
 	call("POST", appoint, admin, invite("+19999990002", "admin"), false, 200)
 	decide(zone, "approve", requestID(zone, second), 200)
 	call("POST", appoint, admin, invite("+19999990003", "admin"), false, 422)
@@ -283,7 +288,7 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 		readContext(forward(second, billing+"?zonity_id="+zone, method, 200), "", 200)
 	}
 	var decidedBy string
-	if err := db.QueryRow(`SELECT decided_by FROM identity_office_decisions WHERE id=$1`, adminRequest).Scan(&decidedBy); err != nil || decidedBy != actor {
+	if err := db.QueryRow(`SELECT body->>'reviewed_by' FROM approval_workflows WHERE id=$1`, adminRequest).Scan(&decidedBy); err != nil || decidedBy != actor {
 		t.Fatalf("audit actor: %s %v", decidedBy, err)
 	}
 

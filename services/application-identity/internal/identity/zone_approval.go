@@ -66,12 +66,16 @@ func (s *PostgresStore) activateZoneWorkflow(ctx context.Context, tx *sql.Tx, w 
 	}
 	switch w.Kind {
 	case zoneMembershipKind:
-		var sameType bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND status='active' AND membership_type=$2 AND zone_id<>$3)`, user, payload.MembershipType, w.Scope.ID).Scan(&sameType); err != nil {
+		var sameType, otherAccount bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND status='active' AND membership_type=$2 AND zone_id<>$3),
+ EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND status='active' AND zone_id=$3 AND operator_account_id<>$4)`, user, payload.MembershipType, w.Scope.ID, payload.MemberAccount).Scan(&sameType, &otherAccount); err != nil {
 			return w, err
 		}
 		if sameType {
 			return w, ErrMembershipLimit
+		}
+		if otherAccount {
+			return w, ErrAlreadyMember
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES($1,$2,$3,'active',now(),$4)
  ON CONFLICT(user_id,operator_account_id,zone_id) DO UPDATE SET status='active',joined_at=now(),membership_type=EXCLUDED.membership_type WHERE identity_zone_memberships.status='revoked'`, user, payload.MemberAccount, w.Scope.ID, payload.MembershipType); err != nil {
@@ -224,6 +228,24 @@ func (s *PostgresStore) submitZoneAdminWorkflow(ctx context.Context, tx *sql.Tx,
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return approval.Workflow{}, err
+	}
+	pending, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_id=$2 AND scope_kind='zonity' AND target_id=$3 AND workflow_key='zone-admin-appointment' AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, account, zone, user))
+	if err == nil {
+		return pending, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return approval.Workflow{}, err
+	}
+	var alreadyAdmin bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_office_assignments WHERE user_id=$1 AND operator_account_id=$2 AND zonity_id=$3 AND role='admin' AND active)`, user, account, zone).Scan(&alreadyAdmin); err != nil {
+		return approval.Workflow{}, err
+	}
+	if alreadyAdmin {
+		current, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_id=$2 AND scope_kind='zonity' AND target_id=$3 AND workflow_key='zone-admin-appointment' AND activation='effective' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, account, zone, user))
+		if errors.Is(err, sql.ErrNoRows) {
+			return approval.Workflow{}, approval.ErrConflict
+		}
+		return current, err
 	}
 	var active bool
 	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships m JOIN identity_users u ON u.id=m.user_id WHERE m.user_id=$1 AND m.operator_account_id=$2 AND m.zone_id=$3 AND m.status='active' AND m.membership_type='resident' AND u.onboarding_state<>'suspended')`, user, account, zone).Scan(&active); err != nil {

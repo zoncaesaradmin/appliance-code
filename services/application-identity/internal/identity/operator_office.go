@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/approval"
 	"appliance-code/sdk/golang/servicehealth/zonappgrant"
 	"context"
 	"database/sql"
@@ -62,11 +63,15 @@ func (a operatorOfficeAction) valid() bool {
 
 type operatorOfficeStore interface {
 	OperatorOffice(context.Context, string, string) (operatorOfficeView, error)
-	ManageOperatorOffice(context.Context, string, string, string, operatorOfficeAction) error
+	ManageOperatorOffice(context.Context, string, string, string, ZoneType, operatorOfficeAction) error
 }
 
 func (s *PostgresStore) ListOfficeRequests(ctx context.Context, account, user string) ([]officeRequest, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT ON (zonity_id,role) id,zonity_id,user_id,role,status,requested_at,requester_audience FROM identity_office_decisions WHERE operator_account_id=$1 AND user_id=$2 ORDER BY zonity_id,role,requested_at DESC,id DESC`, account, user)
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT ON (zonity_id,role) id,zonity_id,user_id,role,status,requested_at,requester_audience FROM (
+ SELECT id,zonity_id,user_id,role,status,requested_at,requester_audience FROM identity_office_decisions WHERE operator_account_id=$1 AND user_id=$2
+ UNION ALL
+ SELECT id,scope_id,target_id,'admin',status,created_at,'member' FROM approval_workflows WHERE account_id=$1 AND target_id=$2 AND scope_kind='zonity' AND workflow_key='zone-admin-appointment' AND status IN ('pending','approved','rejected')
+ ) d ORDER BY zonity_id,role,requested_at DESC,id DESC`, account, user)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +111,12 @@ func (s *PostgresStore) OperatorOffice(ctx context.Context, account, zone string
 	if err != nil {
 		return result, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT d.id,d.zonity_id,d.user_id,u.phone,d.role,d.status,d.requested_at,d.requester_audience FROM identity_office_decisions d JOIN identity_users u ON u.id=d.user_id WHERE d.operator_account_id=$1 AND d.zonity_id=$2 AND d.status='pending' ORDER BY d.requested_at,d.id`, account, zone)
+	rows, err = tx.QueryContext(ctx, `SELECT d.id,d.zonity_id,d.user_id,u.phone,d.role,d.status,d.requested_at,d.requester_audience FROM (
+ SELECT id,zonity_id,user_id,role,status,requested_at,requester_audience FROM identity_office_decisions WHERE operator_account_id=$1 AND zonity_id=$2 AND status='pending'
+ UNION ALL
+ SELECT id,scope_id,target_id,'admin',status,created_at,'member' FROM approval_workflows WHERE account_id=$1 AND scope_kind='zonity' AND scope_id=$2 AND workflow_key='zone-admin-appointment' AND status='pending'
+ AND NOT EXISTS(SELECT 1 FROM identity_office_assignments a JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended' JOIN identity_work_enrollments w ON w.user_id=a.user_id AND w.work_type='office' JOIN identity_zone_memberships m ON m.operator_account_id=a.operator_account_id AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active' WHERE a.operator_account_id=$1 AND a.zonity_id=$2 AND a.role='admin' AND a.active)
+ ) d JOIN identity_users u ON u.id=d.user_id ORDER BY d.requested_at,d.id`, account, zone)
 	if err != nil {
 		return result, err
 	}
@@ -126,7 +136,7 @@ func (s *PostgresStore) OperatorOffice(ctx context.Context, account, zone string
 	return result, tx.Commit()
 }
 
-func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone, operator string, a operatorOfficeAction) error {
+func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone, operator string, zoneType ZoneType, a operatorOfficeAction) error {
 	if !a.valid() {
 		return ErrWorkIneligible
 	}
@@ -135,7 +145,7 @@ func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone,
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO identity_zones(id,operator_account_id,zone_type,created_at) VALUES($1,$2,'residential',now()) ON CONFLICT(id) DO NOTHING`, zone, account); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO identity_zones(id,operator_account_id,zone_type,created_at) VALUES($1,$2,$3,now()) ON CONFLICT(id) DO NOTHING`, zone, account, zoneType); err != nil {
 		return err
 	}
 	if err = lockOffice(ctx, tx, account, zone); err != nil {
@@ -146,7 +156,44 @@ func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone,
 		var user, role, status string
 		err = tx.QueryRowContext(ctx, `SELECT user_id,role,status FROM identity_office_decisions WHERE id=$1 AND operator_account_id=$2 AND zonity_id=$3 FOR UPDATE`, a.RequestID, account, zone).Scan(&user, &role, &status)
 		if errors.Is(err, sql.ErrNoRows) {
-			return errOfficeDecisionChanged
+			w, workflowErr := approval.LoadWorkflow(ctx, tx, a.RequestID)
+			if errors.Is(workflowErr, sql.ErrNoRows) {
+				return errOfficeDecisionChanged
+			}
+			if workflowErr != nil {
+				return workflowErr
+			}
+			if w.Scope.AccountID != account || w.Scope.Kind != "zonity" || w.Scope.ID != zone || w.Kind != "zone-admin-appointment" {
+				return errOfficeDecisionChanged
+			}
+			decision := approval.Rejected
+			if a.Action == "approve" {
+				decision = approval.Approved
+			}
+			if w.Status == decision && w.ReviewedBy == operator {
+				return nil
+			}
+			var hasAdmin bool
+			if err = tx.QueryRowContext(ctx, activeOfficeAdminSQL, account, zone).Scan(&hasAdmin); err != nil {
+				return err
+			}
+			if hasAdmin || w.Status != approval.Pending {
+				return errOfficeDecisionChanged
+			}
+			before := w.Version
+			w, _, err = w.Review(operator, approval.Decision{Status: decision, Version: before, Reason: "operator recovery"}, time.Now())
+			if err != nil {
+				return err
+			}
+			if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+				return err
+			}
+			if w.Status == approval.Approved {
+				if _, err = s.activateZoneWorkflow(ctx, tx, w); err != nil {
+					return err
+				}
+			}
+			return tx.Commit()
 		}
 		if err != nil {
 			return err
@@ -181,6 +228,26 @@ func (s *PostgresStore) ManageOperatorOffice(ctx context.Context, account, zone,
 		}
 		if activeRole == a.Role || activeRole == "admin" {
 			return nil
+		}
+		if a.Role == "admin" {
+			w, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='zonity' AND scope_id=$2 AND target_id=$3 AND workflow_key='zone-admin-appointment' AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, account, zone, user))
+			if err == nil {
+				before := w.Version
+				w, _, err = w.Review(operator, approval.Decision{Status: approval.Approved, Version: before, Reason: "operator recovery"}, time.Now())
+				if err != nil {
+					return err
+				}
+				if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+					return err
+				}
+				if _, err = s.activateZoneWorkflow(ctx, tx, w); err != nil {
+					return err
+				}
+				return tx.Commit()
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
 		}
 		if err = grantOffice(ctx, tx, account, zone, user, a.Role); err != nil {
 			return err
@@ -246,10 +313,6 @@ func (h HTTPHandler) operatorOffice(w http.ResponseWriter, r *http.Request) {
 		workError(w, r, err)
 		return
 	}
-	if zone.ZoneType != ZoneTypeResidential {
-		workError(w, r, errOwnedZonityNotFound)
-		return
-	}
 	store, ok := h.Service.store.(operatorOfficeStore)
 	if !ok {
 		workError(w, r, errors.New("office unavailable"))
@@ -264,7 +327,7 @@ func (h HTTPHandler) operatorOffice(w http.ResponseWriter, r *http.Request) {
 			authError(w, r, 400, "Invalid Admin Team action.")
 			return
 		}
-		if err = store.ManageOperatorOffice(r.Context(), account, zoneID, actor, action); err != nil {
+		if err = store.ManageOperatorOffice(r.Context(), account, zoneID, actor, zone.ZoneType, action); err != nil {
 			workError(w, r, err)
 			return
 		}

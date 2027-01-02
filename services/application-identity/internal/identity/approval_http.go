@@ -180,7 +180,7 @@ func approvalWorkflowError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, approval.ErrInvalid):
 		authError(w, r, http.StatusBadRequest, "Choose a valid workflow request.")
-	case errors.Is(err, approval.ErrConflict), errors.Is(err, ErrMembershipLimit), errors.Is(err, ErrMembershipLinked):
+	case errors.Is(err, approval.ErrConflict), errors.Is(err, ErrMembershipLimit), errors.Is(err, ErrMembershipLinked), errors.Is(err, ErrAlreadyMember):
 		authError(w, r, http.StatusConflict, "The request changed. Reload and review the current state.")
 	case errors.Is(err, sql.ErrNoRows):
 		authError(w, r, http.StatusNotFound, "The request is unavailable.")
@@ -252,5 +252,60 @@ func (s *PostgresStore) ListScopedWorkflows(ctx context.Context, account, owner,
 	for i := range result {
 		result[i].UnitName = names[result[i].UnitID]
 	}
+	if err = projectUnitActivation(ctx, tx, owner, zone, result); err != nil {
+		return nil, err
+	}
 	return result, tx.Commit()
+}
+
+// Current workflow views reflect live grants without changing historical
+// decisions. An approved Unit Admin whose unit has lost its owner remains
+// historically approved but cannot exercise authority until eligible again.
+func projectUnitActivation(ctx context.Context, tx *sql.Tx, owner, zone string, views []WorkflowView) error {
+	states := make(map[string]approval.Activation)
+	rows, err := tx.QueryContext(ctx, `
+ SELECT a.workflow_id,CASE WHEN m.status='active' AND (a.relationship='ownership' OR u.onboarding_state<>'suspended') THEN 'effective' ELSE 'waiting' END
+ FROM identity_unit_associations a JOIN identity_zone_memberships m ON m.operator_account_id=a.operator_account_id AND m.zone_id=a.zone_id AND m.user_id=a.user_id
+ JOIN identity_users u ON u.id=a.user_id
+ WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.active
+ UNION ALL
+ SELECT a.workflow_id,CASE WHEN u.onboarding_state<>'suspended'
+ AND EXISTS(SELECT 1 FROM identity_unit_associations o JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active'
+ WHERE o.owner_account_id=a.owner_account_id AND o.zone_id=a.zone_id AND o.unit_id=a.unit_id AND o.user_id=a.user_id AND o.relationship='occupancy' AND o.active)
+ AND EXISTS(SELECT 1 FROM identity_unit_associations own WHERE own.owner_account_id=a.owner_account_id AND own.zone_id=a.zone_id AND own.unit_id=a.unit_id AND own.relationship='ownership' AND own.active)
+ THEN 'effective' ELSE 'waiting' END
+ FROM identity_unit_admin_assignments a JOIN identity_users u ON u.id=a.user_id
+ WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.active`, owner, zone)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id string
+		var state approval.Activation
+		if err = rows.Scan(&id, &state); err != nil {
+			rows.Close()
+			return err
+		}
+		states[id] = state
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for i := range views {
+		w := &views[i]
+		if w.Activation != approval.ActivationEffective {
+			continue
+		}
+		switch w.Kind {
+		case unitMembershipKind, unitOwnershipKind, unitAdminKind:
+			if state, ok := states[w.ID]; ok {
+				w.Activation = state
+			} else {
+				w.Activation = approval.ActivationClosed
+			}
+		}
+	}
+	return nil
 }

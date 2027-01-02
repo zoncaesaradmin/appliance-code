@@ -121,9 +121,8 @@ func recordOfficeDecision(ctx context.Context, tx *sql.Tx, account, zone, user, 
 	return err
 }
 
-// A member may request Admin access, and an existing Admin may nominate an
-// eligible resident. Only an authorized operator grants Admin access. Staff
-// invitations from an active Admin remain immediate.
+// A member's own Admin request uses the shared policy and scoped review
+// lifecycle. Existing nomination and Staff entry points remain available.
 func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, requester, phone, role string) (string, error) {
 	first := phone == ""
 	if (first && role != "admin") || (role != "admin" && role != "staff") {
@@ -137,20 +136,34 @@ func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, 
 	if err = lockOffice(ctx, tx, account, zone); err != nil {
 		return "", err
 	}
-	candidate, audience := requester, "member"
-	if !first {
-		audience = "office"
-		if err = checkActiveOfficeAdmin(ctx, tx, account, zone, requester); err != nil {
+	if first {
+		if err = checkOfficeCandidate(ctx, tx, account, zone, requester, "admin", false); err != nil {
 			return "", err
 		}
-		candidate, err = officeCandidate(ctx, tx, phone)
+		var activeAdmin bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_office_assignments WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3 AND active AND role='admin')`, account, zone, requester).Scan(&activeAdmin); err != nil {
+			return "", err
+		}
+		if activeAdmin {
+			return "approved", nil
+		}
+		w, err := s.submitZoneAdminWorkflow(ctx, tx, account, zone, requester, rand.Text(), false)
 		if err != nil {
 			return "", err
 		}
-		if candidate == requester {
-			return "", ErrWorkIneligible
-		}
+		return string(w.Status), tx.Commit()
 	}
+	if err = checkActiveOfficeAdmin(ctx, tx, account, zone, requester); err != nil {
+		return "", err
+	}
+	candidate, err := officeCandidate(ctx, tx, phone)
+	if err != nil {
+		return "", err
+	}
+	if candidate == requester {
+		return "", ErrWorkIneligible
+	}
+	audience := "office"
 	if err = checkOfficeCandidate(ctx, tx, account, zone, candidate, role, false); err != nil {
 		return "", err
 	}
@@ -161,15 +174,6 @@ func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, 
 	}
 	if activeRole == "admin" || activeRole == role {
 		return "approved", nil
-	}
-	if first {
-		var exists bool
-		if err = tx.QueryRowContext(ctx, activeOfficeAdminSQL, account, zone).Scan(&exists); err != nil {
-			return "", err
-		}
-		if exists {
-			return "", ErrOfficeExists
-		}
 	}
 	status := "pending"
 	if role == "staff" {

@@ -26,12 +26,15 @@ or offering participation grant cannot supply Admin Team authority.
 | **Admin** | Must remain an active member of that Zonity. Manages the team and appoints Staff. Receives the team capabilities defined for the role. |
 | **Staff** | May be an invited non-member worker. Has permissions for assigned work in the inviting Zonity. A team invitation leaves community membership unchanged. |
 
-An active Resident member may request the first Admin appointment or recovery
-when no eligible Admin remains. Appointment requests require an explicit
-operator decision. Multiple eligible members may apply. Joining a Zonity and
-submitting an appointment request create membership and request records,
-respectively. An approved appointment creates the team and grant atomically
-and rechecks the candidate's eligibility.
+An active Resident member may explicitly request Admin appointment. Under the
+shared `zone-admin-appointment` bootstrap policy, the first eligible request
+can auto-approve while there is no eligible Admin. Existing Admins review
+subsequent self-appointment requests. An explicitly manual policy may require
+operator recovery when no local team is available. Joining a Zonity and
+requesting Admin access are separate workflow decisions. Activation creates
+the team and grant atomically and rechecks the candidate's eligibility.
+See the [shared approval implementation plan](../zonity-approval-execution-plan.md)
+for the revised policy and adjacent nomination, correction and removal work.
 
 An existing authorized Admin can nominate another eligible Resident for an
 operator-approved Admin appointment or invite a verified Staff member directly.

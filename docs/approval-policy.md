@@ -14,8 +14,8 @@ approvalPolicy:
 Supported modes are deliberately small:
 
 - `manual`: create a pending request for an authoritative reviewer.
-- `auto`: complete the request automatically. This is currently supported by
-  offering participation.
+- `auto`: complete an eligible request automatically. Domain validation and
+  activation prerequisites still apply.
 - `auto-if-no-admin`: use the effective eligible Admin Team roster at the exact
   scope. Automatically approve eligible requests when no active Admin exists.
 - `auto-if-no-owner`: allow an eligible, uncontested initial ownership claim

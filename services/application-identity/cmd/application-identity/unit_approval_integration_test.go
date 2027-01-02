@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"appliance-code/sdk/golang/approval"
+	"appliance-code/sdk/golang/approval/durable"
 	"appliance-code/sdk/golang/testdb"
 	"appliance-code/services/application-identity/internal/identity"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
 )
 
 func TestUnitApprovalWorkflows(t *testing.T) {
@@ -105,6 +108,10 @@ func TestUnitApprovalWorkflows(t *testing.T) {
 		effective(request(first, unit, "unit-admin-appointment", "first-admin"))
 		additional := request(second, unit, "unit-admin-appointment", "second-admin")
 		pending(additional)
+		if duplicate := request(second, unit, "unit-admin-appointment", "another-second-admin-key"); duplicate.ID != additional.ID {
+			t.Fatalf("duplicate pending appointment: %s versus %s", duplicate.ID, additional.ID)
+		}
+
 		if _, err := store.ReviewUnitWorkflow(t.Context(), account, zone, second, additional.ID, approval.Decision{Status: approval.Approved, Version: additional.Version}); !errors.Is(err, identity.ErrWorkIneligible) {
 			t.Fatalf("self-review: %v", err)
 		}
@@ -117,12 +124,39 @@ func TestUnitApprovalWorkflows(t *testing.T) {
 		}
 		effective(approved)
 		effective(request(incumbent.TargetID, unit, "unit-ownership-withdrawal", "owner-withdraws"))
+		assertAdminActivation := func(want approval.Activation) {
+			t.Helper()
+			views, err := store.ListScopedWorkflows(t.Context(), account, account, zone, first, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range views {
+				if w.ID == "first-admin" {
+					if w.Activation != want {
+						t.Fatalf("Unit Admin activation %s, want %s", w.Activation, want)
+					}
+					return
+				}
+			}
+			t.Fatal("Unit Admin request missing from visible history")
+		}
+		assertAdminActivation(approval.ActivationWaiting)
+
 		pending(request(contested.TargetID, unit, "unit-ownership-claim", contested.ID))
+		// An additional claim remains unresolved after the incumbent leaves,
+		// so a third claimant cannot take the first-owner shortcut.
+		thirdClaim := request(occupant, unit, "unit-ownership-claim", "third-owner-while-contested")
+		pending(thirdClaim)
+		if !thirdClaim.ReviewRequired {
+			t.Fatal("unresolved ownership conflict was ignored")
+		}
+
 		approved, err = store.ReviewUnitWorkflow(t.Context(), account, zone, admin, contested.ID, approval.Decision{Status: approval.Approved, Version: contested.Version})
 		if err != nil {
 			t.Fatal(err)
 		}
 		effective(approved)
+		assertAdminActivation(approval.ActivationEffective)
 	})
 	t.Run("scope, pending member, review, voluntary leave", func(t *testing.T) {
 		pendingMember := request(occupant, unit, "unit-membership", "additional-occupancy")
@@ -169,6 +203,31 @@ func TestCompoundZonityUnitOnboarding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dsn string
+	err = conn.Raw(func(raw any) error { dsn = raw.(*stdlib.Conn).Conn().Config().ConnString(); return nil })
+	conn.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(t.Context(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	runtime, err := durable.Start(t.Context(), pool, "identity-approval-integration", store.ProcessApprovalEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := runtime.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	store.SetApprovalEventSink(runtime)
 	if err = store.EnsureZoneReference(t.Context(), account, zone, "residential"); err != nil {
 		t.Fatal(err)
 	}
@@ -228,4 +287,29 @@ func TestCompoundZonityUnitOnboarding(t *testing.T) {
 	if err = db.QueryRow(`SELECT count(*) FROM approval_workflows WHERE target_id=$1`, third).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("partial compound join wrote requests: %d %v", count, err)
 	}
+	const withoutDirectory = "a4725747-5f4d-4a44-b899-66b3c695b2c6"
+	if err = store.EnsureZoneReference(t.Context(), account, withoutDirectory, "commercial"); err != nil {
+		t.Fatal(err)
+	}
+	joinWithoutUnit, err := store.CreateZoneJoinRequest(t.Context(), third, account, withoutDirectory, identity.MembershipTypeResident, 12.9, 77.6, time.Now())
+	if err != nil || joinWithoutUnit.Status != "approved" {
+		t.Fatalf("no-directory join: %+v %v", joinWithoutUnit, err)
+	}
+	if status, err := store.AppointOfficeMember(t.Context(), account, withoutDirectory, third, "", "admin"); err != nil || status != "approved" {
+		t.Fatalf("default first Admin setup: %q %v", status, err)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if err = db.QueryRow(`SELECT count(*) FROM approval_events WHERE processed_at IS NULL`).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("DBOS left %d committed approval events unprocessed", count)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
 }

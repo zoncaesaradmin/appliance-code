@@ -180,6 +180,13 @@ func unitFacts(ctx context.Context, tx *sql.Tx, w approval.Workflow, memberAccou
 		facts.PrerequisitesMet = member && occupant && facts.ActiveOwners > 0
 	}
 	facts.RequiresReview = w.ReviewRequired
+	if w.Kind == unitOwnershipKind && w.Status == approval.Pending {
+		var unresolved bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND workflow_key='unit-ownership-claim' AND status='pending' AND id<>$4 AND body->>'review_required'='true')`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.ID).Scan(&unresolved); err != nil {
+			return facts, err
+		}
+		facts.RequiresReview = facts.RequiresReview || unresolved || facts.ActiveOwners > 0
+	}
 	return facts, nil
 }
 
@@ -196,7 +203,7 @@ func (s *PostgresStore) evaluateUnitWorkflow(ctx context.Context, tx *sql.Tx, w 
 		return w, err
 	}
 	if w.Status == approval.Pending {
-		if w.Kind == unitOwnershipKind && facts.ActiveOwners > 0 && !w.ReviewRequired {
+		if w.Kind == unitOwnershipKind && facts.RequiresReview && !w.ReviewRequired {
 			before := w.Version
 			w, _, err = w.RequireReview()
 			if err != nil {
@@ -431,6 +438,19 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 		}
 		if !unitAdmin && !parentAdmin {
 			return w, ErrWorkIneligible
+		}
+		if w.Kind == unitAdminKind && !unitAdmin {
+			var payload unitApprovalPayload
+			if err := json.Unmarshal(w.Payload, &payload); err != nil {
+				return w, err
+			}
+			facts, err := unitFacts(ctx, tx, w, payload.MemberAccount)
+			if err != nil {
+				return w, err
+			}
+			if facts.ActiveAdmins > 0 {
+				return w, ErrWorkIneligible
+			}
 		}
 	}
 	before := w.Version

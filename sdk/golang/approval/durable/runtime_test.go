@@ -16,23 +16,7 @@ import (
 func TestTransactionalApprovalEvent(t *testing.T) {
 	cluster := testdb.Start(t)
 	db := cluster.Open(t, "CREATE TABLE approval_event (id text PRIMARY KEY, applied boolean NOT NULL DEFAULT false)")
-	conn, err := db.Conn(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var dsn string
-	err = conn.Raw(func(driverConn any) error {
-		dsn = driverConn.(*stdlib.Conn).Conn().Config().ConnString()
-		return nil
-	})
-	conn.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(t.Context(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := runtimeTestPool(t, db)
 	defer pool.Close()
 	handled := make(chan string, 4)
 	handler := func(ctx context.Context, id string) error {
@@ -103,5 +87,80 @@ func TestTransactionalApprovalEvent(t *testing.T) {
 		}
 	default:
 		t.Fatal("no committed event handled")
+	}
+}
+
+func runtimeTestPool(t *testing.T, db *sql.DB) *pgxpool.Pool {
+	t.Helper()
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dsn string
+	err = conn.Raw(func(driverConn any) error {
+		dsn = driverConn.(*stdlib.Conn).Conn().Config().ConnString()
+		return nil
+	})
+	conn.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(t.Context(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+func TestCommittedApprovalEventRecoveredOnRestart(t *testing.T) {
+	db := testdb.Start(t).Open(t, "CREATE TABLE approval_event (id text PRIMARY KEY, applied boolean NOT NULL DEFAULT false)")
+	pool := runtimeTestPool(t, db)
+	defer pool.Close()
+	// Register and enqueue with no worker launched, then shut down the
+	// executor and start the production adapter on the existing DBOS state.
+	executor, err := dbos.NewContext(t.Context(), dbos.Config{AppName: "approval-restart", SystemDBPool: pool, DatabaseSchema: databaseSchema, ApplicationVersion: runtimeVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime := &Runtime{ctx: executor, queue: "approval-restart-approval"}
+	dbos.RegisterWorkflow(executor, func(ctx dbos.Context, id string) (string, error) { return id, nil }, dbos.WithWorkflowName(workflowName))
+	if _, err = dbos.RegisterQueue(executor, runtime.queue, dbos.WithWorkerConcurrency(2)); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec("INSERT INTO approval_event(id) VALUES ('persistent')"); err != nil {
+		t.Fatal(err)
+	}
+	if err = runtime.EnqueueTx(t.Context(), tx, "persistent"); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = runtime.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := Start(t.Context(), pool, "approval-restart", func(ctx context.Context, id string) error {
+		_, err := db.ExecContext(ctx, "UPDATE approval_event SET applied=true WHERE id=$1", id)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	handle, err := dbos.RetrieveWorkflow[string](restarted.ctx, "persistent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := handle.GetResult(dbos.WithHandleTimeout(15 * time.Second)); err != nil || result != "persistent" {
+		t.Fatalf("committed event not recovered: %q %v", result, err)
+	}
+	var applied bool
+	if err = db.QueryRow("SELECT applied FROM approval_event WHERE id='persistent'").Scan(&applied); err != nil || !applied {
+		t.Fatalf("recovered event not applied: %v %v", applied, err)
 	}
 }
