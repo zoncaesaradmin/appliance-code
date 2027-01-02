@@ -282,7 +282,7 @@ func TestApprovalExistingScenarioAcceptance(t *testing.T) {
 			t.Fatalf("manual policy was replaced: %+v", w)
 		}
 		f.occupant(user, scenarioUnit, 0)
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), scenarioAccount, scenarioZone, parent, w.ID, approval.Decision{Status: approval.Approved, Version: w.Version}); !errors.Is(err, identity.ErrWorkIneligible) {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), scenarioAccount, scenarioAccount, scenarioZone, parent, w.ID, approval.Decision{Status: approval.Approved, Version: w.Version}); !errors.Is(err, identity.ErrWorkIneligible) {
 			t.Fatalf("parent used wrong review audience: %v", err)
 		}
 		w, err := f.store.ReviewParentUnitWorkflow(t.Context(), scenarioAccount, scenarioZone, parent, w.ID, approval.Decision{Status: approval.Approved, Version: w.Version})
@@ -316,7 +316,7 @@ func TestApprovalExistingScenarioAcceptance(t *testing.T) {
 		for _, decision := range decisions {
 			go func() {
 				<-start
-				w, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), scenarioAccount, scenarioZone, decision.reviewer, target.ID, approval.Decision{Version: target.Version, Status: decision.status})
+				w, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), scenarioAccount, scenarioAccount, scenarioZone, decision.reviewer, target.ID, approval.Decision{Version: target.Version, Status: decision.status})
 				outcomes <- result{w, err}
 			}()
 		}

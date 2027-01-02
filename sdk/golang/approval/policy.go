@@ -1,11 +1,13 @@
 package approval
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 )
@@ -48,14 +50,22 @@ func LoadFile(path string) (Policy, error) {
 	if err != nil {
 		return Policy{}, fmt.Errorf("read approval policy: %w", err)
 	}
-	var policy Policy
-	if err := json.Unmarshal(b, &policy); err != nil {
+	var policy *Policy
+	decoder := json.NewDecoder(bytes.NewReader(b))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&policy); err != nil {
 		return Policy{}, fmt.Errorf("decode approval policy: %w", err)
+	}
+	if policy == nil {
+		return Policy{}, errors.New("approval policy: expected an object")
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return Policy{}, errors.New("approval policy: unexpected content after document")
 	}
 	if err := policy.Validate(); err != nil {
 		return Policy{}, err
 	}
-	return policy, nil
+	return *policy, nil
 }
 
 // Validate rejects malformed workflow keys and unsupported modes. Unknown
@@ -65,6 +75,9 @@ func (p Policy) Validate() error {
 	for kind, mode := range p.Workflows {
 		if strings.TrimSpace(kind) == "" {
 			return errors.New("approval policy: workflow kind is empty")
+		}
+		if strings.TrimSpace(kind) != kind {
+			return fmt.Errorf("approval policy: unexpected whitespace in workflow %q", kind)
 		}
 		switch mode {
 		case ModeManual, ModeAuto, ModeAutoIfNoAdmin, ModeAutoIfNoOwner:

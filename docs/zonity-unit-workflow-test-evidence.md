@@ -192,4 +192,24 @@ The catalogue maps every original scenario to executable local test evidence. Te
 
 All 163 scenario IDs have associated local test evidence. The previous 82 gaps have assigned behavioral tests. OPS-01 and the installed portion of OPS-06 remain subject to signed-bundle qualification on the subsequent clean reinstall. Notification assertions exercise the durable inbox and live recipient filtering. Actual external channel delivery follows the existing channel integration verification lane.
 
-Local qualification recorded 599 React tests and 180 browser tests, the full application-identity integration suite under the race detector, and 1,676 conforming API exchanges over 231 measured operations (228 required). The reusable approval package achieved 97.7% statement coverage and the embedded durable runtime 81.0%. Full API coverage qualification remains blocked by four existing HA fixture-dependent tests (pinned MinIO and disposable local PostgreSQL/MinIO/PostGIS). The full coverage report also identifies unrelated existing package-inventory and coverage-baseline mismatches.
+## Additional regression qualification
+
+The release-readiness review extends the scenario evidence with the following checks:
+
+| Concern | Executable evidence |
+| --- | --- |
+| Workflow callback enqueues a dependent event atomically | `TestCallbackCanEnqueueDependentEvent` |
+| Extended transient failures, restart and bounded retry delay | `TestExhaustedStepRetriesRecoverAfterRestart`, `TestRetryBackoffIsBoundedAndReplayStable` |
+| Concurrent workflow runtimes and recovery of interrupted work | `TestConcurrentRuntimesRecoverPendingEvents` |
+| Workflow runtime does not expose database credentials | `TestRuntimeLoggerOmitsConnectionCredentials` |
+| Personal unresolved requests remain discoverable across Zonities | `TestApprovalPersonalPendingRequests` and the browser pending-admission reload and withdrawal scenario |
+| Reconciliation preserves its retry obligation under lock contention | `TestApprovalEventRetriesContendedCandidate` |
+| A real DBOS callback activates a waiting domain request and enqueues the resulting event | `TestApprovalDurableReconciliationEnqueuesActivation` |
+| Independent decisions and current account authority | `TestUnitApprovalIndependentDecisionsAndAccountScope` |
+| A delayed voluntary withdrawal cannot remove a replacement grant | `TestUnitApprovalWithdrawalBoundToGrant` |
+| A shared Zonity rejoin binds an association to the new member account | `TestUnitApprovalRejoinFromDifferentAccount` |
+| Shared-Zonity membership exposes only authorized Admin request options | `TestMemberDirectoryZonityAdminEligibility` and the browser shared-Zonity eligibility checks |
+| Concurrent duplicate creation submission and operator review | `TestZoneCreationDuplicateDoesNotBlockOperatorReview` |
+| Updates to boot-time approval policy roll both consumers | `TestApprovalPolicyChangeRollsConsumers` |
+
+Local qualification recorded 599 React tests and 180 browser tests, the full application-identity integration suite under the race detector, and 1,676 conforming API exchanges over 231 measured operations (228 required). The full platform verification also passed the HA tests using pinned MinIO and NATS and disposable PostgreSQL/PostGIS. All 75 Go package coverage requirements passed, with zero failed or skipped integration tests.

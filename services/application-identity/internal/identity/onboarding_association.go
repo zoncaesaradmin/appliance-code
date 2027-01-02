@@ -49,6 +49,8 @@ func (s AssociationSelection) membershipType() (MembershipType, error) {
 type WorkflowView struct {
 	ID                 string              `json:"id"`
 	Scope              string              `json:"scope"`
+	ZonityID           string              `json:"zonity_id,omitempty"`
+	ZonityName         string              `json:"zonity_name,omitempty"`
 	TargetID           string              `json:"target_id"`
 	RequestedBy        string              `json:"requested_by,omitempty"`
 	PolicyMode         approval.Mode       `json:"policy_mode,omitempty"`
@@ -76,9 +78,12 @@ type WorkflowView struct {
 }
 
 func workflowView(w approval.Workflow) WorkflowView {
-	unitID := ""
+	unitID, zonityID := "", ""
 	if w.Scope.Kind == "unit" {
 		unitID = w.Scope.ID
+		zonityID = w.Scope.ParentID
+	} else if w.Scope.Kind == "zonity" {
+		zonityID = w.Scope.ID
 	}
 	var detail struct {
 		SourceUnitID   string         `json:"source_unit_id"`
@@ -86,7 +91,7 @@ func workflowView(w approval.Workflow) WorkflowView {
 		MembershipType MembershipType `json:"membership_type"`
 	}
 	_ = json.Unmarshal(w.Payload, &detail)
-	return WorkflowView{RequestedBy: w.RequestedBy, PolicyMode: w.Policy.Mode, AcceptanceRequired: w.AcceptanceRequired, Accepted: w.AcceptedAt != nil, SourceUnitID: detail.SourceUnitID, SourceZoneID: detail.SourceZoneID, MembershipType: detail.MembershipType, ID: w.ID, Scope: w.Scope.Kind, TargetID: w.TargetID, Kind: w.Kind, UnitID: unitID, Status: w.Status, Activation: w.Activation, Version: w.Version, ReviewRequired: w.ReviewRequired}
+	return WorkflowView{RequestedBy: w.RequestedBy, PolicyMode: w.Policy.Mode, AcceptanceRequired: w.AcceptanceRequired, Accepted: w.AcceptedAt != nil, SourceUnitID: detail.SourceUnitID, SourceZoneID: detail.SourceZoneID, MembershipType: detail.MembershipType, ID: w.ID, Scope: w.Scope.Kind, ZonityID: zonityID, TargetID: w.TargetID, Kind: w.Kind, UnitID: unitID, Status: w.Status, Activation: w.Activation, Version: w.Version, ReviewRequired: w.ReviewRequired}
 }
 
 func (s *PostgresStore) submitUnitSelection(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, selection AssociationSelection, allowPendingMember bool) ([]WorkflowView, error) {

@@ -63,6 +63,9 @@ func (s *PostgresStore) RequestZoneAction(ctx context.Context, account, owner, z
 		return s.RequestZoneWithdrawal(ctx, account, owner, zone, actor, input.RequestID)
 	}
 	if input.Kind == "zone-admin-appointment" && !parent && (input.TargetID == "" || input.TargetID == actor) {
+		if account != owner {
+			return approval.Workflow{}, ErrWorkIneligible
+		}
 		return s.RequestZoneAdminWorkflow(ctx, owner, zone, actor, input.RequestID)
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -310,10 +313,24 @@ func checkZoneMembershipChange(ctx context.Context, tx *sql.Tx, scope approval.S
 	return nil
 }
 
+type approvalReconciliationKey struct{}
+
 func tryZoneUserLock(ctx context.Context, tx *sql.Tx, user string) (bool, error) {
 	var id string
 	err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id=$1 AND onboarding_state<>'suspended' FOR NO KEY UPDATE SKIP LOCKED`, user).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
+		if required, _ := ctx.Value(approvalReconciliationKey{}).(bool); required {
+			// Distinguish an ineligible candidate from a candidate whose valid
+			// identity is locked by a concurrent transaction. The latter must
+			// keep the durable event unprocessed until retry.
+			var eligible bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_users WHERE id=$1 AND onboarding_state<>'suspended')`, user).Scan(&eligible); err != nil {
+				return false, err
+			}
+			if eligible {
+				return false, errors.New("approval reconciliation candidate is locked")
+			}
+		}
 		return false, nil
 	}
 	return err == nil, err

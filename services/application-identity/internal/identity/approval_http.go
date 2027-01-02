@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"appliance-code/sdk/golang/approval"
 )
@@ -21,8 +22,10 @@ type approvalWorkflowStore interface {
 	RequestZoneWithdrawal(context.Context, string, string, string, string, string) (approval.Workflow, error)
 	RequestZoneAdminWorkflow(context.Context, string, string, string, string) (approval.Workflow, error)
 	ListScopedWorkflows(context.Context, string, string, string, string, bool) ([]WorkflowView, error)
+	ListPersonalWorkflows(context.Context, string, string) ([]WorkflowView, error)
+	CanRequestZonityAdmin(context.Context, string, string, string, string) (bool, error)
 	ReviewParentUnitWorkflow(context.Context, string, string, string, string, approval.Decision) (approval.Workflow, error)
-	ReviewCustomerUnitWorkflow(context.Context, string, string, string, string, approval.Decision) (approval.Workflow, error)
+	ReviewCustomerUnitWorkflow(context.Context, string, string, string, string, string, approval.Decision) (approval.Workflow, error)
 	ReviewZoneWorkflow(context.Context, string, string, string, string, approval.Decision) (approval.Workflow, error)
 }
 
@@ -59,6 +62,37 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 			return
 		}
 	}
+	store, ok := h.Service.store.(approvalWorkflowStore)
+	if !ok {
+		unitDirectoryError(w, r, errors.New("approval unavailable"))
+		return
+	}
+	if !parent && r.Method == http.MethodGet && !r.URL.Query().Has("zonity_id") {
+		result, err := store.ListPersonalWorkflows(r.Context(), principal.OperatorAccountID, principal.ApplicationUserID)
+		if err != nil {
+			approvalWorkflowError(w, r, err)
+			return
+		}
+		names := map[string]string{}
+		// Display names enrich the durable personal list when GeoData is
+		// available. Bound the entire lookup pass, rather than each of the
+		// potentially many scopes, to preserve request responsiveness.
+		lookupContext, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		for i := range result {
+			id := result[i].ZonityID
+			if _, resolved := names[id]; !resolved && lookupContext.Err() == nil {
+				names[id] = ""
+				zone, lookupErr := h.Service.geoZoneReader.GetZone(lookupContext, principal.OperatorAccountID, id)
+				if lookupErr == nil && zone.ID == id {
+					names[id] = zone.Name
+				}
+			}
+			result[i].ZonityName = names[id]
+		}
+		writeAuthJSON(w, http.StatusOK, map[string]any{"workflows": result, "notifications": []ApprovalNotification{}})
+		return
+	}
 	zoneID := r.URL.Query().Get("zonity_id")
 	if !zonityIDPattern.MatchString(zoneID) {
 		authError(w, r, http.StatusBadRequest, "Choose a Zonity.")
@@ -76,11 +110,6 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 		unitDirectoryError(w, r, errOwnedZonityNotFound)
 		return
 	}
-	store, ok := h.Service.store.(approvalWorkflowStore)
-	if !ok {
-		unitDirectoryError(w, r, errors.New("approval unavailable"))
-		return
-	}
 	owner, user, account := zone.OperatorAccountID, principal.ApplicationUserID, principal.OperatorAccountID
 	switch r.Method {
 	case http.MethodGet:
@@ -94,7 +123,16 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 			approvalWorkflowError(w, r, err)
 			return
 		}
-		writeAuthJSON(w, http.StatusOK, map[string]any{"workflows": result, "notifications": notifications})
+		response := map[string]any{"workflows": result, "notifications": notifications}
+		if !parent {
+			eligible, err := store.CanRequestZonityAdmin(r.Context(), account, owner, zoneID, user)
+			if err != nil {
+				approvalWorkflowError(w, r, err)
+				return
+			}
+			response["can_request_zonity_admin"] = eligible
+		}
+		writeAuthJSON(w, http.StatusOK, response)
 	case http.MethodPost:
 		var input struct {
 			WorkflowCommand
@@ -202,7 +240,7 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 			if parent {
 				result, err = store.ReviewParentUnitWorkflow(r.Context(), owner, zoneID, user, input.RequestID, input.Decision)
 			} else {
-				result, err = store.ReviewCustomerUnitWorkflow(r.Context(), owner, zoneID, user, input.RequestID, input.Decision)
+				result, err = store.ReviewCustomerUnitWorkflow(r.Context(), account, owner, zoneID, user, input.RequestID, input.Decision)
 			}
 		default:
 			err = approval.ErrInvalid
@@ -216,6 +254,64 @@ func (h HTTPHandler) approvalWorkflows(w http.ResponseWriter, r *http.Request, p
 		w.Header().Set("Allow", "GET, POST, PATCH")
 		authError(w, r, http.StatusMethodNotAllowed, "Method not allowed.")
 	}
+}
+
+// ListPersonalWorkflows provides an unresolved-request view before membership
+// is effective. It never returns a review queue or another member's requests.
+func (s *PostgresStore) ListPersonalWorkflows(ctx context.Context, account, user string) ([]WorkflowView, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT w.body FROM approval_workflows w
+ WHERE w.target_id=$2 AND w.body->'payload'->>'member_account'=$1
+ AND w.scope_kind IN ('zonity','unit') AND w.status IN ('pending','approved') AND w.activation='waiting'
+ AND EXISTS(SELECT 1 FROM identity_users u,identity_operator_accounts a WHERE u.id=$2 AND u.onboarding_state<>'suspended' AND a.id=$1 AND a.status='active')
+ ORDER BY w.created_at DESC,w.id DESC LIMIT 200`, account, user)
+	if err != nil {
+		return nil, err
+	}
+	var workflows []approval.Workflow
+	for rows.Next() {
+		workflow, err := approval.ScanWorkflow(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		workflows = append(workflows, workflow)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	result := make([]WorkflowView, 0, len(workflows))
+	directories := map[string]unitDirectory{}
+	for _, workflow := range workflows {
+		view := workflowView(workflow)
+		if err = populateWorkflowPermissions(ctx, tx, &view, workflow, account, workflow.Scope.AccountID, view.ZonityID, user, false); err != nil {
+			return nil, err
+		}
+		if view.UnitID != "" {
+			key := workflow.Scope.AccountID + ":" + view.ZonityID
+			directory, ok := directories[key]
+			if !ok {
+				directory, err = readUnitDirectory(ctx, tx, unitDirectoryActor{owner: workflow.Scope.AccountID, zone: view.ZonityID})
+				if err != nil {
+					return nil, err
+				}
+				directories[key] = directory
+			}
+			if unit, err := directory.findActiveMemberUnit(view.UnitID); err == nil {
+				view.UnitName = unit.Name
+			} else if !errors.Is(err, errUnitUnavailable) {
+				return nil, err
+			}
+		}
+		result = append(result, view)
+	}
+	return result, tx.Commit()
 }
 
 func approvalWorkflowError(w http.ResponseWriter, r *http.Request, err error) {
@@ -369,7 +465,7 @@ func populateWorkflowPermissions(ctx context.Context, tx *sql.Tx, view *Workflow
 	mayReview := !personal && (!requester || unitCorrectionKind(w.Kind))
 	view.CanAccept = !parent && personal && waiting && w.AcceptanceRequired && w.AcceptedAt == nil
 	view.CanReevaluate = parent && pending && !personal && !requester && w.Kind != "unit-directory-correction"
-	view.CanCancel = waiting && personal && w.Kind != "unit-directory-correction"
+	view.CanCancel = waiting && personal && personalWorkflowCancellation(w)
 	if w.Scope.Kind == "zonity" {
 		view.CanReview = parent && pending && !personal && !requester && w.Kind != "unit-directory-correction"
 		view.CanManage = parent && !personal
@@ -396,6 +492,12 @@ func populateWorkflowPermissions(ctx context.Context, tx *sql.Tx, view *Workflow
 	associated, err := transitionUnitRelationship(ctx, tx, w.Scope, account, user, "")
 	if err != nil {
 		return err
+	}
+	if admin && !parent {
+		admin, err = transitionUnitRelationship(ctx, tx, w.Scope, account, user, "occupancy")
+		if err != nil {
+			return err
+		}
 	}
 	privileged := parent || admin
 	view.CanManage = !personal && privileged

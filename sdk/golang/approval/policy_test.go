@@ -38,6 +38,38 @@ func TestLoadFileRejectsUnsupportedMode(t *testing.T) {
 	}
 }
 
+func TestPolicyDocumentRejectsIgnoredConfiguration(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		document string
+	}{
+		{name: "misspelled property", document: `{"workflow":{"membership":"manual"}}`},
+		{name: "null policy", document: `null`},
+		{name: "trailing document", document: `{"workflows":{"membership":"manual"}} {}`},
+		{name: "workflow key whitespace", document: `{"workflows":{"membership ":"manual"}}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "policy.json")
+			if err := os.WriteFile(path, []byte(test.document), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := LoadFile(path); err == nil {
+				t.Fatal("invalid configuration silently used default policy")
+			}
+		})
+	}
+	for _, document := range []string{`{}`, `{"workflows":{}}`} {
+		path := filepath.Join(t.TempDir(), "policy.json")
+		if err := os.WriteFile(path, []byte(document), 0600); err != nil {
+			t.Fatal(err)
+		}
+		policy, err := LoadFile(path)
+		if err != nil || policy.ModeFor("membership") != ModeUnknown {
+			t.Fatalf("explicit empty policy: %+v %v", policy, err)
+		}
+	}
+}
+
 func TestLoadFileEmptyPathUsesDefaults(t *testing.T) {
 	policy, err := LoadFile("")
 	if err != nil {

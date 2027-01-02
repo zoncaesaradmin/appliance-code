@@ -126,15 +126,31 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 	} else {
 		input.RequestID = rand.Text()
 	}
+	payload := unitApprovalPayload{MemberAccount: a.account}
+	switch input.Kind {
+	case "unit-membership-withdrawal", "unit-ownership-withdrawal", "unit-admin-resignation":
+		payload.TargetGrantID, err = currentUnitCorrectionGrant(ctx, tx, scope, a.user, input.Kind)
+		if errors.Is(err, sql.ErrNoRows) {
+			return approval.Workflow{}, approval.ErrConflict
+		}
+		if err != nil {
+			return approval.Workflow{}, err
+		}
+	}
 	pending, lookupErr := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND target_id=$4 AND workflow_key=$5 AND status IN ('pending','approved') AND body->>'activation'='waiting' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, a.owner, a.zone, input.UnitID, a.user, input.Kind))
 	if lookupErr == nil {
-		var payload unitApprovalPayload
-		if json.Unmarshal(pending.Payload, &payload) != nil || payload.MemberAccount != a.account {
+		var prior unitApprovalPayload
+		if json.Unmarshal(pending.Payload, &prior) != nil || prior.MemberAccount != a.account {
 			return pending, approval.ErrConflict
 		}
-		return pending, s.approvalRepo.BindAlias(ctx, tx, input.RequestID, pending.ID)
+		if payload.TargetGrantID == "" || prior.TargetGrantID == payload.TargetGrantID {
+			return pending, s.approvalRepo.BindAlias(ctx, tx, input.RequestID, pending.ID)
+		}
+		if _, err = s.closeObsoleteWorkflow(ctx, tx, pending, "target grant changed"); err != nil {
+			return pending, err
+		}
 	}
-	if !errors.Is(lookupErr, sql.ErrNoRows) {
+	if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
 		return approval.Workflow{}, lookupErr
 	}
 	// A repeated request for a currently effective grant returns its existing
@@ -175,11 +191,11 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 			return approval.Workflow{}, ErrWorkIneligible
 		}
 	}
-	payload, err := json.Marshal(unitApprovalPayload{MemberAccount: a.account})
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return approval.Workflow{}, err
 	}
-	w, err := approval.NewWorkflow(input.RequestID, a.user, a.user, scope, s.approvalRules[input.Kind], payload, time.Now())
+	w, err := approval.NewWorkflow(input.RequestID, a.user, a.user, scope, s.approvalRules[input.Kind], body, time.Now())
 	if err != nil {
 		return w, err
 	}
@@ -383,7 +399,7 @@ func (s *PostgresStore) applyUnitWorkflow(ctx context.Context, tx *sql.Tx, w app
 		}
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO identity_unit_associations(owner_account_id,operator_account_id,zone_id,unit_id,user_id,relationship,active,workflow_id)
- VALUES($1,$2,$3,$4,$5,$6,true,$7) ON CONFLICT(owner_account_id,zone_id,unit_id,user_id,relationship) DO UPDATE SET active=true,workflow_id=EXCLUDED.workflow_id,changed_at=now()`,
+	 VALUES($1,$2,$3,$4,$5,$6,true,$7) ON CONFLICT(owner_account_id,zone_id,unit_id,user_id,relationship) DO UPDATE SET operator_account_id=EXCLUDED.operator_account_id,active=true,workflow_id=EXCLUDED.workflow_id,changed_at=now()`,
 		w.Scope.AccountID, memberAccount, w.Scope.ParentID, w.Scope.ID, w.TargetID, relationship, w.ID)
 	return err
 }
@@ -452,6 +468,13 @@ func (s *PostgresStore) reconcileUnitWorkflows(ctx context.Context, tx *sql.Tx, 
 		if !ready {
 			continue
 		}
+		w, err = approval.LoadWorkflow(ctx, tx, w.ID)
+		if err != nil {
+			return err
+		}
+		if w.Activation != approval.ActivationWaiting {
+			continue
+		}
 		if _, err = s.evaluateUnitWorkflow(ctx, tx, w); err != nil {
 			return err
 		}
@@ -462,6 +485,10 @@ func (s *PostgresStore) reconcileUnitWorkflows(ctx context.Context, tx *sql.Tx, 
 // ProcessApprovalEvent is the idempotent DBOS callback. Its effects and
 // processing marker commit in the same domain transaction.
 func (s *PostgresStore) ProcessApprovalEvent(ctx context.Context, eventID string) error {
+	// A durable event must retain its retry obligation if reconciliations
+	// cannot acquire a candidate lock. Synchronous callers may defer this
+	// work to their newly committed events instead.
+	ctx = context.WithValue(ctx, approvalReconciliationKey{}, true)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -521,18 +548,18 @@ func (s *PostgresStore) ProcessApprovalEvent(ctx context.Context, eventID string
 // lock as admission and activation. A reviewed request never bypasses domain
 // eligibility or the approved-owner prerequisite.
 func (s *PostgresStore) ReviewUnitWorkflow(ctx context.Context, owner, zone, reviewer, id string, decision approval.Decision) (approval.Workflow, error) {
-	return s.reviewUnitWorkflow(ctx, owner, zone, reviewer, id, decision, true, false)
+	return s.reviewUnitWorkflow(ctx, "", owner, zone, reviewer, id, decision, true, false)
 }
 
-func (s *PostgresStore) ReviewCustomerUnitWorkflow(ctx context.Context, owner, zone, reviewer, id string, decision approval.Decision) (approval.Workflow, error) {
-	return s.reviewUnitWorkflow(ctx, owner, zone, reviewer, id, decision, false, false)
+func (s *PostgresStore) ReviewCustomerUnitWorkflow(ctx context.Context, account, owner, zone, reviewer, id string, decision approval.Decision) (approval.Workflow, error) {
+	return s.reviewUnitWorkflow(ctx, account, owner, zone, reviewer, id, decision, false, false)
 }
 
 func (s *PostgresStore) ReviewParentUnitWorkflow(ctx context.Context, owner, zone, reviewer, id string, decision approval.Decision) (approval.Workflow, error) {
-	return s.reviewUnitWorkflow(ctx, owner, zone, reviewer, id, decision, true, true)
+	return s.reviewUnitWorkflow(ctx, owner, owner, zone, reviewer, id, decision, true, true)
 }
 
-func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, reviewer, id string, decision approval.Decision, allowParent, requireParent bool) (approval.Workflow, error) {
+func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, account, owner, zone, reviewer, id string, decision approval.Decision, allowParent, requireParent bool) (approval.Workflow, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return approval.Workflow{}, err
@@ -576,6 +603,12 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 		if err != nil {
 			return w, err
 		}
+		if unitAdmin && !allowParent {
+			unitAdmin, err = transitionUnitRelationship(ctx, tx, w.Scope, account, reviewer, "occupancy")
+			if err != nil {
+				return w, err
+			}
+		}
 		if !unitAdmin && !parentAdmin {
 			return w, ErrWorkIneligible
 		}
@@ -618,7 +651,7 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 		if w.Status == approval.Rejected {
 			if w.Kind == "unit-association-concern" {
 				w, err = s.completeConcern(ctx, tx, w)
-			} else {
+			} else if w.Kind == unitMembershipKind || w.Kind == "unit-membership-amendment" {
 				err = s.closeDependentUnitAdminIntent(ctx, tx, w, reviewer, "occupancy request rejected")
 			}
 			if err != nil {

@@ -325,7 +325,10 @@ func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, o
 	if err != nil {
 		return ZoneCreationRequest{}, fmt.Errorf("create zone creation request: %w", err)
 	}
-	_, err = approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='operator' AND scope_id=$1 AND workflow_key='zone-creation-request' AND target_id=$2 AND body->'payload'->>'requested_name'=$3 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, operatorAccountID, userID, name))
+	// The applicant row serializes duplicate submissions. This lookup only
+	// checks whether a workflow exists; taking its row lock after writing the
+	// proposal would invert the operator review's workflow/proposal lock order.
+	_, err = approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='operator' AND scope_id=$1 AND workflow_key='zone-creation-request' AND target_id=$2 AND body->'payload'->>'requested_name'=$3 ORDER BY created_at DESC,id DESC LIMIT 1`, operatorAccountID, userID, name))
 	if errors.Is(err, sql.ErrNoRows) {
 		raw, err := json.Marshal(zoneCreationPayload{MemberAccount: operatorAccountID, RequestedName: name})
 		if err != nil {

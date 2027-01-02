@@ -110,6 +110,13 @@ func (s *PostgresStore) RequestUnitAction(ctx context.Context, account, owner, z
 		if !eligible {
 			return approval.Workflow{}, ErrWorkIneligible
 		}
+		eligible, err = transitionUnitRelationship(ctx, tx, approval.Scope{AccountID: owner, Kind: "unit", ID: input.UnitID, ParentID: zone}, account, actor, "occupancy")
+		if err != nil {
+			return approval.Workflow{}, err
+		}
+		if !eligible {
+			return approval.Workflow{}, ErrWorkIneligible
+		}
 	}
 	directory, err := readUnitDirectory(ctx, tx, a)
 	if err != nil {
@@ -363,12 +370,12 @@ func (s *PostgresStore) applyUnitCorrection(ctx context.Context, tx *sql.Tx, w a
 
 func currentUnitCorrectionGrant(ctx context.Context, tx *sql.Tx, scope approval.Scope, user, kind string) (string, error) {
 	var id string
-	if kind == "unit-admin-revocation" {
+	if kind == "unit-admin-revocation" || kind == "unit-admin-resignation" {
 		err := tx.QueryRowContext(ctx, `SELECT workflow_id FROM identity_unit_admin_assignments WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND active`, scope.AccountID, scope.ParentID, scope.ID, user).Scan(&id)
 		return id, err
 	}
 	relationship := "occupancy"
-	if kind == "unit-ownership-correction" {
+	if kind == "unit-ownership-correction" || kind == "unit-ownership-withdrawal" {
 		relationship = "ownership"
 	}
 	err := tx.QueryRowContext(ctx, `SELECT workflow_id FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND relationship=$5 AND active`, scope.AccountID, scope.ParentID, scope.ID, user, relationship).Scan(&id)

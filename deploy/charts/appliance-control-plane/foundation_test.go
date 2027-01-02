@@ -316,6 +316,21 @@ func TestFoundationAPISecretsAndDurableLogs(t *testing.T) {
 		t.Fatal("provider OTP channels were removed")
 	}
 }
+func TestApprovalPolicyChangeRollsConsumers(t *testing.T) {
+	t.Parallel()
+	defaults := renderChart(t, foundationArgs("ace-apps")...)
+	changed := renderChart(t, append(foundationArgs("ace-apps"), "--set", "approvalPolicy.workflows.unit-membership=manual")...)
+	for _, name := range []string{"identity", "offering-svc"} {
+		oldDeployment := findByKindAndName(defaults, "Deployment", name)
+		newDeployment := findByKindAndName(changed, "Deployment", name)
+		oldChecksum, _ := at(oldDeployment, "spec", "template", "metadata", "annotations", "checksum/approval-policy").(string)
+		newChecksum, _ := at(newDeployment, "spec", "template", "metadata", "annotations", "checksum/approval-policy").(string)
+		if len(oldChecksum) != 64 || len(newChecksum) != 64 || oldChecksum == newChecksum {
+			t.Fatalf("%s did not change approval policy checksum: %q -> %q", name, oldChecksum, newChecksum)
+		}
+	}
+}
+
 func TestFoundationCustomerForwardAuthAndLANRoutes(t *testing.T) {
 	t.Parallel()
 	docs := renderChart(t, append(foundationArgs("ace-apps"),

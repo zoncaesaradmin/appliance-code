@@ -187,6 +187,11 @@ func unitDirectoryContext(ctx context.Context, tx *sql.Tx, a unitDirectoryActor,
 	if err := tx.QueryRowContext(ctx, activeOfficeAdminSQL, a.owner, a.zone).Scan(&view.HasZonityAdmin); err != nil {
 		return err
 	}
+	var err error
+	view.CanRequestZonityAdmin, err = canRequestZonityAdmin(ctx, tx, a.account, a.owner, a.zone, a.user, true)
+	if err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT unit_id FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND active AND relationship='ownership' GROUP BY unit_id`, a.owner, a.zone)
 	if err != nil {
 		return err

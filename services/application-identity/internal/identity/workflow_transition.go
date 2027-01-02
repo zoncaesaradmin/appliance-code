@@ -93,7 +93,7 @@ func (s *PostgresStore) TransitionApprovalWorkflow(ctx context.Context, account,
 	case "withdraw-request", "supersede-request":
 		// A candidate may decline their appointment. Affected users cannot
 		// cancel an authorized administrative correction against their grant.
-		cancellable := personal && (w.RequestedBy == actor || w.AcceptanceRequired || w.Kind == "unit-admin-recovery" || w.Kind == "zone-admin-recovery")
+		cancellable := personal && personalWorkflowCancellation(w)
 		if !cancellable && !requester {
 			return w, ErrWorkIneligible
 		}
@@ -173,6 +173,10 @@ func (s *PostgresStore) TransitionApprovalWorkflow(ctx context.Context, account,
 	return w, tx.Commit()
 }
 
+func personalWorkflowCancellation(w approval.Workflow) bool {
+	return w.Kind != "unit-directory-correction" && (w.RequestedBy == w.TargetID || w.AcceptanceRequired || w.Kind == "unit-admin-recovery" || w.Kind == "zone-admin-recovery")
+}
+
 func lockTransitionUsers(ctx context.Context, tx *sql.Tx, account, actor, target string) error {
 	// Lock in stable order, including the affected person, so suspension and
 	// identity eligibility cannot change between validation and activation.
@@ -234,7 +238,7 @@ func (s *PostgresStore) endWorkflowIntent(ctx context.Context, tx *sql.Tx, w app
 	switch w.Kind {
 	case zoneMembershipKind:
 		err = s.closeDependentZoneIntent(ctx, tx, w, actor, "Zonity membership request closed")
-	case unitMembershipKind:
+	case unitMembershipKind, "unit-membership-amendment":
 		err = s.closeDependentUnitAdminIntent(ctx, tx, w, actor, "unit occupancy request closed")
 	case unitConcernKind:
 		err = releaseConcernHold(ctx, tx, w)
@@ -436,6 +440,14 @@ func (s *PostgresStore) closeDependentZoneIntent(ctx context.Context, tx *sql.Tx
 }
 
 func (s *PostgresStore) closeDependentUnitAdminIntent(ctx context.Context, tx *sql.Tx, w approval.Workflow, actor, reason string) error {
+	var hasOccupancyIntent bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND relationship='occupancy' AND active)
+ OR EXISTS(SELECT 1 FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND target_id=$4 AND scope_kind='unit' AND workflow_key IN ('unit-membership','unit-membership-amendment') AND activation='waiting' AND status IN ('pending','approved') AND id<>$5)`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, w.ID).Scan(&hasOccupancyIntent); err != nil {
+		return err
+	}
+	if hasOccupancyIntent {
+		return nil
+	}
 	return s.closeDependentIntent(ctx, tx, actor, reason, `SELECT body FROM approval_workflows WHERE account_id=$1 AND target_id=$2 AND parent_id=$3 AND scope_kind='unit' AND scope_id=$4
  AND workflow_key IN ('unit-admin-appointment','unit-admin-recovery') AND activation='waiting' AND status IN ('pending','approved') ORDER BY created_at,id FOR UPDATE`, w.Scope.AccountID, w.TargetID, w.Scope.ParentID, w.Scope.ID)
 }

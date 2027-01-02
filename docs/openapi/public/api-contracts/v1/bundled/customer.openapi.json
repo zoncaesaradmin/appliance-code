@@ -1833,7 +1833,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "units"
+          "units",
+          "can_request_zonity_admin"
         ],
         "properties": {
           "selected": {
@@ -1868,6 +1869,10 @@
           },
           "has_zonity_admin": {
             "type": "boolean"
+          },
+          "can_request_zonity_admin": {
+            "type": "boolean",
+            "description": "Whether this member can request Zonity Admin access in the owning operator account. Membership prerequisites still apply."
           }
         }
       },
@@ -1934,6 +1939,12 @@
             ]
           },
           "target_id": {
+            "type": "string"
+          },
+          "zonity_id": {
+            "type": "string"
+          },
+          "zonity_name": {
             "type": "string"
           },
           "unit_id": {
@@ -2024,6 +2035,10 @@
           "workflows"
         ],
         "properties": {
+          "can_request_zonity_admin": {
+            "type": "boolean",
+            "description": "The scoped customer request list reports whether this member is eligible to request Zonity Admin access."
+          },
           "workflows": {
             "type": "array",
             "items": {
@@ -5249,6 +5264,7 @@
       "get": {
         "operationId": "listCustomerApprovalWorkflows",
         "summary": "List customer and scoped Unit Admin approval requests",
+        "description": "With a Zonity, return authorized personal and Unit Admin requests. Without a Zonity, return only the signed-in customer's own unresolved workflows across Zonities.",
         "security": [
           {
             "customerSession": []
@@ -5256,7 +5272,12 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/UnitDirectoryZonity"
+            "name": "zonity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderSetupZonityID"
+            }
           }
         ],
         "x-zon": {

@@ -21,7 +21,9 @@ Supported modes are deliberately small:
 - `auto-if-no-owner`: allow an eligible, uncontested initial ownership claim
   while a unit has no approved owner. Additional claims retain human review.
 
-The file is read once at service startup. An empty path preserves the built-in
+The file is read once at service startup. Changing the chart policy changes the
+pod-template checksum and rolls both policy consumers so the updated rules take
+effect. An empty path preserves the built-in
 defaults for local development and older deployments. Invalid JSON or an
 unsupported mode stops the affected service at startup.
 

@@ -59,13 +59,14 @@ type memberUnit struct {
 }
 
 type memberUnitDirectory struct {
-	HasZonityAdmin bool         `json:"has_zonity_admin,omitempty"`
-	Units          []memberUnit `json:"units"`
-	Selected       *memberUnit  `json:"selected,omitempty"`
-	Prefixes       []string     `json:"prefixes,omitempty"`
-	SuffixFormat   string       `json:"suffix_format,omitempty"`
-	Total          *int         `json:"total,omitempty"`
-	NextOffset     *int         `json:"next_offset,omitempty"`
+	HasZonityAdmin        bool         `json:"has_zonity_admin,omitempty"`
+	CanRequestZonityAdmin bool         `json:"can_request_zonity_admin"`
+	Units                 []memberUnit `json:"units"`
+	Selected              *memberUnit  `json:"selected,omitempty"`
+	Prefixes              []string     `json:"prefixes,omitempty"`
+	SuffixFormat          string       `json:"suffix_format,omitempty"`
+	Total                 *int         `json:"total,omitempty"`
+	NextOffset            *int         `json:"next_offset,omitempty"`
 }
 
 func (p unitPremise) memberUnit(unit directoryUnit) (memberUnit, error) {

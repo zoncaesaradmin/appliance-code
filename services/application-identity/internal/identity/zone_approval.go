@@ -434,6 +434,36 @@ func (s *PostgresStore) RequestZoneAdminWorkflow(ctx context.Context, account, z
 	return w, tx.Commit()
 }
 
+// CanRequestZonityAdmin is the current eligibility to submit an appointment
+// request. The request's policy and work eligibility still govern activation.
+func (s *PostgresStore) CanRequestZonityAdmin(ctx context.Context, account, owner, zone, user string) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	eligible, err := canRequestZonityAdmin(ctx, tx, account, owner, zone, user, false)
+	if err != nil {
+		return false, err
+	}
+	return eligible, tx.Commit()
+}
+
+func canRequestZonityAdmin(ctx context.Context, tx *sql.Tx, account, owner, zone, user string, allowDiscovery bool) (bool, error) {
+	if account != owner {
+		return false, nil
+	}
+	var eligible bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_users u,identity_operator_accounts a
+ WHERE u.id=$3 AND u.onboarding_state<>'suspended' AND a.id=$1 AND a.status='active'
+ AND (EXISTS(SELECT 1 FROM identity_zone_memberships WHERE operator_account_id=$1 AND zone_id=$2 AND user_id=$3 AND status='active' AND membership_type='resident')
+ OR ($4 AND NOT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE zone_id=$2 AND user_id=$3 AND status='active'))))`, account, zone, user, allowDiscovery).Scan(&eligible); err != nil || !eligible {
+		return false, err
+	}
+	restricted, err := zoneRestriction(ctx, tx, owner, zone, user, "zone-admin-revocation", "zone-admin-recovery")
+	return !restricted, err
+}
+
 func (s *PostgresStore) reconcileZoneAdmins(ctx context.Context, tx *sql.Tx, owner, zone string) error {
 	rows, err := tx.QueryContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_id=$2 AND scope_kind='zonity' AND workflow_key='zone-admin-appointment' AND activation='waiting' AND status IN ('pending','approved') ORDER BY created_at,id`, owner, zone)
 	if err != nil {

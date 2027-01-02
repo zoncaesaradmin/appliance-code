@@ -18581,6 +18581,7 @@
       "get": {
         "operationId": "listCustomerApprovalWorkflows",
         "summary": "List customer and scoped Unit Admin approval requests",
+        "description": "With a Zonity, return authorized personal and Unit Admin requests. Without a Zonity, return only the signed-in customer's own unresolved workflows across Zonities.",
         "security": [
           {
             "customerSession": []
@@ -18588,7 +18589,12 @@
         ],
         "parameters": [
           {
-            "$ref": "./common.openapi.json#/components/parameters/UnitDirectoryZonity"
+            "name": "zonity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "./common.openapi.json#/components/schemas/ProviderSetupZonityID"
+            }
           }
         ],
         "x-zon": {

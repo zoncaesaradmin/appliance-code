@@ -213,13 +213,13 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 		first, second, target := f.users[0], f.users[1], f.users[2]
 		f.firstUnitAdmin(t, first)
 		member := requestApprovalRaceUnit(t, f.store, second, raceApprovalUnit, "unit-membership", "second-occupant")
-		reviewed, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, member.ID, approval.Decision{Status: approval.Approved, Version: member.Version})
+		reviewed, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, member.ID, approval.Decision{Status: approval.Approved, Version: member.Version})
 		if err != nil {
 			t.Fatal(err)
 		}
 		requireApprovalRaceState(t, reviewed, approval.Approved, approval.ActivationEffective)
 		appointment := requestApprovalRaceUnit(t, f.store, second, raceApprovalUnit, "unit-admin-appointment", "second-admin")
-		reviewed, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, appointment.ID, approval.Decision{Status: approval.Approved, Version: appointment.Version})
+		reviewed, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, appointment.ID, approval.Decision{Status: approval.Approved, Version: appointment.Version})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,10 +238,10 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 		if _, err := f.store.RequestUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, target, identity.UnitWorkflowInput{RequestID: request.ID, UnitID: raceApprovalUnit2, Kind: "unit-membership"}); !errors.Is(err, approval.ErrConflict) {
 			t.Fatalf("request key changed scope: %v", err)
 		}
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, request.ID, approval.Decision{Status: approval.Approved, Version: request.Version + 1}); !errors.Is(err, approval.ErrConflict) {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, request.ID, approval.Decision{Status: approval.Approved, Version: request.Version + 1}); !errors.Is(err, approval.ErrConflict) {
 			t.Fatalf("invalid decision version accepted: %v", err)
 		}
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, target, request.ID, approval.Decision{Status: approval.Approved, Version: request.Version}); !errors.Is(err, identity.ErrWorkIneligible) {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, target, request.ID, approval.Decision{Status: approval.Approved, Version: request.Version}); !errors.Is(err, identity.ErrWorkIneligible) {
 			t.Fatalf("self-approval accepted: %v", err)
 		}
 		if got := f.workflow(t, request.ID); got.Version != request.Version || got.Status != approval.Pending {
@@ -263,7 +263,7 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 			replica := f.newStore(t, nil)
 			go func(attempt result) {
 				<-start
-				attempt.w, attempt.err = replica.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, attempt.actor, request.ID, attempt.decision)
+				attempt.w, attempt.err = replica.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, attempt.actor, request.ID, attempt.decision)
 				results <- attempt
 			}(attempt)
 		}
@@ -297,7 +297,7 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 			t.Fatalf("terminal decision and resulting occupancy disagree: %+v", stored)
 		}
 		events := f.eventCount(t, request.ID)
-		replay, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, winner.actor, request.ID, winner.decision)
+		replay, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, winner.actor, request.ID, winner.decision)
 		if err != nil || replay.Version != stored.Version || f.eventCount(t, request.ID) != events {
 			t.Fatalf("identical replay changed terminal state/events: %+v %v", replay, err)
 		}
@@ -308,17 +308,17 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 		first, second, target, other := f.users[0], f.users[1], f.users[2], f.users[3]
 		f.firstUnitAdmin(t, first)
 		member := requestApprovalRaceUnit(t, f.store, second, raceApprovalUnit, "unit-membership", "second-member")
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, member.ID, approval.Decision{Status: approval.Approved, Version: member.Version}); err != nil {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, member.ID, approval.Decision{Status: approval.Approved, Version: member.Version}); err != nil {
 			t.Fatal(err)
 		}
 		appointment := requestApprovalRaceUnit(t, f.store, second, raceApprovalUnit, "unit-admin-appointment", "other-admin")
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, appointment.ID, approval.Decision{Status: approval.Approved, Version: appointment.Version}); err != nil {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, appointment.ID, approval.Decision{Status: approval.Approved, Version: appointment.Version}); err != nil {
 			t.Fatal(err)
 		}
 		request := requestApprovalRaceUnit(t, f.store, target, raceApprovalUnit, "unit-membership", "reviewer-stale")
 		f.exec(t, `UPDATE identity_users SET onboarding_state='suspended' WHERE id=$1`, first)
 		decision := approval.Decision{Status: approval.Approved, Version: request.Version}
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, request.ID, decision); !errors.Is(err, identity.ErrWorkIneligible) {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, request.ID, decision); !errors.Is(err, identity.ErrWorkIneligible) {
 			t.Fatalf("suspended Admin retained reviewer authority: %v", err)
 		}
 		// Suspension does not delete the accepted ownership association.
@@ -328,7 +328,7 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 		if got := f.workflow(t, request.ID); got.Version != request.Version || got.Status != approval.Pending {
 			t.Fatalf("unauthorized review mutated pending decision: %+v", got)
 		}
-		w, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, second, request.ID, decision)
+		w, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, second, request.ID, decision)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,12 +339,12 @@ func TestApprovalPeerRaceAndLiveReviewerAuthority(t *testing.T) {
 		otherRequest := requestApprovalRaceUnit(t, f.store, other, raceApprovalUnit, "unit-membership", "after-resignation")
 		requireApprovalRaceState(t, otherRequest, approval.Pending, approval.ActivationWaiting)
 		decision = approval.Decision{Status: approval.Approved, Version: otherRequest.Version}
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, second, otherRequest.ID, decision); !errors.Is(err, identity.ErrWorkIneligible) {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, second, otherRequest.ID, decision); !errors.Is(err, identity.ErrWorkIneligible) {
 			t.Fatalf("resigned Admin retained reviewer authority: %v", err)
 		}
 		// Returning to eligibility restores the surviving assignment without
 		// any second appointment; it does not restore a resigned assignment.
-		w, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, first, otherRequest.ID, decision)
+		w, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, first, otherRequest.ID, decision)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -577,7 +577,7 @@ func TestApprovalLifecycleCommands(t *testing.T) {
 		admin, nominee, other := f.users[0], f.users[1], f.users[2]
 		f.firstUnitAdmin(t, admin)
 		membership := requestApprovalRaceUnit(t, f.store, nominee, raceApprovalUnit, "unit-membership", "nominee-occupant")
-		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, admin, membership.ID, approval.Decision{Status: approval.Approved, Version: membership.Version}); err != nil {
+		if _, err := f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, admin, membership.ID, approval.Decision{Status: approval.Approved, Version: membership.Version}); err != nil {
 			t.Fatal(err)
 		}
 		invitation, err := f.store.RequestUnitAction(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, admin, identity.WorkflowCommand{Kind: "unit-admin-appointment", RequestID: "explicit-nomination", UnitID: raceApprovalUnit, TargetID: nominee}, false)
@@ -641,7 +641,7 @@ func TestApprovalLifecycleCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 		requireApprovalRaceState(t, closed, approval.Superseded, approval.ActivationClosed)
-		if _, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalZone, admin, old.ID, approval.Decision{Status: approval.Approved, Version: old.Version}); !errors.Is(err, approval.ErrConflict) {
+		if _, err = f.store.ReviewCustomerUnitWorkflow(t.Context(), raceApprovalAccount, raceApprovalAccount, raceApprovalZone, admin, old.ID, approval.Decision{Status: approval.Approved, Version: old.Version}); !errors.Is(err, approval.ErrConflict) {
 			t.Fatalf("review of superseded request succeeded: %v", err)
 		}
 		replacement := requestApprovalRaceUnit(t, f.store, other, raceApprovalUnit2, "unit-membership", "new-selection")

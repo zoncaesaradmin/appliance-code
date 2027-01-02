@@ -2351,7 +2351,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/join"
       },
-      "wireSha256": "6de6d158cb5cdce6760a57734124718f49b62293128f47fc250eb3202e70f9a9"
+      "wireSha256": "dfc845281bff5ef1b9d39f9b0e012d7a263e2127a872e3f36c6a347bf29fa8ef"
     },
     {
       "operationId": "requestProviderOfferingAccess",
@@ -2924,7 +2924,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "9f98a3fd6913dfaeb8855638e4c41680b7a4c04b82ece3832d70d085909d882a"
+      "wireSha256": "1fb214242439d07d8c5cc053959d2103f0d770f55b6502e349024dc49119eeaa"
     },
     {
       "operationId": "decideZonityAdminApprovalWorkflow",
@@ -2941,7 +2941,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/office/workflows"
       },
-      "wireSha256": "56b0254d006aa2e0b4e45e1dcbf012f5c2846528efe6ff85477c20a12babfedf"
+      "wireSha256": "7cee11c76bec6a12d5d5dcaf7f8bd033e507b11a5e27d7002d2be5e5176440c9"
     },
     {
       "operationId": "getMemberUnitDirectory",
@@ -2958,7 +2958,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/units"
       },
-      "wireSha256": "4f9af6e2152a8c22cee5bf7580df0a34c8fdb85215f1caecb5e5f98a71a6b882"
+      "wireSha256": "dfdf060128f76471f08871547f84c4bf76082927013b5e61e80cbc53632ab69b"
     },
     {
       "operationId": "listCustomerApprovalWorkflows",
@@ -2975,7 +2975,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "ee899f9c790a3f1715629256a80e89df34bc3e86e6206e3ff09a1bde24007656"
+      "wireSha256": "e538eed02790bb8037b42e086773d7629eec7fe9994192f08c3d603b50ecc81e"
     },
     {
       "operationId": "listZonityAdminApprovalWorkflows",
@@ -2992,7 +2992,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/office/workflows"
       },
-      "wireSha256": "3afeb50a77b21de4f93def39b1a2c47a8ec2a4ea0116bf29394c921b0768bb52"
+      "wireSha256": "06ff1d6af02308a7cb3acee74256bb47f30e0bd1bf4e7f0aa99796321e36fc90"
     },
     {
       "operationId": "reportMissingMemberUnit",
@@ -3026,7 +3026,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "2b43fb7c1644f7d7a0a136fc9adc653d30fe6641b862ca9ef51f38f063906175"
+      "wireSha256": "d0daf1d7921a43ccb8bb19f8509dfe58adf5709d6033e8eb6bf2973fc108add9"
     },
     {
       "operationId": "submitZonityAdminApprovalWorkflow",
@@ -3043,7 +3043,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/office/workflows"
       },
-      "wireSha256": "f09abeca944ad4f696672372c112efcb4da462ea32f98c4502feeeff36bccbad"
+      "wireSha256": "267a3df9e2e402ac0bc98786dbe8b52cff59cb942a42d3c0b867316b399fe757"
     },
     {
       "operationId": "decideInternalZonityCreationRequest",
