@@ -47,7 +47,7 @@
     "appliance-code/services/controlplane/internal/reqauth": {"covered": 61, "statements": 79, "percent": 77.21519, "floor": 75},
     "appliance-code/services/controlplane/internal/roles": {"covered": 66, "statements": 81, "percent": 81.481481, "floor": 80},
     "appliance-code/services/controlplane/internal/serviceregistry": {"covered": 45, "statements": 60, "percent": 75.0, "floor": 75},
-    "appliance-code/services/controlplane/internal/storage": {"covered": 0, "statements": 0, "percent": null, "floor": null},
+    "appliance-code/services/controlplane/internal/storage": {"covered": 9, "statements": 9, "percent": 100.0, "floor": 100},
     "appliance-code/services/controlplane/internal/storage/sqlstore": {"covered": 851, "statements": 1256, "percent": 67.754777, "floor": 65},
     "appliance-code/services/controlplane/internal/tokens": {"covered": 33, "statements": 42, "percent": 78.571429, "floor": 75},
     "appliance-code/services/controlplane/internal/version": {"covered": 1, "statements": 1, "percent": 100.0, "floor": 100},
