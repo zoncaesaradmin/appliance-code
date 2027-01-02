@@ -9,6 +9,9 @@ const (
 )
 
 func identityApprovalRules(policy approval.Policy) (map[string]approval.Rule, error) {
+	if err := policy.Validate(); err != nil {
+		return nil, err
+	}
 	defaults := map[string]approval.Mode{
 		zoneMembershipKind:           approval.ModeAutoIfNoAdmin,
 		"zone-membership-amendment":  approval.ModeAutoIfNoAdmin,
@@ -33,6 +36,8 @@ func identityApprovalRules(policy approval.Policy) (map[string]approval.Rule, er
 		"unit-admin-recovery":        approval.ModeAuto,
 		"unit-directory-correction":  approval.ModeManual,
 		"zone-creation-request":      approval.ModeManual,
+		"unit-association-concern":   approval.ModeManual,
+		"zone-association-concern":   approval.ModeManual,
 	}
 	rules := make(map[string]approval.Rule, len(defaults))
 	for key, mode := range defaults {

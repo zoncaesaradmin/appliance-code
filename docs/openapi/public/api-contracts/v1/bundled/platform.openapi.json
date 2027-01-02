@@ -7434,6 +7434,54 @@
           },
           "review_required": {
             "type": "boolean"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "policy_mode": {
+            "type": "string"
+          },
+          "source_unit_id": {
+            "type": "string"
+          },
+          "source_zone_id": {
+            "type": "string"
+          },
+          "membership_type": {
+            "type": "string"
+          },
+          "acceptance_required": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "can_review": {
+            "type": "boolean"
+          },
+          "can_accept": {
+            "type": "boolean"
+          },
+          "can_cancel": {
+            "type": "boolean"
+          },
+          "can_submit_evidence": {
+            "type": "boolean"
+          },
+          "can_report_concern": {
+            "type": "boolean"
+          },
+          "can_reevaluate": {
+            "type": "boolean"
+          },
+          "personal": {
+            "type": "boolean"
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "pending_reason": {
+            "type": "string"
           }
         }
       },
@@ -7448,6 +7496,72 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ZonityApprovalWorkflow"
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "scope",
+                "status",
+                "activation",
+                "version",
+                "created_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "zonity",
+                    "unit"
+                  ]
+                },
+                "unit_id": {
+                  "type": "string"
+                },
+                "target_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "withdrawn",
+                    "superseded"
+                  ]
+                },
+                "activation": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "effective",
+                    "closed"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "workflow_id": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
             }
           }
         }
@@ -7482,8 +7596,101 @@
                   "unit-ownership-withdrawal",
                   "unit-admin-resignation",
                   "zone-membership-withdrawal",
-                  "zone-admin-appointment"
+                  "zone-admin-appointment",
+                  "unit-membership-amendment",
+                  "unit-membership-correction",
+                  "unit-ownership-correction",
+                  "unit-admin-revocation",
+                  "unit-admin-recovery",
+                  "zone-membership-amendment",
+                  "zone-membership-correction",
+                  "zone-admin-resignation",
+                  "zone-admin-revocation",
+                  "zone-admin-recovery",
+                  "zone-staff-appointment",
+                  "zone-staff-removal"
                 ]
+              },
+              "target_id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "source_unit_id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "source_zone_id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "reference_id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "membership_type": {
+                "type": "string",
+                "enum": [
+                  "resident",
+                  "non_resident"
+                ]
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "reference_id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "withdraw-request",
+                  "supersede-request",
+                  "accept-invitation",
+                  "endorse-ownership",
+                  "contest-ownership",
+                  "report-concern",
+                  "reevaluate-policy"
+                ]
+              },
+              "reference_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "request_id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "unit_id": {
+                "type": "string",
+                "maxLength": 64
               }
             }
           },
@@ -7521,6 +7728,96 @@
               "zonity",
               "unit"
             ]
+          },
+          "decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "version"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        }
+      },
+      "ZonityCreationProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "status",
+          "version",
+          "requested_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ZonityCreationProposalList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requests"
+        ],
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZonityCreationProposal"
+            }
+          }
+        }
+      },
+      "ZonityCreationProposalDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "decision"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "decision": {
             "type": "object",
@@ -26404,6 +26701,187 @@
                 "$ref": "#/components/schemas/ZonityApprovalDecision"
               }
             }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitZonityAdminApprovalWorkflow",
+        "summary": "Submit a scoped Zonity Admin correction or workflow transition",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UnitDirectoryZonity"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationOrigin"
+          }
+        ],
+        "x-zon": {
+          "owner": "application-identity",
+          "visibility": "public",
+          "audiences": [
+            "provider"
+          ],
+          "permissions": [],
+          "capability": "application-identity"
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped approval workflow result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityApprovalWorkflowList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityApprovalSubmission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operator/providers/zone-creation-requests": {
+      "get": {
+        "operationId": "listOperatorZonityCreationRequests",
+        "summary": "List Zonity creation proposals",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management"
+        },
+        "responses": {
+          "200": {
+            "description": "Zonity creation proposal result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityCreationProposalList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "decideOperatorZonityCreationRequest",
+        "summary": "Review a Zonity creation proposal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityCreationProposalDecision"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management"
+        },
+        "responses": {
+          "200": {
+            "description": "Zonity creation proposal result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityCreationProposal"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
           }
         }
       }

@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS approval_workflows (
 CREATE INDEX IF NOT EXISTS approval_workflows_scope_idx ON approval_workflows
  (account_id,scope_kind,scope_id,parent_id,workflow_key,status);
 CREATE INDEX IF NOT EXISTS approval_workflows_target_idx ON approval_workflows (target_id,account_id);
+CREATE TABLE IF NOT EXISTS approval_request_keys (
+    request_key text PRIMARY KEY,
+    workflow_id text NOT NULL REFERENCES approval_workflows(id)
+);
 CREATE TABLE IF NOT EXISTS approval_events (
     id text PRIMARY KEY,
     workflow_id text NOT NULL REFERENCES approval_workflows(id),
@@ -62,12 +66,55 @@ func (r Repository) Insert(ctx context.Context, tx *sql.Tx, w Workflow) error {
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13)`,
 		w.ID, w.Scope.AccountID, w.Scope.Kind, w.Scope.ID, w.Scope.ParentID, w.Kind, w.TargetID, w.RequestedBy, w.Version, w.Status, w.Activation, body, w.CreatedAt)
 	if err != nil {
+		var state interface{ SQLState() string }
+		if errors.As(err, &state) && state.SQLState() == "23505" {
+			return ErrConflict
+		}
+		return err
+	}
+	if err = r.BindAlias(ctx, tx, w.ID, w.ID); err != nil {
 		return err
 	}
 	return r.record(ctx, tx, w, body)
 }
 
+// BindAlias reserves every successful idempotency key for its canonical
+// workflow. A different payload must be rejected by the caller before binding.
+func (r Repository) BindAlias(ctx context.Context, tx *sql.Tx, key, id string) error {
+	if key == "" || id == "" {
+		return ErrInvalid
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO approval_request_keys(request_key,workflow_id) VALUES($1,$2) ON CONFLICT(request_key) DO NOTHING`, key, id); err != nil {
+		return err
+	}
+	var existing string
+	if err := tx.QueryRowContext(ctx, `SELECT workflow_id FROM approval_request_keys WHERE request_key=$1`, key).Scan(&existing); err != nil {
+		return err
+	}
+	if existing != id {
+		return ErrConflict
+	}
+	return nil
+}
+
+// ResolveWorkflow looks up a submission key or canonical request ID. Reviewers
+// use LoadWorkflow to address canonical versioned decisions.
+func ResolveWorkflow(ctx context.Context, tx *sql.Tx, key string) (Workflow, error) {
+	return ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE id=COALESCE((SELECT workflow_id FROM approval_request_keys WHERE request_key=$1),$1) FOR UPDATE`, key))
+}
+
 func (r Repository) Save(ctx context.Context, tx *sql.Tx, before int64, w Workflow) error {
+	return r.save(ctx, tx, before, w, w.Policy)
+}
+
+func (r Repository) SavePolicyRevision(ctx context.Context, tx *sql.Tx, before int64, previous Rule, w Workflow) error {
+	if w.Status != Pending || w.Policy == previous || len(w.PolicyChanges) == 0 || w.PolicyChanges[len(w.PolicyChanges)-1].Previous != previous {
+		return ErrConflict
+	}
+	return r.save(ctx, tx, before, w, previous)
+}
+
+func (r Repository) save(ctx context.Context, tx *sql.Tx, before int64, w Workflow, previous Rule) error {
 	if w.Version != before+1 {
 		return ErrConflict
 	}
@@ -75,9 +122,13 @@ func (r Repository) Save(ctx context.Context, tx *sql.Tx, before int64, w Workfl
 	if err != nil {
 		return err
 	}
+	previousBody, err := json.Marshal(previous)
+	if err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE approval_workflows SET version=$2,status=$3,activation=$4,body=$5::jsonb
- WHERE id=$1 AND version=$6 AND account_id=$7 AND scope_kind=$8 AND scope_id=$9 AND parent_id=$10 AND workflow_key=$11 AND target_id=$12 AND requester_id=$13 AND body->'payload'=$5::jsonb->'payload' AND body->'policy'=$5::jsonb->'policy'`,
-		w.ID, w.Version, w.Status, w.Activation, body, before, w.Scope.AccountID, w.Scope.Kind, w.Scope.ID, w.Scope.ParentID, w.Kind, w.TargetID, w.RequestedBy)
+ WHERE id=$1 AND version=$6 AND account_id=$7 AND scope_kind=$8 AND scope_id=$9 AND parent_id=$10 AND workflow_key=$11 AND target_id=$12 AND requester_id=$13 AND body->'payload'=$5::jsonb->'payload' AND body->'policy'=$14::jsonb`,
+		w.ID, w.Version, w.Status, w.Activation, body, before, w.Scope.AccountID, w.Scope.Kind, w.Scope.ID, w.Scope.ParentID, w.Kind, w.TargetID, w.RequestedBy, previousBody)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
+
+	"appliance-code/sdk/golang/approval"
 )
 
 type unitDirectoryActor struct {
@@ -122,7 +125,7 @@ func (s *PostgresStore) manageUnitDirectory(ctx context.Context, a unitDirectory
 	if err = s.closeUnitRequests(ctx, tx, a.owner, a.zone, "", a.user, "unit retired", activeIDs); err != nil {
 		return unitDirectory{}, err
 	}
-	if err = resolveUnitReports(ctx, tx, a, directory); err != nil {
+	if err = s.resolveUnitReports(ctx, tx, a, directory); err != nil {
 		return unitDirectory{}, err
 	}
 	directory.Reports, err = readUnitReports(ctx, tx, a)
@@ -204,7 +207,7 @@ func unitDirectoryContext(ctx context.Context, tx *sql.Tx, a unitDirectoryActor,
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT DISTINCT a.unit_id FROM identity_unit_admin_assignments a
  JOIN identity_unit_associations o ON o.owner_account_id=a.owner_account_id AND o.zone_id=a.zone_id AND o.unit_id=a.unit_id AND o.user_id=a.user_id AND o.relationship='occupancy' AND o.active
- JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active'
+ JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active' AND m.membership_type='resident'
  JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended'
  WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.active`, a.owner, a.zone)
 	if err != nil {
@@ -252,7 +255,7 @@ func readUnitReports(ctx context.Context, tx *sql.Tx, a unitDirectoryActor) ([]u
 	return reports, rows.Err()
 }
 
-func resolveUnitReports(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, d unitDirectory) error {
+func (s *PostgresStore) resolveUnitReports(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, d unitDirectory) error {
 	view, err := d.memberView("")
 	if err != nil {
 		return err
@@ -261,8 +264,50 @@ func resolveUnitReports(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, d
 	for _, u := range view.Units {
 		keys = append(keys, strings.ToUpper(u.Name))
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE identity_unit_reports SET resolved_at=now(),resolved_by=$3,resolved_revision=$4 WHERE operator_account_id=$1 AND zone_id=$2 AND resolved_at IS NULL AND (prefix_key||'-'||suffix_key)=ANY($5)`, a.owner, a.zone, a.user, d.Revision, keys)
-	return err
+	rows, err := tx.QueryContext(ctx, `UPDATE identity_unit_reports SET resolved_at=now(),resolved_by=$3,resolved_revision=$4 WHERE operator_account_id=$1 AND zone_id=$2 AND resolved_at IS NULL AND (prefix_key||'-'||suffix_key)=ANY($5) RETURNING id`, a.owner, a.zone, a.user, d.Revision, keys)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		w, err := approval.LoadWorkflow(ctx, tx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		before := w.Version
+		w, _, err = w.Review(a.user, approval.Decision{Version: before, Status: approval.Approved, Reason: "Reported unit published"}, time.Now())
+		if err != nil {
+			return err
+		}
+		if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+			return err
+		}
+		before = w.Version
+		w, _, err = w.Activate(before)
+		if err != nil {
+			return err
+		}
+		if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *PostgresStore) reportMemberUnit(ctx context.Context, a unitDirectoryActor, input unitPair) (unitReportResult, error) {
@@ -319,8 +364,23 @@ func (s *PostgresStore) reportMemberUnit(ctx context.Context, a unitDirectoryAct
 	if count >= 20 {
 		return unitReportResult{}, errInvalidUnitDirectory
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO identity_unit_reports(id,operator_account_id,zone_id,user_id,prefix,suffix,prefix_key,suffix_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(operator_account_id,zone_id,user_id,prefix_key,suffix_key) DO UPDATE SET resolved_at=NULL,resolved_by=NULL,resolved_revision=NULL WHERE identity_unit_reports.resolved_at IS NOT NULL`, rand.Text(), a.owner, a.zone, a.user, premise.Code, suffix, strings.ToUpper(premise.Code), strings.ToUpper(suffix))
+	var reportID string
+	err = tx.QueryRowContext(ctx, `INSERT INTO identity_unit_reports(id,operator_account_id,zone_id,user_id,prefix,suffix,prefix_key,suffix_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(operator_account_id,zone_id,user_id,prefix_key,suffix_key) DO UPDATE SET id=EXCLUDED.id,created_at=now(),resolved_at=NULL,resolved_by=NULL,resolved_revision=NULL WHERE identity_unit_reports.resolved_at IS NOT NULL RETURNING id`, rand.Text(), a.owner, a.zone, a.user, premise.Code, suffix, strings.ToUpper(premise.Code), strings.ToUpper(suffix)).Scan(&reportID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return unitReportResult{Reported: true}, tx.Commit()
+	}
 	if err != nil {
+		return unitReportResult{}, err
+	}
+	payload, err := json.Marshal(map[string]string{"member_account": a.account, "prefix": premise.Code, "suffix": suffix})
+	if err != nil {
+		return unitReportResult{}, err
+	}
+	w, err := approval.NewWorkflow(reportID, a.user, a.user, approval.Scope{AccountID: a.owner, Kind: "zonity", ID: a.zone}, s.approvalRules["unit-directory-correction"], payload, time.Now())
+	if err != nil {
+		return unitReportResult{}, err
+	}
+	if err = s.approvalRepo.Insert(ctx, tx, w); err != nil {
 		return unitReportResult{}, err
 	}
 	return unitReportResult{Reported: true}, tx.Commit()

@@ -1991,6 +1991,96 @@
             "type": "boolean"
           }
         }
+      },
+      "ZonityCreationProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "status",
+          "version",
+          "requested_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ZonityCreationProposalList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requests"
+        ],
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZonityCreationProposal"
+            }
+          }
+        }
+      },
+      "ZonityCreationProposalDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "decision"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "version"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -4599,6 +4689,118 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ZonityUnitDirectory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "409": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "415": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/providers/zone-creation-requests": {
+      "get": {
+        "operationId": "listOperatorZonityCreationRequests",
+        "summary": "List Zonity creation proposals",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management"
+        },
+        "responses": {
+          "200": {
+            "description": "Zonity creation proposal result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityCreationProposalList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "401": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "403": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "404": {
+            "$ref": "#/components/responses/OfficeFailure"
+          },
+          "503": {
+            "$ref": "#/components/responses/OfficeFailure"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "decideOperatorZonityCreationRequest",
+        "summary": "Review a Zonity creation proposal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonityCreationProposalDecision"
+              }
+            }
+          }
+        },
+        "x-zon": {
+          "owner": "provider-svc",
+          "visibility": "public",
+          "audiences": [
+            "operator"
+          ],
+          "permissions": [
+            "providers.manage"
+          ],
+          "capability": "provider-management"
+        },
+        "responses": {
+          "200": {
+            "description": "Zonity creation proposal result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonityCreationProposal"
                 }
               }
             }

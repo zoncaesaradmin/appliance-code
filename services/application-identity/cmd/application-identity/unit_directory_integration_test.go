@@ -15,11 +15,12 @@ import (
 
 func TestZonityUnitDirectory(t *testing.T) {
 	const (
-		account = identity.DefaultOperatorAccountID
-		zone    = "c6caf001-d28a-43bd-83d4-c2cc55318492"
-		admin   = "11111111111111111111111111111111"
-		member  = "22222222222222222222222222222222"
-		origin  = "https://app.fixture"
+		account  = identity.DefaultOperatorAccountID
+		zone     = "c6caf001-d28a-43bd-83d4-c2cc55318492"
+		admin    = "11111111111111111111111111111111"
+		member   = "22222222222222222222222222222222"
+		claimant = "33333333333333333333333333333333"
+		origin   = "https://app.fixture"
 	)
 	db := testdb.Start(t).Open(t, authProductionDDL(t))
 	if err := ensureSchema(t.Context(), db); err != nil {
@@ -40,8 +41,10 @@ func TestZonityUnitDirectory(t *testing.T) {
 		}
 	}
 	seed(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,'+19999990001',now()), ($2,'+19999990002',now())`, admin, member)
-	seed(`INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at)
-		VALUES ($1,$3,$4,'active',now()), ($2,$3,$4,'active',now())`, admin, member, account, zone)
+	seed(`INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type)
+		VALUES ($1,$3,$4,'active',now(),'resident'), ($2,$3,$4,'active',now(),'resident')`, admin, member, account, zone)
+	seed(`INSERT INTO identity_users(id,phone,created_at) VALUES ($1,'+19999990003',now())`, claimant)
+	seed(`INSERT INTO identity_zone_memberships(user_id,operator_account_id,zone_id,status,joined_at,membership_type) VALUES($1,$2,$3,'active',now(),'resident')`, claimant, account, zone)
 	seed(`INSERT INTO identity_work_enrollments(user_id,work_type) VALUES ($1,'office'), ($2,'office')`, admin, member)
 	seed(`INSERT INTO identity_offices(operator_account_id,zonity_id) VALUES ($1,$2)`, account, zone)
 	seed(`INSERT INTO identity_office_assignments(operator_account_id,zonity_id,user_id,role)
@@ -153,6 +156,35 @@ func TestZonityUnitDirectory(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{"scope": w.Scope, "request_id": w.ID, "decision": map[string]any{"status": "approved", "version": w.Version}})
 		return string(body)
 	}
+	var visible struct {
+		Workflows []identity.WorkflowView `json:"workflows"`
+	}
+	if err := json.Unmarshal(call("GET", workflows, admin, "", 200), &visible); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, w := range visible.Workflows {
+		if w.ID == ownership.Workflows[0].ID {
+			found = true
+			if w.TargetID != "" || !w.CanSubmitEvidence || w.CanReview {
+				t.Fatalf("owner-only view leaked authority: %+v", w)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("owner cannot see scoped competing claim")
+	}
+	transition := func(kind, reason string, w identity.WorkflowView) string {
+		data, _ := json.Marshal(map[string]any{"kind": kind, "reference_id": w.ID, "version": w.Version, "reason": reason})
+		return string(data)
+	}
+	call("POST", parentWorkflows, member, transition("reevaluate-policy", "Recheck", ownership.Workflows[0]), 403)
+	if err := json.Unmarshal(call("POST", workflows, admin, transition("endorse-ownership", "Confirmed co-owner", ownership.Workflows[0]), 200), &ownership); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(call("POST", parentWorkflows, admin, transition("reevaluate-policy", "Recheck", ownership.Workflows[0]), 200), &ownership); err != nil {
+		t.Fatal(err)
+	}
 	call("PATCH", workflows, admin, reviewBody(ownership.Workflows[0]), 403)
 	call("PATCH", parentWorkflows, member, reviewBody(ownership.Workflows[0]), 403)
 	call("PATCH", parentWorkflows, admin, reviewBody(ownership.Workflows[0]), 200)
@@ -164,6 +196,15 @@ func TestZonityUnitDirectory(t *testing.T) {
 	}
 	call("PATCH", workflows, member, reviewBody(appointment.Workflows[0]), 403)
 	call("PATCH", workflows, admin, reviewBody(appointment.Workflows[0]), 200)
+	// E-16: Unit Admin has no directory publication authority.
+	call("PATCH", office, member, first, 403)
+	// O-23: pending ownership follows stable ID through rename, then closes on retirement.
+	var pendingOwner struct {
+		Workflows []identity.WorkflowView `json:"workflows"`
+	}
+	if err = json.Unmarshal(call("POST", workflows, claimant, `{"request_id":"pending-owner-retirement","kind":"unit-ownership-claim","unit_id":"`+id+`"}`, 200), &pendingOwner); err != nil || len(pendingOwner.Workflows) != 1 || pendingOwner.Workflows[0].Status != "pending" {
+		t.Fatalf("pending owner: %+v %v", pendingOwner, err)
+	}
 	if memberships := string(call("GET", "/api/app/v1/onboarding/memberships", member, "", 200)); !strings.Contains(memberships, `"has_unit_directory":true`) || !strings.Contains(memberships, `"unit_name":"SB-001"`) {
 		t.Fatalf("saved unit name not available in My Zonities: %s", memberships)
 	}
@@ -181,6 +222,11 @@ func TestZonityUnitDirectory(t *testing.T) {
 	}
 	retired := strings.Replace(string(updated), `"id":"`+id+`","portion":"01A"`, `"id":"`+id+`","portion":"01A","retired":true`, 1)
 	call("PATCH", office, admin, retired, 200)
+	call("PATCH", parentWorkflows, admin, reviewBody(pendingOwner.Workflows[0]), 409)
+	var closed int
+	if err = db.QueryRow(`SELECT count(*) FROM approval_workflows WHERE id=$1 AND activation='closed'`, pendingOwner.Workflows[0].ID).Scan(&closed); err != nil || closed != 1 {
+		t.Fatalf("retirement did not close pending claim %d %v", closed, err)
+	}
 	call("POST", workflows, member, link, 409)
 	// Generate 300 prefixes through a read-only preview, then publish from the
 	// Admin workspace and add a resident-reported portion through the same editor.
@@ -247,6 +293,9 @@ func TestZonityUnitDirectory(t *testing.T) {
 	if err = json.Unmarshal(call("GET", office, admin, "", 200), &review); err != nil {
 		t.Fatal(err)
 	}
+	if err = db.QueryRow(`SELECT count(*) FROM approval_workflows WHERE workflow_key='unit-directory-correction' AND status='pending'`).Scan(&reports); err != nil || reports != 1 {
+		t.Fatalf("missing shared pending directory workflow %d %v", reports, err)
+	}
 	if !strings.Contains(wire(review["reports"]), "295-002") {
 		t.Fatal("missing correction in admin view")
 	}
@@ -255,6 +304,9 @@ func TestZonityUnitDirectory(t *testing.T) {
 	var reviewed map[string]any
 	_ = json.Unmarshal(call("PATCH", office, admin, wire(review), 200), &reviewed)
 	call("PATCH", office, admin, wire(reviewed), 200)
+	if err = db.QueryRow(`SELECT count(*) FROM approval_workflows WHERE workflow_key='unit-directory-correction' AND activation='effective' AND body->>'reviewed_by'=$1`, admin).Scan(&reports); err != nil || reports != 1 {
+		t.Fatalf("missing shared directory approval %d %v", reports, err)
+	}
 	if err = db.QueryRow(`SELECT count(*) FROM identity_unit_reports WHERE resolved_at IS NOT NULL AND resolved_by=$1`, admin).Scan(&reports); err != nil || reports != 1 {
 		t.Fatalf("report not resolved by admin %d %v", reports, err)
 	}

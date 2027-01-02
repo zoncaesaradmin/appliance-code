@@ -16,18 +16,31 @@ func (s *PostgresStore) ReviewZoneWorkflow(ctx context.Context, owner, zone, rev
 		return approval.Workflow{}, err
 	}
 	defer tx.Rollback()
-	if err = lockOffice(ctx, tx, owner, zone); err != nil {
-		return approval.Workflow{}, err
+	initial, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE id=$1 AND account_id=$2 AND scope_kind='zonity' AND scope_id=$3`, id, owner, zone))
+	if err != nil {
+		return initial, err
 	}
-	w, err := approval.LoadWorkflow(ctx, tx, id)
+	var initialPayload zoneJoinPayload
+	if err = json.Unmarshal(initial.Payload, &initialPayload); err != nil {
+		return initial, err
+	}
+	if _, err = lockZoneMove(ctx, tx, owner, zone, initialPayload.SourceZone); err != nil {
+		return initial, err
+	}
+	w, err := approval.ResolveWorkflow(ctx, tx, id)
 	if err != nil {
 		return w, err
 	}
-	if w.Scope.AccountID != owner || w.Scope.Kind != "zonity" || w.Scope.ID != zone || w.TargetID == reviewer || w.RequestedBy == reviewer {
+	if w.Scope.AccountID != owner || w.Scope.Kind != "zonity" || w.Scope.ID != zone || w.TargetID == reviewer || w.RequestedBy == reviewer || w.Kind == "unit-directory-correction" {
 		return w, ErrWorkIneligible
 	}
 	if err = checkActiveOfficeAdmin(ctx, tx, owner, zone, reviewer); err != nil {
 		return w, err
+	}
+	if decision.Status == approval.Approved && (w.Kind == "zone-admin-appointment" || w.Kind == "zone-admin-recovery" || w.Kind == "zone-staff-appointment") {
+		if err = lockZoneOfficeCandidate(ctx, tx, w.TargetID); err != nil {
+			return w, err
+		}
 	}
 	before := w.Version
 	w, changed, err := w.Review(reviewer, decision, time.Now())
@@ -39,12 +52,12 @@ func (s *PostgresStore) ReviewZoneWorkflow(ctx context.Context, owner, zone, rev
 			return w, err
 		}
 		if w.Status == approval.Approved {
-			if w.Kind == "zone-admin-appointment" {
-				w, err = s.evaluateZoneAdmin(ctx, tx, w)
-			} else {
-				w, err = s.activateZoneWorkflow(ctx, tx, w)
-			}
+			w, err = s.evaluateZoneWorkflow(ctx, tx, w)
 			if err != nil {
+				return w, err
+			}
+		} else if w.Status == approval.Rejected && w.Kind == zoneMembershipKind {
+			if err = s.closeDependentZoneIntent(ctx, tx, w, reviewer, "Zonity admission rejected"); err != nil {
 				return w, err
 			}
 		}
@@ -53,7 +66,7 @@ func (s *PostgresStore) ReviewZoneWorkflow(ctx context.Context, owner, zone, rev
 }
 
 func (s *PostgresStore) activateZoneWorkflow(ctx context.Context, tx *sql.Tx, w approval.Workflow) (approval.Workflow, error) {
-	if w.Status != approval.Approved || w.Activation != approval.ActivationWaiting {
+	if w.Status != approval.Approved || w.Activation != approval.ActivationWaiting || (w.AcceptanceRequired && w.AcceptedAt == nil) {
 		return w, nil
 	}
 	var payload zoneJoinPayload
@@ -61,10 +74,46 @@ func (s *PostgresStore) activateZoneWorkflow(ctx context.Context, tx *sql.Tx, w 
 		return w, err
 	}
 	var user string
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id=$1 AND onboarding_state<>'suspended' FOR NO KEY UPDATE`, w.TargetID).Scan(&user); err != nil {
+	canRemove := w.Kind == "zone-admin-revocation" || w.Kind == "zone-staff-removal" || (w.Kind == "zone-membership-correction" && !payload.Reinstate)
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id=$1 AND ($2 OR onboarding_state<>'suspended') FOR NO KEY UPDATE`, w.TargetID, canRemove).Scan(&user); err != nil {
 		return w, err
 	}
 	switch w.Kind {
+	case "zone-association-concern":
+		return s.completeConcern(ctx, tx, w)
+	case "zone-membership-amendment", "zone-membership-correction":
+		if w.Kind == "zone-membership-correction" && !payload.Reinstate {
+			if err := withdrawZoneMembership(ctx, tx, user, payload.MemberAccount, w.Scope.ID); err != nil {
+				return w, err
+			}
+			if err := s.closeZoneDeparted(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, w.ID, w.RequestedBy, "Zonity membership corrected"); err != nil {
+				return w, err
+			}
+			break
+		}
+		if err := checkZoneMembershipChange(ctx, tx, w.Scope, user, payload); err != nil {
+			return w, err
+		}
+		if payload.SourceZone != "" {
+			if err := withdrawZoneMembership(ctx, tx, user, payload.SourceAccount, payload.SourceZone); err != nil {
+				return w, err
+			}
+			if err := s.closeZoneDeparted(ctx, tx, payload.SourceOwner, payload.SourceZone, user, w.ID, w.RequestedBy, "Zonity membership moved"); err != nil {
+				return w, err
+			}
+		}
+		if payload.PreviousType != "" {
+			if _, err := tx.ExecContext(ctx, `UPDATE identity_zone_memberships SET membership_type=$4 WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND status='active'`, user, payload.MemberAccount, w.Scope.ID, payload.MembershipType); err != nil {
+				return w, err
+			}
+			if payload.MembershipType == MembershipTypeNonResident {
+				if _, err := tx.ExecContext(ctx, `UPDATE identity_office_assignments SET active=false WHERE user_id=$1 AND operator_account_id=$2 AND zonity_id=$3 AND role='admin' AND active`, user, payload.MemberAccount, w.Scope.ID); err != nil {
+					return w, err
+				}
+			}
+			break
+		}
+		fallthrough
 	case zoneMembershipKind:
 		var sameType, otherAccount bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND status='active' AND membership_type=$2 AND zone_id<>$3),
@@ -88,12 +137,29 @@ func (s *PostgresStore) activateZoneWorkflow(ctx context.Context, tx *sql.Tx, w 
 		if err := withdrawZoneMembership(ctx, tx, user, payload.MemberAccount, w.Scope.ID); err != nil {
 			return w, err
 		}
-		if err := s.closeUnitRequests(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, w.RequestedBy, "Zonity membership withdrawn", []string{}); err != nil {
+		if err := s.closeZoneDeparted(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, w.ID, w.RequestedBy, "Zonity membership withdrawn"); err != nil {
 			return w, err
 		}
-	case "zone-admin-appointment":
-		if err := grantOffice(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, "admin"); err != nil {
+	case "zone-admin-appointment", "zone-admin-recovery", "zone-staff-appointment":
+		role := "admin"
+		if w.Kind == "zone-staff-appointment" {
+			role = "staff"
+		}
+		if err := grantOffice(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, role); err != nil {
 			return w, err
+		}
+	case "zone-admin-resignation", "zone-admin-revocation", "zone-staff-removal":
+		role := "admin"
+		if w.Kind == "zone-staff-removal" {
+			role = "staff"
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE identity_office_assignments SET active=false WHERE operator_account_id=$1 AND zonity_id=$2 AND user_id=$3 AND role=$4 AND active`, w.Scope.AccountID, w.Scope.ID, user, role); err != nil {
+			return w, err
+		}
+		if w.Kind == "zone-admin-revocation" {
+			if err := s.closeZoneAdminIntent(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, w.RequestedBy, "Zonity Admin revoked"); err != nil {
+				return w, err
+			}
 		}
 	default:
 		return w, approval.ErrInvalid
@@ -106,8 +172,29 @@ func (s *PostgresStore) activateZoneWorkflow(ctx context.Context, tx *sql.Tx, w 
 	if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
 		return w, err
 	}
-	if w.Kind != "zone-admin-appointment" {
+	if w.Kind == "zone-admin-recovery" {
+		if err = s.closeZoneAdminIntent(ctx, tx, w.Scope.AccountID, w.Scope.ID, user, w.RequestedBy, "Zonity Admin recovered"); err != nil {
+			return w, err
+		}
+	}
+	if w.Kind != "zone-admin-appointment" && w.Kind != "zone-admin-recovery" {
 		if err = s.reconcileZoneAdmins(ctx, tx, w.Scope.AccountID, w.Scope.ID); err != nil {
+			return w, err
+		}
+	}
+	if w.Kind == "zone-admin-resignation" || w.Kind == "zone-admin-revocation" || w.Kind == "zone-membership-withdrawal" || w.Kind == "zone-membership-correction" || w.Kind == "zone-membership-amendment" {
+		if err = s.reconcileZoneMemberships(ctx, tx, w.Scope.AccountID, w.Scope.ID); err != nil {
+			return w, err
+		}
+	}
+	if payload.SourceZone != "" {
+		if err = s.reconcileZoneAdmins(ctx, tx, payload.SourceOwner, payload.SourceZone); err != nil {
+			return w, err
+		}
+		if err = s.reconcileZoneMemberships(ctx, tx, payload.SourceOwner, payload.SourceZone); err != nil {
+			return w, err
+		}
+		if err = s.reconcileZoneUnits(ctx, tx, payload.SourceOwner, payload.SourceZone); err != nil {
 			return w, err
 		}
 	}
@@ -168,15 +255,26 @@ func (s *PostgresStore) RequestZoneWithdrawal(ctx context.Context, account, owne
 		return approval.Workflow{}, approval.ErrInvalid
 	}
 	scope := approval.Scope{AccountID: owner, Kind: "zonity", ID: zone}
-	previous, err := approval.LoadWorkflow(ctx, tx, id)
+	previous, err := approval.ResolveWorkflow(ctx, tx, id)
 	if err == nil {
-		if previous.Kind != "zone-membership-withdrawal" || previous.Scope != scope || previous.TargetID != user {
+		var payload zoneJoinPayload
+		if json.Unmarshal(previous.Payload, &payload) != nil || payload.MemberAccount != account || previous.Kind != "zone-membership-withdrawal" || previous.Scope != scope || previous.TargetID != user || previous.RequestedBy != user {
 			return approval.Workflow{}, approval.ErrConflict
 		}
 		return previous, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return approval.Workflow{}, err
+	}
+	pending, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='zonity' AND scope_id=$2 AND target_id=$3 AND requester_id=$3 AND workflow_key='zone-membership-withdrawal' AND activation='waiting' AND status IN ('pending','approved') AND body->'payload'->>'member_account'=$4 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, owner, zone, user, account))
+	if err == nil {
+		if err = s.approvalRepo.BindAlias(ctx, tx, id, pending.ID); err != nil {
+			return pending, err
+		}
+		return pending, tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return pending, err
 	}
 	var membershipType MembershipType
 	if err = tx.QueryRowContext(ctx, `SELECT membership_type FROM identity_zone_memberships WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND status='active'`, user, account, zone).Scan(&membershipType); err != nil {
@@ -219,7 +317,7 @@ func (s *PostgresStore) submitZoneAdminWorkflow(ctx context.Context, tx *sql.Tx,
 	if id == "" || len(id) > 128 {
 		return approval.Workflow{}, approval.ErrInvalid
 	}
-	previous, err := approval.LoadWorkflow(ctx, tx, id)
+	previous, err := approval.ResolveWorkflow(ctx, tx, id)
 	if err == nil {
 		if previous.Scope != scope || previous.Kind != "zone-admin-appointment" || previous.TargetID != user || previous.RequestedBy != user {
 			return approval.Workflow{}, approval.ErrConflict
@@ -229,8 +327,14 @@ func (s *PostgresStore) submitZoneAdminWorkflow(ctx context.Context, tx *sql.Tx,
 	if !errors.Is(err, sql.ErrNoRows) {
 		return approval.Workflow{}, err
 	}
-	pending, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_id=$2 AND scope_kind='zonity' AND target_id=$3 AND workflow_key='zone-admin-appointment' AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, account, zone, user))
+	pending, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_id=$2 AND scope_kind='zonity' AND target_id=$3 AND workflow_key='zone-admin-appointment' AND status IN ('pending','approved') AND activation='waiting' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, account, zone, user))
 	if err == nil {
+		if pending.RequestedBy != user {
+			return approval.Workflow{}, approval.ErrConflict
+		}
+		if err = s.approvalRepo.BindAlias(ctx, tx, id, pending.ID); err != nil {
+			return pending, err
+		}
 		return pending, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -245,7 +349,17 @@ func (s *PostgresStore) submitZoneAdminWorkflow(ctx context.Context, tx *sql.Tx,
 		if errors.Is(err, sql.ErrNoRows) {
 			return approval.Workflow{}, approval.ErrConflict
 		}
+		if err == nil {
+			err = s.approvalRepo.BindAlias(ctx, tx, id, current.ID)
+		}
 		return current, err
+	}
+	restricted, err := zoneRestriction(ctx, tx, account, zone, user, "zone-admin-revocation", "zone-admin-recovery")
+	if err != nil {
+		return approval.Workflow{}, err
+	}
+	if restricted {
+		return approval.Workflow{}, ErrWorkIneligible
 	}
 	var active bool
 	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships m JOIN identity_users u ON u.id=m.user_id WHERE m.user_id=$1 AND m.operator_account_id=$2 AND m.zone_id=$3 AND m.status='active' AND m.membership_type='resident' AND u.onboarding_state<>'suspended')`, user, account, zone).Scan(&active); err != nil {
@@ -272,7 +386,7 @@ func (s *PostgresStore) evaluateZoneAdmin(ctx context.Context, tx *sql.Tx, w app
 	if w.Activation != approval.ActivationWaiting {
 		return w, nil
 	}
-	facts := approval.Facts{}
+	facts := approval.Facts{RequiresReview: w.ReviewRequired}
 	var hasAdmin, eligible bool
 	if err := tx.QueryRowContext(ctx, activeOfficeAdminSQL, w.Scope.AccountID, w.Scope.ID).Scan(&hasAdmin); err != nil {
 		return w, err
@@ -298,7 +412,7 @@ func (s *PostgresStore) evaluateZoneAdmin(ctx context.Context, tx *sql.Tx, w app
 			return w, err
 		}
 	}
-	if w.Status != approval.Approved || !eligible {
+	if w.Status != approval.Approved || !eligible || (w.AcceptanceRequired && w.AcceptedAt == nil) {
 		return w, nil
 	}
 	return s.activateZoneWorkflow(ctx, tx, w)
@@ -340,6 +454,17 @@ func (s *PostgresStore) reconcileZoneAdmins(ctx context.Context, tx *sql.Tx, own
 		return err
 	}
 	for _, w := range pending {
+		ready, err := tryZoneUserLock(ctx, tx, w.TargetID)
+		if err != nil {
+			return err
+		}
+		if !ready {
+			continue
+		}
+		w, err = approval.LoadWorkflow(ctx, tx, w.ID)
+		if err != nil {
+			return err
+		}
 		if _, err = s.evaluateZoneAdmin(ctx, tx, w); err != nil {
 			return err
 		}

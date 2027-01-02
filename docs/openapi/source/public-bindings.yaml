@@ -655,3 +655,20 @@ decideZonityAdminApprovalWorkflow:
   implementation:
     file: services/application-identity/internal/identity/http.go
     registration: /api/provider/v1/office/workflows
+
+submitZonityAdminApprovalWorkflow:
+  implementation:
+    file: services/application-identity/internal/identity/http.go
+    registration: /api/provider/v1/office/workflows
+
+listOperatorZonityCreationRequests:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zone-creation-requests
+  upstreamPath: /api/operator/v1/providers/zone-creation-requests
+
+decideOperatorZonityCreationRequest:
+  implementation:
+    file: services/provider-svc/internal/httpapi/handler.go
+    registration: /api/operator/v1/providers/zone-creation-requests
+  upstreamPath: /api/operator/v1/providers/zone-creation-requests

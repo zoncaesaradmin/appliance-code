@@ -189,7 +189,15 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	call("PATCH", reviewPath, admin, reviewBody, false, 200)
 	call("PATCH", reviewPath, admin, reviewBody, false, 200)
 	call("POST", appoint, admin, invite("+19999990002", "admin"), false, 200)
-	decide(zone, "approve", requestID(zone, second), 200)
+	// Peer nomination records approval separately from candidate acceptance.
+	var nominationID string
+	var nominationVersion int64
+	if err := db.QueryRow(`SELECT id,version FROM approval_workflows WHERE target_id=$1 AND scope_id=$2 AND workflow_key='zone-admin-appointment' AND status='approved' AND activation='waiting'`, second, zone).Scan(&nominationID, &nominationVersion); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.TransitionApprovalWorkflow(t.Context(), account, account, zone, second, identity.WorkflowCommand{Kind: "accept-invitation", ReferenceID: nominationID, Version: nominationVersion}, false); err != nil {
+		t.Fatal(err)
+	}
 	call("POST", appoint, admin, invite("+19999990003", "admin"), false, 422)
 	call("POST", appoint, admin, invite("+19999990003", "staff"), false, 200)
 	call("POST", appoint, staff, invite("+19999990004", "staff"), false, 403)
@@ -275,9 +283,8 @@ func TestOfficeAndProviderShareExclusiveWorkEnrollment(t *testing.T) {
 	call("POST", mint, "", strings.Replace(mintBody, `"bills"`, `"unknown"`, 1), true, 403)
 	call("POST", officePath(zone), "", fmt.Sprintf(`{"action":"revoke","user_id":%q}`, second), true, 200)
 	call("POST", officePath(zone), "", fmt.Sprintf(`{"action":"revoke","user_id":%q}`, second), true, 200)
-	if out := call("POST", setup, second, zonityBody, false, 200).Body.String(); !strings.Contains(out, `"status":"pending"`) {
-		t.Fatalf("last Admin recovery request: %s", out)
-	}
+	// Explicit revocation must not be bypassed by ordinary self-appointment.
+	call("POST", setup, second, zonityBody, false, 403)
 	readContext(forward(second, billing+"?zonity_id="+zone, http.MethodGet, 200), "", 403)
 	call("POST", officePath(zone), "", `{"action":"appoint","phone":"+19999990002","role":"admin"}`, true, 200)
 	readContext(forward(second, billing+"?zonity_id="+zone, http.MethodGet, 200), "", 200)

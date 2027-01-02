@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"appliance-code/sdk/golang/approval"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -30,7 +31,7 @@ func (s *PostgresStore) ListOfficeAssignments(ctx context.Context, account, user
 		JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state <> 'suspended'
 		WHERE a.operator_account_id=$1 AND a.user_id=$2 AND a.active AND (a.role='staff' OR EXISTS (
 			SELECT 1 FROM identity_zone_memberships m WHERE m.operator_account_id=a.operator_account_id
-			AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active'
+			AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active' AND m.membership_type='resident'
 		))
 		ORDER BY a.zonity_id`, account, user)
 	if err != nil {
@@ -58,7 +59,7 @@ func (s *PostgresStore) OfficeExists(ctx context.Context, account, zone string) 
 const activeOfficeAdminSQL = `SELECT EXISTS(SELECT 1 FROM identity_office_assignments a
  JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended'
  JOIN identity_work_enrollments w ON w.user_id=a.user_id AND w.work_type='office'
- JOIN identity_zone_memberships m ON m.operator_account_id=a.operator_account_id AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active'
+ JOIN identity_zone_memberships m ON m.operator_account_id=a.operator_account_id AND m.zone_id=a.zonity_id AND m.user_id=a.user_id AND m.status='active' AND m.membership_type='resident'
  WHERE a.operator_account_id=$1 AND a.zonity_id=$2 AND a.role='admin' AND a.active)`
 
 func lockOffice(ctx context.Context, tx *sql.Tx, account, zone string) error {
@@ -163,7 +164,6 @@ func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, 
 	if candidate == requester {
 		return "", ErrWorkIneligible
 	}
-	audience := "office"
 	if err = checkOfficeCandidate(ctx, tx, account, zone, candidate, role, false); err != nil {
 		return "", err
 	}
@@ -175,15 +175,17 @@ func (s *PostgresStore) AppointOfficeMember(ctx context.Context, account, zone, 
 	if activeRole == "admin" || activeRole == role {
 		return "approved", nil
 	}
-	status := "pending"
+	kind := "zone-admin-appointment"
 	if role == "staff" {
-		status = "approved"
-		if err = grantOffice(ctx, tx, account, zone, candidate, role); err != nil {
-			return "", err
-		}
+		kind = "zone-staff-appointment"
 	}
-	if err = recordOfficeDecision(ctx, tx, account, zone, candidate, role, requester, audience, status); err != nil {
+	w, err := s.submitZoneAction(ctx, tx, approval.Scope{AccountID: account, Kind: "zonity", ID: zone}, requester, candidate, rand.Text(), kind, zoneJoinPayload{MemberAccount: account, MembershipType: MembershipTypeResident}, role == "admin")
+	if err != nil {
 		return "", err
+	}
+	status := string(w.Status)
+	if w.Activation == approval.ActivationWaiting {
+		status = "pending"
 	}
 	return status, tx.Commit()
 }
@@ -194,6 +196,7 @@ func checkActiveOfficeAdmin(ctx context.Context, tx *sql.Tx, account, zone, user
 		SELECT a.user_id FROM identity_office_assignments a
 		JOIN identity_work_enrollments w ON w.user_id=a.user_id AND w.work_type='office'
 		JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state <> 'suspended'
+        JOIN identity_zone_memberships m ON m.user_id=a.user_id AND m.operator_account_id=a.operator_account_id AND m.zone_id=a.zonity_id AND m.status='active' AND m.membership_type='resident'
 		WHERE a.operator_account_id=$1 AND a.zonity_id=$2 AND a.user_id=$3 AND a.role='admin' AND a.active`, account, zone, user).Scan(&admin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrWorkIneligible
@@ -201,7 +204,7 @@ func checkActiveOfficeAdmin(ctx context.Context, tx *sql.Tx, account, zone, user
 	if err != nil {
 		return err
 	}
-	return requireOfficeMembership(ctx, tx, account, zone, user, "")
+	return nil
 }
 
 func requireOfficeMembership(ctx context.Context, tx *sql.Tx, account, zone, user string, requiredType MembershipType) error {

@@ -86,3 +86,71 @@ func TestRepositoryAtomicHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRepositoryIdempotencyPolicyRevisionAndRollback(t *testing.T) {
+	db := testdb.Start(t).Open(t, SchemaSQL)
+	ctx := t.Context()
+	repo := Repository{}
+	now := time.Now()
+	rule := Rule{Key: "claim", Mode: ModeManual, Revision: "1"}
+	w, err := NewWorkflow("request-one", "user", "user", Scope{AccountID: "account", Kind: "unit", ID: "unit", ParentID: "zone"}, rule, json.RawMessage(`{"claim":true}`), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.Insert(ctx, tx, w); err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.BindAlias(ctx, tx, "alias-one", w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"approval_workflows", "approval_events", "approval_request_keys"} {
+		var count int
+		if err = db.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("partial transaction in %s: %d %v", table, count, err)
+		}
+	}
+	tx, err = db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if err = repo.Insert(ctx, tx, w); err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.BindAlias(ctx, tx, "alias-one", w.ID); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ResolveWorkflow(ctx, tx, "alias-one")
+	if err != nil || loaded.ID != w.ID {
+		t.Fatalf("alias: %+v %v", loaded, err)
+	}
+	revised, changed, err := loaded.Reevaluate(Rule{Key: "claim", Mode: ModeAuto, Revision: "2"}, "reviewer", "policy updated", loaded.Version, now)
+	if err != nil || !changed {
+		t.Fatalf("revision: %v", err)
+	}
+	if err = repo.SavePolicyRevision(ctx, tx, loaded.Version, loaded.Policy, revised); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	tx, err = db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	loaded, err = ResolveWorkflow(ctx, tx, "alias-one")
+	if err != nil || len(loaded.PolicyChanges) != 1 || loaded.Policy.Revision != "2" {
+		t.Fatalf("persisted history: %+v %v", loaded, err)
+	}
+	if err = repo.Insert(ctx, tx, w); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate key: %v", err)
+	}
+}

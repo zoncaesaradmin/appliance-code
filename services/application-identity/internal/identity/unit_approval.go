@@ -36,12 +36,33 @@ CREATE TABLE IF NOT EXISTS identity_unit_admin_assignments (
     PRIMARY KEY (owner_account_id,zone_id,unit_id,user_id)
 );
 CREATE INDEX IF NOT EXISTS identity_unit_associations_member_idx ON identity_unit_associations(operator_account_id,zone_id,user_id,active);
+CREATE TABLE IF NOT EXISTS identity_unit_review_restrictions (
+    owner_account_id text NOT NULL,
+    zone_id text NOT NULL,
+    unit_id text NOT NULL,
+    user_id text NOT NULL REFERENCES identity_users(id),
+    fact_kind text NOT NULL CHECK (fact_kind IN ('occupancy','ownership','admin')),
+    workflow_id text NOT NULL REFERENCES approval_workflows(id),
+    PRIMARY KEY(owner_account_id,zone_id,unit_id,user_id,fact_kind)
+);
+CREATE TABLE IF NOT EXISTS identity_unit_ownership_holds (
+    owner_account_id text NOT NULL,
+    zone_id text NOT NULL,
+    unit_id text NOT NULL,
+    workflow_id text NOT NULL REFERENCES approval_workflows(id),
+    PRIMARY KEY(owner_account_id,zone_id,unit_id)
+);
 `
 
 var ErrUnitApprovalPending = errors.New("unit association awaits approval")
 
 type unitApprovalPayload struct {
 	MemberAccount string `json:"member_account"`
+	SourceUnitID  string `json:"source_unit_id,omitempty"`
+	SourceGrantID string `json:"source_grant_id,omitempty"`
+	TargetGrantID string `json:"target_grant_id,omitempty"`
+	ReferenceID   string `json:"reference_id,omitempty"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 // UnitWorkflowInput uses only canonical published unit IDs and workflow names.
@@ -91,10 +112,10 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 	}
 	scope := approval.Scope{AccountID: a.owner, Kind: "unit", ID: input.UnitID, ParentID: a.zone}
 	if input.RequestID != "" {
-		w, err := approval.LoadWorkflow(ctx, tx, input.RequestID)
+		w, err := approval.ResolveWorkflow(ctx, tx, input.RequestID)
 		if err == nil {
 			var payload unitApprovalPayload
-			if json.Unmarshal(w.Payload, &payload) != nil || w.Scope != scope || w.Kind != input.Kind || w.RequestedBy != a.user || w.TargetID != a.user || payload.MemberAccount != a.account {
+			if json.Unmarshal(w.Payload, &payload) != nil || w.Scope != scope || !unitIntentMatches(input.Kind, w.Kind) || w.TargetID != a.user || payload.MemberAccount != a.account {
 				return approval.Workflow{}, approval.ErrConflict
 			}
 			return w, nil
@@ -105,9 +126,13 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 	} else {
 		input.RequestID = rand.Text()
 	}
-	pending, lookupErr := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND target_id=$4 AND workflow_key=$5 AND status='pending' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, a.owner, a.zone, input.UnitID, a.user, input.Kind))
+	pending, lookupErr := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND target_id=$4 AND workflow_key=$5 AND status IN ('pending','approved') AND body->>'activation'='waiting' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, a.owner, a.zone, input.UnitID, a.user, input.Kind))
 	if lookupErr == nil {
-		return pending, nil
+		var payload unitApprovalPayload
+		if json.Unmarshal(pending.Payload, &payload) != nil || payload.MemberAccount != a.account {
+			return pending, approval.ErrConflict
+		}
+		return pending, s.approvalRepo.BindAlias(ctx, tx, input.RequestID, pending.ID)
 	}
 	if !errors.Is(lookupErr, sql.ErrNoRows) {
 		return approval.Workflow{}, lookupErr
@@ -129,7 +154,15 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 		return approval.Workflow{}, err
 	}
 	if existingID != "" {
-		return approval.LoadWorkflow(ctx, tx, existingID)
+		w, err := approval.LoadWorkflow(ctx, tx, existingID)
+		if err != nil {
+			return w, err
+		}
+		var payload unitApprovalPayload
+		if json.Unmarshal(w.Payload, &payload) != nil || payload.MemberAccount != a.account {
+			return w, approval.ErrConflict
+		}
+		return w, s.approvalRepo.BindAlias(ctx, tx, input.RequestID, w.ID)
 	}
 	if input.Kind == unitAdminKind {
 		var occupant bool
@@ -158,17 +191,18 @@ func (s *PostgresStore) submitUnitWorkflow(ctx context.Context, tx *sql.Tx, a un
 
 func unitFacts(ctx context.Context, tx *sql.Tx, w approval.Workflow, memberAccount string) (approval.Facts, error) {
 	var facts approval.Facts
-	var member, occupant bool
+	var member, resident, occupant bool
 	err := tx.QueryRowContext(ctx, `
  SELECT
   EXISTS(SELECT 1 FROM identity_zone_memberships m JOIN identity_users u ON u.id=m.user_id WHERE m.operator_account_id=$5 AND m.zone_id=$2 AND m.user_id=$4 AND m.status='active' AND u.onboarding_state<>'suspended'),
-  EXISTS(SELECT 1 FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND relationship='occupancy' AND active),
+  EXISTS(SELECT 1 FROM identity_zone_memberships m JOIN identity_users u ON u.id=m.user_id WHERE m.operator_account_id=$5 AND m.zone_id=$2 AND m.user_id=$4 AND m.status='active' AND m.membership_type='resident' AND u.onboarding_state<>'suspended'),
+  EXISTS(SELECT 1 FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND operator_account_id=$5 AND relationship='occupancy' AND active),
   (SELECT count(*) FROM identity_unit_associations WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND relationship='ownership' AND active),
   (SELECT count(*) FROM identity_unit_admin_assignments a JOIN identity_unit_associations o ON o.owner_account_id=a.owner_account_id AND o.zone_id=a.zone_id AND o.unit_id=a.unit_id AND o.user_id=a.user_id AND o.relationship='occupancy' AND o.active
-   JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active'
+   JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active' AND m.membership_type='resident'
    JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended'
    WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.unit_id=$3 AND a.active)`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, memberAccount).
-		Scan(&member, &occupant, &facts.ActiveOwners, &facts.ActiveAdmins)
+		Scan(&member, &resident, &occupant, &facts.ActiveOwners, &facts.ActiveAdmins)
 	if err != nil {
 		return facts, err
 	}
@@ -176,13 +210,40 @@ func unitFacts(ctx context.Context, tx *sql.Tx, w approval.Workflow, memberAccou
 		facts.ActiveAdmins = 0
 	}
 	facts.PrerequisitesMet = member
-	if w.Kind == unitAdminKind {
-		facts.PrerequisitesMet = member && occupant && facts.ActiveOwners > 0
+	switch w.Kind {
+	case unitMembershipKind, "unit-membership-amendment":
+		facts.PrerequisitesMet = resident
+	case unitAdminKind, "unit-admin-recovery":
+		facts.PrerequisitesMet = resident && occupant && facts.ActiveOwners > 0
+	case "unit-membership-correction", "unit-ownership-correction", "unit-admin-revocation":
+		// An authorized correction may remove a suspended or ineligible grant.
+		facts.PrerequisitesMet = true
+	}
+	if w.AcceptanceRequired && w.AcceptedAt == nil {
+		facts.PrerequisitesMet = false
 	}
 	facts.RequiresReview = w.ReviewRequired
+	var restrictionKind string
+	switch w.Kind {
+	case unitMembershipKind, "unit-membership-amendment":
+		restrictionKind = "occupancy"
+	case unitAdminKind:
+		restrictionKind = "admin"
+	case unitOwnershipKind:
+		restrictionKind = "ownership"
+	}
+	if restrictionKind != "" && w.Status == approval.Pending {
+		var restricted bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_unit_review_restrictions WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND fact_kind=$5)`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, restrictionKind).Scan(&restricted); err != nil {
+			return facts, err
+		}
+		facts.RequiresReview = facts.RequiresReview || restricted
+	}
 	if w.Kind == unitOwnershipKind && w.Status == approval.Pending {
 		var unresolved bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND workflow_key='unit-ownership-claim' AND status='pending' AND id<>$4 AND body->>'review_required'='true')`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.ID).Scan(&unresolved); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND workflow_key='unit-ownership-claim' AND status='pending' AND id<>$4 AND body->>'review_required'='true')
+ OR EXISTS(SELECT 1 FROM identity_unit_ownership_holds WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3)
+ OR EXISTS(SELECT 1 FROM approval_workflows WHERE account_id=$1 AND parent_id=$2 AND scope_id=$3 AND scope_kind='unit' AND workflow_key='unit-association-concern' AND status='pending' AND body->'payload'->>'ownership_dispute'='true')`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.ID).Scan(&unresolved); err != nil {
 			return facts, err
 		}
 		facts.RequiresReview = facts.RequiresReview || unresolved || facts.ActiveOwners > 0
@@ -194,16 +255,43 @@ func (s *PostgresStore) evaluateUnitWorkflow(ctx context.Context, tx *sql.Tx, w 
 	if w.Activation != approval.ActivationWaiting {
 		return w, nil
 	}
+	if w.Kind == "unit-association-concern" {
+		if w.Status == approval.Approved {
+			return s.completeConcern(ctx, tx, w)
+		}
+		return w, nil
+	}
 	var payload unitApprovalPayload
 	if err := json.Unmarshal(w.Payload, &payload); err != nil {
 		return w, err
+	}
+	if w.Kind == "unit-membership-amendment" {
+		valid, err := unitMoveSourceCurrent(ctx, tx, w, payload)
+		if err != nil {
+			return w, err
+		}
+		if !valid {
+			return s.closeObsoleteWorkflow(ctx, tx, w, "source occupancy changed")
+		}
+	}
+	if err := lockApprovalUsers(ctx, tx, w.TargetID); err != nil {
+		return w, err
+	}
+	if payload.TargetGrantID != "" {
+		current, err := currentUnitCorrectionGrant(ctx, tx, w.Scope, w.TargetID, w.Kind)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && current != payload.TargetGrantID {
+			return s.closeObsoleteWorkflow(ctx, tx, w, "target grant changed")
+		}
+		if err != nil {
+			return w, err
+		}
 	}
 	facts, err := unitFacts(ctx, tx, w, payload.MemberAccount)
 	if err != nil {
 		return w, err
 	}
 	if w.Status == approval.Pending {
-		if w.Kind == unitOwnershipKind && facts.RequiresReview && !w.ReviewRequired {
+		if facts.RequiresReview && !w.ReviewRequired {
 			before := w.Version
 			w, _, err = w.RequireReview()
 			if err != nil {
@@ -230,7 +318,14 @@ func (s *PostgresStore) evaluateUnitWorkflow(ctx context.Context, tx *sql.Tx, w 
 	if w.Status != approval.Approved || !facts.PrerequisitesMet {
 		return w, nil
 	}
-	if err = s.applyUnitWorkflow(ctx, tx, w, payload.MemberAccount); err != nil {
+	if w.Kind == "unit-membership-correction" || w.Kind == "unit-ownership-correction" || w.Kind == "unit-admin-revocation" {
+		err = s.applyUnitCorrection(ctx, tx, w, payload)
+	} else if w.Kind == "unit-membership-amendment" {
+		err = s.applyUnitMove(ctx, tx, w, payload)
+	} else {
+		err = s.applyUnitWorkflow(ctx, tx, w, payload.MemberAccount)
+	}
+	if err != nil {
 		return w, err
 	}
 	before := w.Version
@@ -244,11 +339,14 @@ func (s *PostgresStore) evaluateUnitWorkflow(ctx context.Context, tx *sql.Tx, w 
 func (s *PostgresStore) applyUnitWorkflow(ctx context.Context, tx *sql.Tx, w approval.Workflow, memberAccount string) error {
 	var relationship string
 	switch w.Kind {
-	case unitMembershipKind:
+	case unitMembershipKind, "unit-membership-amendment":
 		relationship = "occupancy"
 	case unitOwnershipKind:
 		relationship = "ownership"
-	case unitAdminKind:
+	case unitAdminKind, "unit-admin-recovery":
+		if _, err := tx.ExecContext(ctx, `DELETE FROM identity_unit_review_restrictions WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND fact_kind='admin'`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO identity_unit_admin_assignments(owner_account_id,zone_id,unit_id,user_id,active,workflow_id) VALUES($1,$2,$3,$4,true,$5)
  ON CONFLICT(owner_account_id,zone_id,unit_id,user_id) DO UPDATE SET active=true,workflow_id=EXCLUDED.workflow_id`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, w.ID)
 		return err
@@ -261,15 +359,28 @@ func (s *PostgresStore) applyUnitWorkflow(ctx context.Context, tx *sql.Tx, w app
 			return err
 		}
 		if relationship == "occupancy" {
-			_, err := tx.ExecContext(ctx, `UPDATE identity_unit_admin_assignments SET active=false,workflow_id=$5 WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, w.ID)
-			return err
+			if _, err := tx.ExecContext(ctx, `UPDATE identity_unit_admin_assignments SET active=false,workflow_id=$5 WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, w.ID); err != nil {
+				return err
+			}
+			return s.closeUnitIntent(ctx, tx, w, "occupancy withdrawn", []string{unitMembershipKind, "unit-membership-amendment", unitAdminKind, "unit-admin-recovery"})
 		}
-		return nil
+		return s.closeUnitIntent(ctx, tx, w, "ownership withdrawn", []string{unitOwnershipKind})
 	case "unit-admin-resignation":
 		_, err := tx.ExecContext(ctx, `UPDATE identity_unit_admin_assignments SET active=false,workflow_id=$5 WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, w.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.closeUnitIntent(ctx, tx, w, "Admin resigned", []string{unitAdminKind, "unit-admin-recovery"})
 	default:
 		return approval.ErrInvalid
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM identity_unit_review_restrictions WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND fact_kind=$5`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID, w.TargetID, relationship); err != nil {
+		return err
+	}
+	if relationship == "ownership" && w.ReviewedBy != "system-policy" {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM identity_unit_ownership_holds WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3`, w.Scope.AccountID, w.Scope.ParentID, w.Scope.ID); err != nil {
+			return err
+		}
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO identity_unit_associations(owner_account_id,operator_account_id,zone_id,unit_id,user_id,relationship,active,workflow_id)
  VALUES($1,$2,$3,$4,$5,$6,true,$7) ON CONFLICT(owner_account_id,zone_id,unit_id,user_id,relationship) DO UPDATE SET active=true,workflow_id=EXCLUDED.workflow_id,changed_at=now()`,
@@ -334,6 +445,13 @@ func (s *PostgresStore) reconcileUnitWorkflows(ctx context.Context, tx *sql.Tx, 
 		return err
 	}
 	for _, w := range pending {
+		ready, lockErr := tryZoneUserLock(ctx, tx, w.TargetID)
+		if lockErr != nil {
+			return lockErr
+		}
+		if !ready {
+			continue
+		}
 		if _, err = s.evaluateUnitWorkflow(ctx, tx, w); err != nil {
 			return err
 		}
@@ -351,10 +469,20 @@ func (s *PostgresStore) ProcessApprovalEvent(ctx context.Context, eventID string
 	defer tx.Rollback()
 	err = approval.ProcessEvent(ctx, tx, eventID, func(w approval.Workflow) error {
 		if w.Scope.Kind == "zonity" {
-			if err := lockOffice(ctx, tx, w.Scope.AccountID, w.Scope.ID); err != nil {
+			moves, err := lockZoneEventMoves(ctx, tx, w.Scope.AccountID, w.Scope.ID)
+			if err != nil {
+				return err
+			}
+			if err := s.deliverApprovalNotifications(ctx, tx, eventID, w); err != nil {
+				return err
+			}
+			if err := s.reconcileZoneMemberships(ctx, tx, w.Scope.AccountID, w.Scope.ID); err != nil {
 				return err
 			}
 			if err := s.reconcileZoneAdmins(ctx, tx, w.Scope.AccountID, w.Scope.ID); err != nil {
+				return err
+			}
+			if err := s.reconcileEventMoves(ctx, tx, moves); err != nil {
 				return err
 			}
 			return s.reconcileZoneUnits(ctx, tx, w.Scope.AccountID, w.Scope.ID)
@@ -366,7 +494,22 @@ func (s *PostgresStore) ProcessApprovalEvent(ctx context.Context, eventID string
 		if err := lockUnitDirectory(ctx, tx, a); err != nil {
 			return fmt.Errorf("lock approval scope: %w", err)
 		}
-		return s.reconcileUnitWorkflows(ctx, tx, a.owner, a.zone, w.Scope.ID)
+		if err := s.deliverApprovalNotifications(ctx, tx, eventID, w); err != nil {
+			return err
+		}
+		if err := s.reconcileUnitWorkflows(ctx, tx, a.owner, a.zone, w.Scope.ID); err != nil {
+			return err
+		}
+		if w.Kind == "unit-membership-amendment" {
+			var p unitApprovalPayload
+			if err := json.Unmarshal(w.Payload, &p); err != nil {
+				return err
+			}
+			if p.SourceUnitID != "" {
+				return s.reconcileUnitWorkflows(ctx, tx, a.owner, a.zone, p.SourceUnitID)
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -399,12 +542,15 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 	if err = lockUnitDirectory(ctx, tx, a); err != nil {
 		return approval.Workflow{}, err
 	}
-	w, err := approval.LoadWorkflow(ctx, tx, id)
+	w, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE id=$1 AND account_id=$2 AND scope_kind='unit' AND parent_id=$3 FOR UPDATE`, id, owner, zone))
 	if err != nil {
 		return w, err
 	}
-	if w.Scope.AccountID != owner || w.Scope.ParentID != zone || w.Scope.Kind != "unit" || w.TargetID == reviewer || w.RequestedBy == reviewer {
+	if w.Scope.AccountID != owner || w.Scope.ParentID != zone || w.Scope.Kind != "unit" || w.TargetID == reviewer || (w.RequestedBy == reviewer && !unitCorrectionKind(w.Kind)) {
 		return w, ErrWorkIneligible
+	}
+	if err = lockApprovalUsers(ctx, tx, reviewer, w.TargetID); err != nil {
+		return w, err
 	}
 	directory, err := readUnitDirectory(ctx, tx, a)
 	if err != nil {
@@ -421,23 +567,26 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 	if requireParent && !parentAdmin {
 		return w, ErrWorkIneligible
 	}
-	if w.Kind == unitOwnershipKind || w.Kind == "unit-ownership-withdrawal" {
+	if w.Kind == unitOwnershipKind || w.Kind == "unit-ownership-withdrawal" || w.Kind == "unit-ownership-correction" || w.Kind == "unit-admin-recovery" || w.Kind == "unit-association-concern" {
 		if !parentAdmin {
 			return w, ErrWorkIneligible
 		}
 	} else {
-		var unitAdmin bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_unit_admin_assignments a
- JOIN identity_unit_associations o ON o.owner_account_id=a.owner_account_id AND o.zone_id=a.zone_id AND o.unit_id=a.unit_id AND o.user_id=a.user_id AND o.relationship='occupancy' AND o.active
- JOIN identity_zone_memberships m ON m.operator_account_id=o.operator_account_id AND m.zone_id=o.zone_id AND m.user_id=o.user_id AND m.status='active'
- JOIN identity_users u ON u.id=a.user_id AND u.onboarding_state<>'suspended'
- WHERE a.owner_account_id=$1 AND a.zone_id=$2 AND a.unit_id=$3 AND a.user_id=$4 AND a.active
- AND EXISTS(SELECT 1 FROM identity_unit_associations own WHERE own.owner_account_id=a.owner_account_id AND own.zone_id=a.zone_id AND own.unit_id=a.unit_id AND own.relationship='ownership' AND own.active))`, owner, zone, w.Scope.ID, reviewer).Scan(&unitAdmin)
+		unitAdmin, err := effectiveUnitAdmin(ctx, tx, owner, zone, w.Scope.ID, reviewer)
 		if err != nil {
 			return w, err
 		}
 		if !unitAdmin && !parentAdmin {
 			return w, ErrWorkIneligible
+		}
+		if w.Kind == unitAdminKind {
+			var restricted bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_unit_review_restrictions WHERE owner_account_id=$1 AND zone_id=$2 AND unit_id=$3 AND user_id=$4 AND fact_kind='admin')`, owner, zone, w.Scope.ID, w.TargetID).Scan(&restricted); err != nil {
+				return w, err
+			}
+			if restricted {
+				return w, ErrWorkIneligible
+			}
 		}
 		if w.Kind == unitAdminKind && !unitAdmin {
 			var payload unitApprovalPayload
@@ -465,6 +614,16 @@ func (s *PostgresStore) reviewUnitWorkflow(ctx context.Context, owner, zone, rev
 		w, err = s.evaluateUnitWorkflow(ctx, tx, w)
 		if err != nil {
 			return w, err
+		}
+		if w.Status == approval.Rejected {
+			if w.Kind == "unit-association-concern" {
+				w, err = s.completeConcern(ctx, tx, w)
+			} else {
+				err = s.closeDependentUnitAdminIntent(ctx, tx, w, reviewer, "occupancy request rejected")
+			}
+			if err != nil {
+				return w, err
+			}
 		}
 		if err = s.reconcileUnitWorkflows(ctx, tx, owner, zone, w.Scope.ID); err != nil {
 			return w, err
@@ -510,4 +669,8 @@ func (s *PostgresStore) closeUnitRequests(ctx context.Context, tx *sql.Tx, owner
 		}
 	}
 	return nil
+}
+
+func unitIntentMatches(requested, existing string) bool {
+	return requested == existing || requested == unitMembershipKind && existing == "unit-membership-amendment" || requested == unitAdminKind && existing == "unit-admin-recovery"
 }

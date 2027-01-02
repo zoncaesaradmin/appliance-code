@@ -2351,7 +2351,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/join"
       },
-      "wireSha256": "d9dbc70a078820da7ca4075d52506eeec7be29bc163921fe9469c7bbfab59e18"
+      "wireSha256": "6de6d158cb5cdce6760a57734124718f49b62293128f47fc250eb3202e70f9a9"
     },
     {
       "operationId": "requestProviderOfferingAccess",
@@ -2924,7 +2924,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "869b99b64cce1174c8e303d0833d835ca29e3e6bf05400d1604eaf9354f340f5"
+      "wireSha256": "9f98a3fd6913dfaeb8855638e4c41680b7a4c04b82ece3832d70d085909d882a"
     },
     {
       "operationId": "decideZonityAdminApprovalWorkflow",
@@ -2941,7 +2941,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/office/workflows"
       },
-      "wireSha256": "82dd0552ea78c8b6bac0fcec95dd5234636575bd8acea4cb5be1e0a2f310bca1"
+      "wireSha256": "56b0254d006aa2e0b4e45e1dcbf012f5c2846528efe6ff85477c20a12babfedf"
     },
     {
       "operationId": "getMemberUnitDirectory",
@@ -2975,7 +2975,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "2245e4d67e7e13b1bca367da192d3e55056be902a6f38cf67a3cf76038e17bc5"
+      "wireSha256": "ee899f9c790a3f1715629256a80e89df34bc3e86e6206e3ff09a1bde24007656"
     },
     {
       "operationId": "listZonityAdminApprovalWorkflows",
@@ -2992,7 +2992,7 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/provider/v1/office/workflows"
       },
-      "wireSha256": "2287e99b7ff9c9429cc95e13313735dba2612b266e4b08a5b0b06ace12eb1029"
+      "wireSha256": "3afeb50a77b21de4f93def39b1a2c47a8ec2a4ea0116bf29394c921b0768bb52"
     },
     {
       "operationId": "reportMissingMemberUnit",
@@ -3026,7 +3026,98 @@
         "file": "services/application-identity/internal/identity/http.go",
         "registration": "/api/app/v1/onboarding/workflows"
       },
-      "wireSha256": "d72c152e9f3fb3009121cd38e775a14ee64adbe9e3d8dd53357cf23c9d4d43d7"
+      "wireSha256": "2b43fb7c1644f7d7a0a136fc9adc653d30fe6641b862ca9ef51f38f063906175"
+    },
+    {
+      "operationId": "submitZonityAdminApprovalWorkflow",
+      "method": "POST",
+      "path": "/api/provider/v1/office/workflows",
+      "owner": "application-identity",
+      "visibility": "public",
+      "audiences": [
+        "provider"
+      ],
+      "permissions": [],
+      "capability": "application-identity",
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/api/provider/v1/office/workflows"
+      },
+      "wireSha256": "f09abeca944ad4f696672372c112efcb4da462ea32f98c4502feeeff36bccbad"
+    },
+    {
+      "operationId": "decideInternalZonityCreationRequest",
+      "method": "PATCH",
+      "path": "/internal/v1/provider-zonities/zone-creation-requests",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "application-identity",
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/provider-zonities/zone-creation-requests"
+      },
+      "wireSha256": "617bdccfdbb079731fc76570405522f1a3a632742ab244bb00fb5588983e5863"
+    },
+    {
+      "operationId": "decideOperatorZonityCreationRequest",
+      "method": "PATCH",
+      "path": "/api/v1/operator/providers/zone-creation-requests",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "capability": "provider-management",
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/providers/zone-creation-requests"
+      },
+      "upstreamPath": "/api/operator/v1/providers/zone-creation-requests",
+      "wireSha256": "6f3181211a2cf67cb7c3a1c7f3577ad9fb33f3bbb991f735967297fa64fbdda6"
+    },
+    {
+      "operationId": "listInternalZonityCreationRequests",
+      "method": "GET",
+      "path": "/internal/v1/provider-zonities/zone-creation-requests",
+      "owner": "application-identity",
+      "visibility": "private",
+      "audiences": [
+        "service"
+      ],
+      "permissions": [],
+      "capability": "application-identity",
+      "implementation": {
+        "file": "services/application-identity/internal/identity/http.go",
+        "registration": "/internal/v1/provider-zonities/zone-creation-requests"
+      },
+      "wireSha256": "4a56d3078c21751eccd2bad65d0a3a64ac0fe3502a6676610ddae5e3351c1850"
+    },
+    {
+      "operationId": "listOperatorZonityCreationRequests",
+      "method": "GET",
+      "path": "/api/v1/operator/providers/zone-creation-requests",
+      "owner": "provider-svc",
+      "visibility": "public",
+      "audiences": [
+        "operator"
+      ],
+      "permissions": [
+        "providers.manage"
+      ],
+      "capability": "provider-management",
+      "implementation": {
+        "file": "services/provider-svc/internal/httpapi/handler.go",
+        "registration": "/api/operator/v1/providers/zone-creation-requests"
+      },
+      "upstreamPath": "/api/operator/v1/providers/zone-creation-requests",
+      "wireSha256": "9d8bc0722496fe38ecac27c7ec5ff6e9cc1802644c63742150966f3da5453100"
     }
   ]
 }

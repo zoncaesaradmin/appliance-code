@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -46,16 +47,32 @@ func (s AssociationSelection) membershipType() (MembershipType, error) {
 // WorkflowView exposes the decision and activation without the domain's
 // internal payload or other members' personal information.
 type WorkflowView struct {
-	ID             string              `json:"id"`
-	Scope          string              `json:"scope"`
-	TargetID       string              `json:"target_id"`
-	Kind           string              `json:"kind"`
-	UnitName       string              `json:"unit_name,omitempty"`
-	UnitID         string              `json:"unit_id,omitempty"`
-	Status         approval.Status     `json:"status"`
-	Activation     approval.Activation `json:"activation"`
-	Version        int64               `json:"version"`
-	ReviewRequired bool                `json:"review_required"`
+	ID                 string              `json:"id"`
+	Scope              string              `json:"scope"`
+	TargetID           string              `json:"target_id"`
+	RequestedBy        string              `json:"requested_by,omitempty"`
+	PolicyMode         approval.Mode       `json:"policy_mode,omitempty"`
+	AcceptanceRequired bool                `json:"acceptance_required,omitempty"`
+	Accepted           bool                `json:"accepted,omitempty"`
+	Personal           bool                `json:"personal"`
+	PendingReason      string              `json:"pending_reason,omitempty"`
+	CanManage          bool                `json:"can_manage"`
+	CanReview          bool                `json:"can_review"`
+	CanAccept          bool                `json:"can_accept"`
+	CanCancel          bool                `json:"can_cancel"`
+	CanSubmitEvidence  bool                `json:"can_submit_evidence"`
+	CanReportConcern   bool                `json:"can_report_concern"`
+	CanReevaluate      bool                `json:"can_reevaluate"`
+	SourceUnitID       string              `json:"source_unit_id,omitempty"`
+	SourceZoneID       string              `json:"source_zone_id,omitempty"`
+	MembershipType     MembershipType      `json:"membership_type,omitempty"`
+	Kind               string              `json:"kind"`
+	UnitName           string              `json:"unit_name,omitempty"`
+	UnitID             string              `json:"unit_id,omitempty"`
+	Status             approval.Status     `json:"status"`
+	Activation         approval.Activation `json:"activation"`
+	Version            int64               `json:"version"`
+	ReviewRequired     bool                `json:"review_required"`
 }
 
 func workflowView(w approval.Workflow) WorkflowView {
@@ -63,7 +80,13 @@ func workflowView(w approval.Workflow) WorkflowView {
 	if w.Scope.Kind == "unit" {
 		unitID = w.Scope.ID
 	}
-	return WorkflowView{ID: w.ID, Scope: w.Scope.Kind, TargetID: w.TargetID, Kind: w.Kind, UnitID: unitID, Status: w.Status, Activation: w.Activation, Version: w.Version, ReviewRequired: w.ReviewRequired}
+	var detail struct {
+		SourceUnitID   string         `json:"source_unit_id"`
+		SourceZoneID   string         `json:"source_zone"`
+		MembershipType MembershipType `json:"membership_type"`
+	}
+	_ = json.Unmarshal(w.Payload, &detail)
+	return WorkflowView{RequestedBy: w.RequestedBy, PolicyMode: w.Policy.Mode, AcceptanceRequired: w.AcceptanceRequired, Accepted: w.AcceptedAt != nil, SourceUnitID: detail.SourceUnitID, SourceZoneID: detail.SourceZoneID, MembershipType: detail.MembershipType, ID: w.ID, Scope: w.Scope.Kind, TargetID: w.TargetID, Kind: w.Kind, UnitID: unitID, Status: w.Status, Activation: w.Activation, Version: w.Version, ReviewRequired: w.ReviewRequired}
 }
 
 func (s *PostgresStore) submitUnitSelection(ctx context.Context, tx *sql.Tx, a unitDirectoryActor, selection AssociationSelection, allowPendingMember bool) ([]WorkflowView, error) {

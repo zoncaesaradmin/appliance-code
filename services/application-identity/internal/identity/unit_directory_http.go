@@ -188,7 +188,7 @@ func unitDirectoryError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrUnauthenticated):
 		authError(w, r, http.StatusUnauthorized, "Sign in first.")
-	case errors.Is(err, ErrWorkIneligible), errors.Is(err, errZonityMembershipNeeded), errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, ErrWorkIneligible), errors.Is(err, errZonityMembershipNeeded), errors.Is(err, errResidentMembershipNeeded), errors.Is(err, sql.ErrNoRows):
 		authError(w, r, http.StatusForbidden, "You cannot access units in this Zonity.")
 	case errors.Is(err, errOwnedZonityNotFound):
 		authError(w, r, http.StatusNotFound, "This Zonity is unavailable.")

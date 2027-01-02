@@ -290,7 +290,7 @@ func main() {
 }
 
 func ensureSchema(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:identity-schema', 0));`+"\n"+schemaSQL+identity.WorkSchema+approval.SchemaSQL+identity.UnitApprovalSchema)
+	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('zon:identity-schema', 0));`+"\n"+schemaSQL+identity.WorkSchema+approval.SchemaSQL+identity.UnitApprovalSchema+identity.ApprovalNotificationSchema)
 	return err
 }
 

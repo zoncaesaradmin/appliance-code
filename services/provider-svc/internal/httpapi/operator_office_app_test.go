@@ -41,6 +41,14 @@ func TestOperatorOfficeForwarding(t *testing.T) {
 			return
 		}
 		q := r.URL.Query()
+		if r.URL.Path == "/internal/v1/provider-zonities/zone-creation-requests" && q.Get("operator_account_id") == "own-account" && q.Get("actor_id") == "operator" {
+			if r.Method == http.MethodGet {
+				_, _ = w.Write([]byte(`{"requests":[]}`))
+			} else {
+				_, _ = w.Write([]byte(`{"id":"fixture","name":"New Zonity","status":"approved","version":3,"requested_at":"2027-01-01T00:00:00Z"}`))
+			}
+			return
+		}
 		if r.URL.Path != "/internal/v1/provider-zonities/operator-office" || q.Get("zonity_id") != zone || q.Get("operator_account_id") != "own-account" || q.Get("actor_id") != "operator" {
 			t.Error("wrong trusted scope")
 			w.WriteHeader(403)
@@ -61,6 +69,10 @@ func TestOperatorOfficeForwarding(t *testing.T) {
 		method, path, audience, scope, body string
 		want                                int
 	}{
+		{"GET", "/api/operator/v1/providers/zone-creation-requests", "operator", "providers.manage", "", 200},
+		{"GET", "/api/operator/v1/providers/zone-creation-requests", "provider", "providers.manage", "", 403},
+		{"PATCH", "/api/operator/v1/providers/zone-creation-requests", "operator", "providers.manage", `{"request_id":"fixture","decision":{"status":"approved","version":1}}`, 200},
+		{"PATCH", "/api/operator/v1/providers/zone-creation-requests", "operator", "providers.read", `{"request_id":"fixture","decision":{"status":"approved","version":1}}`, 403},
 		{"GET", "/api/operator/v1/providers/zonity-office", "operator", "providers.manage", "", 200},
 		{"POST", "/api/operator/v1/providers/zonity-office", "operator", "providers.manage", `{"action":"reject","request_id":"fixture"}`, 200},
 		{"GET", "/api/operator/v1/providers/zonity-office", "provider", "providers.manage", "", 403},

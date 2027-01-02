@@ -38,6 +38,10 @@
     "resolveAppPaymentContext": {"owner":"offering-svc","statuses":[200,403]},
     "listAppPaymentEffects": {"owner":"offering-svc","statuses":[200,403]},
 
+    "listOperatorZonityCreationRequests": {"owner":"provider-svc","statuses":[200,403]},
+    "decideOperatorZonityCreationRequest": {"owner":"provider-svc","statuses":[200,403]},
+    "listInternalZonityCreationRequests": {"owner":"application-identity","statuses":[200,403]},
+    "decideInternalZonityCreationRequest": {"owner":"application-identity","statuses":[200,403]},
     "getOperatorUnitDirectory": {"owner":"provider-svc","statuses":[200,403]},
     "publishOperatorUnitDirectory": {"owner":"provider-svc","statuses":[200,403]},
     "getInternalUnitDirectory": {"owner":"application-identity","statuses":[200,403]},
@@ -50,6 +54,7 @@
     "submitCustomerApprovalWorkflow": {"owner":"application-identity","statuses":[200,403,409]},
     "decideUnitApprovalWorkflow": {"owner":"application-identity","statuses":[200,403]},
     "listZonityAdminApprovalWorkflows": {"owner":"application-identity","statuses":[200,403]},
+    "submitZonityAdminApprovalWorkflow": {"owner":"application-identity","statuses":[200,403]},
     "decideZonityAdminApprovalWorkflow": {"owner":"application-identity","statuses":[200,403]},
     "listConfigurationBackups": {"owner": "controlplane", "statuses": [200, 401]},
     "createConfigurationBackup": {"owner": "controlplane", "statuses": [201, 401]},

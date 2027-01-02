@@ -130,7 +130,7 @@ func (s *PostgresStore) revokeMissingMembership(ctx context.Context, userID stri
 		if err = withdrawZoneMembership(ctx, tx, userID, membership.OperatorAccountID, membership.ZoneID); err != nil {
 			return err
 		}
-		if err = s.closeUnitRequests(ctx, tx, owner, membership.ZoneID, userID, "system-policy", "Zonity removed", []string{}); err != nil {
+		if err = s.closeZoneDeparted(ctx, tx, owner, membership.ZoneID, userID, "", "system-policy", "Zonity removed"); err != nil {
 			return err
 		}
 	}
@@ -147,10 +147,25 @@ func (s *PostgresStore) CreateZoneJoinRequest(ctx context.Context, userID, opera
 	if err != nil {
 		return request, err
 	}
+	if request.Status == string(approval.Approved) {
+		var owner string
+		if err = tx.QueryRowContext(ctx, `SELECT operator_account_id FROM identity_zones WHERE id=$1`, zoneID).Scan(&owner); err != nil {
+			return request, err
+		}
+		if err = s.reconcileZoneAdmins(ctx, tx, owner, zoneID); err != nil {
+			return request, err
+		}
+		if err = s.reconcileZoneUnits(ctx, tx, owner, zoneID); err != nil {
+			return request, err
+		}
+	}
 	return request, tx.Commit()
 }
 
 func (s *PostgresStore) createZoneJoinRequestTx(ctx context.Context, tx *sql.Tx, userID, operatorAccountID, zoneID string, membershipType MembershipType, latitude, longitude float64, now time.Time) (JoinRequest, error) {
+	if !membershipType.Valid() {
+		return JoinRequest{}, approval.ErrInvalid
+	}
 	// Lock the same Zonity row as directory edits and Admin appointments
 	// before the user-wide admission lock. This serializes bootstrap decisions.
 	var zoneType ZoneType
@@ -177,6 +192,13 @@ func (s *PostgresStore) createZoneJoinRequestTx(ctx context.Context, tx *sql.Tx,
 	if sameZone {
 		return JoinRequest{}, ErrAlreadyMember
 	}
+	restricted, err := zoneMembershipRestricted(ctx, tx, ownerAccount, zoneID, userID)
+	if err != nil {
+		return JoinRequest{}, err
+	}
+	if restricted {
+		return JoinRequest{}, ErrWorkIneligible
+	}
 	rule := s.approvalRules[zoneMembershipKind]
 	previous, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows
  WHERE account_id=$1 AND scope_kind='zonity' AND scope_id=$2 AND workflow_key=$3 AND target_id=$4
@@ -187,19 +209,20 @@ func (s *PostgresStore) createZoneJoinRequestTx(ctx context.Context, tx *sql.Tx,
 			return JoinRequest{}, err
 		}
 		request := joinResult(previous, zoneType, payload.MembershipType)
-		if previous.Status == approval.Approved {
-			var withdrawn bool
-			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_workflows WHERE scope_kind='zonity' AND scope_id=$1 AND target_id=$2 AND workflow_key='zone-membership-withdrawal' AND activation='effective' AND created_at>$3)`, zoneID, userID, previous.CreatedAt).Scan(&withdrawn); err != nil {
-				return JoinRequest{}, err
-			}
-			if !withdrawn {
-				return JoinRequest{}, ErrJoinInactive
-			}
-		} else {
+		if previous.Activation == approval.ActivationWaiting {
 			if payload.MembershipType != membershipType {
 				return JoinRequest{}, ErrMembershipLinked
 			}
 			return request, ErrJoinExists
+		}
+		if previous.Activation == approval.ActivationEffective {
+			var departed bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity_zone_memberships WHERE user_id=$1 AND operator_account_id=$2 AND zone_id=$3 AND status='revoked') AND EXISTS(SELECT 1 FROM approval_workflows WHERE target_id=$1 AND activation='effective' AND created_at>$4 AND ((scope_kind='zonity' AND scope_id=$3 AND workflow_key='zone-membership-withdrawal' AND body->'payload'->>'member_account'=$2) OR (scope_kind='zonity' AND workflow_key='zone-membership-amendment' AND body->'payload'->>'source_zone'=$3 AND body->'payload'->>'source_account'=$2)))`, userID, operatorAccountID, zoneID, previous.CreatedAt).Scan(&departed); err != nil {
+				return JoinRequest{}, err
+			}
+			if !departed {
+				return JoinRequest{}, ErrJoinInactive
+			}
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return JoinRequest{}, err
@@ -219,7 +242,7 @@ func (s *PostgresStore) createZoneJoinRequestTx(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return JoinRequest{}, err
 	}
-	payload, err := json.Marshal(zoneJoinPayload{MemberAccount: operatorAccountID, MembershipType: membershipType, Latitude: latitude, Longitude: longitude})
+	payload, err := json.Marshal(zoneJoinPayload{MemberAccount: operatorAccountID, MembershipType: membershipType, Latitude: latitude, Longitude: longitude, ReferenceID: previous.ID})
 	if err != nil {
 		return JoinRequest{}, err
 	}
@@ -266,6 +289,14 @@ type zoneJoinPayload struct {
 	MembershipType MembershipType `json:"membership_type"`
 	Latitude       float64        `json:"latitude"`
 	Longitude      float64        `json:"longitude"`
+	PreviousType   MembershipType `json:"previous_type,omitempty"`
+	SourceZone     string         `json:"source_zone,omitempty"`
+	SourceOwner    string         `json:"source_owner,omitempty"`
+	SourceAccount  string         `json:"source_account,omitempty"`
+	SourceJoinedAt string         `json:"source_joined_at,omitempty"`
+	ReferenceID    string         `json:"reference_id,omitempty"`
+	Reason         string         `json:"reason,omitempty"`
+	Reinstate      bool           `json:"reinstate,omitempty"`
 }
 
 func joinResult(w approval.Workflow, zoneType ZoneType, membershipType MembershipType) JoinRequest {
@@ -277,12 +308,106 @@ func joinResult(w approval.Workflow, zoneType ZoneType, membershipType Membershi
 }
 
 func (s *PostgresStore) CreateZoneCreationRequest(ctx context.Context, userID, operatorAccountID, name string, now time.Time) (ZoneCreationRequest, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ZoneCreationRequest{}, err
+	}
+	defer tx.Rollback()
+	var user string
+	if err = tx.QueryRowContext(ctx, `SELECT id FROM identity_users WHERE id=$1 AND onboarding_state<>'suspended' FOR NO KEY UPDATE`, userID).Scan(&user); err != nil {
+		return ZoneCreationRequest{}, err
+	}
 	var request ZoneCreationRequest
-	err := s.db.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, operator_account_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, operator_account_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, operatorAccountID, name, now).Scan(&request.Name, &request.Status)
+	err = tx.QueryRowContext(ctx, `INSERT INTO identity_zone_creation_requests (user_id, operator_account_id, requested_name, status, requested_at) VALUES ($1, $2, $3, 'pending', $4) ON CONFLICT (user_id, operator_account_id, requested_name) DO UPDATE SET requested_at = identity_zone_creation_requests.requested_at RETURNING requested_name, status`, userID, operatorAccountID, name, now).Scan(&request.Name, &request.Status)
 	if err != nil {
 		return ZoneCreationRequest{}, fmt.Errorf("create zone creation request: %w", err)
 	}
-	return request, nil
+	_, err = approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='operator' AND scope_id=$1 AND workflow_key='zone-creation-request' AND target_id=$2 AND body->'payload'->>'requested_name'=$3 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`, operatorAccountID, userID, name))
+	if errors.Is(err, sql.ErrNoRows) {
+		raw, err := json.Marshal(zoneCreationPayload{MemberAccount: operatorAccountID, RequestedName: name})
+		if err != nil {
+			return request, err
+		}
+		w, err := approval.NewWorkflow(rand.Text(), userID, userID, approval.Scope{AccountID: operatorAccountID, Kind: "operator", ID: operatorAccountID}, s.approvalRules["zone-creation-request"], raw, now)
+		if err != nil {
+			return request, err
+		}
+		if err = s.approvalRepo.Insert(ctx, tx, w); err != nil {
+			return request, err
+		}
+	} else if err != nil {
+		return request, err
+	}
+	return request, tx.Commit()
+}
+
+type zoneCreationPayload struct {
+	MemberAccount string `json:"member_account"`
+	RequestedName string `json:"requested_name"`
+}
+
+// ListZoneCreationWorkflows exposes manual proposals to the authenticated
+// owning operator boundary without manufacturing a GeoData reference.
+func (s *PostgresStore) ListZoneCreationWorkflows(ctx context.Context, account string) ([]approval.Workflow, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT body FROM approval_workflows WHERE account_id=$1 AND scope_kind='operator' AND scope_id=$1 AND workflow_key='zone-creation-request' ORDER BY created_at,id`, account)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []approval.Workflow{}
+	for rows.Next() {
+		w, err := approval.ScanWorkflow(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, w)
+	}
+	return result, rows.Err()
+}
+
+func (s *PostgresStore) ReviewZoneCreationWorkflow(ctx context.Context, account, operator, id string, decision approval.Decision) (approval.Workflow, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return approval.Workflow{}, err
+	}
+	defer tx.Rollback()
+	w, err := approval.ScanWorkflow(tx.QueryRowContext(ctx, `SELECT body FROM approval_workflows WHERE id=$1 AND account_id=$2 AND scope_kind='operator' AND scope_id=$2 AND workflow_key='zone-creation-request' FOR UPDATE`, id, account))
+	if err != nil {
+		return w, err
+	}
+	if operator == w.TargetID || operator == w.RequestedBy {
+		return w, ErrWorkIneligible
+	}
+	before := w.Version
+	w, changed, err := w.Review(operator, decision, time.Now())
+	if err != nil {
+		return w, err
+	}
+	if changed {
+		if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+			return w, err
+		}
+		var payload zoneCreationPayload
+		if err = json.Unmarshal(w.Payload, &payload); err != nil {
+			return w, err
+		}
+		status := "rejected"
+		if w.Status == approval.Approved {
+			status = "accepted"
+			before = w.Version
+			w, _, err = w.Activate(before)
+			if err != nil {
+				return w, err
+			}
+			if err = s.approvalRepo.Save(ctx, tx, before, w); err != nil {
+				return w, err
+			}
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE identity_zone_creation_requests SET status=$4 WHERE user_id=$1 AND operator_account_id=$2 AND requested_name=$3`, w.TargetID, account, payload.RequestedName, status); err != nil {
+			return w, err
+		}
+	}
+	return w, tx.Commit()
 }
 
 func (s *PostgresStore) ResolveChannelSession(ctx context.Context, request ChannelSessionRequest, tokenHash [32]byte, sessionID string, now, expires time.Time) (Principal, error) {

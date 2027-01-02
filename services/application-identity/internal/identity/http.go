@@ -68,6 +68,9 @@ func (h HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/internal/v1/provider-zonities/operator-app-grant":
 		h.operatorOfficeAppGrant(w, r)
 		return
+	case "/internal/v1/provider-zonities/zone-creation-requests":
+		h.operatorZoneCreation(w, r)
+		return
 	case "/internal/v1/provider-zonities/operator-office":
 		h.operatorOffice(w, r)
 		return

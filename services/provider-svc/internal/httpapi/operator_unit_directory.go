@@ -16,6 +16,10 @@ func (h Handler) operatorUnitDirectory(w http.ResponseWriter, r *http.Request) {
 	h.proxyOperatorZonity(w, r, "/internal/v1/provider-zonities/unit-directory", http.MethodPatch, 2<<20, maxUnitDirectoryResponse)
 }
 
+func (h Handler) operatorZoneCreation(w http.ResponseWriter, r *http.Request) {
+	h.proxyOperatorZonity(w, r, "/internal/v1/provider-zonities/zone-creation-requests", http.MethodPatch, 8192, 4<<20)
+}
+
 func (h Handler) operatorOfficeTeam(w http.ResponseWriter, r *http.Request) {
 	h.proxyOperatorZonity(w, r, "/internal/v1/provider-zonities/operator-office", http.MethodPost, 8192, 4<<20)
 }

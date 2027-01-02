@@ -63,6 +63,8 @@ approvalPolicy:
     unit-admin-recovery: auto
     unit-directory-correction: manual
     zone-creation-request: manual
+    unit-association-concern: manual
+    zone-association-concern: manual
 
 identity:
   instance: appliance

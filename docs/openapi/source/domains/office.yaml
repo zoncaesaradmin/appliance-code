@@ -343,3 +343,103 @@ paths:
                 type: string
         '403':
           $ref: '#/components/responses/OfficeFailure'
+
+  /internal/v1/provider-zonities/zone-creation-requests:
+    get:
+      operationId: listInternalZonityCreationRequests
+      summary: List operator-owned Zonity creation proposals
+      security:
+        - internalProviderAuth: []
+      parameters:
+        - name: operator_account_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities/zone-creation-requests
+      responses:
+        '200':
+          description: Zonity creation proposal result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZonityCreationProposalList'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
+    patch:
+      operationId: decideInternalZonityCreationRequest
+      summary: Review operator-owned Zonity creation proposals
+      security:
+        - internalProviderAuth: []
+      parameters:
+        - name: operator_account_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      x-zon:
+        owner: application-identity
+        visibility: private
+        audiences:
+          - service
+        permissions: []
+        capability: application-identity
+        implementation:
+          file: services/application-identity/internal/identity/http.go
+          registration: /internal/v1/provider-zonities/zone-creation-requests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonityCreationProposalDecision'
+      responses:
+        '200':
+          description: Zonity creation proposal result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZonityCreationProposal'
+        '400':
+          $ref: '#/components/responses/OfficeFailure'
+        '403':
+          $ref: '#/components/responses/OfficeFailure'
+        '404':
+          $ref: '#/components/responses/OfficeFailure'
+        '409':
+          $ref: '#/components/responses/OfficeFailure'
+        '415':
+          $ref: '#/components/responses/OfficeFailure'
+        '503':
+          $ref: '#/components/responses/OfficeFailure'
