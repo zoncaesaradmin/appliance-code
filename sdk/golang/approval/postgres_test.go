@@ -1,6 +1,8 @@
 package approval
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -152,5 +154,111 @@ func TestRepositoryIdempotencyPolicyRevisionAndRollback(t *testing.T) {
 	}
 	if err = repo.Insert(ctx, tx, w); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate key: %v", err)
+	}
+}
+
+type failingEventSink struct {
+	err    error
+	events []string
+}
+
+func (s *failingEventSink) EnqueueTx(_ context.Context, _ *sql.Tx, id string) error {
+	s.events = append(s.events, id)
+	return s.err
+}
+
+func TestRepositoryRejectsInvalidWritesAndRollsBackEventFailure(t *testing.T) {
+	db := testdb.Start(t).Open(t, SchemaSQL)
+	ctx := t.Context()
+	now := time.Now()
+	w, err := NewWorkflow("request", "member", "member", Scope{AccountID: "account", Kind: "unit", ID: "unit"}, Rule{Key: "owner", Mode: ModeManual, Revision: "one"}, json.RawMessage(`{}`), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	begin := func() *sql.Tx {
+		t.Helper()
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tx
+	}
+	failure := errors.New("queue unavailable")
+	sink := &failingEventSink{err: failure}
+	repo := Repository{Sink: sink}
+	tx := begin()
+	if err = repo.Insert(ctx, tx, w); !errors.Is(err, failure) || len(sink.events) != 1 {
+		t.Fatalf("enqueue: %v", err)
+	}
+	if err = tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	tx = begin()
+	defer tx.Rollback()
+	sink.err = nil
+	invalid := w
+	invalid.Payload = json.RawMessage(`{`)
+	if err = repo.Insert(ctx, tx, invalid); err == nil {
+		t.Fatal("invalid payload stored")
+	}
+	if err = repo.Insert(ctx, tx, w); err != nil {
+		t.Fatal(err)
+	}
+	other := w
+	other.ID = "other"
+	if err = repo.Insert(ctx, tx, other); err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.BindAlias(ctx, tx, "", "other"); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	if err = repo.BindAlias(ctx, tx, w.ID, other.ID); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if err = repo.SavePolicyRevision(ctx, tx, w.Version, w.Policy, w); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if err = repo.Save(ctx, tx, w.Version, w); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	invalid.Version++
+	if err = repo.Save(ctx, tx, w.Version, invalid); err == nil {
+		t.Fatal("invalid update stored")
+	}
+	if err = ProcessEvent(ctx, tx, w.ID+":1", func(Workflow) error { return failure }); !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	var processed bool
+	if err = db.QueryRow(`SELECT processed_at IS NOT NULL FROM approval_events WHERE id=$1`, w.ID+":1").Scan(&processed); err != nil || processed {
+		t.Fatalf("failed event marked processed: %v %v", processed, err)
+	}
+	tx = begin()
+	defer tx.Rollback()
+	if _, err = ScanWorkflow(tx.QueryRowContext(ctx, `SELECT '{'::text`)); err == nil {
+		t.Fatal("malformed workflow decoded")
+	}
+	if err = tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	// An unavailable transaction must surface errors instead of pretending that an
+	// alias, event or decision was committed.
+	if err = repo.Insert(ctx, tx, Workflow{Request: Request{ID: "third"}, Payload: json.RawMessage(`{}`)}); err == nil {
+		t.Fatal("closed insert succeeded")
+	}
+	if err = repo.BindAlias(ctx, tx, "new-key", w.ID); err == nil {
+		t.Fatal("closed alias succeeded")
+	}
+	next, _, err := w.Review("reviewer", Decision{Status: Approved, Version: w.Version}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.Save(ctx, tx, w.Version, next); err == nil {
+		t.Fatal("closed update succeeded")
+	}
+	if err = ProcessEvent(ctx, tx, w.ID+":1", func(Workflow) error { return nil }); err == nil {
+		t.Fatal("closed event succeeded")
 	}
 }

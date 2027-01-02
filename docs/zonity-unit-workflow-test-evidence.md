@@ -19,7 +19,7 @@ The catalogue maps every original scenario to executable local test evidence. Te
 | Identity continuity | TestVerifiedMobileSharesApplicationUserAcrossAudiences, TestCompoundZonityUnitOnboarding |
 | Operator scope and proposals | TestOperatorZonityAdministratorPhoneIdentity, TestOperatorOfficeForwarding, TestZoneLifecycleScenarios/ID12_zone_creation_proposal_uses_manual_workflow |
 | Local fresh schema and contract | TestCompoundZonityUnitOnboarding, TestApprovalExistingScenarioAcceptance; product API contract and packaging verification |
-| Approval rollback and revision | TestRepositoryIdempotencyPolicyRevisionAndRollback |
+| Approval rollback and revision | TestRepositoryIdempotencyPolicyRevisionAndRollback, TestRepositoryRejectsInvalidWritesAndRollsBackEventFailure, TestAcceptanceEvidenceRevisionAndTerminalReplay, TestRuntimeInvalidConfiguration |
 | Browser move, consent and review | dialogs.e2e.ts (unit move preserves current unit, invitation acceptance and ownership evidence); operator-zonities.e2e.ts (operator reviews creation proposal) |
 | Geo visibility and recovery | TestPrivatePostgresOnboardingAndAdmissionHTTP, TestProviderZonitiesUseAuthoritativeAccountScope, TestOperatorZonityAdministratorPhoneIdentity |
 | Authoritative directory lifecycle | TestZonityUnitDirectory, TestApprovalDirectoryAndAssociationRaces |
@@ -191,3 +191,5 @@ The catalogue maps every original scenario to executable local test evidence. Te
 | OPS-06 | Signed install, recovery, offline and API qualification | Customer and provider UI, Local fresh schema and contract |
 
 All 163 scenario IDs have associated local test evidence. The previous 82 gaps have assigned behavioral tests. OPS-01 and the installed portion of OPS-06 remain subject to signed-bundle qualification on the subsequent clean reinstall. Notification assertions exercise the durable inbox and live recipient filtering. Actual external channel delivery follows the existing channel integration verification lane.
+
+Local qualification recorded 599 React tests and 180 browser tests, the full application-identity integration suite under the race detector, and 1,676 conforming API exchanges over 231 measured operations (228 required). The reusable approval package achieved 97.7% statement coverage and the embedded durable runtime 81.0%. Full API coverage qualification remains blocked by four existing HA fixture-dependent tests (pinned MinIO and disposable local PostgreSQL/MinIO/PostGIS). The full coverage report also identifies unrelated existing package-inventory and coverage-baseline mismatches.

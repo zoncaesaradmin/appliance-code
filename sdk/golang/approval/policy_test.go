@@ -47,3 +47,22 @@ func TestLoadFileEmptyPathUsesDefaults(t *testing.T) {
 		t.Fatalf("empty policy mode=%q", got)
 	}
 }
+
+func TestMalformedAndMissingPolicyInputs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	if _, err := LoadFile(path); err == nil {
+		t.Fatal("missing policy file accepted")
+	}
+	if err := os.WriteFile(path, []byte(`{`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFile(path); err == nil {
+		t.Fatal("malformed policy accepted")
+	}
+	if err := (Policy{Workflows: map[string]Mode{" ": ModeAuto}}).Validate(); err == nil {
+		t.Fatal("empty policy key accepted")
+	}
+	if _, err := (Policy{}).Resolve("", "1", ModeAuto, ModeAuto); err == nil {
+		t.Fatal("empty rule key accepted")
+	}
+}

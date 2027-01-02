@@ -5,6 +5,7 @@
     "appliance-code/sdk/golang/servicehealth": {"covered": 126, "statements": 155, "percent": 81.290323, "floor": 80},
     "appliance-code/sdk/golang/servicehealth/zonappgrant": {"covered": 24, "statements": 37, "percent": 64.864865, "floor": 60},
     "appliance-code/sdk/golang/approval": {"covered": 34, "statements": 37, "percent": 91.891892, "floor": 90},
+    "appliance-code/sdk/golang/approval/durable": {"covered": 17, "statements": 21, "percent": 80.952381, "floor": 80},
     "appliance-code/sdk/golang/testdb": {"covered": 50, "statements": 111, "percent": 45.045045, "floor": 45},
     "appliance-code/services/controlplane/cmd/appliance-automation-runtime": {"covered": 0, "statements": 25, "percent": 0.0, "floor": 0},
     "appliance-code/services/controlplane/cmd/appliance-server": {"covered": 6, "statements": 154, "percent": 3.896104, "floor": 0},

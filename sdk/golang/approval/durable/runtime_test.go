@@ -34,6 +34,22 @@ func TestTransactionalApprovalEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err = runtime.EnqueueTx(t.Context(), nil, "missing-transaction"); err == nil {
+		t.Fatal("nil transaction accepted")
+	}
+	invalidTx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runtime.EnqueueTx(t.Context(), invalidTx, ""); err == nil {
+		t.Fatal("empty event ID accepted")
+	}
+	if err = invalidTx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err = runtime.EnqueueTx(t.Context(), invalidTx, "closed-transaction"); err == nil {
+		t.Fatal("closed transaction accepted")
+	}
 	defer func() {
 		if err := runtime.Close(); err != nil {
 			t.Error(err)
@@ -162,5 +178,19 @@ func TestCommittedApprovalEventRecoveredOnRestart(t *testing.T) {
 	var applied bool
 	if err = db.QueryRow("SELECT applied FROM approval_event WHERE id='persistent'").Scan(&applied); err != nil || !applied {
 		t.Fatalf("recovered event not applied: %v %v", applied, err)
+	}
+}
+
+func TestRuntimeInvalidConfiguration(t *testing.T) {
+	if _, err := Start(t.Context(), nil, "approval-test", func(context.Context, string) error { return nil }); err == nil {
+		t.Fatal("invalid runtime accepted")
+	}
+	db := testdb.Start(t).Open(t, "")
+	pool := runtimeTestPool(t, db)
+	pool.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if _, err := Start(ctx, pool, "approval-test", func(context.Context, string) error { return nil }); err == nil {
+		t.Fatal("closed connection pool accepted")
 	}
 }
