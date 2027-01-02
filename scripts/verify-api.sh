@@ -11,9 +11,13 @@ command -v initdb >/dev/null && command -v pg_ctl >/dev/null || {
   echo 'verify-api requires local PostgreSQL initdb and pg_ctl (no runtime DSN is used)' >&2; exit 1;
 }
 [[ $(id -u) != 0 ]] || { echo 'verify-api requires a non-root PostgreSQL test user' >&2; exit 1; }
+# Use the local qualification fixture directory for ordinary developer and
+# release-loop invocations. Explicit paths still support other installations.
+export ZON_TEST_MINIO="${ZON_TEST_MINIO:-$repo/.run/qualification-fixtures/minio}"
+export ZON_TEST_NATS_SERVER="${ZON_TEST_NATS_SERVER:-$repo/.run/qualification-fixtures/nats-server}"
 for fixture in ZON_TEST_MINIO ZON_TEST_NATS_SERVER; do
-  if [[ -z ${!fixture:-} ]] || ! command -v "${!fixture}" >/dev/null; then
-    echo "verify-api requires $fixture pointing to its pinned local executable" >&2
+  if ! command -v "${!fixture}" >/dev/null; then
+    echo "verify-api requires the pinned local executable $fixture=${!fixture}; install the qualification fixture or set $fixture to its executable path" >&2
     exit 1
   fi
 done
